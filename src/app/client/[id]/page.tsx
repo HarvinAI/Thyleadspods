@@ -75,7 +75,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const { projects, details, addDetail, updateDetail, deleteDetail, updateProject } = useData();
   const { addNotification } = useNotifications();
 
-  const isPod = user?.role === "pod" || user?.role === "superadmin";
+  const isPod = user?.role === "pod" || user?.role === "admin" || user?.role === "superadmin";
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
   const contactResize = useResizableCols(contactCols.map((c) => c.w));
   const project = projects.find((p) => p.id === id);
@@ -294,7 +294,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
   function handleDeleteDetail(d: ClientDetail) {
     deleteDetail(id, d.id);
-    if (isPod) addNotification(`${podLabel} deleted a contact for ${clientName} (${d.contactName})`, "admin");
+    if (user?.role === "pod") addNotification(`${podLabel} deleted a contact for ${clientName} (${d.contactName})`, "admin");
   }
 
   function escapeCsv(val: string) {
@@ -323,32 +323,28 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   }
 
   return (
-    <div className="min-h-full">
+    <div className="h-full flex flex-col">
       {celebration && <CelebrationBanner message={celebration} onClose={() => setCelebration(null)} />}
-      <div className="px-8 pt-8 pb-4">
-        <button onClick={() => router.push("/")} className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-[#6800FF] transition-colors mb-4">
-          <ArrowLeft size={14} />
-          Back
-        </button>
-        <div className="flex items-center gap-4 flex-wrap">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{clientName}</h1>
-            <p className="text-sm text-slate-400 mt-0.5 font-mono">{project?.clientId}</p>
-          </div>
-          {project?.assignedMembers && project.assignedMembers.length > 0 && (
-            <div className="ml-auto flex items-center gap-2 flex-wrap">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Handled by</span>
-              {project.assignedMembers.map((m) => (
-                <span key={m} className="inline-flex items-center px-2 py-0.5 bg-violet-50 border border-violet-200 text-violet-700 rounded-md text-xs font-semibold">{m}</span>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
 
-      <div className="pb-8 flex items-stretch min-h-[calc(100vh-200px)]">
-        <aside className="w-60 shrink-0 border-r-2 border-slate-300 bg-slate-50/60 pl-8 pr-6 pt-4 shadow-[inset_-1px_0_0_rgba(15,23,42,0.04)]">
-          <div className="sticky top-4">
+      <div className="flex-1 min-h-0 flex">
+        <aside className="w-60 shrink-0 border-r-2 border-slate-300 bg-slate-50/60 pl-8 pr-6 pt-4 pb-6 shadow-[inset_-1px_0_0_rgba(15,23,42,0.04)] overflow-y-auto">
+          <div>
+            <button onClick={() => router.push("/")} className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-[#6800FF] transition-colors mb-3 px-2">
+              <ArrowLeft size={12} />
+              Back
+            </button>
+            <div className="px-2 pb-3 mb-2 border-b border-slate-200">
+              <h1 className="text-[16px] font-bold text-slate-900 tracking-tight truncate" title={clientName}>{clientName}</h1>
+              <p className="text-[11px] text-slate-400 mt-0.5 font-mono truncate">{project?.clientId}</p>
+              {project?.assignedMembers && project.assignedMembers.length > 0 && (
+                <div className="mt-2 flex items-center gap-1 flex-wrap">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Handled by</span>
+                  {project.assignedMembers.map((m) => (
+                    <span key={m} className="inline-flex items-center px-1.5 py-0 bg-violet-50 border border-violet-200 text-violet-700 rounded text-[10px] font-semibold">{m}</span>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="px-2 pb-2 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Sections</div>
             <nav className="space-y-0.5">
               {([
@@ -386,7 +382,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         </aside>
 
-        <main className="flex-1 min-w-0 pl-8 pr-8 pt-2 space-y-8">
+        <main className="flex-1 min-w-0 overflow-y-auto pl-8 pr-8 pt-5 pb-8 space-y-8">
 
         {activeTab === "campaigns" && isAdmin && (
           <section className="bg-white border border-slate-200 rounded-xl p-4">

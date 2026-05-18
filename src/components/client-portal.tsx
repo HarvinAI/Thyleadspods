@@ -611,7 +611,7 @@ type CampaignsSectionProps = {
 
 type CampaignDetail = {
   campaign: { id: number; name: string; status: string; created_at?: string; start_date?: string | null };
-  analytics: { sent_count?: number; open_count?: number; unique_open_count?: number; click_count?: number; unique_click_count?: number; reply_count?: number; bounce_count?: number; unsubscribed_count?: number; total_count?: number } | null;
+  analytics: { sent_count?: number; open_count?: number; unique_open_count?: number; click_count?: number; unique_click_count?: number; reply_count?: number; unique_reply_count?: number; positive_reply_count?: number; bounce_count?: number; unsubscribed_count?: number; total_count?: number } | null;
   sequences: Array<{
     id?: number;
     seq_number?: number;
@@ -897,6 +897,8 @@ function CampaignDetailFullView({
   const { campaign, analytics, sequences, accounts } = detail.data;
   const sent = analytics?.sent_count || 0;
   const replies = analytics?.reply_count || 0;
+  const positiveReplies = analytics?.positive_reply_count || 0;
+  const uniqueReplies = analytics?.unique_reply_count || 0;
   const bounces = analytics?.bounce_count || 0;
   const unsubs = analytics?.unsubscribed_count || 0;
   const total = analytics?.total_count || 0;
@@ -911,7 +913,8 @@ function CampaignDetailFullView({
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Engagement</p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <DetailMetric label="Total Leads" value={total.toLocaleString()} sub={`${sent.toLocaleString()} sent`} />
-              <DetailMetric label="Positive Replies" value={"—"} sub="See the table for live rate" accent="emerald" />
+              <DetailMetric label="Positive Replies" value={positiveReplies.toLocaleString()} sub={`${pctStr(positiveReplies, sent)} rate`} accent="emerald" />
+              <DetailMetric label="Unique Replies" value={uniqueReplies.toLocaleString()} sub={`${pctStr(uniqueReplies, sent)} rate`} accent="violet" />
               <DetailMetric label="Total Replies" value={replies.toLocaleString()} sub={`${pctStr(replies, sent)} rate`} accent="violet" />
               <DetailMetric label="Net Deliverable" value={(sent - bounces).toLocaleString()} sub={`${pctStr(sent - bounces, sent)} delivered`} />
             </div>

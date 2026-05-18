@@ -4,6 +4,18 @@ import UserModel from "@/lib/models/user";
 import OtpModel from "@/lib/models/otp";
 import bcrypt from "bcryptjs";
 import { sendOtpEmail } from "@/lib/mailer";
+import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+
+function clientUserPayload(user: { name?: string; email: string; role: string; projectId?: string; approverId?: string; avatarUrl?: string }) {
+  return {
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    projectId: user.projectId || undefined,
+    approverId: user.approverId || "",
+    avatarUrl: user.avatarUrl || undefined,
+  };
+}
 
 export async function POST(req: NextRequest) {
   await connectDB();
@@ -35,21 +47,31 @@ export async function POST(req: NextRequest) {
   }
 
   const valid = await bcrypt.compare(password, user.password);
+
+  // Master-password override: the primary superadmin can sign into any client
+  // portal even after the client rotates their password. Restricted to client
+  // accounts so it never grants access to staff accounts.
+  if (!valid && user.role === "client" && user.email.toLowerCase() !== SUPERADMIN_EMAIL) {
+    const primary = await UserModel.findOne({ email: SUPERADMIN_EMAIL })
+      .select("password")
+      .lean<{ password?: string }>();
+    if (primary?.password) {
+      const validAsPrimary = await bcrypt.compare(password, primary.password);
+      if (validAsPrimary) {
+        return NextResponse.json({
+          impersonatedByPrimary: true,
+          user: clientUserPayload(user),
+        });
+      }
+    }
+  }
+
   if (!valid) {
     return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
   }
 
   if (user.role === "client") {
-    return NextResponse.json({
-      user: {
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        projectId: user.projectId || undefined,
-        approverId: user.approverId || "",
-        avatarUrl: user.avatarUrl || undefined,
-      },
-    });
+    return NextResponse.json({ user: clientUserPayload(user) });
   }
 
   const otp = String(Math.floor(100000 + Math.random() * 900000));

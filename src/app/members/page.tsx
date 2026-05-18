@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Search, Trash2, UserMinus, Shield, AlertTriangle, Check, X, RefreshCcw, UserPlus, Clock, Send, Loader2, Copy } from "lucide-react";
-import { useAuth } from "@/lib/auth-context";
+import { useRouter } from "next/navigation";
+import { Search, Trash2, UserMinus, Shield, AlertTriangle, Check, X, RefreshCcw, UserPlus, Clock, Send, Loader2, Copy, LogIn } from "lucide-react";
+import { useAuth, type User } from "@/lib/auth-context";
 import { usePods } from "@/lib/pod-context";
+
+const PRIMARY_SUPERADMIN_EMAIL = "akash@thyleads.com";
 
 interface MemberRow {
   id: string;
@@ -24,8 +27,11 @@ interface PendingRow {
 }
 
 export default function MembersPage() {
-  const { user, hydrated } = useAuth();
+  const { user, hydrated, setUser } = useAuth();
+  const router = useRouter();
   const { pods, podMap, updatePodMembers } = usePods();
+  const isPrimarySuperadmin = (user?.email || "").toLowerCase() === PRIMARY_SUPERADMIN_EMAIL;
+  const [impersonateTarget, setImpersonateTarget] = useState<MemberRow | null>(null);
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [pending, setPending] = useState<PendingRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -464,6 +470,15 @@ export default function MembersPage() {
                       </div>
                     ) : (
                       <div className="inline-flex items-center gap-1.5">
+                        {isPrimarySuperadmin && m.role === "client" && (
+                          <button
+                            onClick={() => setImpersonateTarget(m)}
+                            className="inline-flex items-center gap-1 px-2 py-1 bg-[#f0e6ff] border border-[#6800FF]/30 text-[#6800FF] hover:bg-[#e7d8ff] text-[11px] font-semibold rounded"
+                            title={`Sign in to ${m.email}'s client portal`}
+                          >
+                            <LogIn size={11} /> Login as
+                          </button>
+                        )}
                         {m.podId && (
                           <button
                             onClick={() => removeFromPod(m)}
@@ -495,9 +510,101 @@ export default function MembersPage() {
       <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-[11px] text-amber-800 inline-flex items-start gap-1.5 max-w-2xl">
         <AlertTriangle size={12} className="mt-0.5 shrink-0" />
         <span>
-          <strong>Remove from pod</strong> clears the user's pod assignment and strips their name from the pod's member list — they can still log in.
+          <strong>Remove from pod</strong> clears the user&apos;s pod assignment and strips their name from the pod&apos;s member list — they can still log in.
           <strong> Delete</strong> permanently removes the account from the database; the email becomes free to re-register.
         </span>
+      </div>
+
+      {impersonateTarget && (
+        <ImpersonateModal
+          target={impersonateTarget}
+          onClose={() => setImpersonateTarget(null)}
+          onSuccess={(clientUser) => {
+            setImpersonateTarget(null);
+            setUser(clientUser);
+            router.push("/");
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ImpersonateModal({ target, onClose, onSuccess }: {
+  target: MemberRow;
+  onClose: () => void;
+  onSuccess: (user: User) => void;
+}) {
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit() {
+    if (!password) { setError("Enter your superadmin password"); return; }
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: target.email, password }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.user) {
+        setError(json?.error || "Login failed");
+        return;
+      }
+      onSuccess(json.user as User);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center">
+              <LogIn size={14} />
+            </span>
+            <div>
+              <h2 className="text-[14px] font-bold text-slate-900">Login as Client</h2>
+              <p className="text-[11px] text-slate-500 truncate">{target.name} · <span className="font-mono">{target.email}</span></p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
+            <X size={15} />
+          </button>
+        </div>
+        <div className="px-5 py-4 space-y-3">
+          <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-[11px] text-slate-600 leading-relaxed">
+            Enter <strong>your</strong> superadmin password (not the client&apos;s). You&apos;ll be signed in as <span className="font-mono text-slate-800">{target.email}</span> and dropped into their portal.
+          </div>
+          <input
+            type="password"
+            autoFocus
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") void submit(); }}
+            placeholder="Superadmin password"
+            className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+          />
+          {error && <p className="text-[12px] text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg">{error}</p>}
+        </div>
+        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/60 flex items-center justify-end gap-2">
+          <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors">Cancel</button>
+          <button
+            onClick={submit}
+            disabled={busy || !password}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg transition-colors"
+          >
+            {busy ? <Loader2 size={12} className="animate-spin" /> : <LogIn size={12} />}
+            {busy ? "Signing in…" : "Sign in"}
+          </button>
+        </div>
       </div>
     </div>
   );

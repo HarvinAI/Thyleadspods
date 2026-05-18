@@ -60,14 +60,15 @@ export async function DELETE(req: NextRequest) {
   await connectDB();
   const actor = req.nextUrl.searchParams.get("actor") || "";
   const id = req.nextUrl.searchParams.get("id") || "";
-  if (!isSuperadmin(actor)) {
+  const role = await actorRole(actor);
+  if (role !== "superadmin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
   const target = await UserModel.findById(id).lean<{ email?: string }>();
   if (!target) return NextResponse.json({ error: "User not found" }, { status: 404 });
   if ((target.email || "").toLowerCase() === SUPERADMIN_EMAIL) {
-    return NextResponse.json({ error: "Cannot delete the superadmin account" }, { status: 400 });
+    return NextResponse.json({ error: "Cannot delete the primary superadmin account" }, { status: 403 });
   }
   await UserModel.findByIdAndDelete(id);
 
@@ -89,10 +90,18 @@ export async function PATCH(req: NextRequest) {
   const body = await req.json();
   const actor = String(body.actor || "");
   const id = String(body.id || "");
-  if (!isSuperadmin(actor)) {
+  const role = await actorRole(actor);
+  if (role !== "superadmin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+
+  const target = await UserModel.findById(id).lean<{ email?: string }>();
+  if (!target) return NextResponse.json({ error: "User not found" }, { status: 404 });
+  const targetIsPrimary = (target.email || "").toLowerCase() === SUPERADMIN_EMAIL;
+  if (targetIsPrimary && !isSuperadmin(actor)) {
+    return NextResponse.json({ error: "Only the primary superadmin can modify this account" }, { status: 403 });
+  }
 
   const update: Record<string, unknown> = {};
   if (typeof body.podId === "string") {
@@ -104,7 +113,6 @@ export async function PATCH(req: NextRequest) {
     update.roleOverridden = true;
 
     if (body.role === "pod" && typeof body.podId !== "string") {
-      const target = await UserModel.findById(id).lean<{ email?: string }>();
       const seed = target?.email ? getSeedUser(target.email) : undefined;
       if (seed?.podId) {
         update.podId = seed.podId;

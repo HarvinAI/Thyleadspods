@@ -7,6 +7,7 @@ import {
   fetchCampaignSequences,
   fetchCampaignEmailAccounts,
   fetchAllCampaigns,
+  getCampaignReplyMetrics,
 } from "@/lib/smartlead";
 
 function normalize(s: string): string {
@@ -46,14 +47,22 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!allowed) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   try {
-    const [meta, analytics, sequences, accounts] = await Promise.all([
+    const [meta, analytics, sequences, accounts, replyMetrics] = await Promise.all([
       fetchCampaign(idStr).catch(() => null),
       fetchCampaignAnalytics(idStr).catch(() => null),
       fetchCampaignSequences(idStr).catch(() => []),
       fetchCampaignEmailAccounts(idStr).catch(() => []),
+      getCampaignReplyMetrics(idStr).catch(() => ({ uniqueReplyCount: 0, positiveReplyCount: 0 })),
     ]);
     if (!meta) return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
-    return NextResponse.json({ campaign: meta, analytics, sequences, accounts });
+    const enrichedAnalytics = analytics
+      ? {
+          ...analytics,
+          unique_reply_count: replyMetrics.uniqueReplyCount,
+          positive_reply_count: replyMetrics.positiveReplyCount,
+        }
+      : analytics;
+    return NextResponse.json({ campaign: meta, analytics: enrichedAnalytics, sequences, accounts });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error" }, { status: 502 });
   }

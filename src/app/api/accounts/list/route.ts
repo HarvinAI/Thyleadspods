@@ -51,10 +51,6 @@ export async function GET(req: NextRequest) {
   }
 
   await connectDB();
-  const project = await Project.findOne({ id: projectId }).select("id clientName clientId").lean<{ id: string; clientName?: string; clientId?: string }>();
-  if (!project) {
-    return NextResponse.json({ error: "project not found" }, { status: 404 });
-  }
   await migrateLegacyGlobalSheet();
 
   type GoogleSheetMeta = {
@@ -70,37 +66,61 @@ export async function GET(req: NextRequest) {
     companyColumn?: string;
   };
 
-  let snapshot = await AccountsSheet.findOne({ projectId }).lean<{
-    rows?: StoredRow[];
-    totals?: { uploaded: number; dnc: number; net: number; uniqueDomains: number };
-    manualDnc?: string[];
-    manualDncUpdatedAt?: Date | null;
-    manualDncUpdatedBy?: string;
-    originalFileName?: string;
-    uploadedBy?: string;
-    updatedAt?: Date | null;
-    source?: string;
-    googleSheet?: GoogleSheetMeta;
-  }>();
+  const [project, initialSnapshot] = await Promise.all([
+    Project.findOne({ id: projectId }).select("id clientName clientId").lean<{ id: string; clientName?: string; clientId?: string }>(),
+    AccountsSheet.findOne({ projectId }).lean<{
+      rows?: StoredRow[];
+      totals?: { uploaded: number; dnc: number; net: number; uniqueDomains: number };
+      manualDnc?: string[];
+      manualDncUpdatedAt?: Date | null;
+      manualDncUpdatedBy?: string;
+      originalFileName?: string;
+      uploadedBy?: string;
+      updatedAt?: Date | null;
+      source?: string;
+      googleSheet?: GoogleSheetMeta;
+    }>(),
+  ]);
+  if (!project) {
+    return NextResponse.json({ error: "project not found" }, { status: 404 });
+  }
+
+  let snapshot: typeof initialSnapshot = initialSnapshot;
 
   let syncedNow = false;
   let syncError = "";
   const gs = snapshot?.googleSheet;
   if (gs?.spreadsheetId && gs.tabTitle && isApiKeyConfigured()) {
-    try {
-      await syncFromGoogleSheet({
+    const STALE_MS = 60_000;
+    const lastSyncMs = gs.lastSyncAt ? new Date(gs.lastSyncAt).getTime() : 0;
+    const isFirstSync = !snapshot?.rows || snapshot.rows.length === 0;
+    const isStale = isFirstSync || Date.now() - lastSyncMs > STALE_MS;
+
+    if (isFirstSync) {
+      try {
+        await syncFromGoogleSheet({
+          projectId,
+          spreadsheetId: gs.spreadsheetId,
+          tabTitle: gs.tabTitle,
+          tabSheetId: gs.tabSheetId ?? null,
+          sheetUrl: gs.sheetUrl,
+          actor,
+        });
+        syncedNow = true;
+        snapshot = await AccountsSheet.findOne({ projectId }).lean<typeof snapshot>();
+      } catch (e) {
+        syncError = e instanceof Error ? e.message : "Sync failed";
+        await recordSyncError(projectId, syncError);
+      }
+    } else if (isStale) {
+      void syncFromGoogleSheet({
         projectId,
         spreadsheetId: gs.spreadsheetId,
         tabTitle: gs.tabTitle,
         tabSheetId: gs.tabSheetId ?? null,
         sheetUrl: gs.sheetUrl,
         actor,
-      });
-      syncedNow = true;
-      snapshot = await AccountsSheet.findOne({ projectId }).lean<typeof snapshot>();
-    } catch (e) {
-      syncError = e instanceof Error ? e.message : "Sync failed";
-      await recordSyncError(projectId, syncError);
+      }).catch((e) => recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {}));
     }
   }
 
