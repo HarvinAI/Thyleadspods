@@ -139,7 +139,7 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
           Smartlead is not configured on the server.
         </div>
       )}
-      {data && data.configured && totals.campaigns === 0 && (
+      {data && data.configured && (data.campaigns?.length ?? 0) === 0 && (
         <div className="m-4 p-3 text-[12px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg">
           No Smartlead campaigns linked to this client yet. Attach campaign IDs from the Campaign Details tab so we can surface their mailboxes here.
         </div>
