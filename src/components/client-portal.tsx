@@ -1,10 +1,15 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
-import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronRight, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone } from "lucide-react";
+import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronRight, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3 } from "lucide-react";
 import type { ClientDetail } from "@/lib/client-data";
+import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
+import ClientInbox from "@/components/client/client-inbox";
+import ClientMailboxes from "@/components/client/client-mailboxes";
+import ClientLeadsPortal from "@/components/client/client-leads-portal";
+import ClientTemplatesPortal from "@/components/client/client-templates-portal";
 
 interface RemarkData {
   remark: string;
@@ -115,7 +120,7 @@ const statusStyle: Record<string, { bg: string; text: string; label: string }> =
 
 export default function ClientPortal() {
   const { user, logout } = useAuth();
-  const { details } = useData();
+  const { details, projects } = useData();
   const [pwOpen, setPwOpen] = useState(false);
   const [remarks, setRemarks] = useState<Record<string, RemarkData>>({});
   const [, setLoading] = useState(true);
@@ -146,15 +151,40 @@ export default function ClientPortal() {
   const [smartlead, setSmartlead] = useState<{ campaigns: SmartleadCampaignRow[]; totals: SmartleadTotals; configured: boolean; reason?: string } | null>(null);
   const [smartleadLoading, setSmartleadLoading] = useState(true);
   const [smartleadError, setSmartleadError] = useState("");
-  const [activeTab, setActiveTab] = useState<"dashboard" | "campaigns" | "accounts">("dashboard");
+  const [activeTab, setActiveTab] = useState<PortalTab>("meetings");
+  const project = useMemo(() => projects.find((p) => p.id === user?.projectId) || null, [projects, user?.projectId]);
+  const visibleTabs = useMemo(() => effectivePortalTabs(project), [project]);
+  useEffect(() => {
+    if (!visibleTabs.includes(activeTab) && visibleTabs.length > 0) setActiveTab(visibleTabs[0]);
+  }, [visibleTabs, activeTab]);
+
+  useEffect(() => {
+    if (!projectId || visibleTabs.length === 0) return;
+    const endpoints: string[] = [];
+    if (visibleTabs.includes("inbox")) endpoints.push(`/api/portal/inbox?projectId=${encodeURIComponent(projectId)}&limit=150`);
+    if (visibleTabs.includes("leads")) endpoints.push(`/api/portal/leads?projectId=${encodeURIComponent(projectId)}`);
+    if (visibleTabs.includes("templates")) endpoints.push(`/api/portal/templates?projectId=${encodeURIComponent(projectId)}`);
+    if (visibleTabs.includes("mailboxes")) endpoints.push(`/api/portal/mailboxes?projectId=${encodeURIComponent(projectId)}`);
+    for (const url of endpoints) {
+      void fetch(url, { cache: "default" }).catch(() => {});
+    }
+  }, [projectId, visibleTabs]);
 
   type AccountGroup = {
     rootKey: string;
     displayDomain: string;
     company: string;
-    domains: { domain: string; company: string }[];
+    domains: { domain: string; company: string; extras?: Record<string, string> }[];
+    extras?: Record<string, string>;
   };
-  const [accounts, setAccounts] = useState<{ groups: AccountGroup[]; total: number; updatedAt: string | null } | null>(null);
+  type AccountColumnDef = {
+    key: string;
+    label: string;
+    type: "text" | "number" | "url";
+    system?: boolean;
+    custom?: boolean;
+  };
+  const [accounts, setAccounts] = useState<{ groups: AccountGroup[]; columns?: AccountColumnDef[]; total: number; updatedAt: string | null } | null>(null);
   const [accountsLoading, setAccountsLoading] = useState(true);
   const [accountsError, setAccountsError] = useState("");
 
@@ -252,11 +282,27 @@ export default function ClientPortal() {
     .filter((m) => m.meetingStatus === "scheduled" && m.meetingDate && m.meetingDate >= todayStr)
     .sort((a, b) => a.meetingDate.localeCompare(b.meetingDate) || (a.meetingTime || "").localeCompare(b.meetingTime || ""));
 
-  const navItems = [
-    { key: "dashboard" as const, label: "Dashboard", icon: LayoutDashboard, count: meetings.length },
-    { key: "campaigns" as const, label: "Campaigns", icon: Megaphone, count: smartlead?.campaigns.length || 0 },
-    { key: "accounts" as const, label: "Accounts", icon: Building2, count: accounts?.total || 0 },
-  ];
+  const ICON_FOR_TAB: Record<PortalTab, React.ComponentType<{ size?: number; className?: string }>> = {
+    meetings: LayoutDashboard,
+    campaigns: Megaphone,
+    inbox: Inbox,
+    accounts: Building2,
+    leads: Users,
+    templates: FileText,
+    reports: BarChart3,
+    mailboxes: Mail,
+  };
+  const COUNT_FOR_TAB: Partial<Record<PortalTab, number>> = {
+    meetings: meetings.length,
+    campaigns: smartlead?.campaigns.length || 0,
+    accounts: accounts?.total || 0,
+  };
+  const navItems = visibleTabs.map((key) => ({
+    key,
+    label: PORTAL_TAB_LABELS[key],
+    icon: ICON_FOR_TAB[key],
+    count: COUNT_FOR_TAB[key],
+  }));
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex">
@@ -284,7 +330,9 @@ export default function ClientPortal() {
                   <Icon size={15} />
                   {item.label}
                 </span>
-                <span className={`text-[10px] tabular-nums rounded px-1.5 py-0.5 ${active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"}`}>{item.count}</span>
+                {typeof item.count === "number" && (
+                  <span className={`text-[10px] tabular-nums rounded px-1.5 py-0.5 ${active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"}`}>{item.count}</span>
+                )}
               </button>
             );
           })}
@@ -306,14 +354,24 @@ export default function ClientPortal() {
         <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
           <div>
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-              {activeTab === "campaigns" ? "Campaigns" : activeTab === "accounts" ? "Accounts" : "Dashboard"}
+              {PORTAL_TAB_LABELS[activeTab] || "Dashboard"}
             </h1>
             <p className="text-sm text-slate-500 mt-1">
               {activeTab === "campaigns"
                 ? "Live performance across your outbound campaigns"
                 : activeTab === "accounts"
                   ? `${accounts?.total || 0} target accounts in your TAL`
-                  : `${meetings.length} meetings on your portal`}
+                  : activeTab === "meetings"
+                    ? `${meetings.length} meetings on your portal`
+                    : activeTab === "inbox"
+                      ? "All replies from your active campaigns"
+                      : activeTab === "leads"
+                        ? "Lead list managed by your Thyleads team"
+                        : activeTab === "templates"
+                          ? "Email templates used across your campaigns"
+                          : activeTab === "mailboxes"
+                            ? "Sending mailboxes, domains, and servers"
+                            : "Periodic performance reports"}
             </p>
           </div>
         </div>
@@ -323,7 +381,7 @@ export default function ClientPortal() {
           <CampaignsSection smartlead={smartlead} loading={smartleadLoading} error={smartleadError} projectId={projectId} />
         )}
 
-        {activeTab === "dashboard" && (
+        {activeTab === "meetings" && (
           <div className="flex gap-6">
             <div className="flex-1 min-w-0">
               <DashboardView
@@ -344,9 +402,41 @@ export default function ClientPortal() {
         {activeTab === "accounts" && (
           <AccountsSection
             groups={accounts?.groups || []}
+            columns={accounts?.columns || []}
             loading={accountsLoading}
             error={accountsError}
           />
+        )}
+
+        {activeTab === "inbox" && projectId && (
+          <ClientInbox projectId={projectId} />
+        )}
+
+        {activeTab === "leads" && projectId && (
+          <ClientLeadsPortal projectId={projectId} clientName={user.name} />
+        )}
+
+        {activeTab === "templates" && projectId && (
+          <ClientTemplatesPortal projectId={projectId} clientName={user.name} />
+        )}
+
+        {activeTab === "mailboxes" && projectId && (
+          <ClientMailboxes projectId={projectId} clientName={user.name} actorEmail="" />
+        )}
+
+        {activeTab === "reports" && (
+          <section className="bg-white border border-slate-200 rounded-xl p-10">
+            <div className="flex flex-col items-center text-center max-w-md mx-auto">
+              <div className="w-12 h-12 rounded-xl bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center mb-4">
+                <BarChart3 size={22} />
+              </div>
+              <h2 className="text-base font-semibold text-slate-800">Reports</h2>
+              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                Weekly and monthly performance reports for your campaigns will land here.
+              </p>
+              <span className="mt-4 inline-flex items-center px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[10px] font-semibold uppercase tracking-wider">Coming soon</span>
+            </div>
+          </section>
         )}
       </div>
 
@@ -1473,20 +1563,46 @@ function DetailMetric({ label, value, sub, accent }: { label: string; value: str
   );
 }
 
+type ClientAccountColumn = {
+  key: string;
+  label: string;
+  type: "text" | "number" | "url";
+  system?: boolean;
+  custom?: boolean;
+};
+
 type ClientAccountGroup = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string }[];
+  domains: { domain: string; company: string; extras?: Record<string, string> }[];
+  extras?: Record<string, string>;
 };
 
-function AccountsSection({ groups, loading, error }: { groups: ClientAccountGroup[]; loading: boolean; error: string }) {
+function colLetterForPortal(n: number): string {
+  let s = "";
+  let x = n;
+  while (x >= 0) {
+    s = String.fromCharCode(65 + (x % 26)) + s;
+    x = Math.floor(x / 26) - 1;
+  }
+  return s;
+}
+
+function AccountsSection({ groups, columns, loading, error }: { groups: ClientAccountGroup[]; columns: ClientAccountColumn[]; loading: boolean; error: string }) {
   const [search, setSearch] = useState("");
 
+  const extraCols = columns.filter((c) => !c.system);
+
   const flatRows = (() => {
-    const out: { domain: string; company: string; rootKey: string }[] = [];
+    const out: { domain: string; company: string; rootKey: string; extras: Record<string, string> }[] = [];
     for (const g of groups) {
-      for (const d of g.domains) out.push({ domain: d.domain, company: d.company || g.company || "", rootKey: g.rootKey });
+      for (const d of g.domains) out.push({
+        domain: d.domain,
+        company: d.company || g.company || "",
+        rootKey: g.rootKey,
+        extras: { ...(g.extras || {}), ...(d.extras || {}) },
+      });
     }
     return out;
   })();
@@ -1494,7 +1610,11 @@ function AccountsSection({ groups, loading, error }: { groups: ClientAccountGrou
   const filtered = flatRows.filter((r) => {
     const q = search.trim().toLowerCase();
     if (!q) return true;
-    return r.domain.includes(q) || r.company.toLowerCase().includes(q) || r.rootKey.includes(q);
+    if (r.domain.includes(q) || r.company.toLowerCase().includes(q) || r.rootKey.includes(q)) return true;
+    for (const v of Object.values(r.extras)) {
+      if (String(v).toLowerCase().includes(q)) return true;
+    }
+    return false;
   });
 
   return (
@@ -1544,11 +1664,19 @@ function AccountsSection({ groups, loading, error }: { groups: ClientAccountGrou
                   <th className="sticky left-0 z-30 bg-[#f1f3f4] w-12 h-7 px-2 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
                   <th className="h-7 px-3 border-b border-r border-slate-300 text-[10.5px] font-semibold text-center min-w-30">A</th>
                   <th className="h-7 px-3 border-b border-r border-slate-300 text-[10.5px] font-semibold text-center min-w-30">B</th>
+                  {extraCols.map((_, idx) => (
+                    <th key={`letter-${idx}`} className="h-7 px-3 border-b border-r border-slate-300 text-[10.5px] font-semibold text-center min-w-35">
+                      {colLetterForPortal(idx + 2)}
+                    </th>
+                  ))}
                 </tr>
                 <tr className="sticky top-7 z-20 bg-white text-slate-700">
                   <th className="sticky left-0 z-30 bg-[#f8f9fa] w-12 h-9 px-2 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">1</th>
                   <th className="h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-65">Domain</th>
                   <th className="h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-80">Company</th>
+                  {extraCols.map((c) => (
+                    <th key={c.key} className="h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-35">{c.label}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -1557,6 +1685,21 @@ function AccountsSection({ groups, loading, error }: { groups: ClientAccountGrou
                     <td className="sticky left-0 z-10 bg-[#f8f9fa] w-12 h-8 px-2 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums">{i + 2}</td>
                     <td className="h-8 px-3 border-b border-r border-slate-200 text-slate-900 font-medium">{r.domain}</td>
                     <td className="h-8 px-3 border-b border-r border-slate-200 text-slate-700 truncate max-w-md">{r.company || <span className="text-slate-300">—</span>}</td>
+                    {extraCols.map((c) => {
+                      const v = r.extras[c.key] || "";
+                      if (!v) return <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-slate-300">—</td>;
+                      if (c.type === "url") {
+                        const href = v.startsWith("http") ? v : `https://${v}`;
+                        return (
+                          <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-[#6800FF] truncate max-w-65">
+                            <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">{v}</a>
+                          </td>
+                        );
+                      }
+                      return (
+                        <td key={c.key} className={`h-8 px-3 border-b border-r border-slate-200 text-slate-700 truncate max-w-50 ${c.type === "number" ? "tabular-nums text-right" : ""}`}>{v}</td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>

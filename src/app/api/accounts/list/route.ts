@@ -18,13 +18,24 @@ async function actorRole(email: string): Promise<string> {
   return u?.role || "";
 }
 
-type StoredRow = { domain: string; company: string; dnc: boolean; rootKey: string };
+type StoredRow = { domain: string; company: string; dnc: boolean; rootKey: string; extras?: Record<string, string> };
 
 type Group = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string }[];
+  domains: { domain: string; company: string; extras: Record<string, string> }[];
+  extras: Record<string, string>;
+};
+
+type ColumnConfig = {
+  key: string;
+  label: string;
+  type: "text" | "number" | "url";
+  needles?: string[];
+  system?: boolean;
+  custom?: boolean;
+  sourceHeader?: string;
 };
 
 const TLD_PRIORITY = [".com", ".io", ".co", ".org", ".net", ".ai"];
@@ -79,6 +90,7 @@ export async function GET(req: NextRequest) {
       updatedAt?: Date | null;
       source?: string;
       googleSheet?: GoogleSheetMeta;
+      columns?: ColumnConfig[];
     }>(),
   ]);
   if (!project) {
@@ -137,6 +149,7 @@ export async function GET(req: NextRequest) {
       updatedAt: null,
       source: "none",
       googleSheet: null,
+      columns: [],
       syncedNow: false,
       syncError: "",
     });
@@ -161,17 +174,22 @@ export async function GET(req: NextRequest) {
   const grouped = new Map<string, Group>();
   for (const r of surviving) {
     const key = r.rootKey || rootKeyFor(r.domain) || r.domain;
+    const extras = r.extras || {};
     const g = grouped.get(key);
     if (!g) {
       grouped.set(key, {
         rootKey: key,
         displayDomain: r.domain,
         company: r.company,
-        domains: [{ domain: r.domain, company: r.company }],
+        domains: [{ domain: r.domain, company: r.company, extras }],
+        extras: { ...extras },
       });
     } else {
-      g.domains.push({ domain: r.domain, company: r.company });
+      g.domains.push({ domain: r.domain, company: r.company, extras });
       if (!g.company && r.company) g.company = r.company;
+      for (const [k, v] of Object.entries(extras)) {
+        if (!g.extras[k] && v) g.extras[k] = v;
+      }
     }
   }
 
@@ -226,6 +244,7 @@ export async function GET(req: NextRequest) {
     updatedAt: snapshot.updatedAt?.toISOString?.() || null,
     source: snapshot.source || "upload",
     googleSheet: gsOut,
+    columns: snapshot.columns || [],
     syncedNow,
     syncError,
   });

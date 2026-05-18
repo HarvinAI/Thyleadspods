@@ -1,0 +1,113 @@
+import LeadsSheet from "@/lib/models/leads-sheet";
+import { fetchTabRows } from "@/lib/google-sheets";
+import { defaultLeadColumns, detectLeadHeader, mergeWithDefaults, type LeadColumn } from "@/lib/leads-columns";
+
+function coerceValue(raw: unknown): string {
+  if (raw === null || raw === undefined) return "";
+  return String(raw).trim();
+}
+
+export type LeadsSyncResult = {
+  uploaded: number;
+  headers: string[];
+  detectedColumns: { key: string; sourceHeader: string }[];
+};
+
+export function resolveLeadColumnHeaders(headers: string[], cols: LeadColumn[]): LeadColumn[] {
+  const claimed = new Set<string>();
+  return cols.map((c) => {
+    const sourceHeader = detectLeadHeader(headers, c.needles || [], claimed) || "";
+    if (sourceHeader) claimed.add(sourceHeader);
+    return { ...c, sourceHeader };
+  });
+}
+
+export function rowsFromTabular(rawRows: Record<string, unknown>[], cols: LeadColumn[]): { id: string; extras: Record<string, string> }[] {
+  const out: { id: string; extras: Record<string, string> }[] = [];
+  rawRows.forEach((r, idx) => {
+    const extras: Record<string, string> = {};
+    let hasAny = false;
+    for (const col of cols) {
+      if (!col.sourceHeader) continue;
+      const v = coerceValue(r[col.sourceHeader]);
+      if (v) { extras[col.key] = v; hasAny = true; }
+    }
+    if (!hasAny) return;
+    out.push({ id: `r${idx + 1}`, extras });
+  });
+  return out;
+}
+
+export async function syncLeadsFromGoogleSheet(args: {
+  projectId: string;
+  spreadsheetId: string;
+  tabTitle: string;
+  tabSheetId?: number | null;
+  sheetUrl?: string;
+  actor?: string;
+}): Promise<LeadsSyncResult> {
+  const rawRows = await fetchTabRows(args.spreadsheetId, args.tabTitle);
+  if (rawRows.length === 0) {
+    throw new Error("Tab has no rows after header");
+  }
+
+  const headers = Object.keys(rawRows[0] || {});
+
+  const existing = await LeadsSheet.findOne({ projectId: args.projectId }).select("_id columns googleSheet.connectedAt googleSheet.sheetUrl").lean<{
+    _id: unknown;
+    columns?: LeadColumn[];
+    googleSheet?: { connectedAt?: Date | null; sheetUrl?: string };
+  }>();
+
+  const baseCols: LeadColumn[] = (existing?.columns && existing.columns.length > 0)
+    ? mergeWithDefaults(existing.columns)
+    : defaultLeadColumns();
+  const resolved = resolveLeadColumnHeaders(headers, baseCols);
+
+  const parsed = rowsFromTabular(rawRows, resolved);
+
+  const googleSheetDoc = {
+    sheetUrl: args.sheetUrl || existing?.googleSheet?.sheetUrl || "",
+    spreadsheetId: args.spreadsheetId,
+    tabTitle: args.tabTitle,
+    tabSheetId: typeof args.tabSheetId === "number" ? args.tabSheetId : null,
+    connectedAt: existing?.googleSheet?.connectedAt || new Date(),
+    connectedBy: args.actor?.toLowerCase() || "",
+    lastSyncAt: new Date(),
+    lastSyncError: "",
+    detectedHeaders: headers,
+  };
+
+  const $set: Record<string, unknown> = {
+    rows: parsed,
+    totals: { uploaded: parsed.length },
+    source: "google-sheet",
+    googleSheet: googleSheetDoc,
+    columns: resolved,
+    originalFileName: `${args.tabTitle} · ${args.spreadsheetId.slice(0, 8)}…`,
+    updatedAt: new Date(),
+  };
+  if (args.actor) $set.uploadedBy = args.actor.toLowerCase();
+
+  if (existing) {
+    await LeadsSheet.updateOne({ _id: existing._id }, { $set });
+  } else {
+    await LeadsSheet.create({
+      projectId: args.projectId,
+      ...$set,
+    });
+  }
+
+  return {
+    uploaded: parsed.length,
+    headers,
+    detectedColumns: resolved.filter((c) => c.sourceHeader).map((c) => ({ key: c.key, sourceHeader: c.sourceHeader || "" })),
+  };
+}
+
+export async function recordLeadsSyncError(projectId: string, message: string): Promise<void> {
+  await LeadsSheet.updateOne(
+    { projectId },
+    { $set: { "googleSheet.lastSyncError": message } },
+  );
+}

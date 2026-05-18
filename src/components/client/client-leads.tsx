@@ -1,0 +1,687 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check } from "lucide-react";
+
+type SheetTab = { title: string; sheetId: number; rowCount: number; columnCount: number };
+
+type LeadColumn = {
+  key: string;
+  label: string;
+  type: "text" | "url";
+  needles?: string[];
+  system?: boolean;
+  custom?: boolean;
+  sourceHeader?: string;
+};
+
+type LeadRow = { id: string; extras: Record<string, string> };
+
+type LeadGoogleSheetMeta = {
+  sheetUrl: string;
+  spreadsheetId: string;
+  tabTitle: string;
+  tabSheetId: number | null;
+  connectedAt: string | null;
+  connectedBy: string;
+  lastSyncAt: string | null;
+  lastSyncError: string;
+  detectedHeaders: string[];
+};
+
+type LeadListResponse = {
+  rows: LeadRow[];
+  totals: { uploaded: number };
+  googleSheet?: LeadGoogleSheetMeta | null;
+  columns: LeadColumn[];
+  syncedNow?: boolean;
+  syncError?: string;
+  updatedAt: string | null;
+};
+
+export default function ClientLeads({ projectId, clientName, actorEmail }: { projectId: string; clientName: string; actorEmail: string }) {
+  const [data, setData] = useState<LeadListResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadFlash, setUploadFlash] = useState("");
+  const [uploadError, setUploadError] = useState("");
+  const [sheetModalOpen, setSheetModalOpen] = useState(false);
+  const [columnsModalOpen, setColumnsModalOpen] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  const fetchData = useCallback(async () => {
+    if (!actorEmail) return;
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
+      const json = await res.json();
+      if (!res.ok) { setError(json.error || "Failed to load leads"); return; }
+      setData(json);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setLoading(false);
+    }
+  }, [projectId, actorEmail]);
+
+  useEffect(() => { void fetchData(); }, [fetchData]);
+
+  const handleUpload = useCallback(async (file: File) => {
+    if (!actorEmail) return;
+    setUploading(true);
+    setUploadError("");
+    setUploadFlash("");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("actor", actorEmail);
+      fd.append("projectId", projectId);
+      const res = await fetch("/api/leads/upload", { method: "POST", body: fd });
+      const json = await res.json();
+      if (!res.ok) { setUploadError(json.error || "Upload failed"); return; }
+      setUploadFlash(`Uploaded ${json.uploaded} leads`);
+      await fetchData();
+    } catch (e) {
+      setUploadError(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }, [actorEmail, projectId, fetchData]);
+
+  const rows = useMemo(() => data?.rows || [], [data?.rows]);
+  const columns = useMemo<LeadColumn[]>(() => data?.columns || [], [data?.columns]);
+  const updatedAt = data?.updatedAt || null;
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((r) => {
+      for (const v of Object.values(r.extras || {})) {
+        if (String(v).toLowerCase().includes(q)) return true;
+      }
+      return false;
+    });
+  }, [rows, search]);
+
+  function colLetter(n: number): string {
+    let s = "";
+    let x = n;
+    while (x >= 0) {
+      s = String.fromCharCode(65 + (x % 26)) + s;
+      x = Math.floor(x / 26) - 1;
+    }
+    return s;
+  }
+
+  const filteredIds = useMemo(() => filtered.map((r) => r.id), [filtered]);
+  const selectedVisible = useMemo(() => filteredIds.filter((id) => selected.has(id)), [filteredIds, selected]);
+  const allVisibleSelected = filteredIds.length > 0 && selectedVisible.length === filteredIds.length;
+  const someVisibleSelected = selectedVisible.length > 0 && !allVisibleSelected;
+
+  function toggleRow(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+  function toggleAllVisible() {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const id of filteredIds) next.delete(id);
+      } else {
+        for (const id of filteredIds) next.add(id);
+      }
+      return next;
+    });
+  }
+  function clearSelection() { setSelected(new Set()); }
+
+  function exportRows(scope: "selected" | "all") {
+    const source = scope === "selected" ? filtered.filter((r) => selected.has(r.id)) : filtered;
+    if (source.length === 0) return;
+    const headerRow = columns.map((c) => c.label);
+    const dataRows = source.map((r) => columns.map((c) => r.extras?.[c.key] || ""));
+    const csv = [headerRow, ...dataRows].map((row) =>
+      row.map((cell) => {
+        const s = String(cell ?? "");
+        if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+        return s;
+      }).join(",")
+    ).join("\r\n");
+    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    const safe = (clientName || "leads").replace(/\s+/g, "_");
+    a.download = `${safe}_leads_${scope === "selected" ? `${source.length}_selected` : `${source.length}`}_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3 flex-wrap">
+        <div className="min-w-0">
+          <h2 className="text-[14px] font-semibold text-slate-800">Leads</h2>
+          <p className="text-[11px] text-slate-500 mt-0.5">
+            {rows.length.toLocaleString()} leads for {clientName}
+            {data?.googleSheet && (
+              <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#6800FF]">
+                <Link2 size={9} /> {data.googleSheet.tabTitle}{data.syncedNow ? " · synced" : ""}
+              </span>
+            )}
+            {data?.syncError && (
+              <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-semibold text-rose-700">
+                <AlertTriangle size={9} /> {data.syncError}
+              </span>
+            )}
+            {updatedAt && <span className="ml-2 text-slate-400">· last synced {new Date(updatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search…"
+              className="w-44 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+            />
+          </div>
+          <button
+            onClick={() => setColumnsModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"
+          >
+            <Settings2 size={12} /> Columns ({columns.length})
+          </button>
+          <button
+            onClick={() => fileRef.current?.click()}
+            disabled={uploading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-60"
+          >
+            {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Upload XLSX
+          </button>
+          <button
+            onClick={() => setSheetModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors"
+          >
+            <Link2 size={12} /> {data?.googleSheet ? "Change Sheet" : "Connect Sheet"}
+          </button>
+          <button
+            onClick={() => exportRows(selected.size > 0 ? "selected" : "all")}
+            disabled={filtered.length === 0}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors disabled:opacity-50 ${
+              selected.size > 0
+                ? "text-white bg-emerald-600 hover:bg-emerald-700"
+                : "text-slate-700 bg-white border border-slate-200 hover:bg-slate-50"
+            }`}
+            title={selected.size > 0 ? `Export ${selected.size} selected lead${selected.size === 1 ? "" : "s"} as CSV` : "Export all visible leads as CSV"}
+          >
+            <Download size={12} />
+            {selected.size > 0 ? `Export ${selected.size}` : "Export CSV"}
+          </button>
+          <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
+            <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void handleUpload(f);
+            }}
+          />
+        </div>
+      </div>
+
+      {(uploadError || uploadFlash) && (
+        <div className={`mx-4 mt-3 text-xs px-3 py-2 rounded-lg border ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
+          {uploadError || uploadFlash}
+        </div>
+      )}
+
+      {selected.size > 0 && (
+        <div className="mx-4 mt-3 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 flex-wrap">
+          <p className="text-[12px] font-semibold text-emerald-800 flex items-center gap-1.5">
+            <Check size={12} /> {selected.size} lead{selected.size === 1 ? "" : "s"} selected
+          </p>
+          <div className="flex items-center gap-1.5">
+            <button onClick={() => exportRows("selected")} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md">
+              <Download size={11} /> Export selected
+            </button>
+            <button onClick={clearSelection} className="px-2.5 py-1 text-[11.5px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-md">Clear</button>
+          </div>
+        </div>
+      )}
+
+      {(() => {
+        const unmapped = columns.filter((c) => !c.custom && !c.sourceHeader);
+        const detected = data?.googleSheet?.detectedHeaders || [];
+        if (unmapped.length === 0) return null;
+        return (
+          <div className="mx-4 mt-3 px-3.5 py-2.5 rounded-lg bg-amber-50 border border-amber-200">
+            <p className="text-[12px] font-semibold text-amber-900 flex items-center gap-1.5 mb-1.5">
+              <AlertTriangle size={12} />
+              <span>{unmapped.length} column{unmapped.length === 1 ? "" : "s"} couldn&apos;t be auto-detected from your sheet</span>
+            </p>
+            <p className="text-[11.5px] text-amber-900">
+              <span className="font-semibold">Unmapped:</span>{" "}
+              {unmapped.map((c) => (
+                <code key={c.key} className="ml-1 px-1.5 py-0.5 rounded bg-white border border-amber-200 text-amber-900 text-[10.5px] font-semibold">{c.label}</code>
+              ))}
+            </p>
+            {detected.length > 0 && (
+              <p className="text-[11.5px] text-amber-900 mt-1.5">
+                <span className="font-semibold">Your sheet headers:</span>{" "}
+                {detected.map((h) => (
+                  <code key={h} className="ml-1 px-1.5 py-0.5 rounded bg-white border border-amber-200 text-amber-800 text-[10.5px] font-mono">{h}</code>
+                ))}
+              </p>
+            )}
+            <p className="text-[11px] text-amber-800 mt-2">
+              Rename a sheet header to match an unmapped column (e.g. <span className="font-mono">Last Name</span>), then click{" "}
+              <button onClick={fetchData} className="underline font-semibold">Refresh</button>. Or open{" "}
+              <button onClick={() => setColumnsModalOpen(true)} className="underline font-semibold">Columns</button> to add a custom alias.
+            </p>
+          </div>
+        );
+      })()}
+
+      <div className="min-h-[calc(100vh-200px)] max-h-[calc(100vh-110px)] overflow-auto">
+        {loading && rows.length === 0 ? (
+          <div className="flex items-center justify-center py-16 text-sm text-slate-400">
+            <Loader2 size={14} className="animate-spin mr-2" /> Loading leads…
+          </div>
+        ) : error ? (
+          <div className="m-4 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-16 text-sm text-slate-400">
+            <Users size={22} className="text-slate-300 mx-auto mb-2" />
+            {rows.length > 0 ? "No matches for your search." : (
+              <>
+                No leads yet for this client.<br />
+                <span className="text-[11px] text-slate-400">Connect a Google Sheet or upload an XLSX to get started.</span>
+              </>
+            )}
+          </div>
+        ) : (
+          <table className="border-collapse text-[12.5px]" style={{ minWidth: "100%" }}>
+            <thead>
+              <tr className="sticky top-0 z-20 bg-[#f1f3f4] text-slate-600">
+                <th className="sticky left-0 z-30 bg-[#f1f3f4] w-10 h-7 px-2 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
+                <th className="sticky left-10 z-30 bg-[#f1f3f4] w-12 h-7 px-2 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
+                {columns.map((_, idx) => (
+                  <th key={`letter-${idx}`} className="h-7 px-3 border-b border-r border-slate-300 text-[10.5px] font-semibold text-center min-w-[140px]">
+                    {colLetter(idx)}
+                  </th>
+                ))}
+              </tr>
+              <tr className="sticky top-7 z-20 bg-white text-slate-700">
+                <th className="sticky left-0 z-30 bg-[#f8f9fa] w-10 h-9 px-2 border-b border-r border-slate-300 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all visible leads"
+                    checked={allVisibleSelected}
+                    ref={(el) => { if (el) el.indeterminate = someVisibleSelected; }}
+                    onChange={toggleAllVisible}
+                    className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
+                  />
+                </th>
+                <th className="sticky left-10 z-30 bg-[#f8f9fa] w-12 h-9 px-2 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">1</th>
+                {columns.map((c) => (
+                  <th key={c.key} className="h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-[160px]">
+                    {c.label}
+                    {c.sourceHeader && c.sourceHeader !== c.label && (
+                      <span className="ml-1 text-[10px] font-normal text-slate-400" title={`mapped from "${c.sourceHeader}"`}>· {c.sourceHeader}</span>
+                    )}
+                    {!c.sourceHeader && (
+                      <span className="ml-1 text-[10px] font-normal text-amber-600" title="No matching column found in your sheet. Rename the sheet header to match this label.">· unmapped</span>
+                    )}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((r, i) => {
+                const isSelected = selected.has(r.id);
+                return (
+                <tr key={r.id || i} className={isSelected ? "bg-emerald-50/40" : "hover:bg-[#f0fbff]"}>
+                  <td className={`sticky left-0 z-10 w-10 h-8 px-2 border-b border-r border-slate-200 text-center ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select lead ${i + 1}`}
+                      checked={isSelected}
+                      onChange={() => toggleRow(r.id)}
+                      className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
+                    />
+                  </td>
+                  <td className={`sticky left-10 z-10 w-12 h-8 px-2 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>{i + 2}</td>
+                  {columns.map((c) => {
+                    const v = r.extras?.[c.key] || "";
+                    if (!v) return <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-slate-300">—</td>;
+                    if (c.type === "url") {
+                      const href = v.startsWith("http") ? v : `https://${v}`;
+                      return (
+                        <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-[#6800FF] truncate max-w-[280px]">
+                          <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">{v}</a>
+                        </td>
+                      );
+                    }
+                    return (
+                      <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-slate-700 truncate max-w-[280px]">{v}</td>
+                    );
+                  })}
+                </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {sheetModalOpen && (
+        <LeadsConnectSheetModal
+          actor={actorEmail}
+          projectId={projectId}
+          current={data?.googleSheet || null}
+          onClose={() => setSheetModalOpen(false)}
+          onConnected={async () => { setSheetModalOpen(false); await fetchData(); }}
+        />
+      )}
+
+      {columnsModalOpen && (
+        <LeadsColumnsModal
+          actor={actorEmail}
+          projectId={projectId}
+          current={columns}
+          onClose={() => setColumnsModalOpen(false)}
+          onSaved={async () => { setColumnsModalOpen(false); await fetchData(); }}
+        />
+      )}
+    </section>
+  );
+}
+
+function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnected }: {
+  actor: string;
+  projectId: string;
+  current: LeadGoogleSheetMeta | null;
+  onClose: () => void;
+  onConnected: () => Promise<void> | void;
+}) {
+  const [sheetUrl, setSheetUrl] = useState(current?.sheetUrl || "");
+  const [tabs, setTabs] = useState<SheetTab[] | null>(null);
+  const [spreadsheetId, setSpreadsheetId] = useState<string>("");
+  const [selectedTab, setSelectedTab] = useState<string>(current?.tabTitle || "");
+  const [loadingTabs, setLoadingTabs] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  async function loadTabs() {
+    setLoadingTabs(true);
+    setError("");
+    setSuccess("");
+    try {
+      const res = await fetch("/api/leads/connect-sheet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor, projectId, sheetUrl }),
+      });
+      const json = await res.json();
+      if (!res.ok) { setError(json.error || "Failed to read sheet"); setTabs(null); return; }
+      setTabs(json.tabs);
+      setSpreadsheetId(json.spreadsheetId);
+      if (!selectedTab && json.tabs?.length) setSelectedTab(json.tabs[0].title);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Network error");
+    } finally { setLoadingTabs(false); }
+  }
+
+  async function connect() {
+    if (!selectedTab) return;
+    setSaving(true); setError(""); setSuccess("");
+    try {
+      const tabMeta = tabs?.find((t) => t.title === selectedTab);
+      const res = await fetch("/api/leads/save-tab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor, projectId, sheetUrl, spreadsheetId, tabTitle: selectedTab, tabSheetId: tabMeta?.sheetId }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "Sync failed");
+        setSaving(false);
+        return;
+      }
+      const mapped = (json.detectedColumns || []).length;
+      setSuccess(`Synced ${json.uploaded ?? 0} leads from "${selectedTab}". Mapped ${mapped} columns.`);
+      await onConnected();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Network error");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><Link2 size={15} /></span>
+            <div>
+              <h2 className="text-[14px] font-bold text-slate-900">Connect Google Sheet · Leads</h2>
+              <p className="text-[11px] text-slate-500">Live sync — the Leads tab refreshes every time it&apos;s opened.</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"><X size={15} /></button>
+        </div>
+        <div className="px-5 py-4 space-y-4 max-h-[60vh] overflow-y-auto">
+          <div>
+            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Step 1 · Sheet URL</label>
+            <p className="text-[11px] text-slate-500 mt-0.5 mb-2">Paste the link. The sheet must be set to <span className="font-semibold">&quot;Anyone with the link can view&quot;</span>.</p>
+            <div className="flex gap-2">
+              <input
+                value={sheetUrl}
+                onChange={(e) => setSheetUrl(e.target.value)}
+                placeholder="https://docs.google.com/spreadsheets/d/…"
+                className="flex-1 px-3 py-2 text-[12.5px] font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+              />
+              <button onClick={loadTabs} disabled={loadingTabs || !sheetUrl.trim()} className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-lg transition-colors disabled:opacity-50">
+                {loadingTabs ? <Loader2 size={12} className="animate-spin" /> : null} Load tabs
+              </button>
+            </div>
+          </div>
+          {tabs && (
+            <div>
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Step 2 · Pick a tab</label>
+              <p className="text-[11px] text-slate-500 mt-0.5 mb-2">{tabs.length} {tabs.length === 1 ? "tab" : "tabs"} found.</p>
+              <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                {tabs.map((t) => (
+                  <button key={t.title} onClick={() => setSelectedTab(t.title)} className={`w-full text-left px-3 py-2 rounded-lg border transition-colors flex items-center justify-between gap-2 ${selectedTab === t.title ? "border-[#6800FF] bg-[#f0e6ff]" : "border-slate-200 hover:bg-slate-50"}`}>
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${selectedTab === t.title ? "border-[#6800FF] bg-[#6800FF]" : "border-slate-300"}`} />
+                      <span className="text-[13px] font-semibold text-slate-900 truncate">{t.title}</span>
+                    </span>
+                    <span className="text-[10px] text-slate-500 tabular-nums shrink-0">{t.rowCount} rows</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-[11px] text-slate-600">
+            <p className="font-semibold text-slate-700 mb-1">Columns we&apos;ll auto-detect:</p>
+            <p className="text-slate-500">Full Name, First Name, Last Name, Job Title, Contact LinkedIn, Company Name, Category, Website, Company LinkedIn — matched by header name (case-insensitive).</p>
+          </div>
+          {error && <div className="text-[12px] px-3 py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700">{error}</div>}
+          {success && <div className="text-[12px] px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">{success}</div>}
+        </div>
+        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center justify-end gap-2">
+          <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors">Cancel</button>
+          <button onClick={connect} disabled={saving || !selectedTab || !tabs || tabs.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg transition-colors">
+            {saving ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
+            {saving ? "Connecting…" : "Connect & Sync"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LeadsColumnsModal({ actor, projectId, current, onClose, onSaved }: {
+  actor: string;
+  projectId: string;
+  current: LeadColumn[];
+  onClose: () => void;
+  onSaved: () => Promise<void> | void;
+}) {
+  const initialCustom = current.filter((c) => c.custom);
+  const [selected, setSelected] = useState<LeadColumn[]>(initialCustom);
+  const [customLabel, setCustomLabel] = useState("");
+  const [customType, setCustomType] = useState<"text" | "url">("text");
+  const [customNeedles, setCustomNeedles] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState("");
+
+  const defaults = current.filter((c) => !c.custom);
+  const enabledKeys = new Set(selected.map((c) => c.key));
+
+  function removeColumn(key: string) {
+    setSelected((prev) => prev.filter((c) => c.key !== key));
+  }
+
+  function addCustom() {
+    const label = customLabel.trim();
+    if (!label) return;
+    const key = label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    if (!key) return;
+    if (enabledKeys.has(key)) { setErr("That column already exists."); return; }
+    const needles = customNeedles
+      .split(",")
+      .map((n) => n.trim().toLowerCase())
+      .filter(Boolean);
+    setSelected((prev) => [...prev, {
+      key,
+      label,
+      type: customType,
+      needles: needles.length > 0 ? needles : [label.toLowerCase()],
+      custom: true,
+    }]);
+    setCustomLabel("");
+    setCustomNeedles("");
+    setCustomType("text");
+    setErr("");
+  }
+
+  async function save() {
+    setSaving(true);
+    setErr("");
+    try {
+      const res = await fetch("/api/leads/columns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor, projectId, columns: selected }),
+      });
+      const json = await res.json();
+      if (!res.ok) { setErr(json.error || "Failed to save columns"); return; }
+      await onSaved();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Network error");
+    } finally { setSaving(false); }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><Settings2 size={15} /></span>
+            <div>
+              <h2 className="text-[14px] font-bold text-slate-900">Manage columns · Leads</h2>
+              <p className="text-[11px] text-slate-500">The 9 default columns are always on. Add extras here.</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"><X size={15} /></button>
+        </div>
+        <div className="px-5 py-4 space-y-5 max-h-[65vh] overflow-y-auto">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Default columns</p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {defaults.map((c) => (
+                <div key={c.key} className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[12px] text-slate-700 truncate" title={c.label}>{c.label}</div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Custom columns ({selected.length})</p>
+            </div>
+            {selected.length === 0 ? (
+              <p className="text-[11.5px] text-slate-400 italic">No custom columns yet.</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {selected.map((c) => (
+                  <li key={c.key} className="flex items-center justify-between px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                    <div className="min-w-0">
+                      <p className="text-[12.5px] font-semibold text-slate-800 truncate">{c.label}</p>
+                      <p className="text-[10.5px] text-slate-500 truncate">{c.type} · matches: {(c.needles || []).join(", ") || c.label.toLowerCase()}</p>
+                    </div>
+                    <button onClick={() => removeColumn(c.key)} className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50">
+                      <Trash2 size={13} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="border-t border-slate-200 pt-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Add a custom column</p>
+            <div className="grid grid-cols-[1fr_120px] gap-2 mb-2">
+              <input
+                value={customLabel}
+                onChange={(e) => setCustomLabel(e.target.value)}
+                placeholder="Column label (e.g. Phone)"
+                className="px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+              />
+              <select
+                value={customType}
+                onChange={(e) => setCustomType(e.target.value as "text" | "url")}
+                className="px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
+              >
+                <option value="text">Text</option>
+                <option value="url">URL</option>
+              </select>
+            </div>
+            <input
+              value={customNeedles}
+              onChange={(e) => setCustomNeedles(e.target.value)}
+              placeholder="Header aliases, comma separated (e.g. phone, mobile, contact number)"
+              className="w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 mb-2"
+            />
+            <button onClick={addCustom} disabled={!customLabel.trim()} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-50">
+              <Plus size={12} /> Add column
+            </button>
+          </div>
+          {err && <div className="text-[12px] px-3 py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700">{err}</div>}
+        </div>
+        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center justify-end gap-2">
+          <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors">Cancel</button>
+          <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg transition-colors">
+            {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save & re-sync
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

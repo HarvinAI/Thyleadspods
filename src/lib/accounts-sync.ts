@@ -2,6 +2,7 @@ import AccountsSheet from "@/lib/models/accounts-sheet";
 import AccountsDailySnapshot from "@/lib/models/accounts-daily-snapshot";
 import { fetchTabRows } from "@/lib/google-sheets";
 import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
+import { detectHeader, type AccountColumn } from "@/lib/accounts-columns";
 
 function todayKey(d: Date = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -38,16 +39,19 @@ const COMPANY_NEEDLES = ["company", "account", "organization", "organisation", "
 const COMPANY_NAME_ONLY_NEEDLES = ["name"];
 
 function detectColumn(headers: string[], needles: string[]): string | null {
-  const lower = headers.map((h) => h.trim().toLowerCase());
-  for (const needle of needles) {
-    const idx = lower.indexOf(needle);
-    if (idx >= 0) return headers[idx];
+  return detectHeader(headers, needles);
+}
+
+function coerceValue(raw: unknown, type: AccountColumn["type"]): string {
+  if (raw === null || raw === undefined) return "";
+  const s = String(raw).trim();
+  if (!s) return "";
+  if (type === "number") {
+    const cleaned = s.replace(/[,_\s]/g, "");
+    const n = Number(cleaned);
+    return Number.isFinite(n) ? String(n) : s;
   }
-  for (const needle of needles) {
-    const idx = lower.findIndex((h) => h.includes(needle));
-    if (idx >= 0) return headers[idx];
-  }
-  return null;
+  return s;
 }
 
 export type SyncResult = {
@@ -81,7 +85,14 @@ export async function syncFromGoogleSheet(args: {
   }
   const companyCol = detectColumn(headers, COMPANY_NEEDLES) || detectColumn(headers, COMPANY_NAME_ONLY_NEEDLES);
 
-  const parsed: { domain: string; company: string; dnc: boolean; rootKey: string }[] = [];
+  const existingConfig = await AccountsSheet.findOne({ projectId: args.projectId }).select("columns").lean<{ columns?: AccountColumn[] }>();
+  const userCols = (existingConfig?.columns || []).filter((c) => !c.system);
+  const resolvedUserCols = userCols.map((c) => ({
+    ...c,
+    sourceHeader: detectHeader(headers, c.needles || []) || "",
+  }));
+
+  const parsed: { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string> }[] = [];
   const seen = new Set<string>();
   let skippedNoDomain = 0;
 
@@ -92,14 +103,20 @@ export async function syncFromGoogleSheet(args: {
     if (seen.has(domain)) continue;
     seen.add(domain);
     const company = companyCol ? String(r[companyCol] ?? "").trim() : "";
-    parsed.push({ domain, company, dnc: false, rootKey: rootKeyFor(domain) });
+    const extras: Record<string, string> = {};
+    for (const col of resolvedUserCols) {
+      if (!col.sourceHeader) continue;
+      const v = coerceValue(r[col.sourceHeader], col.type);
+      if (v) extras[col.key] = v;
+    }
+    parsed.push({ domain, company, dnc: false, rootKey: rootKeyFor(domain), extras });
   }
 
   const uniqueDomainsList = Array.from(new Set(parsed.map((r) => r.rootKey)));
   const uniqueDomains = uniqueDomainsList.length;
   const allRowsList = parsed.map((p) => p.domain);
 
-  const existing = await AccountsSheet.findOne({ projectId: args.projectId }).select("_id googleSheet.connectedAt googleSheet.sheetUrl").lean<{ _id: unknown; googleSheet?: { connectedAt?: Date | null; sheetUrl?: string } }>();
+  const existing = await AccountsSheet.findOne({ projectId: args.projectId }).select("_id googleSheet.connectedAt googleSheet.sheetUrl columns").lean<{ _id: unknown; googleSheet?: { connectedAt?: Date | null; sheetUrl?: string }; columns?: AccountColumn[] }>();
 
   const googleSheetDoc = {
     sheetUrl: args.sheetUrl || existing?.googleSheet?.sheetUrl || "",
@@ -114,6 +131,12 @@ export async function syncFromGoogleSheet(args: {
     companyColumn: companyCol || "",
   };
 
+  const updatedColumns = (existing?.columns || []).map((c) => {
+    if (c.system) return c;
+    const sourceHeader = detectHeader(headers, c.needles || []) || "";
+    return { ...c, sourceHeader };
+  });
+
   const $set: Record<string, unknown> = {
     rows: parsed,
     totals: { uploaded: parsed.length, dnc: 0, net: parsed.length, uniqueDomains },
@@ -122,6 +145,7 @@ export async function syncFromGoogleSheet(args: {
     originalFileName: `${args.tabTitle} · ${args.spreadsheetId.slice(0, 8)}…`,
     updatedAt: new Date(),
   };
+  if (updatedColumns.length > 0) $set.columns = updatedColumns;
   if (args.actor) $set.uploadedBy = args.actor.toLowerCase();
 
   if (existing) {

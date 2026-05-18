@@ -7,6 +7,17 @@ const AccountRowSchema = new Schema({
   company: { type: String, default: "" },
   dnc: { type: Boolean, default: false },
   rootKey: { type: String, default: "" },
+  extras: { type: Schema.Types.Mixed, default: {} },
+}, { _id: false });
+
+const ColumnConfigSchema = new Schema({
+  key: { type: String, required: true },
+  label: { type: String, required: true },
+  type: { type: String, enum: ["text", "number", "url"], default: "text" },
+  needles: { type: [String], default: [] },
+  system: { type: Boolean, default: false },
+  custom: { type: Boolean, default: false },
+  sourceHeader: { type: String, default: "" },
 }, { _id: false });
 
 const SheetSchema = new Schema({
@@ -18,6 +29,7 @@ const SheetSchema = new Schema({
     net: { type: Number, default: 0 },
     uniqueDomains: { type: Number, default: 0 },
   },
+  columns: { type: [ColumnConfigSchema], default: [] },
   manualDnc: { type: [String], default: [] },
   manualDncUpdatedAt: { type: Date, default: null },
   manualDncUpdatedBy: { type: String, default: "" },

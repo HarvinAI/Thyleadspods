@@ -2,7 +2,8 @@
 
 import { use, useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown } from "lucide-react";
+import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff } from "lucide-react";
+import { ALL_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs, type PortalTab } from "@/lib/data-types";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
@@ -12,6 +13,10 @@ import type { ClientDetail, MeetingStatus } from "@/lib/client-data";
 import { fireSideCannons } from "@/lib/confetti-side-cannons";
 import ConfirmDelete from "@/components/confirm-delete";
 import CampaignDetails from "@/components/client/campaign-details";
+import ClientInbox from "@/components/client/client-inbox";
+import ClientLeads from "@/components/client/client-leads";
+import ClientTemplates from "@/components/client/client-templates";
+import ClientMailboxes from "@/components/client/client-mailboxes";
 
 const inputClass = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]";
 
@@ -101,10 +106,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     companyName: "", contactName: "", contactTitle: "", contactEmail: "", contactNumber: "",
   }));
   const [viewMeeting, setViewMeeting] = useState<ClientDetail | null>(null);
-  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "accounts">("meetings");
+  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "accounts" | "leads" | "templates" | "reports" | "mailboxes">("meetings");
+  const [visibilityOpen, setVisibilityOpen] = useState(false);
   const { setCollapsed: setMainSidebarCollapsed } = useSidebar();
   useEffect(() => { setMainSidebarCollapsed(true); }, [setMainSidebarCollapsed]);
-  const [campaignFilterSlot, setCampaignFilterSlot] = useState<HTMLDivElement | null>(null);
   const [popupRemarks, setPopupRemarks] = useState("");
   const [popupAdditionalInfo, setPopupAdditionalInfo] = useState("");
   const [popupSummary, setPopupSummary] = useState("");
@@ -350,7 +355,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               {([
                 { key: "meetings" as const, label: "Meeting Details", icon: Calendar, count: records.length },
                 { key: "campaigns" as const, label: "Campaign Details", icon: Megaphone, count: (project?.smartleadCampaignIds || []).length || undefined },
+                { key: "inbox" as const, label: "Inbox", icon: Inbox },
                 { key: "accounts" as const, label: "Accounts", icon: Building2 },
+                { key: "leads" as const, label: "Leads", icon: Users },
+                { key: "templates" as const, label: "Templates", icon: FileText },
+                { key: "reports" as const, label: "Reports", icon: BarChart3 },
+                { key: "mailboxes" as const, label: "Mailboxes", icon: Mail },
               ]).map((t) => {
                 const Icon = t.icon;
                 const active = activeTab === t.key;
@@ -373,11 +383,23 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 );
               })}
             </nav>
-            {activeTab === "campaigns" && (
-              <div
-                ref={(el) => setCampaignFilterSlot(el)}
-                className="mt-5 pt-4 border-t border-slate-200"
-              />
+            {isAdmin && project && (
+              <div className="mt-5 pt-4 border-t border-slate-200 px-2">
+                <button
+                  onClick={() => setVisibilityOpen(true)}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[12px] text-slate-600 hover:bg-slate-100 transition-colors"
+                  title="Pick which tabs the client sees in their portal"
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <Settings2 size={13} className="shrink-0 text-slate-500" />
+                    <span className="font-semibold">Client portal</span>
+                  </span>
+                  <span className="text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded bg-violet-50 text-[#6800FF]">{effectivePortalTabs(project).length}/{ALL_PORTAL_TABS.length}</span>
+                </button>
+                <p className="text-[10px] text-slate-400 px-2.5 mt-1 leading-snug">
+                  Client sees: <span className="text-slate-600">{effectivePortalTabs(project).map((k) => PORTAL_TAB_LABELS[k]).join(", ")}</span>
+                </p>
+              </div>
             )}
           </div>
         </aside>
@@ -835,13 +857,36 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         )}
 
         {activeTab === "campaigns" && project && (
-          <CampaignDetails projectId={project.id} actorEmail={user?.email || ""} filterSlot={campaignFilterSlot} />
+          <CampaignDetails projectId={project.id} />
         )}
 
         {activeTab === "accounts" && project && (
           <LeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
         )}
 
+        {activeTab === "inbox" && project && (
+          <ClientInbox projectId={project.id} />
+        )}
+
+        {activeTab === "leads" && project && (
+          <ClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+        )}
+
+        {activeTab === "templates" && project && (
+          <ClientTemplates projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+        )}
+
+        {activeTab === "reports" && (
+          <ComingSoonSection
+            icon={BarChart3}
+            title="Reports"
+            description="Weekly and monthly performance reports for this client — deliverability, reply quality, meeting conversion, and pipeline impact."
+          />
+        )}
+
+        {activeTab === "mailboxes" && project && (
+          <ClientMailboxes projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+        )}
 
         </main>
       </div>
@@ -975,6 +1020,94 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         </>
       )}
+
+      {visibilityOpen && project && (
+        <PortalVisibilityModal
+          project={project}
+          onClose={() => setVisibilityOpen(false)}
+          onSave={(tabs) => { updateProject(project.id, { clientPortalTabs: tabs }); setVisibilityOpen(false); }}
+        />
+      )}
+    </div>
+  );
+}
+
+function PortalVisibilityModal({ project, onClose, onSave }: {
+  project: { id: string; clientName: string; clientPortalTabs?: string[] };
+  onClose: () => void;
+  onSave: (tabs: PortalTab[]) => void;
+}) {
+  const [selected, setSelected] = useState<Set<PortalTab>>(() => new Set(effectivePortalTabs(project)));
+  const TAB_DESCRIPTIONS: Record<PortalTab, string> = {
+    meetings: "Booked meetings, contacts, and meeting summaries",
+    campaigns: "Live Smartlead campaign stats (Leads, Sent, Reply, Bounced)",
+    inbox: "All replies received across campaigns, with categories",
+    accounts: "The target-accounts sheet you maintain for this client",
+    leads: "The leads sheet with full name, title, LinkedIn, etc",
+    templates: "Templates used across the client's campaigns, with hot/cold",
+    reports: "Periodic performance reports (not yet built)",
+    mailboxes: "Sending mailboxes, domains, and SMTP servers",
+  };
+
+  function toggle(tab: PortalTab) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(tab)) next.delete(tab); else next.add(tab);
+      return next;
+    });
+  }
+
+  function save() {
+    const ordered = ALL_PORTAL_TABS.filter((t) => selected.has(t));
+    onSave(ordered.length > 0 ? ordered : ["meetings"]);
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><Settings2 size={15} /></span>
+            <div>
+              <h2 className="text-[14px] font-bold text-slate-900">Client portal visibility</h2>
+              <p className="text-[11px] text-slate-500">Pick which tabs <span className="font-semibold">{project.clientName}</span> sees when they log into their portal</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={15} /></button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-1.5">
+          {ALL_PORTAL_TABS.map((tab) => {
+            const on = selected.has(tab);
+            return (
+              <button
+                key={tab}
+                onClick={() => toggle(tab)}
+                className={`w-full text-left px-3 py-3 rounded-lg border transition-colors flex items-start gap-3 ${on ? "border-[#6800FF] bg-[#f0e6ff]/40" : "border-slate-200 hover:bg-slate-50"}`}
+              >
+                <span className={`shrink-0 mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center ${on ? "border-[#6800FF] bg-[#6800FF] text-white" : "border-slate-300 bg-white"}`}>
+                  {on && <Check size={12} strokeWidth={3} />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className={`text-[13px] font-semibold ${on ? "text-[#6800FF]" : "text-slate-800"}`}>{PORTAL_TAB_LABELS[tab]}</p>
+                    {on ? <Eye size={12} className="text-[#6800FF]" /> : <EyeOff size={12} className="text-slate-300" />}
+                  </div>
+                  <p className="text-[11.5px] text-slate-500 mt-0.5">{TAB_DESCRIPTIONS[tab]}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center justify-between gap-2">
+          <p className="text-[11px] text-slate-500">{selected.size} of {ALL_PORTAL_TABS.length} tabs visible to the client</p>
+          <div className="flex items-center gap-2">
+            <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg">Cancel</button>
+            <button onClick={save} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
+              <Save size={12} /> Save visibility
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1050,7 +1183,8 @@ type LeadAccountGroup = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string }[];
+  domains: { domain: string; company: string; extras?: Record<string, string> }[];
+  extras?: Record<string, string>;
 };
 
 type LeadGoogleSheetMeta = {
@@ -1066,11 +1200,22 @@ type LeadGoogleSheetMeta = {
   companyColumn: string;
 };
 
+type LeadAccountColumn = {
+  key: string;
+  label: string;
+  type: "text" | "number" | "url";
+  needles?: string[];
+  system?: boolean;
+  custom?: boolean;
+  sourceHeader?: string;
+};
+
 type LeadListResponse = {
   groups: LeadAccountGroup[];
   totals: { uploaded: number; net: number; uniqueDomains: number; manualDnc: number; manualDncMatched: number };
   manualDnc: string[];
   googleSheet?: LeadGoogleSheetMeta | null;
+  columns?: LeadAccountColumn[];
   syncedNow?: boolean;
   syncError?: string;
   updatedAt: string | null;
@@ -1087,6 +1232,8 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
   const [uploadError, setUploadError] = useState("");
   const [sheetModalOpen, setSheetModalOpen] = useState(false);
   const [dncModalOpen, setDncModalOpen] = useState(false);
+  const [columnsModalOpen, setColumnsModalOpen] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const fetchData = useCallback(async () => {
     if (!actorEmail) return;
@@ -1132,10 +1279,17 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
   const groups = useMemo(() => data?.groups || [], [data?.groups]);
   const updatedAt = data?.updatedAt || null;
 
+  const columns = useMemo<LeadAccountColumn[]>(() => (data?.columns || []).filter((c) => !c.system), [data?.columns]);
+
   const flatRows = useMemo(() => {
-    const rows: { domain: string; company: string; rootKey: string }[] = [];
+    const rows: { domain: string; company: string; rootKey: string; extras: Record<string, string> }[] = [];
     for (const g of groups) {
-      for (const d of g.domains) rows.push({ domain: d.domain, company: d.company || g.company, rootKey: g.rootKey });
+      for (const d of g.domains) rows.push({
+        domain: d.domain,
+        company: d.company || g.company,
+        rootKey: g.rootKey,
+        extras: { ...(g.extras || {}), ...(d.extras || {}) },
+      });
     }
     return rows;
   }, [groups]);
@@ -1143,8 +1297,74 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return flatRows;
-    return flatRows.filter((r) => r.domain.includes(q) || r.company.toLowerCase().includes(q) || r.rootKey.includes(q));
+    return flatRows.filter((r) => {
+      if (r.domain.includes(q) || r.company.toLowerCase().includes(q) || r.rootKey.includes(q)) return true;
+      for (const v of Object.values(r.extras)) {
+        if (String(v).toLowerCase().includes(q)) return true;
+      }
+      return false;
+    });
   }, [flatRows, search]);
+
+  function colLetter(n: number): string {
+    let s = "";
+    let x = n;
+    while (x >= 0) {
+      s = String.fromCharCode(65 + (x % 26)) + s;
+      x = Math.floor(x / 26) - 1;
+    }
+    return s;
+  }
+
+  const filteredKeys = useMemo(() => filtered.map((r) => r.domain), [filtered]);
+  const selectedVisibleCount = filteredKeys.filter((k) => selected.has(k)).length;
+  const allVisibleSelected = filteredKeys.length > 0 && selectedVisibleCount === filteredKeys.length;
+  const someVisibleSelected = selectedVisibleCount > 0 && !allVisibleSelected;
+
+  function toggleAccountRow(key: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+  }
+  function toggleAllAccountsVisible() {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) for (const k of filteredKeys) next.delete(k);
+      else for (const k of filteredKeys) next.add(k);
+      return next;
+    });
+  }
+  function clearAccountSelection() { setSelected(new Set()); }
+
+  function exportAccounts(scope: "selected" | "all") {
+    const source = scope === "selected" ? filtered.filter((r) => selected.has(r.domain)) : filtered;
+    if (source.length === 0) return;
+    const headerRow = ["Domain", "Company", ...columns.map((c) => c.label)];
+    const dataRows = source.map((r) => [
+      r.domain,
+      r.company || "",
+      ...columns.map((c) => r.extras?.[c.key] || ""),
+    ]);
+    const csv = [headerRow, ...dataRows].map((row) =>
+      row.map((cell) => {
+        const s = String(cell ?? "");
+        if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+        return s;
+      }).join(",")
+    ).join("\r\n");
+    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    const safe = (clientName || "accounts").replace(/\s+/g, "_");
+    a.download = `${safe}_accounts_${scope === "selected" ? `${source.length}_selected` : `${source.length}`}_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="space-y-4">
@@ -1179,6 +1399,12 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
             />
           </div>
           <button
+            onClick={() => setColumnsModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"
+          >
+            <Settings2 size={12} /> Columns ({columns.length})
+          </button>
+          <button
             onClick={() => setDncModalOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 rounded-lg transition-colors"
           >
@@ -1196,6 +1422,19 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors"
           >
             <Link2 size={12} /> {data?.googleSheet ? "Change Sheet" : "Connect Sheet"}
+          </button>
+          <button
+            onClick={() => exportAccounts(selected.size > 0 ? "selected" : "all")}
+            disabled={filtered.length === 0}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors disabled:opacity-50 ${
+              selected.size > 0
+                ? "text-white bg-emerald-600 hover:bg-emerald-700"
+                : "text-slate-700 bg-white border border-slate-200 hover:bg-slate-50"
+            }`}
+            title={selected.size > 0 ? `Export ${selected.size} selected account${selected.size === 1 ? "" : "s"} as CSV` : "Export all visible accounts as CSV"}
+          >
+            <Download size={12} />
+            {selected.size > 0 ? `Export ${selected.size}` : "Export CSV"}
           </button>
           <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
@@ -1218,6 +1457,21 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
           {uploadError || uploadFlash}
         </div>
       )}
+
+      {selected.size > 0 && (
+        <div className="mx-4 mt-3 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 flex-wrap">
+          <p className="text-[12px] font-semibold text-emerald-800 flex items-center gap-1.5">
+            <Check size={12} /> {selected.size} account{selected.size === 1 ? "" : "s"} selected
+          </p>
+          <div className="flex items-center gap-1.5">
+            <button onClick={() => exportAccounts("selected")} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md">
+              <Download size={11} /> Export selected
+            </button>
+            <button onClick={clearAccountSelection} className="px-2.5 py-1 text-[11.5px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-md">Clear</button>
+          </div>
+        </div>
+      )}
+
       <div className="max-h-[calc(100vh-280px)] overflow-auto">
         {loading && flatRows.length === 0 ? (
           <div className="flex items-center justify-center py-16 text-sm text-slate-400">
@@ -1234,24 +1488,72 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
           <table className="border-collapse text-[12.5px]" style={{ minWidth: "100%" }}>
             <thead>
               <tr className="sticky top-0 z-20 bg-[#f1f3f4] text-slate-600">
-                <th className="sticky left-0 z-30 bg-[#f1f3f4] w-12 h-7 px-2 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
+                <th className="sticky left-0 z-30 bg-[#f1f3f4] w-10 h-7 px-2 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
+                <th className="sticky left-10 z-30 bg-[#f1f3f4] w-12 h-7 px-2 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
                 <th className="h-7 px-3 border-b border-r border-slate-300 text-[10.5px] font-semibold text-center min-w-[120px]">A</th>
                 <th className="h-7 px-3 border-b border-r border-slate-300 text-[10.5px] font-semibold text-center min-w-[120px]">B</th>
+                {columns.map((_, idx) => (
+                  <th key={`letter-${idx}`} className="h-7 px-3 border-b border-r border-slate-300 text-[10.5px] font-semibold text-center min-w-[140px]">
+                    {colLetter(idx + 2)}
+                  </th>
+                ))}
               </tr>
               <tr className="sticky top-7 z-20 bg-white text-slate-700">
-                <th className="sticky left-0 z-30 bg-[#f8f9fa] w-12 h-9 px-2 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">1</th>
+                <th className="sticky left-0 z-30 bg-[#f8f9fa] w-10 h-9 px-2 border-b border-r border-slate-300 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all visible accounts"
+                    checked={allVisibleSelected}
+                    ref={(el) => { if (el) el.indeterminate = someVisibleSelected; }}
+                    onChange={toggleAllAccountsVisible}
+                    className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
+                  />
+                </th>
+                <th className="sticky left-10 z-30 bg-[#f8f9fa] w-12 h-9 px-2 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">1</th>
                 <th className="h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-[260px]">Domain</th>
                 <th className="h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-[320px]">Company</th>
+                {columns.map((c) => (
+                  <th key={c.key} className="h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-[140px]">{c.label}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {filtered.map((r, i) => (
-                <tr key={`${r.domain}-${i}`} className="hover:bg-[#f0fbff]">
-                  <td className="sticky left-0 z-10 bg-[#f8f9fa] w-12 h-8 px-2 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums">{i + 2}</td>
+              {filtered.map((r, i) => {
+                const isSelected = selected.has(r.domain);
+                return (
+                <tr key={`${r.domain}-${i}`} className={isSelected ? "bg-emerald-50/40" : "hover:bg-[#f0fbff]"}>
+                  <td className={`sticky left-0 z-10 w-10 h-8 px-2 border-b border-r border-slate-200 text-center ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${r.domain}`}
+                      checked={isSelected}
+                      onChange={() => toggleAccountRow(r.domain)}
+                      className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
+                    />
+                  </td>
+                  <td className={`sticky left-10 z-10 w-12 h-8 px-2 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>{i + 2}</td>
                   <td className="h-8 px-3 border-b border-r border-slate-200 text-slate-900 font-medium">{r.domain}</td>
                   <td className="h-8 px-3 border-b border-r border-slate-200 text-slate-700 truncate max-w-md">{r.company || <span className="text-slate-300">—</span>}</td>
+                  {columns.map((c) => {
+                    const v = r.extras[c.key] || "";
+                    if (!v) {
+                      return <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-slate-300">—</td>;
+                    }
+                    if (c.type === "url") {
+                      const href = v.startsWith("http") ? v : `https://${v}`;
+                      return (
+                        <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-[#6800FF] truncate max-w-[260px]">
+                          <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">{v}</a>
+                        </td>
+                      );
+                    }
+                    return (
+                      <td key={c.key} className={`h-8 px-3 border-b border-r border-slate-200 text-slate-700 truncate max-w-[200px] ${c.type === "number" ? "tabular-nums text-right" : ""}`}>{v}</td>
+                    );
+                  })}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}
@@ -1276,6 +1578,16 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
           totalsMatched={data?.totals?.manualDncMatched || 0}
           onClose={() => setDncModalOpen(false)}
           onSaved={async () => { await fetchData(); }}
+        />
+      )}
+
+      {columnsModalOpen && (
+        <ManageColumnsModal
+          actor={actorEmail}
+          projectId={projectId}
+          current={data?.columns || []}
+          onClose={() => setColumnsModalOpen(false)}
+          onSaved={async () => { setColumnsModalOpen(false); await fetchData(); }}
         />
       )}
     </section>
@@ -1699,6 +2011,218 @@ function LeadDncModal({ actor, projectId, initial, totalsOnList, totalsMatched, 
         </div>
       </div>
     </div>
+  );
+}
+
+const ACCOUNT_COLUMN_CATALOG: LeadAccountColumn[] = [
+  { key: "company_linkedin", label: "Company LinkedIn", type: "url", needles: ["linkedin", "li url", "company linkedin"] },
+  { key: "mau", label: "MAU", type: "number", needles: ["mau", "monthly active users"] },
+  { key: "employee_size", label: "Employee Size", type: "text", needles: ["employee size", "employees", "headcount", "company size"] },
+  { key: "industry", label: "Industry", type: "text", needles: ["industry", "sector"] },
+  { key: "sub_industry", label: "Sub-Industry", type: "text", needles: ["sub industry", "sub-industry", "subindustry"] },
+  { key: "store_count", label: "Store Count", type: "number", needles: ["store count", "stores", "outlets", "locations"] },
+];
+
+function ManageColumnsModal({ actor, projectId, current, onClose, onSaved }: {
+  actor: string;
+  projectId: string;
+  current: LeadAccountColumn[];
+  onClose: () => void;
+  onSaved: () => Promise<void> | void;
+}) {
+  const initialNonSystem = current.filter((c) => !c.system);
+  const [selected, setSelected] = useState<LeadAccountColumn[]>(initialNonSystem);
+  const [customLabel, setCustomLabel] = useState("");
+  const [customType, setCustomType] = useState<"text" | "number" | "url">("text");
+  const [customNeedles, setCustomNeedles] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState("");
+
+  const enabledKeys = new Set(selected.map((c) => c.key));
+
+  function toggleCatalog(col: LeadAccountColumn) {
+    setSelected((prev) => {
+      if (prev.some((c) => c.key === col.key)) return prev.filter((c) => c.key !== col.key);
+      return [...prev, { ...col }];
+    });
+  }
+
+  function removeColumn(key: string) {
+    setSelected((prev) => prev.filter((c) => c.key !== key));
+  }
+
+  function addCustom() {
+    const label = customLabel.trim();
+    if (!label) return;
+    const key = label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    if (!key) return;
+    if (enabledKeys.has(key)) { setErr("That column already exists."); return; }
+    const needles = customNeedles
+      .split(",")
+      .map((n) => n.trim().toLowerCase())
+      .filter(Boolean);
+    setSelected((prev) => [...prev, {
+      key,
+      label,
+      type: customType,
+      needles: needles.length > 0 ? needles : [label.toLowerCase()],
+      custom: true,
+    }]);
+    setCustomLabel("");
+    setCustomNeedles("");
+    setCustomType("text");
+    setErr("");
+  }
+
+  async function save() {
+    setSaving(true);
+    setErr("");
+    try {
+      const res = await fetch("/api/accounts/columns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor, projectId, columns: selected }),
+      });
+      const json = await res.json();
+      if (!res.ok) { setErr(json.error || "Failed to save columns"); return; }
+      await onSaved();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <h3 className="text-[15px] font-semibold text-slate-900">Manage Columns</h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">Domain and Company are always included. Toggle which extras to track for this client.</p>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700"><X size={18} /></button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+          <section>
+            <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-2">Catalog</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {ACCOUNT_COLUMN_CATALOG.map((col) => {
+                const on = enabledKeys.has(col.key);
+                return (
+                  <button
+                    key={col.key}
+                    onClick={() => toggleCatalog(col)}
+                    className={`flex items-center justify-between px-3 py-2 rounded-lg border text-left transition-colors ${
+                      on
+                        ? "bg-violet-50 border-violet-200 text-violet-900"
+                        : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[12.5px] font-semibold truncate">{col.label}</p>
+                      <p className="text-[10px] text-slate-500 truncate">type: {col.type}</p>
+                    </div>
+                    <div className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ml-2 ${on ? "bg-[#6800FF] border-[#6800FF]" : "border-slate-300"}`}>
+                      {on && <Check size={10} className="text-white" strokeWidth={3} />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {selected.filter((c) => c.custom).length > 0 && (
+            <section>
+              <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-2">Custom Columns</p>
+              <ul className="space-y-1.5">
+                {selected.filter((c) => c.custom).map((c) => (
+                  <li key={c.key} className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-[12.5px] font-semibold text-slate-800 truncate">{c.label}</p>
+                      <p className="text-[10px] text-slate-500 truncate">type: {c.type} · match: {(c.needles || []).join(", ") || c.label.toLowerCase()}</p>
+                    </div>
+                    <button onClick={() => removeColumn(c.key)} className="text-rose-600 hover:text-rose-800 p-1" title="Remove">
+                      <Trash2 size={13} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section>
+            <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-2">Add Custom Column</p>
+            <div className="space-y-2 bg-slate-50 border border-slate-200 rounded-lg p-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  value={customLabel}
+                  onChange={(e) => setCustomLabel(e.target.value)}
+                  placeholder="Label (e.g. ARR)"
+                  className="sm:col-span-2 px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-[#6800FF]"
+                />
+                <select
+                  value={customType}
+                  onChange={(e) => setCustomType(e.target.value as "text" | "number" | "url")}
+                  className="px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-[#6800FF]"
+                >
+                  <option value="text">Text</option>
+                  <option value="number">Number</option>
+                  <option value="url">URL</option>
+                </select>
+              </div>
+              <input
+                type="text"
+                value={customNeedles}
+                onChange={(e) => setCustomNeedles(e.target.value)}
+                placeholder="Match sheet headers (comma-separated). Leave empty to match the label."
+                className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-[#6800FF]"
+              />
+              <button
+                onClick={addCustom}
+                disabled={!customLabel.trim()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors disabled:opacity-50"
+              >
+                <Plus size={12} /> Add column
+              </button>
+            </div>
+          </section>
+
+          {err && <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg">{err}</p>}
+        </div>
+
+        <div className="px-5 py-3 border-t border-slate-200 flex items-center justify-between gap-2">
+          <p className="text-[11px] text-slate-500">{selected.length} extra {selected.length === 1 ? "column" : "columns"} enabled · resync the sheet to populate values.</p>
+          <div className="flex items-center gap-2">
+            <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors">Cancel</button>
+            <button
+              onClick={save}
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors disabled:opacity-60"
+            >
+              {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save columns
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ComingSoonSection({ icon: Icon, title, description }: { icon: React.ComponentType<{ size?: number; className?: string }>; title: string; description: string }) {
+  return (
+    <section className="bg-white border border-slate-200 rounded-xl p-10">
+      <div className="flex flex-col items-center text-center max-w-md mx-auto">
+        <div className="w-12 h-12 rounded-xl bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center mb-4">
+          <Icon size={22} />
+        </div>
+        <h2 className="text-base font-semibold text-slate-800">{title}</h2>
+        <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">{description}</p>
+        <span className="mt-4 inline-flex items-center px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[10px] font-semibold uppercase tracking-wider">Coming soon</span>
+      </div>
+    </section>
   );
 }
 

@@ -1,0 +1,216 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB } from "@/lib/mongodb";
+import { fetchCampaign, fetchCampaignEmailAccounts, type SmartleadEmailAccount } from "@/lib/smartlead";
+import { resolveClientCampaignIds } from "@/lib/templates-sync";
+
+export const maxDuration = 60;
+
+function domainOf(email: string): string {
+  const at = email.indexOf("@");
+  if (at < 0) return "";
+  return email.slice(at + 1).toLowerCase().trim();
+}
+
+function serverOf(host: string | undefined): string {
+  const h = (host || "").trim().toLowerCase();
+  return h || "—";
+}
+
+type MailboxRow = {
+  id: number | string;
+  fromName: string;
+  fromEmail: string;
+  username: string;
+  domain: string;
+  smtpHost: string;
+  dailySent: number;
+  dailyLimit: number;
+  smtpOk: boolean;
+  imapOk: boolean;
+  warmupStatus: string;
+  warmupDailySent: number;
+  warmupTotalSent: number;
+  campaigns: { id: number; name: string; status: string }[];
+};
+
+export async function GET(req: NextRequest) {
+  const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
+  if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+
+  if (!process.env.SMARTLEAD_API_KEY) {
+    return NextResponse.json({
+      configured: false,
+      reason: "no-key",
+      mailboxes: [],
+      domains: [],
+      servers: [],
+      campaigns: [],
+      totals: { mailboxes: 0, domains: 0, servers: 0, healthy: 0, issues: 0, dailyCapacity: 0, dailySent: 0 },
+    }, { status: 503 });
+  }
+
+  await connectDB();
+  const campaignIds = await resolveClientCampaignIds(projectId);
+  if (campaignIds.length === 0) {
+    return NextResponse.json({
+      configured: true,
+      mailboxes: [],
+      domains: [],
+      servers: [],
+      campaigns: [],
+      totals: { mailboxes: 0, domains: 0, servers: 0, healthy: 0, issues: 0, dailyCapacity: 0, dailySent: 0 },
+    });
+  }
+
+  const campaignMeta = new Map<number, { id: number; name: string; status: string }>();
+  await Promise.all(campaignIds.map(async (id) => {
+    try {
+      const c = await fetchCampaign(String(id));
+      campaignMeta.set(id, {
+        id,
+        name: c.name || `Campaign ${id}`,
+        status: (c.status || "unknown").toString().toLowerCase(),
+      });
+    } catch {
+      campaignMeta.set(id, { id, name: `Campaign ${id}`, status: "unknown" });
+    }
+  }));
+
+  const accountsByCampaign = await Promise.all(campaignIds.map(async (id) => {
+    const accounts = await fetchCampaignEmailAccounts(String(id)).catch(() => [] as SmartleadEmailAccount[]);
+    return { campaignId: id, accounts };
+  }));
+
+  const mailboxes = new Map<string, MailboxRow>();
+  for (const { campaignId, accounts } of accountsByCampaign) {
+    for (const a of accounts) {
+      const fromEmail = (a.from_email || a.username || "").toLowerCase().trim();
+      if (!fromEmail) continue;
+      const key = fromEmail;
+      let row = mailboxes.get(key);
+      if (!row) {
+        row = {
+          id: a.id ?? fromEmail,
+          fromName: (a.from_name || "").trim(),
+          fromEmail,
+          username: (a.username || fromEmail).trim(),
+          domain: domainOf(fromEmail),
+          smtpHost: serverOf(a.smtp_host),
+          dailySent: Number(a.daily_sent_count || 0),
+          dailyLimit: Number(a.message_per_day || 0),
+          smtpOk: !!a.is_smtp_success,
+          imapOk: !!a.is_imap_success,
+          warmupStatus: (a.warmup_details?.status || "").toString(),
+          warmupDailySent: Number(a.warmup_details?.daily_sent_count || 0),
+          warmupTotalSent: Number(a.warmup_details?.total_sent_count || 0),
+          campaigns: [],
+        };
+        mailboxes.set(key, row);
+      }
+      const camp = campaignMeta.get(campaignId);
+      if (camp && !row.campaigns.some((c) => c.id === camp.id)) row.campaigns.push(camp);
+      row.dailySent = Math.max(row.dailySent, Number(a.daily_sent_count || 0));
+    }
+  }
+
+  const mailboxList = Array.from(mailboxes.values()).sort((a, b) => a.fromEmail.localeCompare(b.fromEmail));
+
+  const domainAgg = new Map<string, { domain: string; mailboxCount: number; dailyCapacity: number; dailySent: number; servers: Set<string>; campaigns: Set<number> }>();
+  const serverAgg = new Map<string, { server: string; mailboxCount: number; dailyCapacity: number; dailySent: number; domains: Set<string>; campaigns: Set<number> }>();
+
+  for (const m of mailboxList) {
+    const d = m.domain || "—";
+    let dRow = domainAgg.get(d);
+    if (!dRow) {
+      dRow = { domain: d, mailboxCount: 0, dailyCapacity: 0, dailySent: 0, servers: new Set(), campaigns: new Set() };
+      domainAgg.set(d, dRow);
+    }
+    dRow.mailboxCount++;
+    dRow.dailyCapacity += m.dailyLimit;
+    dRow.dailySent += m.dailySent;
+    dRow.servers.add(m.smtpHost);
+    for (const c of m.campaigns) dRow.campaigns.add(c.id);
+
+    const s = m.smtpHost || "—";
+    let sRow = serverAgg.get(s);
+    if (!sRow) {
+      sRow = { server: s, mailboxCount: 0, dailyCapacity: 0, dailySent: 0, domains: new Set(), campaigns: new Set() };
+      serverAgg.set(s, sRow);
+    }
+    sRow.mailboxCount++;
+    sRow.dailyCapacity += m.dailyLimit;
+    sRow.dailySent += m.dailySent;
+    sRow.domains.add(m.domain || "—");
+    for (const c of m.campaigns) sRow.campaigns.add(c.id);
+  }
+
+  const healthByDomain = new Map<string, { healthy: number; issues: number }>();
+  const healthByServer = new Map<string, { healthy: number; issues: number }>();
+  for (const m of mailboxList) {
+    const d = m.domain || "—";
+    const s = m.smtpHost || "—";
+    const ok = m.smtpOk && m.imapOk;
+    const dh = healthByDomain.get(d) || { healthy: 0, issues: 0 };
+    if (ok) dh.healthy++; else dh.issues++;
+    healthByDomain.set(d, dh);
+    const sh = healthByServer.get(s) || { healthy: 0, issues: 0 };
+    if (ok) sh.healthy++; else sh.issues++;
+    healthByServer.set(s, sh);
+  }
+
+  const domains = Array.from(domainAgg.values())
+    .map((d) => {
+      const h = healthByDomain.get(d.domain) || { healthy: 0, issues: 0 };
+      return {
+        domain: d.domain,
+        mailboxCount: d.mailboxCount,
+        dailyCapacity: d.dailyCapacity,
+        dailySent: d.dailySent,
+        servers: Array.from(d.servers),
+        healthy: h.healthy,
+        issues: h.issues,
+      };
+    })
+    .sort((a, b) => b.mailboxCount - a.mailboxCount || a.domain.localeCompare(b.domain));
+
+  const servers = Array.from(serverAgg.values())
+    .map((s) => {
+      const h = healthByServer.get(s.server) || { healthy: 0, issues: 0 };
+      return {
+        server: s.server,
+        mailboxCount: s.mailboxCount,
+        dailyCapacity: s.dailyCapacity,
+        dailySent: s.dailySent,
+        domains: Array.from(s.domains),
+        healthy: h.healthy,
+        issues: h.issues,
+      };
+    })
+    .sort((a, b) => b.mailboxCount - a.mailboxCount || a.server.localeCompare(b.server));
+
+  const healthyCount = mailboxList.filter((m) => m.smtpOk && m.imapOk).length;
+  const issuesCount = mailboxList.length - healthyCount;
+
+  const totals = {
+    mailboxes: mailboxList.length,
+    domains: domains.length,
+    servers: servers.filter((s) => s.server && s.server !== "—").length,
+    healthy: healthyCount,
+    issues: issuesCount,
+    dailyCapacity: mailboxList.reduce((a, m) => a + m.dailyLimit, 0),
+    dailySent: mailboxList.reduce((a, m) => a + m.dailySent, 0),
+  };
+
+  return NextResponse.json({
+    configured: true,
+    mailboxes: mailboxList,
+    domains,
+    servers,
+    campaigns: Array.from(campaignMeta.values()),
+    totals,
+  }, {
+    headers: {
+      "Cache-Control": "private, max-age=30, stale-while-revalidate=300",
+    },
+  });
+}

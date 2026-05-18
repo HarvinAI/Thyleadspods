@@ -13,4 +13,38 @@ export interface ClientProject {
   logoUrl?: string;
   assignedMembers?: string[];
   smartleadCampaignIds?: string[];
+  clientPortalTabs?: string[];
+}
+
+export const ALL_PORTAL_TABS = [
+  "meetings",
+  "campaigns",
+  "inbox",
+  "accounts",
+  "leads",
+  "templates",
+  "reports",
+  "mailboxes",
+] as const;
+
+export type PortalTab = (typeof ALL_PORTAL_TABS)[number];
+
+export const PORTAL_TAB_DEFAULTS: PortalTab[] = ["meetings"];
+
+export const PORTAL_TAB_LABELS: Record<PortalTab, string> = {
+  meetings: "Meeting Details",
+  campaigns: "Campaign Details",
+  inbox: "Inbox",
+  accounts: "Accounts",
+  leads: "Leads",
+  templates: "Templates",
+  reports: "Reports",
+  mailboxes: "Mailboxes",
+};
+
+export function effectivePortalTabs(project: { clientPortalTabs?: string[] } | null | undefined): PortalTab[] {
+  const stored = project?.clientPortalTabs;
+  if (!Array.isArray(stored)) return PORTAL_TAB_DEFAULTS;
+  const valid = stored.filter((t): t is PortalTab => (ALL_PORTAL_TABS as readonly string[]).includes(t));
+  return valid.length > 0 ? valid : PORTAL_TAB_DEFAULTS;
 }
