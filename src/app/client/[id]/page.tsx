@@ -1358,48 +1358,50 @@ function DailyGrowthPanel({ projectId, refreshKey }: { projectId: string; refres
         </div>
       </div>
 
-      <div className="px-4 py-3 grid grid-cols-3 gap-3 border-b border-slate-100">
+      <div className={`px-4 py-3 grid grid-cols-3 gap-3 ${sumWindow > 0 || error || series.length === 0 ? "border-b border-slate-100" : ""}`}>
         <GrowthStat label="Added today"   value={today?.newDomains ?? 0} accent="violet" />
         <GrowthStat label="Yesterday"     value={yesterday?.newDomains ?? 0} />
         <GrowthStat label={`Last ${days}d`} value={sumWindow} accent="emerald" />
       </div>
 
-      <div className="px-4 py-3">
-        {error ? (
-          <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
-        ) : loading && series.length === 0 ? (
-          <div className="flex items-center justify-center py-6 text-xs text-slate-400">
-            <Loader2 size={12} className="animate-spin mr-1.5" /> Loading…
-          </div>
-        ) : series.length === 0 ? (
-          <p className="text-xs text-slate-400 py-4 text-center">No history yet. Upload or sync a sheet to start tracking daily growth.</p>
-        ) : (
-          <>
-            <div className="flex items-end gap-1 h-24 mb-2">
-              {series.map((d) => {
-                const h = Math.round((d.newDomains / maxDelta) * 100);
-                const isToday = d === today;
-                return (
-                  <div key={d.date} className="flex-1 min-w-0 flex flex-col items-center justify-end group">
-                    <div
-                      className={`w-full rounded-t transition-all ${
-                        d.newDomains === 0 ? "bg-slate-200" : isToday ? "bg-[#6800FF]" : "bg-violet-300 group-hover:bg-violet-400"
-                      }`}
-                      style={{ height: `${Math.max(4, h)}%` }}
-                      title={`${d.date} · +${d.newDomains} new (total ${d.uniqueDomains})`}
-                    />
-                  </div>
-                );
-              })}
+      {(error || (loading && series.length === 0) || series.length === 0 || sumWindow > 0) && (
+        <div className="px-4 py-3">
+          {error ? (
+            <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
+          ) : loading && series.length === 0 ? (
+            <div className="flex items-center justify-center py-6 text-xs text-slate-400">
+              <Loader2 size={12} className="animate-spin mr-1.5" /> Loading…
             </div>
-            <div className="grid grid-cols-7 gap-1 text-[9px] text-slate-400 tabular-nums text-center">
-              {series.filter((_, i, arr) => i === 0 || i === arr.length - 1 || i % Math.max(1, Math.floor(arr.length / 6)) === 0).slice(0, 7).map((d) => (
-                <span key={d.date}>{d.date.slice(5)}</span>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
+          ) : series.length === 0 ? (
+            <p className="text-xs text-slate-400 py-4 text-center">No history yet. Upload or sync a sheet to start tracking daily growth.</p>
+          ) : (
+            <>
+              <div className="flex items-end gap-1 h-24 mb-2">
+                {series.map((d) => {
+                  const h = Math.round((d.newDomains / maxDelta) * 100);
+                  const isToday = d === today;
+                  return (
+                    <div key={d.date} className="flex-1 min-w-0 flex flex-col items-center justify-end group">
+                      <div
+                        className={`w-full rounded-t transition-all ${
+                          d.newDomains === 0 ? "bg-slate-200" : isToday ? "bg-[#6800FF]" : "bg-violet-300 group-hover:bg-violet-400"
+                        }`}
+                        style={{ height: `${Math.max(4, h)}%` }}
+                        title={`${d.date} · +${d.newDomains} new (total ${d.uniqueDomains})`}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-7 gap-1 text-[9px] text-slate-400 tabular-nums text-center">
+                {series.filter((_, i, arr) => i === 0 || i === arr.length - 1 || i % Math.max(1, Math.floor(arr.length / 6)) === 0).slice(0, 7).map((d) => (
+                  <span key={d.date}>{d.date.slice(5)}</span>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       <NewEntriesList series={series} />
     </section>
