@@ -1455,6 +1455,24 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
           >
             <Link2 size={12} /> {data?.googleSheet ? "Change Sheet" : "Connect Sheet"}
           </button>
+          {data?.googleSheet && (
+            <button
+              onClick={async () => {
+                if (!confirm("Disconnect this Google Sheet? The synced rows will stay; only the live link will be removed.")) return;
+                const res = await fetch("/api/accounts/disconnect-sheet", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ actor: actorEmail, projectId }),
+                });
+                if (!res.ok) { const j = await res.json().catch(() => ({})); alert(j.error || "Disconnect failed"); return; }
+                await fetchData();
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg transition-colors"
+              title="Disconnect the linked Google Sheet (keeps synced rows)"
+            >
+              <X size={12} /> Disconnect
+            </button>
+          )}
           <button
             onClick={() => exportAccounts(selected.size > 0 ? "selected" : "all")}
             disabled={filtered.length === 0}

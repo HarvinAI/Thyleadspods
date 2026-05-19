@@ -35,6 +35,7 @@ type LeadListResponse = {
   totals: { uploaded: number };
   googleSheet?: LeadGoogleSheetMeta | null;
   columns: LeadColumn[];
+  hiddenDefaultKeys?: string[];
   syncedNow?: boolean;
   syncError?: string;
   updatedAt: string | null;
@@ -96,7 +97,11 @@ export default function ClientLeads({ projectId, clientName, actorEmail }: { pro
   }, [actorEmail, projectId, fetchData]);
 
   const rows = useMemo(() => data?.rows || [], [data?.rows]);
-  const columns = useMemo<LeadColumn[]>(() => data?.columns || [], [data?.columns]);
+  const columns = useMemo<LeadColumn[]>(() => {
+    const all = data?.columns || [];
+    const hidden = new Set(data?.hiddenDefaultKeys || []);
+    return all.filter((c) => !hidden.has(c.key));
+  }, [data?.columns, data?.hiddenDefaultKeys]);
   const updatedAt = data?.updatedAt || null;
 
   const filtered = useMemo(() => {
@@ -435,7 +440,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail }: { pro
         <LeadsColumnsModal
           actor={actorEmail}
           projectId={projectId}
-          current={columns}
+          current={data?.columns || []}
+          initialHidden={data?.hiddenDefaultKeys || []}
           onClose={() => setColumnsModalOpen(false)}
           onSaved={async () => { setColumnsModalOpen(false); await fetchData(); }}
         />
@@ -852,15 +858,17 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
   );
 }
 
-function LeadsColumnsModal({ actor, projectId, current, onClose, onSaved }: {
+function LeadsColumnsModal({ actor, projectId, current, initialHidden, onClose, onSaved }: {
   actor: string;
   projectId: string;
   current: LeadColumn[];
+  initialHidden: string[];
   onClose: () => void;
   onSaved: () => Promise<void> | void;
 }) {
   const initialCustom = current.filter((c) => c.custom);
   const [selected, setSelected] = useState<LeadColumn[]>(initialCustom);
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set(initialHidden));
   const [customLabel, setCustomLabel] = useState("");
   const [customType, setCustomType] = useState<"text" | "url">("text");
   const [customNeedles, setCustomNeedles] = useState("");
@@ -869,9 +877,18 @@ function LeadsColumnsModal({ actor, projectId, current, onClose, onSaved }: {
 
   const defaults = current.filter((c) => !c.custom);
   const enabledKeys = new Set(selected.map((c) => c.key));
+  const visibleDefaultCount = defaults.length - hidden.size;
 
   function removeColumn(key: string) {
     setSelected((prev) => prev.filter((c) => c.key !== key));
+  }
+
+  function toggleDefault(key: string) {
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
   }
 
   function addCustom() {
@@ -904,7 +921,7 @@ function LeadsColumnsModal({ actor, projectId, current, onClose, onSaved }: {
       const res = await fetch("/api/leads/columns", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor, projectId, columns: selected }),
+        body: JSON.stringify({ actor, projectId, columns: selected, hiddenDefaultKeys: Array.from(hidden) }),
       });
       const json = await res.json();
       if (!res.ok) { setErr(json.error || "Failed to save columns"); return; }
@@ -922,18 +939,42 @@ function LeadsColumnsModal({ actor, projectId, current, onClose, onSaved }: {
             <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><Settings2 size={15} /></span>
             <div>
               <h2 className="text-[14px] font-bold text-slate-900">Manage columns · Leads</h2>
-              <p className="text-[11px] text-slate-500">The 9 default columns are always on. Add extras here.</p>
+              <p className="text-[11px] text-slate-500">Toggle default columns on/off, plus add your own custom fields.</p>
             </div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"><X size={15} /></button>
         </div>
         <div className="px-5 py-4 space-y-5 max-h-[65vh] overflow-y-auto">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Default columns</p>
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Default columns ({visibleDefaultCount}/{defaults.length} visible)</p>
+              {hidden.size > 0 && (
+                <button onClick={() => setHidden(new Set())} className="text-[10.5px] font-semibold text-[#6800FF] hover:underline">Show all</button>
+              )}
+            </div>
+            <p className="text-[10.5px] text-slate-500 mb-2">Click a column to hide it from the Leads table. Hidden defaults are not deleted — they&apos;ll skip auto-detect and won&apos;t show in the table, but you can re-enable them anytime.</p>
             <div className="grid grid-cols-3 gap-1.5">
-              {defaults.map((c) => (
-                <div key={c.key} className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[12px] text-slate-700 truncate" title={c.label}>{c.label}</div>
-              ))}
+              {defaults.map((c) => {
+                const isHidden = hidden.has(c.key);
+                return (
+                  <button
+                    key={c.key}
+                    type="button"
+                    onClick={() => toggleDefault(c.key)}
+                    title={isHidden ? `Click to show "${c.label}"` : `Click to hide "${c.label}"`}
+                    className={`px-2.5 py-1.5 rounded-lg border text-[12px] truncate text-left transition-colors flex items-center gap-1.5 ${
+                      isHidden
+                        ? "bg-white border-slate-200 text-slate-400 line-through hover:border-slate-300"
+                        : "bg-[#f0e6ff] border-[#6800FF]/30 text-[#6800FF] hover:bg-[#e6d5ff]"
+                    }`}
+                  >
+                    <span className={`shrink-0 w-3.5 h-3.5 rounded border flex items-center justify-center ${isHidden ? "border-slate-300 bg-white" : "border-[#6800FF] bg-[#6800FF] text-white"}`}>
+                      {!isHidden && <Check size={9} strokeWidth={3} />}
+                    </span>
+                    <span className="truncate">{c.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
           <div>

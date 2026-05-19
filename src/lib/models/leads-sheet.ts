@@ -24,6 +24,7 @@ const LeadsSheetSchema = new Schema({
     uploaded: { type: Number, default: 0 },
   },
   columns: { type: [ColumnConfigSchema], default: [] },
+  hiddenDefaultKeys: { type: [String], default: [] },
   originalFileName: { type: String, default: "" },
   uploadedBy: { type: String, default: "" },
   source: { type: String, default: "upload" },

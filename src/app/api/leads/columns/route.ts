@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string; columns?: IncomingColumn[] };
+  let body: { actor?: string; projectId?: string; columns?: IncomingColumn[]; hiddenDefaultKeys?: string[] };
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
@@ -84,10 +84,17 @@ export async function POST(req: NextRequest) {
   if (!project) return NextResponse.json({ error: "project not found" }, { status: 404 });
 
   const normalized = normalizeColumns(body.columns);
+  const hiddenDefaultKeys = Array.isArray(body.hiddenDefaultKeys)
+    ? Array.from(new Set(
+        body.hiddenDefaultKeys
+          .map((k) => String(k || "").trim())
+          .filter((k) => k && isDefaultLeadKey(k))
+      ))
+    : [];
 
   await LeadsSheet.updateOne(
     { projectId },
-    { $set: { columns: normalized }, $setOnInsert: { projectId, rows: [] } },
+    { $set: { columns: normalized, hiddenDefaultKeys }, $setOnInsert: { projectId, rows: [] } },
     { upsert: true },
   );
 

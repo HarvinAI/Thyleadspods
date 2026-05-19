@@ -246,6 +246,24 @@ export default function AccountsDetailPage() {
               <Link2 size={12} />
               {data?.googleSheet ? "Change Google Sheet" : "Connect Google Sheet"}
             </button>
+            {data?.googleSheet && user?.email && (
+              <button
+                onClick={async () => {
+                  if (!confirm("Disconnect this Google Sheet? The synced rows will stay; only the live link will be removed.")) return;
+                  const res = await fetch("/api/accounts/disconnect-sheet", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ actor: user.email, projectId }),
+                  });
+                  if (!res.ok) { const j = await res.json().catch(() => ({})); alert(j.error || "Disconnect failed"); return; }
+                  await fetchList();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg transition-colors"
+                title="Disconnect the linked Google Sheet (keeps synced rows)"
+              >
+                <X size={12} /> Disconnect
+              </button>
+            )}
             {data?.googleSheet && (
               <div className="inline-flex items-center bg-slate-100 rounded-lg p-0.5">
                 <button
@@ -542,6 +560,15 @@ function FragmentRow({ index, group, isOpen, subCount, expandable, onToggle }: {
 
 type Tab = { title: string; sheetId: number; rowCount: number; columnCount: number };
 
+type AccountsPreviewColumn = {
+  key: string;
+  label: string;
+  type: "text" | "number" | "url";
+  sourceHeader: string;
+  system?: boolean;
+  custom?: boolean;
+};
+
 function ConnectSheetModal({ actor, projectId, current, onClose, onConnected }: {
   actor: string;
   projectId: string;
@@ -549,20 +576,25 @@ function ConnectSheetModal({ actor, projectId, current, onClose, onConnected }: 
   onClose: () => void;
   onConnected: () => Promise<void> | void;
 }) {
+  const [step, setStep] = useState<"url" | "tab" | "map">("url");
   const [sheetUrl, setSheetUrl] = useState(current?.sheetUrl || "");
   const [spreadsheetId, setSpreadsheetId] = useState(current?.spreadsheetId || "");
   const [tabs, setTabs] = useState<Tab[] | null>(null);
   const [selectedTab, setSelectedTab] = useState<string>(current?.tabTitle || "");
   const [loadingTabs, setLoadingTabs] = useState(false);
+
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [headers, setHeaders] = useState<string[]>([]);
+  const [columns, setColumns] = useState<AccountsPreviewColumn[]>([]);
+  const [samplePreview, setSamplePreview] = useState<Record<string, unknown>>({});
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [errorHint, setErrorHint] = useState("");
   const [success, setSuccess] = useState("");
 
   async function loadTabs() {
-    setError("");
-    setSuccess("");
-    setTabs(null);
-    setLoadingTabs(true);
+    setError(""); setErrorHint(""); setSuccess(""); setTabs(null); setLoadingTabs(true);
     try {
       const res = await fetch("/api/accounts/connect-sheet", {
         method: "POST",
@@ -571,36 +603,57 @@ function ConnectSheetModal({ actor, projectId, current, onClose, onConnected }: 
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(`${json.error || "Failed"}${json.hint ? ` — ${json.hint}` : ""}`);
+        setError(json.error || "Failed to read sheet");
+        if (json.hint) setErrorHint(json.hint);
         return;
       }
       setSpreadsheetId(json.spreadsheetId);
       setTabs(json.tabs || []);
       if (!selectedTab && json.tabs?.length) setSelectedTab(json.tabs[0].title);
+      setStep("tab");
+    } catch (e) { setError(e instanceof Error ? e.message : "Network error"); }
+    finally { setLoadingTabs(false); }
+  }
+
+  async function loadPreview() {
+    if (!selectedTab) return;
+    setPreviewLoading(true);
+    setError(""); setErrorHint("");
+    try {
+      const res = await fetch("/api/accounts/preview-tab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor, projectId, sheetUrl, spreadsheetId, tabTitle: selectedTab }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "Failed to read tab");
+        if (json.hint) setErrorHint(json.hint);
+        return;
+      }
+      setHeaders(json.headers || []);
+      setColumns(json.columns || []);
+      setSamplePreview(json.samplePreview || {});
+      setStep("map");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error");
-    } finally {
-      setLoadingTabs(false);
-    }
+    } finally { setPreviewLoading(false); }
+  }
+
+  function setMapping(key: string, header: string) {
+    setColumns((prev) => prev.map((c) => c.key === key ? { ...c, sourceHeader: header } : c));
   }
 
   async function connect() {
-    setError("");
-    setSuccess("");
-    setSaving(true);
+    setError(""); setErrorHint(""); setSuccess(""); setSaving(true);
     try {
       const tabMeta = tabs?.find((t) => t.title === selectedTab);
+      const columnOverrides: Record<string, string> = {};
+      for (const c of columns) columnOverrides[c.key] = c.sourceHeader || "";
       const res = await fetch("/api/accounts/save-tab", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          actor,
-          projectId,
-          sheetUrl,
-          spreadsheetId,
-          tabTitle: selectedTab,
-          tabSheetId: tabMeta?.sheetId,
-        }),
+        body: JSON.stringify({ actor, projectId, sheetUrl, spreadsheetId, tabTitle: selectedTab, tabSheetId: tabMeta?.sheetId, columnOverrides }),
       });
       let json: { error?: string; detectedHeaders?: string[]; uploaded?: number; domainColumn?: string; companyColumn?: string } = {};
       try { json = await res.json(); } catch {}
@@ -610,7 +663,8 @@ function ConnectSheetModal({ actor, projectId, current, onClose, onConnected }: 
         setSaving(false);
         return;
       }
-      setSuccess(`Synced ${json.uploaded ?? 0} rows from "${selectedTab}". Domain → "${json.domainColumn ?? "?"}"${json.companyColumn ? `, Company → "${json.companyColumn}"` : ""}.`);
+      const mapped = columns.filter((c) => c.sourceHeader).length;
+      setSuccess(`Synced ${json.uploaded ?? 0} rows from "${selectedTab}". Mapped ${mapped} of ${columns.length} columns.`);
       await onConnected();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error");
@@ -618,104 +672,190 @@ function ConnectSheetModal({ actor, projectId, current, onClose, onConnected }: 
     }
   }
 
+  const domainMapped = columns.find((c) => c.key === "domain")?.sourceHeader;
+  const canSync = !!selectedTab && !!domainMapped;
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center">
-              <Link2 size={15} />
-            </span>
+            <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><Link2 size={15} /></span>
             <div>
-              <h2 className="text-[14px] font-bold text-slate-900">Connect Google Sheet</h2>
-              <p className="text-[11px] text-slate-500">Live sync — the dashboard refreshes every time the sheet is updated.</p>
+              <h2 className="text-[14px] font-bold text-slate-900">Connect Google Sheet · Accounts</h2>
+              <p className="text-[11px] text-slate-500">
+                {step === "url" && "Step 1 of 3 · Paste the sheet link"}
+                {step === "tab" && "Step 2 of 3 · Pick the tab"}
+                {step === "map" && "Step 3 of 3 · Confirm the column mapping"}
+              </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
-            <X size={15} />
-          </button>
+          <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"><X size={15} /></button>
         </div>
 
-        <div className="px-5 py-4 space-y-4 max-h-[60vh] overflow-y-auto">
-          <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Step 1 · Sheet URL</label>
-            <p className="text-[11px] text-slate-500 mt-0.5 mb-2">
-              Paste the link to your Google Sheet. The sheet must be set to <span className="font-semibold">&quot;Anyone with the link can view&quot;</span>.
-            </p>
-            <div className="flex gap-2">
-              <input
-                value={sheetUrl}
-                onChange={(e) => setSheetUrl(e.target.value)}
-                placeholder="https://docs.google.com/spreadsheets/d/…"
-                className="flex-1 px-3 py-2 text-[12.5px] font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
-              />
-              <button
-                onClick={loadTabs}
-                disabled={loadingTabs || !sheetUrl.trim()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-lg transition-colors disabled:opacity-50"
-              >
-                {loadingTabs ? <Loader2 size={12} className="animate-spin" /> : null}
-                Load tabs
-              </button>
-            </div>
-          </div>
+        <div className="px-5 py-2.5 border-b border-slate-200 bg-slate-50/40 flex items-center gap-2">
+          {(["url", "tab", "map"] as const).map((s, idx) => {
+            const reached = step === s || (step === "tab" && s === "url") || (step === "map" && s !== undefined);
+            const active = step === s;
+            return (
+              <div key={s} className="flex items-center gap-2 flex-1">
+                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${active ? "bg-[#6800FF] text-white" : reached ? "bg-[#f0e6ff] text-[#6800FF]" : "bg-slate-200 text-slate-500"}`}>{idx + 1}</span>
+                <span className={`text-[11px] font-semibold ${active ? "text-slate-900" : reached ? "text-slate-600" : "text-slate-400"}`}>
+                  {s === "url" ? "Sheet URL" : s === "tab" ? "Pick tab" : "Map columns"}
+                </span>
+                {idx < 2 && <span className="flex-1 h-px bg-slate-200" />}
+              </div>
+            );
+          })}
+        </div>
 
-          {tabs && (
+        <div className="px-5 py-4 space-y-4 flex-1 overflow-y-auto">
+          {step === "url" && (
+            <>
+              <div>
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Paste sheet URL</label>
+                <p className="text-[11px] text-slate-500 mt-0.5 mb-2">
+                  The sheet can be either <span className="font-semibold">restricted to @thyleads.com</span> or shared with{" "}
+                  <span className="font-semibold">anyone with the link</span>. We&apos;ll auto-pick whichever works.
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    value={sheetUrl}
+                    onChange={(e) => setSheetUrl(e.target.value)}
+                    placeholder="https://docs.google.com/spreadsheets/d/…"
+                    className="flex-1 px-3 py-2 text-[12.5px] font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+                  />
+                  <button onClick={loadTabs} disabled={loadingTabs || !sheetUrl.trim()} className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-lg transition-colors disabled:opacity-50">
+                    {loadingTabs ? <Loader2 size={12} className="animate-spin" /> : null} Load tabs
+                  </button>
+                </div>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-[11px] text-slate-600">
+                <p className="font-semibold text-slate-700 mb-1">Required field:</p>
+                <p><span className="font-mono text-slate-900">Domain</span> — must map to a column. Headers like Website / URL / Site auto-detect. You&apos;ll confirm the mapping in step 3.</p>
+              </div>
+            </>
+          )}
+
+          {step === "tab" && tabs && (
             <div>
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Step 2 · Pick a tab</label>
-              <p className="text-[11px] text-slate-500 mt-0.5 mb-2">
-                {tabs.length} {tabs.length === 1 ? "tab" : "tabs"} found in this sheet.
-              </p>
-              <div className="space-y-1.5 max-h-56 overflow-y-auto">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Pick a tab</label>
+              <p className="text-[11px] text-slate-500 mt-0.5 mb-2">{tabs.length} {tabs.length === 1 ? "tab" : "tabs"} found in this sheet.</p>
+              <div className="space-y-1.5 max-h-72 overflow-y-auto">
                 {tabs.map((t) => (
-                  <button
-                    key={t.title}
-                    onClick={() => setSelectedTab(t.title)}
-                    className={`w-full text-left px-3 py-2 rounded-lg border transition-colors flex items-center justify-between gap-2 ${
-                      selectedTab === t.title
-                        ? "border-[#6800FF] bg-[#f0e6ff]"
-                        : "border-slate-200 hover:bg-slate-50"
-                    }`}
-                  >
+                  <button key={t.title} onClick={() => setSelectedTab(t.title)} className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 ${selectedTab === t.title ? "border-[#6800FF] bg-[#f0e6ff]" : "border-slate-200 hover:bg-slate-50"}`}>
                     <span className="flex items-center gap-2 min-w-0">
                       <span className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${selectedTab === t.title ? "border-[#6800FF] bg-[#6800FF]" : "border-slate-300"}`} />
                       <span className="text-[13px] font-semibold text-slate-900 truncate">{t.title}</span>
                     </span>
-                    <span className="text-[10px] text-slate-500 tabular-nums shrink-0">{t.rowCount} rows</span>
+                    <span className="text-[10px] text-slate-500 tabular-nums shrink-0">{t.rowCount} rows{t.columnCount ? ` · ${t.columnCount} cols` : ""}</span>
                   </button>
                 ))}
               </div>
             </div>
           )}
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-[11px] text-slate-600">
-            <p className="font-semibold text-slate-700 mb-1">Required fields in the selected tab:</p>
-            <ul className="space-y-0.5">
-              <li>• <span className="font-mono text-slate-900">Domain</span> — header can also be Website / URL / Site</li>
-              <li>• <span className="font-mono text-slate-900">Company</span> — header can also be Company Name / Account / Brand <span className="text-slate-400">(optional but recommended)</span></li>
-            </ul>
-          </div>
+          {step === "map" && (
+            <>
+              <div className="rounded-lg border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-[11.5px] text-slate-600 leading-relaxed">
+                <p className="font-semibold text-slate-800 mb-1">Confirm how your sheet&apos;s columns map to account fields</p>
+                <p>We&apos;ve auto-matched headers by name. Re-assign or set to <i>Not mapped</i> for anything you don&apos;t want imported. <b>Domain is required</b> — every row needs a domain to be saved.</p>
+              </div>
+              {!domainMapped && (
+                <div className="text-[12px] px-3 py-2 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 flex items-start gap-2">
+                  <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                  <span><b>Domain</b> isn&apos;t mapped to any sheet column yet. Pick one below before syncing.</span>
+                </div>
+              )}
+              <div className="rounded-lg border border-slate-200 overflow-hidden">
+                <table className="w-full text-[12px]">
+                  <thead className="bg-slate-50 text-slate-600">
+                    <tr>
+                      <th className="text-left px-3 py-2 font-semibold w-[40%]">Account field</th>
+                      <th className="text-left px-3 py-2 font-semibold w-[30%]">Sheet column</th>
+                      <th className="text-left px-3 py-2 font-semibold w-[30%]">Sample value</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {columns.map((c) => {
+                      const sample = c.sourceHeader ? String(samplePreview[c.sourceHeader] ?? "") : "";
+                      const mapped = !!c.sourceHeader;
+                      const isRequired = c.key === "domain";
+                      return (
+                        <tr key={c.key} className={!mapped && isRequired ? "bg-amber-50/60" : !mapped ? "bg-slate-50/40" : ""}>
+                          <td className="px-3 py-2">
+                            <p className="text-[12.5px] font-semibold text-slate-800 flex items-center gap-1">
+                              {c.label}
+                              {isRequired && <span className="text-[9.5px] font-bold uppercase tracking-wider text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded">required</span>}
+                            </p>
+                            <p className="text-[10px] text-slate-400 mt-0.5">{c.type}{c.custom ? " · custom" : c.system ? " · system" : ""}</p>
+                          </td>
+                          <td className="px-3 py-2">
+                            <select
+                              value={c.sourceHeader}
+                              onChange={(e) => setMapping(c.key, e.target.value)}
+                              className={`w-full px-2 py-1.5 text-[12px] bg-white border rounded-md focus:outline-none focus:border-[#6800FF] focus:ring-1 focus:ring-[#6800FF]/20 ${mapped ? "border-slate-200" : isRequired ? "border-rose-300 text-rose-700" : "border-slate-200 text-slate-500"}`}
+                            >
+                              <option value="">— Not mapped —</option>
+                              {headers.map((h) => <option key={h} value={h}>{h}</option>)}
+                            </select>
+                          </td>
+                          <td className="px-3 py-2">
+                            <p className="text-[12px] text-slate-600 truncate" title={sample}>{sample || <span className="text-slate-300">—</span>}</p>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {headers.length > columns.length && (
+                <p className="text-[11px] text-slate-500">
+                  <b>{headers.length - columns.filter((c) => c.sourceHeader).length}</b> sheet column{headers.length - columns.filter((c) => c.sourceHeader).length === 1 ? "" : "s"} not yet mapped. To bring extra columns in, add custom fields via the Columns manager after syncing.
+                </p>
+              )}
+            </>
+          )}
 
           {error && (
-            <div className="text-[12px] px-3 py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700">{error}</div>
+            <div className="text-[12px] px-3 py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700">
+              <p>{error}</p>
+              {errorHint && <p className="text-[11px] text-rose-700/80 mt-1">{errorHint}</p>}
+            </div>
           )}
-          {success && (
-            <div className="text-[12px] px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">{success}</div>
-          )}
+          {success && <div className="text-[12px] px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">{success}</div>}
         </div>
 
-        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center justify-end gap-2">
-          <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors">
-            Cancel
-          </button>
-          <button
-            onClick={connect}
-            disabled={saving || !selectedTab || !tabs || tabs.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg transition-colors"
-          >
-            {saving ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
-            {saving ? "Connecting…" : "Connect & Sync"}
-          </button>
+        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center justify-between gap-2">
+          <div>
+            {step !== "url" && (
+              <button
+                onClick={() => setStep(step === "map" ? "tab" : "url")}
+                className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors"
+              >
+                ← Back
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors">Cancel</button>
+            {step === "url" && (
+              <button onClick={loadTabs} disabled={loadingTabs || !sheetUrl.trim()} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg">
+                {loadingTabs ? <Loader2 size={12} className="animate-spin" /> : null} Continue →
+              </button>
+            )}
+            {step === "tab" && (
+              <button onClick={loadPreview} disabled={previewLoading || !selectedTab} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg">
+                {previewLoading ? <Loader2 size={12} className="animate-spin" /> : null} Continue →
+              </button>
+            )}
+            {step === "map" && (
+              <button onClick={connect} disabled={saving || !canSync} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg" title={!canSync ? "Map the Domain column first" : "Sync now"}>
+                {saving ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
+                {saving ? "Syncing…" : "Connect & sync"}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

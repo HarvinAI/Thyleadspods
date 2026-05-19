@@ -55,6 +55,7 @@ export async function GET(req: NextRequest) {
       source?: string;
       googleSheet?: GoogleSheetMeta;
       columns?: LeadColumn[];
+      hiddenDefaultKeys?: string[];
     }>(),
   ]);
   if (!project) {
@@ -114,6 +115,7 @@ export async function GET(req: NextRequest) {
       source: "none",
       googleSheet: null,
       columns: sortForDisplay(defaultLeadColumns()),
+      hiddenDefaultKeys: [],
       syncedNow: false,
       syncError: "",
     });
@@ -151,6 +153,7 @@ export async function GET(req: NextRequest) {
     source: snapshot.source || "upload",
     googleSheet: gsOut,
     columns,
+    hiddenDefaultKeys: snapshot.hiddenDefaultKeys || [],
     syncedNow,
     syncError,
   });

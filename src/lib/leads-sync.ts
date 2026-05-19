@@ -54,9 +54,10 @@ export async function syncLeadsFromGoogleSheet(args: {
 
   const headers = Object.keys(rawRows[0] || {});
 
-  const existing = await LeadsSheet.findOne({ projectId: args.projectId }).select("_id columns googleSheet.connectedAt googleSheet.sheetUrl").lean<{
+  const existing = await LeadsSheet.findOne({ projectId: args.projectId }).select("_id columns hiddenDefaultKeys googleSheet.connectedAt googleSheet.sheetUrl").lean<{
     _id: unknown;
     columns?: LeadColumn[];
+    hiddenDefaultKeys?: string[];
     googleSheet?: { connectedAt?: Date | null; sheetUrl?: string };
   }>();
 
@@ -66,7 +67,9 @@ export async function syncLeadsFromGoogleSheet(args: {
   const autoResolved = resolveLeadColumnHeaders(headers, baseCols);
   const headerSet = new Set(headers);
   const overrides = args.columnOverrides || {};
+  const hidden = new Set(existing?.hiddenDefaultKeys || []);
   const resolved = autoResolved.map((c) => {
+    if (hidden.has(c.key)) return { ...c, sourceHeader: "" };
     if (Object.prototype.hasOwnProperty.call(overrides, c.key)) {
       const v = overrides[c.key];
       if (v === "" || v === null) return { ...c, sourceHeader: "" };
