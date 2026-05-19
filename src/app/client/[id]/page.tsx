@@ -2,7 +2,8 @@
 
 import { use, useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck } from "lucide-react";
+import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon } from "lucide-react";
+import SheetEmbed from "@/components/client/sheet-embed";
 import { ALL_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs, type PortalTab } from "@/lib/data-types";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
@@ -1241,6 +1242,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
   const [dncModalOpen, setDncModalOpen] = useState(false);
   const [columnsModalOpen, setColumnsModalOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [viewMode, setViewMode] = useState<"table" | "sheet">("table");
 
   const fetchData = useCallback(async () => {
     if (!actorEmail) return;
@@ -1396,6 +1398,24 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          {data?.googleSheet && (
+            <div className="inline-flex items-center bg-slate-100 rounded-lg p-0.5">
+              <button
+                onClick={() => setViewMode("table")}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${viewMode === "table" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                title="App table view"
+              >
+                <TableIcon size={11} /> Table
+              </button>
+              <button
+                onClick={() => setViewMode("sheet")}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${viewMode === "sheet" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                title="Live Google Sheets view (full editing)"
+              >
+                <SheetIcon size={11} /> Sheet
+              </button>
+            </div>
+          )}
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
             <input
@@ -1479,6 +1499,16 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
         </div>
       )}
 
+      {viewMode === "sheet" && data?.googleSheet ? (
+        <div className="p-4">
+          <SheetEmbed
+            sheetUrl={data.googleSheet.sheetUrl}
+            spreadsheetId={data.googleSheet.spreadsheetId}
+            tabSheetId={data.googleSheet.tabSheetId}
+            tabTitle={data.googleSheet.tabTitle}
+          />
+        </div>
+      ) : (
       <div className="max-h-[calc(100vh-280px)] overflow-auto">
         {loading && flatRows.length === 0 ? (
           <div className="flex items-center justify-center py-16 text-sm text-slate-400">
@@ -1565,6 +1595,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
           </table>
         )}
       </div>
+      )}
 
       {sheetModalOpen && (
         <LeadConnectSheetModal

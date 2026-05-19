@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check } from "lucide-react";
+import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon } from "lucide-react";
+import SheetEmbed from "@/components/client/sheet-embed";
 
 type SheetTab = { title: string; sheetId: number; rowCount: number; columnCount: number };
 
@@ -51,6 +52,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail }: { pro
   const [sheetModalOpen, setSheetModalOpen] = useState(false);
   const [columnsModalOpen, setColumnsModalOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [viewMode, setViewMode] = useState<"table" | "sheet">("table");
 
   const fetchData = useCallback(async () => {
     if (!actorEmail) return;
@@ -188,6 +190,24 @@ export default function ClientLeads({ projectId, clientName, actorEmail }: { pro
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          {data?.googleSheet && (
+            <div className="inline-flex items-center bg-slate-100 rounded-lg p-0.5">
+              <button
+                onClick={() => setViewMode("table")}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${viewMode === "table" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                title="App table view (sortable, exportable)"
+              >
+                <TableIcon size={11} /> Table
+              </button>
+              <button
+                onClick={() => setViewMode("sheet")}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${viewMode === "sheet" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                title="Live Google Sheets view (full editing)"
+              >
+                <SheetIcon size={11} /> Sheet
+              </button>
+            </div>
+          )}
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
             <input
@@ -298,6 +318,16 @@ export default function ClientLeads({ projectId, clientName, actorEmail }: { pro
         );
       })()}
 
+      {viewMode === "sheet" && data?.googleSheet ? (
+        <div className="p-4">
+          <SheetEmbed
+            sheetUrl={data.googleSheet.sheetUrl}
+            spreadsheetId={data.googleSheet.spreadsheetId}
+            tabSheetId={data.googleSheet.tabSheetId}
+            tabTitle={data.googleSheet.tabTitle}
+          />
+        </div>
+      ) : (
       <div className="min-h-[calc(100vh-200px)] max-h-[calc(100vh-110px)] overflow-auto">
         {loading && rows.length === 0 ? (
           <div className="flex items-center justify-center py-16 text-sm text-slate-400">
@@ -389,6 +419,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail }: { pro
           </table>
         )}
       </div>
+      )}
 
       {sheetModalOpen && (
         <LeadsConnectSheetModal

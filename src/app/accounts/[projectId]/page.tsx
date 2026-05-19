@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
-import { Building2, Search, UploadCloud, Loader2, ChevronDown, ChevronRight, FileSpreadsheet, ShieldOff, Globe, RefreshCw, Ban, Save, ListX, ArrowLeft, Link2, X, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Building2, Search, UploadCloud, Loader2, ChevronDown, ChevronRight, FileSpreadsheet, ShieldOff, Globe, RefreshCw, Ban, Save, ListX, ArrowLeft, Link2, X, CheckCircle2, AlertTriangle, Table as TableIcon, Sheet as SheetIcon } from "lucide-react";
+import SheetEmbed from "@/components/client/sheet-embed";
 
 type Group = {
   rootKey: string;
@@ -80,6 +81,7 @@ export default function AccountsDetailPage() {
   const [dncStatus, setDncStatus] = useState("");
   const [dncError, setDncError] = useState("");
   const [sheetModalOpen, setSheetModalOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<"table" | "sheet">("table");
 
   const canAccess = !!user && ["admin", "superadmin"].includes(user.role);
   const dncDirtyRef = useRef(false);
@@ -244,6 +246,24 @@ export default function AccountsDetailPage() {
               <Link2 size={12} />
               {data?.googleSheet ? "Change Google Sheet" : "Connect Google Sheet"}
             </button>
+            {data?.googleSheet && (
+              <div className="inline-flex items-center bg-slate-100 rounded-lg p-0.5">
+                <button
+                  onClick={() => setViewMode("table")}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${viewMode === "table" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                  title="App table view"
+                >
+                  <TableIcon size={11} /> Table
+                </button>
+                <button
+                  onClick={() => setViewMode("sheet")}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${viewMode === "sheet" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                  title="Live Google Sheets view (full editing)"
+                >
+                  <SheetIcon size={11} /> Sheet
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -360,6 +380,16 @@ export default function AccountsDetailPage() {
           )}
         </section>
 
+        {viewMode === "sheet" && data?.googleSheet ? (
+          <section className="flex-1 min-h-0 flex flex-col">
+            <SheetEmbed
+              sheetUrl={data.googleSheet.sheetUrl}
+              spreadsheetId={data.googleSheet.spreadsheetId}
+              tabSheetId={data.googleSheet.tabSheetId}
+              tabTitle={data.googleSheet.tabTitle}
+            />
+          </section>
+        ) : (
         <section className="flex-1 min-h-0 flex flex-col bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
           <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-b border-slate-200 bg-slate-50/50">
             <h2 className="text-[12px] font-bold uppercase tracking-wider text-slate-600">Accounts</h2>
@@ -418,6 +448,7 @@ export default function AccountsDetailPage() {
             )}
           </div>
         </section>
+        )}
       </div>
 
       {sheetModalOpen && user?.email && (
