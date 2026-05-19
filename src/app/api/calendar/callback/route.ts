@@ -1,14 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
-import { getOAuth2Client } from "@/lib/google-calendar";
+import { getOAuth2Client, appOrigin } from "@/lib/google-calendar";
+
+function originFromReq(req: NextRequest): string {
+  const envOrigin = appOrigin();
+  if (envOrigin && !envOrigin.startsWith("http://localhost")) return envOrigin;
+  const proto = req.headers.get("x-forwarded-proto") || "https";
+  const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
+  if (host && !host.startsWith("localhost:8080")) return `${proto}://${host}`;
+  return envOrigin;
+}
+
+function backTo(req: NextRequest, path: string): URL {
+  return new URL(path, originFromReq(req));
+}
 
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
   const userId = req.nextUrl.searchParams.get("state");
 
   if (!code || !userId) {
-    return NextResponse.redirect(new URL("/attendance?error=missing_params", req.url));
+    return NextResponse.redirect(backTo(req, "/attendance?error=missing_params"));
   }
 
   try {
@@ -16,7 +29,7 @@ export async function GET(req: NextRequest) {
     const { tokens } = await client.getToken(code);
 
     if (!tokens.refresh_token) {
-      return NextResponse.redirect(new URL("/attendance?error=no_refresh_token", req.url));
+      return NextResponse.redirect(backTo(req, "/attendance?error=no_refresh_token"));
     }
 
     await connectDB();
@@ -28,8 +41,8 @@ export async function GET(req: NextRequest) {
       }
     );
 
-    return NextResponse.redirect(new URL("/attendance?connected=true", req.url));
+    return NextResponse.redirect(backTo(req, "/attendance?connected=true"));
   } catch {
-    return NextResponse.redirect(new URL("/attendance?error=auth_failed", req.url));
+    return NextResponse.redirect(backTo(req, "/attendance?error=auth_failed"));
   }
 }

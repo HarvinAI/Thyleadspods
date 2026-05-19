@@ -15,7 +15,6 @@ import {
   Pencil,
   Check,
   Clock,
-  FileSignature,
   Send,
   Shield,
   Inbox,
@@ -119,7 +118,6 @@ export default function Sidebar() {
     ...(isAdmin ? [{ href: "/accounts", icon: Building2, label: "Account Details", exact: false }] : []),
     ...(isAdmin ? [{ href: "/onboarding/intake", icon: Send, label: "Onboarding", exact: false }] : []),
     { href: "/attendance", icon: Clock, label: "Attendance", exact: false },
-    { href: "/signatures", icon: FileSignature, label: "Signatures", exact: false },
     ...(isSuperadmin ? [{ href: "/members", icon: Shield, label: "Members", exact: false }] : []),
   ];
 
