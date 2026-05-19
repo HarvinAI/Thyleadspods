@@ -10,6 +10,38 @@ const transporter = nodemailer.createTransport({
   },
 });
 
+export function isSmtpConfigured(): boolean {
+  return Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
+}
+
+export async function sendHtmlEmail(args: {
+  to: string | string[];
+  subject: string;
+  html: string;
+  from?: string;
+  replyTo?: string;
+}): Promise<{ ok: boolean; providerId?: string; error?: string }> {
+  if (!isSmtpConfigured()) {
+    return { ok: false, error: "SMTP not configured (missing SMTP_USER / SMTP_PASS)" };
+  }
+  const to = Array.isArray(args.to) ? args.to.join(", ") : args.to;
+  const from = args.from
+    || process.env.ONBOARDING_EMAIL_FROM
+    || `Thyleads <${process.env.SMTP_USER}>`;
+  try {
+    const info = await transporter.sendMail({
+      from,
+      to,
+      subject: args.subject,
+      html: args.html,
+      replyTo: args.replyTo,
+    });
+    return { ok: true, providerId: info.messageId };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "send failed" };
+  }
+}
+
 export async function sendOtpEmail(to: string, otp: string, type: "verify" | "reset" | "login") {
   const subjects: Record<string, string> = {
     verify: "Thyleads — Verify Your Email",

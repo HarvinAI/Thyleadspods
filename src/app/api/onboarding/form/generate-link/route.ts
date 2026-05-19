@@ -8,6 +8,8 @@ import { sendEmail } from "@/lib/onboarding/email";
 const TTL_DAYS = 14;
 
 function originFromReq(req: NextRequest): string {
+  const fromEnv = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "").trim().replace(/\/+$/, "");
+  if (fromEnv) return fromEnv;
   const proto = req.headers.get("x-forwarded-proto") || "http";
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "localhost:3000";
   return `${proto}://${host}`;

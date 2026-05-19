@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
 import InboxThread from "@/lib/models/inbox-thread";
-import { fetchAllCampaigns } from "@/lib/smartlead";
+import { fetchAllCampaigns, fetchLeadCategories } from "@/lib/smartlead";
 
 function normalize(s: string): string {
   return (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -88,7 +88,7 @@ export async function GET(req: NextRequest) {
   }
 
   await connectDB();
-  const [threads, total, campaignsAgg, unreadCount] = await Promise.all([
+  const [threads, total, campaignsAgg, unreadCount, availableCategories] = await Promise.all([
     InboxThread.find(filter)
       .sort({ lastReplyAt: -1 })
       .skip(offset)
@@ -102,6 +102,7 @@ export async function GET(req: NextRequest) {
       { $sort: { count: -1 } },
     ]),
     InboxThread.countDocuments({ campaignId: { $in: ids }, locallyReadAt: null }),
+    fetchLeadCategories().catch(() => []),
   ]);
 
   return NextResponse.json({
@@ -111,5 +112,6 @@ export async function GET(req: NextRequest) {
     campaigns: campaignsAgg.map((c) => ({ id: c._id, name: c.name, count: c.count })),
     campaignIds: ids,
     clientName,
+    availableCategories: (availableCategories || []).map((c) => ({ id: c.id, name: c.name, description: c.description || "" })),
   });
 }

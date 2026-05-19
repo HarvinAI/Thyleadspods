@@ -1,4 +1,5 @@
 import OnboardingEmailEvent from "@/lib/models/onboarding/email-event";
+import { isSmtpConfigured, sendHtmlEmail } from "@/lib/mailer";
 
 export interface SendEmailInput {
   to: string | string[];
@@ -12,7 +13,7 @@ export interface SendEmailInput {
 
 export interface SendEmailResult {
   ok: boolean;
-  provider: "resend" | "mock";
+  provider: "smtp" | "resend" | "mock";
   providerId?: string;
   error?: string;
   eventId: string;
@@ -20,11 +21,17 @@ export interface SendEmailResult {
 
 const FROM = process.env.ONBOARDING_EMAIL_FROM || "noreply@thyleads.com";
 
-// One sender for the whole flow. Resend if RESEND_API_KEY is set; otherwise
-// mock-mode logs the would-be email to console + writes an EmailEvent row.
+// Email sender for the onboarding flow. Tries:
+//   1. SMTP / nodemailer (SMTP_USER + SMTP_PASS set) — primary path so the
+//      client actually receives it in their real inbox.
+//   2. Resend (RESEND_API_KEY set) — fallback if SMTP is not configured.
+//   3. Mock — logs to console + writes an EmailEvent row so the flow is
+//      still testable in dev without any provider configured.
 export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
   const to = Array.isArray(input.to) ? input.to : [input.to];
-  const apiKey = process.env.RESEND_API_KEY;
+  const smtpReady = isSmtpConfigured();
+  const resendKey = process.env.RESEND_API_KEY;
+  const provider: "smtp" | "resend" | "mock" = smtpReady ? "smtp" : resendKey ? "resend" : "mock";
 
   const event = await OnboardingEmailEvent.create({
     to,
@@ -33,14 +40,32 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     template: input.template || "",
     payload: input.payload || {},
     bodyHtml: input.bodyHtml,
-    provider: apiKey ? "resend" : "mock",
+    provider,
     status: "queued",
     clientId: input.clientId || "",
     triggeredBy: input.triggeredBy || "",
   });
   const eventId = String(event._id);
 
-  if (!apiKey) {
+  if (provider === "smtp") {
+    const result = await sendHtmlEmail({
+      to,
+      subject: input.subject,
+      html: input.bodyHtml,
+    });
+    if (!result.ok) {
+      await OnboardingEmailEvent.findByIdAndUpdate(eventId, { status: "failed", error: result.error || "smtp send failed" });
+      return { ok: false, provider: "smtp", error: result.error, eventId };
+    }
+    await OnboardingEmailEvent.findByIdAndUpdate(eventId, {
+      status: "sent",
+      sentAt: new Date(),
+      providerId: result.providerId || "",
+    });
+    return { ok: true, provider: "smtp", providerId: result.providerId, eventId };
+  }
+
+  if (provider === "mock") {
     await OnboardingEmailEvent.findByIdAndUpdate(eventId, {
       status: "sent",
       sentAt: new Date(),
@@ -55,7 +80,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` },
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${resendKey}` },
       body: JSON.stringify({ from: FROM, to, subject: input.subject, html: input.bodyHtml }),
     });
     if (!res.ok) {

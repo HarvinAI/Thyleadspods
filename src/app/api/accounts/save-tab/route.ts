@@ -19,7 +19,15 @@ async function actorRole(email: string): Promise<string> {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string; sheetUrl?: string; spreadsheetId?: string; tabTitle?: string; tabSheetId?: number };
+  let body: {
+    actor?: string;
+    projectId?: string;
+    sheetUrl?: string;
+    spreadsheetId?: string;
+    tabTitle?: string;
+    tabSheetId?: number;
+    columnOverrides?: Record<string, string>;
+  };
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
@@ -46,6 +54,12 @@ export async function POST(req: NextRequest) {
   await migrateLegacyGlobalSheet();
 
   try {
+    const columnOverrides: Record<string, string> = {};
+    if (body.columnOverrides && typeof body.columnOverrides === "object") {
+      for (const [k, v] of Object.entries(body.columnOverrides)) {
+        if (typeof k === "string" && typeof v === "string") columnOverrides[k] = v;
+      }
+    }
     const result = await syncFromGoogleSheet({
       projectId,
       spreadsheetId,
@@ -53,6 +67,7 @@ export async function POST(req: NextRequest) {
       tabSheetId: typeof body.tabSheetId === "number" ? body.tabSheetId : null,
       sheetUrl: String(body.sheetUrl || ""),
       actor,
+      columnOverrides,
     });
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {

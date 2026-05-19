@@ -4,7 +4,7 @@ import Project from "@/lib/models/project";
 import InboxThread from "@/lib/models/inbox-thread";
 import InboxMessage from "@/lib/models/inbox-message";
 import { syncThreadMessages, refreshThreadCategory } from "@/lib/inbox-sync";
-import { fetchAllCampaigns } from "@/lib/smartlead";
+import { fetchAllCampaigns, updateLeadCategory } from "@/lib/smartlead";
 
 const STALE_HISTORY_MS = 2 * 60_000;
 
@@ -107,6 +107,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
   if (body.action === "mark-unread") {
     await InboxThread.updateOne({ threadKey }, { $set: { locallyReadAt: null } });
     return NextResponse.json({ ok: true });
+  }
+  if (body.action === "set-category") {
+    const categoryId = Number(body.categoryId);
+    const categoryName = String(body.categoryName || "");
+    if (!Number.isFinite(categoryId)) {
+      return NextResponse.json({ error: "categoryId required" }, { status: 400 });
+    }
+    try {
+      await updateLeadCategory(String(campaignId), String(leadId), categoryId);
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead update failed" }, { status: 502 });
+    }
+    await InboxThread.updateOne({ threadKey }, { $set: { category: categoryName } });
+    return NextResponse.json({ ok: true, category: categoryName });
   }
   return NextResponse.json({ error: "unknown action" }, { status: 400 });
 }

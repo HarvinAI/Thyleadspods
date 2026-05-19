@@ -3,13 +3,14 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
-import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronRight, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3 } from "lucide-react";
+import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check } from "lucide-react";
 import type { ClientDetail } from "@/lib/client-data";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
 import ClientInbox from "@/components/client/client-inbox";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientLeadsPortal from "@/components/client/client-leads-portal";
 import ClientTemplatesPortal from "@/components/client/client-templates-portal";
+import IntakeForm, { emptyAnswers, type IntakeAnswers } from "@/components/onboarding/intake-form";
 
 interface RemarkData {
   remark: string;
@@ -152,6 +153,12 @@ export default function ClientPortal() {
   const [smartleadLoading, setSmartleadLoading] = useState(true);
   const [smartleadError, setSmartleadError] = useState("");
   const [activeTab, setActiveTab] = useState<PortalTab>("meetings");
+  const [onboardingTab, setOnboardingTab] = useState<"none" | "intake">("none");
+  const [intake, setIntake] = useState<{ id: string; clientName: string; status: "draft" | "sent" | "in_progress" | "submitted"; answers: IntakeAnswers } | null>(null);
+  const [intakeLoading, setIntakeLoading] = useState(false);
+  const [intakeSaving, setIntakeSaving] = useState(false);
+  const [intakeSubmitting, setIntakeSubmitting] = useState(false);
+  const [intakeFlash, setIntakeFlash] = useState("");
   const project = useMemo(() => projects.find((p) => p.id === user?.projectId) || null, [projects, user?.projectId]);
   const visibleTabs = useMemo(() => effectivePortalTabs(project), [project]);
   useEffect(() => {
@@ -246,6 +253,56 @@ export default function ClientPortal() {
     return () => { ignore = true; };
   }, [fetchRemarks]);
 
+  const loadIntake = useCallback(async () => {
+    if (!projectId) return;
+    setIntakeLoading(true);
+    try {
+      const res = await fetch(`/api/portal/onboarding-intake?projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
+      const json = await res.json();
+      if (res.ok && json.intake) {
+        setIntake({
+          id: json.intake.id,
+          clientName: json.intake.clientName,
+          status: json.intake.status,
+          answers: { ...emptyAnswers(), ...(json.intake.answers || {}) },
+        });
+      } else {
+        setIntake(null);
+      }
+    } catch {
+      setIntake(null);
+    } finally {
+      setIntakeLoading(false);
+    }
+  }, [projectId]);
+
+  useEffect(() => { void loadIntake(); }, [loadIntake]);
+
+  async function saveIntake(action: "save" | "submit") {
+    if (!intake || !projectId) return;
+    if (action === "save") setIntakeSaving(true);
+    if (action === "submit") setIntakeSubmitting(true);
+    try {
+      const res = await fetch(`/api/portal/onboarding-intake/${intake.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId, answers: intake.answers, action }),
+      });
+      const json = await res.json();
+      if (!res.ok) { setIntakeFlash(json.error || "Save failed"); setTimeout(() => setIntakeFlash(""), 4000); return; }
+      if (action === "submit") {
+        setIntake((prev) => prev ? { ...prev, status: "submitted" } : prev);
+        setIntakeFlash("Submitted — your team has been notified ✓");
+      } else {
+        setIntakeFlash("Saved");
+      }
+      setTimeout(() => setIntakeFlash(""), 2500);
+    } finally {
+      setIntakeSaving(false);
+      setIntakeSubmitting(false);
+    }
+  }
+
   async function saveRemark() {
     if (!selected || !user) return;
     setSavingRemark(true);
@@ -303,6 +360,65 @@ export default function ClientPortal() {
     icon: ICON_FOR_TAB[key],
     count: COUNT_FOR_TAB[key],
   }));
+
+  if (onboardingTab === "intake" && intake) {
+    const isSubmitted = intake.status === "submitted";
+    return (
+      <div className="min-h-screen bg-slate-50">
+        <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
+          <div className="max-w-6xl mx-auto px-6 py-3.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button onClick={() => setOnboardingTab("none")} className="p-1.5 rounded text-slate-400 hover:bg-slate-100 shrink-0" title="Back to portal">
+                <ChevronLeft size={16} />
+              </button>
+              <div className="min-w-0">
+                <h1 className="text-[16px] font-bold text-slate-900 truncate">{intake.clientName} · onboarding form</h1>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {isSubmitted ? (
+                    <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold"><CheckCircle2 size={10} /> Submitted — read-only</span>
+                  ) : (
+                    <span className="text-amber-700 font-semibold">Fill at your own pace · we save when you click Save draft</span>
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {intakeFlash && <span className="text-[11px] font-semibold text-emerald-700">{intakeFlash}</span>}
+              <button
+                onClick={() => saveIntake("save")}
+                disabled={intakeSaving || isSubmitted}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50"
+              >
+                {intakeSaving ? <Loader2 size={12} className="animate-spin" /> : null}
+                Save draft
+              </button>
+              <button
+                onClick={() => {
+                  if (isSubmitted) return;
+                  if (!confirm("Submit your onboarding form? Your Thyleads team will be notified by email. You can still edit if needed before we kick off.")) return;
+                  void saveIntake("submit");
+                }}
+                disabled={intakeSubmitting || isSubmitted}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50"
+              >
+                {intakeSubmitting ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
+                {isSubmitted ? "Submitted" : "Submit"}
+              </button>
+            </div>
+          </div>
+        </header>
+        <main className="max-w-6xl mx-auto px-6 py-6">
+          <IntakeForm
+            clientName={intake.clientName}
+            onClientNameChange={(v) => setIntake((prev) => prev ? { ...prev, clientName: v } : prev)}
+            answers={intake.answers}
+            onChange={(answers) => setIntake((prev) => prev ? { ...prev, answers } : prev)}
+            disabled={isSubmitted}
+          />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex">
@@ -376,6 +492,37 @@ export default function ClientPortal() {
           </div>
         </div>
 
+        {intake && !intakeLoading && intake.status !== "submitted" && (
+          <div className="mb-6 rounded-xl border border-[#6800FF]/30 bg-gradient-to-r from-[#f0e6ff] to-white p-4 flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#6800FF] text-white flex items-center justify-center shrink-0">
+              <ClipboardCheck size={18} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[14px] font-bold text-slate-900">
+                {intake.status === "in_progress" ? "Pick up where you left off" : "Your onboarding form is ready"}
+              </p>
+              <p className="text-[12px] text-slate-600 mt-0.5">
+                A short multi-section intake that lets us kick off your engagement properly. Section A is ~30 min; Sections B &amp; C can be filled over the next 1-2 weeks.
+              </p>
+            </div>
+            <button
+              onClick={() => setOnboardingTab("intake")}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg shrink-0"
+            >
+              {intake.status === "in_progress" ? "Continue form" : "Open form"} <ChevronRight size={13} />
+            </button>
+          </div>
+        )}
+        {intake && intake.status === "submitted" && (
+          <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-3 flex items-center gap-2 text-[12.5px] text-emerald-800">
+            <CheckCircle2 size={14} />
+            <span className="font-semibold">Onboarding form submitted.</span>
+            <span>Your Thyleads team is processing it.</span>
+            <button onClick={() => setOnboardingTab("intake")} className="ml-auto inline-flex items-center gap-1 text-[11.5px] font-semibold text-emerald-700 hover:underline">
+              View answers <ChevronRight size={11} />
+            </button>
+          </div>
+        )}
 
         {activeTab === "campaigns" && (
           <CampaignsSection smartlead={smartlead} loading={smartleadLoading} error={smartleadError} projectId={projectId} />
@@ -569,15 +716,47 @@ function ChangePasswordModal({ email, onClose }: { email: string; onClose: () =>
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirmPw, setConfirmPw] = useState("");
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNext, setShowNext] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [ok, setOk] = useState(false);
 
+  const checks = useMemo(() => ({
+    length: next.length >= 8,
+    upper: /[A-Z]/.test(next),
+    lower: /[a-z]/.test(next),
+    digit: /[0-9]/.test(next),
+    special: /[^A-Za-z0-9]/.test(next),
+    different: !!next && next !== current,
+    matches: !!next && next === confirmPw,
+  }), [next, current, confirmPw]);
+
+  const strength = useMemo(() => {
+    if (!next) return { score: 0, label: "", color: "" };
+    let score = 0;
+    if (checks.length) score++;
+    if (checks.upper) score++;
+    if (checks.lower) score++;
+    if (checks.digit) score++;
+    if (checks.special) score++;
+    if (next.length >= 12) score++;
+    const norm = Math.min(4, Math.floor((score / 6) * 4));
+    if (norm <= 1) return { score: 1, label: "Weak", color: "bg-rose-500", text: "text-rose-600" };
+    if (norm === 2) return { score: 2, label: "Fair", color: "bg-amber-500", text: "text-amber-600" };
+    if (norm === 3) return { score: 3, label: "Strong", color: "bg-emerald-500", text: "text-emerald-700" };
+    return { score: 4, label: "Excellent", color: "bg-emerald-600", text: "text-emerald-700" };
+  }, [next, checks]);
+
+  const canSubmit = !!current && checks.length && checks.different && checks.matches && !busy;
+
   async function submit() {
     setErr("");
-    if (!current || !next) { setErr("Fill in both fields."); return; }
-    if (next.length < 6) { setErr("New password must be at least 6 characters."); return; }
-    if (next !== confirmPw) { setErr("New passwords don't match."); return; }
+    if (!current) { setErr("Enter your current password."); return; }
+    if (!checks.length) { setErr("New password must be at least 8 characters."); return; }
+    if (!checks.different) { setErr("New password must be different from the current one."); return; }
+    if (!checks.matches) { setErr("New passwords don't match."); return; }
     setBusy(true);
     try {
       const res = await fetch("/api/auth/change-password", {
@@ -588,7 +767,7 @@ function ChangePasswordModal({ email, onClose }: { email: string; onClose: () =>
       const data = await res.json();
       if (!res.ok) { setErr(data.error || "Failed to change password"); return; }
       setOk(true);
-      setTimeout(onClose, 1500);
+      setTimeout(onClose, 1800);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Network error");
     } finally {
@@ -597,70 +776,115 @@ function ChangePasswordModal({ email, onClose }: { email: string; onClose: () =>
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center px-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden">
-        <div className="bg-linear-to-br from-[#6800FF] to-[#9b00ff] text-white px-5 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Lock size={16} />
-            <h2 className="text-sm font-bold">Change password</h2>
+    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center px-4" onClick={onClose}>
+      <div
+        className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-slate-200"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-6 pt-6 pb-5 border-b border-slate-100 flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center shrink-0">
+              <KeyRound size={17} />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-bold text-slate-900 tracking-tight">Change password</h2>
+              <p className="text-[11.5px] text-slate-500 mt-0.5">
+                Signed in as <span className="inline-block px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-[10.5px] align-middle">{email}</span>
+              </p>
+            </div>
           </div>
-          <button onClick={onClose} className="text-white/70 hover:text-white" aria-label="Close">
-            <X size={16} />
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 p-1.5 rounded-md hover:bg-slate-100 transition-colors" aria-label="Close">
+            <X size={15} />
           </button>
         </div>
-        <div className="px-5 py-4 space-y-3">
+
+        <div className="px-6 py-5">
           {ok ? (
-            <div className="flex items-center gap-2 text-emerald-700 py-3">
-              <CheckCircle2 size={16} />
-              <p className="text-sm font-semibold">Password updated.</p>
+            <div className="text-center py-6">
+              <div className="w-14 h-14 rounded-full bg-emerald-50 border border-emerald-200 mx-auto flex items-center justify-center">
+                <CheckCircle2 size={26} className="text-emerald-600" />
+              </div>
+              <h3 className="text-[15px] font-bold text-slate-900 mt-3">Password updated</h3>
+              <p className="text-[12px] text-slate-500 mt-1">Use your new password the next time you sign in.</p>
             </div>
           ) : (
             <>
-              <p className="text-[11px] text-slate-500">For your security, please enter your current password before choosing a new one.</p>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-600">Current password</label>
-                <input
-                  type="password"
-                  value={current}
-                  onChange={(e) => setCurrent(e.target.value)}
-                  autoFocus
-                  className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/15"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-600">New password (min 6 chars)</label>
-                <input
-                  type="password"
+              <PwField
+                label="Current password"
+                value={current}
+                onChange={setCurrent}
+                show={showCurrent}
+                onToggle={() => setShowCurrent((v) => !v)}
+                autoFocus
+                placeholder="Enter your existing password"
+              />
+              <div className="mt-4">
+                <PwField
+                  label="New password"
                   value={next}
-                  onChange={(e) => setNext(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/15"
+                  onChange={setNext}
+                  show={showNext}
+                  onToggle={() => setShowNext((v) => !v)}
+                  placeholder="At least 8 characters"
                 />
+                {next.length > 0 && (
+                  <div className="mt-3 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2.5">
+                    <div className="flex items-center gap-1.5 mb-2">
+                      {[1, 2, 3, 4].map((i) => (
+                        <span
+                          key={i}
+                          className={`h-1 flex-1 rounded-full transition-colors ${i <= strength.score ? strength.color : "bg-slate-200"}`}
+                        />
+                      ))}
+                      <span className={`text-[10px] font-bold uppercase tracking-wider ml-1 ${strength.text}`}>{strength.label}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <ReqChip ok={checks.length}    label="8+ characters" />
+                      <ReqChip ok={checks.upper}     label="Uppercase" />
+                      <ReqChip ok={checks.lower}     label="Lowercase" />
+                      <ReqChip ok={checks.digit}     label="Number" />
+                      <ReqChip ok={checks.special}   label="Symbol" />
+                      <ReqChip ok={checks.different} label="Different from current" />
+                    </div>
+                  </div>
+                )}
               </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-600">Confirm new password</label>
-                <input
-                  type="password"
+              <div className="mt-4">
+                <PwField
+                  label="Confirm new password"
                   value={confirmPw}
-                  onChange={(e) => setConfirmPw(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") void submit(); }}
-                  className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/15"
+                  onChange={setConfirmPw}
+                  show={showConfirm}
+                  onToggle={() => setShowConfirm((v) => !v)}
+                  onEnter={() => { if (canSubmit) void submit(); }}
+                  placeholder="Re-enter the new password"
+                  helper={
+                    confirmPw.length === 0
+                      ? null
+                      : checks.matches
+                        ? { tone: "ok", text: "Passwords match" }
+                        : { tone: "warn", text: "Passwords don't match yet" }
+                  }
                 />
               </div>
+
               {err && (
-                <div className="bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-xs text-red-700 inline-flex items-start gap-1.5">
-                  <AlertTriangle size={12} className="mt-0.5 shrink-0" /> {err}
+                <div className="mt-4 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 text-[12px] text-rose-700 flex items-start gap-2">
+                  <AlertTriangle size={13} className="mt-0.5 shrink-0" />
+                  <span>{err}</span>
                 </div>
               )}
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+
+              <div className="flex items-center justify-end gap-2 pt-5 mt-1 -mx-6 px-6 border-t border-slate-100 pt-4">
+                <button onClick={onClose} className="px-3.5 py-2 text-[12.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors">
                   Cancel
                 </button>
                 <button
                   onClick={submit}
-                  disabled={busy || !current || !next || next !== confirmPw}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 rounded-lg"
+                  disabled={!canSubmit}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 rounded-lg shadow-sm transition-colors"
                 >
-                  {busy ? <><Loader2 size={12} className="animate-spin" /> Saving…</> : <>Update password</>}
+                  {busy ? <><Loader2 size={13} className="animate-spin" /> Saving…</> : <>Update password</>}
                 </button>
               </div>
             </>
@@ -668,6 +892,65 @@ function ChangePasswordModal({ email, onClose }: { email: string; onClose: () =>
         </div>
       </div>
     </div>
+  );
+}
+
+function PwField({ label, value, onChange, show, onToggle, autoFocus, placeholder, onEnter, helper }: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  show: boolean;
+  onToggle: () => void;
+  autoFocus?: boolean;
+  placeholder?: string;
+  onEnter?: () => void;
+  helper?: { tone: "ok" | "warn"; text: string } | null;
+}) {
+  return (
+    <div>
+      <label className="text-[11px] font-semibold text-slate-600 mb-1.5 block">{label}</label>
+      <div className="relative">
+        <input
+          type={show ? "text" : "password"}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && onEnter) onEnter(); }}
+          autoFocus={autoFocus}
+          placeholder={placeholder}
+          className="w-full pl-3 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:border-[#6800FF] focus:bg-white focus:ring-2 focus:ring-[#6800FF]/15 transition-colors"
+        />
+        <button
+          type="button"
+          onClick={onToggle}
+          className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-[#6800FF] transition-colors"
+          tabIndex={-1}
+          aria-label={show ? "Hide password" : "Show password"}
+        >
+          {show ? <EyeOff size={14} /> : <Eye size={14} />}
+        </button>
+      </div>
+      {helper && (
+        <p className={`text-[11px] mt-1.5 flex items-center gap-1 font-medium ${helper.tone === "ok" ? "text-emerald-600" : "text-amber-600"}`}>
+          {helper.tone === "ok" ? <Check size={11} /> : <AlertTriangle size={11} />}
+          {helper.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ReqChip({ ok, label }: { ok: boolean; label: string }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold border transition-colors ${
+        ok
+          ? "bg-[#f0e6ff] text-[#6800FF] border-[#6800FF]/30"
+          : "bg-white text-slate-400 border-slate-200"
+      }`}
+    >
+      {ok ? <Check size={9} strokeWidth={3} /> : <span className="w-2 h-2 rounded-full bg-slate-200 shrink-0" />}
+      {label}
+    </span>
   );
 }
 

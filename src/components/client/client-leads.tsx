@@ -413,6 +413,15 @@ export default function ClientLeads({ projectId, clientName, actorEmail }: { pro
   );
 }
 
+type PreviewColumn = {
+  key: string;
+  label: string;
+  type: "text" | "url";
+  sourceHeader: string;
+  system?: boolean;
+  custom?: boolean;
+};
+
 function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnected }: {
   actor: string;
   projectId: string;
@@ -420,18 +429,58 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
   onClose: () => void;
   onConnected: () => Promise<void> | void;
 }) {
+  const [step, setStep] = useState<"url" | "tab" | "map">("url");
   const [sheetUrl, setSheetUrl] = useState(current?.sheetUrl || "");
   const [tabs, setTabs] = useState<SheetTab[] | null>(null);
   const [spreadsheetId, setSpreadsheetId] = useState<string>("");
   const [selectedTab, setSelectedTab] = useState<string>(current?.tabTitle || "");
   const [loadingTabs, setLoadingTabs] = useState(false);
+  const [serviceAccountEmail, setServiceAccountEmail] = useState<string>("");
+  const [hasServiceAccount, setHasServiceAccount] = useState<boolean | null>(null);
+  const [saEnvPresent, setSaEnvPresent] = useState(false);
+  const [saParseError, setSaParseError] = useState("");
+  const [errorReason, setErrorReason] = useState<"no-service-account" | "service-account-no-access" | "public-link-missing" | "other" | "">("");
+  const [emailCopied, setEmailCopied] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/leads/sheet-status", { cache: "no-store" });
+        const json = await res.json();
+        if (cancelled) return;
+        setHasServiceAccount(!!json.serviceAccount);
+        setServiceAccountEmail(json.serviceAccountEmail || "");
+        setSaEnvPresent(!!json.serviceAccountEnvPresent);
+        setSaParseError(json.serviceAccountParseError || "");
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  function copyServiceAccountEmail() {
+    if (!serviceAccountEmail) return;
+    navigator.clipboard?.writeText(serviceAccountEmail).then(() => {
+      setEmailCopied(true);
+      setTimeout(() => setEmailCopied(false), 1500);
+    }).catch(() => {});
+  }
+
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [headers, setHeaders] = useState<string[]>([]);
+  const [columns, setColumns] = useState<PreviewColumn[]>([]);
+  const [samplePreview, setSamplePreview] = useState<Record<string, unknown>>({});
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [errorHint, setErrorHint] = useState("");
   const [success, setSuccess] = useState("");
 
   async function loadTabs() {
     setLoadingTabs(true);
     setError("");
+    setErrorHint("");
+    setErrorReason("");
     setSuccess("");
     try {
       const res = await fetch("/api/leads/connect-sheet", {
@@ -440,24 +489,66 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
         body: JSON.stringify({ actor, projectId, sheetUrl }),
       });
       const json = await res.json();
-      if (!res.ok) { setError(json.error || "Failed to read sheet"); setTabs(null); return; }
+      if (!res.ok) {
+        setError(json.error || "Failed to read sheet");
+        if (json.hint) setErrorHint(json.hint);
+        if (json.reason) setErrorReason(json.reason);
+        if (json.serviceAccountEmail) setServiceAccountEmail(json.serviceAccountEmail);
+        if (typeof json.hasServiceAccount === "boolean") setHasServiceAccount(json.hasServiceAccount);
+        setTabs(null);
+        return;
+      }
       setTabs(json.tabs);
       setSpreadsheetId(json.spreadsheetId);
+      setServiceAccountEmail(json.serviceAccountEmail || "");
       if (!selectedTab && json.tabs?.length) setSelectedTab(json.tabs[0].title);
+      setStep("tab");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error");
     } finally { setLoadingTabs(false); }
   }
 
+  async function loadPreview() {
+    if (!selectedTab) return;
+    setPreviewLoading(true);
+    setError("");
+    setErrorHint("");
+    try {
+      const res = await fetch("/api/leads/preview-tab", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor, projectId, sheetUrl, spreadsheetId, tabTitle: selectedTab }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "Failed to read tab");
+        if (json.hint) setErrorHint(json.hint);
+        return;
+      }
+      setHeaders(json.headers || []);
+      setColumns(json.columns || []);
+      setSamplePreview(json.samplePreview || {});
+      setStep("map");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Network error");
+    } finally { setPreviewLoading(false); }
+  }
+
+  function setMapping(key: string, header: string) {
+    setColumns((prev) => prev.map((c) => c.key === key ? { ...c, sourceHeader: header } : c));
+  }
+
   async function connect() {
     if (!selectedTab) return;
-    setSaving(true); setError(""); setSuccess("");
+    setSaving(true); setError(""); setErrorHint(""); setSuccess("");
     try {
       const tabMeta = tabs?.find((t) => t.title === selectedTab);
+      const columnOverrides: Record<string, string> = {};
+      for (const c of columns) columnOverrides[c.key] = c.sourceHeader || "";
       const res = await fetch("/api/leads/save-tab", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor, projectId, sheetUrl, spreadsheetId, tabTitle: selectedTab, tabSheetId: tabMeta?.sheetId }),
+        body: JSON.stringify({ actor, projectId, sheetUrl, spreadsheetId, tabTitle: selectedTab, tabSheetId: tabMeta?.sheetId, columnOverrides }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -465,8 +556,8 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
         setSaving(false);
         return;
       }
-      const mapped = (json.detectedColumns || []).length;
-      setSuccess(`Synced ${json.uploaded ?? 0} leads from "${selectedTab}". Mapped ${mapped} columns.`);
+      const mapped = columns.filter((c) => c.sourceHeader).length;
+      setSuccess(`Synced ${json.uploaded ?? 0} leads from "${selectedTab}". Mapped ${mapped} of ${columns.length} columns.`);
       await onConnected();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error");
@@ -476,63 +567,254 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><Link2 size={15} /></span>
             <div>
               <h2 className="text-[14px] font-bold text-slate-900">Connect Google Sheet · Leads</h2>
-              <p className="text-[11px] text-slate-500">Live sync — the Leads tab refreshes every time it&apos;s opened.</p>
+              <p className="text-[11px] text-slate-500">
+                {step === "url" && "Step 1 of 3 · Paste the sheet link"}
+                {step === "tab" && "Step 2 of 3 · Pick the tab"}
+                {step === "map" && "Step 3 of 3 · Confirm the column mapping"}
+              </p>
             </div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"><X size={15} /></button>
         </div>
-        <div className="px-5 py-4 space-y-4 max-h-[60vh] overflow-y-auto">
-          <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Step 1 · Sheet URL</label>
-            <p className="text-[11px] text-slate-500 mt-0.5 mb-2">Paste the link. The sheet must be set to <span className="font-semibold">&quot;Anyone with the link can view&quot;</span>.</p>
-            <div className="flex gap-2">
-              <input
-                value={sheetUrl}
-                onChange={(e) => setSheetUrl(e.target.value)}
-                placeholder="https://docs.google.com/spreadsheets/d/…"
-                className="flex-1 px-3 py-2 text-[12.5px] font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
-              />
-              <button onClick={loadTabs} disabled={loadingTabs || !sheetUrl.trim()} className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-lg transition-colors disabled:opacity-50">
-                {loadingTabs ? <Loader2 size={12} className="animate-spin" /> : null} Load tabs
-              </button>
-            </div>
-          </div>
-          {tabs && (
-            <div>
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Step 2 · Pick a tab</label>
-              <p className="text-[11px] text-slate-500 mt-0.5 mb-2">{tabs.length} {tabs.length === 1 ? "tab" : "tabs"} found.</p>
-              <div className="space-y-1.5 max-h-56 overflow-y-auto">
-                {tabs.map((t) => (
-                  <button key={t.title} onClick={() => setSelectedTab(t.title)} className={`w-full text-left px-3 py-2 rounded-lg border transition-colors flex items-center justify-between gap-2 ${selectedTab === t.title ? "border-[#6800FF] bg-[#f0e6ff]" : "border-slate-200 hover:bg-slate-50"}`}>
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${selectedTab === t.title ? "border-[#6800FF] bg-[#6800FF]" : "border-slate-300"}`} />
-                      <span className="text-[13px] font-semibold text-slate-900 truncate">{t.title}</span>
-                    </span>
-                    <span className="text-[10px] text-slate-500 tabular-nums shrink-0">{t.rowCount} rows</span>
-                  </button>
-                ))}
+
+        <div className="px-5 py-2.5 border-b border-slate-200 bg-slate-50/40 flex items-center gap-2">
+          {(["url", "tab", "map"] as const).map((s, idx) => {
+            const reached = step === s || (step === "tab" && s === "url") || (step === "map" && s !== undefined);
+            const active = step === s;
+            return (
+              <div key={s} className="flex items-center gap-2 flex-1">
+                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${active ? "bg-[#6800FF] text-white" : reached ? "bg-[#f0e6ff] text-[#6800FF]" : "bg-slate-200 text-slate-500"}`}>{idx + 1}</span>
+                <span className={`text-[11px] font-semibold ${active ? "text-slate-900" : reached ? "text-slate-600" : "text-slate-400"}`}>
+                  {s === "url" ? "Sheet URL" : s === "tab" ? "Pick tab" : "Map columns"}
+                </span>
+                {idx < 2 && <span className="flex-1 h-px bg-slate-200" />}
               </div>
+            );
+          })}
+        </div>
+
+        <div className="px-5 py-4 space-y-4 flex-1 overflow-y-auto">
+          {step === "url" && (
+            <>
+              <div>
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Paste sheet URL</label>
+                <p className="text-[11px] text-slate-500 mt-0.5 mb-2">
+                  The sheet can be either <span className="font-semibold">restricted to @thyleads.com</span> or shared with{" "}
+                  <span className="font-semibold">anyone with the link</span>. We&apos;ll auto-pick whichever works.
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    value={sheetUrl}
+                    onChange={(e) => setSheetUrl(e.target.value)}
+                    placeholder="https://docs.google.com/spreadsheets/d/…"
+                    className="flex-1 px-3 py-2 text-[12.5px] font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+                  />
+                  <button onClick={loadTabs} disabled={loadingTabs || !sheetUrl.trim()} className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-lg transition-colors disabled:opacity-50">
+                    {loadingTabs ? <Loader2 size={12} className="animate-spin" /> : null} Load tabs
+                  </button>
+                </div>
+              </div>
+              {hasServiceAccount === false && saEnvPresent && (
+                <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-3 text-[11.5px] text-rose-900 leading-relaxed">
+                  <p className="font-bold mb-1.5 flex items-center gap-1.5"><AlertTriangle size={12} /> Service account env var present, but couldn&apos;t be parsed</p>
+                  <p>The <code className="font-mono bg-rose-100 px-1 rounded">GOOGLE_SERVICE_ACCOUNT_JSON</code> variable is set, but the server couldn&apos;t read it as a valid JSON keyfile.</p>
+                  {saParseError && (
+                    <p className="mt-1.5"><b>Parse error:</b> <code className="font-mono bg-white border border-rose-200 px-1 py-0.5 rounded">{saParseError}</code></p>
+                  )}
+                  <p className="mt-2"><b>Common causes</b></p>
+                  <ul className="mt-1 space-y-1 list-disc pl-4">
+                    <li>The JSON was pasted across multiple lines without single-quoting. Wrap the whole value in <b>single quotes</b> in <code className="font-mono">.env.local</code>:
+                      <pre className="mt-1 px-2 py-1.5 rounded bg-white border border-rose-200 text-[10.5px] font-mono whitespace-pre-wrap break-all">{"GOOGLE_SERVICE_ACCOUNT_JSON='{\"type\":\"service_account\",\"client_email\":…}'"}</pre>
+                    </li>
+                    <li>Or base64-encode the JSON file and paste that single line: <code className="font-mono bg-rose-100 px-1 rounded">base64 -i key.json | pbcopy</code></li>
+                    <li>Make sure to <b>restart the dev server</b> after changing <code className="font-mono">.env.local</code> — Next.js loads env vars at boot.</li>
+                  </ul>
+                </div>
+              )}
+              {hasServiceAccount === false && !saEnvPresent && (
+                <div className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-3 text-[11.5px] text-amber-900 leading-relaxed">
+                  <p className="font-bold text-amber-900 mb-1.5 flex items-center gap-1.5"><AlertTriangle size={12} /> Restricted-sheet support not configured</p>
+                  <p>This server only has a public API key set. <b>Restricted</b> sheets (anyone at @thyleads.com with the link) won&apos;t open — you&apos;ll get a 403.</p>
+                  <p className="mt-2"><b className="text-amber-900">Two options:</b></p>
+                  <ul className="mt-1 space-y-1 list-disc pl-4">
+                    <li>Set the sheet to <b>Anyone with the link can view</b> (fastest, public).</li>
+                    <li>Or add a Google service account: paste the JSON keyfile into <code className="font-mono bg-amber-100 px-1 rounded">GOOGLE_SERVICE_ACCOUNT_JSON</code> in <code className="font-mono">.env.local</code> (single-quoted, single line), then restart the dev server.</li>
+                  </ul>
+                </div>
+              )}
+              {hasServiceAccount === true && (
+                <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-3 text-[11.5px] text-emerald-900 leading-relaxed">
+                  <p className="font-bold text-emerald-900 mb-1.5 flex items-center gap-1.5"><CheckCircle2 size={12} /> Restricted-sheet support is on</p>
+                  <p>Two ways to share the sheet:</p>
+                  <ul className="mt-1.5 space-y-1.5 list-disc pl-4">
+                    <li><b>Anyone at @thyleads.com with the link</b> (recommended for confidential sheets).</li>
+                    <li><b>Anyone with the link</b> (public, simplest).</li>
+                  </ul>
+                  {serviceAccountEmail && (
+                    <p className="mt-2 flex items-center gap-2 flex-wrap">
+                      Or share the sheet as <b>Viewer</b> directly with the service account:
+                      <code className="font-mono bg-white border border-emerald-300 px-1.5 py-0.5 rounded text-emerald-900">{serviceAccountEmail}</code>
+                      <button
+                        type="button"
+                        onClick={copyServiceAccountEmail}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-100 text-[10.5px] font-semibold"
+                      >
+                        {emailCopied ? <Check size={10} /> : <Save size={10} />}
+                        {emailCopied ? "Copied" : "Copy"}
+                      </button>
+                    </p>
+                  )}
+                </div>
+              )}
+              {hasServiceAccount === null && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3.5 py-3 text-[11.5px] text-slate-600 leading-relaxed">
+                  Checking the server&apos;s Sheets configuration…
+                </div>
+              )}
+            </>
+          )}
+
+          {step === "tab" && tabs && (
+            <>
+              <div>
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Pick a tab</label>
+                <p className="text-[11px] text-slate-500 mt-0.5 mb-2">{tabs.length} {tabs.length === 1 ? "tab" : "tabs"} found in this sheet.</p>
+                <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                  {tabs.map((t) => (
+                    <button key={t.title} onClick={() => setSelectedTab(t.title)} className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 ${selectedTab === t.title ? "border-[#6800FF] bg-[#f0e6ff]" : "border-slate-200 hover:bg-slate-50"}`}>
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${selectedTab === t.title ? "border-[#6800FF] bg-[#6800FF]" : "border-slate-300"}`} />
+                        <span className="text-[13px] font-semibold text-slate-900 truncate">{t.title}</span>
+                      </span>
+                      <span className="text-[10px] text-slate-500 tabular-nums shrink-0">{t.rowCount} rows · {t.columnCount} cols</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {step === "map" && (
+            <>
+              <div className="rounded-lg border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-[11.5px] text-slate-600 leading-relaxed">
+                <p className="font-semibold text-slate-800 mb-1">Confirm how your sheet&apos;s columns map to lead fields</p>
+                <p>We&apos;ve auto-matched headers by name. Re-assign or set to <i>Not mapped</i> for anything you don&apos;t want imported. <b>{columns.filter((c) => c.sourceHeader).length}</b> of <b>{columns.length}</b> currently mapped.</p>
+              </div>
+              <div className="rounded-lg border border-slate-200 overflow-hidden">
+                <table className="w-full text-[12px]">
+                  <thead className="bg-slate-50 text-slate-600">
+                    <tr>
+                      <th className="text-left px-3 py-2 font-semibold w-[42%]">Lead field</th>
+                      <th className="text-left px-3 py-2 font-semibold w-[28%]">Sheet column</th>
+                      <th className="text-left px-3 py-2 font-semibold w-[30%]">Sample value</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {columns.map((c) => {
+                      const sample = c.sourceHeader ? String(samplePreview[c.sourceHeader] ?? "") : "";
+                      const mapped = !!c.sourceHeader;
+                      return (
+                        <tr key={c.key} className={mapped ? "" : "bg-amber-50/40"}>
+                          <td className="px-3 py-2">
+                            <p className="text-[12.5px] font-semibold text-slate-800">{c.label}</p>
+                            <p className="text-[10px] text-slate-400 mt-0.5">{c.type === "url" ? "url" : "text"}{c.custom ? " · custom" : ""}</p>
+                          </td>
+                          <td className="px-3 py-2">
+                            <select
+                              value={c.sourceHeader}
+                              onChange={(e) => setMapping(c.key, e.target.value)}
+                              className={`w-full px-2 py-1.5 text-[12px] bg-white border rounded-md focus:outline-none focus:border-[#6800FF] focus:ring-1 focus:ring-[#6800FF]/20 ${mapped ? "border-slate-200" : "border-amber-300 text-amber-700"}`}
+                            >
+                              <option value="">— Not mapped —</option>
+                              {headers.map((h) => <option key={h} value={h}>{h}</option>)}
+                            </select>
+                          </td>
+                          <td className="px-3 py-2">
+                            <p className="text-[12px] text-slate-600 truncate" title={sample}>{sample || <span className="text-slate-300">—</span>}</p>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
+          {error && (
+            <div className="text-[12px] px-3.5 py-3 rounded-lg border border-rose-200 bg-rose-50 text-rose-800">
+              <p className="font-semibold flex items-start gap-1.5"><AlertTriangle size={12} className="mt-0.5 shrink-0" /> {error}</p>
+              {errorHint && <p className="text-[11.5px] text-rose-700/90 mt-1.5 leading-relaxed">{errorHint}</p>}
+              {errorReason === "no-service-account" && (
+                <div className="mt-2.5 px-3 py-2 rounded-md bg-white border border-rose-200 text-rose-900 leading-relaxed">
+                  <p className="font-semibold text-[11.5px] mb-1">Quick fix</p>
+                  <ol className="text-[11.5px] list-decimal pl-4 space-y-0.5">
+                    <li>Open the sheet → <b>Share</b> → <b>General access</b> → set to <b>&ldquo;Anyone with the link can view&rdquo;</b>.</li>
+                    <li>Click <b>Load tabs</b> again.</li>
+                  </ol>
+                  <p className="text-[11px] text-rose-700/80 mt-1.5">Want to keep sheets restricted? Add a Google service account to the server.</p>
+                </div>
+              )}
+              {errorReason === "service-account-no-access" && serviceAccountEmail && (
+                <div className="mt-2.5 px-3 py-2 rounded-md bg-white border border-rose-200 text-rose-900 leading-relaxed">
+                  <p className="font-semibold text-[11.5px] mb-1">Quick fix</p>
+                  <ol className="text-[11.5px] list-decimal pl-4 space-y-0.5">
+                    <li>Open the sheet → <b>Share</b>.</li>
+                    <li>Either: <b>General access</b> → <b>Anyone at thyleads.com with the link</b>.</li>
+                    <li>Or: add <code className="font-mono bg-rose-50 px-1 rounded">{serviceAccountEmail}</code> as a <b>Viewer</b>.</li>
+                    <li>Click <b>Load tabs</b> again.</li>
+                  </ol>
+                  <button
+                    type="button"
+                    onClick={copyServiceAccountEmail}
+                    className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded border border-rose-300 bg-white text-rose-800 hover:bg-rose-50 text-[10.5px] font-semibold"
+                  >
+                    {emailCopied ? <Check size={10} /> : <Save size={10} />}
+                    {emailCopied ? "Copied" : "Copy service account email"}
+                  </button>
+                </div>
+              )}
             </div>
           )}
-          <div className="rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-[11px] text-slate-600">
-            <p className="font-semibold text-slate-700 mb-1">Columns we&apos;ll auto-detect:</p>
-            <p className="text-slate-500">Full Name, First Name, Last Name, Job Title, Contact LinkedIn, Company Name, Category, Website, Company LinkedIn — matched by header name (case-insensitive).</p>
-          </div>
-          {error && <div className="text-[12px] px-3 py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700">{error}</div>}
           {success && <div className="text-[12px] px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">{success}</div>}
         </div>
-        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center justify-end gap-2">
-          <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors">Cancel</button>
-          <button onClick={connect} disabled={saving || !selectedTab || !tabs || tabs.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg transition-colors">
-            {saving ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
-            {saving ? "Connecting…" : "Connect & Sync"}
-          </button>
+
+        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center justify-between gap-2">
+          <div>
+            {step !== "url" && (
+              <button
+                onClick={() => setStep(step === "map" ? "tab" : "url")}
+                className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors"
+              >
+                ← Back
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors">Cancel</button>
+            {step === "url" && (
+              <button onClick={loadTabs} disabled={loadingTabs || !sheetUrl.trim()} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg">
+                {loadingTabs ? <Loader2 size={12} className="animate-spin" /> : null} Continue →
+              </button>
+            )}
+            {step === "tab" && (
+              <button onClick={loadPreview} disabled={previewLoading || !selectedTab} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg">
+                {previewLoading ? <Loader2 size={12} className="animate-spin" /> : null} Continue →
+              </button>
+            )}
+            {step === "map" && (
+              <button onClick={connect} disabled={saving || !selectedTab} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg">
+                {saving ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
+                {saving ? "Syncing…" : "Connect & sync"}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

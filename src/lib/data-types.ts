@@ -14,6 +14,7 @@ export interface ClientProject {
   assignedMembers?: string[];
   smartleadCampaignIds?: string[];
   clientPortalTabs?: string[];
+  notificationEmails?: string[];
 }
 
 export const ALL_PORTAL_TABS = [

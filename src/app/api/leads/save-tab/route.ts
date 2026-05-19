@@ -18,7 +18,15 @@ async function actorRole(email: string): Promise<string> {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string; sheetUrl?: string; spreadsheetId?: string; tabTitle?: string; tabSheetId?: number };
+  let body: {
+    actor?: string;
+    projectId?: string;
+    sheetUrl?: string;
+    spreadsheetId?: string;
+    tabTitle?: string;
+    tabSheetId?: number;
+    columnOverrides?: Record<string, string>;
+  };
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
@@ -28,7 +36,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (!isApiKeyConfigured()) {
-    return NextResponse.json({ error: "GOOGLE_API_KEY is not configured on the server" }, { status: 503 });
+    return NextResponse.json({ error: "Google Sheets credentials are not configured on the server" }, { status: 503 });
   }
 
   const projectId = String(body.projectId || "").trim();
@@ -43,6 +51,13 @@ export async function POST(req: NextRequest) {
   const project = await Project.findOne({ id: projectId }).select("id").lean<{ id: string }>();
   if (!project) return NextResponse.json({ error: "project not found" }, { status: 404 });
 
+  const columnOverrides: Record<string, string> = {};
+  if (body.columnOverrides && typeof body.columnOverrides === "object") {
+    for (const [k, v] of Object.entries(body.columnOverrides)) {
+      if (typeof k === "string" && typeof v === "string") columnOverrides[k] = v;
+    }
+  }
+
   try {
     const result = await syncLeadsFromGoogleSheet({
       projectId,
@@ -51,6 +66,7 @@ export async function POST(req: NextRequest) {
       tabSheetId: typeof body.tabSheetId === "number" ? body.tabSheetId : null,
       sheetUrl: String(body.sheetUrl || ""),
       actor,
+      columnOverrides,
     });
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {

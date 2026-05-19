@@ -40,3 +40,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 credentials.txt
+
+# Google service-account keyfiles — never commit these
+*.iam.gserviceaccount.com.json
+brave-aviary-*.json
+service-account*.json

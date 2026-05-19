@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search, X, Loader2, Mail, MailOpen, RefreshCw, ChevronDown, ChevronRight, Megaphone, Check, Inbox } from "lucide-react";
 
 type CampaignFacet = { id: number; name: string; count: number };
+type LeadCategory = { id: number; name: string; description: string };
 
 type CampaignRow = {
   campaign_id: number;
@@ -92,6 +93,7 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
   const [threadsTotal, setThreadsTotal] = useState(0);
   const [threadsUnread, setThreadsUnread] = useState(0);
   const [threadsCampaignFacet, setThreadsCampaignFacet] = useState<CampaignFacet[]>([]);
+  const [availableCategories, setAvailableCategories] = useState<LeadCategory[]>([]);
 
   const [selectedThreadKey, setSelectedThreadKey] = useState<string | null>(null);
   const [threadMessages, setThreadMessages] = useState<InboxMessageRow[]>([]);
@@ -141,6 +143,7 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
       setThreadsTotal(json.total || 0);
       setThreadsUnread(json.unreadCount || 0);
       setThreadsCampaignFacet(json.campaigns || []);
+      setAvailableCategories(json.availableCategories || []);
     } catch (e) {
       setThreadsError(e instanceof Error ? e.message : "Network error");
     } finally {
@@ -174,6 +177,18 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
     } finally {
       setThreadMessagesLoading(false);
     }
+  }, [projectId, threads]);
+
+  const setThreadCategory = useCallback(async (key: string, categoryId: number, categoryName: string) => {
+    const [leadIdStr, campaignIdStr] = key.split(":");
+    const res = await fetch(`/api/portal/inbox/thread/${leadIdStr}/${campaignIdStr}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ projectId, action: "set-category", categoryId, categoryName }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.error || "Failed to update category");
+    setThreads((prev) => prev.map((t) => t.threadKey === key ? { ...t, category: categoryName } : t));
   }, [projectId, threads]);
 
   const threadCountByCampaignId = useMemo(() => {
@@ -251,7 +266,7 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
         </button>
       </header>
 
-      <div className="flex min-h-[680px] max-h-[80vh]">
+      <div className="flex min-h-[calc(100vh-180px)] max-h-[calc(100vh-120px)]">
         <aside className="w-56 shrink-0 border-r border-slate-200 bg-white overflow-y-auto">
           <div className="p-3 space-y-4">
             <div>
@@ -465,6 +480,8 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
               messages={threadMessages}
               loading={threadMessagesLoading}
               onBack={() => { setSelectedThreadKey(null); setThreadMessages([]); }}
+              availableCategories={availableCategories}
+              onChangeCategory={(categoryId, categoryName) => setThreadCategory(selectedThread.threadKey, categoryId, categoryName)}
             />
           ) : (
             <EmptyThreadPane />
@@ -503,9 +520,32 @@ function EmptyThreadPane() {
   );
 }
 
-function ThreadView({ thread, messages, loading, onBack }: { thread: InboxThreadRow; messages: InboxMessageRow[]; loading: boolean; onBack: () => void }) {
+function ThreadView({ thread, messages, loading, onBack, availableCategories, onChangeCategory }: {
+  thread: InboxThreadRow;
+  messages: InboxMessageRow[];
+  loading: boolean;
+  onBack: () => void;
+  availableCategories: LeadCategory[];
+  onChangeCategory: (categoryId: number, categoryName: string) => Promise<void>;
+}) {
   const fullName = `${thread.leadFirstName || ""} ${thread.leadLastName || ""}`.trim() || thread.leadEmail || "Unknown";
   const cat = categoryStyle(thread.category);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [updateError, setUpdateError] = useState("");
+
+  async function pick(c: LeadCategory) {
+    setUpdateError("");
+    setUpdating(true);
+    try {
+      await onChangeCategory(c.id, c.name);
+      setPickerOpen(false);
+    } catch (e) {
+      setUpdateError(e instanceof Error ? e.message : "Failed to update");
+    } finally {
+      setUpdating(false);
+    }
+  }
 
   return (
     <div className="flex flex-col h-full bg-white">
@@ -520,9 +560,45 @@ function ThreadView({ thread, messages, loading, onBack }: { thread: InboxThread
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-[15px] font-bold text-slate-900 truncate">{fullName}</h3>
-              {thread.category && (
-                <span className={`inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${cat.bg} ${cat.text} ${cat.border}`}>{thread.category}</span>
-              )}
+              <div className="relative">
+                <button
+                  onClick={() => setPickerOpen((v) => !v)}
+                  disabled={updating || availableCategories.length === 0}
+                  className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider rounded px-1.5 py-0.5 border transition-colors hover:opacity-90 disabled:opacity-60 ${cat.bg} ${cat.text} ${cat.border}`}
+                  title={availableCategories.length === 0 ? "No categories configured in Smartlead" : "Change category — syncs to Smartlead"}
+                >
+                  {updating && <Loader2 size={9} className="animate-spin" />}
+                  {thread.category || "Set category"}
+                  <ChevronDown size={10} />
+                </button>
+                {pickerOpen && (
+                  <>
+                    <div className="fixed inset-0 z-30" onClick={() => setPickerOpen(false)} />
+                    <div className="absolute z-40 left-0 mt-1 w-64 max-h-72 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-lg py-1">
+                      {availableCategories.length === 0 ? (
+                        <p className="px-3 py-2 text-xs text-slate-400">No categories configured in Smartlead.</p>
+                      ) : (
+                        availableCategories.map((c) => {
+                          const s = categoryStyle(c.name);
+                          const selected = thread.category === c.name;
+                          return (
+                            <button
+                              key={c.id}
+                              onClick={() => void pick(c)}
+                              className={`w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-slate-50 ${selected ? "bg-slate-50" : ""}`}
+                            >
+                              <span className={`inline-flex items-center justify-center w-4 h-4 rounded-full border ${selected ? `${s.bg} ${s.text} ${s.border}` : "border-slate-200 bg-white text-transparent"}`}>
+                                <Check size={10} />
+                              </span>
+                              <span className="flex-1 truncate font-medium text-slate-700">{c.name}</span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
             <p className="text-[11px] text-slate-500 truncate mt-0.5">
               {thread.leadEmail}
@@ -533,6 +609,7 @@ function ThreadView({ thread, messages, loading, onBack }: { thread: InboxThread
               <Megaphone size={9} />
               {thread.campaignName || `Campaign #${thread.campaignId}`}
             </p>
+            {updateError && <p className="text-[10px] text-rose-600 mt-1">{updateError}</p>}
           </div>
         </div>
         <button onClick={onBack} className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-100 rounded-md transition-colors">

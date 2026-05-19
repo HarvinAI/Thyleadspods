@@ -70,6 +70,7 @@ export async function syncFromGoogleSheet(args: {
   tabSheetId?: number | null;
   sheetUrl?: string;
   actor?: string;
+  columnOverrides?: Record<string, string>;
 }): Promise<SyncResult> {
   const rawRows = await fetchTabRows(args.spreadsheetId, args.tabTitle);
   if (rawRows.length === 0) {
@@ -77,19 +78,28 @@ export async function syncFromGoogleSheet(args: {
   }
 
   const headers = Object.keys(rawRows[0] || {});
-  const domainCol = detectColumn(headers, DOMAIN_NEEDLES);
+  const overrides = args.columnOverrides || {};
+  const overrideOf = (key: string, fallback: string | null): string | null => {
+    if (Object.prototype.hasOwnProperty.call(overrides, key)) {
+      const v = overrides[key];
+      if (v === "" || v === null) return null;
+      if (typeof v === "string" && headers.includes(v)) return v;
+    }
+    return fallback;
+  };
+  const domainCol = overrideOf("domain", detectColumn(headers, DOMAIN_NEEDLES));
   if (!domainCol) {
     const err = new Error("Could not find a Domain column in the selected tab.");
     (err as unknown as { detectedHeaders?: string[] }).detectedHeaders = headers;
     throw err;
   }
-  const companyCol = detectColumn(headers, COMPANY_NEEDLES) || detectColumn(headers, COMPANY_NAME_ONLY_NEEDLES);
+  const companyCol = overrideOf("company", detectColumn(headers, COMPANY_NEEDLES) || detectColumn(headers, COMPANY_NAME_ONLY_NEEDLES));
 
   const existingConfig = await AccountsSheet.findOne({ projectId: args.projectId }).select("columns").lean<{ columns?: AccountColumn[] }>();
   const userCols = (existingConfig?.columns || []).filter((c) => !c.system);
   const resolvedUserCols = userCols.map((c) => ({
     ...c,
-    sourceHeader: detectHeader(headers, c.needles || []) || "",
+    sourceHeader: overrideOf(c.key, detectHeader(headers, c.needles || [])) || "",
   }));
 
   const parsed: { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string> }[] = [];
