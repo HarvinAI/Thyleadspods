@@ -574,7 +574,7 @@ export default function AttendancePage() {
 
   const { hour: currentHour, minute: currentMin } = istParts(new Date(now));
   const currentTimeMin = currentHour * 60 + currentMin;
-  const punchAllowedFrom = 10 * 60;
+  const punchAllowedFrom = 9 * 60;
   const punchAllowedUntil = 23 * 60 + 59;
   const isPunchTimeAllowed = currentTimeMin >= punchAllowedFrom && currentTimeMin <= punchAllowedUntil;
 
@@ -994,18 +994,12 @@ export default function AttendancePage() {
                             const mh = Math.floor((r.totalMinutes || 0) / 60);
                             const mrem = (r.totalMinutes || 0) % 60;
                             const isWfh = (r as AttendanceRecord & { isWfh?: boolean }).isWfh;
-                            const late = r.punchIn && r.punchIn > "09:30";
                             return (
                               <tr key={r.date} className="hover:bg-slate-50 transition-colors">
                                 <td className="px-5 py-3 font-semibold text-slate-900 tabular-nums">{d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</td>
                                 <td className="px-5 py-3 text-slate-600">{d.toLocaleDateString("en-US", { weekday: "short" })}</td>
                                 <td className="px-5 py-3 text-slate-700 tabular-nums font-medium">
-                                  {r.punchIn ? (
-                                    <span className="inline-flex items-center gap-1.5">
-                                      {to12h(r.punchIn)}
-                                      {late && <span className="text-[9px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-100">LATE</span>}
-                                    </span>
-                                  ) : <span className="text-slate-300">—</span>}
+                                  {r.punchIn ? to12h(r.punchIn) : <span className="text-slate-300">—</span>}
                                 </td>
                                 <td className="px-5 py-3 text-slate-700 tabular-nums font-medium">
                                   {r.punchOut ? to12h(r.punchOut) : r.punchIn ? <span className="text-emerald-600 font-semibold">active</span> : <span className="text-slate-300">—</span>}
@@ -1518,7 +1512,7 @@ export default function AttendancePage() {
             </div>
           ) : !isPunchTimeAllowed && !isPunchedIn ? (
             <div className="w-full py-4 bg-slate-100 text-slate-400 font-semibold text-sm rounded-full text-center">
-              Punch available 10:00 AM – 11:59 PM
+              Punch available 9:00 AM – 11:59 PM
             </div>
           ) : (
             <button

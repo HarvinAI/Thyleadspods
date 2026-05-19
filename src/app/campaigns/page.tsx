@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useRouter } from "next/navigation";
-import { Search, Loader2, ExternalLink, RefreshCw, Megaphone } from "lucide-react";
+import { Search, Loader2, ExternalLink, RefreshCw, Megaphone, Pause, Check } from "lucide-react";
 
 type CampaignRow = {
   id: number;
@@ -50,17 +50,74 @@ function fmtDate(iso: string | null): string {
   const ampm = h >= 12 ? "PM" : "AM";
   h = h % 12; if (h === 0) h = 12;
   const mm = String(d.getMinutes()).padStart(2, "0");
-  return `Created ${month} ${day}, ${String(h).padStart(2, "0")}:${mm} ${ampm}`;
+  return `${month} ${day}, ${String(h).padStart(2, "0")}:${mm} ${ampm}`;
 }
 
-function statusStyle(s: string): { bg: string; text: string; dot: string; label: string } {
-  const v = s.toLowerCase();
-  if (v === "active") return { bg: "bg-emerald-50", text: "text-emerald-700", dot: "bg-emerald-500", label: "Active" };
-  if (v === "paused") return { bg: "bg-amber-50", text: "text-amber-700", dot: "bg-amber-500", label: "Paused" };
-  if (v === "stopped") return { bg: "bg-rose-50", text: "text-rose-700", dot: "bg-rose-500", label: "Stopped" };
-  if (v === "completed") return { bg: "bg-sky-50", text: "text-sky-700", dot: "bg-sky-500", label: "Completed" };
-  if (v === "drafted") return { bg: "bg-slate-100", text: "text-slate-600", dot: "bg-slate-400", label: "Drafted" };
-  return { bg: "bg-slate-100", text: "text-slate-600", dot: "bg-slate-400", label: s || "Unknown" };
+type StatusKind = "active" | "paused" | "stopped" | "completed" | "drafted" | "unknown";
+
+function statusKind(s: string): StatusKind {
+  const v = (s || "").toLowerCase();
+  if (v === "active") return "active";
+  if (v === "paused") return "paused";
+  if (v === "stopped") return "stopped";
+  if (v === "completed") return "completed";
+  if (v === "drafted") return "drafted";
+  return "unknown";
+}
+
+function statusLabel(k: StatusKind, raw: string): string {
+  if (k === "unknown") return (raw || "Unknown").toUpperCase();
+  return k.toUpperCase();
+}
+
+function statusTextColor(k: StatusKind): string {
+  if (k === "active") return "text-emerald-700";
+  if (k === "paused") return "text-amber-700";
+  if (k === "stopped") return "text-rose-700";
+  if (k === "completed") return "text-sky-700";
+  return "text-slate-600";
+}
+
+function ringColor(k: StatusKind): string {
+  if (k === "active") return "#10b981";
+  if (k === "completed") return "#0ea5e9";
+  if (k === "paused") return "#f59e0b";
+  if (k === "stopped") return "#f43f5e";
+  return "#cbd5e1";
+}
+
+function ProgressRing({ percent, kind }: { percent: number; kind: StatusKind }) {
+  const size = 44;
+  const stroke = 3.5;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const dash = (Math.min(100, Math.max(0, percent)) / 100) * c;
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="#e2e8f0" strokeWidth={stroke} fill="none" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          stroke={ringColor(kind)}
+          strokeWidth={stroke}
+          fill="none"
+          strokeDasharray={`${dash} ${c}`}
+          strokeLinecap="round"
+        />
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center">
+        {kind === "paused" ? (
+          <Pause size={13} className="text-slate-400" fill="currentColor" />
+        ) : kind === "completed" ? (
+          <Check size={13} className="text-sky-600" strokeWidth={3} />
+        ) : (
+          <span className={`text-[9.5px] font-bold tabular-nums ${kind === "active" ? "text-emerald-700" : "text-slate-600"}`}>{percent}%</span>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export default function CampaignsPage() {
@@ -205,90 +262,82 @@ export default function CampaignsPage() {
           </div>
         ) : (
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <table className="w-full">
-              <thead className="bg-slate-50 border-b border-slate-200">
-                <tr className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="text-left px-4 py-3 w-[36%]">Campaign</th>
-                  <th className="text-right px-4 py-3">Leads</th>
-                  <th className="text-right px-4 py-3">Sent</th>
-                  <th className="text-right px-4 py-3">Positive Reply</th>
-                  <th className="text-right px-4 py-3">Unique Reply</th>
-                  <th className="text-right px-4 py-3">Replied</th>
-                  <th className="text-right px-4 py-3">Bounced</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filtered.map((c) => {
-                  const st = statusStyle(c.status);
-                  const positiveReply = c.positiveReplyCount ?? 0;
-                  const uniqueReply = c.uniqueReplyCount ?? 0;
-                  const replyRate = pct(c.replyCount, c.sentCount);
-                  const positiveReplyRate = pct(positiveReply, c.sentCount);
-                  const uniqueReplyRate = pct(uniqueReply, c.sentCount);
-                  const bounceRate = pct(c.bounceCount, c.sentCount);
-                  return (
-                    <tr
-                      key={c.id}
-                      onClick={() => router.push(`/campaigns/${c.id}`)}
-                      className="hover:bg-slate-50/60 transition-colors cursor-pointer"
-                    >
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center text-[10px] font-bold ${st.bg} ${st.text}`}>
-                            <Megaphone size={14} />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-[13.5px] font-semibold text-slate-900 truncate" title={c.name}>{c.name}</span>
-                              <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded ${st.bg} ${st.text}`}>
-                                <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} />
-                                {st.label}
-                              </span>
-                              <a
-                                href={`https://app.smartlead.ai/app/email-campaign/${c.id}/analytics`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title="Open in Smartlead"
-                                onClick={(e) => e.stopPropagation()}
-                                className="text-slate-400 hover:text-[#6800FF]"
-                              >
-                                <ExternalLink size={11} />
-                              </a>
-                            </div>
-                            <p className="text-[11px] text-slate-500 mt-0.5">{fmtDate(c.createdAt)}</p>
-                          </div>
+            <div className="grid grid-cols-[minmax(320px,2fr)_repeat(6,minmax(90px,1fr))] gap-x-4 px-5 py-3 border-b border-slate-200 bg-slate-50/60 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <div>Campaign</div>
+              <div className="text-center">Leads</div>
+              <div className="text-center">Sent</div>
+              <div className="text-center">Positive Reply</div>
+              <div className="text-center">Unique Reply</div>
+              <div className="text-center">Replied</div>
+              <div className="text-center">Bounced</div>
+            </div>
+            <ul className="divide-y divide-slate-100">
+              {filtered.map((c) => {
+                const kind = statusKind(c.status);
+                const positiveReply = c.positiveReplyCount ?? 0;
+                const uniqueReply = c.uniqueReplyCount ?? 0;
+                const replyRate = pct(c.replyCount, c.sentCount);
+                const positiveReplyRate = pct(positiveReply, c.sentCount);
+                const uniqueReplyRate = pct(uniqueReply, c.sentCount);
+                const bounceRate = pct(c.bounceCount, c.sentCount);
+                const total = c.totalCount || 0;
+                const completion = total > 0 ? Math.min(100, Math.round((c.sentCount / total) * 100)) : 0;
+                return (
+                  <li
+                    key={c.id}
+                    onClick={() => router.push(`/campaigns/${c.id}`)}
+                    className="grid grid-cols-[minmax(320px,2fr)_repeat(6,minmax(90px,1fr))] gap-x-4 items-center px-5 py-3.5 hover:bg-slate-50/60 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-4 min-w-0">
+                      <ProgressRing percent={completion} kind={kind} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[13.5px] font-semibold text-[#6800FF] truncate" title={c.name}>{c.name}</span>
+                          <a
+                            href={`https://app.smartlead.ai/app/email-campaign/${c.id}/analytics`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Open in Smartlead"
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-slate-400 hover:text-[#6800FF] shrink-0"
+                          >
+                            <ExternalLink size={12} />
+                          </a>
                         </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-right">
-                        <span className="text-[13px] font-semibold text-slate-900 tabular-nums">{c.totalCount.toLocaleString()}</span>
-                      </td>
-                      <td className="px-4 py-3.5 text-right">
-                        <span className="text-[13px] font-semibold text-slate-900 tabular-nums">{c.sentCount.toLocaleString()}</span>
-                      </td>
-                      <td className="px-4 py-3.5 text-right">
-                        <span className="text-[13px] font-semibold text-violet-700 tabular-nums">{positiveReply.toLocaleString()}</span>
-                        <span className="block text-[10px] text-slate-400 tabular-nums">{positiveReplyRate}</span>
-                      </td>
-                      <td className="px-4 py-3.5 text-right">
-                        <span className="text-[13px] font-semibold text-amber-700 tabular-nums">{uniqueReply.toLocaleString()}</span>
-                        <span className="block text-[10px] text-slate-400 tabular-nums">{uniqueReplyRate}</span>
-                      </td>
-                      <td className="px-4 py-3.5 text-right">
-                        <span className="text-[13px] font-semibold text-emerald-700 tabular-nums">{c.replyCount.toLocaleString()}</span>
-                        <span className="block text-[10px] text-slate-400 tabular-nums">{replyRate}</span>
-                      </td>
-                      <td className="px-4 py-3.5 text-right">
-                        <span className="text-[13px] font-semibold text-rose-700 tabular-nums">{c.bounceCount.toLocaleString()}</span>
-                        <span className="block text-[10px] text-slate-400 tabular-nums">{bounceRate}</span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <p className="text-[11.5px] text-slate-500 mt-0.5">
+                          <span className={`font-bold tracking-wider uppercase ${statusTextColor(kind)}`}>{statusLabel(kind, c.status)}</span>
+                          <span className="text-slate-300 mx-1.5">|</span>
+                          <span>Created At: {fmtDate(c.createdAt)}</span>
+                        </p>
+                      </div>
+                    </div>
+                    <StatCell value={c.totalCount} />
+                    <StatCell value={c.sentCount} sub={total > 0 ? pct(c.sentCount, total) : undefined} />
+                    <StatCell value={positiveReply} sub={positiveReplyRate} />
+                    <StatCell value={uniqueReply} sub={uniqueReplyRate} />
+                    <StatCell value={c.replyCount} sub={replyRate} />
+                    <StatCell value={c.bounceCount} sub={bounceRate} />
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function StatCell({ value, sub }: { value: number; sub?: string }) {
+  const muted = value === 0;
+  return (
+    <div className="min-w-0 text-center">
+      <p className={`text-[17px] font-semibold tabular-nums leading-tight ${muted ? "text-slate-400" : "text-slate-900"}`}>
+        {value.toLocaleString()}
+      </p>
+      {sub && !muted && (
+        <p className="text-[10.5px] font-medium text-slate-400 tabular-nums mt-0.5">{sub}</p>
+      )}
     </div>
   );
 }

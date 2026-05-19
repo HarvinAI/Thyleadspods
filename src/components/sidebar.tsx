@@ -20,6 +20,8 @@ import {
   Inbox,
   Megaphone,
   Building2,
+  FileText,
+  FileSignature,
 } from "lucide-react";
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
@@ -61,6 +63,7 @@ export default function Sidebar() {
   const [memberSearch, setMemberSearch] = useState("");
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
   const isSuperadmin = user?.role === "superadmin";
+  const isPod = user?.role === "pod";
   const [pendingCount, setPendingCount] = useState(0);
   const { collapsed, toggle } = useSidebar();
   const [podsOpen, setPodsOpen] = useState(false);
@@ -115,9 +118,11 @@ export default function Sidebar() {
     { href: "/", icon: isAdmin ? LayoutDashboard : FolderKanban, label: isAdmin ? "Dashboard" : "My Projects", exact: true },
     ...(isAdmin ? [{ href: "/inbox", icon: Inbox, label: "Master Inbox", exact: false }] : []),
     ...(isAdmin ? [{ href: "/campaigns", icon: Megaphone, label: "Master Campaigns", exact: false }] : []),
+    ...(isAdmin ? [{ href: "/templates", icon: FileText, label: "Template Library", exact: false }] : []),
     ...(isAdmin ? [{ href: "/accounts", icon: Building2, label: "Account Details", exact: false }] : []),
     ...(isAdmin ? [{ href: "/onboarding/intake", icon: Send, label: "Onboarding", exact: false }] : []),
     { href: "/attendance", icon: Clock, label: "Attendance", exact: false },
+    ...((isSuperadmin || isPod) ? [{ href: "/signatures", icon: FileSignature, label: "Signatures", exact: false }] : []),
     ...(isSuperadmin ? [{ href: "/members", icon: Shield, label: "Members", exact: false }] : []),
   ];
 
