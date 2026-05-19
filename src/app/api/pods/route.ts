@@ -2,7 +2,25 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Pod from "@/lib/models/pod";
+import ClientDetail from "@/lib/models/client-detail";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+
+// One-shot rename for legacy data: "Manshi" → "Manshi Kaverappa".
+// Touches the User doc, every Pod's members array, and every meeting's
+// salesRep field. Idempotent: subsequent runs find no matches and return fast.
+let manshiRenameDone = false;
+async function migrateManshiName(): Promise<void> {
+  if (manshiRenameDone) return;
+  manshiRenameDone = true;
+  try {
+    await UserModel.updateOne({ email: "manshi@thyleads.com", name: "Manshi" }, { $set: { name: "Manshi Kaverappa" } });
+    await Pod.updateMany({ members: "Manshi" }, { $set: { "members.$": "Manshi Kaverappa" } });
+    await ClientDetail.updateMany({ salesRep: "Manshi" }, { $set: { salesRep: "Manshi Kaverappa" } });
+  } catch {
+    // best-effort; safe to retry on next boot
+    manshiRenameDone = false;
+  }
+}
 
 const POD_COLORS = [
   { color: "bg-emerald-500", text: "text-emerald-700", bgLight: "bg-emerald-50" },
@@ -19,7 +37,7 @@ const POD_COLORS = [
 
 const DEFAULT_PODS = [
   { id: "pod1", name: "Pod 1", members: ["Kunal", "Shruti"], order: 0 },
-  { id: "pod2", name: "Pod 2", members: ["Manshi", "Naman"], order: 1 },
+  { id: "pod2", name: "Pod 2", members: ["Manshi Kaverappa", "Naman"], order: 1 },
   { id: "pod3", name: "Pod 3", members: ["Krishna", "Mridul"], order: 2 },
   { id: "pod4", name: "Pod 4", members: ["Sandeep", "Pranesh"], order: 3 },
 ];
@@ -44,6 +62,7 @@ async function actorRole(email: string): Promise<string> {
 export async function GET() {
   await connectDB();
   await ensureSeeded();
+  await migrateManshiName();
   const docs = await Pod.find({}).sort({ order: 1, createdAt: 1 }).lean<Array<{
     id: string; name: string; members: string[]; color: string; text: string; bgLight: string; order?: number;
   }>>();

@@ -192,7 +192,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   }, [id]);
 
   const filtered = useMemo(() => {
-    return records.filter((r) => {
+    const rows = records.filter((r) => {
       if (monthFilter && r.month !== monthFilter) return false;
       if (statusFilter !== "all" && r.meetingStatus !== statusFilter) return false;
       if (search) {
@@ -201,6 +201,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           r.geo.toLowerCase().includes(q) || r.companyName.toLowerCase().includes(q);
       }
       return true;
+    });
+    return [...rows].sort((a, b) => {
+      const aKey = `${a.meetingDate || "9999-12-31"} ${a.meetingTime || "23:59"}`;
+      const bKey = `${b.meetingDate || "9999-12-31"} ${b.meetingTime || "23:59"}`;
+      return aKey.localeCompare(bKey);
     });
   }, [records, search, monthFilter, statusFilter]);
 

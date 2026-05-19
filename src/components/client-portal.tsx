@@ -337,7 +337,11 @@ export default function ClientPortal() {
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const upcomingMeetings = meetings
     .filter((m) => m.meetingStatus === "scheduled" && m.meetingDate && m.meetingDate >= todayStr)
-    .sort((a, b) => a.meetingDate.localeCompare(b.meetingDate) || (a.meetingTime || "").localeCompare(b.meetingTime || ""));
+    .sort((a, b) => {
+      const aKey = `${a.meetingDate || "9999-12-31"} ${a.meetingTime || "23:59"}`;
+      const bKey = `${b.meetingDate || "9999-12-31"} ${b.meetingTime || "23:59"}`;
+      return aKey.localeCompare(bKey);
+    });
 
   const ICON_FOR_TAB: Record<PortalTab, React.ComponentType<{ size?: number; className?: string }>> = {
     meetings: LayoutDashboard,
