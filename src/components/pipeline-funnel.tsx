@@ -70,23 +70,26 @@ export function PipelineFunnel({
           const isActive = activeStatus === stage.status;
           const pct = Math.round((stage.value / peak) * 100);
           return (
-            <div key={stage.status} className="flex items-stretch flex-1 min-w-[140px]">
+            <div key={stage.status} className="flex items-stretch flex-1 min-w-[170px]">
               <button
                 type="button"
                 onClick={() => onSelect(isActive ? "all" : stage.status)}
                 aria-pressed={isActive}
-                className={`relative w-full text-left rounded-xl bg-white border px-3.5 py-3 transition-all hover:-translate-y-px hover:shadow-md overflow-hidden ${
+                title={stage.label}
+                className={`relative w-full text-left rounded-xl bg-white border px-3.5 py-3 transition-all hover:-translate-y-px hover:shadow-md flex flex-col ${
                   isActive ? `ring-2 ${palette.ring}` : "border-slate-200"
                 }`}
               >
-                <div className="flex items-center gap-1.5">
-                  <span className={`w-1.5 h-1.5 rounded-full ${palette.dot}`} />
-                  <span className="text-[9px] font-bold text-slate-400 tabular-nums">{String(i + 1).padStart(2, "0")}</span>
-                  <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-600 truncate">{stage.label}</span>
+                <div className="flex items-start gap-1.5">
+                  <span className={`mt-1 w-1.5 h-1.5 rounded-full shrink-0 ${palette.dot}`} />
+                  <span className="text-[9px] font-bold text-slate-400 tabular-nums shrink-0 mt-0.5">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-700 leading-tight break-words min-h-[26px]">
+                    {stage.label}
+                  </span>
                 </div>
                 <p className={`text-[26px] font-bold tabular-nums tracking-tight leading-none mt-2 ${palette.text}`}>{stage.value.toLocaleString()}</p>
                 {stage.sub && <p className="text-[10.5px] text-slate-400 mt-1.5 truncate">{stage.sub}</p>}
-                <div className="mt-2.5 h-1 rounded-full bg-slate-100 overflow-hidden">
+                <div className="mt-auto pt-2.5 h-1 rounded-full bg-slate-100 overflow-hidden">
                   <div className={`h-full ${palette.dot} transition-all`} style={{ width: `${pct}%` }} />
                 </div>
               </button>

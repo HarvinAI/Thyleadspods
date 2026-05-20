@@ -1500,7 +1500,7 @@ function DashboardView({
               { status: "done", label: "Meeting Happened", value: doneCount, sub: "Completed" },
               { status: "signupInitiated", label: "Signup Initiated", value: signupInitiatedCount, sub: "Started signup" },
               { status: "signupCompleted", label: "Signup Completed", value: signupCompletedCount, sub: "Account live" },
-              { status: "firstTransactionDone", label: "1st Txn Done", value: firstTxnCount, sub: "Activated" },
+              { status: "firstTransactionDone", label: "First Txn Done", value: firstTxnCount, sub: "Activated" },
             ]}
             activeStatus={statusFilter}
             onSelect={(s) => setStatusFilter(s)}

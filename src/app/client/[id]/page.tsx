@@ -701,7 +701,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     { status: "done", label: "Meeting Happened", value: monthCounts.done, sub: doneSub },
                     { status: "signupInitiated", label: "Signup Initiated", value: monthCounts.signupInitiated, sub: "Started signup" },
                     { status: "signupCompleted", label: "Signup Completed", value: monthCounts.signupCompleted, sub: "Account live" },
-                    { status: "firstTransactionDone", label: "1st Txn Done", value: monthCounts.firstTransactionDone, sub: "Activated" },
+                    { status: "firstTransactionDone", label: "First Txn Done", value: monthCounts.firstTransactionDone, sub: "Activated" },
                   ]}
                   activeStatus={statusFilter}
                   onSelect={(s) => setStatusFilter(s)}
