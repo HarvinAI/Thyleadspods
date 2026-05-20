@@ -9,6 +9,7 @@ import ProjectTable from "@/components/project-table";
 import DashboardHeader from "@/components/dashboard-header";
 import StatCards from "@/components/stat-cards";
 import PodDashboard from "@/components/pod-dashboard";
+import SendPortalCredentials from "@/components/send-portal-credentials";
 import { Eye } from "lucide-react";
 
 export default function Dashboard() {
@@ -98,6 +99,11 @@ export default function Dashboard() {
         availableYears={availableYears}
       />
       <div className="px-8 pb-8 space-y-6">
+        {user.role === "superadmin" && (
+          <div className="flex justify-end">
+            <SendPortalCredentials />
+          </div>
+        )}
         {(user.role === "superadmin" || user.role === "admin") && allMembers.length > 0 && (
           <div className="flex items-start gap-2 flex-wrap">
             <span className="text-xs text-slate-400 mt-1.5">View as:</span>
