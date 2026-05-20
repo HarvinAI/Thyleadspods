@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check } from "lucide-react";
-import type { ClientDetail } from "@/lib/client-data";
+import { isWiseClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
+import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
 import ClientInbox from "@/components/client/client-inbox";
 import ClientMailboxes from "@/components/client/client-mailboxes";
@@ -111,9 +112,12 @@ function fmtRelative(d: string) {
 }
 
 const statusStyle: Record<string, { bg: string; text: string; label: string }> = {
-  done: { bg: "bg-emerald-50", text: "text-emerald-700", label: "Completed" },
-  scheduled: { bg: "bg-blue-50", text: "text-blue-700", label: "Scheduled" },
-  pipeline: { bg: "bg-amber-50", text: "text-amber-700", label: "Pipeline" },
+  done: { bg: "bg-emerald-50", text: "text-emerald-700", label: MEETING_STATUS_LABELS.done },
+  scheduled: { bg: "bg-blue-50", text: "text-blue-700", label: MEETING_STATUS_LABELS.scheduled },
+  pipeline: { bg: "bg-amber-50", text: "text-amber-700", label: MEETING_STATUS_LABELS.pipeline },
+  signupInitiated: { bg: "bg-indigo-50", text: "text-indigo-700", label: MEETING_STATUS_LABELS.signupInitiated },
+  signupCompleted: { bg: "bg-violet-50", text: "text-violet-700", label: MEETING_STATUS_LABELS.signupCompleted },
+  firstTransactionDone: { bg: "bg-fuchsia-50", text: "text-fuchsia-700", label: MEETING_STATUS_LABELS.firstTransactionDone },
 };
 
 
@@ -539,6 +543,7 @@ export default function ClientPortal() {
                 meetings={meetings}
                 upcomingMeetings={upcomingMeetings}
                 onOpen={openMeeting}
+                clientName={project?.clientName || ""}
               />
             </div>
             <aside className="hidden xl:block w-80 shrink-0">
@@ -1428,12 +1433,15 @@ function DetailHeader({ name, status, onBack }: { name: string; status?: string;
 function DashboardView({
   meetings,
   onOpen,
+  clientName,
 }: {
   meetings: ClientDetail[];
   upcomingMeetings: ClientDetail[];
   onOpen: (m: ClientDetail) => void;
+  clientName: string;
 }) {
-  const [statusFilter, setStatusFilter] = useState<"all" | "scheduled" | "done" | "pipeline" | "thisMonth">("all");
+  const isWise = isWiseClient(clientName);
+  const [statusFilter, setStatusFilter] = useState<"all" | MeetingStatus | "thisMonth">("all");
   const [monthFilter, setMonthFilter] = useState<string>("all");
   const [search, setSearch] = useState<string>("");
 
@@ -1443,6 +1451,10 @@ function DashboardView({
   const thisMonthCount = meetings.filter((m) => m.month === currentMonth && m.year === currentYear).length;
   const doneCount = meetings.filter((m) => m.meetingStatus === "done").length;
   const scheduledCount = meetings.filter((m) => m.meetingStatus === "scheduled").length;
+  const pipelineCount = meetings.filter((m) => m.meetingStatus === "pipeline").length;
+  const signupInitiatedCount = meetings.filter((m) => m.meetingStatus === "signupInitiated").length;
+  const signupCompletedCount = meetings.filter((m) => m.meetingStatus === "signupCompleted").length;
+  const firstTxnCount = meetings.filter((m) => m.meetingStatus === "firstTransactionDone").length;
 
   const monthOptions = Array.from(new Set(meetings
     .filter((m) => m.month && m.year)
@@ -1479,14 +1491,37 @@ function DashboardView({
 
   return (
     <>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-        <StatTile label="Total Completed" value={doneCount} sub="All time" accent="emerald"
-          active={statusFilter === "done"} onClick={() => setStatusFilter((p) => p === "done" ? "all" : "done")} />
-        <StatTile label="Scheduled" value={scheduledCount} sub="Upcoming" accent="amber"
-          active={statusFilter === "scheduled"} onClick={() => setStatusFilter((p) => p === "scheduled" ? "all" : "scheduled")} />
-        <StatTile label="Current Month" value={thisMonthCount} sub={`${currentMonth} ${currentYear}`} accent="indigo"
-          active={statusFilter === "thisMonth"} onClick={() => setStatusFilter((p) => p === "thisMonth" ? "all" : "thisMonth")} />
-      </div>
+      {isWise ? (
+        <div className="mb-6">
+          <PipelineFunnel
+            stages={[
+              { status: "pipeline", label: "Pipeline", value: pipelineCount, sub: "Being qualified" },
+              { status: "scheduled", label: "Meeting Booked", value: scheduledCount, sub: "Upcoming" },
+              { status: "done", label: "Meeting Happened", value: doneCount, sub: "Completed" },
+              { status: "signupInitiated", label: "Signup Initiated", value: signupInitiatedCount, sub: "Started signup" },
+              { status: "signupCompleted", label: "Signup Completed", value: signupCompletedCount, sub: "Account live" },
+              { status: "firstTransactionDone", label: "1st Txn Done", value: firstTxnCount, sub: "Activated" },
+            ]}
+            activeStatus={statusFilter}
+            onSelect={(s) => setStatusFilter(s)}
+            total={meetings.length}
+            totalSub="All time"
+          />
+          <div className="mt-3">
+            <StatTile label="Current Month" value={thisMonthCount} sub={`${currentMonth} ${currentYear}`} accent="indigo"
+              active={statusFilter === "thisMonth"} onClick={() => setStatusFilter((p) => p === "thisMonth" ? "all" : "thisMonth")} />
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <StatTile label="Total Completed" value={doneCount} sub="All time" accent="emerald"
+            active={statusFilter === "done"} onClick={() => setStatusFilter((p) => p === "done" ? "all" : "done")} />
+          <StatTile label="Scheduled" value={scheduledCount} sub="Upcoming" accent="amber"
+            active={statusFilter === "scheduled"} onClick={() => setStatusFilter((p) => p === "scheduled" ? "all" : "scheduled")} />
+          <StatTile label="Current Month" value={thisMonthCount} sub={`${currentMonth} ${currentYear}`} accent="indigo"
+            active={statusFilter === "thisMonth"} onClick={() => setStatusFilter((p) => p === "thisMonth" ? "all" : "thisMonth")} />
+        </div>
+      )}
 
       <section className="mb-6">
         <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
@@ -1501,9 +1536,9 @@ function DashboardView({
             className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
           >
             <option value="all">All statuses</option>
-            <option value="done">Completed</option>
-            <option value="scheduled">Scheduled</option>
-            <option value="pipeline">Pipeline</option>
+            {(isWise ? WISE_PIPELINE_STATUSES : (["pipeline", "scheduled", "done"] as MeetingStatus[])).map((s) => (
+              <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
+            ))}
           </select>
           <select
             value={monthFilter}
@@ -1702,9 +1737,14 @@ function PortalRecentActivityCard({ meetings, onOpen }: { meetings: ClientDetail
       ) : (
         <ul className="divide-y divide-slate-100">
           {recent.map((m) => {
-            const dot = m.meetingStatus === "done" ? "bg-emerald-500" : m.meetingStatus === "scheduled" ? "bg-amber-500" : "bg-indigo-500";
-            const label = m.meetingStatus === "done" ? "Done" : m.meetingStatus === "scheduled" ? "Scheduled" : "Pipeline";
-            const labelClass = m.meetingStatus === "done" ? "bg-emerald-50 text-emerald-700" : m.meetingStatus === "scheduled" ? "bg-amber-50 text-amber-700" : "bg-indigo-50 text-indigo-700";
+            const dotMap: Record<MeetingStatus, string> = {
+              done: "bg-emerald-500", scheduled: "bg-amber-500", pipeline: "bg-indigo-500",
+              signupInitiated: "bg-indigo-500", signupCompleted: "bg-violet-500", firstTransactionDone: "bg-fuchsia-500",
+            };
+            const dot = dotMap[m.meetingStatus] || "bg-slate-400";
+            const label = MEETING_STATUS_LABELS[m.meetingStatus] || m.meetingStatus;
+            const style = statusStyle[m.meetingStatus] || statusStyle.pipeline;
+            const labelClass = `${style.bg} ${style.text}`;
             return (
               <li key={m.meetingId}>
                 <button

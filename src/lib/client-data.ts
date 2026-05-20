@@ -1,4 +1,32 @@
-export type MeetingStatus = "scheduled" | "done" | "pipeline";
+export type MeetingStatus =
+  | "scheduled"
+  | "done"
+  | "pipeline"
+  | "signupInitiated"
+  | "signupCompleted"
+  | "firstTransactionDone";
+
+export const WISE_PIPELINE_STATUSES: MeetingStatus[] = [
+  "pipeline",
+  "scheduled",
+  "done",
+  "signupInitiated",
+  "signupCompleted",
+  "firstTransactionDone",
+];
+
+export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
+  pipeline: "Pipeline",
+  scheduled: "Meeting Booked",
+  done: "Meeting Happened",
+  signupInitiated: "Signup Initiated",
+  signupCompleted: "Signup Completed",
+  firstTransactionDone: "First Transaction Done",
+};
+
+export function isWiseClient(clientName?: string | null): boolean {
+  return !!clientName && clientName.trim().toLowerCase() === "wise";
+}
 
 export interface ClientDetail {
   id: string;

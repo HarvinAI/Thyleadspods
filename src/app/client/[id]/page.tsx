@@ -10,7 +10,8 @@ import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
 import { usePods } from "@/lib/pod-context";
 import { useSidebar } from "@/lib/sidebar-context";
-import type { ClientDetail, MeetingStatus } from "@/lib/client-data";
+import { isWiseClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
+import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { fireSideCannons } from "@/lib/confetti-side-cannons";
 import ConfirmDelete from "@/components/confirm-delete";
 import CampaignDetails from "@/components/client/campaign-details";
@@ -215,9 +216,14 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       done: scope.filter((r) => r.meetingStatus === "done").length,
       scheduled: scope.filter((r) => r.meetingStatus === "scheduled").length,
       pipeline: scope.filter((r) => r.meetingStatus === "pipeline").length,
+      signupInitiated: scope.filter((r) => r.meetingStatus === "signupInitiated").length,
+      signupCompleted: scope.filter((r) => r.meetingStatus === "signupCompleted").length,
+      firstTransactionDone: scope.filter((r) => r.meetingStatus === "firstTransactionDone").length,
       total: scope.length,
     };
   }, [records, monthFilter]);
+
+  const isWise = isWiseClient(clientName);
 
   function resetDetailForm() {
     setDetailForm({
@@ -652,9 +658,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
               >
                 <option value="all">All Statuses</option>
-                <option value="done">Done</option>
-                <option value="scheduled">Scheduled</option>
-                <option value="pipeline">Pipeline</option>
+                {(isWise ? WISE_PIPELINE_STATUSES : (["pipeline", "scheduled", "done"] as MeetingStatus[])).map((s) => (
+                  <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
+                ))}
               </select>
               <div className="relative">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
@@ -686,6 +692,24 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               : remaining === 0
                 ? "Target hit"
                 : `${targetPct}% of ${target}`;
+            if (isWise) {
+              return (
+                <PipelineFunnel
+                  stages={[
+                    { status: "pipeline", label: "Pipeline", value: monthCounts.pipeline, sub: "Being qualified" },
+                    { status: "scheduled", label: "Meeting Booked", value: monthCounts.scheduled, sub: "Upcoming" },
+                    { status: "done", label: "Meeting Happened", value: monthCounts.done, sub: doneSub },
+                    { status: "signupInitiated", label: "Signup Initiated", value: monthCounts.signupInitiated, sub: "Started signup" },
+                    { status: "signupCompleted", label: "Signup Completed", value: monthCounts.signupCompleted, sub: "Account live" },
+                    { status: "firstTransactionDone", label: "1st Txn Done", value: monthCounts.firstTransactionDone, sub: "Activated" },
+                  ]}
+                  activeStatus={statusFilter}
+                  onSelect={(s) => setStatusFilter(s)}
+                  total={monthCounts.total}
+                  totalSub={monthFilter || "All months"}
+                />
+              );
+            }
             return (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                 <MeetingFilterCard
@@ -757,9 +781,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 <input type="date" value={detailForm.meetingDate} onChange={(e) => setDetailForm({ ...detailForm, meetingDate: e.target.value })} className={inputClass} />
                 <input type="time" value={detailForm.meetingTime} onChange={(e) => setDetailForm({ ...detailForm, meetingTime: e.target.value })} className={inputClass} />
                 <select value={detailForm.meetingStatus} onChange={(e) => setDetailForm({ ...detailForm, meetingStatus: e.target.value as MeetingStatus })} className={inputClass}>
-                  <option value="scheduled">Scheduled</option>
-                  <option value="done">Done</option>
-                  <option value="pipeline">Pipeline</option>
+                  {(isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline"] as MeetingStatus[])).map((s) => (
+                    <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
+                  ))}
                 </select>
                 <input placeholder="Meeting Link" value={detailForm.meetingLink} onChange={(e) => setDetailForm({ ...detailForm, meetingLink: e.target.value })} className={inputClass} />
                 <input placeholder="Company Name" value={detailForm.companyName} onChange={(e) => setDetailForm({ ...detailForm, companyName: e.target.value })} className={inputClass} />
@@ -812,25 +836,17 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                             <select
                               value={r.meetingStatus}
                               onChange={(e) => updateDetail(id, r.id, { meetingStatus: e.target.value as MeetingStatus })}
-                              className={`px-2 py-0.5 rounded-md text-xs font-medium border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#6800FF]/30 appearance-none pr-5 bg-[length:8px_8px] bg-no-repeat bg-[right_0.4rem_center] ${
-                                r.meetingStatus === "done" ? "bg-emerald-50 text-emerald-700" :
-                                r.meetingStatus === "pipeline" ? "bg-[#f0e6ff] text-indigo-700" :
-                                "bg-amber-50 text-amber-700"
-                              }`}
+                              className={`px-2 py-0.5 rounded-md text-xs font-medium border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#6800FF]/30 appearance-none pr-5 bg-[length:8px_8px] bg-no-repeat bg-[right_0.4rem_center] ${STATUS_BADGE_CLASS[r.meetingStatus]}`}
                               style={{ backgroundImage: "url(\"data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E\")" }}
                               title="Update meeting status"
                             >
-                              <option value="scheduled">Scheduled</option>
-                              <option value="done">Done</option>
-                              <option value="pipeline">Pipeline</option>
+                              {(isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline"] as MeetingStatus[])).map((s) => (
+                                <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
+                              ))}
                             </select>
                           ) : (
-                            <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${
-                              r.meetingStatus === "done" ? "bg-emerald-50 text-emerald-700" :
-                              r.meetingStatus === "pipeline" ? "bg-[#f0e6ff] text-indigo-700" :
-                              "bg-amber-50 text-amber-700"
-                            }`}>
-                              {r.meetingStatus === "done" ? "Done" : r.meetingStatus === "pipeline" ? "Pipeline" : "Scheduled"}
+                            <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${STATUS_BADGE_CLASS[r.meetingStatus]}`}>
+                              {MEETING_STATUS_LABELS[r.meetingStatus]}
                             </span>
                           )}
                           {clientRemarks[r.meetingId]?.remark && (
@@ -934,12 +950,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 </div>
                 <div>
                   <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Status</p>
-                  <span className={`inline-flex px-2 py-0.5 rounded-md text-xs font-medium ${
-                    viewMeeting.meetingStatus === "done" ? "bg-emerald-50 text-emerald-700" :
-                    viewMeeting.meetingStatus === "pipeline" ? "bg-[#f0e6ff] text-indigo-700" :
-                    "bg-amber-50 text-amber-700"
-                  }`}>
-                    {viewMeeting.meetingStatus === "done" ? "Done" : viewMeeting.meetingStatus === "pipeline" ? "Pipeline" : "Scheduled"}
+                  <span className={`inline-flex px-2 py-0.5 rounded-md text-xs font-medium ${STATUS_BADGE_CLASS[viewMeeting.meetingStatus]}`}>
+                    {MEETING_STATUS_LABELS[viewMeeting.meetingStatus]}
                   </span>
                 </div>
                 <div>
@@ -1125,11 +1137,23 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
   );
 }
 
+const STATUS_BADGE_CLASS: Record<MeetingStatus, string> = {
+  scheduled: "bg-amber-50 text-amber-700",
+  done: "bg-emerald-50 text-emerald-700",
+  pipeline: "bg-[#f0e6ff] text-indigo-700",
+  signupInitiated: "bg-indigo-50 text-indigo-700",
+  signupCompleted: "bg-violet-50 text-violet-700",
+  firstTransactionDone: "bg-fuchsia-50 text-fuchsia-700",
+};
+
 const FILTER_DOT: Record<string, string> = {
   slate: "bg-slate-900",
   amber: "bg-amber-500",
   blue: "bg-blue-500",
   emerald: "bg-emerald-500",
+  indigo: "bg-indigo-500",
+  violet: "bg-violet-500",
+  fuchsia: "bg-fuchsia-500",
 };
 
 const FILTER_RING: Record<string, string> = {
@@ -1137,13 +1161,16 @@ const FILTER_RING: Record<string, string> = {
   amber: "ring-amber-500/15 border-amber-500",
   blue: "ring-blue-500/15 border-blue-500",
   emerald: "ring-emerald-500/15 border-emerald-500",
+  indigo: "ring-indigo-500/15 border-indigo-500",
+  violet: "ring-violet-500/15 border-violet-500",
+  fuchsia: "ring-fuchsia-500/15 border-fuchsia-500",
 };
 
 function MeetingFilterCard({ label, value, sub, dot, active, onClick }: {
   label: string;
   value: number;
   sub: string;
-  dot: "slate" | "amber" | "blue" | "emerald";
+  dot: "slate" | "amber" | "blue" | "emerald" | "indigo" | "violet" | "fuchsia";
   active: boolean;
   onClick: () => void;
 }) {
