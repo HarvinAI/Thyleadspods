@@ -130,11 +130,11 @@ function PodDropdown({ value, onChange, pods, podMap, editable = true }: { value
 const columns = [
   { key: "client", label: "Client Name", short: "Client", breakpoint: 160, defaultWidth: 200, align: "left" as const },
   { key: "members", label: "Assigned Members", short: "Members", breakpoint: 160, defaultWidth: 240, align: "left" as const },
-  { key: "monthlyExt", label: "Monthly Target (Ext)", short: "MT (Ext)", breakpoint: 150, defaultWidth: 170, align: "right" as const },
-  { key: "weeklyExt", label: "Weekly Target (Ext)", short: "WT (Ext)", breakpoint: 150, defaultWidth: 160, align: "right" as const },
-  { key: "monthlyInt", label: "Monthly Target (Int)", short: "MT (Int)", breakpoint: 150, defaultWidth: 170, align: "right" as const },
+  { key: "monthlyInt", label: "Monthly Target", short: "Monthly", breakpoint: 150, defaultWidth: 170, align: "right" as const },
+  { key: "weekly", label: "Weekly Target", short: "Weekly", breakpoint: 150, defaultWidth: 160, align: "right" as const },
   { key: "completion", label: "Completion %", short: "Comp %", breakpoint: 140, defaultWidth: 200, align: "left" as const },
   { key: "achieved", label: "Target Achieved", short: "Achieved", breakpoint: 150, defaultWidth: 180, align: "right" as const },
+  { key: "pipeline", label: "Pipeline", short: "Pipeline", breakpoint: 100, defaultWidth: 130, align: "right" as const },
   { key: "health", label: "Health (to date)", short: "Health", breakpoint: 130, defaultWidth: 170, align: "center" as const },
 ];
 
@@ -437,6 +437,17 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
     return stats;
   }, [details, selectedMonth, selectedYear]);
 
+  const projectPipelineCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const [projectId, list] of Object.entries(details)) {
+      const filtered = selectedMonth === "all"
+        ? list
+        : list.filter((d) => d.month === selectedMonth && d.year === selectedYear);
+      counts[projectId] = filtered.filter((d) => d.meetingStatus === "pipeline").length;
+    }
+    return counts;
+  }, [details, selectedMonth, selectedYear]);
+
   function getFilteredCompleted(project: ClientProject): number {
     if (!projectStats) return project.meetingCompleted || 0;
     return projectStats[project.id]?.completed || 0;
@@ -448,7 +459,11 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
   }
 
   function getWeeklyTarget(project: ClientProject): number {
-    return getWeeklyTargetFromMonthly(project.monthlyTargetExternal);
+    return getWeeklyTargetFromMonthly(project.monthlyTargetInternal);
+  }
+
+  function getFilteredPipeline(project: ClientProject): number {
+    return projectPipelineCounts[project.id] || 0;
   }
 
   useEffect(() => {
@@ -467,7 +482,7 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
     })();
     return () => { ignore = true; };
   }, [projects]);
-  const [newClient, setNewClient] = useState({ clientName: "", monthlyTargetExternal: "", weeklyTargetExternal: "", monthlyTargetInternal: "" });
+  const [newClient, setNewClient] = useState({ clientName: "", monthlyTargetInternal: "" });
   const [newClientMembers, setNewClientMembers] = useState<string[]>([]);
   const [memberPickerOpen, setMemberPickerOpen] = useState(false);
   const [memberPickerSearch, setMemberPickerSearch] = useState("");
@@ -549,15 +564,16 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
     }
     const primaryPodId = inferredPodIds.size > 0 ? Array.from(inferredPodIds)[0] : "";
 
+    const monthlyInt = Number(newClient.monthlyTargetInternal) || 0;
     const project: ClientProject = {
       id: `p${Date.now()}`,
       clientId: `CLT-${1000 + nextNum}`,
       clientName: newClient.clientName.trim(),
       assignedPod: primaryPodId,
       assignedMembers: newClientMembers,
-      monthlyTargetExternal: Number(newClient.monthlyTargetExternal) || 0,
-      weeklyTargetExternal: Number(newClient.weeklyTargetExternal) || 0,
-      monthlyTargetInternal: Number(newClient.monthlyTargetInternal) || 0,
+      monthlyTargetExternal: monthlyInt,
+      weeklyTargetExternal: getWeeklyTargetFromMonthly(monthlyInt),
+      monthlyTargetInternal: monthlyInt,
       targetsAchieved: 0,
       meetingCompleted: 0,
       meetingBooked: 0,
@@ -572,7 +588,7 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
     }
     addNotification(`${actorName} (${actorRoleLabel}) added "${project.clientName}" — assigned to ${memberLabel}`, "admin");
 
-    setNewClient({ clientName: "", monthlyTargetExternal: "", weeklyTargetExternal: "", monthlyTargetInternal: "" });
+    setNewClient({ clientName: "", monthlyTargetInternal: "" });
     setNewClientMembers([]);
     setMemberPickerSearch("");
     setMemberPickerOpen(false);
@@ -580,7 +596,7 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
   }
 
   function exportProjects() {
-    const headers = ["Client ID", "Client Name", "Members", "Monthly Target (Ext)", "Weekly Target (Ext)", "Monthly Target (Int)", "Achieved", "Completion %", "Health"];
+    const headers = ["Client ID", "Client Name", "Members", "Monthly Target", "Weekly Target", "Achieved", "Completion %", "Pipeline", "Health"];
     const rows = filteredProjects.map((p) => {
       const completed = getFilteredCompleted(p);
       const booked = getFilteredBooked(p);
@@ -589,9 +605,10 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
       const expectedToDate = getExpectedMeetingsToDate(p.monthlyTargetInternal);
       const healthPct = expectedToDate === 0 ? 0 : Math.round((completed / expectedToDate) * 100);
       const health = healthPct >= 75 ? "On Track" : healthPct >= 50 ? "Needs Attention" : "At Risk";
-      const weeklyExt = getWeeklyTargetFromMonthly(p.monthlyTargetExternal);
+      const weekly = getWeeklyTargetFromMonthly(p.monthlyTargetInternal);
       const members = (p.assignedMembers || []).join(" · ");
-      return [p.clientId, p.clientName, members, String(p.monthlyTargetExternal), String(weeklyExt), String(p.monthlyTargetInternal), String(achieved), `${pct}%`, health];
+      const pipeline = getFilteredPipeline(p);
+      return [p.clientId, p.clientName, members, String(p.monthlyTargetInternal), String(weekly), String(achieved), `${pct}%`, String(pipeline), health];
     });
     const csv = [headers.join(","), ...rows.map((r) => r.map((v) => v.includes(",") ? `"${v}"` : v).join(","))].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -725,21 +742,7 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
             </div>
             <input
               type="number"
-              placeholder="Monthly Target (Ext)"
-              value={newClient.monthlyTargetExternal}
-              onChange={(e) => setNewClient({ ...newClient, monthlyTargetExternal: e.target.value })}
-              className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
-            />
-            <input
-              type="number"
-              placeholder="Weekly Target (Ext)"
-              value={newClient.weeklyTargetExternal}
-              onChange={(e) => setNewClient({ ...newClient, weeklyTargetExternal: e.target.value })}
-              className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
-            />
-            <input
-              type="number"
-              placeholder="Monthly Target (Int)"
+              placeholder="Monthly Target"
               value={newClient.monthlyTargetInternal}
               onChange={(e) => setNewClient({ ...newClient, monthlyTargetInternal: e.target.value })}
               className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
@@ -810,9 +813,8 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
                         onSave={(members) => updateProject(project.id, { assignedMembers: members })}
                       />
 
-                      <EditableTargetCell value={project.monthlyTargetExternal} editable={isAdmin} onSave={(v) => updateProject(project.id, { monthlyTargetExternal: v })} />
-                      <EditableTargetCell value={weeklyTarget} editable={false} onSave={() => {}} />
                       <EditableTargetCell value={project.monthlyTargetInternal} editable={isAdmin} onSave={(v) => updateProject(project.id, { monthlyTargetInternal: v })} />
+                      <EditableTargetCell value={weeklyTarget} editable={false} onSave={() => {}} />
 
                       <td className="px-6 py-4 overflow-hidden">
                         <div className="flex items-center gap-2 min-w-0" title={`${completed} of ${project.monthlyTargetInternal} monthly target (${percent}%)`}>
@@ -837,6 +839,22 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
                         {booked > 0 && (
                           <span className="text-[10px] text-amber-500 font-medium ml-1.5">+{booked}</span>
                         )}
+                      </td>
+
+                      <td className="px-6 py-4 text-right overflow-hidden">
+                        {(() => {
+                          const pipelineCount = getFilteredPipeline(project);
+                          return pipelineCount > 0 ? (
+                            <span
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border bg-violet-50 text-[#6800FF] border-violet-200 tabular-nums"
+                              title={`${pipelineCount} pipeline lead${pipelineCount === 1 ? "" : "s"} ${selectedMonth === "all" ? "in total" : `in ${selectedMonth} ${selectedYear}`}`}
+                            >
+                              {pipelineCount}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-300 tabular-nums">0</span>
+                          );
+                        })()}
                       </td>
 
                       <td className="px-6 py-4 overflow-hidden">

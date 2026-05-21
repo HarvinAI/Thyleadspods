@@ -5,13 +5,15 @@ import Project from "@/lib/models/project";
 import InboxThread from "@/lib/models/inbox-thread";
 import { fetchAllCampaigns, fetchLeadInCampaign } from "@/lib/smartlead";
 
-const TRACKED_CATEGORIES = [
+const TRACKED_CATEGORIES = new Set([
   "interested",
-  "information request",
   "follow-up",
   "followup",
   "follow up",
-];
+  "meeting requested",
+  "meeting request",
+  "meetingrequested",
+]);
 
 const DEFAULT_GEO = "India";
 const DEFAULT_SALES_REP = "Shruti";
@@ -24,9 +26,9 @@ const SALES_REP_BY_CLIENT_TOKEN: Array<{ token: string; rep: string }> = [
   { token: "venwiz", rep: "Kunal" },
   { token: "wise", rep: "Kunal" },
   { token: "vwo", rep: "Kunal" },
-  { token: "clevertap", rep: "Sandeep" },
-  { token: "evality", rep: "Sandeep" },
-  { token: "bluedove", rep: "Sandeep" },
+  { token: "clevertap", rep: "Manshi Kaverappa" },
+  { token: "evality", rep: "Manshi Kaverappa" },
+  { token: "bluedove", rep: "Manshi Kaverappa" },
   { token: "infeedo", rep: "Sandeep" },
 ];
 
@@ -57,10 +59,11 @@ function normalizeCategory(name: string): string {
 export function isTrackedPipelineCategory(name: string): boolean {
   if (!name) return false;
   const n = normalizeCategory(name);
-  if (TRACKED_CATEGORIES.includes(n)) return true;
-  if (n.includes("interest")) return true;
-  if (n.includes("information request") || n.includes("info request")) return true;
-  if (n.startsWith("follow")) return true;
+  if (n.startsWith("not ") || n.startsWith("non-") || n.startsWith("non ")) return false;
+  if (TRACKED_CATEGORIES.has(n)) return true;
+  if (n === "interested") return true;
+  if (n === "follow up" || n === "follow-up" || n === "followup") return true;
+  if (n === "meeting requested" || n === "meeting request" || n === "meetingrequested") return true;
   return false;
 }
 
