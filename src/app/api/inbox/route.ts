@@ -6,6 +6,8 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import InboxThread from "@/lib/models/inbox-thread";
 import { getSyncState, isStale, syncMasterInbox, refreshThreadCategory } from "@/lib/inbox-sync";
 import { fetchLeadCategories, mapLimited } from "@/lib/smartlead";
+import { drainCategoryQueue, pendingCategoryCount } from "@/lib/category-queue";
+import { getSmartleadCooldownRemainingMs } from "@/lib/smartlead";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -20,6 +22,49 @@ const UNMATCHED = "Other";
 
 function normalize(s: string): string {
   return (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+type ThreadLike = { threadKey: string; leadId: number; campaignId: number; categorySyncedAt?: Date | null };
+type SweepResult = Array<{ threadKey: string; category: string }>;
+
+const SWEEP_STALE_MS = 60_000;
+const SWEEP_MAX_REFRESH = 5;
+const SWEEP_DEADLINE_MS = 3500;
+const SWEEP_MIN_INTERVAL_MS = 10_000;
+
+let lastSweepFinishedAt = 0;
+let inflightSweep: Promise<SweepResult> | null = null;
+
+async function runSharedSweep(threads: ThreadLike[]): Promise<SweepResult | null> {
+  const now = Date.now();
+  if (inflightSweep) return inflightSweep;
+  if (now - lastSweepFinishedAt < SWEEP_MIN_INTERVAL_MS) return null;
+
+  const stale = threads
+    .filter((t) => !t.categorySyncedAt || now - new Date(t.categorySyncedAt).getTime() > SWEEP_STALE_MS)
+    .slice(0, SWEEP_MAX_REFRESH);
+  if (stale.length === 0) {
+    lastSweepFinishedAt = now;
+    return null;
+  }
+
+  const p = (async (): Promise<SweepResult> => {
+    void drainCategoryQueue().catch(() => undefined);
+    const refreshed: SweepResult = [];
+    const work = mapLimited(stale, async (t) => {
+      const r = await refreshThreadCategory(t.leadId, t.campaignId, { force: true }).catch(() => null);
+      if (r) refreshed.push({ threadKey: t.threadKey, category: r.category });
+    });
+    const deadline = new Promise<void>((resolve) => setTimeout(resolve, SWEEP_DEADLINE_MS));
+    await Promise.race([work, deadline]);
+    return refreshed;
+  })().finally(() => {
+    lastSweepFinishedAt = Date.now();
+    inflightSweep = null;
+  });
+
+  inflightSweep = p;
+  return p;
 }
 
 export async function GET(req: NextRequest) {
@@ -133,27 +178,12 @@ export async function GET(req: NextRequest) {
 
   const sweepDisabled = req.nextUrl.searchParams.get("sweep") === "0";
   if (!sweepDisabled) {
-    const STALE_MS = 20_000;
-    const MAX_REFRESH = 30;
-    const SWEEP_DEADLINE_MS = 3500;
-    type ThreadKey = { threadKey: string; leadId: number; campaignId: number; categorySyncedAt?: Date | null };
-    const stale = (threads as unknown as ThreadKey[])
-      .filter((t) => !t.categorySyncedAt || Date.now() - new Date(t.categorySyncedAt).getTime() > STALE_MS)
-      .slice(0, MAX_REFRESH);
-    if (stale.length > 0) {
-      const refreshed: Array<{ threadKey: string; category: string }> = [];
-      const work = mapLimited(stale, async (t) => {
-        const r = await refreshThreadCategory(t.leadId, t.campaignId, { force: true }).catch(() => null);
-        if (r) refreshed.push({ threadKey: t.threadKey, category: r.category });
-      });
-      const deadline = new Promise<void>((resolve) => setTimeout(resolve, SWEEP_DEADLINE_MS));
-      await Promise.race([work, deadline]);
-      if (refreshed.length > 0) {
-        const byKey = new Map(refreshed.map((r) => [r.threadKey, r.category]));
-        for (const t of threads as unknown as Array<{ threadKey: string; category?: string }>) {
-          const next = byKey.get(t.threadKey);
-          if (next !== undefined) t.category = next;
-        }
+    const result = await runSharedSweep(threads as unknown as ThreadLike[]);
+    if (result) {
+      const byKey = new Map(result.map((r) => [r.threadKey, r.category]));
+      for (const t of threads as unknown as Array<{ threadKey: string; category?: string }>) {
+        const next = byKey.get(t.threadKey);
+        if (next !== undefined) t.category = next;
       }
     }
   }
@@ -176,6 +206,10 @@ export async function GET(req: NextRequest) {
       progress: state.progress || null,
       stale: isStale(state.lastSyncedAt),
       lastError: state.lastError || "",
+    },
+    queue: {
+      pendingCategoryUpdates: await pendingCategoryCount().catch(() => 0),
+      rateLimitedFor: getSmartleadCooldownRemainingMs(),
     },
   });
 }

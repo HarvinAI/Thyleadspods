@@ -13,6 +13,32 @@ const TRACKED_CATEGORIES = [
   "follow up",
 ];
 
+const DEFAULT_GEO = "India";
+const DEFAULT_SALES_REP = "Shruti";
+const SALES_REP_BY_CLIENT_TOKEN: Array<{ token: string; rep: string }> = [
+  { token: "onecap", rep: "Krishna" },
+  { token: "mynd", rep: "Krishna" },
+  { token: "actyv", rep: "Krishna" },
+  { token: "zigtal", rep: "Krishna" },
+  { token: "pazo", rep: "Kunal" },
+  { token: "venwiz", rep: "Kunal" },
+  { token: "wise", rep: "Kunal" },
+  { token: "vwo", rep: "Kunal" },
+  { token: "clevertap", rep: "Sandeep" },
+  { token: "evality", rep: "Sandeep" },
+  { token: "bluedove", rep: "Sandeep" },
+  { token: "infeedo", rep: "Sandeep" },
+];
+
+function salesRepForClient(clientName: string): string {
+  const n = (clientName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!n) return DEFAULT_SALES_REP;
+  for (const { token, rep } of SALES_REP_BY_CLIENT_TOKEN) {
+    if (n.includes(token)) return rep;
+  }
+  return DEFAULT_SALES_REP;
+}
+
 const FREE_EMAIL_DOMAINS = new Set([
   "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "yahoo.co.uk",
   "outlook.com", "hotmail.com", "live.com", "msn.com",
@@ -166,6 +192,8 @@ export async function recordPipelineLead(args: {
         clientName: project.clientName,
         month,
         year,
+        geo: DEFAULT_GEO,
+        salesRep: salesRepForClient(project.clientName),
         contactEmail: email,
         contactName,
         contactTitle: (lead.job_title || "").trim(),

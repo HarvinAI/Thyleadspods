@@ -5,8 +5,9 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import InboxThread from "@/lib/models/inbox-thread";
 import InboxMessage from "@/lib/models/inbox-message";
 import { syncThreadMessages, refreshThreadCategory } from "@/lib/inbox-sync";
-import { updateLeadCategory } from "@/lib/smartlead";
+import { updateLeadCategory, SmartleadRateLimitedError } from "@/lib/smartlead";
 import { syncPipelineForCategory } from "@/lib/pipeline-leads";
+import { enqueueCategoryUpdate } from "@/lib/category-queue";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -89,10 +90,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
     return NextResponse.json({ ok: true });
   }
   if (body.action === "clear-category") {
+    let pushed = false;
+    let queued = false;
+    let pushError = "";
     try {
-      await updateLeadCategory(String(campaignId), String(leadId), null);
+      await updateLeadCategory(String(campaignId), String(leadId), null, { failFast: true });
+      pushed = true;
     } catch (e) {
-      return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead clear failed" }, { status: 502 });
+      if (e instanceof SmartleadRateLimitedError) {
+        await enqueueCategoryUpdate({ leadId, campaignId, categoryId: null, categoryName: "" });
+        queued = true;
+      } else {
+        pushError = e instanceof Error ? e.message : "Smartlead clear failed";
+      }
     }
     await InboxThread.updateOne({ threadKey }, { $set: { category: "", categorySyncedAt: new Date() } });
     const pipelineSync = await syncPipelineForCategory({
@@ -101,7 +111,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
       category: "",
       source: "dashboard",
     }).catch(() => ({ action: "noop" as const }));
-    return NextResponse.json({ ok: true, category: "", pipelineAction: pipelineSync.action });
+    return NextResponse.json({
+      ok: true,
+      category: "",
+      pushed,
+      queued,
+      pushError,
+      pipelineAction: pipelineSync.action,
+    });
   }
   if (body.action === "set-category") {
     const categoryId = Number(body.categoryId);
@@ -109,10 +126,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
     if (!Number.isFinite(categoryId) || categoryId <= 0) {
       return NextResponse.json({ error: "categoryId required (positive number)" }, { status: 400 });
     }
+    let pushed = false;
+    let queued = false;
+    let pushError = "";
     try {
-      await updateLeadCategory(String(campaignId), String(leadId), categoryId);
+      await updateLeadCategory(String(campaignId), String(leadId), categoryId, { failFast: true });
+      pushed = true;
     } catch (e) {
-      return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead update failed" }, { status: 502 });
+      if (e instanceof SmartleadRateLimitedError) {
+        await enqueueCategoryUpdate({ leadId, campaignId, categoryId, categoryName });
+        queued = true;
+      } else {
+        pushError = e instanceof Error ? e.message : "Smartlead update failed";
+      }
     }
     await InboxThread.updateOne({ threadKey }, { $set: { category: categoryName } });
 
@@ -134,7 +160,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
       } : null,
     }).catch(() => ({ action: "noop" as const }));
 
-    return NextResponse.json({ ok: true, category: categoryName, pipelineAction: pipelineSync.action });
+    return NextResponse.json({
+      ok: true,
+      category: categoryName,
+      pushed,
+      queued,
+      pushError,
+      pipelineAction: pipelineSync.action,
+    });
   }
   return NextResponse.json({ error: "unknown action" }, { status: 400 });
 }

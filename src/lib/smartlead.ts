@@ -71,11 +71,42 @@ function ttlFor(path: string): number {
 function sleep(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
 
 const RATE_WINDOW_MS = 60_000;
-const RATE_MAX = 180;
+const RATE_MAX = 140;
 const rateTimestamps: number[] = [];
+let globalCooldownUntil = 0;
+
+export function getSmartleadCooldownRemainingMs(): number {
+  return Math.max(0, globalCooldownUntil - Date.now());
+}
+
+export function isSmartleadRateLimited(): boolean {
+  return globalCooldownUntil > Date.now();
+}
+
+function tripGlobalCooldown(durationMs: number, reason: string) {
+  const until = Date.now() + durationMs;
+  if (until > globalCooldownUntil) {
+    globalCooldownUntil = until;
+    console.warn(`[smartlead] global cooldown for ${Math.round(durationMs / 1000)}s (${reason})`);
+  }
+}
+
+export class SmartleadRateLimitedError extends Error {
+  retryAfterMs: number;
+  constructor(retryAfterMs: number) {
+    super(`Smartlead rate limited. Retry after ${Math.ceil(retryAfterMs / 1000)}s.`);
+    this.name = "SmartleadRateLimitedError";
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
 async function waitForRateBudget() {
   while (true) {
     const now = Date.now();
+    if (globalCooldownUntil > now) {
+      await sleep(Math.min(globalCooldownUntil - now + 50, 30_000));
+      continue;
+    }
     while (rateTimestamps.length > 0 && rateTimestamps[0] < now - RATE_WINDOW_MS) rateTimestamps.shift();
     if (rateTimestamps.length < RATE_MAX) {
       rateTimestamps.push(now);
@@ -138,6 +169,8 @@ async function liveFetch<T>(path: string): Promise<T> {
     if (res.status === 429) {
       const retryAfter = Number(res.headers.get("Retry-After")) || 0;
       const backoff = retryAfter > 0 ? retryAfter * 1000 : 1500 * (attempt + 1);
+      const cooldown = Math.min(Math.max(backoff, 5_000), 60_000);
+      tripGlobalCooldown(cooldown, `liveFetch ${path} attempt ${attempt + 1}`);
       await sleep(Math.min(backoff, 15_000));
       attempt++;
       continue;
@@ -606,17 +639,26 @@ export interface SmartleadLeadCategory {
   description?: string;
 }
 
-export async function updateLeadCategory(campaignId: string, leadId: string, categoryId: number | null): Promise<void> {
+type ClearPayload = { method: "POST" | "DELETE"; body: string };
+const CLEAR_PAYLOADS: ClearPayload[] = [
+  { method: "POST", body: JSON.stringify({ category_id: null }) },
+  { method: "POST", body: JSON.stringify({ category_id: 0 }) },
+  { method: "POST", body: JSON.stringify({}) },
+  { method: "DELETE", body: "" },
+];
+let knownClearPayload: ClearPayload | null = null;
+
+export async function updateLeadCategory(campaignId: string, leadId: string, categoryId: number | null, opts?: { failFast?: boolean }): Promise<void> {
+  if (opts?.failFast) {
+    const remaining = getSmartleadCooldownRemainingMs();
+    if (remaining > 0) throw new SmartleadRateLimitedError(remaining);
+  }
+
   const key = apiKey();
   const url = `${BASE_URL}/campaigns/${encodeURIComponent(campaignId)}/leads/${encodeURIComponent(leadId)}/category?api_key=${encodeURIComponent(key)}`;
 
-  const payloads: Array<{ body: string; method: "POST" | "DELETE" }> = categoryId === null
-    ? [
-        { method: "POST", body: JSON.stringify({ category_id: null }) },
-        { method: "POST", body: JSON.stringify({ category_id: 0 }) },
-        { method: "POST", body: JSON.stringify({}) },
-        { method: "DELETE", body: "" },
-      ]
+  const payloads: ClearPayload[] = categoryId === null
+    ? (knownClearPayload ? [knownClearPayload] : CLEAR_PAYLOADS)
     : [{ method: "POST", body: JSON.stringify({ category_id: categoryId }) }];
 
   let lastError = "";
@@ -636,7 +678,17 @@ export async function updateLeadCategory(campaignId: string, leadId: string, cat
     }
     if (res.ok) {
       lastError = "";
+      if (categoryId === null && !knownClearPayload) {
+        knownClearPayload = p;
+        console.log(`[updateLeadCategory] learned clear payload: ${p.method} ${p.body || "<empty>"}`);
+      }
       break;
+    }
+    if (res.status === 429) {
+      const retryAfter = Number(res.headers.get("Retry-After")) || 0;
+      const cooldown = Math.min(Math.max(retryAfter * 1000 || 10_000, 5_000), 60_000);
+      tripGlobalCooldown(cooldown, "updateLeadCategory 429");
+      throw new SmartleadRateLimitedError(cooldown);
     }
     const body = await res.text().catch(() => "");
     lastError = `Smartlead ${res.status} (${p.method} ${p.body || "<empty>"}): ${body.slice(0, 200) || res.statusText}`;

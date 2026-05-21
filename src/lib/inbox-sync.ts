@@ -16,7 +16,7 @@ import {
 } from "@/lib/smartlead";
 import { syncPipelineForCategory } from "@/lib/pipeline-leads";
 
-const CATEGORY_REFRESH_TTL_MS = 5_000;
+const CATEGORY_REFRESH_TTL_MS = 30_000;
 let cachedCategories: { fetchedAt: number; map: Map<number, string> } | null = null;
 
 async function getCategoryMap(): Promise<Map<number, string>> {
@@ -32,11 +32,27 @@ async function getCategoryMap(): Promise<Map<number, string>> {
   return map;
 }
 
+const threadRefreshInFlight = new Map<string, Promise<{ changed: boolean; category: string }>>();
+
 // Pull the current category for a single (lead, campaign) pair from Smartlead
-// and update the InboxThread doc. Cheap (single API call) and rate-limited via
-// the existing token bucket in smartlead.ts. Skips re-fetching if we just
-// refreshed within CATEGORY_REFRESH_TTL_MS.
+// and update the InboxThread doc. Concurrent callers for the same thread share
+// one in-flight Smartlead call via threadRefreshInFlight.
 export async function refreshThreadCategory(
+  leadId: number,
+  campaignId: number,
+  opts?: { force?: boolean },
+): Promise<{ changed: boolean; category: string }> {
+  const dedupKey = `${leadId}:${campaignId}:${opts?.force ? "force" : "soft"}`;
+  const existing = threadRefreshInFlight.get(dedupKey);
+  if (existing) return existing;
+  const p = doRefreshThreadCategory(leadId, campaignId, opts).finally(() => {
+    threadRefreshInFlight.delete(dedupKey);
+  });
+  threadRefreshInFlight.set(dedupKey, p);
+  return p;
+}
+
+async function doRefreshThreadCategory(
   leadId: number,
   campaignId: number,
   opts?: { force?: boolean },
