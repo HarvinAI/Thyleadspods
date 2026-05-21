@@ -1,9 +1,29 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Mail, Search, Loader2, RefreshCw, AlertTriangle, Globe, Server, CheckCircle2, XCircle, Flame, Megaphone, ExternalLink } from "lucide-react";
+import { Mail, Search, Loader2, RefreshCw, AlertTriangle, Globe, Server, CheckCircle2, XCircle, Flame, Megaphone, ExternalLink, Clock, CalendarCheck, ChevronDown, ChevronRight, Ban } from "lucide-react";
 
-type Mailbox = {
+export type MailboxIssue = { code: string; label: string; severity: "error" | "warn" | "ban"; detail?: string };
+
+export type BanInfo = { banned: boolean; provider: "google" | "microsoft" | "other" | null; reason: string };
+
+export type WarmupInfo = {
+  status: string;
+  dailySent: number;
+  totalSent: number;
+  totalSpam: number;
+  reputation: string;
+  targetPerDay: number;
+  dailyRampup: number;
+  startDate: string | null;
+  daysActive: number | null;
+  estimatedCompletion: string | null;
+  daysRemaining: number | null;
+  progressPct: number;
+  isComplete: boolean;
+};
+
+export type Mailbox = {
   id: number | string;
   fromName: string;
   fromEmail: string;
@@ -17,6 +37,9 @@ type Mailbox = {
   warmupStatus: string;
   warmupDailySent: number;
   warmupTotalSent: number;
+  warmup: WarmupInfo;
+  ban: BanInfo;
+  issues: MailboxIssue[];
   campaigns: { id: number; name: string; status: string }[];
 };
 
@@ -47,10 +70,21 @@ type MailboxesResponse = {
   domains: DomainRow[];
   servers: ServerRow[];
   campaigns: { id: number; name: string; status: string }[];
-  totals: { mailboxes: number; domains: number; servers: number; healthy: number; issues: number; dailyCapacity: number; dailySent: number };
+  totals: { mailboxes: number; domains: number; servers: number; healthy: number; issues: number; attention: number; warmupActive: number; warmupComplete: number; banned: number; bannedGoogle: number; bannedMicrosoft: number; dailyCapacity: number; dailySent: number };
+  warming?: boolean;
+  fetchedAt?: string | null;
 };
 
 type Tab = "mailboxes" | "domains" | "servers";
+
+const EMPTY_TOTALS = { mailboxes: 0, domains: 0, servers: 0, healthy: 0, issues: 0, attention: 0, warmupActive: 0, warmupComplete: 0, banned: 0, bannedGoogle: 0, bannedMicrosoft: 0, dailyCapacity: 0, dailySent: 0 };
+
+function formatDate(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
 
 export default function ClientMailboxes({ projectId, clientName, actorEmail }: { projectId: string; clientName: string; actorEmail: string }) {
   const [data, setData] = useState<MailboxesResponse | null>(null);
@@ -81,18 +115,25 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
 
   useEffect(() => { void fetchData(); }, [fetchData]);
 
+  useEffect(() => {
+    if (!data?.warming) return;
+    const t = setTimeout(() => { void fetchData(); }, 4000);
+    return () => clearTimeout(t);
+  }, [data?.warming, data?.fetchedAt, fetchData]);
+
   const mailboxes = data?.mailboxes || [];
   const domains = data?.domains || [];
   const servers = data?.servers || [];
-  const totals = data?.totals || { mailboxes: 0, domains: 0, servers: 0, healthy: 0, issues: 0, dailyCapacity: 0, dailySent: 0 };
+  const totals = data?.totals || EMPTY_TOTALS;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return mailboxes.filter((m) => {
       if (domainFilter && m.domain !== domainFilter) return false;
       if (serverFilter && m.smtpHost !== serverFilter) return false;
-      if (healthFilter === "ok" && (!m.smtpOk || !m.imapOk)) return false;
-      if (healthFilter === "issues" && m.smtpOk && m.imapOk) return false;
+      const hasIssue = (m.issues?.length ?? 0) > 0;
+      if (healthFilter === "ok" && hasIssue) return false;
+      if (healthFilter === "issues" && !hasIssue) return false;
       if (q) {
         const hay = `${m.fromEmail} ${m.fromName} ${m.domain} ${m.smtpHost} ${m.campaigns.map((c) => c.name).join(" ")}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -100,6 +141,8 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
       return true;
     });
   }, [mailboxes, search, domainFilter, serverFilter, healthFilter]);
+
+  const showAttentionBanner = (totals.attention ?? 0) > 0;
 
   return (
     <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -133,6 +176,56 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
         <StatTab icon={Flame}   tone="rose"    label="Daily cap" value={totals.dailyCapacity} sub={`${totals.dailySent.toLocaleString()} sent today`} />
       </div>
 
+      {(totals.banned ?? 0) > 0 && (
+        <button
+          type="button"
+          onClick={() => { setHealthFilter("issues"); setTab("mailboxes"); }}
+          className="m-4 mb-0 w-[calc(100%-2rem)] p-3 text-left bg-rose-50 border border-rose-300 rounded-lg flex items-center gap-3 hover:bg-rose-100 transition-colors group"
+        >
+          <div className="w-9 h-9 rounded-lg bg-rose-200/70 text-rose-700 flex items-center justify-center shrink-0">
+            <Ban size={18} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] font-bold text-rose-900 leading-tight">Mailboxes Banned by Provider</p>
+            <p className="text-[12px] text-rose-800 mt-0.5 flex items-center gap-1.5 flex-wrap">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-rose-300 bg-white/60 text-rose-800 font-semibold text-[11.5px]">
+                {totals.banned} banned
+              </span>
+              {totals.bannedGoogle > 0 && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-rose-300 bg-white/60 text-rose-800 text-[11.5px]">
+                  Google · {totals.bannedGoogle}
+                </span>
+              )}
+              {totals.bannedMicrosoft > 0 && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-rose-300 bg-white/60 text-rose-800 text-[11.5px]">
+                  Microsoft · {totals.bannedMicrosoft}
+                </span>
+              )}
+            </p>
+          </div>
+          <span className="text-[11px] font-semibold text-rose-700 group-hover:underline shrink-0">View →</span>
+        </button>
+      )}
+      {showAttentionBanner && (
+        <button
+          type="button"
+          onClick={() => { setHealthFilter("issues"); setTab("mailboxes"); }}
+          className="m-4 w-[calc(100%-2rem)] p-3 text-left bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-3 hover:bg-amber-100 transition-colors group"
+        >
+          <div className="w-9 h-9 rounded-lg bg-amber-200/70 text-amber-700 flex items-center justify-center shrink-0">
+            <AlertTriangle size={18} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] font-bold text-amber-900 leading-tight">Mailbox Issues Found</p>
+            <p className="text-[12px] text-amber-800 mt-0.5">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-amber-300 bg-white/60 text-amber-800 font-semibold text-[11.5px]">
+                {totals.attention} account{totals.attention === 1 ? "" : "s"} need attention
+              </span>
+            </p>
+          </div>
+          <span className="text-[11px] font-semibold text-amber-700 group-hover:underline shrink-0">View →</span>
+        </button>
+      )}
       {data && data.configured === false && (
         <div className="m-4 p-3 text-[12px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2">
           <AlertTriangle size={13} />
@@ -268,25 +361,67 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
   );
 }
 
-function MailboxRow({ m }: { m: Mailbox }) {
+export function MailboxRow({ m, projectLabel, projectHref }: { m: Mailbox; projectLabel?: string; projectHref?: string }) {
+  const [open, setOpen] = useState(false);
   const healthy = m.smtpOk && m.imapOk;
+  const banned = !!m.ban?.banned;
+  const hasIssues = (m.issues?.length ?? 0) > 0;
   const capPct = m.dailyLimit > 0 ? Math.min(100, Math.round((m.dailySent / m.dailyLimit) * 100)) : 0;
+  const w = m.warmup;
+  const wStatus = (w?.status || "").toLowerCase();
+  const warmupBadge = w?.isComplete
+    ? { cls: "bg-emerald-50 text-emerald-700 border-emerald-200", label: "warmup · complete" }
+    : wStatus === "paused" || wStatus === "disabled" || wStatus === "off"
+    ? { cls: "bg-amber-50 text-amber-800 border-amber-200", label: `warmup · ${wStatus}` }
+    : wStatus
+    ? { cls: "bg-sky-50 text-sky-700 border-sky-200", label: `warmup · ${wStatus}` }
+    : null;
+  const banProviderLabel = m.ban?.provider === "google" ? "Google" : m.ban?.provider === "microsoft" ? "Microsoft" : "Provider";
   return (
-    <li className="px-5 py-3 hover:bg-slate-50 transition-colors">
-      <div className="flex items-start gap-3">
-        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${healthy ? "bg-violet-50 text-[#6800FF]" : "bg-rose-50 text-rose-600"}`}>
-          <Mail size={16} />
+    <li className={`hover:bg-slate-50 transition-colors ${banned ? "bg-rose-50/40" : ""}`}>
+      <div className="px-5 py-3 flex items-start gap-3">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="mt-1 text-slate-400 hover:text-slate-700 shrink-0"
+          title={open ? "Collapse" : "Expand details"}
+        >
+          {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        </button>
+        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${banned ? "bg-rose-100 text-rose-700 ring-2 ring-rose-300" : hasIssues ? "bg-rose-50 text-rose-600" : healthy ? "bg-violet-50 text-[#6800FF]" : "bg-amber-50 text-amber-600"}`}>
+          {banned ? <Ban size={16} /> : <Mail size={16} />}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
             {m.fromName && <p className="text-[13.5px] font-semibold text-slate-900 truncate">{m.fromName}</p>}
             <p className={`text-[12.5px] font-mono ${m.fromName ? "text-slate-500" : "text-slate-900 font-semibold"} truncate`}>{m.fromEmail}</p>
+            {banned && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-rose-100 text-rose-800 border-rose-300" title={m.ban.reason}>
+                <Ban size={9} /> Banned · {banProviderLabel}
+              </span>
+            )}
             <HealthChip label="SMTP" ok={m.smtpOk} />
             <HealthChip label="IMAP" ok={m.imapOk} />
-            {m.warmupStatus && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-sky-50 text-sky-700 border-sky-200" title={`Warmup: ${m.warmupDailySent} today / ${m.warmupTotalSent} total`}>
-                warmup · {m.warmupStatus.toLowerCase()}
+            {warmupBadge && (
+              <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${warmupBadge.cls}`} title={`Warmup: ${m.warmupDailySent} today / ${m.warmupTotalSent} total`}>
+                <Flame size={9} /> {warmupBadge.label}
               </span>
+            )}
+            {hasIssues && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-amber-50 text-amber-800 border-amber-200">
+                <AlertTriangle size={9} /> {m.issues.length} issue{m.issues.length === 1 ? "" : "s"}
+              </span>
+            )}
+            {projectLabel && (
+              projectHref ? (
+                <a href={projectHref} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-violet-50 text-[#6800FF] border-violet-200 hover:bg-violet-100 max-w-[200px] truncate">
+                  {projectLabel}
+                </a>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-violet-50 text-[#6800FF] border-violet-200 max-w-[200px] truncate">
+                  {projectLabel}
+                </span>
+              )
             )}
           </div>
           <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap">
@@ -300,6 +435,24 @@ function MailboxRow({ m }: { m: Mailbox }) {
               </>
             )}
           </p>
+          {hasIssues && (
+            <ul className="mt-2 flex items-center gap-1 flex-wrap">
+              {m.issues.map((iss) => {
+                const cls = iss.severity === "ban"
+                  ? "bg-rose-100 text-rose-800 border-rose-300 font-semibold"
+                  : iss.severity === "error"
+                  ? "bg-rose-50 text-rose-700 border-rose-200"
+                  : "bg-amber-50 text-amber-800 border-amber-200";
+                const Icon = iss.severity === "ban" ? Ban : iss.severity === "error" ? XCircle : AlertTriangle;
+                return (
+                  <li key={iss.code} title={iss.detail || ""} className={`inline-flex items-center gap-1 text-[10.5px] px-1.5 py-0.5 rounded border ${cls}`}>
+                    <Icon size={9} />
+                    {iss.label}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {m.campaigns.length > 0 && (
             <div className="mt-2 flex items-center gap-1 flex-wrap">
               {m.campaigns.slice(0, 4).map((c) => (
@@ -332,7 +485,64 @@ function MailboxRow({ m }: { m: Mailbox }) {
           )}
         </div>
       </div>
+      {open && w && (
+        <div className="px-5 pb-4 pl-[68px]">
+          <WarmupPanel w={w} />
+        </div>
+      )}
     </li>
+  );
+}
+
+function WarmupPanel({ w }: { w: WarmupInfo }) {
+  if (!w.status && !w.startDate) {
+    return (
+      <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11.5px] text-slate-500">
+        No warm-up data reported by Smartlead for this mailbox.
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-lg border border-slate-200 bg-gradient-to-br from-slate-50 to-white px-3.5 py-3">
+      <div className="flex items-center justify-between gap-2 mb-2.5">
+        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+          <Flame size={11} className="text-orange-500" /> Warm-up progress
+        </div>
+        {w.reputation && (
+          <span className="text-[10.5px] text-slate-500">Reputation: <span className="font-semibold text-slate-700">{w.reputation}{/^\d+(\.\d+)?$/.test(w.reputation) ? "%" : ""}</span></span>
+        )}
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-[11.5px]">
+        <WarmupCell icon={Clock} label="Started" value={formatDate(w.startDate)} sub={w.daysActive != null ? `${w.daysActive} day${w.daysActive === 1 ? "" : "s"} ago` : undefined} />
+        <WarmupCell icon={CalendarCheck} label="Est. completion" value={w.isComplete ? "Completed" : formatDate(w.estimatedCompletion)} sub={w.isComplete ? undefined : w.daysRemaining != null ? `${w.daysRemaining} day${w.daysRemaining === 1 ? "" : "s"} left` : undefined} />
+        <WarmupCell icon={Flame} label="Today" value={`${w.dailySent.toLocaleString()} / ${w.targetPerDay.toLocaleString()}`} sub={w.dailyRampup > 0 ? `Ramp +${w.dailyRampup}/day` : undefined} />
+        <WarmupCell icon={Mail} label="Total sent" value={w.totalSent.toLocaleString()} sub={w.totalSpam > 0 ? `${w.totalSpam.toLocaleString()} spam` : undefined} />
+      </div>
+      <div className="mt-3">
+        <div className="flex items-center justify-between text-[10.5px] text-slate-500 mb-1">
+          <span>Progress</span>
+          <span className="font-semibold text-slate-700 tabular-nums">{w.progressPct}%</span>
+        </div>
+        <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+          <div
+            className={`h-full ${w.isComplete ? "bg-emerald-500" : w.progressPct >= 80 ? "bg-sky-500" : w.progressPct >= 40 ? "bg-violet-500" : "bg-orange-500"}`}
+            style={{ width: `${w.progressPct}%` }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WarmupCell({ icon: Icon, label, value, sub }: { icon: React.ComponentType<{ size?: number; className?: string }>; label: string; value: string; sub?: string }) {
+  return (
+    <div className="rounded-md border border-slate-200 bg-white px-2.5 py-2">
+      <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+        <Icon size={10} /> {label}
+      </div>
+      <p className="text-[12.5px] font-semibold text-slate-800 mt-0.5 tabular-nums">{value}</p>
+      {sub && <p className="text-[10px] text-slate-400 mt-0.5">{sub}</p>}
+    </div>
   );
 }
 

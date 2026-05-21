@@ -22,6 +22,7 @@ import {
   Building2,
   FileText,
   FileSignature,
+  Mail,
 } from "lucide-react";
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
@@ -120,6 +121,7 @@ export default function Sidebar() {
     ...(isAdmin ? [{ href: "/campaigns", icon: Megaphone, label: "Master Campaigns", exact: false }] : []),
     ...(isAdmin ? [{ href: "/templates", icon: FileText, label: "Template Library", exact: false }] : []),
     ...(isAdmin ? [{ href: "/accounts", icon: Building2, label: "Account Details", exact: false }] : []),
+    ...(isAdmin ? [{ href: "/mailboxes", icon: Mail, label: "Master Mailboxes", exact: false }] : []),
     ...(isAdmin ? [{ href: "/onboarding/intake", icon: Send, label: "Onboarding", exact: false }] : []),
     { href: "/attendance", icon: Clock, label: "Attendance", exact: false },
     ...((isSuperadmin || isPod) ? [{ href: "/signatures", icon: FileSignature, label: "Signatures", exact: false }] : []),

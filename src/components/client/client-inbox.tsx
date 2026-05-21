@@ -191,6 +191,18 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
     setThreads((prev) => prev.map((t) => t.threadKey === key ? { ...t, category: categoryName } : t));
   }, [projectId, threads]);
 
+  const clearThreadCategory = useCallback(async (key: string) => {
+    const [leadIdStr, campaignIdStr] = key.split(":");
+    const res = await fetch(`/api/portal/inbox/thread/${leadIdStr}/${campaignIdStr}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ projectId, action: "clear-category" }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.error || "Failed to remove category");
+    setThreads((prev) => prev.map((t) => t.threadKey === key ? { ...t, category: "" } : t));
+  }, [projectId]);
+
   const threadCountByCampaignId = useMemo(() => {
     const m = new Map<number, number>();
     for (const c of threadsCampaignFacet) m.set(c.id, c.count);
@@ -447,8 +459,27 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
                           <p className={`text-[12px] mt-1.5 truncate ${unread ? "font-medium text-slate-700" : "text-slate-600"}`}>{t.lastReplySubject || "Got reply from the lead"}</p>
                           <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                             {t.category && (
-                              <span className={`inline-flex items-center text-[10.5px] font-semibold rounded-md px-1.5 py-0.5 border ${cat.bg} ${cat.text} ${cat.border}`}>
+                              <span className={`inline-flex items-center gap-0.5 text-[10.5px] font-semibold rounded-md pl-1.5 pr-0.5 py-0.5 border ${cat.bg} ${cat.text} ${cat.border}`}>
                                 {t.category}
+                                <span
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    try { await clearThreadCategory(t.threadKey); } catch {}
+                                  }}
+                                  onKeyDown={async (e) => {
+                                    if (e.key !== "Enter" && e.key !== " ") return;
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    try { await clearThreadCategory(t.threadKey); } catch {}
+                                  }}
+                                  className="ml-0.5 w-3.5 h-3.5 rounded-full hover:bg-white/60 flex items-center justify-center text-[11px] leading-none cursor-pointer"
+                                  title="Remove category — syncs to Smartlead"
+                                  aria-label="Remove category"
+                                >
+                                  ×
+                                </span>
                               </span>
                             )}
                             {campaignFilter === "all" && t.campaignName && (
@@ -482,6 +513,7 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
               onBack={() => { setSelectedThreadKey(null); setThreadMessages([]); }}
               availableCategories={availableCategories}
               onChangeCategory={(categoryId, categoryName) => setThreadCategory(selectedThread.threadKey, categoryId, categoryName)}
+              onClearCategory={() => clearThreadCategory(selectedThread.threadKey)}
             />
           ) : (
             <EmptyThreadPane />
@@ -520,13 +552,14 @@ function EmptyThreadPane() {
   );
 }
 
-function ThreadView({ thread, messages, loading, onBack, availableCategories, onChangeCategory }: {
+function ThreadView({ thread, messages, loading, onBack, availableCategories, onChangeCategory, onClearCategory }: {
   thread: InboxThreadRow;
   messages: InboxMessageRow[];
   loading: boolean;
   onBack: () => void;
   availableCategories: LeadCategory[];
   onChangeCategory: (categoryId: number, categoryName: string) => Promise<void>;
+  onClearCategory: () => Promise<void>;
 }) {
   const fullName = `${thread.leadFirstName || ""} ${thread.leadLastName || ""}`.trim() || thread.leadEmail || "Unknown";
   const cat = categoryStyle(thread.category);
@@ -542,6 +575,19 @@ function ThreadView({ thread, messages, loading, onBack, availableCategories, on
       setPickerOpen(false);
     } catch (e) {
       setUpdateError(e instanceof Error ? e.message : "Failed to update");
+    } finally {
+      setUpdating(false);
+    }
+  }
+
+  async function clearCat() {
+    setUpdateError("");
+    setUpdating(true);
+    try {
+      await onClearCategory();
+      setPickerOpen(false);
+    } catch (e) {
+      setUpdateError(e instanceof Error ? e.message : "Failed to remove");
     } finally {
       setUpdating(false);
     }
@@ -575,6 +621,17 @@ function ThreadView({ thread, messages, loading, onBack, availableCategories, on
                   <>
                     <div className="fixed inset-0 z-30" onClick={() => setPickerOpen(false)} />
                     <div className="absolute z-40 left-0 mt-1 w-64 max-h-72 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-lg py-1">
+                      {thread.category && (
+                        <button
+                          onClick={() => void clearCat()}
+                          className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-rose-50 text-rose-700 border-b border-slate-100"
+                        >
+                          <span className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-rose-300 bg-rose-50 text-rose-600">
+                            ×
+                          </span>
+                          <span className="flex-1 truncate font-medium">Remove category (no category)</span>
+                        </button>
+                      )}
                       {availableCategories.length === 0 ? (
                         <p className="px-3 py-2 text-xs text-slate-400">No categories configured in Smartlead.</p>
                       ) : (

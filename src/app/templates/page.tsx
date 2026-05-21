@@ -35,6 +35,8 @@ type LibraryResponse = {
   templates: LibraryTemplate[];
   clients: { id: string; clientName: string; count: number }[];
   smartleadConfigured: boolean;
+  warming?: boolean;
+  fetchedAt?: string | null;
 };
 
 type SortMode = "engagement" | "reply-rate" | "sent" | "recency";
@@ -73,6 +75,12 @@ export default function TemplateLibraryPage() {
   }, [user?.email]);
 
   useEffect(() => { if (canAccess) void fetchData(); }, [fetchData, canAccess]);
+
+  useEffect(() => {
+    if (!data?.warming) return;
+    const t = setTimeout(() => { void fetchData(); }, 4000);
+    return () => clearTimeout(t);
+  }, [data?.warming, data?.fetchedAt, fetchData]);
 
   const filtered = useMemo(() => {
     if (!data) return [];

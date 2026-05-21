@@ -6,6 +6,7 @@ import Project from "@/lib/models/project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { fetchCampaignWithAnalytics, getCampaignReplyMetrics } from "@/lib/smartlead";
 import { classifyTemperature, type Temperature } from "@/lib/templates-helpers";
+import { getCachedResponse } from "@/lib/route-cache";
 
 export const maxDuration = 90;
 
@@ -20,11 +21,13 @@ async function actorRole(email: string): Promise<string> {
 
 type CampaignStat = { id: number; name: string; status: string; sent: number; positive: number; replies: number };
 
+const STATS_DEADLINE_MS = 10_000;
+
 async function fetchStatsFor(ids: number[]): Promise<Map<number, CampaignStat>> {
   const out = new Map<number, CampaignStat>();
   if (ids.length === 0 || !process.env.SMARTLEAD_API_KEY) return out;
   const unique = Array.from(new Set(ids.map((x) => Number(x)).filter((x) => Number.isFinite(x))));
-  const results = await Promise.all(unique.map(async (id) => {
+  const work = Promise.all(unique.map(async (id) => {
     try {
       const [analytics, replyMetrics] = await Promise.all([
         fetchCampaignWithAnalytics(String(id)),
@@ -43,7 +46,10 @@ async function fetchStatsFor(ids: number[]): Promise<Map<number, CampaignStat>> 
       return null;
     }
   }));
-  for (const r of results) if (r) out.set(r.id, r);
+  const deadline = new Promise<null>((resolve) => setTimeout(() => resolve(null), STATS_DEADLINE_MS));
+  const raced = await Promise.race([work, deadline]);
+  if (!raced) return out;
+  for (const r of raced) if (r) out.set(r.id, r);
   return out;
 }
 
@@ -62,13 +68,19 @@ type TemplateDoc = {
   updatedAt?: Date;
 };
 
-export async function GET(req: NextRequest) {
-  const actor = req.nextUrl.searchParams.get("actor") || "";
-  const role = await actorRole(actor);
-  if (role !== "superadmin" && role !== "admin") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+type TemplateLibraryPayload = {
+  templates: unknown[];
+  clients: { id: string; clientName: string; count: number }[];
+  smartleadConfigured: boolean;
+};
 
+const EMPTY_TEMPLATES_PAYLOAD: TemplateLibraryPayload = {
+  templates: [],
+  clients: [],
+  smartleadConfigured: !!process.env.SMARTLEAD_API_KEY,
+};
+
+async function composeTemplateLibrary(): Promise<TemplateLibraryPayload> {
   await connectDB();
   const [templates, projects] = await Promise.all([
     Template.find({}).sort({ updatedAt: -1 }).lean<TemplateDoc[]>(),
@@ -126,9 +138,37 @@ export async function GET(req: NextRequest) {
   for (const c of clientList) c.count = out.filter((t) => t.projectId === c.id).length;
   clientList.sort((a, b) => b.count - a.count || a.clientName.localeCompare(b.clientName));
 
-  return NextResponse.json({
+  return {
     templates: out,
     clients: clientList,
     smartleadConfigured: !!process.env.SMARTLEAD_API_KEY,
+  } satisfies TemplateLibraryPayload;
+}
+
+export async function GET(req: NextRequest) {
+  const actor = req.nextUrl.searchParams.get("actor") || "";
+  const role = await actorRole(actor);
+  if (role !== "superadmin" && role !== "admin") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const refresh = req.nextUrl.searchParams.get("refresh") === "1";
+  if (refresh) {
+    const data = await composeTemplateLibrary();
+    return NextResponse.json({ ...data, warming: false, fetchedAt: new Date().toISOString() });
+  }
+
+  const cached = await getCachedResponse<TemplateLibraryPayload>("route:template-library", {
+    ttlMs: 3 * 60_000,
+    staleMs: 24 * 60 * 60_000,
+    deadlineMs: 2500,
+    coldFallback: { ...EMPTY_TEMPLATES_PAYLOAD },
+    compute: composeTemplateLibrary,
   });
+
+  return NextResponse.json({
+    ...cached.data,
+    warming: cached.warming,
+    fetchedAt: cached.fetchedAt,
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }

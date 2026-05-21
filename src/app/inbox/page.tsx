@@ -611,8 +611,41 @@ export default function MasterInboxPage() {
                           <p className="text-[12px] text-slate-600 mt-1.5">Got reply from the lead</p>
                           <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                             {t.category && (
-                              <span className={`inline-flex items-center text-[11px] font-semibold rounded-md px-2 py-0.5 border ${catStyle.bg} ${catStyle.text} ${catStyle.border}`}>
+                              <span className={`inline-flex items-center gap-1 text-[11px] font-semibold rounded-md pl-2 pr-0.5 py-0.5 border ${catStyle.bg} ${catStyle.text} ${catStyle.border}`}>
                                 {t.category}
+                                <span
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    if (!user?.email) return;
+                                    const [leadId, campaignId] = t.threadKey.split(":");
+                                    const res = await fetch(`/api/inbox/thread/${leadId}/${campaignId}`, {
+                                      method: "POST",
+                                      headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({ actor: user.email, action: "clear-category" }),
+                                    });
+                                    if (!res.ok) return;
+                                    setData((prev) => prev ? {
+                                      ...prev,
+                                      threads: prev.threads.map((tt) => tt.threadKey === t.threadKey ? { ...tt, category: "" } : tt),
+                                    } : prev);
+                                    if (selectedKey === t.threadKey) {
+                                      setThreadData((prev) => prev && prev.thread ? { ...prev, thread: { ...prev.thread, category: "" } } : prev);
+                                    }
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key !== "Enter" && e.key !== " ") return;
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    (e.currentTarget as HTMLElement).click();
+                                  }}
+                                  className="ml-0.5 w-4 h-4 rounded-full hover:bg-white/60 flex items-center justify-center text-[12px] leading-none cursor-pointer"
+                                  title="Remove category — syncs to Smartlead"
+                                  aria-label="Remove category"
+                                >
+                                  ×
+                                </span>
                               </span>
                             )}
                             {t.campaignName && (
@@ -664,6 +697,40 @@ export default function MasterInboxPage() {
                 } : prev);
                 setThreadData((prev) => prev && prev.thread ? { ...prev, thread: { ...prev.thread, category: categoryName } } : prev);
               }}
+              onClearCategory={async () => {
+                if (!user?.email || !selectedKey) return;
+                const [leadId, campaignId] = selectedKey.split(":");
+                const res = await fetch(`/api/inbox/thread/${leadId}/${campaignId}`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ actor: user.email, action: "clear-category" }),
+                });
+                if (!res.ok) {
+                  const j = await res.json().catch(() => ({}));
+                  throw new Error(j.error || "Failed to clear in Smartlead");
+                }
+                setData((prev) => prev ? {
+                  ...prev,
+                  threads: prev.threads.map((t) => t.threadKey === selectedKey ? { ...t, category: "" } : t),
+                } : prev);
+                setThreadData((prev) => prev && prev.thread ? { ...prev, thread: { ...prev.thread, category: "" } } : prev);
+              }}
+              onForceRefresh={async () => {
+                if (!user?.email || !selectedKey) return;
+                const [leadId, campaignId] = selectedKey.split(":");
+                const res = await fetch(`/api/inbox/thread/${leadId}/${campaignId}?actor=${encodeURIComponent(user.email)}&force=1`, { cache: "no-store" });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.error || "Refresh failed");
+                if (json.thread) {
+                  setThreadData(json);
+                  setData((prev) => prev ? {
+                    ...prev,
+                    threads: prev.threads.map((t) => t.threadKey === selectedKey
+                      ? { ...t, category: json.thread.category ?? "" }
+                      : t),
+                  } : prev);
+                }
+              }}
             />
           )}
         </section>
@@ -695,6 +762,8 @@ function ThreadView({
   onBack,
   availableCategories,
   onChangeCategory,
+  onClearCategory,
+  onForceRefresh,
 }: {
   thread: Thread | null;
   messages: Message[];
@@ -702,10 +771,13 @@ function ThreadView({
   onBack: () => void;
   availableCategories: { id: number; name: string; description: string }[];
   onChangeCategory: (categoryId: number, categoryName: string) => Promise<void>;
+  onClearCategory: () => Promise<void>;
+  onForceRefresh: () => Promise<void>;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [updatingCategory, setUpdatingCategory] = useState(false);
   const [updateError, setUpdateError] = useState("");
+  const [forceRefreshing, setForceRefreshing] = useState(false);
   if (!thread) {
     return (
       <div className="flex-1 flex items-center justify-center text-sm text-slate-400">
@@ -723,6 +795,18 @@ function ThreadView({
       setPickerOpen(false);
     } catch (e) {
       setUpdateError(e instanceof Error ? e.message : "Failed to update category");
+    } finally {
+      setUpdatingCategory(false);
+    }
+  }
+  async function clearCat() {
+    setUpdateError("");
+    setUpdatingCategory(true);
+    try {
+      await onClearCategory();
+      setPickerOpen(false);
+    } catch (e) {
+      setUpdateError(e instanceof Error ? e.message : "Failed to clear category");
     } finally {
       setUpdatingCategory(false);
     }
@@ -753,6 +837,21 @@ function ThreadView({
           </div>
           <div className="shrink-0 flex flex-col items-end gap-1.5">
             <p className="text-[11px] text-slate-400 tabular-nums" title={new Date(thread.lastReplyAt).toLocaleString()}>{fmtThreadTime(thread.lastReplyAt)}</p>
+            <button
+              onClick={async () => {
+                setUpdateError("");
+                setForceRefreshing(true);
+                try { await onForceRefresh(); }
+                catch (e) { setUpdateError(e instanceof Error ? e.message : "Refresh failed"); }
+                finally { setForceRefreshing(false); }
+              }}
+              disabled={forceRefreshing}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold rounded-md px-2 py-1 border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-60"
+              title="Force-refresh category from Smartlead"
+            >
+              <RefreshCw size={10} className={forceRefreshing ? "animate-spin" : ""} />
+              Sync
+            </button>
             <div className="relative">
               <button
                 onClick={() => setPickerOpen((v) => !v)}
@@ -768,6 +867,17 @@ function ThreadView({
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setPickerOpen(false)} />
                   <div className="absolute z-40 right-0 mt-1 w-64 max-h-72 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-lg py-1">
+                    {thread.category && (
+                      <button
+                        onClick={() => void clearCat()}
+                        className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-rose-50 text-rose-700 border-b border-slate-100"
+                      >
+                        <span className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-rose-300 bg-rose-50 text-rose-600">
+                          ×
+                        </span>
+                        <span className="flex-1 truncate font-medium">Clear category (no category)</span>
+                      </button>
+                    )}
                     {availableCategories.length === 0 ? (
                       <p className="px-3 py-2 text-xs text-slate-400">No categories configured in Smartlead.</p>
                     ) : (

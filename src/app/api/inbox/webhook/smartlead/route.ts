@@ -5,6 +5,7 @@ import InboxThread from "@/lib/models/inbox-thread";
 import InboxMessage from "@/lib/models/inbox-message";
 import { syncThreadMessages, refreshThreadCategory } from "@/lib/inbox-sync";
 import { fetchLeadCategories } from "@/lib/smartlead";
+import { syncPipelineForCategory } from "@/lib/pipeline-leads";
 
 function authorized(req: NextRequest): boolean {
   const expected = (process.env.INBOX_WEBHOOK_SECRET || "").trim();
@@ -337,6 +338,31 @@ export async function POST(req: NextRequest) {
       );
       console.log(`[smartlead-webhook] category for ${threadKey} -> "${finalCategory}" (matched=${res.matchedCount})`);
       if (res.matchedCount > 0) categoryUpdates++;
+
+      const thread = await InboxThread.findOne({ threadKey })
+        .select("leadFirstName leadLastName leadEmail leadCompany leadTitle leadPhone")
+        .lean<{ leadFirstName?: string; leadLastName?: string; leadEmail?: string; leadCompany?: string; leadTitle?: string; leadPhone?: string }>();
+      const pipelineSync = await syncPipelineForCategory({
+        leadId,
+        campaignId,
+        category: finalCategory,
+        source: "webhook",
+        lead: thread?.leadEmail ? {
+          first_name: thread.leadFirstName,
+          last_name: thread.leadLastName,
+          email: thread.leadEmail,
+          company_name: thread.leadCompany,
+          job_title: thread.leadTitle,
+          phone_number: thread.leadPhone,
+        } : null,
+      }).catch((e) => {
+        console.warn(`[smartlead-webhook] pipeline sync failed ${threadKey}:`, e instanceof Error ? e.message : e);
+        return { action: "noop" as const };
+      });
+      console.log(`[smartlead-webhook] pipeline ${threadKey} category="${finalCategory}" action=${pipelineSync.action}`);
+      if (pipelineSync.action === "noop" && finalCategory && !thread?.leadEmail) {
+        await refreshThreadCategory(leadId, campaignId, { force: true }).catch(() => {});
+      }
     }
     console.log(`[smartlead-webhook] category updates applied: ${categoryUpdates}/${categoryEvents.length}`);
   }

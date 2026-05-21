@@ -14,6 +14,7 @@ import {
   type SmartleadMessageHistoryItem,
   type SmartleadLeadRow,
 } from "@/lib/smartlead";
+import { syncPipelineForCategory } from "@/lib/pipeline-leads";
 
 const CATEGORY_REFRESH_TTL_MS = 5_000;
 let cachedCategories: { fetchedAt: number; map: Map<number, string> } | null = null;
@@ -45,9 +46,8 @@ export async function refreshThreadCategory(
   const existing = await InboxThread.findOne({ threadKey })
     .select("category categorySyncedAt")
     .lean<{ category?: string; categorySyncedAt?: Date | null }>();
-  if (!existing) return { changed: false, category: "" };
 
-  if (!opts?.force && existing.categorySyncedAt
+  if (existing && !opts?.force && existing.categorySyncedAt
       && Date.now() - new Date(existing.categorySyncedAt).getTime() < CATEGORY_REFRESH_TTL_MS) {
     return { changed: false, category: existing.category || "" };
   }
@@ -55,8 +55,8 @@ export async function refreshThreadCategory(
   const row = await fetchLeadInCampaign(String(campaignId), String(leadId), { force: !!opts?.force });
   if (!row) {
     console.warn(`[refreshThreadCategory] no row from Smartlead for ${threadKey}`);
-    await InboxThread.updateOne({ threadKey }, { $set: { categorySyncedAt: new Date() } });
-    return { changed: false, category: existing.category || "" };
+    if (existing) await InboxThread.updateOne({ threadKey }, { $set: { categorySyncedAt: new Date() } });
+    return { changed: false, category: existing?.category || "" };
   }
   const map = asAny(row.campaign_lead_map);
   const r = asAny(row);
@@ -69,18 +69,37 @@ export async function refreshThreadCategory(
     newCategory = cats.get(Number(catId)) || "";
   }
 
-  const changed = newCategory !== (existing.category || "");
-  console.log(`[refreshThreadCategory] ${threadKey}: catId=${catId} name="${newCategory}" prev="${existing.category || ""}" changed=${changed}`);
-  await InboxThread.updateOne(
-    { threadKey },
-    {
-      $set: {
-        category: newCategory,
-        leadStatus,
-        categorySyncedAt: new Date(),
+  const changed = newCategory !== (existing?.category || "");
+  console.log(`[refreshThreadCategory] ${threadKey}: catId=${catId} name="${newCategory}" prev="${existing?.category || ""}" changed=${changed} threadExists=${!!existing}`);
+  if (existing) {
+    await InboxThread.updateOne(
+      { threadKey },
+      { $set: { category: newCategory, leadStatus, categorySyncedAt: new Date() } },
+    );
+  }
+
+  {
+    const lead = asAny(row.lead);
+    const sync = await syncPipelineForCategory({
+      leadId,
+      campaignId,
+      category: newCategory,
+      source: "refresh",
+      lead: {
+        first_name: String(lead.first_name || ""),
+        last_name: String(lead.last_name || ""),
+        email: String(lead.email || "").trim(),
+        company_name: String(lead.company_name || ""),
+        job_title: String(lead.job_title || ""),
+        phone_number: String(lead.phone_number || ""),
       },
-    },
-  );
+    }).catch((e) => {
+      console.warn(`[refreshThreadCategory] pipeline sync failed ${threadKey}:`, e instanceof Error ? e.message : e);
+      return { action: "noop" as const };
+    });
+    console.log(`[refreshThreadCategory] pipeline ${threadKey} category="${newCategory}" action=${sync.action}`);
+  }
+
   return { changed, category: newCategory };
 }
 
@@ -295,6 +314,21 @@ async function persistThreadFromMessages(args: {
     },
     { upsert: true },
   );
+
+  await syncPipelineForCategory({
+    leadId,
+    campaignId,
+    category,
+    source: "refresh",
+    lead: {
+      first_name: lead.first_name,
+      last_name: lead.last_name,
+      email: (lead.email || lastReply?.from || "").trim(),
+      company_name: lead.company_name,
+      job_title: lead.job_title,
+      phone_number: lead.phone_number,
+    },
+  }).catch((e) => console.warn(`[persistThreadFromMessages] pipeline sync failed ${threadKey}:`, e instanceof Error ? e.message : e));
   return true;
 }
 

@@ -4,8 +4,8 @@ import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import InboxThread from "@/lib/models/inbox-thread";
-import { getSyncState, isStale, syncMasterInbox } from "@/lib/inbox-sync";
-import { fetchLeadCategories } from "@/lib/smartlead";
+import { getSyncState, isStale, syncMasterInbox, refreshThreadCategory } from "@/lib/inbox-sync";
+import { fetchLeadCategories, mapLimited } from "@/lib/smartlead";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -130,6 +130,33 @@ export async function GET(req: NextRequest) {
     InboxThread.countDocuments({ locallyReadAt: null }),
     fetchLeadCategories().catch(() => []),
   ]);
+
+  const sweepDisabled = req.nextUrl.searchParams.get("sweep") === "0";
+  if (!sweepDisabled) {
+    const STALE_MS = 20_000;
+    const MAX_REFRESH = 30;
+    const SWEEP_DEADLINE_MS = 3500;
+    type ThreadKey = { threadKey: string; leadId: number; campaignId: number; categorySyncedAt?: Date | null };
+    const stale = (threads as unknown as ThreadKey[])
+      .filter((t) => !t.categorySyncedAt || Date.now() - new Date(t.categorySyncedAt).getTime() > STALE_MS)
+      .slice(0, MAX_REFRESH);
+    if (stale.length > 0) {
+      const refreshed: Array<{ threadKey: string; category: string }> = [];
+      const work = mapLimited(stale, async (t) => {
+        const r = await refreshThreadCategory(t.leadId, t.campaignId, { force: true }).catch(() => null);
+        if (r) refreshed.push({ threadKey: t.threadKey, category: r.category });
+      });
+      const deadline = new Promise<void>((resolve) => setTimeout(resolve, SWEEP_DEADLINE_MS));
+      await Promise.race([work, deadline]);
+      if (refreshed.length > 0) {
+        const byKey = new Map(refreshed.map((r) => [r.threadKey, r.category]));
+        for (const t of threads as unknown as Array<{ threadKey: string; category?: string }>) {
+          const next = byKey.get(t.threadKey);
+          if (next !== undefined) t.category = next;
+        }
+      }
+    }
+  }
 
   return NextResponse.json({
     threads,

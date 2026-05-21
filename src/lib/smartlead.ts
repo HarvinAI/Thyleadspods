@@ -271,7 +271,27 @@ export interface SmartleadEmailAccount {
   is_smtp_success?: boolean;
   is_imap_success?: boolean;
   message_per_day?: number;
-  warmup_details?: { status?: string; daily_sent_count?: number; total_sent_count?: number } | null;
+  created_at?: string;
+  updated_at?: string;
+  total_warmup_per_day?: number;
+  daily_rampup?: number;
+  reply_rate_percentage?: number;
+  smtp_failure_reason?: string;
+  imap_failure_reason?: string;
+  mailbox_issue?: string | null;
+  is_blocked?: boolean;
+  is_banned?: boolean;
+  status?: string;
+  warmup_details?: {
+    id?: number;
+    status?: string;
+    daily_sent_count?: number;
+    total_sent_count?: number;
+    total_spam_count?: number;
+    warmup_reputation?: string | number;
+    start_date?: string | null;
+    created_at?: string | null;
+  } | null;
 }
 
 export async function fetchAllCampaigns(): Promise<SmartleadCampaign[]> {
@@ -307,6 +327,80 @@ export async function fetchCampaignEmailAccounts(campaignId: string): Promise<Sm
     return (data as { email_accounts: SmartleadEmailAccount[] }).email_accounts;
   }
   return [];
+}
+
+const ALL_ACCOUNTS_PATH = "/_meta/all-email-accounts";
+const ALL_ACCOUNTS_TTL_MS = 10 * 60_000;
+const ALL_ACCOUNTS_MAX_PAGES = 8;
+const ALL_ACCOUNTS_PAGE_SIZE = 100;
+const ALL_ACCOUNTS_DEADLINE_MS = 12_000;
+
+async function fetchEmailAccountsPage(offset: number): Promise<SmartleadEmailAccount[]> {
+  const data = await liveFetch<SmartleadEmailAccount[] | { email_accounts: SmartleadEmailAccount[] }>(
+    `/email-accounts/?limit=${ALL_ACCOUNTS_PAGE_SIZE}&offset=${offset}`
+  ).catch(() => [] as SmartleadEmailAccount[]);
+  if (Array.isArray(data)) return data;
+  if (data && Array.isArray((data as { email_accounts: SmartleadEmailAccount[] }).email_accounts)) {
+    return (data as { email_accounts: SmartleadEmailAccount[] }).email_accounts;
+  }
+  return [];
+}
+
+async function refreshAllEmailAccounts(): Promise<SmartleadEmailAccount[]> {
+  const out: SmartleadEmailAccount[] = [];
+  const first = await fetchEmailAccountsPage(0);
+  out.push(...first);
+  if (first.length >= ALL_ACCOUNTS_PAGE_SIZE) {
+    const offsets: number[] = [];
+    for (let i = 1; i < ALL_ACCOUNTS_MAX_PAGES; i++) offsets.push(i * ALL_ACCOUNTS_PAGE_SIZE);
+    const pages = await mapLimited(offsets, (off) => fetchEmailAccountsPage(off));
+    let stop = false;
+    for (const page of pages) {
+      if (stop || !page || page.length === 0) { stop = true; continue; }
+      out.push(...page);
+      if (page.length < ALL_ACCOUNTS_PAGE_SIZE) stop = true;
+    }
+  }
+  setMemory(ALL_ACCOUNTS_PATH, out, ALL_ACCOUNTS_TTL_MS);
+  await persistToCache(ALL_ACCOUNTS_PATH, out);
+  return out;
+}
+
+export async function fetchAllEmailAccounts(): Promise<SmartleadEmailAccount[]> {
+  const now = Date.now();
+  const mem = responseCache.get(ALL_ACCOUNTS_PATH);
+  if (mem && mem.expiresAt > now) return mem.value as SmartleadEmailAccount[];
+
+  let stored: { data: unknown; fetchedAt: Date } | null = null;
+  try {
+    await connectDB();
+    stored = await SmartleadCache.findOne({ path: ALL_ACCOUNTS_PATH }).lean<{ data: unknown; fetchedAt: Date }>();
+  } catch {}
+
+  if (stored && (now - new Date(stored.fetchedAt).getTime()) < ALL_ACCOUNTS_TTL_MS) {
+    setMemory(ALL_ACCOUNTS_PATH, stored.data, ALL_ACCOUNTS_TTL_MS - (now - new Date(stored.fetchedAt).getTime()));
+    return stored.data as SmartleadEmailAccount[];
+  }
+
+  if (stored) {
+    setMemory(ALL_ACCOUNTS_PATH, stored.data, 30_000);
+    if (!inFlight.has(ALL_ACCOUNTS_PATH)) {
+      const p = refreshAllEmailAccounts().finally(() => inFlight.delete(ALL_ACCOUNTS_PATH));
+      inFlight.set(ALL_ACCOUNTS_PATH, p);
+    }
+    return stored.data as SmartleadEmailAccount[];
+  }
+
+  const existing = inFlight.get(ALL_ACCOUNTS_PATH) as Promise<SmartleadEmailAccount[]> | undefined;
+  const refresh = existing ?? (() => {
+    const p = refreshAllEmailAccounts().finally(() => inFlight.delete(ALL_ACCOUNTS_PATH));
+    inFlight.set(ALL_ACCOUNTS_PATH, p);
+    return p;
+  })();
+  const deadline = new Promise<SmartleadEmailAccount[]>((resolve) => {
+    setTimeout(() => resolve([]), ALL_ACCOUNTS_DEADLINE_MS);
+  });
+  return Promise.race([refresh, deadline]);
 }
 
 export interface SmartleadCampaignSchedule {
@@ -356,11 +450,11 @@ export interface SmartleadLeadsResponse {
   data?: SmartleadLeadRow[];
 }
 
-export async function fetchCampaignLeads(campaignId: string, opts: { limit?: number; offset?: number } = {}): Promise<SmartleadLeadsResponse> {
+export async function fetchCampaignLeads(campaignId: string, opts: { limit?: number; offset?: number; force?: boolean } = {}): Promise<SmartleadLeadsResponse> {
   const limit = opts.limit ?? 100;
   const offset = opts.offset ?? 0;
   const path = `/campaigns/${encodeURIComponent(campaignId)}/leads?limit=${limit}&offset=${offset}`;
-  return smartleadFetch<SmartleadLeadsResponse>(path);
+  return smartleadFetch<SmartleadLeadsResponse>(path, { force: !!opts.force });
 }
 
 // Single-lead lookup that includes the campaign_lead_map (which holds the
@@ -368,22 +462,33 @@ export async function fetchCampaignLeads(campaignId: string, opts: { limit?: num
 // category from Smartlead when the user opens a thread. Tries multiple
 // strategies because Smartlead's per-lead endpoint isn't reliable across
 // all account tiers.
+const strategyAUnavailable = new Set<string>();
+
 export async function fetchLeadInCampaign(campaignId: string, leadId: string, opts?: { force?: boolean }): Promise<SmartleadLeadRow | null> {
   const numericLeadId = Number(leadId);
 
-  // Strategy A: direct GET /campaigns/{id}/leads/{leadId}
-  try {
-    const path = `/campaigns/${encodeURIComponent(campaignId)}/leads/${encodeURIComponent(leadId)}`;
-    const data = await smartleadFetch<SmartleadLeadRow | { data?: SmartleadLeadRow }>(path, opts);
-    const row = (data && typeof data === "object" && "data" in data && data.data
-      ? (data.data as SmartleadLeadRow)
-      : (data as SmartleadLeadRow));
-    if (row && (row.lead?.id || row.lead?.email || row.campaign_lead_map)) {
-      console.log(`[fetchLeadInCampaign] direct hit for lead=${leadId} campaign=${campaignId}, catId=${row.campaign_lead_map?.lead_category_id ?? row.lead_category_id ?? null}`);
-      return row;
+  // Strategy A: direct GET /campaigns/{id}/leads/{leadId}. Not available on
+  // every Smartlead tier — once we see a 404 for a campaign we skip retrying.
+  if (!strategyAUnavailable.has(campaignId)) {
+    try {
+      const path = `/campaigns/${encodeURIComponent(campaignId)}/leads/${encodeURIComponent(leadId)}`;
+      const data = await smartleadFetch<SmartleadLeadRow | { data?: SmartleadLeadRow }>(path, opts);
+      const row = (data && typeof data === "object" && "data" in data && data.data
+        ? (data.data as SmartleadLeadRow)
+        : (data as SmartleadLeadRow));
+      if (row && (row.lead?.id || row.lead?.email || row.campaign_lead_map)) {
+        console.log(`[fetchLeadInCampaign] direct hit for lead=${leadId} campaign=${campaignId}, catId=${row.campaign_lead_map?.lead_category_id ?? row.lead_category_id ?? null}`);
+        return row;
+      }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (msg.includes("404") || msg.toLowerCase().includes("cannot get")) {
+        strategyAUnavailable.add(campaignId);
+        console.log(`[fetchLeadInCampaign] direct endpoint unavailable for campaign=${campaignId} (404), will skip for this session`);
+      } else {
+        console.log(`[fetchLeadInCampaign] direct endpoint failed for lead=${leadId} campaign=${campaignId}: ${msg.slice(0, 200)}`);
+      }
     }
-  } catch (e) {
-    console.log(`[fetchLeadInCampaign] direct endpoint failed for lead=${leadId} campaign=${campaignId}:`, e instanceof Error ? e.message : e);
   }
 
   // Strategy B: fetch the lead's email, then ask the campaign-leads endpoint
@@ -413,7 +518,7 @@ export async function fetchLeadInCampaign(campaignId: string, leadId: string, op
   // to 20 pages (2000 leads) so it doesn't run away on huge campaigns.
   try {
     for (let page = 0; page < 20; page++) {
-      const resp = await fetchCampaignLeads(campaignId, { limit: 100, offset: page * 100 });
+      const resp = await fetchCampaignLeads(campaignId, { limit: 100, offset: page * 100, force: !!opts?.force });
       const rows = resp.data || [];
       if (rows.length === 0) break;
       const match = rows.find((r) => Number(r.lead?.id) === numericLeadId);
@@ -501,26 +606,61 @@ export interface SmartleadLeadCategory {
   description?: string;
 }
 
-export async function updateLeadCategory(campaignId: string, leadId: string, categoryId: number): Promise<void> {
+export async function updateLeadCategory(campaignId: string, leadId: string, categoryId: number | null): Promise<void> {
   const key = apiKey();
   const url = `${BASE_URL}/campaigns/${encodeURIComponent(campaignId)}/leads/${encodeURIComponent(leadId)}/category?api_key=${encodeURIComponent(key)}`;
-  await waitForRateBudget();
-  await acquireSlot();
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      cache: "no-store",
-      body: JSON.stringify({ category_id: categoryId }),
-    });
-  } finally {
-    releaseSlot();
-  }
-  if (!res.ok) {
+
+  const payloads: Array<{ body: string; method: "POST" | "DELETE" }> = categoryId === null
+    ? [
+        { method: "POST", body: JSON.stringify({ category_id: null }) },
+        { method: "POST", body: JSON.stringify({ category_id: 0 }) },
+        { method: "POST", body: JSON.stringify({}) },
+        { method: "DELETE", body: "" },
+      ]
+    : [{ method: "POST", body: JSON.stringify({ category_id: categoryId }) }];
+
+  let lastError = "";
+  for (const p of payloads) {
+    await waitForRateBudget();
+    await acquireSlot();
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: p.method,
+        headers: p.body ? { "Content-Type": "application/json" } : undefined,
+        cache: "no-store",
+        body: p.body || undefined,
+      });
+    } finally {
+      releaseSlot();
+    }
+    if (res.ok) {
+      lastError = "";
+      break;
+    }
     const body = await res.text().catch(() => "");
-    throw new Error(`Smartlead ${res.status}: ${body.slice(0, 240) || res.statusText}`);
+    lastError = `Smartlead ${res.status} (${p.method} ${p.body || "<empty>"}): ${body.slice(0, 200) || res.statusText}`;
+    console.warn(`[updateLeadCategory] ${lastError}`);
+    if (res.status < 400 || res.status >= 500) break;
   }
+  if (lastError) throw new Error(lastError);
+
+  const leadPaths = [
+    `/campaigns/${encodeURIComponent(campaignId)}/leads/${encodeURIComponent(leadId)}`,
+    `/leads/${encodeURIComponent(leadId)}`,
+  ];
+  for (const path of leadPaths) {
+    responseCache.delete(path);
+    inFlight.delete(path);
+  }
+  const campaignLeadsPrefix = `/campaigns/${encodeURIComponent(campaignId)}/leads`;
+  for (const path of Array.from(responseCache.keys())) {
+    if (path.startsWith(campaignLeadsPrefix)) {
+      responseCache.delete(path);
+      inFlight.delete(path);
+    }
+  }
+  void invalidateSmartleadCache(campaignLeadsPrefix).catch(() => undefined);
 }
 
 export interface SmartleadLead {
@@ -589,20 +729,16 @@ function n(v: unknown): number {
 // qualified, etc). Matched against Smartlead's configured category names.
 const POSITIVE_CATEGORY_RE = /interest|meet|qualif|positiv|book/i;
 
-const replyMetricsCache = new Map<string, { fetchedAt: number; data: { uniqueReplyCount: number; positiveReplyCount: number } }>();
-const REPLY_METRICS_TTL_MS = 5 * 60_000;
+type ReplyMetrics = { uniqueReplyCount: number; positiveReplyCount: number };
+const replyMetricsCache = new Map<string, { fetchedAt: number; data: ReplyMetrics }>();
+const replyMetricsInFlight = new Map<string, Promise<ReplyMetrics>>();
+const REPLY_METRICS_TTL_MS = 10 * 60_000;
+const REPLY_METRICS_DEADLINE_MS = 6_000;
+const REPLY_METRICS_MAX_PAGES = 50;
+const REPLY_METRICS_PATH_PREFIX = "/_meta/reply-metrics/";
 
-// Compute unique-reply and positive-reply counts for a campaign by paginating
-// its leads and bucketing by campaign_lead_map.status / lead_category_id.
-// Smartlead doesn't expose these aggregates directly, so we derive them.
-// Cached in-memory for 5 minutes so the portal isn't recomputing on every poll.
-export async function getCampaignReplyMetrics(campaignId: string, opts?: { force?: boolean }): Promise<{ uniqueReplyCount: number; positiveReplyCount: number }> {
+async function computeReplyMetrics(campaignId: string): Promise<ReplyMetrics> {
   const key = String(campaignId);
-  const cached = replyMetricsCache.get(key);
-  if (cached && !opts?.force && Date.now() - cached.fetchedAt < REPLY_METRICS_TTL_MS) {
-    return cached.data;
-  }
-
   const categories = await fetchLeadCategories().catch(() => []);
   const positiveCategoryIds = new Set<number>();
   for (const c of categories) {
@@ -613,11 +749,10 @@ export async function getCampaignReplyMetrics(campaignId: string, opts?: { force
 
   const REPLIED_STATUSES = new Set(["REPLIED", "INTERESTED", "NOT_INTERESTED", "MEETING_BOOKED", "MEETING_COMPLETED", "OUT_OF_OFFICE", "WRONG_PERSON", "DO_NOT_CONTACT"]);
   const LIMIT = 100;
-  const MAX_PAGES = 100; // 10k leads cap
 
   let unique = 0;
   let positive = 0;
-  for (let page = 0; page < MAX_PAGES; page++) {
+  for (let page = 0; page < REPLY_METRICS_MAX_PAGES; page++) {
     let resp;
     try {
       resp = await fetchCampaignLeads(key, { limit: LIMIT, offset: page * LIMIT });
@@ -639,9 +774,51 @@ export async function getCampaignReplyMetrics(campaignId: string, opts?: { force
     if (rows.length < LIMIT) break;
   }
 
-  const data = { uniqueReplyCount: unique, positiveReplyCount: positive };
+  const data: ReplyMetrics = { uniqueReplyCount: unique, positiveReplyCount: positive };
   replyMetricsCache.set(key, { fetchedAt: Date.now(), data });
+  await persistToCache(REPLY_METRICS_PATH_PREFIX + key, data);
   return data;
+}
+
+function refreshReplyMetrics(campaignId: string): Promise<ReplyMetrics> {
+  const key = String(campaignId);
+  const existing = replyMetricsInFlight.get(key);
+  if (existing) return existing;
+  const p = computeReplyMetrics(key).finally(() => replyMetricsInFlight.delete(key));
+  replyMetricsInFlight.set(key, p);
+  return p;
+}
+
+export async function getCampaignReplyMetrics(campaignId: string, opts?: { force?: boolean }): Promise<ReplyMetrics> {
+  const key = String(campaignId);
+  const now = Date.now();
+  const mem = replyMetricsCache.get(key);
+  if (mem && !opts?.force && now - mem.fetchedAt < REPLY_METRICS_TTL_MS) return mem.data;
+
+  let stored: { data: unknown; fetchedAt: Date } | null = null;
+  try {
+    await connectDB();
+    stored = await SmartleadCache.findOne({ path: REPLY_METRICS_PATH_PREFIX + key }).lean<{ data: unknown; fetchedAt: Date }>();
+  } catch {}
+
+  if (!opts?.force && stored && (now - new Date(stored.fetchedAt).getTime()) < REPLY_METRICS_TTL_MS) {
+    const data = stored.data as ReplyMetrics;
+    replyMetricsCache.set(key, { fetchedAt: new Date(stored.fetchedAt).getTime(), data });
+    return data;
+  }
+
+  if (!opts?.force && stored) {
+    const data = stored.data as ReplyMetrics;
+    replyMetricsCache.set(key, { fetchedAt: now - REPLY_METRICS_TTL_MS + 30_000, data });
+    void refreshReplyMetrics(key);
+    return data;
+  }
+
+  const refresh = refreshReplyMetrics(key);
+  const deadline = new Promise<ReplyMetrics>((resolve) => {
+    setTimeout(() => resolve({ uniqueReplyCount: 0, positiveReplyCount: 0 }), REPLY_METRICS_DEADLINE_MS);
+  });
+  return Promise.race([refresh, deadline]);
 }
 
 export function aggregateAnalytics(rows: SmartleadAnalytics[]) {
