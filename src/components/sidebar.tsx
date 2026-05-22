@@ -23,6 +23,7 @@ import {
   FileText,
   FileSignature,
   Mail,
+  Users,
 } from "lucide-react";
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
@@ -121,7 +122,9 @@ export default function Sidebar() {
     ...(isAdmin ? [{ href: "/campaigns", icon: Megaphone, label: "Master Campaigns", exact: false }] : []),
     ...(isAdmin ? [{ href: "/templates", icon: FileText, label: "Template Library", exact: false }] : []),
     ...(isAdmin ? [{ href: "/accounts", icon: Building2, label: "Account Details", exact: false }] : []),
-    ...(isAdmin ? [{ href: "/mailboxes", icon: Mail, label: "Master Mailboxes", exact: false }] : []),
+    ...(isAdmin ? [{ href: "/mailboxes", icon: Mail, label: "Master Infra", exact: false }] : []),
+    ...(isAdmin ? [{ href: "/master-accounts", icon: Building2, label: "Master Accounts", exact: false }] : []),
+    ...(isAdmin ? [{ href: "/master-leads", icon: Users, label: "Master Leads", exact: false }] : []),
     ...(isAdmin ? [{ href: "/onboarding/intake", icon: Send, label: "Onboarding", exact: false }] : []),
     { href: "/attendance", icon: Clock, label: "Attendance", exact: false },
     ...((isSuperadmin || isPod) ? [{ href: "/signatures", icon: FileSignature, label: "Signatures", exact: false }] : []),

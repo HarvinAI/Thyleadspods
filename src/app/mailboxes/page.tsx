@@ -108,7 +108,7 @@ export default function MasterMailboxesPage() {
   }, [mailboxes, search, healthFilter, projectFilter, warmupFilter, banProvider]);
 
   if (!hydrated) return <div className="p-6 text-sm text-slate-500">Loading…</div>;
-  if (!canAccess) return <div className="p-8"><p className="text-sm text-slate-600">You don&apos;t have access to Master Mailboxes.</p></div>;
+  if (!canAccess) return <div className="p-8"><p className="text-sm text-slate-600">You don&apos;t have access to Master Infra.</p></div>;
 
   const showAttentionBanner = totals.attention > 0;
 
@@ -117,7 +117,7 @@ export default function MasterMailboxesPage() {
       <header className="shrink-0 px-6 pt-5 pb-4 bg-white border-b border-slate-200 flex items-center justify-between gap-4 flex-wrap">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <Mail size={18} className="text-[#6800FF]" /> Master Mailboxes
+            <Mail size={18} className="text-[#6800FF]" /> Master Infra
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             All Smartlead sending infrastructure across {totals.projects} client{totals.projects === 1 ? "" : "s"}.

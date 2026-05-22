@@ -545,9 +545,15 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
     }
   }
 
-  const filteredProjects = projects.filter((p) =>
-    p.clientName.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredProjects = projects
+    .filter((p) => p.clientName.toLowerCase().includes(searchTerm.toLowerCase()))
+    .slice()
+    .sort((a, b) => {
+      const aNum = Number((a.clientId || "").replace(/[^0-9]/g, ""));
+      const bNum = Number((b.clientId || "").replace(/[^0-9]/g, ""));
+      if (Number.isFinite(aNum) && Number.isFinite(bNum) && aNum !== bNum) return aNum - bNum;
+      return (a.clientId || "").localeCompare(b.clientId || "");
+    });
 
   function handleAddClient() {
     if (!newClient.clientName.trim()) return;

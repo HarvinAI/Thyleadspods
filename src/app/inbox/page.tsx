@@ -103,12 +103,10 @@ function initials(first: string, last: string, email: string): string {
 
 function categoryStyle(cat: string): { bg: string; text: string; border: string } {
   const v = (cat || "").toLowerCase();
-  if (/interest|positive|book|meeting|qualified/.test(v)) return { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" };
-  if (/not.*interest|negative|reject/.test(v))           return { bg: "bg-rose-50",    text: "text-rose-700",    border: "border-rose-200" };
+  if (/not.*interest|not.*relevant|wrong.*person|do.*not.*contact|bounce|sender.*originat|unsub|reject|invalid|negative|block/.test(v))
+                                                       return { bg: "bg-rose-50",    text: "text-rose-700",    border: "border-rose-200" };
   if (/out.*of.*office|ooo|vacation|holiday/.test(v))   return { bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200" };
-  if (/wrong.*person|forward/.test(v))                  return { bg: "bg-sky-50",     text: "text-sky-700",     border: "border-sky-200" };
-  if (/bounce|invalid|unsub|do.*not.*contact|block/.test(v)) return { bg: "bg-slate-100", text: "text-slate-600", border: "border-slate-200" };
-  if (/sender.*originat/.test(v))                       return { bg: "bg-slate-50",   text: "text-slate-600",   border: "border-slate-200" };
+  if (/interest|positive|book|meeting|qualified|follow/.test(v)) return { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" };
   if (/info|later/.test(v))                             return { bg: "bg-indigo-50",  text: "text-indigo-700",  border: "border-indigo-200" };
   return { bg: "bg-[#f0e6ff]", text: "text-[#6800FF]", border: "border-[#6800FF]/20" };
 }

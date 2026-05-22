@@ -198,13 +198,20 @@ export default function LoginPage() {
     <div className="min-h-screen w-full bg-[#0a0a0a] p-4 sm:p-6 lg:p-8 flex items-center justify-center font-sans">
       <div className="w-full max-w-[1400px] h-[90vh] min-h-[700px] bg-white rounded-[2.5rem] flex overflow-hidden shadow-2xl relative">
 
-        <div className="hidden lg:flex lg:w-[48%] relative m-3 rounded-[2rem] overflow-hidden flex-col justify-between p-12">
-          <img
-            src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564&auto=format&fit=crop"
-            alt="Abstract Fluid Background"
-            className="absolute inset-0 w-full h-full object-cover"
+        <div className="hidden lg:flex lg:w-[48%] relative m-3 rounded-[2rem] overflow-hidden flex-col justify-between p-12 bg-[#0a0014]">
+          <div
+            className="absolute inset-0"
+            style={{
+              background: "radial-gradient(120% 80% at 20% 10%, #6800FF 0%, #3D0080 35%, #1A0040 65%, #0a0014 100%)",
+            }}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/10" />
+          <div
+            className="absolute inset-0 opacity-60 mix-blend-screen"
+            style={{
+              background: "radial-gradient(60% 60% at 80% 100%, #9F5BFF 0%, transparent 70%)",
+            }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
 
           <div className="relative z-10 flex items-center gap-4">
             <span className="text-white/90 text-xs font-semibold tracking-[0.2em] uppercase">
@@ -215,12 +222,12 @@ export default function LoginPage() {
 
           <div className="relative z-10 mb-8">
             <h1 className="text-5xl xl:text-6xl text-white font-serif tracking-tight leading-[1.1] mb-6">
-              Track.<br />
-              Manage.<br />
-              Deliver.
+              Outreach.<br />
+              Pipeline.<br />
+              Growth.
             </h1>
             <p className="text-white/80 text-sm max-w-[320px] leading-relaxed font-light">
-              Employee tracking dashboard for managing attendance, projects, pod assignments, and team performance.
+              The operations cockpit for B2B outbound campaigns, qualified meetings, and revenue-ready pipeline for every client we run.
             </p>
           </div>
         </div>

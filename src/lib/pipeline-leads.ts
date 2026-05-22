@@ -4,6 +4,8 @@ import ClientDetail from "@/lib/models/client-detail";
 import Project from "@/lib/models/project";
 import InboxThread from "@/lib/models/inbox-thread";
 import { fetchAllCampaigns, fetchLeadInCampaign } from "@/lib/smartlead";
+import { generateMeetingId } from "@/lib/client-data";
+import { resolveAccountAndLead } from "@/lib/master-registry";
 
 const TRACKED_CATEGORIES = new Set([
   "interested",
@@ -184,6 +186,16 @@ export async function recordPipelineLead(args: {
   const companyName = deriveCompanyName({ providedCompany: lead.company_name, email });
   const rowId = makePipelineRowId(args.leadId, args.campaignId, yearMonth);
 
+  const resolved = await resolveAccountAndLead({
+    email,
+    firstName: lead.first_name,
+    lastName: lead.last_name,
+    fullName: contactName,
+    jobTitle: lead.job_title,
+    phone: lead.phone_number,
+    companyName,
+  });
+
   await connectDB();
   await ClientDetail.updateOne(
     { projectId: project.projectId, id: rowId },
@@ -191,6 +203,9 @@ export async function recordPipelineLead(args: {
       $setOnInsert: {
         projectId: project.projectId,
         id: rowId,
+        meetingId: generateMeetingId(project.clientName),
+        accountId: resolved.accountId,
+        leadId: resolved.leadId,
         meetingStatus: "pipeline",
         clientName: project.clientName,
         month,

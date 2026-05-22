@@ -26,11 +26,12 @@ export const ALL_PORTAL_TABS = [
   "templates",
   "reports",
   "mailboxes",
+  "onboarding",
 ] as const;
 
 export type PortalTab = (typeof ALL_PORTAL_TABS)[number];
 
-export const PORTAL_TAB_DEFAULTS: PortalTab[] = ["meetings"];
+export const PORTAL_TAB_DEFAULTS: PortalTab[] = ["meetings", "onboarding"];
 
 export const PORTAL_TAB_LABELS: Record<PortalTab, string> = {
   meetings: "Meeting Details",
@@ -41,6 +42,7 @@ export const PORTAL_TAB_LABELS: Record<PortalTab, string> = {
   templates: "Templates",
   reports: "Reports",
   mailboxes: "Mailboxes",
+  onboarding: "Onboarding",
 };
 
 export function effectivePortalTabs(project: { clientPortalTabs?: string[] } | null | undefined): PortalTab[] {

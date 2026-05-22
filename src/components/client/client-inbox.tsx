@@ -59,11 +59,11 @@ function fmtThreadTime(iso: string | null): string {
 
 function categoryStyle(cat: string): { bg: string; text: string; border: string } {
   const c = (cat || "").toLowerCase();
+  if (/not.*interest|not.*relevant|wrong.*person|do.*not.*contact|bounce|sender.*originat|dnc|unsub|reject|invalid|negative|block/.test(c))
+                                                        return { bg: "bg-rose-50",    text: "text-rose-700",    border: "border-rose-200" };
+  if (c.includes("out of office") || c.includes("ooo")) return { bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200" };
   if (c === "interested" || c.includes("interest"))    return { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" };
-  if (c.includes("meeting"))                            return { bg: "bg-violet-50",  text: "text-violet-700",  border: "border-violet-200" };
-  if (c.includes("not interested") || c.includes("dnc")) return { bg: "bg-rose-50",   text: "text-rose-700",    border: "border-rose-200" };
-  if (c.includes("out of office") || c.includes("ooo")) return { bg: "bg-slate-100",  text: "text-slate-600",   border: "border-slate-200" };
-  if (c.includes("wrong"))                              return { bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200" };
+  if (c.includes("meeting") || c.includes("follow"))    return { bg: "bg-violet-50",  text: "text-violet-700",  border: "border-violet-200" };
   if (c.includes("info"))                               return { bg: "bg-sky-50",     text: "text-sky-700",     border: "border-sky-200" };
   return { bg: "bg-slate-100", text: "text-slate-600", border: "border-slate-200" };
 }

@@ -6,6 +6,8 @@ const ClientDetailSchema = new Schema({
   projectId: { type: String, required: true, index: true },
   id: { type: String, required: true },
   meetingId: { type: String, default: "" },
+  accountId: { type: String, default: "" },
+  leadId: { type: String, default: "" },
   month: { type: String, default: "" },
   year: { type: Number, default: 0 },
   clientName: { type: String, default: "" },

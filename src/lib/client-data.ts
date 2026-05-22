@@ -17,7 +17,7 @@ export const WISE_PIPELINE_STATUSES: MeetingStatus[] = [
 
 export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
   pipeline: "Pipeline",
-  scheduled: "Meeting Booked",
+  scheduled: "Scheduled",
   done: "Meeting Happened",
   signupInitiated: "Signup Initiated",
   signupCompleted: "Signup Completed",
@@ -28,9 +28,56 @@ export function isWiseClient(clientName?: string | null): boolean {
   return !!clientName && clientName.trim().toLowerCase() === "wise";
 }
 
+export function meetingIdPrefix(clientName?: string | null): string {
+  const norm = (clientName || "").trim().replace(/[^A-Za-z0-9]/g, "");
+  if (!norm) return "Client";
+  const slice = norm.slice(0, 6);
+  return slice.charAt(0).toUpperCase() + slice.slice(1).toLowerCase();
+}
+
+const ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+function randomSuffix(len: number): string {
+  let out = "";
+  for (let i = 0; i < len; i++) out += ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)];
+  return out;
+}
+
+function deterministicSuffix(seed: string, len: number): string {
+  let h = 5381;
+  for (let i = 0; i < seed.length; i++) {
+    h = ((h * 33) ^ seed.charCodeAt(i)) >>> 0;
+  }
+  let out = "";
+  for (let i = 0; i < len; i++) {
+    out += ID_CHARS[h % ID_CHARS.length];
+    h = Math.floor(h / ID_CHARS.length) || (h ^ (i + 1));
+    if (h === 0) h = 5381 + i;
+  }
+  return out;
+}
+
+export function generateMeetingId(clientName?: string | null): string {
+  return `${meetingIdPrefix(clientName)}-${randomSuffix(4)}`;
+}
+
+export function generateAccountId(clientName?: string | null, companySeed?: string | null): string {
+  const seed = (companySeed || "").trim().toLowerCase();
+  const suffix = seed ? deterministicSuffix(`acct:${seed}`, 4) : randomSuffix(4);
+  return `${meetingIdPrefix(clientName)}-A${suffix}`;
+}
+
+export function generateLeadId(clientName?: string | null, leadSeed?: string | null): string {
+  const seed = (leadSeed || "").trim().toLowerCase();
+  const suffix = seed ? deterministicSuffix(`lead:${seed}`, 4) : randomSuffix(4);
+  return `${meetingIdPrefix(clientName)}-L${suffix}`;
+}
+
 export interface ClientDetail {
   id: string;
   meetingId: string;
+  accountId?: string;
+  leadId?: string;
   month: string;
   year: number;
   clientName: string;

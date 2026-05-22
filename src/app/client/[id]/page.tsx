@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
 import { usePods } from "@/lib/pod-context";
 import { useSidebar } from "@/lib/sidebar-context";
-import { isWiseClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
+import { isWiseClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, generateMeetingId, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { fireSideCannons } from "@/lib/confetti-side-cannons";
 import ConfirmDelete from "@/components/confirm-delete";
@@ -20,6 +20,7 @@ import ClientLeads from "@/components/client/client-leads";
 import ClientTemplates from "@/components/client/client-templates";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboarding from "@/components/client/client-onboarding";
+import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 
 const inputClass = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]";
 
@@ -31,7 +32,9 @@ const MONTH_OPTIONS = [
 const GEO_OPTIONS = ["India", "US", "UK", "UAE", "Canada", "Australia", "APAC", "EMEA", "Global"];
 
 const contactCols = [
-  { label: "Meeting ID", short: "ID", bp: 100, w: 110 },
+  { label: "Meeting ID", short: "MID", bp: 100, w: 110 },
+  { label: "Account ID", short: "AID", bp: 100, w: 110 },
+  { label: "Lead ID", short: "LID", bp: 100, w: 110 },
   { label: "Month", short: "Mon", bp: 90, w: 100 },
   { label: "Meeting Date", short: "Date", bp: 120, w: 130 },
   { label: "Meeting Time", short: "Time", bp: 120, w: 120 },
@@ -252,8 +255,26 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     } else {
       const uuid = crypto.randomUUID();
       const newId = `d${uuid}`;
-      const meetingId = `MTG-${uuid.slice(0, 4).toUpperCase()}`;
+      const meetingId = generateMeetingId(clientName);
+      // Resolve global Account/Lead IDs (fire-and-forget; the row is saved
+      // immediately and the registry call patches the IDs in once it returns).
       addDetail(id, { id: newId, meetingId, ...payload, accountManager: "", remarks: "", additionalInfo: "", meetingSummary: "" });
+      void fetch("/api/admin/resolve-account-lead", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          actor: user?.email,
+          projectId: id,
+          detailId: newId,
+          companyName: detailForm.companyName,
+          email: detailForm.contactEmail,
+          firstName: detailForm.contactName.split(" ")[0] || "",
+          lastName: detailForm.contactName.split(" ").slice(1).join(" "),
+          fullName: detailForm.contactName,
+          jobTitle: detailForm.contactTitle,
+          phone: detailForm.contactNumber,
+        }),
+      }).catch(() => undefined);
     }
     resetDetailForm();
     const canCelebrate = user?.role === "pod" || user?.role === "admin" || user?.role === "superadmin";
@@ -334,9 +355,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   }
 
   function exportMeetings() {
-    const headers = ["Meeting ID", "Month", "Year", "Client Name", "Geo", "Thyleads Rep", "Account Manager", "Meeting Date", "Meeting Time", "Meeting Status", "Meeting Link", "Company Name", "Contact Name", "Contact Title", "Contact Email", "Contact Number", "Remarks", "Additional Info", "Meeting Summary"];
+    const headers = ["Meeting ID", "Account ID", "Lead ID", "Month", "Year", "Client Name", "Geo", "Thyleads Rep", "Account Manager", "Meeting Date", "Meeting Time", "Meeting Status", "Meeting Link", "Company Name", "Contact Name", "Contact Title", "Contact Email", "Contact Number", "Remarks", "Additional Info", "Meeting Summary"];
     const rows = filtered.map((r) => [
-      r.meetingId, r.month, String(r.year), r.clientName, r.geo, r.salesRep, r.accountManager || "", r.meetingDate, r.meetingTime, r.meetingStatus, r.meetingLink, r.companyName, r.contactName, r.contactTitle, r.contactEmail, r.contactNumber, r.remarks || "", r.additionalInfo || "", r.meetingSummary || "",
+      r.meetingId, r.accountId || "", r.leadId || "", r.month, String(r.year), r.clientName, r.geo, r.salesRep, r.accountManager || "", r.meetingDate, r.meetingTime, r.meetingStatus, r.meetingLink, r.companyName, r.contactName, r.contactTitle, r.contactEmail, r.contactNumber, r.remarks || "", r.additionalInfo || "", r.meetingSummary || "",
     ]);
     downloadCsv(`${clientName.replace(/\s+/g, "_")}_meetings.csv`, headers, rows);
   }
@@ -696,9 +717,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               return (
                 <PipelineFunnel
                   stages={[
-                    { status: "pipeline", label: "Pipeline", value: monthCounts.pipeline, sub: "Being qualified" },
-                    { status: "scheduled", label: "Meeting Booked", value: monthCounts.scheduled, sub: "Upcoming" },
-                    { status: "done", label: "Meeting Happened", value: monthCounts.done, sub: doneSub },
+                    { status: "pipeline", label: MEETING_STATUS_LABELS.pipeline, value: monthCounts.pipeline, sub: "Being qualified" },
+                    { status: "scheduled", label: MEETING_STATUS_LABELS.scheduled, value: monthCounts.scheduled, sub: "Upcoming" },
+                    { status: "done", label: MEETING_STATUS_LABELS.done, value: monthCounts.done, sub: doneSub },
                     { status: "signupInitiated", label: "Signup Initiated", value: monthCounts.signupInitiated, sub: "Started signup" },
                     { status: "signupCompleted", label: "Signup Completed", value: monthCounts.signupCompleted, sub: "Account live" },
                     { status: "firstTransactionDone", label: "First Txn Done", value: monthCounts.firstTransactionDone, sub: "Activated" },
@@ -721,7 +742,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   onClick={() => setStatusFilter("all")}
                 />
                 <MeetingFilterCard
-                  label="Pipeline"
+                  label={MEETING_STATUS_LABELS.pipeline}
                   value={monthCounts.pipeline}
                   sub="Being qualified"
                   dot="amber"
@@ -729,7 +750,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   onClick={() => setStatusFilter(statusFilter === "pipeline" ? "all" : "pipeline")}
                 />
                 <MeetingFilterCard
-                  label="Scheduled"
+                  label={MEETING_STATUS_LABELS.scheduled}
                   value={monthCounts.scheduled}
                   sub="Upcoming"
                   dot="blue"
@@ -737,7 +758,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   onClick={() => setStatusFilter(statusFilter === "scheduled" ? "all" : "scheduled")}
                 />
                 <MeetingFilterCard
-                  label="Done"
+                  label={MEETING_STATUS_LABELS.done}
                   value={monthCounts.done}
                   sub={doneSub}
                   dot="emerald"
@@ -822,6 +843,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <tr key={r.id} className="hover:bg-slate-50/80 transition-colors group">
                       <td className="px-4 py-3 overflow-hidden">
                         <button onClick={() => openMeetingPopup(r)} className="text-[#6800FF] hover:text-indigo-800 font-mono text-xs font-semibold hover:underline transition-colors">{r.meetingId}</button>
+                      </td>
+                      <td className="px-4 py-3 overflow-hidden">
+                        <span className="font-mono text-xs text-slate-600 truncate" title="Account ID">{r.accountId || "—"}</span>
+                      </td>
+                      <td className="px-4 py-3 overflow-hidden">
+                        <span className="font-mono text-xs text-slate-600 truncate" title="Lead ID">{r.leadId || "—"}</span>
                       </td>
                       <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.month}</td>
                       <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingDate}</td>
@@ -914,7 +941,13 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         )}
 
         {activeTab === "onboarding" && project && canViewOnboarding && (
-          <ClientOnboarding projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} canEdit={isAdmin} />
+          <ClientOnboardingTab
+            projectId={project.id}
+            clientName={clientName}
+            actorEmail={user?.email || ""}
+            intakeStatus={null}
+            formContent={<ClientOnboarding projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} canEdit={isAdmin} />}
+          />
         )}
 
         </main>
@@ -1064,7 +1097,7 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
 }) {
   const [selected, setSelected] = useState<Set<PortalTab>>(() => new Set(effectivePortalTabs(project)));
   const TAB_DESCRIPTIONS: Record<PortalTab, string> = {
-    meetings: "Booked meetings, contacts, and meeting summaries",
+    meetings: "Scheduled meetings, contacts, and meeting summaries",
     campaigns: "Live Smartlead campaign stats (Leads, Sent, Reply, Bounced)",
     inbox: "All replies received across campaigns, with categories",
     accounts: "The target-accounts sheet you maintain for this client",
@@ -1072,6 +1105,7 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
     templates: "Templates used across the client's campaigns, with hot/cold",
     reports: "Periodic performance reports (not yet built)",
     mailboxes: "Sending mailboxes, domains, and SMTP servers",
+    onboarding: "Onboarding form + project document uploads",
   };
 
   function toggle(tab: PortalTab) {

@@ -9,6 +9,7 @@ import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
 import ClientInbox from "@/components/client/client-inbox";
 import ClientMailboxes from "@/components/client/client-mailboxes";
+import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 import ClientLeadsPortal from "@/components/client/client-leads-portal";
 import ClientTemplatesPortal from "@/components/client/client-templates-portal";
 import IntakeForm, { emptyAnswers, type IntakeAnswers } from "@/components/onboarding/intake-form";
@@ -356,6 +357,7 @@ export default function ClientPortal() {
     templates: FileText,
     reports: BarChart3,
     mailboxes: Mail,
+    onboarding: ClipboardCheck,
   };
   const COUNT_FOR_TAB: Partial<Record<PortalTab, number>> = {
     meetings: meetings.length,
@@ -475,18 +477,17 @@ export default function ClientPortal() {
       </aside>
 
       <div className="flex-1 min-w-0 w-full px-6 lg:px-10 py-6">
-        <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-              {PORTAL_TAB_LABELS[activeTab] || "Dashboard"}
-            </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              {activeTab === "campaigns"
-                ? "Live performance across your outbound campaigns"
-                : activeTab === "accounts"
-                  ? `${accounts?.total || 0} target accounts in your TAL`
-                  : activeTab === "meetings"
-                    ? `${meetings.length} meetings on your portal`
+        {activeTab !== "meetings" && activeTab !== "onboarding" && (
+          <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+                {PORTAL_TAB_LABELS[activeTab] || "Dashboard"}
+              </h1>
+              <p className="text-sm text-slate-500 mt-1">
+                {activeTab === "campaigns"
+                  ? "Live performance across your outbound campaigns"
+                  : activeTab === "accounts"
+                    ? `${accounts?.total || 0} target accounts in your TAL`
                     : activeTab === "inbox"
                       ? "All replies from your active campaigns"
                       : activeTab === "leads"
@@ -496,11 +497,12 @@ export default function ClientPortal() {
                           : activeTab === "mailboxes"
                             ? "Sending mailboxes, domains, and servers"
                             : "Periodic performance reports"}
-            </p>
+              </p>
+            </div>
           </div>
-        </div>
+        )}
 
-        {intake && !intakeLoading && intake.status !== "submitted" && (
+        {intake && !intakeLoading && intake.status !== "submitted" && activeTab !== "onboarding" && (
           <div className="mb-6 rounded-xl border border-[#6800FF]/30 bg-gradient-to-r from-[#f0e6ff] to-white p-4 flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#6800FF] text-white flex items-center justify-center shrink-0">
               <ClipboardCheck size={18} />
@@ -521,7 +523,7 @@ export default function ClientPortal() {
             </button>
           </div>
         )}
-        {intake && intake.status === "submitted" && (
+        {intake && intake.status === "submitted" && activeTab !== "onboarding" && (
           <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-3 flex items-center gap-2 text-[12.5px] text-emerald-800">
             <CheckCircle2 size={14} />
             <span className="font-semibold">Onboarding form submitted.</span>
@@ -544,6 +546,7 @@ export default function ClientPortal() {
                 upcomingMeetings={upcomingMeetings}
                 onOpen={openMeeting}
                 clientName={project?.clientName || ""}
+                monthlyTarget={project?.monthlyTargetInternal || 0}
               />
             </div>
             <aside className="hidden xl:block w-80 shrink-0">
@@ -578,6 +581,17 @@ export default function ClientPortal() {
 
         {activeTab === "mailboxes" && projectId && (
           <ClientMailboxes projectId={projectId} clientName={user.name} actorEmail="" />
+        )}
+
+        {activeTab === "onboarding" && projectId && (
+          <ClientOnboardingTab
+            projectId={projectId}
+            clientName={project?.clientName || user.name}
+            actorEmail={user.email}
+            intakeStatus={intake?.status || null}
+            onOpenIntake={() => setOnboardingTab("intake")}
+            intakeFlash={intakeFlash}
+          />
         )}
 
         {activeTab === "reports" && (
@@ -1434,27 +1448,41 @@ function DashboardView({
   meetings,
   onOpen,
   clientName,
+  monthlyTarget,
 }: {
   meetings: ClientDetail[];
   upcomingMeetings: ClientDetail[];
   onOpen: (m: ClientDetail) => void;
   clientName: string;
+  monthlyTarget: number;
 }) {
   const isWise = isWiseClient(clientName);
-  const [statusFilter, setStatusFilter] = useState<"all" | MeetingStatus | "thisMonth">("all");
-  const [monthFilter, setMonthFilter] = useState<string>("all");
-  const [search, setSearch] = useState<string>("");
-
   const now = new Date();
   const currentMonth = now.toLocaleDateString("en-US", { month: "long" });
   const currentYear = now.getFullYear();
+  const currentMonthLabel = `${currentMonth} ${currentYear}`;
+
+  const [statusFilter, setStatusFilter] = useState<"all" | MeetingStatus | "thisMonth">("all");
+  const [monthFilter, setMonthFilter] = useState<string>(currentMonthLabel);
+  const [search, setSearch] = useState<string>("");
+
+  const monthScopedMeetings = useMemo(() => {
+    if (monthFilter === "all") return meetings;
+    return meetings.filter((m) => `${m.month} ${m.year}` === monthFilter);
+  }, [meetings, monthFilter]);
+
   const thisMonthCount = meetings.filter((m) => m.month === currentMonth && m.year === currentYear).length;
-  const doneCount = meetings.filter((m) => m.meetingStatus === "done").length;
-  const scheduledCount = meetings.filter((m) => m.meetingStatus === "scheduled").length;
-  const pipelineCount = meetings.filter((m) => m.meetingStatus === "pipeline").length;
+  const doneCount = monthScopedMeetings.filter((m) => m.meetingStatus === "done").length;
+  const scheduledCount = monthScopedMeetings.filter((m) => m.meetingStatus === "scheduled").length;
+  const pipelineCount = monthScopedMeetings.filter((m) => m.meetingStatus === "pipeline").length;
+  const totalInScope = monthScopedMeetings.length;
+  const allTimeDoneCount = meetings.filter((m) => m.meetingStatus === "done").length;
+  const allTimeScheduledCount = meetings.filter((m) => m.meetingStatus === "scheduled").length;
+  const allTimePipelineCount = meetings.filter((m) => m.meetingStatus === "pipeline").length;
   const signupInitiatedCount = meetings.filter((m) => m.meetingStatus === "signupInitiated").length;
   const signupCompletedCount = meetings.filter((m) => m.meetingStatus === "signupCompleted").length;
   const firstTxnCount = meetings.filter((m) => m.meetingStatus === "firstTransactionDone").length;
+  const donePctOfTarget = monthlyTarget > 0 ? Math.round((doneCount / monthlyTarget) * 100) : 0;
 
   const monthOptions = Array.from(new Set(meetings
     .filter((m) => m.month && m.year)
@@ -1491,13 +1519,58 @@ function DashboardView({
 
   return (
     <>
+      <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Meeting Details</h1>
+          <p className="text-sm text-slate-500 mt-1">{meetings.length} meetings on your portal</p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <select
+            value={monthFilter}
+            onChange={(e) => setMonthFilter(e.target.value)}
+            className="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] hover:border-slate-300 min-w-[120px]"
+          >
+            <option value="all">All months</option>
+            {monthOptions.map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+            className="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] hover:border-slate-300 min-w-[140px]"
+          >
+            <option value="all">All Statuses</option>
+            {(isWise ? WISE_PIPELINE_STATUSES : (["pipeline", "scheduled", "done"] as MeetingStatus[])).map((s) => (
+              <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
+            ))}
+          </select>
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search…"
+              className="w-44 pl-8 pr-2 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
+            />
+          </div>
+          {filtersAreActive && (
+            <button
+              onClick={() => { setStatusFilter("all"); setMonthFilter("all"); setSearch(""); }}
+              className="px-2.5 py-2 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 rounded-lg"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
       {isWise ? (
         <div className="mb-6">
           <PipelineFunnel
             stages={[
-              { status: "pipeline", label: "Pipeline", value: pipelineCount, sub: "Being qualified" },
-              { status: "scheduled", label: "Meeting Booked", value: scheduledCount, sub: "Upcoming" },
-              { status: "done", label: "Meeting Happened", value: doneCount, sub: "Completed" },
+              { status: "pipeline", label: MEETING_STATUS_LABELS.pipeline, value: allTimePipelineCount, sub: "Being qualified" },
+              { status: "scheduled", label: MEETING_STATUS_LABELS.scheduled, value: allTimeScheduledCount, sub: "Upcoming" },
+              { status: "done", label: MEETING_STATUS_LABELS.done, value: allTimeDoneCount, sub: "Completed" },
               { status: "signupInitiated", label: "Signup Initiated", value: signupInitiatedCount, sub: "Started signup" },
               { status: "signupCompleted", label: "Signup Completed", value: signupCompletedCount, sub: "Account live" },
               { status: "firstTransactionDone", label: "First Txn Done", value: firstTxnCount, sub: "Activated" },
@@ -1513,13 +1586,40 @@ function DashboardView({
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          <StatTile label="Total Completed" value={doneCount} sub="All time" accent="emerald"
-            active={statusFilter === "done"} onClick={() => setStatusFilter((p) => p === "done" ? "all" : "done")} />
-          <StatTile label="Scheduled" value={scheduledCount} sub="Upcoming" accent="amber"
-            active={statusFilter === "scheduled"} onClick={() => setStatusFilter((p) => p === "scheduled" ? "all" : "scheduled")} />
-          <StatTile label="Current Month" value={thisMonthCount} sub={`${currentMonth} ${currentYear}`} accent="indigo"
-            active={statusFilter === "thisMonth"} onClick={() => setStatusFilter((p) => p === "thisMonth" ? "all" : "thisMonth")} />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+          <MeetingStatTile
+            label="Total"
+            value={totalInScope}
+            sub={monthFilter === "all" ? "All time" : monthFilter}
+            badge={monthFilter !== "all" ? "Filtered" : undefined}
+            dot="slate"
+            active={statusFilter === "all"}
+            onClick={() => setStatusFilter("all")}
+          />
+          <MeetingStatTile
+            label={MEETING_STATUS_LABELS.pipeline}
+            value={pipelineCount}
+            sub="Being qualified"
+            dot="amber"
+            active={statusFilter === "pipeline"}
+            onClick={() => setStatusFilter((p) => p === "pipeline" ? "all" : "pipeline")}
+          />
+          <MeetingStatTile
+            label={MEETING_STATUS_LABELS.scheduled}
+            value={scheduledCount}
+            sub="Upcoming"
+            dot="sky"
+            active={statusFilter === "scheduled"}
+            onClick={() => setStatusFilter((p) => p === "scheduled" ? "all" : "scheduled")}
+          />
+          <MeetingStatTile
+            label={MEETING_STATUS_LABELS.done}
+            value={doneCount}
+            sub={monthlyTarget > 0 ? `${donePctOfTarget}% of ${monthlyTarget}` : "Completed"}
+            dot="emerald"
+            active={statusFilter === "done"}
+            onClick={() => setStatusFilter((p) => p === "done" ? "all" : "done")}
+          />
         </div>
       )}
 
@@ -1527,42 +1627,6 @@ function DashboardView({
         <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
           <h2 className="text-base font-bold text-slate-900">All Meetings</h2>
           <span className="text-[11px] text-slate-400 tabular-nums">{allFiltered.length.toLocaleString()} shown</span>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 mb-3 flex items-center gap-2 flex-wrap">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-            className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
-          >
-            <option value="all">All statuses</option>
-            {(isWise ? WISE_PIPELINE_STATUSES : (["pipeline", "scheduled", "done"] as MeetingStatus[])).map((s) => (
-              <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
-            ))}
-          </select>
-          <select
-            value={monthFilter}
-            onChange={(e) => setMonthFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
-          >
-            <option value="all">All months</option>
-            {monthOptions.map((m) => <option key={m} value={m}>{m}</option>)}
-          </select>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search company, contact, email…"
-            className="flex-1 min-w-[200px] px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
-          />
-          {filtersAreActive && (
-            <button
-              onClick={() => { setStatusFilter("all"); setMonthFilter("all"); setSearch(""); }}
-              className="text-[11px] font-semibold text-slate-500 hover:text-rose-600"
-            >
-              Clear
-            </button>
-          )}
         </div>
 
         {allFiltered.length === 0 ? (
@@ -1605,7 +1669,7 @@ function DashboardView({
                     const style = statusStyle[m.meetingStatus] || statusStyle.pipeline;
                     return (
                       <tr
-                        key={m.meetingId}
+                        key={m.id || m.meetingId || `row-${idx}`}
                         onClick={() => onOpen(m)}
                         className="hover:bg-slate-50/60 cursor-pointer"
                       >
@@ -1675,7 +1739,7 @@ function PortalUpcomingCard({ meetings, onOpen }: { meetings: ClientDetail[]; on
         </div>
       ) : (
         <ul className="divide-y divide-slate-100">
-          {upcoming.map((m) => {
+          {upcoming.map((m, idx) => {
             const dayName = m.meetingDate ? (() => {
               const t = new Date();
               const tStr = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
@@ -1688,7 +1752,7 @@ function PortalUpcomingCard({ meetings, onOpen }: { meetings: ClientDetail[]; on
             })() : "";
             const dayNum = m.meetingDate ? new Date(`${m.meetingDate}T00:00:00`).getDate() : "";
             return (
-              <li key={m.meetingId}>
+              <li key={m.id || m.meetingId || `upcoming-${idx}`}>
                 <button
                   onClick={() => onOpen(m)}
                   className="w-full text-left px-4 py-3 hover:bg-slate-50/70 transition-colors flex items-start gap-3"
@@ -1736,7 +1800,7 @@ function PortalRecentActivityCard({ meetings, onOpen }: { meetings: ClientDetail
         <div className="px-4 py-6 text-[12px] text-slate-500">No recent meeting activity yet.</div>
       ) : (
         <ul className="divide-y divide-slate-100">
-          {recent.map((m) => {
+          {recent.map((m, idx) => {
             const dotMap: Record<MeetingStatus, string> = {
               done: "bg-emerald-500", scheduled: "bg-amber-500", pipeline: "bg-indigo-500",
               signupInitiated: "bg-indigo-500", signupCompleted: "bg-violet-500", firstTransactionDone: "bg-fuchsia-500",
@@ -1746,7 +1810,7 @@ function PortalRecentActivityCard({ meetings, onOpen }: { meetings: ClientDetail
             const style = statusStyle[m.meetingStatus] || statusStyle.pipeline;
             const labelClass = `${style.bg} ${style.text}`;
             return (
-              <li key={m.meetingId}>
+              <li key={m.id || m.meetingId || `recent-${idx}`}>
                 <button
                   onClick={() => onOpen(m)}
                   className="w-full text-left px-4 py-3 hover:bg-slate-50/70 transition-colors flex items-start gap-2.5"
@@ -1869,6 +1933,44 @@ function StatTile({ label, value, sub, accent, active, onClick }: { label: strin
       <p className={`text-[28px] font-bold leading-none tabular-nums ${valueColor}`}>{value.toLocaleString()}</p>
       <p className="text-[12px] font-semibold text-slate-800 mt-2">{label}</p>
       {sub && <p className="text-[11px] text-slate-400 mt-0.5">{sub}</p>}
+    </Tag>
+  );
+}
+
+function MeetingStatTile({ label, value, sub, badge, dot, active, onClick }: {
+  label: string;
+  value: number;
+  sub?: string;
+  badge?: string;
+  dot: "slate" | "amber" | "sky" | "emerald";
+  active?: boolean;
+  onClick?: () => void;
+}) {
+  const dotColor =
+    dot === "slate" ? "bg-slate-400" :
+    dot === "amber" ? "bg-amber-500" :
+    dot === "sky" ? "bg-sky-500" :
+    "bg-emerald-500";
+  const Tag = onClick ? "button" : "div";
+  return (
+    <Tag
+      onClick={onClick}
+      type={onClick ? "button" : undefined}
+      className={`w-full text-left bg-white rounded-xl px-5 py-4 transition-all border ${
+        active ? "border-slate-900 ring-1 ring-slate-900/10 shadow-sm" : "border-slate-200 hover:border-slate-300 hover:shadow-sm"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className={`w-1.5 h-1.5 rounded-full ${dotColor} shrink-0`} aria-hidden />
+          <span className="text-[10.5px] font-bold tracking-wider uppercase text-slate-700 truncate">{label}</span>
+        </div>
+        {badge && (
+          <span className="shrink-0 text-[10px] font-medium text-slate-400">{badge}</span>
+        )}
+      </div>
+      <p className="text-[34px] font-bold text-slate-900 tabular-nums leading-none mt-3">{value.toLocaleString()}</p>
+      {sub && <p className="text-[11.5px] text-slate-500 mt-2">{sub}</p>}
     </Tag>
   );
 }

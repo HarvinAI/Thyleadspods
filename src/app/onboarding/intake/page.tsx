@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import IntakeForm, { emptyAnswers, type IntakeAnswers } from "@/components/onboarding/intake-form";
 import EmailChipInput from "@/components/onboarding/email-chip-input";
+import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 
 type IntakeStatus = "draft" | "sent" | "in_progress" | "submitted";
 
@@ -157,7 +158,33 @@ export default function IntakeV13Page() {
   }
 
   if (openId) {
-    return <IntakeEditor id={openId} actor={actor} onBack={() => { setOpenId(null); void fetchList(); }} />;
+    const openIntake = intakes.find((i) => i.id === openId);
+    const openProjectId = openIntake?.projectId || "";
+    const openClientName = openIntake?.clientName || "";
+    return (
+      <div className="min-h-screen bg-slate-50">
+        <header className="bg-white border-b border-slate-200">
+          <div className="max-w-7xl mx-auto px-6 py-4 flex items-center gap-3">
+            <button onClick={() => { setOpenId(null); void fetchList(); }} className="p-1.5 rounded text-slate-400 hover:bg-slate-100" title="Back to list">
+              <ArrowLeft size={16} />
+            </button>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-[15px] font-bold text-slate-900 truncate">{openClientName || "Onboarding"}</h1>
+              <p className="text-[11px] text-slate-500 mt-0.5">Onboarding form &amp; project documents</p>
+            </div>
+          </div>
+        </header>
+        <main className="max-w-7xl mx-auto px-6 py-6">
+          <ClientOnboardingTab
+            projectId={openProjectId}
+            clientName={openClientName}
+            actorEmail={actor}
+            intakeStatus={openIntake?.status || null}
+            formContent={<IntakeEditor id={openId} actor={actor} onBack={() => { setOpenId(null); void fetchList(); }} embedded />}
+          />
+        </main>
+      </div>
+    );
   }
 
   return (
@@ -386,7 +413,7 @@ function SendIntakeDialog({ clientName, isResend, emails, onChangeEmails, onClos
   );
 }
 
-function IntakeEditor({ id, actor, onBack }: { id: string; actor: string; onBack: () => void }) {
+function IntakeEditor({ id, actor, onBack, embedded }: { id: string; actor: string; onBack: () => void; embedded?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [clientName, setClientName] = useState("");
@@ -439,6 +466,69 @@ function IntakeEditor({ id, actor, onBack }: { id: string; actor: string; onBack
 
   const isSubmitted = status === "submitted";
 
+  const editorBody = loading ? (
+    <div className="bg-white border border-slate-200 rounded-xl px-6 py-12 text-center text-sm text-slate-400">
+      <Loader2 size={14} className="animate-spin inline mr-2" /> Loading intake…
+    </div>
+  ) : error ? (
+    <div className="p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
+  ) : (
+    <IntakeForm
+      clientName={clientName}
+      onClientNameChange={setClientName}
+      answers={answers}
+      onChange={setAnswers}
+      disabled={isSubmitted}
+    />
+  );
+
+  if (embedded) {
+    return (
+      <section className="bg-white border border-slate-200 rounded-xl">
+        <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-[14px] font-bold text-slate-900 flex items-center gap-2">
+              <ClipboardCheck size={14} className="text-[#6800FF]" /> Onboarding Form (v13)
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              {isSubmitted ? (
+                <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold"><CheckCircle2 size={10} /> Submitted</span>
+              ) : (
+                <span className="text-amber-700 font-semibold">Draft</span>
+              )}
+              <span className="mx-1.5 text-slate-300">·</span>
+              Section A kickoff, B by Day 5, C by Day 10
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {savedFlash && <span className="text-[11px] font-semibold text-emerald-700">{savedFlash}</span>}
+            <button
+              onClick={() => save("save")}
+              disabled={saving || isSubmitted}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50"
+            >
+              {saving ? <Loader2 size={12} className="animate-spin" /> : null}
+              Save draft
+            </button>
+            <button
+              onClick={() => {
+                if (isSubmitted) return;
+                if (!confirm("Submit this intake? You can still edit after submitting but it's marked as complete for the ingestion engine.")) return;
+                void save("submit");
+              }}
+              disabled={submitting || isSubmitted}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50"
+            >
+              {submitting ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
+              {isSubmitted ? "Submitted" : "Submit"}
+            </button>
+          </div>
+        </div>
+        <div className="p-5">{editorBody}</div>
+      </section>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
@@ -486,23 +576,7 @@ function IntakeEditor({ id, actor, onBack }: { id: string; actor: string; onBack
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-6 py-6">
-        {loading ? (
-          <div className="flex items-center justify-center py-20 text-sm text-slate-400">
-            <Loader2 size={14} className="animate-spin mr-2" /> Loading intake…
-          </div>
-        ) : error ? (
-          <div className="p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
-        ) : (
-          <IntakeForm
-            clientName={clientName}
-            onClientNameChange={setClientName}
-            answers={answers}
-            onChange={setAnswers}
-            disabled={isSubmitted}
-          />
-        )}
-      </main>
+      <main className="max-w-6xl mx-auto px-6 py-6">{editorBody}</main>
     </div>
   );
 }
