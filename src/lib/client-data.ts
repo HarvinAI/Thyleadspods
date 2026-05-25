@@ -2,6 +2,8 @@ export type MeetingStatus =
   | "scheduled"
   | "done"
   | "pipeline"
+  | "notInterested"
+  | "noShow"
   | "signupInitiated"
   | "signupCompleted"
   | "firstTransactionDone";
@@ -10,6 +12,8 @@ export const WISE_PIPELINE_STATUSES: MeetingStatus[] = [
   "pipeline",
   "scheduled",
   "done",
+  "notInterested",
+  "noShow",
   "signupInitiated",
   "signupCompleted",
   "firstTransactionDone",
@@ -19,6 +23,8 @@ export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
   pipeline: "Pipeline",
   scheduled: "Scheduled",
   done: "Meeting Happened",
+  notInterested: "Not Interested",
+  noShow: "No Show",
   signupInitiated: "Signup Initiated",
   signupCompleted: "Signup Completed",
   firstTransactionDone: "First Transaction Done",

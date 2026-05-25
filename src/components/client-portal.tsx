@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
-import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check } from "lucide-react";
+import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw } from "lucide-react";
 import { isWiseClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
@@ -116,6 +116,8 @@ const statusStyle: Record<string, { bg: string; text: string; label: string }> =
   done: { bg: "bg-emerald-50", text: "text-emerald-700", label: MEETING_STATUS_LABELS.done },
   scheduled: { bg: "bg-blue-50", text: "text-blue-700", label: MEETING_STATUS_LABELS.scheduled },
   pipeline: { bg: "bg-amber-50", text: "text-amber-700", label: MEETING_STATUS_LABELS.pipeline },
+  notInterested: { bg: "bg-rose-50", text: "text-rose-700", label: MEETING_STATUS_LABELS.notInterested },
+  noShow: { bg: "bg-slate-100", text: "text-slate-700", label: MEETING_STATUS_LABELS.noShow },
   signupInitiated: { bg: "bg-indigo-50", text: "text-indigo-700", label: MEETING_STATUS_LABELS.signupInitiated },
   signupCompleted: { bg: "bg-violet-50", text: "text-violet-700", label: MEETING_STATUS_LABELS.signupCompleted },
   firstTransactionDone: { bg: "bg-fuchsia-50", text: "text-fuchsia-700", label: MEETING_STATUS_LABELS.firstTransactionDone },
@@ -1463,6 +1465,7 @@ function DashboardView({
   const currentMonthLabel = `${currentMonth} ${currentYear}`;
 
   const [statusFilter, setStatusFilter] = useState<"all" | MeetingStatus | "thisMonth">("all");
+  const [tableFlipped, setTableFlipped] = useState(false);
   const [monthFilter, setMonthFilter] = useState<string>(currentMonthLabel);
   const [search, setSearch] = useState<string>("");
 
@@ -1475,6 +1478,8 @@ function DashboardView({
   const doneCount = monthScopedMeetings.filter((m) => m.meetingStatus === "done").length;
   const scheduledCount = monthScopedMeetings.filter((m) => m.meetingStatus === "scheduled").length;
   const pipelineCount = monthScopedMeetings.filter((m) => m.meetingStatus === "pipeline").length;
+  const notInterestedCount = monthScopedMeetings.filter((m) => m.meetingStatus === "notInterested").length;
+  const noShowCount = monthScopedMeetings.filter((m) => m.meetingStatus === "noShow").length;
   const totalInScope = monthScopedMeetings.length;
   const allTimeDoneCount = meetings.filter((m) => m.meetingStatus === "done").length;
   const allTimeScheduledCount = meetings.filter((m) => m.meetingStatus === "scheduled").length;
@@ -1494,7 +1499,25 @@ function DashboardView({
     return Number(by) - Number(ay) || order.indexOf(bm) - order.indexOf(am);
   });
 
+  const dropoffFiltered = meetings.filter((m) => {
+    if (m.meetingStatus !== "notInterested" && m.meetingStatus !== "noShow") return false;
+    if (monthFilter !== "all" && `${m.month} ${m.year}` !== monthFilter) return false;
+    if (search) {
+      const q = search.toLowerCase();
+      if (!(m.companyName.toLowerCase().includes(q)
+        || m.contactName.toLowerCase().includes(q)
+        || (m.meetingId || "").toLowerCase().includes(q)
+        || (m.contactEmail || "").toLowerCase().includes(q))) return false;
+    }
+    return true;
+  }).sort((a, b) => {
+    const dateCmp = (b.meetingDate || "").localeCompare(a.meetingDate || "");
+    if (dateCmp !== 0) return dateCmp;
+    return (b.meetingTime || "").localeCompare(a.meetingTime || "");
+  });
+
   const allFiltered = meetings.filter((m) => {
+    if (m.meetingStatus === "notInterested" || m.meetingStatus === "noShow") return false;
     if (statusFilter === "thisMonth") {
       if (m.month !== currentMonth || m.year !== currentYear) return false;
     } else if (statusFilter !== "all" && m.meetingStatus !== statusFilter) {
@@ -1625,96 +1648,123 @@ function DashboardView({
 
       <section className="mb-6">
         <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
-          <h2 className="text-base font-bold text-slate-900">All Meetings</h2>
-          <span className="text-[11px] text-slate-400 tabular-nums">{allFiltered.length.toLocaleString()} shown</span>
+          <h2 className="text-base font-bold text-slate-900">{tableFlipped ? "Drop-offs · Not Interested & No Show" : "All Meetings"}</h2>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-slate-400 tabular-nums">
+              {(tableFlipped ? dropoffFiltered.length : allFiltered.length).toLocaleString()} shown
+            </span>
+            <button
+              type="button"
+              onClick={() => setTableFlipped((v) => !v)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-semibold text-slate-600 hover:text-[#6800FF] hover:border-[#6800FF]/40 shadow-sm transition-colors"
+              title={tableFlipped ? "Show all meetings" : "Show Not Interested / No Show drop-offs"}
+            >
+              <RefreshCw size={12} /> {tableFlipped ? "All meetings" : `Drop-offs (${dropoffFiltered.length})`}
+            </button>
+          </div>
         </div>
 
-        {allFiltered.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white px-5 py-8 text-sm text-slate-500 text-center">
-            No meetings match these filters.
-          </div>
-        ) : (
-          <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-            <div className="overflow-auto max-h-[600px]">
-              <table className="w-full text-[12.5px] border-separate border-spacing-0">
-                <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  <tr>
-                    {[
-                      { l: "#", align: "right", w: "w-12" },
-                      { l: "Month" },
-                      { l: "Meeting Date" },
-                      { l: "Meeting Time" },
-                      { l: "Company Name" },
-                      { l: "Geo" },
-                      { l: "Thyleads Rep" },
-                      { l: "Account Manager" },
-                      { l: "Status" },
-                      { l: "Meeting Link" },
-                      { l: "Contact Name" },
-                      { l: "Contact Title" },
-                      { l: "Contact Email" },
-                      { l: "Contact Number" },
-                    ].map((c) => (
-                      <th
-                        key={c.l}
-                        className={`sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-3 py-2 whitespace-nowrap ${c.align === "right" ? "text-right" : "text-left"} ${c.w || ""}`}
-                      >
-                        {c.l}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {allFiltered.map((m, idx) => {
-                    const style = statusStyle[m.meetingStatus] || statusStyle.pipeline;
-                    return (
-                      <tr
-                        key={m.id || m.meetingId || `row-${idx}`}
-                        onClick={() => onOpen(m)}
-                        className="hover:bg-slate-50/60 cursor-pointer"
-                      >
-                        <td className="border-b border-slate-100 px-3 py-2 text-right text-[11px] font-semibold text-slate-400 tabular-nums">{idx + 1}</td>
-                        <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700">{m.month || "—"}</td>
-                        <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap font-semibold text-slate-900">{m.meetingDate || "—"}</td>
-                        <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 tabular-nums">{m.meetingTime || "—"}</td>
-                        <td className="border-b border-slate-100 px-3 py-2 text-slate-800 font-medium truncate max-w-[200px]" title={m.companyName}>{m.companyName || "—"}</td>
-                        <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700">{m.geo || "—"}</td>
-                        <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 truncate max-w-[140px]">{m.salesRep || "—"}</td>
-                        <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 truncate max-w-[140px]">{m.accountManager || "—"}</td>
-                        <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap">
-                          <span className={`inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded ${style.bg} ${style.text}`}>{style.label}</span>
-                        </td>
-                        <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap">
-                          {m.meetingLink ? (
-                            <a
-                              href={m.meetingLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1 text-[#6800FF] hover:underline"
-                            >
-                              <Video size={11} /> Join
-                            </a>
-                          ) : <span className="text-slate-400">—</span>}
-                        </td>
-                        <td className="border-b border-slate-100 px-3 py-2 truncate max-w-[180px]">
-                          <span className="text-slate-800">{m.contactName || "—"}</span>
-                        </td>
-                        <td className="border-b border-slate-100 px-3 py-2 text-slate-700 truncate max-w-[160px]">{m.contactTitle || "—"}</td>
-                        <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap">
-                          {m.contactEmail ? (
-                            <a href={`mailto:${m.contactEmail}`} onClick={(e) => e.stopPropagation()} className="text-[#6800FF] hover:underline">{m.contactEmail}</a>
-                          ) : <span className="text-slate-400">—</span>}
-                        </td>
-                        <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 tabular-nums">{m.contactNumber || "—"}</td>
+        {(() => {
+          const renderTableCard = (rows: typeof allFiltered, emptyText: string) => {
+            if (rows.length === 0) {
+              return (
+                <div className="rounded-xl border border-slate-200 bg-white px-5 py-8 text-sm text-slate-500 text-center h-full">
+                  {emptyText}
+                </div>
+              );
+            }
+            return (
+              <div className="rounded-xl border border-slate-200 bg-white overflow-hidden h-full">
+                <div className="overflow-auto max-h-[600px]">
+                  <table className="w-full text-[12.5px] border-separate border-spacing-0">
+                    <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      <tr>
+                        {[
+                          { l: "#", align: "right", w: "w-12" },
+                          { l: "Month" },
+                          { l: "Meeting Date" },
+                          { l: "Meeting Time" },
+                          { l: "Company Name" },
+                          { l: "Geo" },
+                          { l: "Thyleads Rep" },
+                          { l: "Account Manager" },
+                          { l: "Status" },
+                          { l: "Meeting Link" },
+                          { l: "Contact Name" },
+                          { l: "Contact Title" },
+                          { l: "Contact Email" },
+                          { l: "Contact Number" },
+                        ].map((c) => (
+                          <th
+                            key={c.l}
+                            className={`sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-3 py-2 whitespace-nowrap ${c.align === "right" ? "text-right" : "text-left"} ${c.w || ""}`}
+                          >
+                            {c.l}
+                          </th>
+                        ))}
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody>
+                      {rows.map((m, idx) => {
+                        const style = statusStyle[m.meetingStatus] || statusStyle.pipeline;
+                        return (
+                          <tr
+                            key={m.id || m.meetingId || `row-${idx}`}
+                            onClick={() => onOpen(m)}
+                            className="hover:bg-slate-50/60 cursor-pointer"
+                          >
+                            <td className="border-b border-slate-100 px-3 py-2 text-right text-[11px] font-semibold text-slate-400 tabular-nums">{idx + 1}</td>
+                            <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700">{m.month || "—"}</td>
+                            <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap font-semibold text-slate-900">{m.meetingDate || "—"}</td>
+                            <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 tabular-nums">{m.meetingTime || "—"}</td>
+                            <td className="border-b border-slate-100 px-3 py-2 text-slate-800 font-medium truncate max-w-[200px]" title={m.companyName}>{m.companyName || "—"}</td>
+                            <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700">{m.geo || "—"}</td>
+                            <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 truncate max-w-[140px]">{m.salesRep || "—"}</td>
+                            <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 truncate max-w-[140px]">{m.accountManager || "—"}</td>
+                            <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap">
+                              <span className={`inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded ${style.bg} ${style.text}`}>{style.label}</span>
+                            </td>
+                            <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap">
+                              {m.meetingLink ? (
+                                <a
+                                  href={m.meetingLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-1 text-[#6800FF] hover:underline"
+                                >
+                                  <Video size={11} /> Join
+                                </a>
+                              ) : <span className="text-slate-400">—</span>}
+                            </td>
+                            <td className="border-b border-slate-100 px-3 py-2 truncate max-w-[180px]">
+                              <span className="text-slate-800">{m.contactName || "—"}</span>
+                            </td>
+                            <td className="border-b border-slate-100 px-3 py-2 text-slate-700 truncate max-w-[160px]">{m.contactTitle || "—"}</td>
+                            <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap">
+                              {m.contactEmail ? (
+                                <a href={`mailto:${m.contactEmail}`} onClick={(e) => e.stopPropagation()} className="text-[#6800FF] hover:underline">{m.contactEmail}</a>
+                              ) : <span className="text-slate-400">—</span>}
+                            </td>
+                            <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 tabular-nums">{m.contactNumber || "—"}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          };
+
+          return (
+            <div key={tableFlipped ? "dropoff" : "main"}>
+              {tableFlipped
+                ? renderTableCard(dropoffFiltered, "No Not Interested / No Show meetings yet.")
+                : renderTableCard(allFiltered, "No meetings match these filters.")}
             </div>
-          </div>
-        )}
+          );
+        })()}
       </section>
     </>
   );
@@ -1803,6 +1853,7 @@ function PortalRecentActivityCard({ meetings, onOpen }: { meetings: ClientDetail
           {recent.map((m, idx) => {
             const dotMap: Record<MeetingStatus, string> = {
               done: "bg-emerald-500", scheduled: "bg-amber-500", pipeline: "bg-indigo-500",
+              notInterested: "bg-rose-500", noShow: "bg-slate-500",
               signupInitiated: "bg-indigo-500", signupCompleted: "bg-violet-500", firstTransactionDone: "bg-fuchsia-500",
             };
             const dot = dotMap[m.meetingStatus] || "bg-slate-400";
@@ -1942,7 +1993,7 @@ function MeetingStatTile({ label, value, sub, badge, dot, active, onClick }: {
   value: number;
   sub?: string;
   badge?: string;
-  dot: "slate" | "amber" | "sky" | "emerald";
+  dot: "slate" | "amber" | "sky" | "emerald" | "rose";
   active?: boolean;
   onClick?: () => void;
 }) {
@@ -1950,6 +2001,7 @@ function MeetingStatTile({ label, value, sub, badge, dot, active, onClick }: {
     dot === "slate" ? "bg-slate-400" :
     dot === "amber" ? "bg-amber-500" :
     dot === "sky" ? "bg-sky-500" :
+    dot === "rose" ? "bg-rose-500" :
     "bg-emerald-500";
   const Tag = onClick ? "button" : "div";
   return (

@@ -40,7 +40,7 @@ const contactCols = [
   { label: "Geo", short: "Geo", bp: 80, w: 90 },
   { label: "Thyleads Rep", short: "Rep", bp: 110, w: 140 },
   { label: "Account Manager", short: "AM", bp: 130, w: 140 },
-  { label: "Meeting Status", short: "Status", bp: 120, w: 120 },
+  { label: "Meeting Status", short: "Status", bp: 140, w: 180 },
   { label: "Meeting Link", short: "Link", bp: 100, w: 100 },
   { label: "Contact Name", short: "Contact", bp: 120, w: 140 },
   { label: "Contact Title", short: "Title", bp: 110, w: 140 },
@@ -94,6 +94,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [tableFlipped, setTableFlipped] = useState(false);
   const [monthFilter, setMonthFilter] = useState<string>(() => new Date().toLocaleString("en-US", { month: "long" }));
   const availableMonths = useMemo(() => {
     const currentMonth = new Date().toLocaleString("en-US", { month: "long" });
@@ -195,6 +196,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
   const filtered = useMemo(() => {
     const rows = records.filter((r) => {
+      if (r.meetingStatus === "notInterested" || r.meetingStatus === "noShow") return false;
       if (monthFilter && r.month !== monthFilter) return false;
       if (statusFilter !== "all" && r.meetingStatus !== statusFilter) return false;
       if (search) {
@@ -211,12 +213,32 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     });
   }, [records, search, monthFilter, statusFilter]);
 
+  const dropoffFiltered = useMemo(() => {
+    const rows = records.filter((r) => {
+      if (r.meetingStatus !== "notInterested" && r.meetingStatus !== "noShow") return false;
+      if (monthFilter && r.month !== monthFilter) return false;
+      if (search) {
+        const q = search.toLowerCase();
+        return r.contactName.toLowerCase().includes(q) || r.salesRep.toLowerCase().includes(q) ||
+          r.geo.toLowerCase().includes(q) || r.companyName.toLowerCase().includes(q);
+      }
+      return true;
+    });
+    return [...rows].sort((a, b) => {
+      const aKey = `${a.meetingDate || "9999-12-31"} ${a.meetingTime || "23:59"}`;
+      const bKey = `${b.meetingDate || "9999-12-31"} ${b.meetingTime || "23:59"}`;
+      return aKey.localeCompare(bKey);
+    });
+  }, [records, search, monthFilter]);
+
   const monthCounts = useMemo(() => {
     const scope = records.filter((r) => !monthFilter || r.month === monthFilter);
     return {
       done: scope.filter((r) => r.meetingStatus === "done").length,
       scheduled: scope.filter((r) => r.meetingStatus === "scheduled").length,
       pipeline: scope.filter((r) => r.meetingStatus === "pipeline").length,
+      notInterested: scope.filter((r) => r.meetingStatus === "notInterested").length,
+      noShow: scope.filter((r) => r.meetingStatus === "noShow").length,
       signupInitiated: scope.filter((r) => r.meetingStatus === "signupInitiated").length,
       signupCompleted: scope.filter((r) => r.meetingStatus === "signupCompleted").length,
       firstTransactionDone: scope.filter((r) => r.meetingStatus === "firstTransactionDone").length,
@@ -797,7 +819,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 <input type="date" value={detailForm.meetingDate} onChange={(e) => setDetailForm({ ...detailForm, meetingDate: e.target.value })} className={inputClass} />
                 <input type="time" value={detailForm.meetingTime} onChange={(e) => setDetailForm({ ...detailForm, meetingTime: e.target.value })} className={inputClass} />
                 <select value={detailForm.meetingStatus} onChange={(e) => setDetailForm({ ...detailForm, meetingStatus: e.target.value as MeetingStatus })} className={inputClass}>
-                  {(isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline"] as MeetingStatus[])).map((s) => (
+                  {(isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline", "notInterested", "noShow"] as MeetingStatus[])).map((s) => (
                     <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
                   ))}
                 </select>
@@ -815,85 +837,111 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             </div>
           )}
 
-          <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
-            <div className="overflow-auto max-h-[70vh]">
-              <table className="w-full text-sm text-left" style={{ tableLayout: "fixed", minWidth: contactResize.widths.reduce((a, b) => a + b, 0) + (isPod ? 80 : 0) }}>
-                <colgroup>
-                  {contactResize.widths.map((w, i) => <col key={i} style={{ width: w }} />)}
-                  {isPod && <col style={{ width: 80 }} />}
-                </colgroup>
-                <thead className="sticky top-0 z-10">
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500 uppercase tracking-wider">
-                    {contactCols.map((col, i) => (
-                      <th key={i} title={col.label} className="relative px-4 py-3 font-semibold overflow-hidden text-ellipsis whitespace-nowrap bg-slate-50">
-                        {contactResize.widths[i] < col.bp ? col.short : col.label}
-                        <div onMouseDown={(e) => contactResize.onMouseDown(i, e)} className="absolute right-0 top-2 bottom-2 w-0.75 cursor-col-resize rounded-full bg-slate-200 hover:bg-[#5800DD] active:bg-[#6800FF] transition-colors" />
-                      </th>
-                    ))}
-                    {isPod && <th className="px-4 py-3 w-20"></th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filtered.map((r) => (
-                    <tr key={r.id} className="hover:bg-slate-50/80 transition-colors group">
-                      <td className="px-4 py-3 overflow-hidden">
-                        <button onClick={() => openMeetingPopup(r)} className="text-[#6800FF] hover:text-indigo-800 font-mono text-xs font-semibold hover:underline transition-colors">{r.meetingId}</button>
-                      </td>
-                      <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.month}</td>
-                      <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingDate}</td>
-                      <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingTime}</td>
-                      <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.companyName}</td>
-                      <td className="px-4 py-3 overflow-hidden"><span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 truncate">{r.geo}</span></td>
-                      <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.salesRep}</td>
-                      <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.accountManager}</td>
-                      <td className="px-4 py-3 overflow-hidden">
-                        <div className="flex items-center gap-1.5">
-                          {isPod ? (
-                            <select
-                              value={r.meetingStatus}
-                              onChange={(e) => updateDetail(id, r.id, { meetingStatus: e.target.value as MeetingStatus })}
-                              className={`px-2 py-0.5 rounded-md text-xs font-medium border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#6800FF]/30 appearance-none pr-5 bg-[length:8px_8px] bg-no-repeat bg-[right_0.4rem_center] ${STATUS_BADGE_CLASS[r.meetingStatus]}`}
-                              style={{ backgroundImage: "url(\"data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E\")" }}
-                              title="Update meeting status"
-                            >
-                              {(isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline"] as MeetingStatus[])).map((s) => (
-                                <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
-                              ))}
-                            </select>
-                          ) : (
-                            <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${STATUS_BADGE_CLASS[r.meetingStatus]}`}>
-                              {MEETING_STATUS_LABELS[r.meetingStatus]}
-                            </span>
-                          )}
-                          {clientRemarks[r.meetingId]?.remark && (
-                            <span className="w-2 h-2 rounded-full bg-[#6800FF] shrink-0" title="Has client remark" />
-                          )}
+          {(() => {
+            const renderRows = (rows: ClientDetail[], emptyText: string) => (
+              <tbody className="divide-y divide-slate-100">
+                {rows.map((r) => (
+                  <tr key={r.id} className="hover:bg-slate-50/80 transition-colors group">
+                    <td className="px-4 py-3 overflow-hidden">
+                      <button onClick={() => openMeetingPopup(r)} className="text-[#6800FF] hover:text-indigo-800 font-mono text-xs font-semibold hover:underline transition-colors">{r.meetingId}</button>
+                    </td>
+                    <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.month}</td>
+                    <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingDate}</td>
+                    <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingTime}</td>
+                    <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.companyName}</td>
+                    <td className="px-4 py-3 overflow-hidden"><span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 truncate">{r.geo}</span></td>
+                    <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.salesRep}</td>
+                    <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.accountManager}</td>
+                    <td className="px-4 py-3 overflow-hidden">
+                      <div className="flex items-center justify-center gap-1.5">
+                        {isPod ? (
+                          <select
+                            value={r.meetingStatus}
+                            onChange={(e) => updateDetail(id, r.id, { meetingStatus: e.target.value as MeetingStatus })}
+                            className={`px-2 py-0.5 rounded-md text-xs font-medium border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#6800FF]/30 appearance-none pr-5 bg-[length:8px_8px] bg-no-repeat bg-[right_0.4rem_center] ${STATUS_BADGE_CLASS[r.meetingStatus]}`}
+                            style={{ backgroundImage: "url(\"data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E\")" }}
+                            title="Update meeting status"
+                          >
+                            {(isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline", "notInterested", "noShow"] as MeetingStatus[])).map((s) => (
+                              <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${STATUS_BADGE_CLASS[r.meetingStatus]}`}>
+                            {MEETING_STATUS_LABELS[r.meetingStatus]}
+                          </span>
+                        )}
+                        {clientRemarks[r.meetingId]?.remark && (
+                          <span className="w-2 h-2 rounded-full bg-[#6800FF] shrink-0" title="Has client remark" />
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 overflow-hidden">
+                      {r.meetingLink ? <a href={r.meetingLink} target="_blank" rel="noopener noreferrer" className="text-[#6800FF] hover:text-indigo-800 text-xs font-medium">Join</a> : <span className="text-slate-300">—</span>}
+                    </td>
+                    <td className="px-4 py-3 font-medium text-slate-900 overflow-hidden truncate">{r.contactName}</td>
+                    <td className="px-4 py-3 text-slate-500 overflow-hidden truncate">{r.contactTitle}</td>
+                    <td className="px-4 py-3 overflow-hidden truncate"><a href={`mailto:${r.contactEmail}`} className="text-[#6800FF] hover:text-indigo-800">{r.contactEmail}</a></td>
+                    <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.contactNumber}</td>
+                    {isPod && (
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button onClick={() => startEditDetail(r)} className="p-1.5 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-[#f0e6ff] transition-colors"><Pencil size={14} /></button>
+                          {isAdmin && <ConfirmDelete onConfirm={() => handleDeleteDetail(r)} />}
                         </div>
                       </td>
-                      <td className="px-4 py-3 overflow-hidden">
-                        {r.meetingLink ? <a href={r.meetingLink} target="_blank" rel="noopener noreferrer" className="text-[#6800FF] hover:text-indigo-800 text-xs font-medium">Join</a> : <span className="text-slate-300">—</span>}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-slate-900 overflow-hidden truncate">{r.contactName}</td>
-                      <td className="px-4 py-3 text-slate-500 overflow-hidden truncate">{r.contactTitle}</td>
-                      <td className="px-4 py-3 overflow-hidden truncate"><a href={`mailto:${r.contactEmail}`} className="text-[#6800FF] hover:text-indigo-800">{r.contactEmail}</a></td>
-                      <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.contactNumber}</td>
-                      {isPod && (
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button onClick={() => startEditDetail(r)} className="p-1.5 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-[#f0e6ff] transition-colors"><Pencil size={14} /></button>
-                            <ConfirmDelete onConfirm={() => handleDeleteDetail(r)} />
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                  {filtered.length === 0 && (
-                    <tr><td colSpan={contactCols.length + (isPod ? 1 : 0)} className="px-4 py-12 text-center text-slate-400">{search ? "No results" : "No records yet"}</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                    )}
+                  </tr>
+                ))}
+                {rows.length === 0 && (
+                  <tr><td colSpan={contactCols.length + (isPod ? 1 : 0)} className="px-4 py-12 text-center text-slate-400">{emptyText}</td></tr>
+                )}
+              </tbody>
+            );
+
+            const renderTableCard = (rows: ClientDetail[], emptyText: string) => (
+              <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden h-full">
+                <div className="overflow-auto max-h-[70vh]">
+                  <table className="w-full text-sm text-center" style={{ tableLayout: "fixed", minWidth: contactResize.widths.reduce((a, b) => a + b, 0) + (isPod ? 80 : 0) }}>
+                    <colgroup>
+                      {contactResize.widths.map((w, i) => <col key={i} style={{ width: w }} />)}
+                      {isPod && <col style={{ width: 80 }} />}
+                    </colgroup>
+                    <thead className="sticky top-0 z-10">
+                      <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500 uppercase tracking-wider">
+                        {contactCols.map((col, i) => (
+                          <th key={i} title={col.label} className="relative px-4 py-3 font-semibold overflow-hidden text-ellipsis whitespace-nowrap bg-slate-50 text-center">
+                            {contactResize.widths[i] < col.bp ? col.short : col.label}
+                            <div onMouseDown={(e) => contactResize.onMouseDown(i, e)} className="absolute right-0 top-2 bottom-2 w-0.75 cursor-col-resize rounded-full bg-slate-200 hover:bg-[#5800DD] active:bg-[#6800FF] transition-colors" />
+                          </th>
+                        ))}
+                        {isPod && <th className="px-4 py-3 w-20"></th>}
+                      </tr>
+                    </thead>
+                    {renderRows(rows, emptyText)}
+                  </table>
+                </div>
+              </div>
+            );
+
+            return (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setTableFlipped((v) => !v)}
+                  className="absolute -top-9 right-0 z-30 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-semibold text-slate-600 hover:text-[#6800FF] hover:border-[#6800FF]/40 shadow-sm transition-colors"
+                  title={tableFlipped ? "Show all meetings" : "Show Not Interested / No Show drop-offs"}
+                >
+                  <RefreshCw size={12} /> {tableFlipped ? "All meetings" : `Drop-offs (${dropoffFiltered.length})`}
+                </button>
+                <div key={tableFlipped ? "dropoff" : "main"}>
+                  {tableFlipped
+                    ? renderTableCard(dropoffFiltered, "No Not Interested / No Show meetings yet")
+                    : renderTableCard(filtered, search ? "No results" : "No records yet")}
+                </div>
+              </div>
+            );
+          })()}
         </section>
         )}
 
@@ -1164,6 +1212,8 @@ const STATUS_BADGE_CLASS: Record<MeetingStatus, string> = {
   scheduled: "bg-amber-50 text-amber-700",
   done: "bg-emerald-50 text-emerald-700",
   pipeline: "bg-[#f0e6ff] text-indigo-700",
+  notInterested: "bg-rose-50 text-rose-700",
+  noShow: "bg-slate-100 text-slate-700",
   signupInitiated: "bg-indigo-50 text-indigo-700",
   signupCompleted: "bg-violet-50 text-violet-700",
   firstTransactionDone: "bg-fuchsia-50 text-fuchsia-700",
@@ -1177,6 +1227,7 @@ const FILTER_DOT: Record<string, string> = {
   indigo: "bg-indigo-500",
   violet: "bg-violet-500",
   fuchsia: "bg-fuchsia-500",
+  rose: "bg-rose-500",
 };
 
 const FILTER_RING: Record<string, string> = {
@@ -1187,13 +1238,14 @@ const FILTER_RING: Record<string, string> = {
   indigo: "ring-indigo-500/15 border-indigo-500",
   violet: "ring-violet-500/15 border-violet-500",
   fuchsia: "ring-fuchsia-500/15 border-fuchsia-500",
+  rose: "ring-rose-500/15 border-rose-500",
 };
 
 function MeetingFilterCard({ label, value, sub, dot, active, onClick }: {
   label: string;
   value: number;
   sub: string;
-  dot: "slate" | "amber" | "blue" | "emerald" | "indigo" | "violet" | "fuchsia";
+  dot: "slate" | "amber" | "blue" | "emerald" | "indigo" | "violet" | "fuchsia" | "rose";
   active: boolean;
   onClick: () => void;
 }) {

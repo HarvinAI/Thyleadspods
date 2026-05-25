@@ -16,7 +16,7 @@ const ClientDetailSchema = new Schema({
   accountManager: { type: String, default: "" },
   meetingDate: { type: String, default: "" },
   meetingTime: { type: String, default: "" },
-  meetingStatus: { type: String, enum: ["scheduled", "done", "pipeline", "signupInitiated", "signupCompleted", "firstTransactionDone"], default: "scheduled" },
+  meetingStatus: { type: String, enum: ["scheduled", "done", "pipeline", "notInterested", "noShow", "signupInitiated", "signupCompleted", "firstTransactionDone"], default: "scheduled" },
   meetingLink: { type: String, default: "" },
   companyName: { type: String, default: "" },
   contactName: { type: String, default: "" },
