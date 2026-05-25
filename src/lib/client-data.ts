@@ -35,6 +35,15 @@ export function meetingIdPrefix(clientName?: string | null): string {
   return slice.charAt(0).toUpperCase() + slice.slice(1).toLowerCase();
 }
 
+export function companyMeetingPrefix(companyName?: string | null): string {
+  const trimmed = (companyName || "").trim();
+  if (!trimmed) return "Company";
+  const first = trimmed.split(/[\s\-_/.,&]+/).find((w) => w.length > 0) || trimmed;
+  const cleaned = first.replace(/[^A-Za-z0-9]/g, "");
+  if (!cleaned) return "Company";
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1).toLowerCase();
+}
+
 const ID_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 function randomSuffix(len: number): string {

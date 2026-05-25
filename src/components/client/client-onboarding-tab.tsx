@@ -168,7 +168,7 @@ export default function ClientOnboardingTab({
         </div>
         <div className="px-3 py-2 bg-slate-50/60 flex items-center gap-1">
           <SubNav active={view === "onboarding"} onClick={() => setView("onboarding")} icon={ClipboardCheck} label="Onboarding" />
-          <SubNav active={view === "documents"} onClick={() => setView("documents")} icon={FolderOpen} label="Documents Uploadation" badge={documents.length} />
+          <SubNav active={view === "documents"} onClick={() => setView("documents")} icon={FolderOpen} label="Project Document Upload" badge={documents.length} />
         </div>
       </section>
 

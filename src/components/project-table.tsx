@@ -130,12 +130,12 @@ function PodDropdown({ value, onChange, pods, podMap, editable = true }: { value
 const columns = [
   { key: "client", label: "Client Name", short: "Client", breakpoint: 160, defaultWidth: 200, align: "left" as const },
   { key: "members", label: "Assigned Members", short: "Members", breakpoint: 160, defaultWidth: 240, align: "left" as const },
-  { key: "monthlyInt", label: "Monthly Target", short: "Monthly", breakpoint: 150, defaultWidth: 170, align: "right" as const },
-  { key: "weekly", label: "Weekly Target", short: "Weekly", breakpoint: 150, defaultWidth: 160, align: "right" as const },
-  { key: "completion", label: "Completion %", short: "Comp %", breakpoint: 140, defaultWidth: 200, align: "left" as const },
-  { key: "achieved", label: "Target Achieved", short: "Achieved", breakpoint: 150, defaultWidth: 180, align: "right" as const },
-  { key: "pipeline", label: "Pipeline", short: "Pipeline", breakpoint: 100, defaultWidth: 130, align: "right" as const },
-  { key: "health", label: "Health (to date)", short: "Health", breakpoint: 130, defaultWidth: 170, align: "center" as const },
+  { key: "monthlyInt", label: "Monthly Target", short: "Monthly", breakpoint: 130, defaultWidth: 110, align: "center" as const },
+  { key: "weekly", label: "Weekly Target", short: "Weekly", breakpoint: 130, defaultWidth: 100, align: "center" as const },
+  { key: "completion", label: "Completion %", short: "Comp %", breakpoint: 130, defaultWidth: 260, align: "center" as const },
+  { key: "achieved", label: "Target Achieved", short: "Achieved", breakpoint: 140, defaultWidth: 120, align: "center" as const },
+  { key: "pipeline", label: "Pipeline", short: "Pipeline", breakpoint: 100, defaultWidth: 90, align: "center" as const },
+  { key: "health", label: "Health (to date)", short: "Health", breakpoint: 130, defaultWidth: 240, align: "center" as const },
 ];
 
 function EditableNameCell({ project, editable, onSave, href, remarkCount, staticLogoSrc }: { project: ClientProject; editable: boolean; onSave: (patch: Partial<ClientProject>) => void; href: string; remarkCount: number; staticLogoSrc: string | null }) {
@@ -382,7 +382,7 @@ function EditableTargetCell({ value, editable, onSave }: { value: number; editab
   if (!editable || !editing) {
     return (
       <td
-        className={`px-6 py-4 text-right tabular-nums font-medium text-slate-900 overflow-hidden truncate ${editable ? "cursor-pointer hover:bg-[#6800FF]/5 transition-colors" : ""}`}
+        className={`px-3 py-4 text-center tabular-nums font-medium text-slate-900 overflow-hidden truncate ${editable ? "cursor-pointer hover:bg-[#6800FF]/5 transition-colors" : ""}`}
         onDoubleClick={() => { if (editable) { setDraft(String(value)); setEditing(true); } }}
         title={editable ? "Double-click to edit" : undefined}
       >
@@ -403,7 +403,7 @@ function EditableTargetCell({ value, editable, onSave }: { value: number; editab
           if (e.key === "Enter") { onSave(Number(draft) || 0); setEditing(false); }
           if (e.key === "Escape") setEditing(false);
         }}
-        className="w-full px-3 py-2 text-right text-sm font-medium border-2 border-[#6800FF] rounded-lg bg-white focus:outline-none tabular-nums"
+        className="w-full px-3 py-2 text-center text-sm font-medium border-2 border-[#6800FF] rounded-lg bg-white focus:outline-none tabular-nums"
       />
     </td>
   );
@@ -762,7 +762,7 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
 
       <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="text-sm text-left" style={{ tableLayout: "fixed", width: colWidths.reduce((a, b) => a + b, 0) }}>
+            <table className="text-sm text-left w-full" style={{ tableLayout: "fixed", minWidth: colWidths.reduce((a, b) => a + b, 0) }}>
               <colgroup>
                 {colWidths.map((w, i) => (
                   <col key={i} style={{ width: w }} />
@@ -774,8 +774,8 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
                     <th
                       key={col.key}
                       title={col.label}
-                      className={`relative px-6 py-4 font-semibold text-slate-600 text-xs uppercase tracking-wider overflow-hidden text-ellipsis whitespace-nowrap ${
-                        col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left"
+                      className={`relative ${col.align === "center" ? "px-3" : "px-6"} py-4 font-semibold text-slate-600 text-xs uppercase tracking-wider overflow-hidden text-ellipsis whitespace-nowrap ${
+                        col.align === "center" ? "text-center" : "text-left"
                       }`}
                     >
                       {colWidths[i] < col.breakpoint ? col.short : col.label}
@@ -822,7 +822,7 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
                       <EditableTargetCell value={project.monthlyTargetInternal} editable={isAdmin} onSave={(v) => updateProject(project.id, { monthlyTargetInternal: v })} />
                       <EditableTargetCell value={weeklyTarget} editable={false} onSave={() => {}} />
 
-                      <td className="px-6 py-4 overflow-hidden">
+                      <td className="px-3 py-4 overflow-hidden">
                         <div className="flex items-center gap-2 min-w-0" title={`${completed} of ${project.monthlyTargetInternal} monthly target (${percent}%)`}>
                           <div className="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
                             <div
@@ -838,7 +838,7 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
                         </div>
                       </td>
 
-                      <td className="px-6 py-4 text-right overflow-hidden">
+                      <td className="px-3 py-4 text-center overflow-hidden">
                         <span className="text-base font-semibold text-slate-900 tabular-nums" title={`${completed} of ${project.monthlyTargetInternal} monthly target`}>
                           {completed}/{project.monthlyTargetInternal || "?"}
                         </span>
@@ -847,7 +847,7 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
                         )}
                       </td>
 
-                      <td className="px-6 py-4 text-right overflow-hidden">
+                      <td className="px-3 py-4 text-center overflow-hidden">
                         {(() => {
                           const pipelineCount = getFilteredPipeline(project);
                           return pipelineCount > 0 ? (
@@ -863,7 +863,7 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
                         })()}
                       </td>
 
-                      <td className="px-6 py-4 overflow-hidden">
+                      <td className="px-3 py-4 overflow-hidden">
                         <div className="flex justify-center">
                           <span
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border whitespace-nowrap ${hc.bg} ${hc.text} ${hc.border}`}

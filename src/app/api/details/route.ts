@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import ClientDetail from "@/lib/models/client-detail";
+import { nextMeetingId, isNewFormatMeetingId } from "@/lib/meeting-id";
 
 export async function GET() {
   await connectDB();
@@ -20,12 +21,32 @@ export async function POST(req: NextRequest) {
   if (!projectId || !detail?.id) {
     return NextResponse.json({ error: "projectId and detail.id required" }, { status: 400 });
   }
+
+  const existing = await ClientDetail
+    .findOne({ projectId, id: detail.id })
+    .select("meetingId")
+    .lean<{ meetingId?: string } | null>();
+
+  const existingMeetingId = (existing?.meetingId || "").trim();
+  const incomingMeetingId = typeof detail.meetingId === "string" ? detail.meetingId.trim() : "";
+
+  let meetingId = "";
+  if (existingMeetingId && isNewFormatMeetingId(existingMeetingId)) {
+    meetingId = existingMeetingId;
+  } else if (incomingMeetingId && isNewFormatMeetingId(incomingMeetingId)) {
+    meetingId = incomingMeetingId;
+  } else {
+    meetingId = await nextMeetingId(detail.clientName);
+  }
+
+  const finalDetail = { ...detail, meetingId };
+
   await ClientDetail.findOneAndUpdate(
     { projectId, id: detail.id },
-    { $set: { projectId, ...detail } },
+    { $set: { projectId, ...finalDetail } },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, detail: finalDetail });
 }
 
 export async function PATCH(req: NextRequest) {

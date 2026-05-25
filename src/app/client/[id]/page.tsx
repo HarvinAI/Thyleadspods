@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
 import { usePods } from "@/lib/pod-context";
 import { useSidebar } from "@/lib/sidebar-context";
-import { isWiseClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, generateMeetingId, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
+import { isWiseClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { fireSideCannons } from "@/lib/confetti-side-cannons";
 import ConfirmDelete from "@/components/confirm-delete";
@@ -33,8 +33,6 @@ const GEO_OPTIONS = ["India", "US", "UK", "UAE", "Canada", "Australia", "APAC", 
 
 const contactCols = [
   { label: "Meeting ID", short: "MID", bp: 100, w: 110 },
-  { label: "Account ID", short: "AID", bp: 100, w: 110 },
-  { label: "Lead ID", short: "LID", bp: 100, w: 110 },
   { label: "Month", short: "Mon", bp: 90, w: 100 },
   { label: "Meeting Date", short: "Date", bp: 120, w: 130 },
   { label: "Meeting Time", short: "Time", bp: 120, w: 120 },
@@ -255,10 +253,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     } else {
       const uuid = crypto.randomUUID();
       const newId = `d${uuid}`;
-      const meetingId = generateMeetingId(clientName);
-      // Resolve global Account/Lead IDs (fire-and-forget; the row is saved
-      // immediately and the registry call patches the IDs in once it returns).
-      addDetail(id, { id: newId, meetingId, ...payload, accountManager: "", remarks: "", additionalInfo: "", meetingSummary: "" });
+      addDetail(id, { id: newId, meetingId: "", ...payload, accountManager: "", remarks: "", additionalInfo: "", meetingSummary: "" });
       void fetch("/api/admin/resolve-account-lead", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -843,12 +838,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <tr key={r.id} className="hover:bg-slate-50/80 transition-colors group">
                       <td className="px-4 py-3 overflow-hidden">
                         <button onClick={() => openMeetingPopup(r)} className="text-[#6800FF] hover:text-indigo-800 font-mono text-xs font-semibold hover:underline transition-colors">{r.meetingId}</button>
-                      </td>
-                      <td className="px-4 py-3 overflow-hidden">
-                        <span className="font-mono text-xs text-slate-600 truncate" title="Account ID">{r.accountId || "—"}</span>
-                      </td>
-                      <td className="px-4 py-3 overflow-hidden">
-                        <span className="font-mono text-xs text-slate-600 truncate" title="Lead ID">{r.leadId || "—"}</span>
                       </td>
                       <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.month}</td>
                       <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingDate}</td>

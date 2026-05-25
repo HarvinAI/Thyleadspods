@@ -4,7 +4,7 @@ import ClientDetail from "@/lib/models/client-detail";
 import Project from "@/lib/models/project";
 import InboxThread from "@/lib/models/inbox-thread";
 import { fetchAllCampaigns, fetchLeadInCampaign } from "@/lib/smartlead";
-import { generateMeetingId } from "@/lib/client-data";
+import { nextMeetingId } from "@/lib/meeting-id";
 import { resolveAccountAndLead } from "@/lib/master-registry";
 
 const TRACKED_CATEGORIES = new Set([
@@ -197,13 +197,18 @@ export async function recordPipelineLead(args: {
   });
 
   await connectDB();
+  const existingRow = await ClientDetail
+    .findOne({ projectId: project.projectId, id: rowId })
+    .select("meetingId")
+    .lean<{ meetingId?: string } | null>();
+  const meetingId = (existingRow?.meetingId || "").trim() || await nextMeetingId(project.clientName);
   await ClientDetail.updateOne(
     { projectId: project.projectId, id: rowId },
     {
       $setOnInsert: {
         projectId: project.projectId,
         id: rowId,
-        meetingId: generateMeetingId(project.clientName),
+        meetingId,
         accountId: resolved.accountId,
         leadId: resolved.leadId,
         meetingStatus: "pipeline",

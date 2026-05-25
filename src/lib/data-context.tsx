@@ -128,7 +128,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ projectId, detail }),
-    });
+    })
+      .then((res) => res.json().catch(() => null))
+      .then((data) => {
+        const canonical = data?.detail as Partial<ClientDetail> | undefined;
+        if (!canonical) return;
+        setDetails((prev) => ({
+          ...prev,
+          [projectId]: (prev[projectId] ?? []).map((d) =>
+            d.id === detail.id ? { ...d, ...canonical } : d
+          ),
+        }));
+      })
+      .catch(() => undefined);
     const contact = detail.contactName || detail.companyName || "a new contact";
     notifyAdmins(`${podPrefix()} added ${contact} to ${projectName(projectId)}`);
   }
