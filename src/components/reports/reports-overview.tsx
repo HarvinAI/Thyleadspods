@@ -1,0 +1,1256 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Send, MailOpen, MessageSquare, ThumbsUp, Calendar, DollarSign, RefreshCw, Download, Loader2, Users as UsersIcon, Activity, Megaphone, FileText, Building2, AlertTriangle } from "lucide-react";
+
+type RangePreset = "7d" | "14d" | "30d" | "90d";
+
+type Kpis = {
+  emailsSent: number;
+  openRate: number;
+  replyRate: number;
+  positiveReplyRate: number;
+  meetingsBooked: number;
+  pipelineGenerated: number;
+};
+
+type TrendSeries = {
+  labels: string[];
+  isoDates: string[];
+  sent: number[];
+  opens: number[];
+  replies: number[];
+  meetings: number[];
+};
+
+type DonutSlice = { label: string; value: number; color: string };
+
+type AtAGlance = {
+  activeCampaigns: number;
+  totalAccounts: number;
+  totalLeads: number;
+  emailsInPipeline: number;
+  bounced: number;
+  unsubscribed: number;
+};
+
+type TopCampaign = {
+  id: string | null;
+  name: string;
+  projectId: string;
+  sent: number;
+  replies: number;
+  replyRate: number;
+  positive: number;
+  positiveRate: number;
+  angles: string[];
+};
+
+type TopAngle = { angle: string; sent: number; replies: number; positive: number; replyRate: number; positiveRate: number };
+
+type CampaignFull = {
+  id: string | null;
+  smartleadId: string;
+  name: string;
+  projectId: string;
+  status: string;
+  sent: number;
+  opens: number;
+  replies: number;
+  positive: number;
+  bounces: number;
+  unsubs: number;
+  openRate: number;
+  replyRate: number;
+  positiveRate: number;
+  angles: string[];
+};
+
+type AccountsBreakdown = {
+  total: number;
+  byBand: { high: number; good: number; needs: number; low: number; none: number };
+  byIndustry: Array<{ label: string; value: number }>;
+  byLocation: Array<{ label: string; value: number }>;
+  top: Array<{ domain: string; company: string; industry: string; location: string; finalScore: number | null; projectId: string }>;
+};
+
+type LeadsFunnel = { totalLeads: number; sent: number; opened: number; replied: number; positive: number; meetings: number };
+type Persona = { key: string; label: string; count: number; sampleTitles: string[] };
+type MeetingRow = { projectId: string; company: string; status: string; date: string };
+type MeetingsConversion = { booked: number; completed: number; signupInitiated: number; signupCompleted: number; firstTransaction: number };
+type StoryStep = { step: number; campaigns: number; sentEstimate: number; subjects: Array<{ subject: string; campaign: string }> };
+type WeeklyTrend = { labels: string[]; sent: number[]; opens: number[]; replies: number[]; meetings: number[] };
+type MemberRow = { rep: string; meetings: number; completed: number; scheduled: number; pipeline: number; signupCompleted: number; firstTransaction: number; noShow: number; notInterested: number; completionRate: number; conversionRate: number };
+type ReplyTiming = { byHour: number[]; byDayOfWeek: number[]; avgLatencyHours: number; totalReplies: number; bestHour: number; bestDay: number; sources: { smartleadReplies: number; meetings: number } };
+type TimingBucket = { label: string; total: number; byHour: number[]; byDayOfWeek: number[]; bestHour: number; bestDay: number };
+type TopSubject = { subject: string; sent: number; opened: number; replied: number; openRate: number; replyRate: number; campaigns: string[] };
+
+type ReportPayload = {
+  projectId: string | null;
+  projectName: string;
+  range: RangePreset;
+  days: number;
+  from: string;
+  to: string;
+  kpis: Kpis;
+  trend: TrendSeries;
+  weeklyTrend: WeeklyTrend;
+  repliesByOutcome: DonutSlice[];
+  meetingsByOutcome: DonutSlice[];
+  atAGlance: AtAGlance;
+  topCampaigns: TopCampaign[];
+  topAngles: TopAngle[];
+  campaignsFull: CampaignFull[];
+  accountsBreakdown: AccountsBreakdown;
+  leadsFunnel: LeadsFunnel;
+  leadsByCompany: Array<{ label: string; value: number }>;
+  personas: Persona[];
+  meetingsList: MeetingRow[];
+  meetingsConversion: MeetingsConversion;
+  stories: StoryStep[];
+  members: MemberRow[];
+  replyTiming: ReplyTiming;
+  topSubjects: TopSubject[];
+  smartleadConfigured: boolean;
+  campaignsTracked: number;
+  campaignsTotal?: number;
+  truncated?: boolean;
+  clientNameFilter?: string | null;
+  availableClients?: string[];
+  timingByIndustry?: TimingBucket[];
+  timingByPersona?: TimingBucket[];
+};
+
+type Tab = "summary" | "campaigns" | "accounts" | "leads" | "personas" | "angles" | "stories" | "meetings" | "trends";
+
+const TABS: Array<{ key: Tab; label: string }> = [
+  { key: "summary", label: "Summary" },
+  { key: "campaigns", label: "Campaigns" },
+  { key: "accounts", label: "Accounts" },
+  { key: "leads", label: "Leads" },
+  { key: "personas", label: "Personas" },
+  { key: "angles", label: "Angles" },
+  { key: "stories", label: "Stories" },
+  { key: "meetings", label: "Meetings" },
+  { key: "trends", label: "Trends" },
+];
+
+const RANGE_OPTIONS: Array<{ value: RangePreset; label: string }> = [
+  { value: "7d", label: "Last 7 days" },
+  { value: "14d", label: "Last 14 days" },
+  { value: "30d", label: "Last 30 days" },
+  { value: "90d", label: "Last 90 days" },
+];
+
+function fmtInt(n: number): string {
+  return n.toLocaleString();
+}
+
+function fmtPct(n: number): string {
+  return `${n.toFixed(n < 10 ? 1 : 1)}%`;
+}
+
+export default function ReportsOverview({ projectId, title, subtitle }: { projectId?: string; title?: string; subtitle?: string }) {
+  const router = useRouter();
+  const [range, setRange] = useState<RangePreset>("30d");
+  const [tab, setTab] = useState<Tab>("summary");
+  const [data, setData] = useState<ReportPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [clientFilter, setClientFilter] = useState<string>("");
+
+  async function load(showSpinner = true) {
+    if (showSpinner) setLoading(true);
+    else setRefreshing(true);
+    setError("");
+    try {
+      const params = new URLSearchParams();
+      if (projectId) params.set("projectId", projectId);
+      params.set("range", range);
+      if (!projectId && clientFilter) params.set("clientName", clientFilter);
+      const res = await fetch(`/api/reports/overview?${params.toString()}`, { cache: "no-store" });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to load report");
+      setData(json);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }
+
+  useEffect(() => { void load(true); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [projectId, range, clientFilter]);
+
+  function exportReport() {
+    if (!data) return;
+    const rows: string[][] = [];
+    rows.push(["Metric", "Value"]);
+    rows.push(["Range", `${data.from} → ${data.to}`]);
+    rows.push(["Emails Sent", String(data.kpis.emailsSent)]);
+    rows.push(["Open Rate (%)", String(data.kpis.openRate)]);
+    rows.push(["Reply Rate (%)", String(data.kpis.replyRate)]);
+    rows.push(["Positive Reply Rate (%)", String(data.kpis.positiveReplyRate)]);
+    rows.push(["Meetings Booked", String(data.kpis.meetingsBooked)]);
+    rows.push(["Pipeline (in-progress)", String(data.kpis.pipelineGenerated)]);
+    rows.push([]);
+    rows.push(["Top Campaigns", "Sent", "Reply Rate %", "Positive %"]);
+    for (const c of data.topCampaigns) rows.push([c.name, String(c.sent), String(c.replyRate), String(c.positiveRate)]);
+    const csv = rows.map((r) => r.map((cell) => { const s = String(cell ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\r\n");
+    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `report_${data.projectName.replace(/\s+/g, "_")}_${data.from}_to_${data.to}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const headerTitle = title || (projectId ? `${data?.projectName || "Client"} Report` : "Master Report");
+  const headerSub = subtitle || "Performance and insights across your outbound campaigns";
+
+  return (
+    <div className="space-y-4">
+      <header className="flex items-start justify-between gap-3 flex-wrap">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-[20px] font-bold text-slate-900">{headerTitle}</h1>
+            {data && <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-violet-50 text-[#6800FF]">{data.campaignsTracked} campaign{data.campaignsTracked === 1 ? "" : "s"}</span>}
+          </div>
+          <p className="text-[12px] text-slate-500 mt-0.5">{headerSub} {data && <span className="ml-2 text-slate-400">· {data.from} → {data.to}</span>}</p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          {!projectId && data?.availableClients && data.availableClients.length > 0 && (
+            <select
+              value={clientFilter}
+              onChange={(e) => setClientFilter(e.target.value)}
+              className="px-2.5 py-1 text-[11.5px] font-semibold bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
+              title="Scope this report to a specific client"
+            >
+              <option value="">All clients</option>
+              {data.availableClients.map((name) => (
+                <option key={name} value={name}>{name}</option>
+              ))}
+            </select>
+          )}
+          <div className="inline-flex items-center bg-white border border-slate-200 rounded-lg p-0.5">
+            {RANGE_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                onClick={() => setRange(opt.value)}
+                className={`px-2.5 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${
+                  range === opt.value ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {opt.label.replace("Last ", "")}
+              </button>
+            ))}
+          </div>
+          <button onClick={() => load(false)} disabled={loading || refreshing} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Refresh">
+            <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
+          </button>
+          <button onClick={exportReport} disabled={!data} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">
+            <Download size={12} /> Export Report
+          </button>
+        </div>
+      </header>
+
+      <nav className="flex items-center gap-5 border-b border-slate-200 overflow-x-auto">
+        {TABS.map((t) => {
+          const active = tab === t.key;
+          return (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              className={`pb-2 -mb-px text-[12.5px] font-semibold transition-colors border-b-2 whitespace-nowrap ${
+                active ? "text-[#6800FF] border-[#6800FF]" : "text-slate-500 hover:text-slate-700 border-transparent"
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </nav>
+
+      {loading ? (
+        <div className="bg-white border border-slate-200 rounded-xl py-20 flex items-center justify-center text-sm text-slate-500">
+          <Loader2 size={14} className="animate-spin mr-2" /> Loading report…
+        </div>
+      ) : error ? (
+        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">{error}</div>
+      ) : !data ? null : tab === "summary" ? (
+        <SummaryTab data={data} onOpenCampaign={(projectId, localId) => {
+          if (localId && projectId) router.push(`/client/${projectId}/campaigns/${localId}`);
+        }} />
+      ) : tab === "campaigns" ? (
+        <CampaignsTab data={data} onOpenCampaign={(projectId, localId) => {
+          if (localId && projectId) router.push(`/client/${projectId}/campaigns/${localId}`);
+        }} />
+      ) : tab === "accounts" ? (
+        <AccountsTab data={data} onOpen={(pid) => router.push(`/client/${pid}?tab=accounts`)} />
+      ) : tab === "leads" ? (
+        <LeadsTab data={data} />
+      ) : tab === "personas" ? (
+        <PersonasTab data={data} />
+      ) : tab === "angles" ? (
+        <AnglesTab data={data} />
+      ) : tab === "stories" ? (
+        <StoriesTab data={data} />
+      ) : tab === "meetings" ? (
+        <MeetingsTab data={data} onOpenClient={(pid) => router.push(`/client/${pid}`)} />
+      ) : tab === "trends" ? (
+        <TrendsTab data={data} />
+      ) : null}
+
+      {!data?.smartleadConfigured && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-[12px] text-amber-800 inline-flex items-center gap-1.5">
+          <AlertTriangle size={11} /> Smartlead API key is not configured — engagement metrics show zeros. Set <code className="px-1 py-0.5 bg-amber-100 rounded">SMARTLEAD_API_KEY</code> in <code className="px-1 py-0.5 bg-amber-100 rounded">.env.local</code>.
+        </div>
+      )}
+      {data?.truncated && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-[12px] text-amber-800 inline-flex items-center gap-1.5">
+          <AlertTriangle size={11} /> Showing the top {data.campaignsTracked} of {data.campaignsTotal} linked campaigns to stay within the request budget. Open a client to see all of theirs.
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampaign: (projectId: string, localId: string | null) => void }) {
+  const kpis = data.kpis;
+  const tiles = [
+    { label: "Emails Sent", value: fmtInt(kpis.emailsSent), accent: "indigo" as const, icon: Send },
+    { label: "Open Rate", value: fmtPct(kpis.openRate), accent: "sky" as const, icon: MailOpen },
+    { label: "Reply Rate", value: fmtPct(kpis.replyRate), accent: "violet" as const, icon: MessageSquare },
+    { label: "Positive Reply Rate", value: fmtPct(kpis.positiveReplyRate), accent: "emerald" as const, icon: ThumbsUp },
+    { label: "Meetings Booked", value: fmtInt(kpis.meetingsBooked), accent: "amber" as const, icon: Calendar },
+    { label: "In Pipeline", value: fmtInt(kpis.pipelineGenerated), accent: "rose" as const, icon: DollarSign },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {tiles.map((t) => <KpiCard key={t.label} {...t} />)}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-3">
+        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h3 className="text-[13px] font-bold text-slate-900">Performance Trend</h3>
+              <p className="text-[10.5px] text-slate-500">Sent / Opens / Replies / Meetings per day</p>
+            </div>
+            <div className="flex items-center gap-3 text-[10.5px] flex-wrap justify-end">
+              <Legend color="#6800FF" label="Sent" />
+              <Legend color="#0ea5e9" label="Opens" />
+              <Legend color="#10b981" label="Replies" />
+              <Legend color="#f59e0b" label="Meetings" />
+            </div>
+          </div>
+          <TrendLineChart series={data.trend} />
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-2">Replies by Outcome</h3>
+          <Donut data={data.repliesByOutcome} centerLabel="Total Replies" centerValue={data.repliesByOutcome.reduce((s, x) => s + x.value, 0)} />
+          <ul className="mt-3 space-y-1.5">
+            {data.repliesByOutcome.map((o) => (
+              <li key={o.label} className="flex items-center justify-between text-[11.5px]">
+                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: o.color }} /><span className="text-slate-700">{o.label}</span></span>
+                <span className="tabular-nums font-semibold text-slate-900">{o.value}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-2">Meetings by Outcome</h3>
+          {data.meetingsByOutcome.length === 0 ? (
+            <div className="h-[200px] flex items-center justify-center text-[11.5px] text-slate-400">No meetings logged in range.</div>
+          ) : (
+            <>
+              <Donut data={data.meetingsByOutcome} centerLabel="Total Meetings" centerValue={data.meetingsByOutcome.reduce((s, x) => s + x.value, 0)} />
+              <ul className="mt-3 space-y-1.5">
+                {data.meetingsByOutcome.map((o) => (
+                  <li key={o.label} className="flex items-center justify-between text-[11.5px]">
+                    <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: o.color }} /><span className="text-slate-700">{o.label}</span></span>
+                    <span className="tabular-nums font-semibold text-slate-900">{o.value}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-3">
+        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-[13px] font-bold text-slate-900">Top Performing Campaigns</h3>
+            <span className="text-[10.5px] text-slate-400">By reply rate</span>
+          </div>
+          {data.topCampaigns.length === 0 ? (
+            <div className="py-8 text-center text-[12px] text-slate-400">No campaigns with engagement data yet.</div>
+          ) : (
+            <table className="w-full text-[12px]">
+              <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-slate-200">
+                  <th className="text-left py-2">Campaign</th>
+                  <th className="text-right py-2">Sent</th>
+                  <th className="text-right py-2">Reply %</th>
+                  <th className="text-right py-2">Positive %</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.topCampaigns.map((c) => (
+                  <tr key={`${c.projectId}-${c.id || c.name}`} className="hover:bg-slate-50/60">
+                    <td className="py-2">
+                      <button
+                        onClick={() => onOpenCampaign(c.projectId, c.id)}
+                        disabled={!c.id}
+                        className="text-left text-slate-800 hover:text-[#6800FF] disabled:text-slate-700 disabled:hover:text-slate-700 truncate inline-block max-w-[260px]"
+                        title={c.name}
+                      >
+                        {c.name}
+                      </button>
+                      {c.angles.length > 0 && <p className="text-[10px] text-slate-400 truncate">{c.angles.join(" · ")}</p>}
+                    </td>
+                    <td className="py-2 text-right tabular-nums text-slate-700">{fmtInt(c.sent)}</td>
+                    <td className="py-2 text-right tabular-nums">
+                      <ScorePillNumeric value={c.replyRate} formatter={(v) => fmtPct(v)} />
+                    </td>
+                    <td className="py-2 text-right tabular-nums">
+                      <ScorePillNumeric value={c.positiveRate} formatter={(v) => fmtPct(v)} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-3">Top Performing Angles</h3>
+          {data.topAngles.length === 0 ? (
+            <div className="py-8 text-center text-[12px] text-slate-400">Add angles to campaigns to see this breakdown.</div>
+          ) : (
+            <ul className="space-y-2">
+              {data.topAngles.map((a) => (
+                <li key={a.angle} className="flex items-center justify-between gap-2 text-[12px]">
+                  <span className="text-slate-700 truncate">{a.angle}</span>
+                  <span className="inline-flex items-center gap-2 shrink-0">
+                    <span className="text-[10.5px] text-slate-400 tabular-nums">{fmtInt(a.sent)} sent</span>
+                    <ScorePillNumeric value={a.replyRate} formatter={(v) => fmtPct(v)} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-3">At a Glance</h3>
+          <ul className="space-y-2 text-[12px]">
+            <GlanceRow icon={Megaphone} label="Active Campaigns" value={data.atAGlance.activeCampaigns} />
+            <GlanceRow icon={Building2} label="Total Accounts" value={data.atAGlance.totalAccounts} />
+            <GlanceRow icon={UsersIcon} label="Total Leads" value={data.atAGlance.totalLeads} />
+            <GlanceRow icon={Send} label="In Pipeline (un-sent)" value={data.atAGlance.emailsInPipeline} />
+            <GlanceRow icon={Activity} label="Bounced" value={data.atAGlance.bounced} />
+            <GlanceRow icon={FileText} label="Unsubscribed" value={data.atAGlance.unsubscribed} />
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function KpiCard({ label, value, accent, icon: Icon }: { label: string; value: string; accent: "violet" | "indigo" | "sky" | "emerald" | "amber" | "rose"; icon: React.ComponentType<{ size?: number; className?: string }> }) {
+  const accentMap: Record<string, string> = {
+    violet: "bg-violet-50 text-violet-700",
+    indigo: "bg-indigo-50 text-indigo-700",
+    sky: "bg-sky-50 text-sky-700",
+    emerald: "bg-emerald-50 text-emerald-700",
+    amber: "bg-amber-50 text-amber-700",
+    rose: "bg-rose-50 text-rose-700",
+  };
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl p-3 hover:border-slate-300 transition-colors">
+      <div className="flex items-center justify-between">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
+        <span className={`w-6 h-6 rounded-md flex items-center justify-center ${accentMap[accent]}`}><Icon size={11} /></span>
+      </div>
+      <p className="text-[22px] font-bold text-slate-900 tabular-nums leading-none mt-2">{value}</p>
+    </div>
+  );
+}
+
+function Legend({ color, label }: { color: string; label: string }) {
+  return <span className="inline-flex items-center gap-1 text-slate-600"><span className="w-2.5 h-2.5 rounded-full" style={{ background: color }} /> {label}</span>;
+}
+
+function GlanceRow({ icon: Icon, label, value, suffix }: { icon: React.ComponentType<{ size?: number; className?: string }>; label: string; value: number; suffix?: string }) {
+  return (
+    <li className="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-b-0">
+      <span className="inline-flex items-center gap-2 text-slate-600">
+        <Icon size={12} className="text-slate-400" />
+        {label}
+      </span>
+      <span className="tabular-nums font-bold text-slate-900">{suffix === "%" ? value.toFixed(1) : fmtInt(value)}{suffix || ""}</span>
+    </li>
+  );
+}
+
+function ScorePillNumeric({ value, formatter }: { value: number; formatter: (v: number) => string }) {
+  const cls =
+    value >= 10 ? "bg-emerald-50 text-emerald-700"
+    : value >= 5 ? "bg-sky-50 text-sky-700"
+    : value >= 2 ? "bg-amber-50 text-amber-700"
+    : "bg-slate-50 text-slate-500";
+  return <span className={`inline-flex items-center justify-center min-w-[44px] px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${cls}`}>{formatter(value)}</span>;
+}
+
+function TrendLineChart({ series }: { series: TrendSeries }) {
+  if (series.labels.length === 0) return <div className="h-[220px] flex items-center justify-center text-[11.5px] text-slate-400">No data.</div>;
+  const all = [...series.sent, ...series.opens, ...series.replies, ...series.meetings];
+  const sum = all.reduce((a, b) => a + b, 0);
+  if (sum === 0) return <div className="h-[220px] flex items-center justify-center text-[11.5px] text-slate-400">No activity in selected range.</div>;
+  const w = 720, h = 240, padL = 32, padR = 14, padT = 14, padB = 26;
+  const innerW = w - padL - padR;
+  const innerH = h - padT - padB;
+  const max = Math.max(1, ...all);
+  const n = series.labels.length;
+  const xFor = (i: number) => padL + (i / Math.max(1, n - 1)) * innerW;
+  const yFor = (v: number) => padT + innerH - (v / max) * innerH;
+  const path = (arr: number[]) => arr.map((v, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(v).toFixed(1)}`).join(" ");
+  const ticks = 4;
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto">
+      {Array.from({ length: ticks + 1 }, (_, i) => {
+        const y = padT + (i / ticks) * innerH;
+        const value = Math.round(max - (i / ticks) * max);
+        return (
+          <g key={i}>
+            <line x1={padL} x2={padL + innerW} y1={y} y2={y} stroke="#e2e8f0" strokeDasharray="2 3" />
+            <text x={padL - 6} y={y + 3} textAnchor="end" fontSize="9" fill="#94a3b8">{value}</text>
+          </g>
+        );
+      })}
+      {series.labels.map((lbl, i) => {
+        const step = Math.ceil(n / 8);
+        return i % step === 0 ? <text key={i} x={xFor(i)} y={padT + innerH + 14} fontSize="9" fill="#94a3b8" textAnchor="middle">{lbl}</text> : null;
+      })}
+      <path d={path(series.sent)} fill="none" stroke="#6800FF" strokeWidth={1.8} />
+      <path d={path(series.opens)} fill="none" stroke="#0ea5e9" strokeWidth={1.8} />
+      <path d={path(series.replies)} fill="none" stroke="#10b981" strokeWidth={1.8} />
+      <path d={path(series.meetings)} fill="none" stroke="#f59e0b" strokeWidth={1.8} />
+    </svg>
+  );
+}
+
+function Donut({ data, centerLabel, centerValue }: { data: DonutSlice[]; centerLabel: string; centerValue: number }) {
+  const size = 180;
+  const stroke = 24;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const sum = data.reduce((s, d) => s + d.value, 0) || 1;
+  const segments = data.reduce<Array<{ label: string; color: string; len: number; offset: number }>>((acc, d) => {
+    const len = (d.value / sum) * c;
+    const prevOffset = acc.length ? acc[acc.length - 1].offset + acc[acc.length - 1].len : 0;
+    acc.push({ label: d.label, color: d.color, len, offset: prevOffset });
+    return acc;
+  }, []);
+  return (
+    <div className="flex items-center justify-center relative">
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="#e2e8f0" strokeWidth={stroke} fill="none" />
+        {segments.map((seg) => (
+          <circle
+            key={seg.label}
+            cx={size / 2} cy={size / 2} r={r}
+            stroke={seg.color} strokeWidth={stroke} fill="none"
+            strokeDasharray={`${seg.len} ${c}`}
+            strokeDashoffset={-seg.offset}
+            strokeLinecap="butt"
+          />
+        ))}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+        <p className="text-[22px] font-bold text-slate-900 tabular-nums leading-none">{centerValue}</p>
+        <p className="text-[10px] text-slate-500 mt-0.5">{centerLabel}</p>
+      </div>
+    </div>
+  );
+}
+
+function StatusBadgeMini({ status }: { status: string }) {
+  const map: Record<string, string> = {
+    active: "bg-emerald-50 text-emerald-700",
+    planning: "bg-slate-100 text-slate-600",
+    paused: "bg-amber-50 text-amber-700",
+    completed: "bg-sky-50 text-sky-700",
+    archived: "bg-slate-100 text-slate-500",
+  };
+  const cls = map[status] || map.planning;
+  return <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${cls}`}>{status}</span>;
+}
+
+function CampaignsTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampaign: (projectId: string, localId: string | null) => void }) {
+  const [sort, setSort] = useState<"replyRate" | "positiveRate" | "sent" | "name">("replyRate");
+  const sorted = useMemo(() => {
+    const out = [...data.campaignsFull];
+    if (sort === "name") out.sort((a, b) => a.name.localeCompare(b.name));
+    else if (sort === "sent") out.sort((a, b) => b.sent - a.sent);
+    else if (sort === "positiveRate") out.sort((a, b) => b.positiveRate - a.positiveRate || b.sent - a.sent);
+    else out.sort((a, b) => b.replyRate - a.replyRate || b.sent - a.sent);
+    return out;
+  }, [data.campaignsFull, sort]);
+
+  if (sorted.length === 0) {
+    return <EmptyState icon={Activity} title="No campaigns yet" hint="Link a Smartlead campaign to a client to see metrics here." />;
+  }
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <h3 className="text-[13px] font-bold text-slate-900">All campaigns ({sorted.length})</h3>
+        <div className="inline-flex items-center gap-1">
+          <label className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Sort</label>
+          <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="px-2 py-1 text-[11.5px] bg-white border border-slate-200 rounded-lg">
+            <option value="replyRate">Reply Rate</option>
+            <option value="positiveRate">Positive Rate</option>
+            <option value="sent">Volume (Sent)</option>
+            <option value="name">Name</option>
+          </select>
+        </div>
+      </div>
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="max-h-[60vh] overflow-y-auto">
+          <table className="w-full text-[12px]">
+            <thead className="sticky top-0 bg-slate-50 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+              <tr className="border-b border-slate-200">
+                <th className="text-left px-3 py-2.5">Campaign</th>
+                <th className="text-left px-3 py-2.5">Status</th>
+                <th className="text-right px-3 py-2.5">Sent</th>
+                <th className="text-right px-3 py-2.5">Open %</th>
+                <th className="text-right px-3 py-2.5">Reply %</th>
+                <th className="text-right px-3 py-2.5">Positive %</th>
+                <th className="text-right px-3 py-2.5">Bounces</th>
+                <th className="text-right px-3 py-2.5">Unsubs</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {sorted.map((c) => (
+                <tr key={`${c.projectId}-${c.id || c.smartleadId}`} className="hover:bg-slate-50/60">
+                  <td className="px-3 py-2.5">
+                    <button onClick={() => onOpenCampaign(c.projectId, c.id)} disabled={!c.id} className="text-left text-slate-900 hover:text-[#6800FF] disabled:hover:text-slate-900 truncate inline-block max-w-[280px]" title={c.name}>{c.name}</button>
+                    {c.angles.length > 0 && <p className="text-[10px] text-slate-400 truncate">{c.angles.join(" · ")}</p>}
+                  </td>
+                  <td className="px-3 py-2.5"><StatusBadgeMini status={c.status} /></td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{fmtInt(c.sent)}</td>
+                  <td className="px-3 py-2.5 text-right"><ScorePillNumeric value={c.openRate} formatter={fmtPct} /></td>
+                  <td className="px-3 py-2.5 text-right"><ScorePillNumeric value={c.replyRate} formatter={fmtPct} /></td>
+                  <td className="px-3 py-2.5 text-right"><ScorePillNumeric value={c.positiveRate} formatter={fmtPct} /></td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-slate-500">{fmtInt(c.bounces)}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-slate-500">{fmtInt(c.unsubs)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AccountsTab({ data, onOpen }: { data: ReportPayload; onOpen: (projectId: string) => void }) {
+  const b = data.accountsBreakdown;
+  if (b.total === 0) {
+    return <EmptyState icon={Building2} title="No accounts yet" hint="Upload accounts or connect a Google Sheet for a client to see this tab." />;
+  }
+  const bandTiles = [
+    { label: "High Priority", value: b.byBand.high, color: "bg-emerald-50 text-emerald-700" },
+    { label: "Good Fit", value: b.byBand.good, color: "bg-sky-50 text-sky-700" },
+    { label: "Needs Attention", value: b.byBand.needs, color: "bg-amber-50 text-amber-700" },
+    { label: "Low Priority", value: b.byBand.low, color: "bg-rose-50 text-rose-700" },
+    { label: "Unscored", value: b.byBand.none, color: "bg-slate-100 text-slate-600" },
+  ];
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        {bandTiles.map((t) => (
+          <div key={t.label} className="bg-white border border-slate-200 rounded-xl p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{t.label}</p>
+            <p className="text-[20px] font-bold tabular-nums text-slate-900 mt-1">{fmtInt(t.value)}</p>
+            <span className={`mt-1 inline-block px-2 py-0.5 rounded text-[10px] font-bold ${t.color}`}>{b.total ? `${Math.round((t.value / b.total) * 100)}%` : "0%"}</span>
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-2">By Industry</h3>
+          <BarList items={b.byIndustry} />
+        </div>
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-2">By Location</h3>
+          <BarList items={b.byLocation} />
+        </div>
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-2">Top Accounts (by Final Score)</h3>
+          <ul className="space-y-1.5 max-h-[260px] overflow-y-auto">
+            {b.top.map((a) => (
+              <li key={`${a.projectId}-${a.domain}`} className="flex items-center justify-between gap-2 text-[12px]">
+                <button onClick={() => onOpen(a.projectId)} className="text-left text-slate-700 hover:text-[#6800FF] truncate">{a.company || a.domain}</button>
+                {a.finalScore != null && <ScorePillNumeric value={a.finalScore} formatter={(v) => String(Math.round(v))} />}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LeadsTab({ data }: { data: ReportPayload }) {
+  const f = data.leadsFunnel;
+  const steps = [
+    { label: "Total Leads", value: f.totalLeads, color: "#94a3b8" },
+    { label: "Sent", value: f.sent, color: "#6800FF" },
+    { label: "Opened", value: f.opened, color: "#0ea5e9" },
+    { label: "Replied", value: f.replied, color: "#10b981" },
+    { label: "Positive", value: f.positive, color: "#22c55e" },
+    { label: "Meetings", value: f.meetings, color: "#f59e0b" },
+  ];
+  const max = Math.max(1, ...steps.map((s) => s.value));
+  return (
+    <div className="space-y-3">
+      <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <h3 className="text-[13px] font-bold text-slate-900 mb-3">Lead Conversion Funnel</h3>
+        <ul className="space-y-2">
+          {steps.map((s, i) => {
+            const widthPct = (s.value / max) * 100;
+            const prev = i > 0 ? steps[i - 1].value : 0;
+            const dropPct = i > 0 && prev > 0 ? Math.round((s.value / prev) * 1000) / 10 : null;
+            return (
+              <li key={s.label}>
+                <div className="flex items-center justify-between text-[11.5px] mb-1">
+                  <span className="font-semibold text-slate-700">{s.label}</span>
+                  <span className="tabular-nums text-slate-600">{fmtInt(s.value)}{dropPct != null && <span className="ml-2 text-slate-400">{dropPct}% of previous</span>}</span>
+                </div>
+                <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full rounded-full transition-all" style={{ width: `${widthPct}%`, background: s.color }} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-2">Leads by Company (top 12)</h3>
+          {data.leadsByCompany.length === 0 ? <p className="text-[12px] text-slate-400">No company data on uploaded leads.</p> : <BarList items={data.leadsByCompany} />}
+        </div>
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-2">Engagement Quality</h3>
+          <ul className="space-y-2 text-[12px]">
+            <GlanceRow icon={MailOpen} label="Open rate" value={data.kpis.openRate} suffix="%" />
+            <GlanceRow icon={MessageSquare} label="Reply rate" value={data.kpis.replyRate} suffix="%" />
+            <GlanceRow icon={ThumbsUp} label="Positive reply rate" value={data.kpis.positiveReplyRate} suffix="%" />
+            <GlanceRow icon={Calendar} label="Meetings booked" value={data.kpis.meetingsBooked} />
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PersonasTab({ data }: { data: ReportPayload }) {
+  if (data.personas.length === 0) {
+    return <EmptyState icon={UsersIcon} title="No persona data yet" hint="Upload leads with a Job Title column (or sync from Google Sheet) — we'll group them automatically." />;
+  }
+  const totalLeads = data.personas.reduce((s, p) => s + p.count, 0) || 1;
+  return (
+    <div className="space-y-3">
+      <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <h3 className="text-[13px] font-bold text-slate-900 mb-3">Lead Personas ({data.personas.length})</h3>
+        <p className="text-[10.5px] text-slate-400 mb-3">Grouped from job titles in uploaded leads. {fmtInt(totalLeads)} leads classified.</p>
+        <table className="w-full text-[12px]">
+          <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <tr className="border-b border-slate-200">
+              <th className="text-left py-2">Persona</th>
+              <th className="text-right py-2">Leads</th>
+              <th className="text-right py-2">Share</th>
+              <th className="text-left py-2 pl-4">Sample Titles</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {data.personas.map((p) => {
+              const share = (p.count / totalLeads) * 100;
+              return (
+                <tr key={p.key} className="hover:bg-slate-50/60">
+                  <td className="py-2 font-semibold text-slate-800">{p.label}</td>
+                  <td className="py-2 text-right tabular-nums text-slate-700">{fmtInt(p.count)}</td>
+                  <td className="py-2 text-right">
+                    <div className="inline-flex items-center gap-2">
+                      <div className="w-24 h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="h-full bg-violet-500 rounded-full" style={{ width: `${Math.min(100, share)}%` }} />
+                      </div>
+                      <span className="tabular-nums text-slate-600 text-[11px]">{share.toFixed(1)}%</span>
+                    </div>
+                  </td>
+                  <td className="py-2 pl-4">
+                    <div className="flex flex-wrap gap-1">
+                      {p.sampleTitles.slice(0, 4).map((t) => (
+                        <span key={t} className="px-1.5 py-0.5 text-[10px] bg-slate-100 text-slate-600 rounded">{t}</span>
+                      ))}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function AnglesTab({ data }: { data: ReportPayload }) {
+  if (data.topAngles.length === 0) {
+    return <EmptyState icon={MessageSquare} title="No angles configured" hint="Add angles to your campaigns (comma-separated) to see this breakdown." />;
+  }
+  return (
+    <div className="space-y-3">
+      <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <h3 className="text-[13px] font-bold text-slate-900 mb-3">All Angles ({data.topAngles.length})</h3>
+        <table className="w-full text-[12px]">
+          <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <tr className="border-b border-slate-200">
+              <th className="text-left py-2">Angle</th>
+              <th className="text-right py-2">Sent</th>
+              <th className="text-right py-2">Replies</th>
+              <th className="text-right py-2">Positive</th>
+              <th className="text-right py-2">Reply %</th>
+              <th className="text-right py-2">Positive %</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {data.topAngles.map((a) => (
+              <tr key={a.angle} className="hover:bg-slate-50/60">
+                <td className="py-2 font-semibold text-slate-800">{a.angle}</td>
+                <td className="py-2 text-right tabular-nums text-slate-700">{fmtInt(a.sent)}</td>
+                <td className="py-2 text-right tabular-nums text-slate-700">{fmtInt(a.replies)}</td>
+                <td className="py-2 text-right tabular-nums text-slate-700">{fmtInt(a.positive)}</td>
+                <td className="py-2 text-right"><ScorePillNumeric value={a.replyRate} formatter={fmtPct} /></td>
+                <td className="py-2 text-right"><ScorePillNumeric value={a.positiveRate} formatter={fmtPct} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-3 text-[10px] text-slate-400">Engagement is proportionally split across each campaign&apos;s angles.</p>
+      </div>
+    </div>
+  );
+}
+
+function StoriesTab({ data }: { data: ReportPayload }) {
+  if (data.stories.length === 0 && data.topSubjects.length === 0) {
+    return <EmptyState icon={FileText} title="No sequence data yet" hint="Push sequences to Smartlead from any linked campaign — we'll surface the subject lines and step coverage here." />;
+  }
+  return (
+    <div className="space-y-3">
+      {data.topSubjects.length > 0 && (
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+            <h3 className="text-[13px] font-bold text-slate-900">Top Subject Lines by Reply Rate</h3>
+            <span className="text-[10.5px] text-slate-400">Sampled from live Smartlead statistics (top {data.topSubjects.length})</span>
+          </div>
+          <table className="w-full text-[12px]">
+            <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <tr className="border-b border-slate-200">
+                <th className="text-left py-2">Subject</th>
+                <th className="text-right py-2">Sent</th>
+                <th className="text-right py-2">Open %</th>
+                <th className="text-right py-2">Reply %</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {data.topSubjects.map((s) => (
+                <tr key={s.subject} className="hover:bg-slate-50/60">
+                  <td className="py-2 max-w-[420px]">
+                    <p className="text-slate-800 truncate" title={s.subject}>{s.subject}</p>
+                    {s.campaigns.length > 0 && <p className="text-[10px] text-slate-400 truncate">{s.campaigns.slice(0, 3).join(" · ")}{s.campaigns.length > 3 ? ` +${s.campaigns.length - 3}` : ""}</p>}
+                  </td>
+                  <td className="py-2 text-right tabular-nums text-slate-600">{fmtInt(s.sent)}</td>
+                  <td className="py-2 text-right"><ScorePillNumeric value={s.openRate} formatter={fmtPct} /></td>
+                  <td className="py-2 text-right"><ScorePillNumeric value={s.replyRate} formatter={fmtPct} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {data.stories.length > 0 && (
+        <p className="text-[11.5px] text-slate-500">Sequence step performance across {data.stories.length} step{data.stories.length === 1 ? "" : "s"}.</p>
+      )}
+      <div className="space-y-3">
+        {data.stories.map((s) => (
+          <div key={s.step} className="bg-white border border-slate-200 rounded-xl p-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
+              <h3 className="text-[13px] font-bold text-slate-900">Step {s.step}</h3>
+              <div className="text-[10.5px] text-slate-500">
+                <span className="font-semibold text-slate-700">{s.campaigns}</span> campaign{s.campaigns === 1 ? "" : "s"} · ~<span className="font-semibold text-slate-700">{fmtInt(s.sentEstimate)}</span> sent
+              </div>
+            </div>
+            {s.subjects.length === 0 ? (
+              <p className="text-[11.5px] text-slate-400">No subject lines at this step (inline reply).</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {s.subjects.map((x, i) => (
+                  <li key={i} className="flex items-start gap-2 text-[12px]">
+                    <span className="shrink-0 w-1.5 h-1.5 rounded-full bg-[#6800FF] mt-2" />
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-800 truncate">{x.subject}</p>
+                      <p className="text-[10px] text-slate-400 truncate">{x.campaign}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MeetingsTab({ data, onOpenClient }: { data: ReportPayload; onOpenClient: (projectId: string) => void }) {
+  const c = data.meetingsConversion;
+  const conversionSteps = [
+    { label: "Booked (scheduled + done)", value: c.booked, color: "#0ea5e9" },
+    { label: "Completed", value: c.completed, color: "#10b981" },
+    { label: "Signup Initiated", value: c.signupInitiated, color: "#a855f7" },
+    { label: "Signup Completed", value: c.signupCompleted, color: "#22c55e" },
+    { label: "First Transaction", value: c.firstTransaction, color: "#f59e0b" },
+  ];
+  const max = Math.max(1, ...conversionSteps.map((s) => s.value));
+  if (data.meetingsList.length === 0 && c.booked === 0) {
+    return <EmptyState icon={Calendar} title="No meetings logged yet" hint="Meetings appear here automatically as you log them on the Meeting Details tab." />;
+  }
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <div className="lg:col-span-1 bg-white border border-slate-200 rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-3">Conversion Funnel</h3>
+          <ul className="space-y-2">
+            {conversionSteps.map((s, i) => {
+              const widthPct = (s.value / max) * 100;
+              const prev = i > 0 ? conversionSteps[i - 1].value : 0;
+              const conv = i > 0 && prev > 0 ? Math.round((s.value / prev) * 1000) / 10 : null;
+              return (
+                <li key={s.label}>
+                  <div className="flex items-center justify-between text-[11.5px] mb-1">
+                    <span className="font-semibold text-slate-700">{s.label}</span>
+                    <span className="tabular-nums text-slate-600">{fmtInt(s.value)}{conv != null && <span className="ml-1.5 text-slate-400">({conv}%)</span>}</span>
+                  </div>
+                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-full rounded-full" style={{ width: `${widthPct}%`, background: s.color }} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-3">Recent Meetings ({data.meetingsList.length})</h3>
+          <div className="max-h-[420px] overflow-y-auto">
+            <table className="w-full text-[12px]">
+              <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 bg-white">
+                <tr className="border-b border-slate-200">
+                  <th className="text-left py-2">Company</th>
+                  <th className="text-left py-2">Date</th>
+                  <th className="text-left py-2">Status</th>
+                  {!data.projectId && <th className="text-left py-2">Client</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.meetingsList.map((m, i) => (
+                  <tr key={i} className="hover:bg-slate-50/60">
+                    <td className="py-2 text-slate-800">{m.company || "—"}</td>
+                    <td className="py-2 text-slate-600 tabular-nums">{m.date || "—"}</td>
+                    <td className="py-2"><StatusBadgeMini status={m.status} /></td>
+                    {!data.projectId && (
+                      <td className="py-2">
+                        <button onClick={() => onOpenClient(m.projectId)} className="text-[#6800FF] hover:underline text-[11px]">{m.projectId}</button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {data.members.length > 0 && (
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-3">By Sales Rep ({data.members.length})</h3>
+          <table className="w-full text-[12px]">
+            <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <tr className="border-b border-slate-200">
+                <th className="text-left py-2">Member</th>
+                <th className="text-right py-2">Meetings</th>
+                <th className="text-right py-2">Completed</th>
+                <th className="text-right py-2">Scheduled</th>
+                <th className="text-right py-2">Pipeline</th>
+                <th className="text-right py-2">Signups</th>
+                <th className="text-right py-2">No Show</th>
+                <th className="text-right py-2">Not Interested</th>
+                <th className="text-right py-2">Completion %</th>
+                <th className="text-right py-2">Conversion %</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {data.members.map((m) => (
+                <tr key={m.rep} className="hover:bg-slate-50/60">
+                  <td className="py-2 font-semibold text-slate-800">{m.rep}</td>
+                  <td className="py-2 text-right tabular-nums text-slate-700">{fmtInt(m.meetings)}</td>
+                  <td className="py-2 text-right tabular-nums text-emerald-700 font-semibold">{fmtInt(m.completed)}</td>
+                  <td className="py-2 text-right tabular-nums text-sky-700">{fmtInt(m.scheduled)}</td>
+                  <td className="py-2 text-right tabular-nums text-violet-700">{fmtInt(m.pipeline)}</td>
+                  <td className="py-2 text-right tabular-nums text-emerald-600">{fmtInt(m.signupCompleted + m.firstTransaction)}</td>
+                  <td className="py-2 text-right tabular-nums text-slate-500">{fmtInt(m.noShow)}</td>
+                  <td className="py-2 text-right tabular-nums text-rose-600">{fmtInt(m.notInterested)}</td>
+                  <td className="py-2 text-right"><ScorePillNumeric value={m.completionRate} formatter={fmtPct} /></td>
+                  <td className="py-2 text-right"><ScorePillNumeric value={m.conversionRate} formatter={fmtPct} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TrendsTab({ data }: { data: ReportPayload }) {
+  const w = data.weeklyTrend;
+  const wSum = w.sent.reduce((s, v) => s + v, 0);
+  return (
+    <div className="space-y-3">
+      <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
+          <h3 className="text-[13px] font-bold text-slate-900">Weekly Trend (last {w.labels.length} weeks)</h3>
+          <div className="flex items-center gap-3 text-[10.5px]">
+            <Legend color="#6800FF" label="Sent" />
+            <Legend color="#0ea5e9" label="Opens" />
+            <Legend color="#10b981" label="Replies" />
+            <Legend color="#f59e0b" label="Meetings" />
+          </div>
+        </div>
+        {wSum === 0 ? (
+          <div className="h-[200px] flex items-center justify-center text-[11.5px] text-slate-400">No weekly activity to plot.</div>
+        ) : (
+          <TrendLineChart series={{ labels: w.labels, isoDates: w.labels, sent: w.sent, opens: w.opens, replies: w.replies, meetings: w.meetings }} />
+        )}
+      </div>
+      <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <h3 className="text-[13px] font-bold text-slate-900 mb-2">Daily Trend (last {data.trend.labels.length} days)</h3>
+        <TrendLineChart series={data.trend} />
+      </div>
+      <ReplyTimingPanel timing={data.replyTiming} />
+      <TimingBreakdownPanel title="Timing by Industry" subtitle="Best engagement hour & day per industry — derived from meeting logs + account industry." buckets={data.timingByIndustry} />
+      <TimingBreakdownPanel title="Timing by Persona" subtitle="Best engagement hour & day per persona — derived from meeting logs + contact title." buckets={data.timingByPersona} />
+    </div>
+  );
+}
+
+function TimingBreakdownPanel({ title, subtitle, buckets }: { title: string; subtitle: string; buckets?: TimingBucket[] }) {
+  const rows = (buckets || []).filter((b) => b.total > 0);
+  if (rows.length === 0) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <h3 className="text-[13px] font-bold text-slate-900 mb-1">{title}</h3>
+        <p className="text-[11.5px] text-slate-400">{subtitle}</p>
+        <p className="text-[11.5px] text-slate-400 mt-3">Not enough data yet — log meetings or sync industries on accounts to surface this breakdown.</p>
+      </div>
+    );
+  }
+  const formatHour = (h: number) => {
+    if (h < 0) return "—";
+    if (h === 0) return "12a";
+    if (h < 12) return `${h}a`;
+    if (h === 12) return "12p";
+    return `${h - 12}p`;
+  };
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl p-4">
+      <div className="flex items-start justify-between mb-3 gap-3 flex-wrap">
+        <div>
+          <h3 className="text-[13px] font-bold text-slate-900">{title}</h3>
+          <p className="text-[11px] text-slate-500 mt-0.5">{subtitle}</p>
+        </div>
+        <span className="text-[10.5px] text-slate-400">{rows.length} group{rows.length === 1 ? "" : "s"}</span>
+      </div>
+      <table className="w-full text-[12px]">
+        <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          <tr className="border-b border-slate-200">
+            <th className="text-left py-2">Group</th>
+            <th className="text-right py-2">Signals</th>
+            <th className="text-center py-2">Best Hour</th>
+            <th className="text-center py-2">Best Day</th>
+            <th className="text-left py-2 pl-3">Hour Distribution</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {rows.map((b) => {
+            const maxHour = Math.max(1, ...b.byHour);
+            return (
+              <tr key={b.label} className="hover:bg-slate-50/60">
+                <td className="py-2 font-semibold text-slate-800">{b.label}</td>
+                <td className="py-2 text-right tabular-nums text-slate-700">{fmtInt(b.total)}</td>
+                <td className="py-2 text-center">
+                  {b.bestHour >= 0
+                    ? <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700">{formatHour(b.bestHour)}</span>
+                    : <span className="text-slate-300">—</span>}
+                </td>
+                <td className="py-2 text-center">
+                  {b.bestDay >= 0
+                    ? <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-violet-50 text-violet-700">{DAYS_OF_WEEK_LABELS[b.bestDay]}</span>
+                    : <span className="text-slate-300">—</span>}
+                </td>
+                <td className="py-2 pl-3">
+                  <div className="grid grid-cols-24 gap-px h-5 max-w-[360px]" style={{ gridTemplateColumns: "repeat(24, minmax(0, 1fr))" }}>
+                    {b.byHour.map((v, h) => {
+                      const intensity = v / maxHour;
+                      const isBest = h === b.bestHour && v > 0;
+                      return (
+                        <div
+                          key={h}
+                          title={`${formatHour(h)} · ${v}`}
+                          className="h-full rounded-sm"
+                          style={{
+                            background: v === 0 ? "#f1f5f9" : isBest ? "#10b981" : `rgba(104, 0, 255, ${Math.max(0.15, intensity)})`,
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const DAYS_OF_WEEK_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function ReplyTimingPanel({ timing }: { timing: ReplyTiming }) {
+  const sources = timing.sources || { smartleadReplies: 0, meetings: 0 };
+  if (timing.totalReplies === 0) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <h3 className="text-[13px] font-bold text-slate-900 mb-2">Best Engagement Times</h3>
+        <p className="text-[11.5px] text-slate-400">No reply or meeting timestamps available yet — we'll surface this as Smartlead replies and logged meetings come in.</p>
+      </div>
+    );
+  }
+  const maxHour = Math.max(1, ...timing.byHour);
+  const maxDay = Math.max(1, ...timing.byDayOfWeek);
+  const formatHour = (h: number) => {
+    if (h === 0) return "12a";
+    if (h < 12) return `${h}a`;
+    if (h === 12) return "12p";
+    return `${h - 12}p`;
+  };
+  const sourceParts: string[] = [];
+  if (sources.smartleadReplies) sourceParts.push(`${fmtInt(sources.smartleadReplies)} Smartlead replies`);
+  if (sources.meetings) sourceParts.push(`${fmtInt(sources.meetings)} meetings`);
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl p-4">
+      <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+        <h3 className="text-[13px] font-bold text-slate-900">Best Engagement Times</h3>
+        <div className="flex items-center gap-3 text-[10.5px] text-slate-500 flex-wrap">
+          {sourceParts.length > 0 && <span>{sourceParts.join(" · ")}</span>}
+          {timing.avgLatencyHours > 0 && <span>Avg reply latency: <strong className="text-slate-700">{timing.avgLatencyHours}h</strong></span>}
+          {timing.bestHour >= 0 && <span>Best hour: <strong className="text-emerald-700">{formatHour(timing.bestHour)}</strong></span>}
+          {timing.bestDay >= 0 && <span>Best day: <strong className="text-emerald-700">{DAYS_OF_WEEK_LABELS[timing.bestDay]}</strong></span>}
+        </div>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div>
+          <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-2">By Hour of Day</p>
+          <div className="grid grid-cols-12 gap-1">
+            {timing.byHour.map((v, h) => {
+              const pct = (v / maxHour) * 100;
+              const isBest = h === timing.bestHour && v > 0;
+              return (
+                <div key={h} className="flex flex-col items-center gap-1" title={`${formatHour(h)} · ${v} replies`}>
+                  <div className="w-full h-16 bg-slate-50 rounded flex items-end overflow-hidden">
+                    <div className={`w-full rounded-t ${isBest ? "bg-emerald-500" : "bg-violet-400"}`} style={{ height: `${pct}%` }} />
+                  </div>
+                  <span className="text-[8.5px] text-slate-400 font-mono">{formatHour(h)}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <div>
+          <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-2">By Day of Week</p>
+          <ul className="space-y-1.5">
+            {DAYS_OF_WEEK_LABELS.map((dayLabel, d) => {
+              const v = timing.byDayOfWeek[d];
+              const pct = (v / maxDay) * 100;
+              const isBest = d === timing.bestDay && v > 0;
+              return (
+                <li key={dayLabel}>
+                  <div className="flex items-center justify-between text-[11px] mb-0.5">
+                    <span className={`font-semibold ${isBest ? "text-emerald-700" : "text-slate-700"}`}>{dayLabel}</span>
+                    <span className="tabular-nums text-slate-500">{fmtInt(v)}</span>
+                  </div>
+                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div className={`h-full rounded-full ${isBest ? "bg-emerald-500" : "bg-violet-400"}`} style={{ width: `${pct}%` }} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({ icon: Icon, title, hint }: { icon: React.ComponentType<{ size?: number; className?: string }>; title: string; hint: string }) {
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl px-5 py-16 text-center">
+      <Icon size={28} className="text-slate-300 mx-auto mb-2" />
+      <p className="font-semibold text-slate-700 text-[13px]">{title}</p>
+      <p className="text-[12px] text-slate-500 mt-1">{hint}</p>
+    </div>
+  );
+}
+
+function BarList({ items }: { items: Array<{ label: string; value: number }> }) {
+  if (items.length === 0) return <p className="text-[12px] text-slate-400">No data.</p>;
+  const max = Math.max(1, ...items.map((i) => i.value));
+  return (
+    <ul className="space-y-1.5">
+      {items.map((it) => (
+        <li key={it.label}>
+          <div className="flex items-center justify-between text-[11.5px] mb-0.5">
+            <span className="text-slate-700 truncate">{it.label}</span>
+            <span className="tabular-nums text-slate-500 ml-2">{fmtInt(it.value)}</span>
+          </div>
+          <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+            <div className="h-full bg-violet-500 rounded-full" style={{ width: `${(it.value / max) * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}

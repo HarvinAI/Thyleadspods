@@ -56,6 +56,7 @@ const TTL_BY_PATH: Array<{ test: RegExp; ttl: number }> = [
   { test: /\/campaigns\/[^/]+\/schedule$/, ttl: 5 * 60_000 },
   { test: /\/campaigns\/[^/]+\/statistics/, ttl: 3 * 60_000 },
   { test: /\/campaigns\/[^/]+\/analytics$/, ttl: 60_000 },
+  { test: /\/campaigns\/[^/]+\/analytics-by-date/, ttl: 5 * 60_000 },
   { test: /\/campaigns\/[^/]+\/leads/, ttl: 3 * 60_000 },
   { test: /\/campaigns\/[^/]+$/, ttl: 5 * 60_000 },
   { test: /\/campaigns$/, ttl: 2 * 60_000 },
@@ -344,6 +345,37 @@ export async function fetchCampaignAnalytics(campaignId: string): Promise<Smartl
   return smartleadFetch<SmartleadAnalytics>(`/campaigns/${encodeURIComponent(campaignId)}/analytics`);
 }
 
+export interface SmartleadAnalyticsByDate {
+  sent_count?: number;
+  open_count?: number;
+  unique_open_count?: number;
+  click_count?: number;
+  unique_click_count?: number;
+  reply_count?: number;
+  unique_reply_count?: number;
+  bounce_count?: number;
+  unsubscribed_count?: number;
+  total_count?: number;
+}
+
+export async function fetchCampaignAnalyticsByDate(
+  campaignId: string,
+  startDate: string,
+  endDate: string,
+): Promise<SmartleadAnalyticsByDate | null> {
+  const qs = `start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`;
+  const path = `/campaigns/${encodeURIComponent(campaignId)}/analytics-by-date?${qs}`;
+  try {
+    const data = await smartleadFetch<SmartleadAnalyticsByDate | { analytics?: SmartleadAnalyticsByDate }>(path);
+    if (data && typeof data === "object" && "analytics" in data && (data as { analytics?: SmartleadAnalyticsByDate }).analytics) {
+      return (data as { analytics: SmartleadAnalyticsByDate }).analytics;
+    }
+    return (data as SmartleadAnalyticsByDate) || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchCampaignSequences(campaignId: string): Promise<SmartleadSequenceStep[]> {
   const data = await smartleadFetch<SmartleadSequenceStep[] | { sequences: SmartleadSequenceStep[] }>(`/campaigns/${encodeURIComponent(campaignId)}/sequences`);
   if (Array.isArray(data)) return data;
@@ -399,8 +431,18 @@ async function refreshAllEmailAccounts(): Promise<SmartleadEmailAccount[]> {
   return out;
 }
 
-export async function fetchAllEmailAccounts(): Promise<SmartleadEmailAccount[]> {
+export async function fetchAllEmailAccounts(opts?: { force?: boolean }): Promise<SmartleadEmailAccount[]> {
   const now = Date.now();
+  if (opts?.force) {
+    responseCache.delete(ALL_ACCOUNTS_PATH);
+    inFlight.delete(ALL_ACCOUNTS_PATH);
+    const refresh = refreshAllEmailAccounts().finally(() => inFlight.delete(ALL_ACCOUNTS_PATH));
+    inFlight.set(ALL_ACCOUNTS_PATH, refresh);
+    const deadline = new Promise<SmartleadEmailAccount[]>((resolve) => {
+      setTimeout(() => resolve([]), ALL_ACCOUNTS_DEADLINE_MS * 2);
+    });
+    return Promise.race([refresh, deadline]);
+  }
   const mem = responseCache.get(ALL_ACCOUNTS_PATH);
   if (mem && mem.expiresAt > now) return mem.value as SmartleadEmailAccount[];
 
@@ -896,3 +938,244 @@ export function aggregateAnalytics(rows: SmartleadAnalytics[]) {
     unsubscribeRate: safePct(totals.unsubscribes, totals.sent),
   };
 }
+
+async function smartleadPost<T>(path: string, body: unknown): Promise<T> {
+  const key = apiKey();
+  const sep = path.includes("?") ? "&" : "?";
+  const url = `${BASE_URL}${path}${sep}api_key=${encodeURIComponent(key)}`;
+  await waitForRateBudget();
+  await acquireSlot();
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+  } finally {
+    releaseSlot();
+  }
+  if (res.ok) {
+    const text = await res.text();
+    if (!text) return undefined as unknown as T;
+    try { return JSON.parse(text) as T; } catch { return text as unknown as T; }
+  }
+  const text = await res.text().catch(() => "");
+  if (res.status === 429) {
+    const retryAfter = Number(res.headers.get("Retry-After")) || 0;
+    const cooldown = Math.min(Math.max(retryAfter * 1000 || 10_000, 5_000), 60_000);
+    tripGlobalCooldown(cooldown, `POST ${path} 429`);
+    throw new SmartleadRateLimitedError(cooldown);
+  }
+  throw new Error(`Smartlead ${res.status}: ${text.slice(0, 240) || res.statusText}`);
+}
+
+export interface CreatedSmartleadCampaign {
+  id: number;
+  name?: string;
+  created_at?: string;
+}
+
+export async function createSmartleadCampaign(name: string, options?: { clientId?: number }): Promise<CreatedSmartleadCampaign> {
+  const body: Record<string, unknown> = { name };
+  if (typeof options?.clientId === "number") body.client_id = options.clientId;
+  const resp = await smartleadPost<CreatedSmartleadCampaign | { campaign?: CreatedSmartleadCampaign; data?: CreatedSmartleadCampaign }>(
+    "/campaigns/create",
+    body,
+  );
+  if (resp && typeof resp === "object") {
+    if ("id" in resp && typeof (resp as CreatedSmartleadCampaign).id === "number") {
+      return resp as CreatedSmartleadCampaign;
+    }
+    const wrapped = (resp as { campaign?: CreatedSmartleadCampaign; data?: CreatedSmartleadCampaign });
+    if (wrapped.campaign?.id) return wrapped.campaign;
+    if (wrapped.data?.id) return wrapped.data;
+  }
+  throw new Error("Smartlead create returned unexpected payload");
+}
+
+export interface PushSequenceStep {
+  step: number;
+  delayDays: number;
+  subject: string;
+  body: string;
+}
+
+export interface SmartleadLeadInput {
+  email: string;
+  first_name?: string;
+  last_name?: string;
+  company_name?: string;
+  phone_number?: string;
+  website?: string;
+  location?: string;
+  custom_fields?: Record<string, string>;
+  linkedin_profile?: string;
+  company_url?: string;
+}
+
+export interface AddLeadsResult {
+  upload_count?: number;
+  total_leads?: number;
+  already_added_to_campaign?: number;
+  invalid_email_count?: number;
+  is_lead_imported_to_campaign?: boolean;
+  duplicate_count?: number;
+  unsubscribed_leads?: number;
+  block_list_leads?: number;
+  bounce_count?: number;
+  error?: string;
+  ok?: boolean;
+  raw?: unknown;
+}
+
+export async function addLeadsToCampaign(
+  campaignId: number | string,
+  leads: SmartleadLeadInput[],
+  settings?: {
+    ignore_global_block_list?: boolean;
+    ignore_unsubscribe_list?: boolean;
+    ignore_duplicate_leads_in_other_campaign?: boolean;
+  },
+): Promise<AddLeadsResult> {
+  if (!leads.length) return { ok: true, upload_count: 0, total_leads: 0 };
+  const payload = {
+    lead_list: leads,
+    settings: {
+      ignore_global_block_list: settings?.ignore_global_block_list ?? false,
+      ignore_unsubscribe_list: settings?.ignore_unsubscribe_list ?? false,
+      ignore_duplicate_leads_in_other_campaign: settings?.ignore_duplicate_leads_in_other_campaign ?? false,
+    },
+  };
+  const res = await smartleadPost<AddLeadsResult>(`/campaigns/${encodeURIComponent(campaignId)}/leads`, payload);
+  void invalidateSmartleadCache(`/campaigns/${campaignId}/leads`).catch(() => undefined);
+  return { ok: true, raw: res, ...(res || {}) };
+}
+
+export async function assignEmailAccountsToCampaign(
+  campaignId: number | string,
+  emailAccountIds: number[],
+): Promise<{ ok: true }> {
+  await smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/email-accounts`, {
+    email_account_ids: emailAccountIds,
+  });
+  void invalidateSmartleadCache(`/campaigns/${campaignId}/email-accounts`).catch(() => undefined);
+  return { ok: true };
+}
+
+export interface ScheduleUpdate {
+  timezone?: string;
+  days_of_the_week?: number[];
+  start_hour?: string;
+  end_hour?: string;
+  min_time_btw_emails?: number;
+  max_new_leads_per_day?: number;
+  schedule_start_time?: string | null;
+}
+
+export async function updateCampaignSchedule(
+  campaignId: number | string,
+  schedule: ScheduleUpdate,
+): Promise<{ ok: true }> {
+  await smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/schedule`, schedule);
+  void invalidateSmartleadCache(`/campaigns/${campaignId}/schedule`).catch(() => undefined);
+  return { ok: true };
+}
+
+export type SmartleadCampaignAction = "START" | "PAUSED" | "STOPPED";
+
+async function rawSmartleadPost(path: string, body: unknown): Promise<{ status: number; bodyText: string; bodyJson: unknown }> {
+  const key = apiKey();
+  const sep = path.includes("?") ? "&" : "?";
+  const url = `${BASE_URL}${path}${sep}api_key=${encodeURIComponent(key)}`;
+  await waitForRateBudget();
+  await acquireSlot();
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+  } finally {
+    releaseSlot();
+  }
+  const bodyText = await res.text().catch(() => "");
+  let bodyJson: unknown = null;
+  try { bodyJson = bodyText ? JSON.parse(bodyText) : null; } catch { bodyJson = null; }
+  return { status: res.status, bodyText, bodyJson };
+}
+
+function smartleadResponseIsOk(status: number, json: unknown): boolean {
+  if (status >= 200 && status < 300) return true;
+  if (!json || typeof json !== "object") return false;
+  const j = json as { ok?: unknown; success?: unknown; status?: unknown };
+  if (j.ok === true || j.ok === "true") return true;
+  if (j.success === true || j.success === "true") return true;
+  if (typeof j.status === "string" && j.status.toLowerCase() === "success") return true;
+  return false;
+}
+
+export async function unblockEmailAccount(emailAccountId: number | string): Promise<{ ok: true; via: string; message?: string; raw?: unknown }> {
+  const numericId = Number(emailAccountId);
+  const attempts: Array<{ path: string; body: unknown; label: string }> = [
+    {
+      path: `/email-accounts/reconnect-failed-email-accounts`,
+      body: Number.isFinite(numericId) ? { email_account_ids: [numericId] } : {},
+      label: "reconnect-failed-email-accounts",
+    },
+  ];
+  const errors: string[] = [];
+  let success: { via: string; raw: unknown; message?: string } | null = null;
+  for (const a of attempts) {
+    const { status, bodyText, bodyJson } = await rawSmartleadPost(a.path, a.body);
+    if (smartleadResponseIsOk(status, bodyJson)) {
+      const message = bodyJson && typeof bodyJson === "object"
+        ? (bodyJson as { message?: string }).message
+        : undefined;
+      success = { via: a.label, raw: bodyJson || bodyText, message };
+      break;
+    }
+    const snippet = (typeof bodyText === "string" ? bodyText.slice(0, 200) : "");
+    errors.push(`${a.label}: HTTP ${status} ${snippet}`);
+  }
+  if (!success) {
+    throw new Error(`Smartlead reconnect failed. ${errors.join(" | ")}`);
+  }
+  responseCache.delete(ALL_ACCOUNTS_PATH);
+  inFlight.delete(ALL_ACCOUNTS_PATH);
+  await invalidateSmartleadCache(ALL_ACCOUNTS_PATH).catch(() => undefined);
+  return { ok: true, via: success.via, message: success.message, raw: success.raw };
+}
+
+export async function updateCampaignStatus(
+  campaignId: number | string,
+  status: SmartleadCampaignAction,
+): Promise<{ ok: true }> {
+  await smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/status`, { status });
+  void invalidateSmartleadCache(`/campaigns/${campaignId}`).catch(() => undefined);
+  return { ok: true };
+}
+
+export async function addSmartleadSequences(campaignId: number, steps: PushSequenceStep[]): Promise<void> {
+  if (!steps.length) return;
+  const payload = {
+    sequences: steps.map((s) => ({
+      seq_number: s.step,
+      seq_delay_details: { delay_in_days: Math.max(0, s.delayDays || 0) },
+      variant_distribution_type: "MANUAL_EQUAL",
+      seq_variants: [
+        {
+          variant_label: "A",
+          subject: s.subject || "",
+          email_body: s.body || "",
+        },
+      ],
+    })),
+  };
+  await smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/sequences`, payload);
+}
+
+

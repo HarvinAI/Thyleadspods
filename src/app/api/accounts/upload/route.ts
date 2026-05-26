@@ -8,6 +8,8 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
 import { recordDailySnapshot } from "@/lib/accounts-sync";
+import { type AccountColumn } from "@/lib/accounts-columns";
+import { buildRawExtras, extractExtras, resolveColumnHeaders } from "@/lib/accounts-extract";
 
 export const maxDuration = 120;
 
@@ -94,7 +96,12 @@ export async function POST(req: NextRequest) {
   }
   const companyCol = detectColumn(headers, COMPANY_NEEDLES) || detectColumn(headers, COMPANY_NAME_ONLY_NEEDLES);
 
-  const parsed: { domain: string; company: string; dnc: boolean; rootKey: string }[] = [];
+  await migrateLegacyGlobalSheet();
+  const existingConfig = await AccountsSheet.findOne({ projectId }).select("columns").lean<{ columns?: AccountColumn[] }>();
+  const userCols = (existingConfig?.columns || []).filter((c) => !c.system);
+  const resolvedCols = resolveColumnHeaders(userCols, headers);
+
+  const parsed: { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> }[] = [];
   const seen = new Set<string>();
   let skippedNoDomain = 0;
 
@@ -106,32 +113,37 @@ export async function POST(req: NextRequest) {
     seen.add(domain);
 
     const company = companyCol ? String(r[companyCol] ?? "").trim() : "";
-    parsed.push({ domain, company, dnc: false, rootKey: rootKeyFor(domain) });
+    const extras = extractExtras(r, resolvedCols);
+    const rawExtras = buildRawExtras(r, headers);
+    parsed.push({ domain, company, dnc: false, rootKey: rootKeyFor(domain), extras, rawExtras });
   }
 
   const uniqueDomainsList = Array.from(new Set(parsed.map((r) => r.rootKey)));
   const uniqueDomains = uniqueDomainsList.length;
   const allRowsList = parsed.map((p) => p.domain);
 
-  await migrateLegacyGlobalSheet();
+  const updatedColumns = userCols.length > 0 ? resolvedCols : undefined;
+
+  const $set: Record<string, unknown> = {
+    projectId,
+    rows: parsed,
+    totals: {
+      uploaded: parsed.length,
+      dnc: 0,
+      net: parsed.length,
+      uniqueDomains,
+    },
+    originalFileName: (file as File).name || "accounts.xlsx",
+    uploadedBy: actor.toLowerCase(),
+    source: "upload",
+    uploadedHeaders: headers,
+    updatedAt: new Date(),
+  };
+  if (updatedColumns) $set.columns = updatedColumns;
 
   await AccountsSheet.updateOne(
     { projectId },
-    {
-      $set: {
-        projectId,
-        rows: parsed,
-        totals: {
-          uploaded: parsed.length,
-          dnc: 0,
-          net: parsed.length,
-          uniqueDomains,
-        },
-        originalFileName: (file as File).name || "accounts.xlsx",
-        uploadedBy: actor.toLowerCase(),
-        updatedAt: new Date(),
-      },
-    },
+    { $set },
     { upsert: true },
   );
 

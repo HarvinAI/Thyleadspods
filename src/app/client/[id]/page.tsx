@@ -1,8 +1,8 @@
 "use client";
 
 import { use, useState, useMemo, useRef, useCallback, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, Bookmark, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import { ALL_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs, type PortalTab } from "@/lib/data-types";
 import { useData } from "@/lib/data-context";
@@ -21,6 +21,8 @@ import ClientTemplates from "@/components/client/client-templates";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboarding from "@/components/client/client-onboarding";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
+import ReportsOverview from "@/components/reports/reports-overview";
+import AccountIntelligence from "@/components/client/account-intelligence";
 
 const inputClass = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]";
 
@@ -111,7 +113,29 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     companyName: "", contactName: "", contactTitle: "", contactEmail: "", contactNumber: "",
   }));
   const [viewMeeting, setViewMeeting] = useState<ClientDetail | null>(null);
-  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "accounts" | "leads" | "templates" | "reports" | "mailboxes" | "onboarding">("meetings");
+  const searchParams = useSearchParams();
+  const initialTab = (() => {
+    const t = searchParams.get("tab");
+    const allowed = ["meetings", "campaigns", "inbox", "accounts", "intelligence", "leads", "templates", "reports", "mailboxes", "onboarding"] as const;
+    return (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
+  })();
+  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "accounts" | "intelligence" | "leads" | "templates" | "reports" | "mailboxes" | "onboarding">(initialTab);
+  const initialEditId = searchParams.get("edit") || null;
+  const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
+  const [subSidebarCollapsed, setSubSidebarCollapsed] = useState<boolean>(false);
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem("client_sidebar_collapsed");
+      if (v === "true") setSubSidebarCollapsed(true);
+    } catch {}
+  }, []);
+  const toggleSubSidebar = useCallback(() => {
+    setSubSidebarCollapsed((prev) => {
+      const next = !prev;
+      try { localStorage.setItem("client_sidebar_collapsed", String(next)); } catch {}
+      return next;
+    });
+  }, []);
   const canViewOnboarding = isAdmin || (project?.assignedMembers || []).map((m) => m.toLowerCase()).includes((user?.email || "").toLowerCase());
   const [visibilityOpen, setVisibilityOpen] = useState(false);
   const { setCollapsed: setMainSidebarCollapsed } = useSidebar();
@@ -384,31 +408,55 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       {celebration && <CelebrationBanner message={celebration} onClose={() => setCelebration(null)} />}
 
       <div className="flex-1 min-h-0 flex">
-        <aside className="w-60 shrink-0 border-r-2 border-slate-300 bg-slate-50/60 pl-8 pr-6 pt-4 pb-6 shadow-[inset_-1px_0_0_rgba(15,23,42,0.04)] overflow-y-auto">
+        <aside className={`${subSidebarCollapsed ? "w-14" : "w-60"} shrink-0 border-r-2 border-slate-300 bg-slate-50/60 ${subSidebarCollapsed ? "px-2" : "pl-8 pr-6"} pt-4 pb-6 shadow-[inset_-1px_0_0_rgba(15,23,42,0.04)] overflow-y-auto transition-[width] duration-200`}>
           <div>
-            <button onClick={() => router.push("/")} className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-[#6800FF] transition-colors mb-3 px-2">
-              <ArrowLeft size={12} />
-              Back
-            </button>
-            <div className="px-2 pb-3 mb-2 border-b border-slate-200">
-              <h1 className="text-[16px] font-bold text-slate-900 tracking-tight truncate" title={clientName}>{clientName}</h1>
-              <p className="text-[11px] text-slate-400 mt-0.5 font-mono truncate">{project?.clientId}</p>
-              {project?.assignedMembers && project.assignedMembers.length > 0 && (
-                <div className="mt-2 flex items-center gap-1 flex-wrap">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Handled by</span>
-                  {project.assignedMembers.map((m) => (
-                    <span key={m} className="inline-flex items-center px-1.5 py-0 bg-violet-50 border border-violet-200 text-violet-700 rounded text-[10px] font-semibold">{m}</span>
-                  ))}
-                </div>
+            <div className={`flex items-center ${subSidebarCollapsed ? "justify-center" : "justify-between"} mb-3 px-2`}>
+              {!subSidebarCollapsed && (
+                <button onClick={() => router.push("/")} className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-[#6800FF] transition-colors">
+                  <ArrowLeft size={12} /> Back
+                </button>
               )}
+              <button
+                onClick={toggleSubSidebar}
+                className="p-1 rounded text-slate-400 hover:text-[#6800FF] hover:bg-slate-100 transition-colors"
+                title={subSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                aria-label={subSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              >
+                {subSidebarCollapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
+              </button>
             </div>
-            <div className="px-2 pb-2 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Sections</div>
+            {subSidebarCollapsed ? (
+              <button
+                onClick={() => router.push("/")}
+                className="w-full p-2 mb-2 rounded-lg text-slate-400 hover:text-[#6800FF] hover:bg-slate-100 transition-colors flex items-center justify-center"
+                title="Back"
+              >
+                <ArrowLeft size={14} />
+              </button>
+            ) : (
+              <div className="px-2 pb-3 mb-2 border-b border-slate-200">
+                <h1 className="text-[16px] font-bold text-slate-900 tracking-tight truncate" title={clientName}>{clientName}</h1>
+                <p className="text-[11px] text-slate-400 mt-0.5 font-mono truncate">{project?.clientId}</p>
+                {project?.assignedMembers && project.assignedMembers.length > 0 && (
+                  <div className="mt-2 flex items-center gap-1 flex-wrap">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Handled by</span>
+                    {project.assignedMembers.map((m) => (
+                      <span key={m} className="inline-flex items-center px-1.5 py-0 bg-violet-50 border border-violet-200 text-violet-700 rounded text-[10px] font-semibold">{m}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {!subSidebarCollapsed && (
+              <div className="px-2 pb-2 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Sections</div>
+            )}
             <nav className="space-y-0.5">
               {([
                 { key: "meetings" as const, label: "Meeting Details", icon: Calendar, count: records.length },
                 { key: "campaigns" as const, label: "Campaign Details", icon: Megaphone, count: (project?.smartleadCampaignIds || []).length || undefined },
                 { key: "inbox" as const, label: "Inbox", icon: Inbox },
                 { key: "accounts" as const, label: "Accounts", icon: Building2 },
+                { key: "intelligence" as const, label: "Account Intelligence", icon: Sparkles },
                 { key: "leads" as const, label: "Leads", icon: Users },
                 { key: "templates" as const, label: "Templates", icon: FileText },
                 { key: "reports" as const, label: "Reports", icon: BarChart3 },
@@ -417,6 +465,25 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               ]).map((t) => {
                 const Icon = t.icon;
                 const active = activeTab === t.key;
+                if (subSidebarCollapsed) {
+                  return (
+                    <button
+                      key={t.key}
+                      onClick={() => setActiveTab(t.key)}
+                      className={`relative w-full p-2 rounded-lg flex items-center justify-center transition-colors ${
+                        active ? "bg-[#6800FF] text-white shadow-sm" : "text-slate-700 hover:bg-slate-100"
+                      }`}
+                      title={t.label}
+                    >
+                      <Icon size={16} />
+                      {typeof t.count === "number" && t.count > 0 && (
+                        <span className={`absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-1 text-[9px] font-bold rounded-full flex items-center justify-center ${active ? "bg-white text-[#6800FF]" : "bg-[#6800FF] text-white"}`}>
+                          {t.count > 99 ? "99+" : t.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                }
                 return (
                   <button
                     key={t.key}
@@ -436,7 +503,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 );
               })}
             </nav>
-            {isAdmin && project && (
+            {isAdmin && project && !subSidebarCollapsed && (
               <div className="mt-5 pt-4 border-t border-slate-200 px-2">
                 <button
                   onClick={() => setVisibilityOpen(true)}
@@ -453,6 +520,15 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   Client sees: <span className="text-slate-600">{effectivePortalTabs(project).map((k) => PORTAL_TAB_LABELS[k]).join(", ")}</span>
                 </p>
               </div>
+            )}
+            {isAdmin && project && subSidebarCollapsed && (
+              <button
+                onClick={() => setVisibilityOpen(true)}
+                className="mt-3 w-full p-2 rounded-lg text-slate-500 hover:text-[#6800FF] hover:bg-slate-100 transition-colors flex items-center justify-center"
+                title={`Client portal (${effectivePortalTabs(project).length}/${ALL_PORTAL_TABS.length})`}
+              >
+                <Settings2 size={14} />
+              </button>
             )}
           </div>
         </aside>
@@ -946,11 +1022,27 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         )}
 
         {activeTab === "campaigns" && project && (
-          <CampaignDetails projectId={project.id} />
+          <CampaignDetails
+            projectId={project.id}
+            clientName={clientName}
+            editCampaignId={pendingEditCampaignId}
+            onConsumedEditId={() => {
+              setPendingEditCampaignId(null);
+              if (typeof window !== "undefined" && window.history.replaceState) {
+                const url = new URL(window.location.href);
+                url.searchParams.delete("edit");
+                window.history.replaceState({}, "", url.toString());
+              }
+            }}
+          />
         )}
 
         {activeTab === "accounts" && project && (
           <LeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+        )}
+
+        {activeTab === "intelligence" && project && (
+          <AccountIntelligence projectId={project.id} actorEmail={user?.email || ""} />
         )}
 
         {activeTab === "inbox" && project && (
@@ -965,12 +1057,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           <ClientTemplates projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
         )}
 
-        {activeTab === "reports" && (
-          <ComingSoonSection
-            icon={BarChart3}
-            title="Reports"
-            description="Weekly and monthly performance reports for this client — deliverability, reply quality, meeting conversion, and pipeline impact."
-          />
+        {activeTab === "reports" && project && (
+          <ReportsOverview projectId={project.id} title={`${clientName} Report`} subtitle="Performance and insights for this client" />
         )}
 
         {activeTab === "mailboxes" && project && (
@@ -1336,6 +1424,286 @@ type LeadListResponse = {
   updatedAt: string | null;
 };
 
+type AccountRow = {
+  domain: string;
+  company: string;
+  rootKey: string;
+  extras: Record<string, string>;
+};
+
+type DetectedKeys = {
+  industry?: string;
+  employees?: string;
+  location?: string;
+  motion?: string;
+  finalScore?: string;
+  fitScore?: string;
+  intentScore?: string;
+  whyNewScore?: string;
+  reachScore?: string;
+  addedOn?: string;
+  inCampaign?: string;
+  tags?: string;
+  technologies?: string;
+};
+
+type ClientCampaignLite = {
+  id: string;
+  name: string;
+  smartleadCampaignId: number | null;
+  status?: string;
+};
+
+type ScoreBand = "all" | "high" | "mid" | "needs" | "low";
+
+type SavedAccountView = {
+  id: string;
+  name: string;
+  search: string;
+  filters: Record<string, string>;
+  scoreBand: ScoreBand;
+  fitBand: ScoreBand;
+  intentBand: ScoreBand;
+  whyNewBand: ScoreBand;
+  reachBand: ScoreBand;
+  sort: string;
+};
+
+const SCORE_BAND_OPTIONS: Array<{ value: ScoreBand; label: string }> = [
+  { value: "all", label: "All" },
+  { value: "high", label: "80 – 100 (High)" },
+  { value: "mid", label: "60 – 79 (Mid)" },
+  { value: "needs", label: "40 – 59" },
+  { value: "low", label: "0 – 39 (Low)" },
+];
+
+function bandLabel(b: ScoreBand): string {
+  return SCORE_BAND_OPTIONS.find((o) => o.value === b)?.label || "All";
+}
+
+function inBand(score: number | null, band: ScoreBand): boolean {
+  if (band === "all") return true;
+  if (score == null) return false;
+  if (band === "high") return score >= 80;
+  if (band === "mid") return score >= 60 && score < 80;
+  if (band === "needs") return score >= 40 && score < 60;
+  if (band === "low") return score < 40;
+  return true;
+}
+
+function detectColumnKeys(columns: LeadAccountColumn[], sampleExtras: Record<string, string>): DetectedKeys {
+  const keys = new Set<string>([...columns.map((c) => c.key), ...Object.keys(sampleExtras || {})]);
+  const labels = new Map<string, string>(columns.map((c) => [c.key, c.label]));
+  function find(patterns: RegExp[]): string | undefined {
+    for (const k of keys) {
+      const label = labels.get(k) || "";
+      for (const p of patterns) {
+        if (p.test(k) || p.test(label)) return k;
+      }
+    }
+    return undefined;
+  }
+  return {
+    industry: find([/industry/i, /sector/i, /vertical/i]),
+    employees: find([/employees?$/i, /headcount/i, /^size$/i, /company.?size/i, /staff/i, /employee.?size/i]),
+    location: find([/location/i, /^city$/i, /country/i, /^geo$/i, /region/i]),
+    motion: find([/business.?motion/i, /^motion$/i, /gtm/i, /motion.?type/i, /business.?model/i]),
+    finalScore: find([/^final.?score$/i, /^total.?score$/i, /^score$/i]),
+    fitScore: find([/^fit.?score$/i, /icp.?fit/i, /^fit$/i]),
+    intentScore: find([/intent.?score/i, /^intent$/i]),
+    whyNewScore: find([/why.?new.?score/i, /why.?new/i, /freshness/i]),
+    reachScore: find([/reach.?score/i, /reach(?:ability)?/i]),
+    addedOn: find([/added.?on/i, /added.?date/i, /^added$/i, /created.?at/i]),
+    inCampaign: find([/in.?campaign/i, /campaign.?status/i]),
+    tags: find([/^tags?$/i, /labels?$/i]),
+    technologies: find([/tech(?:nologies)?/i, /tech.?stack/i, /stack/i]),
+  };
+}
+
+function parseScore(v: string | undefined): number | null {
+  if (v == null) return null;
+  const s = String(v).trim();
+  if (!s) return null;
+  const m = s.match(/-?\d+(\.\d+)?/);
+  if (!m) return null;
+  const n = Number(m[0]);
+  return Number.isFinite(n) ? n : null;
+}
+
+function scoreBand(n: number | null): { key: "high" | "good" | "needs" | "low" | "none"; label: string; bg: string; text: string; ring: string } {
+  if (n == null) return { key: "none", label: "—", bg: "bg-slate-100", text: "text-slate-500", ring: "#cbd5e1" };
+  if (n >= 80) return { key: "high", label: "High Priority", bg: "bg-emerald-50", text: "text-emerald-700", ring: "#10b981" };
+  if (n >= 60) return { key: "good", label: "Good Fit", bg: "bg-sky-50", text: "text-sky-700", ring: "#0ea5e9" };
+  if (n >= 40) return { key: "needs", label: "Needs Attention", bg: "bg-amber-50", text: "text-amber-700", ring: "#f59e0b" };
+  return { key: "low", label: "Low Priority", bg: "bg-rose-50", text: "text-rose-700", ring: "#f43f5e" };
+}
+
+function ScorePill({ value }: { value: number | null }) {
+  if (value == null) return <span className="text-slate-300 text-[11.5px]">—</span>;
+  const cls =
+    value >= 80 ? "bg-emerald-50 text-emerald-700"
+    : value >= 60 ? "bg-sky-50 text-sky-700"
+    : value >= 40 ? "bg-amber-50 text-amber-700"
+    : "bg-rose-50 text-rose-700";
+  return (
+    <span className={`inline-flex items-center justify-center min-w-[34px] px-2 py-0.5 rounded-md text-[11.5px] font-bold tabular-nums ${cls}`}>
+      {Math.round(value)}
+    </span>
+  );
+}
+
+const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function formatAddedOn(raw: string | undefined | null): { primary: string; secondary: string; iso: string } | null {
+  if (!raw) return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+  let d = new Date(s);
+  if (!Number.isFinite(d.getTime())) {
+    const m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
+    if (m) {
+      const mm = Number(m[1]);
+      const dd = Number(m[2]);
+      let yy = Number(m[3]);
+      if (yy < 100) yy += 2000;
+      d = new Date(yy, mm - 1, dd);
+    }
+  }
+  if (!Number.isFinite(d.getTime())) return { primary: s, secondary: "", iso: s };
+  const now = new Date();
+  const sameYear = d.getFullYear() === now.getFullYear();
+  return {
+    primary: `${MONTH_ABBR[d.getMonth()]} ${d.getDate()}`,
+    secondary: sameYear ? "" : String(d.getFullYear()),
+    iso: d.toISOString().slice(0, 10),
+  };
+}
+
+function CompanyAvatar({ domain, company, size = 32 }: { domain: string; company?: string; size?: number }) {
+  const [errored, setErrored] = useState(false);
+  const initials = (company || domain || "?").trim().slice(0, 2).toUpperCase();
+  const cleanDomain = (domain || "").replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0].trim();
+  const src = cleanDomain ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(cleanDomain)}&sz=64` : "";
+
+  if (!src || errored) {
+    return (
+      <span
+        className="shrink-0 rounded-md bg-gradient-to-br from-violet-100 to-indigo-100 text-violet-700 inline-flex items-center justify-center font-bold"
+        style={{ width: size, height: size, fontSize: Math.round(size * 0.34) }}
+      >
+        {initials}
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className="shrink-0 rounded-md bg-white border border-slate-200 inline-flex items-center justify-center overflow-hidden"
+      style={{ width: size, height: size }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={company || cleanDomain}
+        width={Math.round(size * 0.7)}
+        height={Math.round(size * 0.7)}
+        loading="lazy"
+        onError={() => setErrored(true)}
+        className="object-contain"
+      />
+    </span>
+  );
+}
+
+function FinalScoreGauge({ value }: { value: number | null }) {
+  if (value == null) return <span className="text-slate-300 text-[11px]">—</span>;
+  const v = Math.max(0, Math.min(100, value));
+  const r = 14;
+  const c = 2 * Math.PI * r;
+  const offset = c - (v / 100) * c;
+  const band = scoreBand(v);
+  return (
+    <div className="inline-flex items-center gap-2">
+      <svg width="34" height="34" viewBox="0 0 34 34" className="-rotate-90">
+        <circle cx="17" cy="17" r={r} stroke="#e2e8f0" strokeWidth="3.5" fill="none" />
+        <circle cx="17" cy="17" r={r} stroke={band.ring} strokeWidth="3.5" fill="none" strokeDasharray={c} strokeDashoffset={offset} strokeLinecap="round" />
+      </svg>
+      <span className={`text-[12px] tabular-nums font-bold ${band.text}`}>{Math.round(v)}</span>
+    </div>
+  );
+}
+
+function StatusBadge({ value }: { value: number | null }) {
+  const band = scoreBand(value);
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold tracking-wide whitespace-nowrap ${band.bg} ${band.text}`}>
+      <span className="w-1.5 h-1.5 rounded-full" style={{ background: band.ring }} />
+      {band.label}
+    </span>
+  );
+}
+
+function StatCard({ label, value, sub, accent, icon: Icon, active, onClick }: {
+  label: string;
+  value: number | string;
+  sub?: string;
+  accent: "violet" | "emerald" | "sky" | "amber" | "rose" | "indigo";
+  icon: React.ComponentType<{ size?: number; className?: string }>;
+  active?: boolean;
+  onClick?: () => void;
+}) {
+  const accentMap: Record<string, string> = {
+    violet: "bg-violet-50 text-violet-700",
+    emerald: "bg-emerald-50 text-emerald-700",
+    sky: "bg-sky-50 text-sky-700",
+    amber: "bg-amber-50 text-amber-700",
+    rose: "bg-rose-50 text-rose-700",
+    indigo: "bg-indigo-50 text-indigo-700",
+  };
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`text-left bg-white border rounded-xl p-3 transition-all ${active ? "border-[#6800FF] ring-2 ring-[#6800FF]/20" : "border-slate-200 hover:border-slate-300 hover:shadow-sm"}`}
+    >
+      <div className="flex items-center justify-between">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
+        <span className={`w-6 h-6 rounded-md flex items-center justify-center ${accentMap[accent]}`}><Icon size={11} /></span>
+      </div>
+      <p className="text-[22px] font-bold text-slate-900 tabular-nums leading-none mt-2">{typeof value === "number" ? value.toLocaleString() : value}</p>
+      {sub && <p className="text-[10.5px] text-slate-500 mt-1">{sub}</p>}
+    </button>
+  );
+}
+
+function FilterSelect<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+  placeholder = "All",
+}: {
+  label: string;
+  value: T;
+  onChange: (v: T) => void;
+  options: Array<{ value: T; label: string }>;
+  placeholder?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1 min-w-0">
+      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</label>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value as T)}
+        className="w-full px-2.5 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 truncate"
+      >
+        <option value="">{placeholder}</option>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </div>
+  );
+}
+
 function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId: string; clientName: string; actorEmail: string }) {
   const [data, setData] = useState<LeadListResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1350,6 +1718,19 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
   const [columnsModalOpen, setColumnsModalOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<"table" | "sheet">("table");
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [scoreBandFilter, setScoreBandFilter] = useState<ScoreBand>("all");
+  const [fitBand, setFitBand] = useState<ScoreBand>("all");
+  const [intentBand, setIntentBand] = useState<ScoreBand>("all");
+  const [whyNewBand, setWhyNewBand] = useState<ScoreBand>("all");
+  const [reachBand, setReachBand] = useState<ScoreBand>("all");
+  const [sort, setSort] = useState<string>("final_score_desc");
+  const [statusFilter, setStatusFilter] = useState<"all" | "high" | "good" | "needs" | "low" | "in_campaign">("all");
+  const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
+  const [campaignPickerOpen, setCampaignPickerOpen] = useState(false);
+  const [savedViews, setSavedViews] = useState<SavedAccountView[]>([]);
+  const [savedViewsMenuOpen, setSavedViewsMenuOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     if (!actorEmail) return;
@@ -1368,6 +1749,18 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
   }, [projectId, actorEmail]);
 
   useEffect(() => { void fetchData(); }, [fetchData]);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(`accounts:views:${projectId}`);
+      if (raw) setSavedViews(JSON.parse(raw));
+    } catch {}
+  }, [projectId]);
+
+  function persistViews(views: SavedAccountView[]) {
+    setSavedViews(views);
+    try { window.localStorage.setItem(`accounts:views:${projectId}`, JSON.stringify(views)); } catch {}
+  }
 
   const handleUpload = useCallback(async (file: File) => {
     if (!actorEmail) return;
@@ -1394,11 +1787,10 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
 
   const groups = useMemo(() => data?.groups || [], [data?.groups]);
   const updatedAt = data?.updatedAt || null;
-
   const columns = useMemo<LeadAccountColumn[]>(() => (data?.columns || []).filter((c) => !c.system), [data?.columns]);
 
-  const flatRows = useMemo(() => {
-    const rows: { domain: string; company: string; rootKey: string; extras: Record<string, string> }[] = [];
+  const flatRows = useMemo<AccountRow[]>(() => {
+    const rows: AccountRow[] = [];
     for (const g of groups) {
       for (const d of g.domains) rows.push({
         domain: d.domain,
@@ -1410,29 +1802,116 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
     return rows;
   }, [groups]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return flatRows;
-    return flatRows.filter((r) => {
-      if (r.domain.includes(q) || r.company.toLowerCase().includes(q) || r.rootKey.includes(q)) return true;
-      for (const v of Object.values(r.extras)) {
-        if (String(v).toLowerCase().includes(q)) return true;
-      }
-      return false;
-    });
-  }, [flatRows, search]);
+  const detected = useMemo<DetectedKeys>(() => detectColumnKeys(columns, flatRows[0]?.extras || {}), [columns, flatRows]);
 
-  function colLetter(n: number): string {
-    let s = "";
-    let x = n;
-    while (x >= 0) {
-      s = String.fromCharCode(65 + (x % 26)) + s;
-      x = Math.floor(x / 26) - 1;
+  const distinctValuesFor = useCallback((key: string | undefined): string[] => {
+    if (!key) return [];
+    const set = new Set<string>();
+    for (const r of flatRows) {
+      const v = r.extras[key];
+      if (v) set.add(String(v).trim());
     }
-    return s;
+    return Array.from(set).sort();
+  }, [flatRows]);
+
+  const enriched = useMemo(() => flatRows.map((r) => {
+    const finalScore = parseScore(detected.finalScore ? r.extras[detected.finalScore] : undefined);
+    return {
+      ...r,
+      finalScore,
+      fitScore: parseScore(detected.fitScore ? r.extras[detected.fitScore] : undefined),
+      intentScore: parseScore(detected.intentScore ? r.extras[detected.intentScore] : undefined),
+      whyNewScore: parseScore(detected.whyNewScore ? r.extras[detected.whyNewScore] : undefined),
+      reachScore: parseScore(detected.reachScore ? r.extras[detected.reachScore] : undefined),
+      band: scoreBand(finalScore).key,
+      inCampaign: detected.inCampaign ? Boolean((r.extras[detected.inCampaign] || "").trim()) : false,
+      addedOn: detected.addedOn ? r.extras[detected.addedOn] : "",
+      industry: detected.industry ? r.extras[detected.industry] : "",
+      employees: detected.employees ? r.extras[detected.employees] : "",
+      location: detected.location ? r.extras[detected.location] : "",
+      motion: detected.motion ? r.extras[detected.motion] : "",
+      tags: detected.tags ? r.extras[detected.tags] : "",
+      technologies: detected.technologies ? r.extras[detected.technologies] : "",
+    };
+  }), [flatRows, detected]);
+
+  function getFilterValue(key: string | undefined): string {
+    if (!key) return "";
+    return filters[key] || "";
   }
 
-  const filteredKeys = useMemo(() => filtered.map((r) => r.domain), [filtered]);
+  function setFilterValue(key: string | undefined, value: string) {
+    if (!key) return;
+    setFilters((prev) => ({ ...prev, [key]: value }));
+  }
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return enriched.filter((r) => {
+      if (q) {
+        const hay = [r.domain, r.company, r.rootKey, ...Object.values(r.extras)].join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      for (const [k, v] of Object.entries(filters)) {
+        if (!v) continue;
+        if (String(r.extras[k] || "").trim() !== v) return false;
+      }
+      if (!inBand(r.finalScore, scoreBandFilter)) return false;
+      if (!inBand(r.fitScore, fitBand)) return false;
+      if (!inBand(r.intentScore, intentBand)) return false;
+      if (!inBand(r.whyNewScore, whyNewBand)) return false;
+      if (!inBand(r.reachScore, reachBand)) return false;
+      if (statusFilter === "in_campaign") {
+        if (!r.inCampaign) return false;
+      } else if (statusFilter !== "all") {
+        if (r.band !== statusFilter) return false;
+      }
+      return true;
+    });
+  }, [enriched, search, filters, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter]);
+
+  const sorted = useMemo(() => {
+    const out = [...filtered];
+    switch (sort) {
+      case "final_score_desc":
+        out.sort((a, b) => (b.finalScore ?? -1) - (a.finalScore ?? -1));
+        break;
+      case "final_score_asc":
+        out.sort((a, b) => (a.finalScore ?? 1e9) - (b.finalScore ?? 1e9));
+        break;
+      case "domain_asc":
+        out.sort((a, b) => a.domain.localeCompare(b.domain));
+        break;
+      case "domain_desc":
+        out.sort((a, b) => b.domain.localeCompare(a.domain));
+        break;
+      case "company_asc":
+        out.sort((a, b) => (a.company || "").localeCompare(b.company || ""));
+        break;
+      case "added_desc":
+        out.sort((a, b) => (b.addedOn || "").localeCompare(a.addedOn || ""));
+        break;
+      case "added_asc":
+        out.sort((a, b) => (a.addedOn || "").localeCompare(b.addedOn || ""));
+        break;
+    }
+    return out;
+  }, [filtered, sort]);
+
+  const stats = useMemo(() => {
+    const total = enriched.length;
+    let high = 0, good = 0, needs = 0, low = 0, inCampaign = 0;
+    for (const r of enriched) {
+      if (r.band === "high") high++;
+      else if (r.band === "good") good++;
+      else if (r.band === "needs") needs++;
+      else if (r.band === "low") low++;
+      if (r.inCampaign) inCampaign++;
+    }
+    return { total, high, good, needs, low, inCampaign };
+  }, [enriched]);
+
+  const filteredKeys = useMemo(() => sorted.map((r) => r.domain), [sorted]);
   const selectedVisibleCount = filteredKeys.filter((k) => selected.has(k)).length;
   const allVisibleSelected = filteredKeys.length > 0 && selectedVisibleCount === filteredKeys.length;
   const someVisibleSelected = selectedVisibleCount > 0 && !allVisibleSelected;
@@ -1453,9 +1932,19 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
     });
   }
   function clearAccountSelection() { setSelected(new Set()); }
+  function clearAllFilters() {
+    setSearch("");
+    setFilters({});
+    setScoreBandFilter("all");
+    setFitBand("all");
+    setIntentBand("all");
+    setWhyNewBand("all");
+    setReachBand("all");
+    setStatusFilter("all");
+  }
 
   function exportAccounts(scope: "selected" | "all") {
-    const source = scope === "selected" ? filtered.filter((r) => selected.has(r.domain)) : filtered;
+    const source = scope === "selected" ? sorted.filter((r) => selected.has(r.domain)) : sorted;
     if (source.length === 0) return;
     const headerRow = ["Domain", "Company", ...columns.map((c) => c.label)];
     const dataRows = source.map((r) => [
@@ -1482,244 +1971,416 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
     URL.revokeObjectURL(url);
   }
 
+  function saveCurrentView() {
+    const name = window.prompt("Name this view:");
+    if (!name) return;
+    const view: SavedAccountView = {
+      id: `v_${Date.now().toString(36)}`,
+      name: name.trim(),
+      search,
+      filters,
+      scoreBand: scoreBandFilter,
+      fitBand,
+      intentBand,
+      whyNewBand,
+      reachBand,
+      sort,
+    };
+    persistViews([view, ...savedViews]);
+  }
+
+  function applyView(v: SavedAccountView) {
+    setSearch(v.search || "");
+    setFilters(v.filters || {});
+    setScoreBandFilter(v.scoreBand || "all");
+    setFitBand(v.fitBand || "all");
+    setIntentBand(v.intentBand || "all");
+    setWhyNewBand(v.whyNewBand || "all");
+    setReachBand(v.reachBand || "all");
+    setSort(v.sort || "final_score_desc");
+    setSavedViewsMenuOpen(false);
+  }
+
+  function deleteView(id: string) {
+    persistViews(savedViews.filter((v) => v.id !== id));
+  }
+
+  function valueOrDash(v: string | undefined | null): React.ReactNode {
+    const s = (v || "").trim();
+    return s ? s : <span className="text-slate-300">—</span>;
+  }
+
+  const categoricalFilters: Array<{ label: string; detectedKey: string | undefined }> = [
+    { label: "Industry", detectedKey: detected.industry },
+    { label: "Employee Size", detectedKey: detected.employees },
+    { label: "Location", detectedKey: detected.location },
+    { label: "Business Motion", detectedKey: detected.motion },
+  ];
+
+  const row2Filters: Array<{ label: string; type: "score" | "categorical"; band?: ScoreBand; setBand?: (b: ScoreBand) => void; detectedKey?: string }> = [
+    { label: "Intent Score", type: "score", band: intentBand, setBand: setIntentBand },
+    { label: "Fit Score", type: "score", band: fitBand, setBand: setFitBand },
+    { label: "Why New Score", type: "score", band: whyNewBand, setBand: setWhyNewBand },
+    { label: "Reachability", type: "score", band: reachBand, setBand: setReachBand },
+    { label: "Technologies", type: "categorical", detectedKey: detected.technologies },
+    { label: "Tags", type: "categorical", detectedKey: detected.tags },
+  ];
+
   return (
     <div className="space-y-4">
-    <DailyGrowthPanel projectId={projectId} refreshKey={updatedAt} />
-    <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3 flex-wrap">
-        <div className="min-w-0">
-          <h2 className="text-[14px] font-semibold text-slate-800">Accounts</h2>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            {flatRows.length.toLocaleString()} rows · {groups.length.toLocaleString()} unique domains for {clientName}
-            {data?.googleSheet && (
-              <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#6800FF]">
-                <Link2 size={9} /> {data.googleSheet.tabTitle}{data.syncedNow ? " · synced" : ""}
-              </span>
-            )}
-            {data?.syncError && (
-              <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-semibold text-rose-700">
-                <AlertTriangle size={9} /> {data.syncError}
-              </span>
-            )}
-            {updatedAt && <span className="ml-2 text-slate-400">· last synced {new Date(updatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>}
-          </p>
+      <section>
+        <div className="flex items-end justify-between gap-3 flex-wrap mb-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h2 className="text-[18px] font-bold text-slate-900">Accounts</h2>
+              <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 rounded">{stats.total.toLocaleString()}</span>
+            </div>
+            <p className="text-[11.5px] text-slate-500 mt-0.5">
+              All accounts in this project
+              {data?.googleSheet && (
+                <span className="ml-2 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#6800FF]">
+                  <Link2 size={9} /> {data.googleSheet.tabTitle}
+                </span>
+              )}
+              {data?.syncError && (
+                <span className="ml-2 inline-flex items-center gap-1 text-[10.5px] font-semibold text-rose-700">
+                  <AlertTriangle size={9} /> {data.syncError}
+                </span>
+              )}
+              {updatedAt && <span className="ml-2 text-slate-400">· synced {new Date(updatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <button onClick={() => setSavedViewsMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+                <Bookmark size={12} /> Saved Views {savedViews.length > 0 && <span className="text-slate-400">({savedViews.length})</span>} <ChevronDown size={11} />
+              </button>
+              {savedViewsMenuOpen && (
+                <div className="absolute right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-lg shadow-lg min-w-[240px] py-1">
+                  <button onClick={() => { saveCurrentView(); setSavedViewsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] font-semibold text-[#6800FF] hover:bg-slate-50 inline-flex items-center gap-1.5">
+                    <Plus size={11} /> Save current view…
+                  </button>
+                  {savedViews.length > 0 && <div className="border-t border-slate-100 my-1" />}
+                  {savedViews.map((v) => (
+                    <div key={v.id} className="flex items-center justify-between px-3 py-1.5 hover:bg-slate-50">
+                      <button onClick={() => applyView(v)} className="flex-1 text-left text-[12px] text-slate-700 truncate">{v.name}</button>
+                      <button onClick={() => deleteView(v.id)} className="p-1 text-slate-400 hover:text-rose-600"><Trash2 size={11} /></button>
+                    </div>
+                  ))}
+                  {savedViews.length === 0 && <p className="px-3 py-1.5 text-[11px] text-slate-400">No saved views yet.</p>}
+                </div>
+              )}
+            </div>
+            <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
+              {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import Accounts
+            </button>
+            <div className="relative">
+              <button onClick={() => setAddAccountsMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
+                <Plus size={12} /> Add Accounts <ChevronDown size={11} />
+              </button>
+              {addAccountsMenuOpen && (
+                <div className="absolute right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-lg shadow-lg min-w-[240px] py-1">
+                  <button onClick={() => { fileRef.current?.click(); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
+                    <UploadCloud size={12} className="text-slate-500" /> Upload XLSX / CSV
+                  </button>
+                  <button onClick={() => { setSheetModalOpen(true); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
+                    <Link2 size={12} className="text-slate-500" /> {data?.googleSheet ? "Change Google Sheet" : "Connect Google Sheet"}
+                  </button>
+                  {data?.googleSheet && (
+                    <button
+                      onClick={async () => {
+                        setAddAccountsMenuOpen(false);
+                        if (!confirm("Disconnect this Google Sheet? Synced rows stay; only the live link is removed.")) return;
+                        const res = await fetch("/api/accounts/disconnect-sheet", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ actor: actorEmail, projectId }),
+                        });
+                        if (!res.ok) { const j = await res.json().catch(() => ({})); alert(j.error || "Disconnect failed"); return; }
+                        await fetchData();
+                      }}
+                      className="w-full text-left px-3 py-2 text-[12px] text-rose-700 hover:bg-rose-50 inline-flex items-center gap-2"
+                    >
+                      <X size={12} /> Disconnect sheet
+                    </button>
+                  )}
+                  <div className="border-t border-slate-100 my-1" />
+                  <button onClick={() => { setColumnsModalOpen(true); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
+                    <Settings2 size={12} className="text-slate-500" /> Manage columns ({columns.length})
+                  </button>
+                  <button onClick={() => { setDncModalOpen(true); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-rose-700 hover:bg-rose-50 inline-flex items-center gap-2">
+                    <Ban size={12} /> Do-not-contact ({data?.totals?.manualDnc ?? 0})
+                  </button>
+                  {data?.googleSheet && (
+                    <>
+                      <div className="border-t border-slate-100 my-1" />
+                      <button onClick={() => { setViewMode(viewMode === "table" ? "sheet" : "table"); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
+                        {viewMode === "table" ? <SheetIcon size={12} className="text-slate-500" /> : <TableIcon size={12} className="text-slate-500" />}
+                        Switch to {viewMode === "table" ? "Sheet" : "Table"} view
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+            <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleUpload(f); }} />
+          </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {data?.googleSheet && (
-            <div className="inline-flex items-center bg-slate-100 rounded-lg p-0.5">
-              <button
-                onClick={() => setViewMode("table")}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${viewMode === "table" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
-                title="App table view"
-              >
-                <TableIcon size={11} /> Table
-              </button>
-              <button
-                onClick={() => setViewMode("sheet")}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${viewMode === "sheet" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
-                title="Live Google Sheets view (full editing)"
-              >
-                <SheetIcon size={11} /> Sheet
-              </button>
+
+        {(uploadError || uploadFlash) && (
+          <div className={`mb-3 text-xs px-3 py-2 rounded-lg border ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
+            {uploadError || uploadFlash}
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-4">
+          <StatCard label="Total Accounts" value={stats.total} sub="100% of total" accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
+          <StatCard label="High Priority" value={stats.high} sub={`${stats.total ? Math.round((stats.high / stats.total) * 100) : 0}% of total`} accent="emerald" icon={Star} active={statusFilter === "high"} onClick={() => setStatusFilter(statusFilter === "high" ? "all" : "high")} />
+          <StatCard label="Good Fit" value={stats.good} sub={`${stats.total ? Math.round((stats.good / stats.total) * 100) : 0}% of total`} accent="sky" icon={CheckCircle2} active={statusFilter === "good"} onClick={() => setStatusFilter(statusFilter === "good" ? "all" : "good")} />
+          <StatCard label="Needs Attention" value={stats.needs} sub={`${stats.total ? Math.round((stats.needs / stats.total) * 100) : 0}% of total`} accent="amber" icon={AlertTriangle} active={statusFilter === "needs"} onClick={() => setStatusFilter(statusFilter === "needs" ? "all" : "needs")} />
+          <StatCard label="Low Priority" value={stats.low} sub={`${stats.total ? Math.round((stats.low / stats.total) * 100) : 0}% of total`} accent="rose" icon={ChevronDown} active={statusFilter === "low"} onClick={() => setStatusFilter(statusFilter === "low" ? "all" : "low")} />
+          <StatCard label="In Campaign" value={stats.inCampaign} sub={`${stats.total ? Math.round((stats.inCampaign / stats.total) * 100) : 0}% of total`} accent="indigo" icon={Zap} active={statusFilter === "in_campaign"} onClick={() => setStatusFilter(statusFilter === "in_campaign" ? "all" : "in_campaign")} />
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+            <button onClick={() => setFiltersOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-slate-700 hover:bg-slate-100 rounded-lg">
+              {filtersOpen ? <ChevronUp size={11} /> : <Filter size={11} />} {filtersOpen ? "Hide" : "Show"} Filters
+            </button>
+            <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Refresh">
+              <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+            </button>
+          </div>
+
+          {filtersOpen && (
+            <div className="px-4 py-3 bg-slate-50/40 border-b border-slate-200 space-y-3">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+                <div className="flex flex-col gap-1 min-w-0">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Search</label>
+                  <div className="relative">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={12} />
+                    <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Accounts, company, industry…" className="w-full pl-7 pr-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
+                  </div>
+                </div>
+                <FilterSelect label="Score" value={scoreBandFilter} onChange={setScoreBandFilter} options={SCORE_BAND_OPTIONS.filter((o) => o.value !== "all")} placeholder="All" />
+                {categoricalFilters.map((fc) => {
+                  const options = distinctValuesFor(fc.detectedKey).slice(0, 100).map((v) => ({ value: v, label: v }));
+                  return (
+                    <FilterSelect
+                      key={fc.label}
+                      label={fc.label}
+                      value={getFilterValue(fc.detectedKey)}
+                      onChange={(v) => setFilterValue(fc.detectedKey, v)}
+                      options={options}
+                      placeholder={fc.detectedKey ? "All" : "—"}
+                    />
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+                {row2Filters.map((fc) => {
+                  if (fc.type === "score") {
+                    return (
+                      <FilterSelect
+                        key={fc.label}
+                        label={fc.label}
+                        value={fc.band || "all"}
+                        onChange={(v) => fc.setBand?.(v)}
+                        options={SCORE_BAND_OPTIONS.filter((o) => o.value !== "all")}
+                        placeholder="All"
+                      />
+                    );
+                  }
+                  const options = distinctValuesFor(fc.detectedKey).slice(0, 100).map((v) => ({ value: v, label: v }));
+                  return (
+                    <FilterSelect
+                      key={fc.label}
+                      label={fc.label}
+                      value={getFilterValue(fc.detectedKey)}
+                      onChange={(v) => setFilterValue(fc.detectedKey, v)}
+                      options={options}
+                      placeholder={fc.detectedKey ? "All" : "—"}
+                    />
+                  );
+                })}
+              </div>
             </div>
           )}
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search…"
-              className="w-44 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
-            />
-          </div>
-          <button
-            onClick={() => setColumnsModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"
-          >
-            <Settings2 size={12} /> Columns ({columns.length})
-          </button>
-          <button
-            onClick={() => setDncModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 rounded-lg transition-colors"
-          >
-            <Ban size={12} /> DNC ({data?.totals?.manualDnc ?? 0})
-          </button>
-          <button
-            onClick={() => fileRef.current?.click()}
-            disabled={uploading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-60"
-          >
-            {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Upload XLSX
-          </button>
-          <button
-            onClick={() => setSheetModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors"
-          >
-            <Link2 size={12} /> {data?.googleSheet ? "Change Sheet" : "Connect Sheet"}
-          </button>
-          {data?.googleSheet && (
-            <button
-              onClick={async () => {
-                if (!confirm("Disconnect this Google Sheet? The synced rows will stay; only the live link will be removed.")) return;
-                const res = await fetch("/api/accounts/disconnect-sheet", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ actor: actorEmail, projectId }),
-                });
-                if (!res.ok) { const j = await res.json().catch(() => ({})); alert(j.error || "Disconnect failed"); return; }
-                await fetchData();
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg transition-colors"
-              title="Disconnect the linked Google Sheet (keeps synced rows)"
-            >
-              <X size={12} /> Disconnect
-            </button>
-          )}
-          <button
-            onClick={() => exportAccounts(selected.size > 0 ? "selected" : "all")}
-            disabled={filtered.length === 0}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors disabled:opacity-50 ${
-              selected.size > 0
-                ? "text-white bg-emerald-600 hover:bg-emerald-700"
-                : "text-slate-700 bg-white border border-slate-200 hover:bg-slate-50"
-            }`}
-            title={selected.size > 0 ? `Export ${selected.size} selected account${selected.size === 1 ? "" : "s"} as CSV` : "Export all visible accounts as CSV"}
-          >
-            <Download size={12} />
-            {selected.size > 0 ? `Export ${selected.size}` : "Export CSV"}
-          </button>
-          <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
-            <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".xlsx,.xls,.csv"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void handleUpload(f);
-            }}
-          />
-        </div>
-      </div>
 
-      {(uploadError || uploadFlash) && (
-        <div className={`mx-4 mt-3 text-xs px-3 py-2 rounded-lg border ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
-          {uploadError || uploadFlash}
+          <div className="px-4 py-2 border-b border-slate-200 bg-white flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 text-[11.5px]">
+              <button onClick={clearAllFilters} className="text-[#6800FF] font-semibold hover:underline">Clear All</button>
+              <span className="text-slate-500">Showing {sorted.length} of {stats.total} accounts</span>
+              <button onClick={saveCurrentView} className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:text-[#6800FF] hover:bg-violet-50 rounded">
+                <Bookmark size={10} /> Save View
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="inline-flex items-center gap-1">
+                <ArrowUpDown size={11} className="text-slate-400" />
+                <label className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Sort by</label>
+                <select value={sort} onChange={(e) => setSort(e.target.value)} className="px-2 py-1 text-[11.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]">
+                  <option value="final_score_desc">Final Score (High to Low)</option>
+                  <option value="final_score_asc">Final Score (Low to High)</option>
+                  <option value="domain_asc">Domain (A–Z)</option>
+                  <option value="domain_desc">Domain (Z–A)</option>
+                  <option value="company_asc">Company (A–Z)</option>
+                  <option value="added_desc">Added (Newest)</option>
+                  <option value="added_asc">Added (Oldest)</option>
+                </select>
+              </div>
+              <button onClick={() => setColumnsModalOpen(true)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+                <Settings2 size={11} /> Columns
+              </button>
+            </div>
+          </div>
+
+          {viewMode === "sheet" && data?.googleSheet ? (
+            <div className="p-4">
+              <SheetEmbed sheetUrl={data.googleSheet.sheetUrl} spreadsheetId={data.googleSheet.spreadsheetId} tabSheetId={data.googleSheet.tabSheetId} tabTitle={data.googleSheet.tabTitle} />
+            </div>
+          ) : (
+            <div className="max-h-[calc(100vh-440px)] overflow-auto">
+              {loading && flatRows.length === 0 ? (
+                <div className="flex items-center justify-center py-16 text-sm text-slate-400">
+                  <Loader2 size={14} className="animate-spin mr-2" /> Loading accounts…
+                </div>
+              ) : error ? (
+                <div className="m-4 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
+              ) : sorted.length === 0 ? (
+                <div className="text-center py-16 text-sm text-slate-400">
+                  <Building2 size={22} className="text-slate-300 mx-auto mb-2" />
+                  {stats.total > 0 ? "No accounts match the current filters." : "No accounts available yet for this client."}
+                </div>
+              ) : (
+                <table className="w-full text-[12.5px] border-separate border-spacing-0">
+                  <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+                    <tr>
+                      <th rowSpan={2} className="w-10 px-3 py-2.5 text-center align-bottom border-b border-slate-200">
+                        <input type="checkbox" checked={allVisibleSelected} ref={(el) => { if (el) el.indeterminate = someVisibleSelected; }} onChange={toggleAllAccountsVisible} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />
+                      </th>
+                      <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Account</th>
+                      <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Industry</th>
+                      <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Employees</th>
+                      <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Location</th>
+                      <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Business Motion</th>
+                      <th colSpan={4} className="px-3 pt-2.5 pb-1 text-center text-[9.5px] text-slate-400 border-b border-slate-200/60 border-l border-slate-200">Scores</th>
+                      <th rowSpan={2} className="px-4 py-2.5 text-center align-bottom border-b border-slate-200 border-l border-slate-200">Final</th>
+                      <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Status</th>
+                      <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Added</th>
+                      <th rowSpan={2} className="w-10 px-2 py-2.5 text-center align-bottom border-b border-slate-200"></th>
+                    </tr>
+                    <tr>
+                      <th className="px-2 pb-2 pt-1 text-center text-[9.5px] border-b border-slate-200 border-l border-slate-200">Fit</th>
+                      <th className="px-2 pb-2 pt-1 text-center text-[9.5px] border-b border-slate-200">Intent</th>
+                      <th className="px-2 pb-2 pt-1 text-center text-[9.5px] border-b border-slate-200">Why New</th>
+                      <th className="px-2 pb-2 pt-1 text-center text-[9.5px] border-b border-slate-200">Reach</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sorted.map((r) => {
+                      const isSelected = selected.has(r.domain);
+                      const dt = formatAddedOn(r.addedOn);
+                      return (
+                        <tr key={r.domain} className={`group transition-colors ${isSelected ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}>
+                          <td className={`relative px-3 py-3 text-center border-b border-slate-100 ${isSelected ? "before:absolute before:left-0 before:top-0 before:bottom-0 before:w-0.5 before:bg-[#6800FF]" : ""}`}>
+                            <input type="checkbox" checked={isSelected} onChange={() => toggleAccountRow(r.domain)} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />
+                          </td>
+                          <td className="px-3 py-3 border-b border-slate-100">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <CompanyAvatar domain={r.domain} company={r.company} size={34} />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <p className="text-[13px] font-semibold text-slate-900 truncate">{r.company || r.domain}</p>
+                                  {r.band === "high" && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800"><Sparkles size={8} /> Hot</span>}
+                                  {r.inCampaign && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700"><Zap size={8} /> Active</span>}
+                                </div>
+                                <p className="text-[10.5px] text-slate-500 truncate">{r.domain}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 border-b border-slate-100">
+                            {r.industry ? (
+                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-slate-700 text-[11.5px]">
+                                <Briefcase size={10} className="text-slate-400" />{r.industry}
+                              </span>
+                            ) : <span className="text-slate-300 text-[11.5px]">—</span>}
+                          </td>
+                          <td className="px-3 py-3 border-b border-slate-100 text-slate-700 tabular-nums whitespace-nowrap">{valueOrDash(r.employees)}</td>
+                          <td className="px-3 py-3 border-b border-slate-100 text-slate-700">
+                            {r.location ? (
+                              <span className="inline-flex items-center gap-1 whitespace-nowrap"><MapPin size={11} className="text-slate-400 shrink-0" />{r.location}</span>
+                            ) : <span className="text-slate-300 text-[11.5px]">—</span>}
+                          </td>
+                          <td className="px-3 py-3 border-b border-slate-100 text-slate-700">
+                            {r.motion ? (
+                              <span className="inline-flex items-center gap-1"><Target size={11} className="text-slate-400 shrink-0" />{r.motion}</span>
+                            ) : <span className="text-slate-300 text-[11.5px]">—</span>}
+                          </td>
+                          <td className="px-2 py-3 text-center border-b border-slate-100 border-l border-slate-100"><ScorePill value={r.fitScore} /></td>
+                          <td className="px-2 py-3 text-center border-b border-slate-100"><ScorePill value={r.intentScore} /></td>
+                          <td className="px-2 py-3 text-center border-b border-slate-100"><ScorePill value={r.whyNewScore} /></td>
+                          <td className="px-2 py-3 text-center border-b border-slate-100"><ScorePill value={r.reachScore} /></td>
+                          <td className="px-4 py-3 text-center border-b border-slate-100 border-l border-slate-100"><div className="inline-flex justify-center"><FinalScoreGauge value={r.finalScore} /></div></td>
+                          <td className="px-3 py-3 border-b border-slate-100"><StatusBadge value={r.finalScore} /></td>
+                          <td className="px-3 py-3 border-b border-slate-100 text-slate-600 text-[11.5px] whitespace-nowrap" title={dt?.iso}>
+                            {dt ? (
+                              <span className="inline-flex items-baseline gap-1">
+                                <span className="font-medium text-slate-700">{dt.primary}</span>
+                                {dt.secondary && <span className="text-slate-400 text-[10px]">{dt.secondary}</span>}
+                              </span>
+                            ) : <span className="text-slate-300">—</span>}
+                          </td>
+                          <td className="px-2 py-3 text-center border-b border-slate-100">
+                            <button className="p-1.5 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-violet-50 transition-colors" title="More actions">
+                              <MoreVertical size={14} />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
         </div>
-      )}
+      </section>
 
       {selected.size > 0 && (
-        <div className="mx-4 mt-3 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 flex-wrap">
-          <p className="text-[12px] font-semibold text-emerald-800 flex items-center gap-1.5">
-            <Check size={12} /> {selected.size} account{selected.size === 1 ? "" : "s"} selected
-          </p>
-          <div className="flex items-center gap-1.5">
-            <button onClick={() => exportAccounts("selected")} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md">
-              <Download size={11} /> Export selected
+        <div className="sticky bottom-4 z-30">
+          <div className="mx-auto max-w-fit bg-white border border-slate-200 rounded-xl shadow-2xl px-4 py-2.5 flex items-center gap-3 flex-wrap">
+            <p className="text-[12px] font-semibold text-slate-700 inline-flex items-center gap-1.5">
+              <Check size={12} className="text-emerald-600" /> {selected.size} account{selected.size === 1 ? "" : "s"} selected
+            </p>
+            <button onClick={clearAccountSelection} className="text-[11.5px] font-semibold text-slate-500 hover:text-slate-700">Clear</button>
+            <span className="w-px h-5 bg-slate-200" />
+            <button onClick={() => setCampaignPickerOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
+              <Zap size={12} /> Add to Campaign
             </button>
-            <button onClick={clearAccountSelection} className="px-2.5 py-1 text-[11.5px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-md">Clear</button>
+            <button onClick={() => alert("Tags are coming next — let me know if you'd like to prioritize this feature.")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+              <Tag size={12} /> Add Tag
+            </button>
+            <button onClick={() => exportAccounts("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+              <Download size={12} /> Export CSV
+            </button>
+            <button onClick={() => exportAccounts("all")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+              <MoreVertical size={12} /> More Actions
+            </button>
           </div>
         </div>
       )}
 
-      {viewMode === "sheet" && data?.googleSheet ? (
-        <div className="p-4">
-          <SheetEmbed
-            sheetUrl={data.googleSheet.sheetUrl}
-            spreadsheetId={data.googleSheet.spreadsheetId}
-            tabSheetId={data.googleSheet.tabSheetId}
-            tabTitle={data.googleSheet.tabTitle}
-          />
-        </div>
-      ) : (
-      <div className="max-h-[calc(100vh-280px)] overflow-auto">
-        {loading && flatRows.length === 0 ? (
-          <div className="flex items-center justify-center py-16 text-sm text-slate-400">
-            <Loader2 size={14} className="animate-spin mr-2" /> Loading accounts…
-          </div>
-        ) : error ? (
-          <div className="m-4 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
-        ) : filtered.length === 0 ? (
-          <div className="text-center py-16 text-sm text-slate-400">
-            <Building2 size={22} className="text-slate-300 mx-auto mb-2" />
-            {flatRows.length > 0 ? "No matches for your search." : "No accounts available yet for this client."}
-          </div>
-        ) : (
-          <table className="border-collapse text-[12.5px]" style={{ minWidth: "100%" }}>
-            <thead>
-              <tr className="sticky top-0 z-20 bg-[#f1f3f4] text-slate-600">
-                <th className="sticky left-0 z-30 bg-[#f1f3f4] w-10 h-7 px-2 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
-                <th className="sticky left-10 z-30 bg-[#f1f3f4] w-12 h-7 px-2 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
-                <th className="h-7 px-3 border-b border-r border-slate-300 text-[10.5px] font-semibold text-center min-w-[120px]">A</th>
-                <th className="h-7 px-3 border-b border-r border-slate-300 text-[10.5px] font-semibold text-center min-w-[120px]">B</th>
-                {columns.map((_, idx) => (
-                  <th key={`letter-${idx}`} className="h-7 px-3 border-b border-r border-slate-300 text-[10.5px] font-semibold text-center min-w-[140px]">
-                    {colLetter(idx + 2)}
-                  </th>
-                ))}
-              </tr>
-              <tr className="sticky top-7 z-20 bg-white text-slate-700">
-                <th className="sticky left-0 z-30 bg-[#f8f9fa] w-10 h-9 px-2 border-b border-r border-slate-300 text-center">
-                  <input
-                    type="checkbox"
-                    aria-label="Select all visible accounts"
-                    checked={allVisibleSelected}
-                    ref={(el) => { if (el) el.indeterminate = someVisibleSelected; }}
-                    onChange={toggleAllAccountsVisible}
-                    className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
-                  />
-                </th>
-                <th className="sticky left-10 z-30 bg-[#f8f9fa] w-12 h-9 px-2 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">1</th>
-                <th className="h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-[260px]">Domain</th>
-                <th className="h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-[320px]">Company</th>
-                {columns.map((c) => (
-                  <th key={c.key} className="h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-[140px]">{c.label}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((r, i) => {
-                const isSelected = selected.has(r.domain);
-                return (
-                <tr key={`${r.domain}-${i}`} className={isSelected ? "bg-emerald-50/40" : "hover:bg-[#f0fbff]"}>
-                  <td className={`sticky left-0 z-10 w-10 h-8 px-2 border-b border-r border-slate-200 text-center ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${r.domain}`}
-                      checked={isSelected}
-                      onChange={() => toggleAccountRow(r.domain)}
-                      className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
-                    />
-                  </td>
-                  <td className={`sticky left-10 z-10 w-12 h-8 px-2 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>{i + 2}</td>
-                  <td className="h-8 px-3 border-b border-r border-slate-200 text-slate-900 font-medium">{r.domain}</td>
-                  <td className="h-8 px-3 border-b border-r border-slate-200 text-slate-700 truncate max-w-md">{r.company || <span className="text-slate-300">—</span>}</td>
-                  {columns.map((c) => {
-                    const v = r.extras[c.key] || "";
-                    if (!v) {
-                      return <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-slate-300">—</td>;
-                    }
-                    if (c.type === "url") {
-                      const href = v.startsWith("http") ? v : `https://${v}`;
-                      return (
-                        <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-[#6800FF] truncate max-w-[260px]">
-                          <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">{v}</a>
-                        </td>
-                      );
-                    }
-                    return (
-                      <td key={c.key} className={`h-8 px-3 border-b border-r border-slate-200 text-slate-700 truncate max-w-[200px] ${c.type === "number" ? "tabular-nums text-right" : ""}`}>{v}</td>
-                    );
-                  })}
-                </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </div>
+      <p className="hidden">{bandLabel(scoreBandFilter)}</p>
+
+      {campaignPickerOpen && (
+        <AccountsAddToCampaignModal
+          projectId={projectId}
+          actorEmail={actorEmail}
+          selectedDomains={Array.from(selected)}
+          onClose={() => setCampaignPickerOpen(false)}
+          onSuccess={() => { clearAccountSelection(); }}
+        />
       )}
 
       {sheetModalOpen && (
@@ -1753,11 +2414,120 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
           onSaved={async () => { setColumnsModalOpen(false); await fetchData(); }}
         />
       )}
-    </section>
     </div>
   );
 }
 
+function AccountsAddToCampaignModal({
+  projectId,
+  actorEmail,
+  selectedDomains,
+  onClose,
+  onSuccess,
+}: {
+  projectId: string;
+  actorEmail: string;
+  selectedDomains: string[];
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const [campaigns, setCampaigns] = useState<ClientCampaignLite[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [pushing, setPushing] = useState(false);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [result, setResult] = useState<string>("");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/client-campaigns?projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
+        const data = await res.json();
+        if (cancelled) return;
+        const list: ClientCampaignLite[] = (data?.campaigns || []) as ClientCampaignLite[];
+        setCampaigns(list.filter((c) => c.smartleadCampaignId));
+      } catch {}
+      finally { if (!cancelled) setLoading(false); }
+    })();
+    return () => { cancelled = true; };
+  }, [projectId]);
+
+  async function push() {
+    if (picked == null) return;
+    setPushing(true);
+    setResult("");
+    try {
+      const res = await fetch("/api/accounts/add-to-campaign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          actor: actorEmail,
+          projectId,
+          smartleadCampaignId: picked,
+          domains: selectedDomains,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setResult(data.error || "Push failed");
+        return;
+      }
+      const r = data.result || {};
+      const added = r.upload_count ?? r.total_leads ?? data.pushed ?? 0;
+      const dupes = r.already_added_to_campaign ?? r.duplicate_count ?? 0;
+      setResult(`Matched ${data.matchedDomains}/${data.requestedDomains} domains · pushed ${data.pushed} leads (${added} new, ${dupes} duplicates).`);
+      onSuccess();
+    } catch (e) {
+      setResult(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setPushing(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-bold text-slate-900">Add accounts to campaign</h3>
+            <p className="text-[11.5px] text-slate-500 mt-0.5">{selectedDomains.length} account{selectedDomains.length === 1 ? "" : "s"} · leads matched by email domain from this client&apos;s leads list.</p>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded text-slate-400 hover:bg-slate-100"><X size={16} /></button>
+        </div>
+        <div className="p-5">
+          {loading ? (
+            <div className="py-8 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading campaigns…</div>
+          ) : campaigns.length === 0 ? (
+            <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-[12px] text-slate-500">No Smartlead-linked campaigns for this client yet. Create one from the Campaigns tab first.</div>
+          ) : (
+            <ul className="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-[300px] overflow-y-auto">
+              {campaigns.map((c) => (
+                <li key={c.id}>
+                  <label className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer ${picked === c.smartleadCampaignId ? "bg-violet-50" : "hover:bg-slate-50"}`}>
+                    <input type="radio" name="campaign" checked={picked === c.smartleadCampaignId} onChange={() => setPicked(c.smartleadCampaignId)} className="accent-[#6800FF]" />
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-semibold text-slate-900 truncate">{c.name}</p>
+                      <p className="text-[10.5px] text-slate-500">Smartlead #{c.smartleadCampaignId} {c.status && `· ${c.status}`}</p>
+                    </div>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+          {result && <div className={`mt-3 px-3 py-2 rounded-lg text-[12px] ${result.includes("pushed") ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-amber-50 text-amber-800 border border-amber-200"}`}>{result}</div>}
+        </div>
+        <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button onClick={onClose} className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button onClick={push} disabled={picked == null || pushing || campaigns.length === 0} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 text-white text-sm font-semibold rounded-lg">
+            {pushing ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
+            {pushing ? "Pushing…" : "Push to Smartlead"}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
 type DailyGrowthSeries = {
   date: string;
   totalRows: number;

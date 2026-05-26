@@ -4,6 +4,7 @@ import type { SmartleadEmailAccount } from "@/lib/smartlead";
 import { fetchCampaign, fetchCampaignEmailAccounts, fetchAllEmailAccounts } from "@/lib/smartlead";
 import { getCachedResponse } from "@/lib/route-cache";
 import { resolveClientCampaignIds } from "@/lib/templates-sync";
+import { classifyProvider, detectBan, buildIssues, getConnectionFlags, type MailboxIssue, type BanInfo, type WarmupInfo } from "@/lib/mailbox-health";
 
 export const maxDuration = 60;
 
@@ -18,71 +19,7 @@ function serverOf(host: string | undefined): string {
   return h || "—";
 }
 
-type MailboxIssue = { code: string; label: string; severity: "error" | "warn" | "ban"; detail?: string };
-
-type BanInfo = { banned: boolean; provider: "google" | "microsoft" | "other" | null; reason: string };
-
-const GOOGLE_HOST_HINTS = ["gmail", "google", "googlemail", "gws", "workspace"];
-const MICROSOFT_HOST_HINTS = ["outlook", "office365", "office", "microsoft", "hotmail", "live.com"];
-const BAN_PATTERNS: { re: RegExp; provider: "google" | "microsoft" | "other"; reason: string }[] = [
-  { re: /5\.7\.[0-9]+|account.*(disabled|suspend|terminat|block|banned)/i, provider: "google", reason: "Account disabled / suspended" },
-  { re: /web\s*login\s*required|less\s*secure|application-specific\s*password/i, provider: "google", reason: "Google requires web login / app password" },
-  { re: /534[\s-]5\.7\.9|534[\s-]5\.7\.14/i, provider: "google", reason: "Google blocked sign-in (5.7.9/5.7.14)" },
-  { re: /535[\s-]5\.7\.8|535[\s-]5\.7\.3|invalid credentials|authentication\s*fail/i, provider: "other", reason: "Authentication failed" },
-  { re: /unusual\s*activity|sign[- ]?in.*block|security\s*alert/i, provider: "google", reason: "Suspicious activity block" },
-  { re: /mailbox.*(full|over\s*quota)|quota\s*exceeded/i, provider: "other", reason: "Mailbox over quota" },
-];
-
-function classifyProvider(host: string): "google" | "microsoft" | "other" {
-  const h = (host || "").toLowerCase();
-  if (GOOGLE_HOST_HINTS.some((t) => h.includes(t))) return "google";
-  if (MICROSOFT_HOST_HINTS.some((t) => h.includes(t))) return "microsoft";
-  return "other";
-}
-
-function detectBan(a: SmartleadEmailAccount): BanInfo {
-  const providerHint = classifyProvider(a.smtp_host || a.from_email || "");
-  const issueRaw = (a.mailbox_issue || "").toString().trim();
-  const statusRaw = (a.status || "").toString().trim().toLowerCase();
-  const wStatusRaw = (a.warmup_details?.status || "").toString().trim().toLowerCase();
-
-  if (a.is_banned === true) return { banned: true, provider: providerHint, reason: issueRaw || "Smartlead flagged as banned" };
-  if (a.is_blocked === true) return { banned: true, provider: providerHint, reason: issueRaw || "Smartlead flagged as blocked" };
-  if (["banned", "blocked", "suspended", "failed", "rejected"].includes(statusRaw)) {
-    return { banned: true, provider: providerHint, reason: issueRaw || `Status: ${statusRaw}` };
-  }
-  if (["banned", "blocked", "failed", "rejected", "error"].includes(wStatusRaw)) {
-    return { banned: true, provider: providerHint, reason: issueRaw || `Warmup ${wStatusRaw}` };
-  }
-  if (issueRaw) {
-    return { banned: true, provider: providerHint, reason: `Mailbox issue: ${issueRaw}` };
-  }
-  const combined = `${a.smtp_failure_reason || ""} ${a.imap_failure_reason || ""}`.trim();
-  if (combined) {
-    for (const p of BAN_PATTERNS) {
-      if (p.re.test(combined)) {
-        return { banned: true, provider: p.provider === "other" ? providerHint : p.provider, reason: p.reason };
-      }
-    }
-  }
-  return { banned: false, provider: null, reason: "" };
-}
-
-type WarmupInfo = {
-  status: string;
-  dailySent: number;
-  totalSent: number;
-  totalSpam: number;
-  reputation: string;
-  targetPerDay: number;
-  dailyRampup: number;
-  startDate: string | null;
-  daysActive: number | null;
-  estimatedCompletion: string | null;
-  daysRemaining: number | null;
-  progressPct: number;
-  isComplete: boolean;
-};
+// Mailbox health helpers (classifyProvider / detectBan / buildIssues / types) come from "@/lib/mailbox-health"
 
 type MailboxRow = {
   id: number | string;
@@ -173,34 +110,7 @@ function buildWarmup(a: SmartleadEmailAccount): WarmupInfo {
   };
 }
 
-function buildIssues(a: SmartleadEmailAccount, warmup: WarmupInfo, ban: BanInfo): MailboxIssue[] {
-  const issues: MailboxIssue[] = [];
-  if (ban.banned) {
-    const providerLabel = ban.provider === "google" ? "Google" : ban.provider === "microsoft" ? "Microsoft" : "Provider";
-    issues.push({ code: "banned", label: `Banned by ${providerLabel}`, severity: "ban", detail: ban.reason });
-  }
-  if (!a.is_smtp_success) {
-    issues.push({ code: "smtp", label: "SMTP failing", severity: "error", detail: a.smtp_failure_reason });
-  }
-  if (!a.is_imap_success) {
-    issues.push({ code: "imap", label: "IMAP failing", severity: "error", detail: a.imap_failure_reason });
-  }
-  const s = warmup.status.toLowerCase();
-  if (s === "paused" || s === "disabled" || s === "off") {
-    issues.push({ code: "warmup_paused", label: `Warmup ${s}`, severity: "warn" });
-  }
-  const repNum = Number(warmup.reputation);
-  if (Number.isFinite(repNum) && repNum > 0 && repNum < 80) {
-    issues.push({ code: "warmup_reputation", label: `Low warmup reputation (${repNum}%)`, severity: "warn" });
-  }
-  if (warmup.totalSpam > 0 && warmup.totalSent > 0) {
-    const spamPct = (warmup.totalSpam / warmup.totalSent) * 100;
-    if (spamPct >= 5) {
-      issues.push({ code: "warmup_spam", label: `Warmup spam rate ${spamPct.toFixed(1)}%`, severity: "warn" });
-    }
-  }
-  return issues;
-}
+// buildIssues is imported from "@/lib/mailbox-health"
 
 type PortalMailboxesPayload = {
   configured: boolean;
@@ -214,6 +124,7 @@ type PortalMailboxesPayload = {
     healthy: number; issues: number; attention: number;
     warmupActive: number; warmupComplete: number;
     banned: number; bannedGoogle: number; bannedMicrosoft: number;
+    unassigned: number;
     dailyCapacity: number; dailySent: number;
   };
 };
@@ -224,10 +135,10 @@ const EMPTY_PORTAL_PAYLOAD: PortalMailboxesPayload = {
   domains: [],
   servers: [],
   campaigns: [],
-  totals: { mailboxes: 0, domains: 0, servers: 0, healthy: 0, issues: 0, attention: 0, warmupActive: 0, warmupComplete: 0, banned: 0, bannedGoogle: 0, bannedMicrosoft: 0, dailyCapacity: 0, dailySent: 0 },
+  totals: { mailboxes: 0, domains: 0, servers: 0, healthy: 0, issues: 0, attention: 0, warmupActive: 0, warmupComplete: 0, banned: 0, bannedGoogle: 0, bannedMicrosoft: 0, unassigned: 0, dailyCapacity: 0, dailySent: 0 },
 };
 
-async function composePortalMailboxes(projectId: string): Promise<PortalMailboxesPayload> {
+async function composePortalMailboxes(projectId: string, opts?: { force?: boolean }): Promise<PortalMailboxesPayload> {
   await connectDB();
   const campaignIds = await resolveClientCampaignIds(projectId);
   if (campaignIds.length === 0) return { ...EMPTY_PORTAL_PAYLOAD };
@@ -237,7 +148,7 @@ async function composePortalMailboxes(projectId: string): Promise<PortalMailboxe
       const accounts = await fetchCampaignEmailAccounts(String(id)).catch(() => [] as SmartleadEmailAccount[]);
       return { campaignId: id, accounts };
     })),
-    fetchAllEmailAccounts().catch(() => [] as SmartleadEmailAccount[]),
+    fetchAllEmailAccounts({ force: !!opts?.force }).catch(() => [] as SmartleadEmailAccount[]),
     Promise.all(campaignIds.map(async (id) => {
       try {
         const c = await fetchCampaign(String(id));
@@ -287,6 +198,7 @@ async function composePortalMailboxes(projectId: string): Promise<PortalMailboxe
         const warmup = buildWarmup(a);
         const ban = detectBan(a);
         const issues = buildIssues(a, warmup, ban);
+        const flags = getConnectionFlags(a);
         row = {
           id: a.id ?? fromEmail,
           fromName: (a.from_name || "").trim(),
@@ -296,8 +208,8 @@ async function composePortalMailboxes(projectId: string): Promise<PortalMailboxe
           smtpHost: serverOf(a.smtp_host),
           dailySent: Number(a.daily_sent_count || 0),
           dailyLimit: Number(a.message_per_day || 0),
-          smtpOk: !!a.is_smtp_success,
-          imapOk: !!a.is_imap_success,
+          smtpOk: flags.smtpOk,
+          imapOk: flags.imapOk,
           warmupStatus: warmup.status,
           warmupDailySent: warmup.dailySent,
           warmupTotalSent: warmup.totalSent,
@@ -314,7 +226,9 @@ async function composePortalMailboxes(projectId: string): Promise<PortalMailboxe
     }
   }
 
-  const mailboxList = Array.from(mailboxes.values()).sort((a, b) => a.fromEmail.localeCompare(b.fromEmail));
+  const mailboxList = Array.from(mailboxes.values())
+    .filter((m) => (m.campaigns?.length ?? 0) > 0)
+    .sort((a, b) => a.fromEmail.localeCompare(b.fromEmail));
 
   const domainAgg = new Map<string, { domain: string; mailboxCount: number; dailyCapacity: number; dailySent: number; servers: Set<string>; campaigns: Set<number> }>();
   const serverAgg = new Map<string, { server: string; mailboxCount: number; dailyCapacity: number; dailySent: number; domains: Set<string>; campaigns: Set<number> }>();
@@ -397,6 +311,7 @@ async function composePortalMailboxes(projectId: string): Promise<PortalMailboxe
   const bannedCount = mailboxList.filter((m) => m.ban.banned).length;
   const bannedGoogle = mailboxList.filter((m) => m.ban.banned && m.ban.provider === "google").length;
   const bannedMicrosoft = mailboxList.filter((m) => m.ban.banned && m.ban.provider === "microsoft").length;
+  const unassignedCount = mailboxList.filter((m) => m.campaigns.length === 0).length;
 
   const totals = {
     mailboxes: mailboxList.length,
@@ -410,6 +325,7 @@ async function composePortalMailboxes(projectId: string): Promise<PortalMailboxe
     banned: bannedCount,
     bannedGoogle,
     bannedMicrosoft,
+    unassigned: unassignedCount,
     dailyCapacity: mailboxList.reduce((a, m) => a + m.dailyLimit, 0),
     dailySent: mailboxList.reduce((a, m) => a + m.dailySent, 0),
   };
@@ -437,12 +353,13 @@ export async function GET(req: NextRequest) {
   }
 
   const refresh = req.nextUrl.searchParams.get("refresh") === "1";
-  if (refresh) {
-    const data = await composePortalMailboxes(projectId);
+  const force = req.nextUrl.searchParams.get("force") === "1";
+  if (refresh || force) {
+    const data = await composePortalMailboxes(projectId, { force });
     return NextResponse.json({ ...data, warming: false, fetchedAt: new Date().toISOString() });
   }
 
-  const cached = await getCachedResponse<PortalMailboxesPayload>(`route:portal-mailboxes:${projectId}`, {
+  const cached = await getCachedResponse<PortalMailboxesPayload>(`route:portal-mailboxes:v5:${projectId}`, {
     ttlMs: 3 * 60_000,
     staleMs: 24 * 60 * 60_000,
     deadlineMs: 2500,

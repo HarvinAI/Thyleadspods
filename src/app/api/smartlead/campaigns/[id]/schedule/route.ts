@@ -1,0 +1,54 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB } from "@/lib/mongodb";
+import UserModel from "@/lib/models/user";
+import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { fetchCampaignSchedule, updateCampaignSchedule } from "@/lib/smartlead";
+
+async function actorRole(email: string): Promise<string> {
+  if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
+  const e = (email || "").toLowerCase().trim();
+  if (!e) return "";
+  await connectDB();
+  const u = await UserModel.findOne({ email: e }).select("role").lean<{ role?: string }>();
+  return u?.role || "";
+}
+
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const actor = req.nextUrl.searchParams.get("actor") || "";
+  const role = await actorRole(actor);
+  if (!["superadmin", "admin", "pod"].includes(role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  try {
+    const schedule = await fetchCampaignSchedule(id);
+    return NextResponse.json({ schedule });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error", schedule: null }, { status: 502 });
+  }
+}
+
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const body = await req.json().catch(() => ({}));
+  const actor = (body.actor as string) || "";
+  const role = await actorRole(actor);
+  if (!["superadmin", "admin", "pod"].includes(role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  const schedule = body.schedule || body;
+  try {
+    await updateCampaignSchedule(id, {
+      timezone: schedule.timezone,
+      days_of_the_week: Array.isArray(schedule.days_of_the_week) ? schedule.days_of_the_week.map((n: unknown) => Number(n)).filter((n: number) => Number.isFinite(n)) : undefined,
+      start_hour: schedule.start_hour,
+      end_hour: schedule.end_hour,
+      min_time_btw_emails: schedule.min_time_btw_emails != null ? Number(schedule.min_time_btw_emails) : undefined,
+      max_new_leads_per_day: schedule.max_new_leads_per_day != null ? Number(schedule.max_new_leads_per_day) : undefined,
+      schedule_start_time: schedule.schedule_start_time ?? null,
+    });
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error" }, { status: 502 });
+  }
+}

@@ -1,9 +1,36 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Loader2, Megaphone, ExternalLink, RefreshCw, Send, Reply, ThumbsUp, MailX, Users, Sparkles, Pause, Check } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2, Plus, Pencil, Trash2, ExternalLink, Eye, Megaphone, Check, Zap } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+import CampaignSetupWizard from "@/components/client/campaign-setup-wizard";
 
-type CampaignRow = {
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+export type LocalCampaign = {
+  id: string;
+  projectId: string;
+  clientName: string;
+  name: string;
+  month: string;
+  year: number;
+  status: "planning" | "active" | "paused" | "completed" | "archived";
+  owner: string;
+  description: string;
+  targetLeads: number;
+  targetMeetings: number;
+  targetSignups: number;
+  angles: string[];
+  workingNotes: string;
+  notWorkingNotes: string;
+  smartleadCampaignId: number | null;
+  sequenceSteps: Array<{ step: number; delayDays: number; subject: string; body: string }>;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+type SmartleadCampaign = {
   campaign_id: number;
   name: string;
   status: string;
@@ -11,15 +38,37 @@ type CampaignRow = {
   sent_count?: number | string;
   total_count?: number | string;
   reply_count?: number | string;
-  unique_reply_count?: number | string;
   positive_reply_count?: number | string;
   bounce_count?: number | string;
-  unsubscribed_count?: number | string;
 };
 
-type StatTone = "violet" | "amber" | "emerald" | "rose" | "sky" | "slate";
+type MergedRow = {
+  key: string;
+  origin: "local" | "smartlead";
+  local?: LocalCampaign;
+  smartlead?: SmartleadCampaign;
+  displayName: string;
+  status: LocalCampaign["status"] | string;
+  owner: string;
+  month: string;
+  year: number | string;
+  smartleadCampaignId: number | null;
+  liveSent?: number;
+  liveTotal?: number;
+  liveReplies?: number;
+  livePositive?: number;
+  liveBounces?: number;
+};
 
-const gridCols = "grid grid-cols-[minmax(280px,1.6fr)_repeat(6,minmax(70px,1fr))] gap-x-4";
+const STATUS_BADGE: Record<string, string> = {
+  planning: "bg-slate-100 text-slate-700",
+  active: "bg-emerald-50 text-emerald-700",
+  paused: "bg-amber-50 text-amber-700",
+  completed: "bg-sky-50 text-sky-700",
+  archived: "bg-slate-100 text-slate-500",
+  stopped: "bg-rose-50 text-rose-700",
+  drafted: "bg-slate-100 text-slate-500",
+};
 
 function toNum(v: unknown): number {
   if (typeof v === "number") return Number.isFinite(v) ? v : 0;
@@ -27,296 +76,731 @@ function toNum(v: unknown): number {
   return 0;
 }
 
-function statusGroup(s: string): "active" | "paused" | "completed" | "other" {
+function pct(part: number, whole: number): string {
+  if (!whole) return "—";
+  const v = (part / whole) * 100;
+  return `${v.toFixed(v < 10 ? 2 : 1)}%`;
+}
+
+function inferStatus(s: string): LocalCampaign["status"] | string {
   const v = (s || "").toLowerCase();
   if (v === "active") return "active";
   if (v === "paused") return "paused";
   if (v === "completed") return "completed";
-  return "other";
+  if (v === "archived") return "archived";
+  if (v === "planning") return "planning";
+  return v || "planning";
 }
 
-function fmtCreated(iso?: string): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("en-US", { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" });
-}
+export default function CampaignDetails({
+  projectId,
+  clientName,
+  editCampaignId,
+  onConsumedEditId,
+}: {
+  projectId: string;
+  clientName?: string;
+  editCampaignId?: string | null;
+  onConsumedEditId?: () => void;
+}) {
+  const router = useRouter();
+  const { user } = useAuth();
+  const isEditor = !!user && (user.role === "pod" || user.role === "admin" || user.role === "superadmin");
 
-function pct(part: number, whole: number): string {
-  if (!whole) return "0%";
-  const v = (part / whole) * 100;
-  if (!Number.isFinite(v)) return "0%";
-  return `${v.toFixed(v < 10 ? 2 : 1)}%`;
-}
-
-export default function CampaignDetails({ projectId }: { projectId: string }) {
-  const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
+  const [campaigns, setCampaigns] = useState<LocalCampaign[]>([]);
+  const [smartleadCampaigns, setSmartleadCampaigns] = useState<SmartleadCampaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [configured, setConfigured] = useState(false);
-  const [reason, setReason] = useState<string | undefined>();
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "paused" | "completed">("all");
-  const [refreshTick, setRefreshTick] = useState(0);
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<LocalCampaign | null>(null);
+  const [linkingFor, setLinkingFor] = useState<SmartleadCampaign | null>(null);
+  const [setupWizard, setSetupWizard] = useState<{ smartleadCampaignId: number; campaignName: string } | null>(null);
+
+  const load = useCallback(async () => {
+    if (!projectId) return;
+    setLoading(true);
+    setError("");
+    try {
+      const [localRes, slRes] = await Promise.all([
+        fetch(`/api/client-campaigns?projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" }),
+        fetch(`/api/portal/smartlead?projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" }),
+      ]);
+      const localData = await localRes.json();
+      const slData = await slRes.json().catch(() => ({}));
+      if (!localRes.ok) { setError(localData.error || "Failed to load campaigns"); return; }
+      setCampaigns(localData.campaigns || []);
+      setSmartleadCampaigns(Array.isArray(slData?.campaigns) ? slData.campaigns : []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setLoading(false);
+    }
+  }, [projectId]);
+
+  useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
-    if (!projectId) return;
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      setError("");
-      try {
-        const res = await fetch(`/api/portal/smartlead?projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
-        const data = await res.json();
-        if (cancelled) return;
-        if (!res.ok && res.status !== 503) setError(data.error || "Failed to load campaigns");
-        setCampaigns(data.campaigns || []);
-        setConfigured(!!data.configured);
-        setReason(data.reason);
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Network error");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [projectId, refreshTick]);
+    if (!editCampaignId || campaigns.length === 0) return;
+    const target = campaigns.find((c) => c.id === editCampaignId);
+    if (!target) return;
+    setEditing(target);
+    setShowForm(true);
+    onConsumedEditId?.();
+  }, [editCampaignId, campaigns, onConsumedEditId]);
 
-  const counts = useMemo(() => {
-    const c = { total: campaigns.length, active: 0, paused: 0, completed: 0 };
-    for (const x of campaigns) {
-      const g = statusGroup(x.status);
-      if (g === "active") c.active++;
-      else if (g === "paused") c.paused++;
-      else if (g === "completed") c.completed++;
+  const merged = useMemo<MergedRow[]>(() => {
+    const localByLinked = new Map<number, LocalCampaign>();
+    for (const c of campaigns) {
+      if (c.smartleadCampaignId) localByLinked.set(c.smartleadCampaignId, c);
     }
-    return c;
-  }, [campaigns]);
+    const rows: MergedRow[] = [];
 
-  const filtered = useMemo(() => {
-    if (statusFilter === "all") return campaigns;
-    return campaigns.filter((c) => statusGroup(c.status) === statusFilter);
-  }, [campaigns, statusFilter]);
+    for (const c of campaigns) {
+      const linked = c.smartleadCampaignId ? smartleadCampaigns.find((s) => s.campaign_id === c.smartleadCampaignId) : undefined;
+      rows.push({
+        key: `local-${c.id}`,
+        origin: "local",
+        local: c,
+        smartlead: linked,
+        displayName: c.name,
+        status: c.status,
+        owner: c.owner,
+        month: c.month,
+        year: c.year,
+        smartleadCampaignId: c.smartleadCampaignId,
+        liveSent: linked ? toNum(linked.sent_count) : undefined,
+        liveTotal: linked ? toNum(linked.total_count) : undefined,
+        liveReplies: linked ? toNum(linked.reply_count) : undefined,
+        livePositive: linked ? toNum(linked.positive_reply_count) : undefined,
+        liveBounces: linked ? toNum(linked.bounce_count) : undefined,
+      });
+    }
 
-  if (loading) {
-    return (
-      <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="flex items-center justify-center py-20 text-sm text-slate-500">
-          <Loader2 size={16} className="animate-spin mr-2" /> Loading campaigns…
-        </div>
-      </section>
-    );
+    for (const s of smartleadCampaigns) {
+      if (localByLinked.has(s.campaign_id)) continue;
+      rows.push({
+        key: `sl-${s.campaign_id}`,
+        origin: "smartlead",
+        smartlead: s,
+        displayName: s.name,
+        status: inferStatus(s.status),
+        owner: "",
+        month: "",
+        year: s.created_at ? new Date(s.created_at).getFullYear() : "",
+        smartleadCampaignId: s.campaign_id,
+        liveSent: toNum(s.sent_count),
+        liveTotal: toNum(s.total_count),
+        liveReplies: toNum(s.reply_count),
+        livePositive: toNum(s.positive_reply_count),
+        liveBounces: toNum(s.bounce_count),
+      });
+    }
+
+    return rows.sort((a, b) => {
+      const aDate = a.local?.createdAt || a.smartlead?.created_at || "";
+      const bDate = b.local?.createdAt || b.smartlead?.created_at || "";
+      return bDate.localeCompare(aDate);
+    });
+  }, [campaigns, smartleadCampaigns]);
+
+  async function handleSave(payload: Partial<LocalCampaign> & { pushToSmartlead?: boolean }): Promise<string | null> {
+    try {
+      if (editing) {
+        const res = await fetch(`/api/client-campaigns/${encodeURIComponent(editing.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error("Update failed");
+        const data = await res.json();
+        setShowForm(false);
+        setEditing(null);
+        await load();
+        return data.campaign?.id || editing.id;
+      } else {
+        const res = await fetch(`/api/client-campaigns`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...payload, projectId, clientName: clientName || "", createdBy: user?.email || "" }),
+        });
+        if (!res.ok) throw new Error("Create failed");
+        const data = await res.json();
+        setShowForm(false);
+        setEditing(null);
+        setLinkingFor(null);
+        await load();
+        if (data.smartleadPushError) {
+          alert(`Local campaign saved, but Smartlead push failed:\n\n${data.smartleadPushError}`);
+        } else if (data.smartleadPushed && data.campaign?.smartleadCampaignId) {
+          setSetupWizard({
+            smartleadCampaignId: Number(data.campaign.smartleadCampaignId),
+            campaignName: data.campaign.name || "New campaign",
+          });
+        }
+        return data.campaign?.id || null;
+      }
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Save error");
+      return null;
+    }
   }
-  if (error) {
-    return (
-      <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="p-6 text-sm text-amber-700 bg-amber-50">{error}</div>
-      </section>
-    );
+
+  async function handleDelete(c: LocalCampaign) {
+    if (!confirm(`Delete "${c.name}"? This can't be undone.`)) return;
+    try {
+      const res = await fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Delete failed");
+      await load();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Delete error");
+    }
   }
-  if (!configured) {
-    return (
-      <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="p-8 text-sm text-slate-500 leading-relaxed">
-          {reason === "no-key" ? (
-            <span>Set <code className="px-1 py-0.5 bg-slate-100 rounded text-[11px] font-mono">SMARTLEAD_API_KEY</code> in <code className="px-1 py-0.5 bg-slate-100 rounded text-[11px] font-mono">.env.local</code> and restart the server.</span>
-          ) : reason === "no-name-match" ? (
-            <span>No Smartlead campaigns match this client name. Attach specific campaign IDs from the &ldquo;Smartlead campaigns&rdquo; card above.</span>
-          ) : (
-            <span>No campaigns linked to this client yet.</span>
-          )}
-        </div>
-      </section>
-    );
+
+  function openIntelligence(row: MergedRow) {
+    if (row.origin === "local" && row.local) {
+      router.push(`/client/${projectId}/campaigns/${encodeURIComponent(row.local.id)}`);
+      return;
+    }
+    if (row.origin === "smartlead" && row.smartlead) {
+      setLinkingFor(row.smartlead);
+    }
+  }
+
+  async function linkSmartleadAndOpen(s: SmartleadCampaign, extras: Partial<LocalCampaign>) {
+    setEditing(null);
+    const id = await handleSave({
+      name: s.name,
+      month: extras.month || (s.created_at ? MONTHS[new Date(s.created_at).getMonth()] : ""),
+      year: extras.year || (s.created_at ? new Date(s.created_at).getFullYear() : new Date().getFullYear()),
+      status: inferStatus(s.status) as LocalCampaign["status"],
+      owner: extras.owner || "",
+      description: extras.description || "",
+      targetLeads: extras.targetLeads || toNum(s.total_count),
+      targetMeetings: extras.targetMeetings || 0,
+      targetSignups: extras.targetSignups || 0,
+      angles: extras.angles || [],
+      smartleadCampaignId: s.campaign_id,
+    });
+    if (id) router.push(`/client/${projectId}/campaigns/${encodeURIComponent(id)}`);
   }
 
   return (
-    <section className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-      <header className="bg-white border-b border-slate-200 px-5 py-3 flex items-center justify-between gap-3 flex-wrap">
+    <section className="space-y-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center">
-            <Megaphone size={15} />
+          <div className="w-9 h-9 rounded-lg bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center">
+            <Megaphone size={16} />
           </div>
           <div>
-            <h2 className="text-[14px] font-bold text-slate-900">Campaign performance</h2>
-            <p className="text-[11px] text-slate-500">
-              {counts.total} {counts.total === 1 ? "campaign" : "campaigns"} linked
-            </p>
+            <h2 className="text-[15px] font-bold text-slate-900">Client Campaigns</h2>
+            <p className="text-[11.5px] text-slate-500">{merged.length} {merged.length === 1 ? "campaign" : "campaigns"} for this client</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="grid grid-cols-4 gap-0.5 bg-slate-100 rounded-md p-0.5">
-            {(["all", "active", "paused", "completed"] as const).map((s) => {
-              const active = statusFilter === s;
-              const lbl = s === "all" ? "All" : s.charAt(0).toUpperCase() + s.slice(1);
-              const count = s === "all" ? counts.total : counts[s];
-              return (
-                <button
-                  key={s}
-                  onClick={() => setStatusFilter(s)}
-                  className={`px-2.5 py-1 rounded text-[11px] font-semibold flex items-center gap-1.5 transition-all ${
-                    active ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
-                  }`}
-                >
-                  <span>{lbl}</span>
-                  <span className={`tabular-nums text-[10px] ${active ? "text-slate-500" : "text-slate-400"}`}>{count}</span>
-                </button>
-              );
-            })}
-          </div>
+        {isEditor && (
           <button
-            onClick={() => setRefreshTick((t) => t + 1)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"
+            type="button"
+            onClick={() => { setEditing(null); setShowForm(true); }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#6800FF] hover:bg-[#5800DD] text-white text-sm font-semibold rounded-lg transition-colors"
           >
-            <RefreshCw size={12} /> Sync
+            <Plus size={14} /> New Campaign
           </button>
-        </div>
-      </header>
-
-      <div className={`${gridCols} px-5 py-2.5 border-b border-slate-200 bg-slate-50/60 text-[10px] font-bold uppercase tracking-wider text-slate-500`}>
-        <div>Campaign Details</div>
-        <ColHead icon={Users}    tone="slate"   label="Leads" />
-        <ColHead icon={Send}     tone="violet"  label="Sent" />
-        <ColHead icon={ThumbsUp} tone="emerald" label="Positive Reply" />
-        <ColHead icon={Sparkles} tone="amber"   label="Unique Reply" />
-        <ColHead icon={Reply}    tone="sky"     label="Replied" />
-        <ColHead icon={MailX}    tone="rose"    label="Bounced" />
+        )}
       </div>
 
-      {filtered.length === 0 ? (
-        <div className="px-5 py-12 text-center text-sm text-slate-400">
-          No campaigns match this filter.
+      {loading ? (
+        <div className="bg-white rounded-xl border border-slate-200 px-5 py-12 flex items-center justify-center text-sm text-slate-500">
+          <Loader2 size={14} className="animate-spin mr-2" /> Loading campaigns…
+        </div>
+      ) : error ? (
+        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">{error}</div>
+      ) : merged.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-xl px-5 py-12 text-center text-sm text-slate-500">
+          <Megaphone size={28} className="mx-auto mb-2 text-slate-300" />
+          <p>No campaigns yet for this client.</p>
+          {isEditor && <p className="mt-1 text-[12px]">Click <span className="font-semibold text-[#6800FF]">New Campaign</span> to create the first one.</p>}
         </div>
       ) : (
-        <ul className="divide-y divide-slate-100">
-          {filtered.map((c) => (
-            <CampaignStatRow key={c.campaign_id} campaign={c} />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {merged.map((row) => (
+            <CampaignCard
+              key={row.key}
+              row={row}
+              isEditor={isEditor}
+              onOpen={() => openIntelligence(row)}
+              onEdit={() => row.local && (() => { setEditing(row.local!); setShowForm(true); })()}
+              onDelete={() => row.local && handleDelete(row.local)}
+            />
           ))}
-        </ul>
+        </div>
+      )}
+
+      {showForm && (
+        <CampaignForm
+          initial={editing}
+          clientName={clientName || ""}
+          ownerDefault={user?.name || ""}
+          onCancel={() => { setShowForm(false); setEditing(null); }}
+          onSave={async (p) => { await handleSave(p); }}
+        />
+      )}
+
+      {linkingFor && (
+        <LinkSmartleadModal
+          campaign={linkingFor}
+          ownerDefault={user?.name || ""}
+          onCancel={() => setLinkingFor(null)}
+          onLink={async (extras) => { await linkSmartleadAndOpen(linkingFor, extras); }}
+        />
+      )}
+
+      {setupWizard && (
+        <CampaignSetupWizard
+          smartleadCampaignId={setupWizard.smartleadCampaignId}
+          campaignName={setupWizard.campaignName}
+          projectId={projectId}
+          actorEmail={user?.email || ""}
+          onClose={() => setSetupWizard(null)}
+          onDone={() => { void load(); }}
+        />
       )}
     </section>
   );
 }
 
-function CampaignStatRow({ campaign }: { campaign: CampaignRow }) {
-  const leads = toNum(campaign.total_count);
-  const sent = toNum(campaign.sent_count);
-  const positive = toNum(campaign.positive_reply_count);
-  const unique = toNum(campaign.unique_reply_count);
-  const replied = toNum(campaign.reply_count);
-  const bounced = toNum(campaign.bounce_count);
-  const completion = leads > 0 ? Math.min(100, Math.round((sent / leads) * 100)) : 0;
-  const group = statusGroup(campaign.status);
+function CampaignCard({
+  row, isEditor, onOpen, onEdit, onDelete,
+}: {
+  row: MergedRow;
+  isEditor: boolean;
+  onOpen: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const status = String(row.status);
+  const statusCls = STATUS_BADGE[status] || STATUS_BADGE.planning;
+  const liveSent = row.liveSent || 0;
+  const liveTotal = row.liveTotal || 0;
+  const liveReplies = row.liveReplies || 0;
+  const liveBounces = row.liveBounces || 0;
+  const targetLeads = row.local?.targetLeads || 0;
+  const targetMeetings = row.local?.targetMeetings || 0;
+  const targetSignups = row.local?.targetSignups || 0;
 
   return (
-    <li className={`${gridCols} items-center px-5 py-4 hover:bg-slate-50/40 transition-colors`}>
-      <div className="flex items-start gap-3 min-w-0">
-        <ProgressRing percent={completion} status={group} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <a
-              href={`https://app.smartlead.ai/app/email-campaign/${campaign.campaign_id}/analytics`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[13.5px] font-semibold text-[#6800FF] hover:underline truncate"
-              title={campaign.name}
-            >
-              {campaign.name}
-            </a>
-            <a
-              href={`https://app.smartlead.ai/app/email-campaign/${campaign.campaign_id}/analytics`}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Open in Smartlead"
-              className="text-slate-400 hover:text-[#6800FF] shrink-0"
-            >
-              <ExternalLink size={11} />
-            </a>
+    <div className="bg-white border border-slate-200 rounded-xl p-4 hover:border-slate-300 hover:shadow-sm transition-all flex flex-col">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <button onClick={onOpen} className="text-[14px] font-bold text-slate-900 hover:text-[#6800FF] truncate text-left" title={row.displayName}>
+              {row.displayName}
+            </button>
+            {row.origin === "smartlead" && (
+              <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700">
+                <Zap size={8} /> Smartlead
+              </span>
+            )}
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">
-            <span className="capitalize font-medium text-slate-600">{campaign.status || "—"}</span>
-            <span className="text-slate-300 mx-1.5">|</span>
-            <span>Created At: {fmtCreated(campaign.created_at)}</span>
+          <p className="text-[11px] text-slate-500 mt-0.5">
+            {row.month || "—"} {row.year || ""}{row.owner ? ` · ${row.owner}` : ""}
           </p>
         </div>
+        <span className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${statusCls}`}>{status}</span>
       </div>
 
-      <StatCell value={leads} />
-      <StatCell value={sent}     sub={leads > 0 ? pct(sent, leads) : undefined} />
-      <StatCell value={positive} sub={unique > 0 ? pct(positive, unique) : pct(positive, replied)} />
-      <StatCell value={unique}   sub={pct(unique, sent)} />
-      <StatCell value={replied}  sub={pct(replied, sent)} />
-      <StatCell value={bounced}  sub={pct(bounced, sent)} />
-    </li>
-  );
-}
+      {row.local?.description && <p className="mt-2 text-[12px] text-slate-600 line-clamp-2">{row.local.description}</p>}
 
-function ColHead({ icon: Icon, label, tone }: { icon: React.ComponentType<{ size?: number; className?: string }>; label: string; tone: StatTone }) {
-  const text =
-    tone === "violet" ? "text-[#6800FF]" :
-    tone === "amber" ? "text-amber-600" :
-    tone === "emerald" ? "text-emerald-700" :
-    tone === "rose" ? "text-rose-600" :
-    tone === "sky" ? "text-sky-700" :
-    "text-slate-500";
-  return (
-    <div className={`flex items-center gap-1 min-w-0 ${text}`}>
-      <Icon size={11} className="shrink-0" />
-      <span className="truncate">{label}</span>
-    </div>
-  );
-}
-
-function StatCell({ value, sub }: { value: number; sub?: string }) {
-  const muted = value === 0;
-  return (
-    <div className="min-w-0">
-      <p className={`text-[18px] font-bold tabular-nums leading-none ${muted ? "text-slate-400" : "text-slate-900"}`}>
-        {value.toLocaleString()}
-      </p>
-      {sub && !muted && (
-        <p className="text-[10.5px] font-semibold text-slate-400 tabular-nums mt-1">{sub}</p>
+      {row.smartlead ? (
+        <div className="mt-3 grid grid-cols-4 gap-1.5">
+          <LiveMini label="Leads" value={liveTotal} />
+          <LiveMini label="Sent" value={liveSent} sub={liveTotal ? pct(liveSent, liveTotal) : undefined} />
+          <LiveMini label="Replies" value={liveReplies} sub={liveSent ? pct(liveReplies, liveSent) : undefined} />
+          <LiveMini label="Bounces" value={liveBounces} sub={liveSent ? pct(liveBounces, liveSent) : undefined} />
+        </div>
+      ) : (
+        <div className="mt-3 grid grid-cols-3 gap-1.5">
+          <LiveMini label="Leads" value={targetLeads} />
+          <LiveMini label="Meetings" value={targetMeetings} />
+          <LiveMini label="Signups" value={targetSignups} />
+        </div>
       )}
-    </div>
-  );
-}
 
-function ProgressRing({ percent, status }: { percent: number; status: "active" | "paused" | "completed" | "other" }) {
-  const size = 44;
-  const stroke = 4;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const dash = (percent / 100) * c;
-  const ringColor =
-    status === "active" ? "#10b981" :
-    status === "completed" ? "#10b981" :
-    status === "paused" ? "#94a3b8" :
-    "#cbd5e1";
-  const bgColor = "#e2e8f0";
+      {row.smartleadCampaignId && (
+        <p className="mt-2 inline-flex items-center gap-1 text-[10.5px] text-slate-500 font-mono">
+          <Check size={10} className="text-emerald-500" /> Smartlead #{row.smartleadCampaignId}
+          <a
+            href={`https://app.smartlead.ai/app/email-campaign/${row.smartleadCampaignId}/analytics`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-slate-400 hover:text-[#6800FF] ml-0.5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <ExternalLink size={9} />
+          </a>
+        </p>
+      )}
 
-  return (
-    <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} stroke={bgColor} strokeWidth={stroke} fill="none" />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          stroke={ringColor}
-          strokeWidth={stroke}
-          fill="none"
-          strokeDasharray={`${dash} ${c}`}
-          strokeLinecap="round"
-        />
-      </svg>
-      <div className="absolute inset-0 flex items-center justify-center">
-        {status === "paused" ? (
-          <Pause size={14} className="text-slate-400" fill="currentColor" />
-        ) : status === "completed" ? (
-          <Check size={14} className="text-emerald-600" strokeWidth={3} />
-        ) : (
-          <span className="text-[10px] font-bold text-emerald-700 tabular-nums">{percent}%</span>
+      <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="inline-flex items-center gap-1 px-2 py-1 text-[11.5px] font-semibold text-[#6800FF] hover:bg-[#f0e6ff] rounded-md transition-colors"
+        >
+          <Eye size={12} /> {row.origin === "smartlead" ? "Link & View" : "View Intelligence"}
+        </button>
+        {isEditor && row.origin === "local" && (
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={onEdit}
+              className="p-1.5 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-[#f0e6ff] transition-colors"
+              title="Edit"
+            >
+              <Pencil size={12} />
+            </button>
+            <button
+              type="button"
+              onClick={onDelete}
+              className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+              title="Delete"
+            >
+              <Trash2 size={12} />
+            </button>
+          </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function LiveMini({ label, value, sub }: { label: string; value: number; sub?: string }) {
+  const muted = value === 0;
+  return (
+    <div className="bg-slate-50 rounded-lg px-2 py-1.5 text-center">
+      <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
+      <p className={`text-[13px] font-bold tabular-nums leading-none mt-0.5 ${muted ? "text-slate-400" : "text-slate-900"}`}>{value.toLocaleString()}</p>
+      {sub && !muted && <p className="text-[9px] text-slate-400 mt-0.5 tabular-nums">{sub}</p>}
+    </div>
+  );
+}
+
+function CampaignForm({
+  initial,
+  clientName,
+  ownerDefault,
+  onCancel,
+  onSave,
+}: {
+  initial: LocalCampaign | null;
+  clientName: string;
+  ownerDefault: string;
+  onCancel: () => void;
+  onSave: (payload: Partial<LocalCampaign> & { pushToSmartlead?: boolean }) => void;
+}) {
+  const now = new Date();
+  const [name, setName] = useState(initial?.name || "");
+  const [month, setMonth] = useState(initial?.month || MONTHS[now.getMonth()]);
+  const [year, setYear] = useState<number>(initial?.year || now.getFullYear());
+  const [status, setStatus] = useState<LocalCampaign["status"]>(initial?.status || "planning");
+  const [owner, setOwner] = useState(initial?.owner || ownerDefault);
+  const [description, setDescription] = useState(initial?.description || "");
+  const [targetLeads, setTargetLeads] = useState<number>(initial?.targetLeads || 0);
+  const [targetMeetings, setTargetMeetings] = useState<number>(initial?.targetMeetings || 0);
+  const [targetSignups, setTargetSignups] = useState<number>(initial?.targetSignups || 0);
+  const [angles, setAngles] = useState<string>((initial?.angles || []).join(", "));
+  const [workingNotes, setWorkingNotes] = useState(initial?.workingNotes || "");
+  const [notWorkingNotes, setNotWorkingNotes] = useState(initial?.notWorkingNotes || "");
+  const [smartleadId, setSmartleadId] = useState<string>(initial?.smartleadCampaignId ? String(initial.smartleadCampaignId) : "");
+  const [pushToSmartlead, setPushToSmartlead] = useState<boolean>(!initial);
+  const [sequenceSteps, setSequenceSteps] = useState<Array<{ step: number; delayDays: number; subject: string; body: string }>>(
+    initial?.sequenceSteps?.length
+      ? initial.sequenceSteps.map((s, i) => ({ step: s.step || i + 1, delayDays: s.delayDays || 0, subject: s.subject || "", body: s.body || "" }))
+      : [{ step: 1, delayDays: 0, subject: "", body: "" }],
+  );
+
+  const canPush = !initial && !smartleadId.trim();
+
+  function updateStep(i: number, patch: Partial<{ step: number; delayDays: number; subject: string; body: string }>) {
+    setSequenceSteps((prev) => prev.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
+  }
+  function addStep() {
+    setSequenceSteps((prev) => [...prev, { step: prev.length + 1, delayDays: 2, subject: "", body: "" }]);
+  }
+  function removeStep(i: number) {
+    setSequenceSteps((prev) => prev.filter((_, idx) => idx !== i).map((s, idx) => ({ ...s, step: idx + 1 })));
+  }
+
+  function submit() {
+    if (!name.trim()) { alert("Campaign name is required"); return; }
+    const cleaned = sequenceSteps
+      .map((s, i) => ({ step: i + 1, delayDays: s.delayDays || 0, subject: s.subject.trim(), body: s.body.trim() }))
+      .filter((s) => s.subject || s.body);
+    onSave({
+      name: name.trim(),
+      month,
+      year,
+      status,
+      owner,
+      description,
+      targetLeads,
+      targetMeetings,
+      targetSignups,
+      angles: angles.split(",").map((a) => a.trim()).filter(Boolean),
+      workingNotes,
+      notWorkingNotes,
+      smartleadCampaignId: smartleadId.trim() ? Number(smartleadId.trim()) : null,
+      sequenceSteps: cleaned,
+      pushToSmartlead: canPush && pushToSmartlead,
+    });
+  }
+
+  return (
+    <>
+      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onCancel} />
+      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-bold text-slate-900">{initial ? "Edit Campaign" : "New Campaign"}</h3>
+            <p className="text-[11.5px] text-slate-500 mt-0.5">{clientName}</p>
+          </div>
+          <button onClick={onCancel} className="text-slate-400 hover:text-slate-600 text-xl leading-none">×</button>
+        </div>
+
+        <div className="p-6 space-y-4">
+          <Field label="Campaign Name *">
+            <input value={name} onChange={(e) => setName(e.target.value)} className={inputCls} placeholder="e.g., Expansion Focus" />
+          </Field>
+
+          <div className="grid grid-cols-3 gap-3">
+            <Field label="Month">
+              <select value={month} onChange={(e) => setMonth(e.target.value)} className={inputCls}>
+                <option value="">—</option>
+                {MONTHS.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </Field>
+            <Field label="Year">
+              <input type="number" value={year} onChange={(e) => setYear(Number(e.target.value) || 0)} className={inputCls} />
+            </Field>
+            <Field label="Status">
+              <select value={status} onChange={(e) => setStatus(e.target.value as LocalCampaign["status"])} className={inputCls}>
+                <option value="planning">Planning</option>
+                <option value="active">Active</option>
+                <option value="paused">Paused</option>
+                <option value="completed">Completed</option>
+                <option value="archived">Archived</option>
+              </select>
+            </Field>
+          </div>
+
+          <Field label="Owner">
+            <input value={owner} onChange={(e) => setOwner(e.target.value)} className={inputCls} placeholder="Owner name" />
+          </Field>
+
+          <Field label="Description">
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} className={`${inputCls} resize-none`} placeholder="Campaign theme, audience, goals..." />
+          </Field>
+
+          <div className="grid grid-cols-3 gap-3">
+            <Field label="Target Leads">
+              <input type="number" value={targetLeads} onChange={(e) => setTargetLeads(Number(e.target.value) || 0)} className={inputCls} />
+            </Field>
+            <Field label="Target Meetings">
+              <input type="number" value={targetMeetings} onChange={(e) => setTargetMeetings(Number(e.target.value) || 0)} className={inputCls} />
+            </Field>
+            <Field label="Target Signups">
+              <input type="number" value={targetSignups} onChange={(e) => setTargetSignups(Number(e.target.value) || 0)} className={inputCls} />
+            </Field>
+          </div>
+
+          <Field label="Angles (comma-separated)">
+            <input value={angles} onChange={(e) => setAngles(e.target.value)} className={inputCls} placeholder="Compliance, Operational Efficiency, Cost Savings" />
+          </Field>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="What's Working">
+              <textarea value={workingNotes} onChange={(e) => setWorkingNotes(e.target.value)} rows={3} className={`${inputCls} resize-none`} placeholder="Insights, winning approaches..." />
+            </Field>
+            <Field label="What's Not Working">
+              <textarea value={notWorkingNotes} onChange={(e) => setNotWorkingNotes(e.target.value)} rows={3} className={`${inputCls} resize-none`} placeholder="Issues, drop-offs..." />
+            </Field>
+          </div>
+
+          <Field label="Smartlead Campaign ID (optional)">
+            <input value={smartleadId} onChange={(e) => setSmartleadId(e.target.value)} className={inputCls} placeholder="Link to a Smartlead campaign for live metrics" disabled={!initial && pushToSmartlead} />
+            {!initial && pushToSmartlead && (
+              <p className="text-[10.5px] text-slate-400 mt-1">Auto-filled after creating the campaign on Smartlead.</p>
+            )}
+          </Field>
+
+          <div className="border-t border-slate-100 pt-4 -mx-6 px-6">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <p className="text-[12px] font-bold text-slate-900">Email Sequence</p>
+                <p className="text-[10.5px] text-slate-500">Each step is a follow-up email with a delay from the previous one.</p>
+              </div>
+              <button type="button" onClick={addStep} className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#6800FF] hover:bg-[#f0e6ff] rounded">
+                <Plus size={11} /> Add step
+              </button>
+            </div>
+            <div className="space-y-3">
+              {sequenceSteps.map((s, i) => (
+                <div key={i} className="bg-slate-50 border border-slate-200 rounded-lg p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-[11px] font-bold text-slate-700">Step {i + 1}</p>
+                    {sequenceSteps.length > 1 && (
+                      <button type="button" onClick={() => removeStep(i)} className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-white">
+                        <Trash2 size={11} />
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-[80px_1fr] gap-2 mb-2 items-center">
+                    <input
+                      type="number"
+                      min={0}
+                      value={s.delayDays}
+                      onChange={(e) => updateStep(i, { delayDays: Number(e.target.value) || 0 })}
+                      className={inputCls}
+                      placeholder="days"
+                    />
+                    <input
+                      value={s.subject}
+                      onChange={(e) => updateStep(i, { subject: e.target.value })}
+                      className={inputCls}
+                      placeholder={i === 0 ? "Subject line" : "Subject (or empty for inline reply)"}
+                    />
+                  </div>
+                  <textarea
+                    value={s.body}
+                    onChange={(e) => updateStep(i, { body: e.target.value })}
+                    rows={3}
+                    className={`${inputCls} resize-none`}
+                    placeholder="Email body... use {{first_name}} for personalization tokens."
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {canPush && (
+            <label className="flex items-start gap-2 cursor-pointer select-none bg-violet-50 border border-violet-200 rounded-lg p-3">
+              <input
+                type="checkbox"
+                checked={pushToSmartlead}
+                onChange={(e) => setPushToSmartlead(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-[#6800FF]"
+              />
+              <div>
+                <p className="text-[12.5px] font-semibold text-slate-900">Also create this campaign in Smartlead</p>
+                <p className="text-[11px] text-slate-600 mt-0.5">Pushes the campaign name and sequence steps to your Smartlead workspace. You&apos;ll still need to add leads, email accounts, and a schedule inside Smartlead before it can send.</p>
+              </div>
+            </label>
+          )}
+        </div>
+
+        <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button onClick={onCancel} className="px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
+          <button onClick={submit} className="px-4 py-2 text-sm font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">{initial ? "Save changes" : (pushToSmartlead && canPush ? "Create & push to Smartlead" : "Create campaign")}</button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function LinkSmartleadModal({
+  campaign,
+  ownerDefault,
+  onCancel,
+  onLink,
+}: {
+  campaign: SmartleadCampaign;
+  ownerDefault: string;
+  onCancel: () => void;
+  onLink: (extras: Partial<LocalCampaign>) => void;
+}) {
+  const createdMonth = campaign.created_at ? MONTHS[new Date(campaign.created_at).getMonth()] : MONTHS[new Date().getMonth()];
+  const createdYear = campaign.created_at ? new Date(campaign.created_at).getFullYear() : new Date().getFullYear();
+  const [month, setMonth] = useState(createdMonth);
+  const [year, setYear] = useState<number>(createdYear);
+  const [owner, setOwner] = useState(ownerDefault);
+  const [description, setDescription] = useState("");
+  const [targetLeads, setTargetLeads] = useState<number>(toNum(campaign.total_count));
+  const [targetMeetings, setTargetMeetings] = useState<number>(0);
+  const [targetSignups, setTargetSignups] = useState<number>(0);
+  const [angles, setAngles] = useState<string>("");
+
+  return (
+    <>
+      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onCancel} />
+      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+        <div className="px-6 py-4 border-b border-slate-100">
+          <h3 className="text-lg font-bold text-slate-900">Link Smartlead Campaign</h3>
+          <p className="text-[11.5px] text-slate-500 mt-0.5 truncate">{campaign.name} · Smartlead #{campaign.campaign_id}</p>
+        </div>
+        <div className="p-6 space-y-4">
+          <p className="text-[12px] text-slate-600">
+            This Smartlead campaign hasn&apos;t been linked yet. Save it as a local campaign to track targets, angles, and meeting outcomes alongside live Smartlead metrics.
+          </p>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Month">
+              <select value={month} onChange={(e) => setMonth(e.target.value)} className={inputCls}>
+                <option value="">—</option>
+                {MONTHS.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </Field>
+            <Field label="Year">
+              <input type="number" value={year} onChange={(e) => setYear(Number(e.target.value) || 0)} className={inputCls} />
+            </Field>
+          </div>
+
+          <Field label="Owner">
+            <input value={owner} onChange={(e) => setOwner(e.target.value)} className={inputCls} placeholder="Owner name" />
+          </Field>
+
+          <Field label="Description (optional)">
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} className={`${inputCls} resize-none`} placeholder="Campaign theme, audience, goals..." />
+          </Field>
+
+          <div className="grid grid-cols-3 gap-3">
+            <Field label="Target Leads">
+              <input type="number" value={targetLeads} onChange={(e) => setTargetLeads(Number(e.target.value) || 0)} className={inputCls} />
+            </Field>
+            <Field label="Target Meetings">
+              <input type="number" value={targetMeetings} onChange={(e) => setTargetMeetings(Number(e.target.value) || 0)} className={inputCls} />
+            </Field>
+            <Field label="Target Signups">
+              <input type="number" value={targetSignups} onChange={(e) => setTargetSignups(Number(e.target.value) || 0)} className={inputCls} />
+            </Field>
+          </div>
+
+          <Field label="Angles (comma-separated)">
+            <input value={angles} onChange={(e) => setAngles(e.target.value)} className={inputCls} placeholder="Compliance, Operational Efficiency, Cost Savings" />
+          </Field>
+        </div>
+        <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button onClick={onCancel} className="px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
+          <button
+            onClick={() => onLink({
+              month, year, owner, description,
+              targetLeads, targetMeetings, targetSignups,
+              angles: angles.split(",").map((a) => a.trim()).filter(Boolean),
+            })}
+            className="px-4 py-2 text-sm font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"
+          >
+            Link & open
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+const inputCls = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]";
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">{label}</label>
+      {children}
     </div>
   );
 }

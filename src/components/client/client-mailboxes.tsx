@@ -70,14 +70,14 @@ type MailboxesResponse = {
   domains: DomainRow[];
   servers: ServerRow[];
   campaigns: { id: number; name: string; status: string }[];
-  totals: { mailboxes: number; domains: number; servers: number; healthy: number; issues: number; attention: number; warmupActive: number; warmupComplete: number; banned: number; bannedGoogle: number; bannedMicrosoft: number; dailyCapacity: number; dailySent: number };
+  totals: { mailboxes: number; domains: number; servers: number; healthy: number; issues: number; attention: number; warmupActive: number; warmupComplete: number; banned: number; bannedGoogle: number; bannedMicrosoft: number; unassigned?: number; dailyCapacity: number; dailySent: number };
   warming?: boolean;
   fetchedAt?: string | null;
 };
 
 type Tab = "mailboxes" | "domains" | "servers";
 
-const EMPTY_TOTALS = { mailboxes: 0, domains: 0, servers: 0, healthy: 0, issues: 0, attention: 0, warmupActive: 0, warmupComplete: 0, banned: 0, bannedGoogle: 0, bannedMicrosoft: 0, dailyCapacity: 0, dailySent: 0 };
+const EMPTY_TOTALS = { mailboxes: 0, domains: 0, servers: 0, healthy: 0, issues: 0, attention: 0, warmupActive: 0, warmupComplete: 0, banned: 0, bannedGoogle: 0, bannedMicrosoft: 0, unassigned: 0, dailyCapacity: 0, dailySent: 0 };
 
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
@@ -94,14 +94,17 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
   const [search, setSearch] = useState("");
   const [domainFilter, setDomainFilter] = useState<string>("");
   const [serverFilter, setServerFilter] = useState<string>("");
-  const [healthFilter, setHealthFilter] = useState<"all" | "ok" | "issues">("all");
+  const [healthFilter, setHealthFilter] = useState<"all" | "ok" | "issues" | "banned" | "unassigned">("all");
+  const [forceRefreshing, setForceRefreshing] = useState(false);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
+  const fetchData = useCallback(async (opts?: { force?: boolean }) => {
+    if (opts?.force) setForceRefreshing(true);
+    else setLoading(true);
     setError("");
     try {
       const qs = new URLSearchParams({ projectId });
       if (actorEmail) qs.set("actor", actorEmail);
+      if (opts?.force) qs.set("force", "1");
       const res = await fetch(`/api/portal/mailboxes?${qs.toString()}`, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok && res.status !== 503) { setError(json.error || "Failed to load mailboxes"); return; }
@@ -110,6 +113,7 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
       setError(e instanceof Error ? e.message : "Network error");
     } finally {
       setLoading(false);
+      setForceRefreshing(false);
     }
   }, [projectId, actorEmail]);
 
@@ -120,6 +124,13 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
     const t = setTimeout(() => { void fetchData(); }, 4000);
     return () => clearTimeout(t);
   }, [data?.warming, data?.fetchedAt, fetchData]);
+
+  const lastSyncedLabel = useMemo(() => {
+    if (!data?.fetchedAt) return "";
+    const d = new Date(data.fetchedAt);
+    if (!Number.isFinite(d.getTime())) return "";
+    return d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  }, [data?.fetchedAt]);
 
   const mailboxes = data?.mailboxes || [];
   const domains = data?.domains || [];
@@ -132,8 +143,12 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
       if (domainFilter && m.domain !== domainFilter) return false;
       if (serverFilter && m.smtpHost !== serverFilter) return false;
       const hasIssue = (m.issues?.length ?? 0) > 0;
-      if (healthFilter === "ok" && hasIssue) return false;
-      if (healthFilter === "issues" && !hasIssue) return false;
+      const isBanned = !!m.ban?.banned;
+      const isUnassigned = (m.campaigns?.length ?? 0) === 0;
+      if (healthFilter === "ok" && (hasIssue || isBanned)) return false;
+      if (healthFilter === "issues" && !hasIssue && !isBanned) return false;
+      if (healthFilter === "banned" && !isBanned) return false;
+      if (healthFilter === "unassigned" && !isUnassigned) return false;
       if (q) {
         const hay = `${m.fromEmail} ${m.fromName} ${m.domain} ${m.smtpHost} ${m.campaigns.map((c) => c.name).join(" ")}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -163,11 +178,23 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
               className="w-56 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
             />
           </div>
-          <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
+          <button
+            onClick={() => fetchData({ force: true })}
+            disabled={loading || forceRefreshing}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 rounded-lg transition-colors"
+            title="Bypass cache and pull the latest mailboxes from Smartlead"
+          >
+            {forceRefreshing ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
+            {forceRefreshing ? "Syncing…" : "Sync Smartlead"}
+          </button>
+          <button onClick={() => fetchData()} disabled={loading || forceRefreshing} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh (uses 3-min cache)">
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
           </button>
         </div>
       </div>
+      {lastSyncedLabel && (
+        <p className="px-4 pt-2 -mb-1 text-[10.5px] text-slate-400">Last synced from Smartlead {lastSyncedLabel}</p>
+      )}
 
       <div className="px-4 py-3 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2">
         <StatTab icon={Mail}    tone="violet"  label="Mailboxes" value={totals.mailboxes} active={tab === "mailboxes"} onClick={() => setTab("mailboxes")} />
@@ -249,16 +276,24 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
           <div>
             <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50/40 flex items-center gap-2 flex-wrap">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">Health</span>
-              {(["all", "ok", "issues"] as const).map((s) => {
+              {(["all", "ok", "issues", "banned", "unassigned"] as const).map((s) => {
                 const active = healthFilter === s;
-                const lbl = s === "all" ? "All" : s === "ok" ? "Healthy" : "Issues";
+                const count = s === "all" ? totals.mailboxes
+                  : s === "ok" ? Math.max(0, (totals.mailboxes ?? 0) - (totals.attention ?? 0) - (totals.banned ?? 0))
+                  : s === "issues" ? (totals.attention ?? 0)
+                  : s === "banned" ? (totals.banned ?? 0)
+                  : (totals.unassigned ?? 0);
+                const lbl = s === "all" ? "All" : s === "ok" ? "Healthy" : s === "issues" ? "Issues" : s === "banned" ? "Blocked / Banned" : "Unassigned";
+                const activeCls = s === "banned" ? "bg-rose-600 text-white" : s === "unassigned" ? "bg-slate-700 text-white" : "bg-[#6800FF] text-white";
                 return (
                   <button
                     key={s}
                     onClick={() => setHealthFilter(s)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${active ? "bg-[#6800FF] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all inline-flex items-center gap-1 ${active ? activeCls : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
                   >
+                    {s === "banned" && <Ban size={10} />}
                     {lbl}
+                    <span className={`tabular-nums ${active ? "opacity-80" : "opacity-60"}`}>({count})</span>
                   </button>
                 );
               })}

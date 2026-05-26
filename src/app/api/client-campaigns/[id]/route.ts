@@ -1,0 +1,254 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB } from "@/lib/mongodb";
+import ClientCampaign from "@/lib/models/client-campaign";
+import ClientDetail from "@/lib/models/client-detail";
+import {
+  fetchCampaignAnalytics,
+  fetchCampaignAnalyticsByDate,
+  fetchCampaignSequences,
+  getCampaignReplyMetrics,
+} from "@/lib/smartlead";
+
+type LeanCampaign = Record<string, unknown> & {
+  id: string;
+  projectId: string;
+  name: string;
+  month?: string;
+  year?: number;
+  smartleadCampaignId?: number | null;
+  sequenceSteps?: Array<{ step: number; delayDays: number; subject: string; body: string }>;
+};
+
+const ALLOWED_RANGES = [1, 7, 14, 30] as const;
+type RangeDays = (typeof ALLOWED_RANGES)[number];
+
+type TrendBuckets = {
+  rangeDays: number;
+  labels: string[];
+  isoDates: string[];
+  sent: number[];
+  opens: number[];
+  replies: number[];
+  meetings: number[];
+};
+
+function parseRange(raw: string | null): RangeDays {
+  const n = Number(raw);
+  if (ALLOWED_RANGES.includes(n as RangeDays)) return n as RangeDays;
+  return 14;
+}
+
+function startOfLocalDay(d: Date): Date {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+}
+
+function formatIsoDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function buildDayWindow(rangeDays: number): { labels: string[]; isoDates: string[]; startMs: number } {
+  const today = startOfLocalDay(new Date());
+  const labels: string[] = [];
+  const isoDates: string[] = [];
+  for (let i = rangeDays - 1; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    labels.push(`${d.getMonth() + 1}/${d.getDate()}`);
+    isoDates.push(formatIsoDate(d));
+  }
+  return { labels, isoDates, startMs: today.getTime() - (rangeDays - 1) * 86_400_000 };
+}
+
+function emptyTrend(rangeDays: number): TrendBuckets {
+  const { labels, isoDates } = buildDayWindow(rangeDays);
+  return {
+    rangeDays,
+    labels,
+    isoDates,
+    sent: new Array(rangeDays).fill(0),
+    opens: new Array(rangeDays).fill(0),
+    replies: new Array(rangeDays).fill(0),
+    meetings: new Array(rangeDays).fill(0),
+  };
+}
+
+function parseMeetingDate(s: unknown): number | null {
+  if (!s || typeof s !== "string") return null;
+  const trimmed = s.trim();
+  if (!trimmed) return null;
+  let d = new Date(trimmed);
+  if (!Number.isFinite(d.getTime())) {
+    const m = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
+    if (m) {
+      const month = Number(m[1]);
+      const day = Number(m[2]);
+      let year = Number(m[3]);
+      if (year < 100) year += 2000;
+      d = new Date(year, month - 1, day);
+    }
+  }
+  if (!Number.isFinite(d.getTime())) return null;
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+async function buildDailyTrend(
+  campaignId: string,
+  rangeDays: number,
+  meetings: Array<Record<string, unknown>>,
+): Promise<TrendBuckets> {
+  const trend = emptyTrend(rangeDays);
+
+  const dayResults = await Promise.all(
+    trend.isoDates.map((iso) =>
+      fetchCampaignAnalyticsByDate(campaignId, iso, iso).catch(() => null),
+    ),
+  );
+  dayResults.forEach((day, i) => {
+    if (!day) return;
+    trend.sent[i] = Number(day.sent_count) || 0;
+    trend.opens[i] = Number(day.unique_open_count ?? day.open_count) || 0;
+    trend.replies[i] = Number(day.unique_reply_count ?? day.reply_count) || 0;
+  });
+
+  const startMs = startOfLocalDay(new Date()).getTime() - (rangeDays - 1) * 86_400_000;
+  for (const d of meetings) {
+    const status = String(d.meetingStatus || "");
+    if (status !== "scheduled" && status !== "done") continue;
+    const t = parseMeetingDate(d.meetingDate);
+    if (t == null) continue;
+    const idx = Math.floor((t - startMs) / 86_400_000);
+    if (idx >= 0 && idx < rangeDays) trend.meetings[idx]++;
+  }
+
+  return trend;
+}
+
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  await connectDB();
+  const { id } = await params;
+  const includeMetrics = req.nextUrl.searchParams.get("metrics") !== "0";
+  const rangeDays = parseRange(req.nextUrl.searchParams.get("range"));
+
+  const campaign = await ClientCampaign.findOne({ id }).lean<LeanCampaign | null>();
+  if (!campaign) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const { _id, __v, ...rest } = campaign as Record<string, unknown>;
+  void _id; void __v;
+
+  let meetingsBooked = 0;
+  let signups = 0;
+  let noShow = 0;
+  let notInterested = 0;
+  let allMeetings: Array<Record<string, unknown>> = [];
+  let recentMeetings: Array<Record<string, unknown>> = [];
+  if (includeMetrics) {
+    const detailFilter: Record<string, unknown> = { projectId: campaign.projectId };
+    if (campaign.month) detailFilter.month = campaign.month;
+    if (campaign.year) detailFilter.year = campaign.year;
+    const details = await ClientDetail.find(detailFilter)
+      .sort({ meetingDate: -1, meetingTime: -1 })
+      .limit(500)
+      .lean();
+    allMeetings = details as Array<Record<string, unknown>>;
+    for (const d of allMeetings) {
+      const status = (d.meetingStatus as string) || "";
+      if (status === "scheduled" || status === "done") meetingsBooked++;
+      if (status === "signupCompleted" || status === "firstTransactionDone") signups++;
+      if (status === "noShow") noShow++;
+      if (status === "notInterested") notInterested++;
+    }
+    recentMeetings = allMeetings.slice(0, 8).map((d) => ({
+      id: d.id,
+      meetingId: d.meetingId,
+      companyName: d.companyName,
+      contactName: d.contactName,
+      meetingStatus: d.meetingStatus,
+      meetingDate: d.meetingDate,
+      meetingTime: d.meetingTime,
+    }));
+  }
+
+  let smartleadAnalytics: Record<string, unknown> | null = null;
+  let smartleadSequences: unknown[] = [];
+  let trend: TrendBuckets = emptyTrend(rangeDays);
+  if (includeMetrics && campaign.smartleadCampaignId) {
+    const slId = String(campaign.smartleadCampaignId);
+    const [analyticsRes, sequencesRes, replyMetricsRes, trendRes] = await Promise.all([
+      fetchCampaignAnalytics(slId).catch(() => null),
+      fetchCampaignSequences(slId).catch(() => [] as unknown[]),
+      getCampaignReplyMetrics(slId).catch(() => ({ uniqueReplyCount: 0, positiveReplyCount: 0 })),
+      buildDailyTrend(slId, rangeDays, allMeetings).catch(() => emptyTrend(rangeDays)),
+    ]);
+    if (analyticsRes) {
+      smartleadAnalytics = {
+        ...(analyticsRes as unknown as Record<string, unknown>),
+        unique_reply_count: replyMetricsRes.uniqueReplyCount,
+        positive_reply_count: replyMetricsRes.positiveReplyCount,
+      };
+    }
+    smartleadSequences = sequencesRes;
+    trend = trendRes;
+  }
+
+  return NextResponse.json({
+    campaign: rest,
+    smartleadAnalytics,
+    smartleadSequences,
+    derived: {
+      meetingsBooked,
+      signups,
+      noShow,
+      notInterested,
+      recentMeetings,
+      trend,
+    },
+  });
+}
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  await connectDB();
+  const { id } = await params;
+  const body = await req.json();
+  const allowed = [
+    "name", "month", "year", "status", "owner", "description",
+    "targetLeads", "targetMeetings", "targetSignups",
+    "angles", "workingNotes", "notWorkingNotes",
+    "smartleadCampaignId", "sequenceSteps", "archived",
+  ];
+  const update: Record<string, unknown> = {};
+  for (const k of allowed) {
+    if (k in body) update[k] = body[k];
+  }
+  if ("year" in update) update.year = Number(update.year) || 0;
+  if ("targetLeads" in update) update.targetLeads = Number(update.targetLeads) || 0;
+  if ("targetMeetings" in update) update.targetMeetings = Number(update.targetMeetings) || 0;
+  if ("targetSignups" in update) update.targetSignups = Number(update.targetSignups) || 0;
+  if ("smartleadCampaignId" in update) {
+    update.smartleadCampaignId = update.smartleadCampaignId ? Number(update.smartleadCampaignId) : null;
+  }
+
+  const updated = await ClientCampaign.findOneAndUpdate(
+    { id },
+    { $set: update },
+    { new: true },
+  ).lean<LeanCampaign | null>();
+  if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const { _id, __v, ...rest } = updated as Record<string, unknown>;
+  void _id; void __v;
+  return NextResponse.json({ ok: true, campaign: rest });
+}
+
+export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  await connectDB();
+  const { id } = await params;
+  const res = await ClientCampaign.deleteOne({ id });
+  if (res.deletedCount === 0) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.json({ ok: true });
+}

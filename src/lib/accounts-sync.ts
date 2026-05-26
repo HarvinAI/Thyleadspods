@@ -3,6 +3,7 @@ import AccountsDailySnapshot from "@/lib/models/accounts-daily-snapshot";
 import { fetchTabRows } from "@/lib/google-sheets";
 import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { detectHeader, type AccountColumn } from "@/lib/accounts-columns";
+import { buildRawExtras, extractExtras, resolveColumnHeaders } from "@/lib/accounts-extract";
 
 function todayKey(d: Date = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -97,12 +98,15 @@ export async function syncFromGoogleSheet(args: {
 
   const existingConfig = await AccountsSheet.findOne({ projectId: args.projectId }).select("columns").lean<{ columns?: AccountColumn[] }>();
   const userCols = (existingConfig?.columns || []).filter((c) => !c.system);
-  const resolvedUserCols = userCols.map((c) => ({
-    ...c,
-    sourceHeader: overrideOf(c.key, detectHeader(headers, c.needles || [])) || "",
-  }));
+  const colOverrides: Record<string, string> = {};
+  for (const c of userCols) {
+    if (Object.prototype.hasOwnProperty.call(args.columnOverrides || {}, c.key)) {
+      colOverrides[c.key] = (args.columnOverrides || {})[c.key] || "";
+    }
+  }
+  const resolvedUserCols = resolveColumnHeaders(userCols, headers, colOverrides);
 
-  const parsed: { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string> }[] = [];
+  const parsed: { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> }[] = [];
   const seen = new Set<string>();
   let skippedNoDomain = 0;
 
@@ -113,13 +117,9 @@ export async function syncFromGoogleSheet(args: {
     if (seen.has(domain)) continue;
     seen.add(domain);
     const company = companyCol ? String(r[companyCol] ?? "").trim() : "";
-    const extras: Record<string, string> = {};
-    for (const col of resolvedUserCols) {
-      if (!col.sourceHeader) continue;
-      const v = coerceValue(r[col.sourceHeader], col.type);
-      if (v) extras[col.key] = v;
-    }
-    parsed.push({ domain, company, dnc: false, rootKey: rootKeyFor(domain), extras });
+    const extras = extractExtras(r, resolvedUserCols);
+    const rawExtras = buildRawExtras(r, headers);
+    parsed.push({ domain, company, dnc: false, rootKey: rootKeyFor(domain), extras, rawExtras });
   }
 
   const uniqueDomainsList = Array.from(new Set(parsed.map((r) => r.rootKey)));
@@ -153,6 +153,7 @@ export async function syncFromGoogleSheet(args: {
     source: "google-sheet",
     googleSheet: googleSheetDoc,
     originalFileName: `${args.tabTitle} · ${args.spreadsheetId.slice(0, 8)}…`,
+    uploadedHeaders: headers,
     updatedAt: new Date(),
   };
   if (updatedColumns.length > 0) $set.columns = updatedColumns;

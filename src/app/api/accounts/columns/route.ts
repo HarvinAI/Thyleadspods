@@ -15,6 +15,7 @@ import {
 } from "@/lib/accounts-columns";
 import { syncFromGoogleSheet, recordSyncError } from "@/lib/accounts-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
+import { reExtractFromRawExtras } from "@/lib/accounts-extract";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -109,11 +110,14 @@ export async function POST(req: NextRequest) {
     { upsert: true },
   );
 
-  const sheet = await AccountsSheet.findOne({ projectId }).select("googleSheet").lean<{
+  const sheet = await AccountsSheet.findOne({ projectId }).select("googleSheet rows").lean<{
     googleSheet?: { spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; sheetUrl?: string };
+    rows?: Array<{ domain: string; rawExtras?: Record<string, string> }>;
   }>();
   const gs = sheet?.googleSheet;
   let resynced = false;
+  let reExtracted = 0;
+
   if (gs?.spreadsheetId && gs.tabTitle && isApiKeyConfigured()) {
     try {
       await syncFromGoogleSheet({
@@ -128,7 +132,28 @@ export async function POST(req: NextRequest) {
     } catch (e) {
       await recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {});
     }
+  } else if (Array.isArray(sheet?.rows) && sheet.rows.length > 0) {
+    const userCols = normalized.filter((c) => !c.system);
+    const fresh = sheet.rows.map((r) => {
+      const raw = r.rawExtras || {};
+      return { domain: r.domain, extras: reExtractFromRawExtras(raw, userCols) };
+    });
+    const hasAny = fresh.some((r) => Object.keys(r.extras).length > 0);
+    if (hasAny) {
+      const bulk = fresh
+        .filter((r) => Object.keys(r.extras).length > 0)
+        .map((r) => ({
+          updateOne: {
+            filter: { projectId, "rows.domain": r.domain },
+            update: { $set: { "rows.$.extras": r.extras } },
+          },
+        }));
+      if (bulk.length > 0) {
+        await AccountsSheet.bulkWrite(bulk);
+        reExtracted = bulk.length;
+      }
+    }
   }
 
-  return NextResponse.json({ ok: true, columns: normalized, resynced });
+  return NextResponse.json({ ok: true, columns: normalized, resynced, reExtracted });
 }

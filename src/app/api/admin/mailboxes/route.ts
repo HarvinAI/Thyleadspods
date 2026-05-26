@@ -7,6 +7,7 @@ import type { SmartleadEmailAccount } from "@/lib/smartlead";
 import { fetchCampaign, fetchCampaignEmailAccounts, fetchAllEmailAccounts } from "@/lib/smartlead";
 import { resolveClientCampaignIds } from "@/lib/templates-sync";
 import { getCachedResponse } from "@/lib/route-cache";
+import { classifyProvider, detectBan, buildIssues, getConnectionFlags, type MailboxIssue, type BanInfo, type WarmupInfo } from "@/lib/mailbox-health";
 
 export const maxDuration = 60;
 
@@ -30,71 +31,7 @@ function serverOf(host: string | undefined): string {
   return h || "—";
 }
 
-type MailboxIssue = { code: string; label: string; severity: "error" | "warn" | "ban"; detail?: string };
-
-type BanInfo = { banned: boolean; provider: "google" | "microsoft" | "other" | null; reason: string };
-
-const GOOGLE_HOST_HINTS = ["gmail", "google", "googlemail", "gws", "workspace"];
-const MICROSOFT_HOST_HINTS = ["outlook", "office365", "office", "microsoft", "hotmail", "live.com"];
-const BAN_PATTERNS: { re: RegExp; provider: "google" | "microsoft" | "other"; reason: string }[] = [
-  { re: /5\.7\.[0-9]+|account.*(disabled|suspend|terminat|block|banned)/i, provider: "google", reason: "Account disabled / suspended" },
-  { re: /web\s*login\s*required|less\s*secure|application-specific\s*password/i, provider: "google", reason: "Google requires web login / app password" },
-  { re: /534[\s-]5\.7\.9|534[\s-]5\.7\.14/i, provider: "google", reason: "Google blocked sign-in (5.7.9/5.7.14)" },
-  { re: /535[\s-]5\.7\.8|535[\s-]5\.7\.3|invalid credentials|authentication\s*fail/i, provider: "other", reason: "Authentication failed" },
-  { re: /unusual\s*activity|sign[- ]?in.*block|security\s*alert/i, provider: "google", reason: "Suspicious activity block" },
-  { re: /mailbox.*(full|over\s*quota)|quota\s*exceeded/i, provider: "other", reason: "Mailbox over quota" },
-];
-
-function classifyProvider(host: string): "google" | "microsoft" | "other" {
-  const h = (host || "").toLowerCase();
-  if (GOOGLE_HOST_HINTS.some((t) => h.includes(t))) return "google";
-  if (MICROSOFT_HOST_HINTS.some((t) => h.includes(t))) return "microsoft";
-  return "other";
-}
-
-function detectBan(a: SmartleadEmailAccount): BanInfo {
-  const providerHint = classifyProvider(a.smtp_host || a.from_email || "");
-  const issueRaw = (a.mailbox_issue || "").toString().trim();
-  const statusRaw = (a.status || "").toString().trim().toLowerCase();
-  const wStatusRaw = (a.warmup_details?.status || "").toString().trim().toLowerCase();
-
-  if (a.is_banned === true) return { banned: true, provider: providerHint, reason: issueRaw || "Smartlead flagged as banned" };
-  if (a.is_blocked === true) return { banned: true, provider: providerHint, reason: issueRaw || "Smartlead flagged as blocked" };
-  if (["banned", "blocked", "suspended", "failed", "rejected"].includes(statusRaw)) {
-    return { banned: true, provider: providerHint, reason: issueRaw || `Status: ${statusRaw}` };
-  }
-  if (["banned", "blocked", "failed", "rejected", "error"].includes(wStatusRaw)) {
-    return { banned: true, provider: providerHint, reason: issueRaw || `Warmup ${wStatusRaw}` };
-  }
-  if (issueRaw) {
-    return { banned: true, provider: providerHint, reason: `Mailbox issue: ${issueRaw}` };
-  }
-  const combined = `${a.smtp_failure_reason || ""} ${a.imap_failure_reason || ""}`.trim();
-  if (combined) {
-    for (const p of BAN_PATTERNS) {
-      if (p.re.test(combined)) {
-        return { banned: true, provider: p.provider === "other" ? providerHint : p.provider, reason: p.reason };
-      }
-    }
-  }
-  return { banned: false, provider: null, reason: "" };
-}
-
-type WarmupInfo = {
-  status: string;
-  dailySent: number;
-  totalSent: number;
-  totalSpam: number;
-  reputation: string;
-  targetPerDay: number;
-  dailyRampup: number;
-  startDate: string | null;
-  daysActive: number | null;
-  estimatedCompletion: string | null;
-  daysRemaining: number | null;
-  progressPct: number;
-  isComplete: boolean;
-};
+// Mailbox health helpers (classifyProvider / detectBan / buildIssues / WarmupInfo) are imported from "@/lib/mailbox-health"
 
 type ProjectRef = { projectId: string; clientName: string };
 
@@ -180,24 +117,7 @@ function buildWarmup(a: SmartleadEmailAccount): WarmupInfo {
   };
 }
 
-function buildIssues(a: SmartleadEmailAccount, w: WarmupInfo, ban: BanInfo): MailboxIssue[] {
-  const issues: MailboxIssue[] = [];
-  if (ban.banned) {
-    const providerLabel = ban.provider === "google" ? "Google" : ban.provider === "microsoft" ? "Microsoft" : "Provider";
-    issues.push({ code: "banned", label: `Banned by ${providerLabel}`, severity: "ban", detail: ban.reason });
-  }
-  if (!a.is_smtp_success) issues.push({ code: "smtp", label: "SMTP failing", severity: "error", detail: a.smtp_failure_reason });
-  if (!a.is_imap_success) issues.push({ code: "imap", label: "IMAP failing", severity: "error", detail: a.imap_failure_reason });
-  const s = w.status.toLowerCase();
-  if (s === "paused" || s === "disabled" || s === "off") issues.push({ code: "warmup_paused", label: `Warmup ${s}`, severity: "warn" });
-  const repNum = Number(w.reputation);
-  if (Number.isFinite(repNum) && repNum > 0 && repNum < 80) issues.push({ code: "warmup_reputation", label: `Low warmup reputation (${repNum}%)`, severity: "warn" });
-  if (w.totalSpam > 0 && w.totalSent > 0) {
-    const spamPct = (w.totalSpam / w.totalSent) * 100;
-    if (spamPct >= 5) issues.push({ code: "warmup_spam", label: `Warmup spam rate ${spamPct.toFixed(1)}%`, severity: "warn" });
-  }
-  return issues;
-}
+// buildIssues is imported from "@/lib/mailbox-health"
 
 type AdminMailboxesPayload = {
   configured: boolean;
@@ -209,6 +129,7 @@ type AdminMailboxesPayload = {
     healthy: number; issues: number; attention: number;
     warmupActive: number; warmupComplete: number;
     banned: number; bannedGoogle: number; bannedMicrosoft: number;
+    unassigned: number;
     dailyCapacity: number; dailySent: number; projects: number;
   };
 };
@@ -217,10 +138,10 @@ const EMPTY_PAYLOAD: AdminMailboxesPayload = {
   configured: true,
   mailboxes: [],
   projects: [],
-  totals: { mailboxes: 0, domains: 0, servers: 0, healthy: 0, issues: 0, attention: 0, warmupActive: 0, warmupComplete: 0, banned: 0, bannedGoogle: 0, bannedMicrosoft: 0, dailyCapacity: 0, dailySent: 0, projects: 0 },
+  totals: { mailboxes: 0, domains: 0, servers: 0, healthy: 0, issues: 0, attention: 0, warmupActive: 0, warmupComplete: 0, banned: 0, bannedGoogle: 0, bannedMicrosoft: 0, unassigned: 0, dailyCapacity: 0, dailySent: 0, projects: 0 },
 };
 
-async function composeAdminMailboxes(): Promise<AdminMailboxesPayload> {
+async function composeAdminMailboxes(opts?: { force?: boolean }): Promise<AdminMailboxesPayload> {
   await connectDB();
   const projects = await Project
     .find({})
@@ -248,7 +169,7 @@ async function composeAdminMailboxes(): Promise<AdminMailboxesPayload> {
 
   const [results, globalAccounts, campaignMetaEntries] = await Promise.all([
     Promise.all(work).then((arr) => arr.filter((x): x is Acc => !!x)),
-    fetchAllEmailAccounts().catch(() => [] as SmartleadEmailAccount[]),
+    fetchAllEmailAccounts({ force: !!opts?.force }).catch(() => [] as SmartleadEmailAccount[]),
     Promise.all(Array.from(allCampaignIds).map(async (id) => {
       try {
         const c = await fetchCampaign(String(id));
@@ -297,6 +218,7 @@ async function composeAdminMailboxes(): Promise<AdminMailboxesPayload> {
         const w = buildWarmup(a);
         const ban = detectBan(a);
         const issues = buildIssues(a, w, ban);
+        const flags = getConnectionFlags(a);
         row = {
           id: a.id ?? fromEmail,
           fromName: (a.from_name || "").trim(),
@@ -306,8 +228,8 @@ async function composeAdminMailboxes(): Promise<AdminMailboxesPayload> {
           smtpHost: serverOf(a.smtp_host),
           dailySent: Number(a.daily_sent_count || 0),
           dailyLimit: Number(a.message_per_day || 0),
-          smtpOk: !!a.is_smtp_success,
-          imapOk: !!a.is_imap_success,
+          smtpOk: flags.smtpOk,
+          imapOk: flags.imapOk,
           warmupStatus: w.status,
           warmupDailySent: w.dailySent,
           warmupTotalSent: w.totalSent,
@@ -324,6 +246,36 @@ async function composeAdminMailboxes(): Promise<AdminMailboxesPayload> {
       if (camp && !row.campaigns.some((c) => c.id === camp.id)) row.campaigns.push(camp);
       row.dailySent = Math.max(row.dailySent, Number(a.daily_sent_count || 0));
     }
+  }
+
+  for (const g of globalAccounts) {
+    const fromEmail = (g.from_email || g.username || "").toLowerCase().trim();
+    if (!fromEmail) continue;
+    if (mailboxes.has(fromEmail)) continue;
+    const w = buildWarmup(g);
+    const ban = detectBan(g);
+    const issues = buildIssues(g, w, ban);
+    const flags = getConnectionFlags(g);
+    mailboxes.set(fromEmail, {
+      id: g.id ?? fromEmail,
+      fromName: (g.from_name || "").trim(),
+      fromEmail,
+      username: (g.username || fromEmail).trim(),
+      domain: domainOf(fromEmail),
+      smtpHost: serverOf(g.smtp_host),
+      dailySent: Number(g.daily_sent_count || 0),
+      dailyLimit: Number(g.message_per_day || 0),
+      smtpOk: flags.smtpOk,
+      imapOk: flags.imapOk,
+      warmupStatus: w.status,
+      warmupDailySent: w.dailySent,
+      warmupTotalSent: w.totalSent,
+      warmup: w,
+      ban,
+      issues,
+      projects: [],
+      campaigns: [],
+    });
   }
 
   const mailboxList = Array.from(mailboxes.values()).sort((a, b) => {
@@ -347,6 +299,8 @@ async function composeAdminMailboxes(): Promise<AdminMailboxesPayload> {
   const domainsCount = new Set(mailboxList.map((m) => m.domain || "—")).size;
   const serversCount = new Set(mailboxList.map((m) => m.smtpHost).filter((s) => s && s !== "—")).size;
 
+  const unassignedCount = mailboxList.filter((m) => m.campaigns.length === 0).length;
+
   const totals = {
     mailboxes: mailboxList.length,
     domains: domainsCount,
@@ -359,6 +313,7 @@ async function composeAdminMailboxes(): Promise<AdminMailboxesPayload> {
     banned: bannedCount,
     bannedGoogle,
     bannedMicrosoft,
+    unassigned: unassignedCount,
     dailyCapacity: mailboxList.reduce((a, m) => a + m.dailyLimit, 0),
     dailySent: mailboxList.reduce((a, m) => a + m.dailySent, 0),
     projects: projects.length,
@@ -388,12 +343,13 @@ export async function GET(req: NextRequest) {
   }
 
   const refresh = req.nextUrl.searchParams.get("refresh") === "1";
-  if (refresh) {
-    const data = await composeAdminMailboxes();
+  const force = req.nextUrl.searchParams.get("force") === "1";
+  if (refresh || force) {
+    const data = await composeAdminMailboxes({ force });
     return NextResponse.json({ ...data, warming: false, fetchedAt: new Date().toISOString() });
   }
 
-  const cached = await getCachedResponse<AdminMailboxesPayload>("route:admin-mailboxes", {
+  const cached = await getCachedResponse<AdminMailboxesPayload>("route:admin-mailboxes:v3", {
     ttlMs: 3 * 60_000,
     staleMs: 24 * 60 * 60_000,
     deadlineMs: 2500,
