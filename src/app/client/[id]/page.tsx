@@ -1886,19 +1886,20 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
 
   const demoEnabled = !detected.finalScore && !!(demoKeys.mau || demoKeys.category);
 
-  const demoScoreFor = useCallback((extras: Record<string, string>): number => {
+  const demoScoreFor = useCallback((extras: Record<string, string>, leadCount: number): number => {
     const real = (s: string) => { const t = s.trim().toLowerCase(); return !!t && t !== "unknown" && t !== "general" && t !== "n/a" && t !== "-"; };
     const cat = demoKeys.category ? String(extras[demoKeys.category] || "") : "";
     const sub = demoKeys.subCategory ? String(extras[demoKeys.subCategory] || "") : "";
     const mau = Number(String(demoKeys.mau ? extras[demoKeys.mau] || "" : "").replace(/[^0-9.]/g, ""));
     let mauScore = 0;
-    if (Number.isFinite(mau) && mau > 0) mauScore = Math.max(0, Math.min(60, ((Math.log10(mau) - 2) / 6) * 60));
-    return Math.round(Math.max(0, Math.min(100, mauScore + (real(cat) ? 20 : 0) + (real(sub) ? 20 : 0))));
+    if (Number.isFinite(mau) && mau > 0) mauScore = Math.max(0, Math.min(40, ((Math.log10(mau) - 2) / 6) * 40));
+    const leadScore = Math.min(30, Math.max(0, leadCount) * 3);
+    return Math.round(Math.max(0, Math.min(100, mauScore + leadScore + (real(cat) ? 15 : 0) + (real(sub) ? 15 : 0))));
   }, [demoKeys]);
 
   const enriched = useMemo(() => flatRows.map((r) => {
     const realFinal = parseScore(detected.finalScore ? r.extras[detected.finalScore] : undefined);
-    const finalScore = realFinal != null ? realFinal : (demoEnabled ? demoScoreFor(r.extras) : null);
+    const finalScore = realFinal != null ? realFinal : (demoEnabled ? demoScoreFor(r.extras, r.leadCount) : null);
     return {
       ...r,
       finalScore,
@@ -2042,7 +2043,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
     const source = scope === "selected" ? sorted.filter((r) => selected.has(r.domain)) : sorted;
     if (source.length === 0) return;
     const headerRow = ["Domain", "Company", "Tags", ...columns.map((c) => c.label),
-      ...(hasLeadCounts ? ["Total Leads"] : []), ...(hasFinal ? [isDemoScore ? "Score (demo)" : "Final Score"] : [])];
+      ...(hasLeadCounts ? ["Total Leads"] : []), ...(hasFinal ? [isDemoScore ? "Score" : "Final Score"] : [])];
     const dataRows = source.map((r) => [
       r.domain,
       r.company || "",
@@ -2270,7 +2271,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
                   </div>
                 </div>
                 {hasFinal && (
-                  <FilterSelect label={isDemoScore ? "Score (demo)" : "Score"} value={scoreBandFilter} onChange={setScoreBandFilter} options={SCORE_BAND_OPTIONS.filter((o) => o.value !== "all")} placeholder="All" />
+                  <FilterSelect label="Score" value={scoreBandFilter} onChange={setScoreBandFilter} options={SCORE_BAND_OPTIONS.filter((o) => o.value !== "all")} placeholder="All" />
                 )}
                 {allTags.length > 0 && (
                   <FilterSelect label="Tag" value={tagFilter} onChange={setTagFilter} options={allTags.map((t) => ({ value: t, label: t }))} placeholder="All" />
