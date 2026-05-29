@@ -41,11 +41,13 @@ type LeadListResponse = {
   updatedAt: string | null;
 };
 
-export default function ClientLeads({ projectId, clientName, actorEmail }: { projectId: string; clientName: string; actorEmail: string }) {
+export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void }) {
   const [data, setData] = useState<LeadListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadFlash, setUploadFlash] = useState("");
@@ -72,6 +74,23 @@ export default function ClientLeads({ projectId, clientName, actorEmail }: { pro
   }, [projectId, actorEmail]);
 
   useEffect(() => { void fetchData(); }, [fetchData]);
+
+  useEffect(() => {
+    if (!focusLeadId || loading) return;
+    const exists = (data?.rows || []).some((r) => r.id === focusLeadId);
+    if (!exists) { onFocusConsumed?.(); return; }
+    setSearch("");
+    setViewMode("table");
+    setHighlightId(focusLeadId);
+    const scrollTimer = setTimeout(() => {
+      const el = rowRefs.current.get(focusLeadId);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 80);
+    const clearTimer = setTimeout(() => setHighlightId(null), 3200);
+    onFocusConsumed?.();
+    return () => { clearTimeout(scrollTimer); clearTimeout(clearTimer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusLeadId, loading]);
 
   const handleUpload = useCallback(async (file: File) => {
     if (!actorEmail) return;
@@ -390,8 +409,13 @@ export default function ClientLeads({ projectId, clientName, actorEmail }: { pro
             <tbody>
               {filtered.map((r, i) => {
                 const isSelected = selected.has(r.id);
+                const isFocused = highlightId === r.id;
                 return (
-                <tr key={r.id || i} className={isSelected ? "bg-emerald-50/40" : "hover:bg-[#f0fbff]"}>
+                <tr
+                  key={r.id || i}
+                  ref={(el) => { if (el && r.id) rowRefs.current.set(r.id, el); }}
+                  className={isFocused ? "bg-[#6800FF]/10 ring-2 ring-inset ring-[#6800FF] transition-colors" : isSelected ? "bg-emerald-50/40" : "hover:bg-[#f0fbff]"}
+                >
                   <td className={`sticky left-0 z-10 w-10 h-8 px-2 border-b border-r border-slate-200 text-center ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>
                     <input
                       type="checkbox"

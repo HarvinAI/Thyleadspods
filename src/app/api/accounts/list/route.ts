@@ -3,6 +3,8 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import AccountsSheet from "@/lib/models/accounts-sheet";
+import LeadsSheet from "@/lib/models/leads-sheet";
+import { buildAccountLeadLinks } from "@/lib/account-lead-map";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
@@ -24,9 +26,14 @@ type Group = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string; extras: Record<string, string> }[];
+  domains: { domain: string; company: string; extras: Record<string, string>; leadCount: number; leadList: LeadRef[]; tags: string[] }[];
   extras: Record<string, string>;
+  leads: number;
+  leadList: LeadRef[];
+  tags: string[];
 };
+
+type LeadRef = { id: string; name: string; title: string };
 
 type ColumnConfig = {
   key: string;
@@ -91,6 +98,9 @@ export async function GET(req: NextRequest) {
       source?: string;
       googleSheet?: GoogleSheetMeta;
       columns?: ColumnConfig[];
+      accountTags?: Record<string, string[]>;
+      leadLinks?: Record<string, LeadRef[]>;
+      leadsMappedAt?: Date | null;
     }>(),
   ]);
   if (!project) {
@@ -108,7 +118,10 @@ export async function GET(req: NextRequest) {
     const isFirstSync = !snapshot?.rows || snapshot.rows.length === 0;
     const isStale = isFirstSync || Date.now() - lastSyncMs > STALE_MS;
 
-    if (isFirstSync) {
+    const userCols = (snapshot?.columns || []).filter((c) => !c.system);
+    const needsColumnHeal = !isFirstSync && userCols.length === 0;
+
+    if (isFirstSync || needsColumnHeal) {
       try {
         await syncFromGoogleSheet({
           projectId,
@@ -171,21 +184,57 @@ export async function GET(req: NextRequest) {
     surviving.push(r);
   }
 
+  const leadsByDomain = new Map<string, LeadRef[]>();
+  try {
+    const leadsMeta = await LeadsSheet.findOne({ projectId }).select("updatedAt rows").lean<{ updatedAt?: Date | null; rows?: unknown[] }>();
+    const hasLeadsSheet = Array.isArray(leadsMeta?.rows) && (leadsMeta?.rows.length || 0) > 0;
+    const mappedAt = snapshot.leadsMappedAt ? new Date(snapshot.leadsMappedAt).getTime() : 0;
+    const leadsUpdated = leadsMeta?.updatedAt ? new Date(leadsMeta.updatedAt).getTime() : 0;
+    const isStale = !snapshot.leadLinks || !snapshot.leadsMappedAt || leadsUpdated > mappedAt;
+
+    let links: Record<string, LeadRef[]> = snapshot.leadLinks || {};
+    if (hasLeadsSheet && isStale) {
+      const built = await buildAccountLeadLinks(projectId);
+      links = built.leadLinksByDomain;
+    }
+    for (const [domain, refs] of Object.entries(links)) {
+      leadsByDomain.set(normalizeDomain(domain), Array.isArray(refs) ? refs : []);
+    }
+  } catch {
+    leadsByDomain.clear();
+  }
+  const leadsFor = (domain: string): LeadRef[] => leadsByDomain.get(normalizeDomain(domain)) || [];
+
+  const tagsMap = snapshot.accountTags || {};
+  const tagsFor = (domain: string): string[] => {
+    const t = tagsMap[domain] || tagsMap[normalizeDomain(domain)];
+    return Array.isArray(t) ? t : [];
+  };
+
   const grouped = new Map<string, Group>();
   for (const r of surviving) {
     const key = r.rootKey || rootKeyFor(r.domain) || r.domain;
     const extras = r.extras || {};
+    const leadList = leadsFor(r.domain);
+    const leadCount = leadList.length;
+    const tags = tagsFor(r.domain);
     const g = grouped.get(key);
     if (!g) {
       grouped.set(key, {
         rootKey: key,
         displayDomain: r.domain,
         company: r.company,
-        domains: [{ domain: r.domain, company: r.company, extras }],
+        domains: [{ domain: r.domain, company: r.company, extras, leadCount, leadList, tags }],
         extras: { ...extras },
+        leads: leadCount,
+        leadList: [...leadList],
+        tags: [...tags],
       });
     } else {
-      g.domains.push({ domain: r.domain, company: r.company, extras });
+      g.domains.push({ domain: r.domain, company: r.company, extras, leadCount, leadList, tags });
+      g.leads += leadCount;
+      g.leadList.push(...leadList);
+      for (const t of tags) if (!g.tags.includes(t)) g.tags.push(t);
       if (!g.company && r.company) g.company = r.company;
       for (const [k, v] of Object.entries(extras)) {
         if (!g.extras[k] && v) g.extras[k] = v;
@@ -235,6 +284,7 @@ export async function GET(req: NextRequest) {
       uniqueDomains,
       manualDnc: manualDnc.length,
       manualDncMatched,
+      leads: groups.reduce((s, g) => s + (g.leads || 0), 0),
     },
     manualDnc,
     manualDncUpdatedAt: snapshot.manualDncUpdatedAt?.toISOString?.() || null,

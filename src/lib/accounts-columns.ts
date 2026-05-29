@@ -15,6 +15,9 @@ export const SYSTEM_COLUMNS: AccountColumn[] = [
 ];
 
 export const CATALOG_COLUMNS: AccountColumn[] = [
+  { key: "category", label: "Category", type: "text", needles: ["category", "cat", "primary category"] },
+  { key: "sub_category", label: "Sub Category", type: "text", needles: ["sub category", "sub-category", "subcategory", "sub_category", "secondary category"] },
+  { key: "geography", label: "Geography", type: "text", needles: ["geography", "geo", "region", "country", "location", "market"] },
   { key: "company_linkedin", label: "Company LinkedIn", type: "url", needles: ["linkedin", "li url", "company linkedin", "linkedin url"] },
   { key: "mau", label: "MAU", type: "number", needles: ["mau", "monthly active users", "active users"] },
   { key: "employee_size", label: "Employee Size", type: "text", needles: ["employee size", "employees", "employee count", "headcount", "company size", "size"] },

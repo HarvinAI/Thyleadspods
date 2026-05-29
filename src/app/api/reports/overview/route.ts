@@ -78,11 +78,20 @@ function emptyTotals(): TotalsAcc {
   return { sent: 0, opens: 0, uniqueOpens: 0, replies: 0, uniqueReplies: 0, positive: 0, bounces: 0, unsubs: 0, totalLeadsOnCampaigns: 0 };
 }
 
+type LocalCampaignLite = {
+  id: string;
+  name: string;
+  smartleadCampaignId?: number | null;
+  status?: string;
+  angles?: string[];
+  sequenceSteps?: Array<{ step?: number; subject?: string; body?: string }>;
+};
+
 type ProjectScope = {
   id: string;
   clientName: string;
   smartleadCampaignIds: string[];
-  localCampaigns: Array<{ id: string; name: string; smartleadCampaignId?: number | null; status?: string; angles?: string[] }>;
+  localCampaigns: LocalCampaignLite[];
 };
 
 async function loadScope(projectId: string | null, clientNameFilter: string | null): Promise<ProjectScope[]> {
@@ -90,7 +99,7 @@ async function loadScope(projectId: string | null, clientNameFilter: string | nu
   if (projectId) {
     const p = await Project.findOne({ id: projectId }).lean<{ id: string; clientName?: string; smartleadCampaignIds?: string[] }>();
     if (!p) return [];
-    const local = await ClientCampaign.find({ projectId, archived: { $ne: true } }).lean<Array<{ id: string; name: string; smartleadCampaignId?: number | null; status?: string; angles?: string[] }>>();
+    const local = await ClientCampaign.find({ projectId, archived: { $ne: true } }).lean<LocalCampaignLite[]>();
     const localIds = local.map((c) => c.smartleadCampaignId ? String(c.smartleadCampaignId) : "").filter(Boolean);
     const ids = Array.from(new Set([...(p.smartleadCampaignIds || []).map(String), ...localIds]));
     return [{ id: p.id, clientName: p.clientName || "", smartleadCampaignIds: ids, localCampaigns: local }];
@@ -101,7 +110,7 @@ async function loadScope(projectId: string | null, clientNameFilter: string | nu
     : projects;
   const scope: ProjectScope[] = [];
   for (const p of filtered) {
-    const local = await ClientCampaign.find({ projectId: p.id, archived: { $ne: true } }).lean<Array<{ id: string; name: string; smartleadCampaignId?: number | null; status?: string; angles?: string[] }>>();
+    const local = await ClientCampaign.find({ projectId: p.id, archived: { $ne: true } }).lean<LocalCampaignLite[]>();
     const localIds = local.map((c) => c.smartleadCampaignId ? String(c.smartleadCampaignId) : "").filter(Boolean);
     const ids = Array.from(new Set([...(p.smartleadCampaignIds || []).map(String), ...localIds]));
     scope.push({ id: p.id, clientName: p.clientName || "", smartleadCampaignIds: ids, localCampaigns: local });
@@ -558,6 +567,9 @@ export async function GET(req: NextRequest) {
   const newBucket = (): TimingBucket => ({ byHour: new Array(24).fill(0), byDayOfWeek: new Array(7).fill(0), total: 0 });
   const industryTiming = new Map<string, TimingBucket>();
   const personaTiming = new Map<string, TimingBucket>();
+  const projectPersonaTiming = new Map<string, TimingBucket & { projectId: string; clientName: string; persona: string }>();
+  const projectIdToClientName = new Map<string, string>();
+  for (const s of scope) projectIdToClientName.set(s.id, s.clientName);
 
   for (const m of meetings) {
     const dateRaw = (m as { meetingDate?: string }).meetingDate;
@@ -582,7 +594,7 @@ export async function GET(req: NextRequest) {
     if (hour >= 0) replyTiming.byHour[hour]++;
     replyTiming.sources.meetings++;
 
-    const mAny = m as { contactEmail?: string; companyName?: string; contactTitle?: string };
+    const mAny = m as { contactEmail?: string; companyName?: string; contactTitle?: string; projectId?: string };
     const industry = industryFor(mAny);
     const persona = personaFor(mAny.contactTitle || "");
     const iAcc = industryTiming.get(industry) || newBucket();
@@ -595,6 +607,17 @@ export async function GET(req: NextRequest) {
     if (hour >= 0) pAcc.byHour[hour]++;
     pAcc.total++;
     personaTiming.set(persona, pAcc);
+
+    const pid = String(mAny.projectId || "").trim();
+    if (pid) {
+      const clientName = projectIdToClientName.get(pid) || pid;
+      const ppKey = `${pid}::${persona}`;
+      const ppAcc = projectPersonaTiming.get(ppKey) || { ...newBucket(), projectId: pid, clientName, persona };
+      ppAcc.byDayOfWeek[dow]++;
+      if (hour >= 0) ppAcc.byHour[hour]++;
+      ppAcc.total++;
+      projectPersonaTiming.set(ppKey, ppAcc);
+    }
   }
 
   function bestOf(arr: number[]): number {
@@ -608,6 +631,49 @@ export async function GET(req: NextRequest) {
   }
   const timingByIndustry = bucketArray(industryTiming);
   const timingByPersona = bucketArray(personaTiming);
+
+  // Build per-project "best subject" from each project's local campaigns,
+  // weighted by Smartlead reply-rate so we recommend a winning hook per client.
+  type BestSubject = { subject: string; campaignName: string; replyRate: number };
+  const projectBestSubject = new Map<string, BestSubject>();
+  for (const s of scope) {
+    let best: BestSubject | null = null;
+    for (const lc of s.localCampaigns) {
+      const subject = (lc.sequenceSteps || []).find((st) => (st?.subject || "").trim())?.subject?.trim();
+      if (!subject) continue;
+      const slId = lc.smartleadCampaignId ? String(lc.smartleadCampaignId) : "";
+      const stats = slId ? perCampaignTotals.get(slId) : undefined;
+      const replyRate = stats ? pct(stats.uniqueReplies, stats.sent) : 0;
+      if (!best || replyRate > best.replyRate) {
+        best = { subject, campaignName: lc.name, replyRate };
+      }
+    }
+    if (best) projectBestSubject.set(s.id, best);
+  }
+
+  // Winning plays: per (client × persona) — best day/hour to hit + best-performing subject for that client.
+  const winningPlays = Array.from(projectPersonaTiming.values())
+    .filter((b) => b.total >= 1)
+    .map((b) => {
+      const bestHour = bestOf(b.byHour);
+      const bestDay = bestOf(b.byDayOfWeek);
+      const subj = projectBestSubject.get(b.projectId) || null;
+      const confidence: "high" | "medium" | "low" = b.total >= 5 ? "high" : b.total >= 2 ? "medium" : "low";
+      return {
+        projectId: b.projectId,
+        clientName: b.clientName,
+        persona: b.persona,
+        responses: b.total,
+        bestHour,
+        bestDay,
+        recommendedSubject: subj?.subject || null,
+        recommendedSubjectCampaign: subj?.campaignName || null,
+        recommendedSubjectReplyRate: subj?.replyRate ?? null,
+        confidence,
+      };
+    })
+    .sort((a, b) => b.responses - a.responses || b.clientName.localeCompare(a.clientName))
+    .slice(0, 30);
 
   const subjectStats = new Map<string, { subject: string; sent: number; opened: number; replied: number; campaigns: Set<string> }>();
   if (apiKeyConfigured && allSmartleadIds.length > 0) {
@@ -737,6 +803,7 @@ export async function GET(req: NextRequest) {
     availableClients: await Project.distinct("clientName").then((arr) => (arr as string[]).filter(Boolean).sort()).catch(() => []),
     timingByIndustry,
     timingByPersona,
+    winningPlays,
   });
 }
 

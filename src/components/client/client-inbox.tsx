@@ -249,7 +249,7 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
     return (
       <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="p-8 text-sm text-slate-500 leading-relaxed">
-          No campaigns linked to this client yet. Pick Smartlead campaigns from the &ldquo;Campaign Details&rdquo; tab to populate the inbox.
+          No campaigns linked to this client yet. Pick campaigns from the &ldquo;Campaign Details&rdquo; tab to populate the inbox.
         </div>
       </section>
     );
@@ -475,7 +475,7 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
                                     try { await clearThreadCategory(t.threadKey); } catch {}
                                   }}
                                   className="ml-0.5 w-3.5 h-3.5 rounded-full hover:bg-white/60 flex items-center justify-center text-[11px] leading-none cursor-pointer"
-                                  title="Remove category — syncs to Smartlead"
+                                  title="Remove category"
                                   aria-label="Remove category"
                                 >
                                   ×
@@ -611,7 +611,7 @@ function ThreadView({ thread, messages, loading, onBack, availableCategories, on
                   onClick={() => setPickerOpen((v) => !v)}
                   disabled={updating || availableCategories.length === 0}
                   className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider rounded px-1.5 py-0.5 border transition-colors hover:opacity-90 disabled:opacity-60 ${cat.bg} ${cat.text} ${cat.border}`}
-                  title={availableCategories.length === 0 ? "No categories configured in Smartlead" : "Change category — syncs to Smartlead"}
+                  title={availableCategories.length === 0 ? "No categories configured" : "Change category"}
                 >
                   {updating && <Loader2 size={9} className="animate-spin" />}
                   {thread.category || "Set category"}
@@ -633,7 +633,7 @@ function ThreadView({ thread, messages, loading, onBack, availableCategories, on
                         </button>
                       )}
                       {availableCategories.length === 0 ? (
-                        <p className="px-3 py-2 text-xs text-slate-400">No categories configured in Smartlead.</p>
+                        <p className="px-3 py-2 text-xs text-slate-400">No categories configured.</p>
                       ) : (
                         availableCategories.map((c) => {
                           const s = categoryStyle(c.name);

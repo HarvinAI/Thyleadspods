@@ -84,6 +84,18 @@ type WeeklyTrend = { labels: string[]; sent: number[]; opens: number[]; replies:
 type MemberRow = { rep: string; meetings: number; completed: number; scheduled: number; pipeline: number; signupCompleted: number; firstTransaction: number; noShow: number; notInterested: number; completionRate: number; conversionRate: number };
 type ReplyTiming = { byHour: number[]; byDayOfWeek: number[]; avgLatencyHours: number; totalReplies: number; bestHour: number; bestDay: number; sources: { smartleadReplies: number; meetings: number } };
 type TimingBucket = { label: string; total: number; byHour: number[]; byDayOfWeek: number[]; bestHour: number; bestDay: number };
+type WinningPlay = {
+  projectId: string;
+  clientName: string;
+  persona: string;
+  responses: number;
+  bestHour: number;
+  bestDay: number;
+  recommendedSubject: string | null;
+  recommendedSubjectCampaign: string | null;
+  recommendedSubjectReplyRate: number | null;
+  confidence: "high" | "medium" | "low";
+};
 type TopSubject = { subject: string; sent: number; opened: number; replied: number; openRate: number; replyRate: number; campaigns: string[] };
 
 type ReportPayload = {
@@ -120,6 +132,7 @@ type ReportPayload = {
   availableClients?: string[];
   timingByIndustry?: TimingBucket[];
   timingByPersona?: TimingBucket[];
+  winningPlays?: WinningPlay[];
 };
 
 type Tab = "summary" | "campaigns" | "accounts" | "leads" | "personas" | "angles" | "stories" | "meetings" | "trends";
@@ -306,7 +319,7 @@ export default function ReportsOverview({ projectId, title, subtitle }: { projec
 
       {!data?.smartleadConfigured && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-[12px] text-amber-800 inline-flex items-center gap-1.5">
-          <AlertTriangle size={11} /> Smartlead API key is not configured — engagement metrics show zeros. Set <code className="px-1 py-0.5 bg-amber-100 rounded">SMARTLEAD_API_KEY</code> in <code className="px-1 py-0.5 bg-amber-100 rounded">.env.local</code>.
+          <AlertTriangle size={11} /> Engagement analytics are not configured yet — metrics show zeros until the sending engine is connected.
         </div>
       )}
       {data?.truncated && (
@@ -608,7 +621,7 @@ function CampaignsTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCam
   }, [data.campaignsFull, sort]);
 
   if (sorted.length === 0) {
-    return <EmptyState icon={Activity} title="No campaigns yet" hint="Link a Smartlead campaign to a client to see metrics here." />;
+    return <EmptyState icon={Activity} title="No campaigns yet" hint="Link a campaign to a client to see metrics here." />;
   }
   return (
     <div className="space-y-3">
@@ -855,7 +868,7 @@ function AnglesTab({ data }: { data: ReportPayload }) {
 
 function StoriesTab({ data }: { data: ReportPayload }) {
   if (data.stories.length === 0 && data.topSubjects.length === 0) {
-    return <EmptyState icon={FileText} title="No sequence data yet" hint="Push sequences to Smartlead from any linked campaign — we'll surface the subject lines and step coverage here." />;
+    return <EmptyState icon={FileText} title="No sequence data yet" hint="Push sequences live from any linked campaign — we'll surface the subject lines and step coverage here." />;
   }
   return (
     <div className="space-y-3">
@@ -863,7 +876,7 @@ function StoriesTab({ data }: { data: ReportPayload }) {
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
             <h3 className="text-[13px] font-bold text-slate-900">Top Subject Lines by Reply Rate</h3>
-            <span className="text-[10.5px] text-slate-400">Sampled from live Smartlead statistics (top {data.topSubjects.length})</span>
+            <span className="text-[10.5px] text-slate-400">Sampled from live campaign statistics (top {data.topSubjects.length})</span>
           </div>
           <table className="w-full text-[12px]">
             <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -1062,82 +1075,280 @@ function TrendsTab({ data }: { data: ReportPayload }) {
       <ReplyTimingPanel timing={data.replyTiming} />
       <TimingBreakdownPanel title="Timing by Industry" subtitle="Best engagement hour & day per industry — derived from meeting logs + account industry." buckets={data.timingByIndustry} />
       <TimingBreakdownPanel title="Timing by Persona" subtitle="Best engagement hour & day per persona — derived from meeting logs + contact title." buckets={data.timingByPersona} />
+      <WinningPlaysPanel plays={data.winningPlays} />
     </div>
   );
 }
 
-function TimingBreakdownPanel({ title, subtitle, buckets }: { title: string; subtitle: string; buckets?: TimingBucket[] }) {
-  const rows = (buckets || []).filter((b) => b.total > 0);
-  if (rows.length === 0) {
+function WinningPlaysPanel({ plays }: { plays?: WinningPlay[] }) {
+  const [sortBy, setSortBy] = useState<"responses" | "client" | "persona" | "replyRate">("responses");
+  const [clientFilter, setClientFilter] = useState<string>("");
+  const [personaFilter, setPersonaFilter] = useState<string>("");
+
+  const all = (plays || []).filter((p) => p.responses > 0);
+
+  const uniqueClients = useMemo(() => Array.from(new Set(all.map((p) => p.clientName))).sort(), [all]);
+  const uniquePersonas = useMemo(() => Array.from(new Set(all.map((p) => p.persona))).sort(), [all]);
+
+  const rows = useMemo(() => {
+    let r = all;
+    if (clientFilter) r = r.filter((p) => p.clientName === clientFilter);
+    if (personaFilter) r = r.filter((p) => p.persona === personaFilter);
+    return [...r].sort((a, b) => {
+      if (sortBy === "client") return a.clientName.localeCompare(b.clientName);
+      if (sortBy === "persona") return a.persona.localeCompare(b.persona);
+      if (sortBy === "replyRate") return (b.recommendedSubjectReplyRate ?? -1) - (a.recommendedSubjectReplyRate ?? -1);
+      return b.responses - a.responses;
+    });
+  }, [all, clientFilter, personaFilter, sortBy]);
+
+  if (all.length === 0) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-4">
-        <h3 className="text-[13px] font-bold text-slate-900 mb-1">{title}</h3>
-        <p className="text-[11.5px] text-slate-400">{subtitle}</p>
-        <p className="text-[11.5px] text-slate-400 mt-3">Not enough data yet — log meetings or sync industries on accounts to surface this breakdown.</p>
+      <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="flex items-center gap-2 mb-1">
+          <span className="w-1 h-5 bg-[#6800FF] rounded-full" />
+          <h3 className="text-[14px] font-bold text-slate-900">Winning Plays</h3>
+        </div>
+        <p className="text-[11.5px] text-slate-500 ml-3">For each client × persona, the best day, hour, and subject line we've seen.</p>
+        <p className="text-[12px] text-slate-400 mt-3 ml-3">Not enough data yet — once meetings are logged with a contact title under a client, recommendations show up here.</p>
       </div>
     );
   }
-  const formatHour = (h: number) => {
-    if (h < 0) return "—";
-    if (h === 0) return "12a";
-    if (h < 12) return `${h}a`;
-    if (h === 12) return "12p";
-    return `${h - 12}p`;
-  };
+
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-4">
-      <div className="flex items-start justify-between mb-3 gap-3 flex-wrap">
-        <div>
-          <h3 className="text-[13px] font-bold text-slate-900">{title}</h3>
-          <p className="text-[11px] text-slate-500 mt-0.5">{subtitle}</p>
+    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-[#6800FF]/5 via-white to-white">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-1 h-6 bg-[#6800FF] rounded-full" />
+            <div>
+              <h3 className="text-[14px] font-bold text-slate-900">Winning Plays</h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">Best day, time, and subject line per client × persona — derived from your historical responses.</p>
+            </div>
+          </div>
+          <span className="text-[10.5px] font-semibold text-[#6800FF] bg-[#6800FF]/10 px-2.5 py-1 rounded">{rows.length} of {all.length}</span>
         </div>
-        <span className="text-[10.5px] text-slate-400">{rows.length} group{rows.length === 1 ? "" : "s"}</span>
+        <div className="mt-3 flex items-center gap-2 flex-wrap text-[11.5px]">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Filter</span>
+          <select
+            value={clientFilter}
+            onChange={(e) => setClientFilter(e.target.value)}
+            className="px-2 py-1 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none focus:border-[#6800FF]"
+          >
+            <option value="">All clients</option>
+            {uniqueClients.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <select
+            value={personaFilter}
+            onChange={(e) => setPersonaFilter(e.target.value)}
+            className="px-2 py-1 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none focus:border-[#6800FF]"
+          >
+            <option value="">All personas</option>
+            {uniquePersonas.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+          <span className="w-px h-4 bg-slate-200 mx-1" />
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Sort</span>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            className="px-2 py-1 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none focus:border-[#6800FF]"
+          >
+            <option value="responses">Volume (most responses)</option>
+            <option value="replyRate">Subject reply rate</option>
+            <option value="client">Client A–Z</option>
+            <option value="persona">Persona A–Z</option>
+          </select>
+          {(clientFilter || personaFilter) && (
+            <button onClick={() => { setClientFilter(""); setPersonaFilter(""); }} className="text-[10.5px] font-semibold text-rose-600 hover:underline">Clear</button>
+          )}
+        </div>
       </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-[12.5px] border-separate border-spacing-0">
+          <thead>
+            <tr className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <th className="text-left px-5 py-2.5 border-b border-slate-200 w-[1px] whitespace-nowrap">Client</th>
+              <th className="text-left px-3 py-2.5 border-b border-slate-200">Persona</th>
+              <th className="text-left px-3 py-2.5 border-b border-slate-200">Best day</th>
+              <th className="text-left px-3 py-2.5 border-b border-slate-200">Best time</th>
+              <th className="text-right px-3 py-2.5 border-b border-slate-200">Volume</th>
+              <th className="text-left px-3 py-2.5 border-b border-slate-200">Recommended subject</th>
+              <th className="text-right px-3 py-2.5 border-b border-slate-200">Reply %</th>
+              <th className="text-center px-5 py-2.5 border-b border-slate-200">Confidence</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((p, i) => {
+              const dayLbl = p.bestDay >= 0 ? DAYS_OF_WEEK_FULL[p.bestDay] : "—";
+              const hourLbl = p.bestHour >= 0 ? fmtHourFull(p.bestHour) : "—";
+              const confCls = p.confidence === "high"
+                ? "bg-[#6800FF] text-white"
+                : p.confidence === "medium"
+                  ? "bg-[#6800FF]/15 text-[#6800FF]"
+                  : "bg-slate-100 text-slate-500";
+              const zebra = i % 2 === 0 ? "bg-white" : "bg-slate-50/40";
+              return (
+                <tr key={`${p.projectId}-${p.persona}`} className={`${zebra} hover:bg-[#6800FF]/5 transition-colors`}>
+                  <td className="px-5 py-3 border-b border-slate-100 whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      <span className="w-1 h-6 bg-[#6800FF] rounded-full" />
+                      <span className="font-semibold text-slate-900">{p.clientName}</span>
+                    </div>
+                  </td>
+                  <td className="px-3 py-3 border-b border-slate-100 text-slate-800">{p.persona}</td>
+                  <td className="px-3 py-3 border-b border-slate-100">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold bg-[#6800FF]/10 text-[#6800FF] tabular-nums">{dayLbl}</span>
+                  </td>
+                  <td className="px-3 py-3 border-b border-slate-100">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold bg-[#6800FF]/10 text-[#6800FF] tabular-nums">{hourLbl}</span>
+                  </td>
+                  <td className="px-3 py-3 border-b border-slate-100 text-right tabular-nums text-slate-700 font-semibold">{fmtInt(p.responses)}</td>
+                  <td className="px-3 py-3 border-b border-slate-100 max-w-[320px]">
+                    {p.recommendedSubject ? (
+                      <>
+                        <p className="text-slate-900 font-medium truncate" title={p.recommendedSubject}>{p.recommendedSubject}</p>
+                        <p className="text-[10.5px] text-slate-400 truncate">{p.recommendedSubjectCampaign}</p>
+                      </>
+                    ) : (
+                      <span className="text-[11px] italic text-slate-400">No subject configured for this client</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-3 border-b border-slate-100 text-right">
+                    {p.recommendedSubjectReplyRate != null && p.recommendedSubjectReplyRate > 0
+                      ? <span className="inline-flex items-center justify-end min-w-[44px] px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums bg-[#6800FF]/10 text-[#6800FF]">{fmtPct(p.recommendedSubjectReplyRate)}</span>
+                      : <span className="text-[11px] text-slate-300">—</span>}
+                  </td>
+                  <td className="px-5 py-3 border-b border-slate-100 text-center">
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[9.5px] font-bold uppercase tracking-wider ${confCls}`} title={`${p.responses} response${p.responses === 1 ? "" : "s"} backing this recommendation`}>
+                      {p.confidence}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/60 text-[10.5px] text-slate-500 leading-relaxed">
+        Confidence reflects sample size: <strong className="text-[#6800FF]">high</strong> ≥ 5 responses, <strong className="text-[#6800FF]">medium</strong> ≥ 2, otherwise <strong className="text-slate-600">low</strong>.
+        Recommended subject = the first sequence step of the highest-reply-rate campaign for that client.
+      </div>
+    </div>
+  );
+}
+
+const DAYS_OF_WEEK_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAYS_OF_WEEK_FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function fmtHourFull(h: number): string {
+  if (h < 0 || h > 23) return "—";
+  if (h === 0) return "12 AM";
+  if (h < 12) return `${h} AM`;
+  if (h === 12) return "12 PM";
+  return `${h - 12} PM`;
+}
+
+function topNHours(by: number[], n = 3): Array<{ hour: number; value: number }> {
+  return by
+    .map((value, hour) => ({ hour, value }))
+    .filter((x) => x.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, n);
+}
+
+function topNDays(by: number[], n = 3): Array<{ day: number; value: number }> {
+  return by
+    .map((value, day) => ({ day, value }))
+    .filter((x) => x.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, n);
+}
+
+function ReplyTimingPanel({ timing }: { timing: ReplyTiming }) {
+  const sources = timing.sources || { smartleadReplies: 0, meetings: 0 };
+  const sourceParts: string[] = [];
+  if (sources.smartleadReplies) sourceParts.push(`${fmtInt(sources.smartleadReplies)} replies`);
+  if (sources.meetings) sourceParts.push(`${fmtInt(sources.meetings)} meetings`);
+  const headlineDay = timing.bestDay >= 0 ? DAYS_OF_WEEK_FULL[timing.bestDay] : null;
+  const headlineHour = timing.bestHour >= 0 ? fmtHourFull(timing.bestHour) : null;
+
+  if (timing.totalReplies === 0) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="flex items-center gap-2 mb-1">
+          <span className="w-1 h-5 bg-[#6800FF] rounded-full" />
+          <h3 className="text-[14px] font-bold text-slate-900">Best Time to Reach Out</h3>
+        </div>
+        <p className="text-[11.5px] text-slate-500 ml-3">No reply or meeting timestamps yet — we'll fill this in as replies and meetings are logged.</p>
+      </div>
+    );
+  }
+
+  const topHourRows = topNHours(timing.byHour, 5);
+  const topDayRows = topNDays(timing.byDayOfWeek, 7);
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-[#6800FF]/5 via-white to-white">
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="flex items-start gap-2 min-w-0">
+            <span className="w-1 h-6 bg-[#6800FF] rounded-full" />
+            <div>
+              <h3 className="text-[14px] font-bold text-slate-900">Best Time to Reach Out</h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">Aggregated peak response window across every client in the selected range.</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-4 flex-wrap">
+            {headlineDay && headlineHour && (
+              <div className="text-right">
+                <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-500">Peak window</p>
+                <p className="text-[16px] font-bold text-[#6800FF] tabular-nums leading-tight mt-0.5">{headlineDay} · {headlineHour}</p>
+              </div>
+            )}
+            <div className="text-right">
+              <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-500">Sample</p>
+              <p className="text-[12px] font-semibold text-slate-700 tabular-nums">{sourceParts.join(" + ") || "—"}{timing.avgLatencyHours > 0 ? ` · ${timing.avgLatencyHours}h avg` : ""}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200">
+        <RankedTimeTable title="By Hour" rows={topHourRows.map((x) => ({ key: `h${x.hour}`, label: fmtHourFull(x.hour), value: x.value }))} totalMax={Math.max(1, ...timing.byHour)} />
+        <RankedTimeTable title="By Day" rows={topDayRows.map((x) => ({ key: `d${x.day}`, label: DAYS_OF_WEEK_FULL[x.day], value: x.value }))} totalMax={Math.max(1, ...timing.byDayOfWeek)} />
+      </div>
+      <div className="px-5 py-2.5 border-t border-slate-200 bg-slate-50/60 text-[10.5px] text-slate-500">
+        One <strong className="text-slate-700">response</strong> = a campaign reply or a logged meeting that landed in that bucket. <strong className="text-[#6800FF]">Peak</strong> is highlighted in violet.
+      </div>
+    </div>
+  );
+}
+
+function RankedTimeTable({ title, rows, totalMax }: { title: string; rows: Array<{ key: string; label: string; value: number }>; totalMax: number }) {
+  if (rows.length === 0) return <div className="p-5 text-[11px] text-slate-400">No data.</div>;
+  return (
+    <div>
+      <p className="px-5 pt-4 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">{title}</p>
       <table className="w-full text-[12px]">
-        <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-          <tr className="border-b border-slate-200">
-            <th className="text-left py-2">Group</th>
-            <th className="text-right py-2">Signals</th>
-            <th className="text-center py-2">Best Hour</th>
-            <th className="text-center py-2">Best Day</th>
-            <th className="text-left py-2 pl-3">Hour Distribution</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {rows.map((b) => {
-            const maxHour = Math.max(1, ...b.byHour);
+        <tbody>
+          {rows.map((r, i) => {
+            const isPeak = i === 0;
+            const pct = (r.value / totalMax) * 100;
             return (
-              <tr key={b.label} className="hover:bg-slate-50/60">
-                <td className="py-2 font-semibold text-slate-800">{b.label}</td>
-                <td className="py-2 text-right tabular-nums text-slate-700">{fmtInt(b.total)}</td>
-                <td className="py-2 text-center">
-                  {b.bestHour >= 0
-                    ? <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700">{formatHour(b.bestHour)}</span>
-                    : <span className="text-slate-300">—</span>}
+              <tr key={r.key} className={i % 2 === 0 ? "bg-white" : "bg-slate-50/40"}>
+                <td className="pl-5 pr-2 py-2 w-[1px] whitespace-nowrap">
+                  <span className={`inline-flex items-center justify-center w-5 h-5 rounded text-[10px] font-bold ${isPeak ? "bg-[#6800FF] text-white" : "bg-slate-100 text-slate-500"}`}>{i + 1}</span>
                 </td>
-                <td className="py-2 text-center">
-                  {b.bestDay >= 0
-                    ? <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-violet-50 text-violet-700">{DAYS_OF_WEEK_LABELS[b.bestDay]}</span>
-                    : <span className="text-slate-300">—</span>}
+                <td className="px-2 py-2">
+                  <span className={`tabular-nums ${isPeak ? "font-bold text-[#6800FF]" : "text-slate-700"}`}>{r.label}</span>
                 </td>
-                <td className="py-2 pl-3">
-                  <div className="grid grid-cols-24 gap-px h-5 max-w-[360px]" style={{ gridTemplateColumns: "repeat(24, minmax(0, 1fr))" }}>
-                    {b.byHour.map((v, h) => {
-                      const intensity = v / maxHour;
-                      const isBest = h === b.bestHour && v > 0;
-                      return (
-                        <div
-                          key={h}
-                          title={`${formatHour(h)} · ${v}`}
-                          className="h-full rounded-sm"
-                          style={{
-                            background: v === 0 ? "#f1f5f9" : isBest ? "#10b981" : `rgba(104, 0, 255, ${Math.max(0.15, intensity)})`,
-                          }}
-                        />
-                      );
-                    })}
+                <td className="px-2 py-2 w-[55%]">
+                  <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div className={`h-full rounded-full ${isPeak ? "bg-[#6800FF]" : "bg-[#6800FF]/35"}`} style={{ width: `${pct}%` }} />
                   </div>
                 </td>
+                <td className="pr-5 pl-2 py-2 text-right tabular-nums text-[11px] text-slate-500 whitespace-nowrap">{fmtInt(r.value)}</td>
               </tr>
             );
           })}
@@ -1147,79 +1358,114 @@ function TimingBreakdownPanel({ title, subtitle, buckets }: { title: string; sub
   );
 }
 
-const DAYS_OF_WEEK_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function TimingBreakdownPanel({ title, subtitle, buckets }: { title: string; subtitle: string; buckets?: TimingBucket[] }) {
+  const [sortBy, setSortBy] = useState<"responses" | "label">("responses");
+  const all = useMemo(() => (buckets || []).filter((b) => b.total > 0), [buckets]);
+  const rows = useMemo(() => {
+    const out = [...all];
+    if (sortBy === "label") out.sort((a, b) => a.label.localeCompare(b.label));
+    else out.sort((a, b) => b.total - a.total);
+    return out.slice(0, 12);
+  }, [all, sortBy]);
 
-function ReplyTimingPanel({ timing }: { timing: ReplyTiming }) {
-  const sources = timing.sources || { smartleadReplies: 0, meetings: 0 };
-  if (timing.totalReplies === 0) {
+  if (all.length === 0) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-4">
-        <h3 className="text-[13px] font-bold text-slate-900 mb-2">Best Engagement Times</h3>
-        <p className="text-[11.5px] text-slate-400">No reply or meeting timestamps available yet — we'll surface this as Smartlead replies and logged meetings come in.</p>
+      <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="flex items-center gap-2 mb-1">
+          <span className="w-1 h-5 bg-[#6800FF] rounded-full" />
+          <h3 className="text-[14px] font-bold text-slate-900">{title}</h3>
+        </div>
+        <p className="text-[11.5px] text-slate-500 ml-3">{subtitle}</p>
+        <p className="text-[12px] text-slate-400 mt-3 ml-3">Not enough data yet — log meetings or sync industries on accounts to surface this breakdown.</p>
       </div>
     );
   }
-  const maxHour = Math.max(1, ...timing.byHour);
-  const maxDay = Math.max(1, ...timing.byDayOfWeek);
-  const formatHour = (h: number) => {
-    if (h === 0) return "12a";
-    if (h < 12) return `${h}a`;
-    if (h === 12) return "12p";
-    return `${h - 12}p`;
-  };
-  const sourceParts: string[] = [];
-  if (sources.smartleadReplies) sourceParts.push(`${fmtInt(sources.smartleadReplies)} Smartlead replies`);
-  if (sources.meetings) sourceParts.push(`${fmtInt(sources.meetings)} meetings`);
+
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-4">
-      <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-        <h3 className="text-[13px] font-bold text-slate-900">Best Engagement Times</h3>
-        <div className="flex items-center gap-3 text-[10.5px] text-slate-500 flex-wrap">
-          {sourceParts.length > 0 && <span>{sourceParts.join(" · ")}</span>}
-          {timing.avgLatencyHours > 0 && <span>Avg reply latency: <strong className="text-slate-700">{timing.avgLatencyHours}h</strong></span>}
-          {timing.bestHour >= 0 && <span>Best hour: <strong className="text-emerald-700">{formatHour(timing.bestHour)}</strong></span>}
-          {timing.bestDay >= 0 && <span>Best day: <strong className="text-emerald-700">{DAYS_OF_WEEK_LABELS[timing.bestDay]}</strong></span>}
-        </div>
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div>
-          <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-2">By Hour of Day</p>
-          <div className="grid grid-cols-12 gap-1">
-            {timing.byHour.map((v, h) => {
-              const pct = (v / maxHour) * 100;
-              const isBest = h === timing.bestHour && v > 0;
-              return (
-                <div key={h} className="flex flex-col items-center gap-1" title={`${formatHour(h)} · ${v} replies`}>
-                  <div className="w-full h-16 bg-slate-50 rounded flex items-end overflow-hidden">
-                    <div className={`w-full rounded-t ${isBest ? "bg-emerald-500" : "bg-violet-400"}`} style={{ height: `${pct}%` }} />
-                  </div>
-                  <span className="text-[8.5px] text-slate-400 font-mono">{formatHour(h)}</span>
-                </div>
-              );
-            })}
+    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-[#6800FF]/5 via-white to-white">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-1 h-6 bg-[#6800FF] rounded-full" />
+            <div>
+              <h3 className="text-[14px] font-bold text-slate-900">{title}</h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">{subtitle}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 text-[11.5px]">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Sort</span>
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="px-2 py-1 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none focus:border-[#6800FF]">
+              <option value="responses">Volume</option>
+              <option value="label">Name A–Z</option>
+            </select>
+            <span className="text-[10.5px] font-semibold text-[#6800FF] bg-[#6800FF]/10 px-2.5 py-1 rounded">{rows.length} of {all.length}</span>
           </div>
         </div>
-        <div>
-          <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-2">By Day of Week</p>
-          <ul className="space-y-1.5">
-            {DAYS_OF_WEEK_LABELS.map((dayLabel, d) => {
-              const v = timing.byDayOfWeek[d];
-              const pct = (v / maxDay) * 100;
-              const isBest = d === timing.bestDay && v > 0;
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-[12.5px] border-separate border-spacing-0">
+          <thead>
+            <tr className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <th className="text-left px-5 py-2.5 border-b border-slate-200">Group</th>
+              <th className="text-left px-3 py-2.5 border-b border-slate-200">Best day</th>
+              <th className="text-left px-3 py-2.5 border-b border-slate-200">Best time</th>
+              <th className="text-right px-3 py-2.5 border-b border-slate-200">Volume</th>
+              <th className="text-left px-3 py-2.5 border-b border-slate-200 w-[34%]">Hour distribution</th>
+              <th className="text-left px-5 py-2.5 border-b border-slate-200">Backup hours</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((b, i) => {
+              const dayLbl = b.bestDay >= 0 ? DAYS_OF_WEEK_FULL[b.bestDay] : "—";
+              const hourLbl = b.bestHour >= 0 ? fmtHourFull(b.bestHour) : "—";
+              const topHours = topNHours(b.byHour, 4);
+              const backups = topHours.slice(1).map((x) => fmtHourFull(x.hour));
+              const maxHour = Math.max(1, ...b.byHour);
+              const zebra = i % 2 === 0 ? "bg-white" : "bg-slate-50/40";
               return (
-                <li key={dayLabel}>
-                  <div className="flex items-center justify-between text-[11px] mb-0.5">
-                    <span className={`font-semibold ${isBest ? "text-emerald-700" : "text-slate-700"}`}>{dayLabel}</span>
-                    <span className="tabular-nums text-slate-500">{fmtInt(v)}</span>
-                  </div>
-                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                    <div className={`h-full rounded-full ${isBest ? "bg-emerald-500" : "bg-violet-400"}`} style={{ width: `${pct}%` }} />
-                  </div>
-                </li>
+                <tr key={b.label} className={`${zebra} hover:bg-[#6800FF]/5 transition-colors`}>
+                  <td className="px-5 py-3 border-b border-slate-100 whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      <span className="w-1 h-6 bg-[#6800FF] rounded-full" />
+                      <span className="font-semibold text-slate-900">{b.label}</span>
+                    </div>
+                  </td>
+                  <td className="px-3 py-3 border-b border-slate-100">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold bg-[#6800FF]/10 text-[#6800FF] tabular-nums">{dayLbl}</span>
+                  </td>
+                  <td className="px-3 py-3 border-b border-slate-100">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold bg-[#6800FF]/10 text-[#6800FF] tabular-nums">{hourLbl}</span>
+                  </td>
+                  <td className="px-3 py-3 border-b border-slate-100 text-right tabular-nums text-slate-700 font-semibold">{fmtInt(b.total)}</td>
+                  <td className="px-3 py-3 border-b border-slate-100">
+                    <div className="flex gap-px h-4">
+                      {b.byHour.map((v, h) => {
+                        const isPeak = h === b.bestHour && v > 0;
+                        const intensity = v / maxHour;
+                        return (
+                          <div
+                            key={h}
+                            title={`${fmtHourFull(h)} · ${v} response${v === 1 ? "" : "s"}`}
+                            className="flex-1 h-full rounded-sm"
+                            style={{
+                              background: v === 0 ? "#f1f5f9" : isPeak ? "#6800FF" : `rgba(104, 0, 255, ${Math.max(0.15, intensity * 0.85)})`,
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                  </td>
+                  <td className="px-5 py-3 border-b border-slate-100 text-[11px] text-slate-500 whitespace-nowrap">
+                    {backups.length > 0 ? backups.join(" · ") : <span className="text-slate-300">—</span>}
+                  </td>
+                </tr>
               );
             })}
-          </ul>
-        </div>
+          </tbody>
+        </table>
+      </div>
+      <div className="px-5 py-2.5 border-t border-slate-200 bg-slate-50/60 text-[10.5px] text-slate-500">
+        <strong className="text-[#6800FF]">Peak hour</strong> highlighted in violet on the distribution bar. Backup hours = the next 3 most-active windows.
       </div>
     </div>
   );

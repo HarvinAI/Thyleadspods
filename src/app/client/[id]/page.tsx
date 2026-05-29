@@ -1,8 +1,9 @@
 "use client";
 
 import { use, useState, useMemo, useRef, useCallback, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, Bookmark, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import { ALL_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs, type PortalTab } from "@/lib/data-types";
 import { useData } from "@/lib/data-context";
@@ -122,6 +123,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "accounts" | "intelligence" | "leads" | "templates" | "reports" | "mailboxes" | "onboarding">(initialTab);
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
+  const [focusLeadId, setFocusLeadId] = useState<string | null>(null);
   const [subSidebarCollapsed, setSubSidebarCollapsed] = useState<boolean>(false);
   useEffect(() => {
     try {
@@ -539,8 +541,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           <section className="bg-white border border-slate-200 rounded-xl p-4">
             <div className="flex items-start justify-between gap-4 flex-wrap">
               <div className="min-w-0">
-                <h2 className="text-sm font-semibold text-slate-800">Smartlead campaigns</h2>
-                <p className="text-[11px] text-slate-500 mt-0.5">Pick the Smartlead campaigns this client&apos;s portal should surface. IDs are stored under the hood.</p>
+                <h2 className="text-sm font-semibold text-slate-800">Campaigns</h2>
+                <p className="text-[11px] text-slate-500 mt-0.5">Pick the campaigns this client&apos;s portal should surface. IDs are stored under the hood.</p>
               </div>
               <div className="flex items-center gap-2 flex-1 min-w-[260px] justify-end">
                 <input
@@ -574,8 +576,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[80vh] overflow-hidden flex flex-col">
               <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Pick Smartlead campaigns</h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Live list pulled from your Smartlead workspace</p>
+                  <h3 className="text-sm font-bold text-slate-900">Pick campaigns</h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Live list pulled from your campaign workspace</p>
                 </div>
                 <button onClick={() => setSmartleadPickerOpen(false)} className="p-1.5 rounded text-slate-400 hover:bg-slate-100">
                   <X size={16} />
@@ -700,7 +702,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                       return c.name?.toLowerCase().includes(q) || String(c.id).includes(q);
                     });
                   if (filtered.length === 0) {
-                    return <div className="px-5 py-10 text-sm text-slate-400 text-center">{smartleadPickerCampaigns.length === 0 ? "No campaigns in this Smartlead workspace yet." : "No matches"}</div>;
+                    return <div className="px-5 py-10 text-sm text-slate-400 text-center">{smartleadPickerCampaigns.length === 0 ? "No campaigns in this workspace yet." : "No matches"}</div>;
                   }
                   return (
                     <ul className="divide-y divide-slate-100">
@@ -1038,7 +1040,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         )}
 
         {activeTab === "accounts" && project && (
-          <LeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+          <LeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={(leadId) => { setFocusLeadId(leadId); setActiveTab("leads"); }} />
         )}
 
         {activeTab === "intelligence" && project && (
@@ -1050,7 +1052,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         )}
 
         {activeTab === "leads" && project && (
-          <ClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+          <ClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={focusLeadId} onFocusConsumed={() => setFocusLeadId(null)} />
         )}
 
         {activeTab === "templates" && project && (
@@ -1223,7 +1225,7 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
   const [selected, setSelected] = useState<Set<PortalTab>>(() => new Set(effectivePortalTabs(project)));
   const TAB_DESCRIPTIONS: Record<PortalTab, string> = {
     meetings: "Scheduled meetings, contacts, and meeting summaries",
-    campaigns: "Live Smartlead campaign stats (Leads, Sent, Reply, Bounced)",
+    campaigns: "Live campaign stats (Leads, Sent, Reply, Bounced)",
     inbox: "All replies received across campaigns, with categories",
     accounts: "The target-accounts sheet you maintain for this client",
     leads: "The leads sheet with full name, title, LinkedIn, etc",
@@ -1386,9 +1388,13 @@ type LeadAccountGroup = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string; extras?: Record<string, string> }[];
+  domains: { domain: string; company: string; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[] }[];
   extras?: Record<string, string>;
+  leads?: number;
+  tags?: string[];
 };
+
+type LeadRef = { id: string; name: string; title: string };
 
 type LeadGoogleSheetMeta = {
   sheetUrl: string;
@@ -1429,6 +1435,9 @@ type AccountRow = {
   company: string;
   rootKey: string;
   extras: Record<string, string>;
+  leadCount: number;
+  leadList: LeadRef[];
+  tags: string[];
 };
 
 type DetectedKeys = {
@@ -1455,19 +1464,6 @@ type ClientCampaignLite = {
 };
 
 type ScoreBand = "all" | "high" | "mid" | "needs" | "low";
-
-type SavedAccountView = {
-  id: string;
-  name: string;
-  search: string;
-  filters: Record<string, string>;
-  scoreBand: ScoreBand;
-  fitBand: ScoreBand;
-  intentBand: ScoreBand;
-  whyNewBand: ScoreBand;
-  reachBand: ScoreBand;
-  sort: string;
-};
 
 const SCORE_BAND_OPTIONS: Array<{ value: ScoreBand; label: string }> = [
   { value: "all", label: "All" },
@@ -1518,6 +1514,27 @@ function detectColumnKeys(columns: LeadAccountColumn[], sampleExtras: Record<str
     tags: find([/^tags?$/i, /labels?$/i]),
     technologies: find([/tech(?:nologies)?/i, /tech.?stack/i, /stack/i]),
   };
+}
+
+const TAG_PALETTE = [
+  "bg-rose-100 text-rose-700",
+  "bg-amber-100 text-amber-800",
+  "bg-emerald-100 text-emerald-700",
+  "bg-sky-100 text-sky-700",
+  "bg-violet-100 text-violet-700",
+  "bg-fuchsia-100 text-fuchsia-700",
+  "bg-teal-100 text-teal-700",
+  "bg-indigo-100 text-indigo-700",
+];
+
+function tagChipClass(tag: string): string {
+  const t = tag.toLowerCase();
+  if (/(high|urgent|hot|p0|priority|important)/.test(t)) return "bg-rose-100 text-rose-700";
+  if (/(medium|mid|warm|p1)/.test(t)) return "bg-amber-100 text-amber-800";
+  if (/(low|cold|later|p2|p3)/.test(t)) return "bg-slate-100 text-slate-600";
+  let h = 0;
+  for (let i = 0; i < tag.length; i++) h = (h * 31 + tag.charCodeAt(i)) >>> 0;
+  return TAG_PALETTE[h % TAG_PALETTE.length];
 }
 
 function parseScore(v: string | undefined): number | null {
@@ -1704,7 +1721,7 @@ function FilterSelect<T extends string>({
   );
 }
 
-function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId: string; clientName: string; actorEmail: string }) {
+function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void }) {
   const [data, setData] = useState<LeadListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -1729,8 +1746,12 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
   const [statusFilter, setStatusFilter] = useState<"all" | "high" | "good" | "needs" | "low" | "in_campaign">("all");
   const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
   const [campaignPickerOpen, setCampaignPickerOpen] = useState(false);
-  const [savedViews, setSavedViews] = useState<SavedAccountView[]>([]);
-  const [savedViewsMenuOpen, setSavedViewsMenuOpen] = useState(false);
+  const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
+  const [colMenuOpen, setColMenuOpen] = useState(false);
+  const [numFilters, setNumFilters] = useState<Record<string, { min: string; max: string }>>({});
+  const [tagFilter, setTagFilter] = useState<string>("");
+  const [tagModalOpen, setTagModalOpen] = useState(false);
+  const [tagTargets, setTagTargets] = useState<string[]>([]);
 
   const fetchData = useCallback(async () => {
     if (!actorEmail) return;
@@ -1749,18 +1770,6 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
   }, [projectId, actorEmail]);
 
   useEffect(() => { void fetchData(); }, [fetchData]);
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(`accounts:views:${projectId}`);
-      if (raw) setSavedViews(JSON.parse(raw));
-    } catch {}
-  }, [projectId]);
-
-  function persistViews(views: SavedAccountView[]) {
-    setSavedViews(views);
-    try { window.localStorage.setItem(`accounts:views:${projectId}`, JSON.stringify(views)); } catch {}
-  }
 
   const handleUpload = useCallback(async (file: File) => {
     if (!actorEmail) return;
@@ -1785,6 +1794,44 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
     }
   }, [actorEmail, projectId, fetchData]);
 
+  const applyTags = useCallback(async (domains: string[], add: string[], remove: string[]) => {
+    const targets = Array.from(new Set(domains.filter(Boolean)));
+    if (targets.length === 0 || (add.length === 0 && remove.length === 0)) return;
+    try {
+      const res = await fetch("/api/accounts/tags", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, domains: targets, add, remove }),
+      });
+      const json = await res.json();
+      if (!res.ok) { alert(json.error || "Failed to update tags"); return; }
+      const map: Record<string, string[]> = json.accountTags || {};
+      const targetSet = new Set(targets);
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          groups: prev.groups.map((g) => {
+            if (!g.domains.some((d) => targetSet.has(d.domain))) return g;
+            const nextDomains = g.domains.map((d) => targetSet.has(d.domain) ? { ...d, tags: map[d.domain] || [] } : d);
+            const union: string[] = [];
+            for (const d of nextDomains) for (const t of (d.tags || [])) if (!union.includes(t)) union.push(t);
+            return { ...g, domains: nextDomains, tags: union };
+          }),
+        };
+      });
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Network error");
+    }
+  }, [actorEmail, projectId]);
+
+  const openTagModal = useCallback((domains: string[]) => {
+    const targets = Array.from(new Set(domains.filter(Boolean)));
+    if (targets.length === 0) return;
+    setTagTargets(targets);
+    setTagModalOpen(true);
+  }, []);
+
   const groups = useMemo(() => data?.groups || [], [data?.groups]);
   const updatedAt = data?.updatedAt || null;
   const columns = useMemo<LeadAccountColumn[]>(() => (data?.columns || []).filter((c) => !c.system), [data?.columns]);
@@ -1797,6 +1844,9 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
         company: d.company || g.company,
         rootKey: g.rootKey,
         extras: { ...(g.extras || {}), ...(d.extras || {}) },
+        leadCount: d.leadCount ?? 0,
+        leadList: d.leadList ?? [],
+        tags: d.tags ?? [],
       });
     }
     return rows;
@@ -1814,8 +1864,41 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
     return Array.from(set).sort();
   }, [flatRows]);
 
+  const allTags = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of flatRows) for (const t of r.tags || []) set.add(t);
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [flatRows]);
+
+  const demoKeys = useMemo(() => {
+    const candidates = new Set<string>([...columns.map((c) => c.key), ...Object.keys(flatRows[0]?.extras || {})]);
+    const labels = new Map<string, string>(columns.map((c) => [c.key, c.label]));
+    const find = (re: RegExp): string | undefined => {
+      for (const k of candidates) { if (re.test(k) || re.test(labels.get(k) || "")) return k; }
+      return undefined;
+    };
+    const category = (() => {
+      for (const k of candidates) { if (/^category$/i.test(k) || /^category$/i.test(labels.get(k) || "")) return k; }
+      return undefined;
+    })();
+    return { mau: find(/\bmau\b|monthly.?active|active.?users/i), subCategory: find(/sub.?categor/i), category };
+  }, [columns, flatRows]);
+
+  const demoEnabled = !detected.finalScore && !!(demoKeys.mau || demoKeys.category);
+
+  const demoScoreFor = useCallback((extras: Record<string, string>): number => {
+    const real = (s: string) => { const t = s.trim().toLowerCase(); return !!t && t !== "unknown" && t !== "general" && t !== "n/a" && t !== "-"; };
+    const cat = demoKeys.category ? String(extras[demoKeys.category] || "") : "";
+    const sub = demoKeys.subCategory ? String(extras[demoKeys.subCategory] || "") : "";
+    const mau = Number(String(demoKeys.mau ? extras[demoKeys.mau] || "" : "").replace(/[^0-9.]/g, ""));
+    let mauScore = 0;
+    if (Number.isFinite(mau) && mau > 0) mauScore = Math.max(0, Math.min(60, ((Math.log10(mau) - 2) / 6) * 60));
+    return Math.round(Math.max(0, Math.min(100, mauScore + (real(cat) ? 20 : 0) + (real(sub) ? 20 : 0))));
+  }, [demoKeys]);
+
   const enriched = useMemo(() => flatRows.map((r) => {
-    const finalScore = parseScore(detected.finalScore ? r.extras[detected.finalScore] : undefined);
+    const realFinal = parseScore(detected.finalScore ? r.extras[detected.finalScore] : undefined);
+    const finalScore = realFinal != null ? realFinal : (demoEnabled ? demoScoreFor(r.extras) : null);
     return {
       ...r,
       finalScore,
@@ -1830,10 +1913,9 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
       employees: detected.employees ? r.extras[detected.employees] : "",
       location: detected.location ? r.extras[detected.location] : "",
       motion: detected.motion ? r.extras[detected.motion] : "",
-      tags: detected.tags ? r.extras[detected.tags] : "",
       technologies: detected.technologies ? r.extras[detected.technologies] : "",
     };
-  }), [flatRows, detected]);
+  }), [flatRows, detected, demoEnabled, demoScoreFor]);
 
   function getFilterValue(key: string | undefined): string {
     if (!key) return "";
@@ -1849,12 +1931,20 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
     const q = search.trim().toLowerCase();
     return enriched.filter((r) => {
       if (q) {
-        const hay = [r.domain, r.company, r.rootKey, ...Object.values(r.extras)].join(" ").toLowerCase();
+        const hay = [r.domain, r.company, r.rootKey, ...(r.tags || []), ...Object.values(r.extras)].join(" ").toLowerCase();
         if (!hay.includes(q)) return false;
       }
+      if (tagFilter && !(r.tags || []).includes(tagFilter)) return false;
       for (const [k, v] of Object.entries(filters)) {
         if (!v) continue;
         if (String(r.extras[k] || "").trim() !== v) return false;
+      }
+      for (const [k, range] of Object.entries(numFilters)) {
+        if (!range || (!range.min && !range.max)) continue;
+        const n = Number(String(r.extras[k] ?? "").replace(/[^0-9.-]/g, ""));
+        if (!Number.isFinite(n)) return false;
+        if (range.min && n < Number(range.min)) return false;
+        if (range.max && n > Number(range.max)) return false;
       }
       if (!inBand(r.finalScore, scoreBandFilter)) return false;
       if (!inBand(r.fitScore, fitBand)) return false;
@@ -1868,7 +1958,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
       }
       return true;
     });
-  }, [enriched, search, filters, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter]);
+  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter]);
 
   const sorted = useMemo(() => {
     const out = [...filtered];
@@ -1893,6 +1983,9 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
         break;
       case "added_asc":
         out.sort((a, b) => (a.addedOn || "").localeCompare(b.addedOn || ""));
+        break;
+      case "leads_desc":
+        out.sort((a, b) => (b.leadCount || 0) - (a.leadCount || 0));
         break;
     }
     return out;
@@ -1935,6 +2028,8 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
   function clearAllFilters() {
     setSearch("");
     setFilters({});
+    setNumFilters({});
+    setTagFilter("");
     setScoreBandFilter("all");
     setFitBand("all");
     setIntentBand("all");
@@ -1946,11 +2041,15 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
   function exportAccounts(scope: "selected" | "all") {
     const source = scope === "selected" ? sorted.filter((r) => selected.has(r.domain)) : sorted;
     if (source.length === 0) return;
-    const headerRow = ["Domain", "Company", ...columns.map((c) => c.label)];
+    const headerRow = ["Domain", "Company", "Tags", ...columns.map((c) => c.label),
+      ...(hasLeadCounts ? ["Total Leads"] : []), ...(hasFinal ? [isDemoScore ? "Score (demo)" : "Final Score"] : [])];
     const dataRows = source.map((r) => [
       r.domain,
       r.company || "",
+      (r.tags || []).join(", "),
       ...columns.map((c) => r.extras?.[c.key] || ""),
+      ...(hasLeadCounts ? [String(r.leadCount || 0)] : []),
+      ...(hasFinal ? [r.finalScore != null ? String(r.finalScore) : ""] : []),
     ]);
     const csv = [headerRow, ...dataRows].map((row) =>
       row.map((cell) => {
@@ -1971,60 +2070,66 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
     URL.revokeObjectURL(url);
   }
 
-  function saveCurrentView() {
-    const name = window.prompt("Name this view:");
-    if (!name) return;
-    const view: SavedAccountView = {
-      id: `v_${Date.now().toString(36)}`,
-      name: name.trim(),
-      search,
-      filters,
-      scoreBand: scoreBandFilter,
-      fitBand,
-      intentBand,
-      whyNewBand,
-      reachBand,
-      sort,
-    };
-    persistViews([view, ...savedViews]);
-  }
-
-  function applyView(v: SavedAccountView) {
-    setSearch(v.search || "");
-    setFilters(v.filters || {});
-    setScoreBandFilter(v.scoreBand || "all");
-    setFitBand(v.fitBand || "all");
-    setIntentBand(v.intentBand || "all");
-    setWhyNewBand(v.whyNewBand || "all");
-    setReachBand(v.reachBand || "all");
-    setSort(v.sort || "final_score_desc");
-    setSavedViewsMenuOpen(false);
-  }
-
-  function deleteView(id: string) {
-    persistViews(savedViews.filter((v) => v.id !== id));
-  }
-
   function valueOrDash(v: string | undefined | null): React.ReactNode {
     const s = (v || "").trim();
     return s ? s : <span className="text-slate-300">—</span>;
   }
 
-  const categoricalFilters: Array<{ label: string; detectedKey: string | undefined }> = [
-    { label: "Industry", detectedKey: detected.industry },
-    { label: "Employee Size", detectedKey: detected.employees },
-    { label: "Location", detectedKey: detected.location },
-    { label: "Business Motion", detectedKey: detected.motion },
-  ];
+  const HUMAN_LABELS_DC: Record<string, string> = {
+    category: "Category", sub_category: "Sub Category", geography: "Geography",
+    industry: "Industry", sub_industry: "Sub-Industry", employee_size: "Employee Size",
+    employees: "Employees", location: "Location", company_linkedin: "Company LinkedIn",
+    mau: "MAU", store_count: "Store Count",
+  };
+  const humanizeDC = (k: string) => HUMAN_LABELS_DC[k] || k.replace(/[_-]+/g, " ").replace(/\b\w/g, (m) => m.toUpperCase()).trim();
+  const SYSTEM_LIKE_DC = useMemo(() => new Set(["domain", "company", "dnc", "rootKey"]), []);
 
-  const row2Filters: Array<{ label: string; type: "score" | "categorical"; band?: ScoreBand; setBand?: (b: ScoreBand) => void; detectedKey?: string }> = [
-    { label: "Intent Score", type: "score", band: intentBand, setBand: setIntentBand },
-    { label: "Fit Score", type: "score", band: fitBand, setBand: setFitBand },
-    { label: "Why New Score", type: "score", band: whyNewBand, setBand: setWhyNewBand },
-    { label: "Reachability", type: "score", band: reachBand, setBand: setReachBand },
-    { label: "Technologies", type: "categorical", detectedKey: detected.technologies },
-    { label: "Tags", type: "categorical", detectedKey: detected.tags },
-  ];
+  const allDynamicCols = useMemo(() => {
+    const seen = new Set<string>();
+    const out: Array<{ key: string; label: string; type: "text" | "number" | "url" }> = [];
+    for (const c of data?.columns || []) {
+      if (c.system) continue;
+      if (seen.has(c.key)) continue;
+      seen.add(c.key);
+      out.push({ key: c.key, label: c.label, type: c.type });
+    }
+    const observed = new Map<string, number>();
+    for (const r of flatRows) {
+      for (const [k, v] of Object.entries(r.extras || {})) {
+        if (!v || !String(v).trim()) continue;
+        if (SYSTEM_LIKE_DC.has(k)) continue;
+        observed.set(k, (observed.get(k) || 0) + 1);
+      }
+    }
+    for (const [k] of Array.from(observed.entries()).sort((a, b) => b[1] - a[1])) {
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push({ key: k, label: humanizeDC(k), type: "text" });
+      if (out.length >= 40) break;
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.columns, flatRows]);
+
+  const visibleDynamicCols = useMemo(() => allDynamicCols.filter((c) => !hiddenCols.has(c.key)), [allDynamicCols, hiddenCols]);
+
+  const categoricalFilters: Array<{ label: string; detectedKey: string | undefined }> = visibleDynamicCols
+    .filter((c) => c.type === "text" || c.type === "url")
+    .map((c) => ({ label: c.label, detectedKey: c.key }));
+  const numericFilters: Array<{ label: string; key: string }> = visibleDynamicCols
+    .filter((c) => c.type === "number")
+    .map((c) => ({ label: c.label, key: c.key }));
+  const hasSubScores = !!(detected.fitScore || detected.intentScore || detected.whyNewScore || detected.reachScore);
+  const hasFinal = !!detected.finalScore || demoEnabled;
+  const isDemoScore = demoEnabled && !detected.finalScore;
+  const hasLeadCounts = useMemo(() => flatRows.some((r) => (r.leadCount || 0) > 0), [flatRows]);
+  const hasAdded = !!detected.addedOn;
+
+  const row2Filters: Array<{ label: string; type: "score" | "categorical"; band?: ScoreBand; setBand?: (b: ScoreBand) => void; detectedKey?: string }> = [];
+  if (detected.intentScore) row2Filters.push({ label: "Intent Score", type: "score", band: intentBand, setBand: setIntentBand });
+  if (detected.fitScore) row2Filters.push({ label: "Fit Score", type: "score", band: fitBand, setBand: setFitBand });
+  if (detected.whyNewScore) row2Filters.push({ label: "Why New Score", type: "score", band: whyNewBand, setBand: setWhyNewBand });
+  if (detected.reachScore) row2Filters.push({ label: "Reachability", type: "score", band: reachBand, setBand: setReachBand });
 
   return (
     <div className="space-y-4">
@@ -2051,26 +2156,6 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <div className="relative">
-              <button onClick={() => setSavedViewsMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
-                <Bookmark size={12} /> Saved Views {savedViews.length > 0 && <span className="text-slate-400">({savedViews.length})</span>} <ChevronDown size={11} />
-              </button>
-              {savedViewsMenuOpen && (
-                <div className="absolute right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-lg shadow-lg min-w-[240px] py-1">
-                  <button onClick={() => { saveCurrentView(); setSavedViewsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] font-semibold text-[#6800FF] hover:bg-slate-50 inline-flex items-center gap-1.5">
-                    <Plus size={11} /> Save current view…
-                  </button>
-                  {savedViews.length > 0 && <div className="border-t border-slate-100 my-1" />}
-                  {savedViews.map((v) => (
-                    <div key={v.id} className="flex items-center justify-between px-3 py-1.5 hover:bg-slate-50">
-                      <button onClick={() => applyView(v)} className="flex-1 text-left text-[12px] text-slate-700 truncate">{v.name}</button>
-                      <button onClick={() => deleteView(v.id)} className="p-1 text-slate-400 hover:text-rose-600"><Trash2 size={11} /></button>
-                    </div>
-                  ))}
-                  {savedViews.length === 0 && <p className="px-3 py-1.5 text-[11px] text-slate-400">No saved views yet.</p>}
-                </div>
-              )}
-            </div>
             <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
               {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import Accounts
             </button>
@@ -2120,6 +2205,28 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
                       </button>
                     </>
                   )}
+                  <div className="border-t border-slate-100 my-1" />
+                  <button
+                    onClick={async () => {
+                      setAddAccountsMenuOpen(false);
+                      const total = data?.totals?.uploaded ?? 0;
+                      const typed = window.prompt(`This will permanently remove all ${total.toLocaleString()} accounts for this client, disconnect any linked Google Sheet, and clear all column mappings. Meeting records are NOT affected.\n\nType DELETE to confirm:`);
+                      if (typed !== "DELETE") return;
+                      const res = await fetch("/api/accounts/reset", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ actor: actorEmail, projectId }),
+                      });
+                      const j = await res.json().catch(() => ({}));
+                      if (!res.ok) { alert(j.error || "Reset failed"); return; }
+                      setUploadFlash(`Removed all data for this client${j.sheetDeleted ? " (Google Sheet disconnected)" : ""}. Connect a sheet or upload a file to start over.`);
+                      setUploadError("");
+                      await fetchData();
+                    }}
+                    className="w-full text-left px-3 py-2 text-[12px] text-rose-700 hover:bg-rose-50 inline-flex items-center gap-2 font-semibold"
+                  >
+                    <Trash2 size={12} /> Remove all data…
+                  </button>
                 </div>
               )}
             </div>
@@ -2162,9 +2269,14 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
                     <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Accounts, company, industry…" className="w-full pl-7 pr-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
                   </div>
                 </div>
-                <FilterSelect label="Score" value={scoreBandFilter} onChange={setScoreBandFilter} options={SCORE_BAND_OPTIONS.filter((o) => o.value !== "all")} placeholder="All" />
+                {hasFinal && (
+                  <FilterSelect label={isDemoScore ? "Score (demo)" : "Score"} value={scoreBandFilter} onChange={setScoreBandFilter} options={SCORE_BAND_OPTIONS.filter((o) => o.value !== "all")} placeholder="All" />
+                )}
+                {allTags.length > 0 && (
+                  <FilterSelect label="Tag" value={tagFilter} onChange={setTagFilter} options={allTags.map((t) => ({ value: t, label: t }))} placeholder="All" />
+                )}
                 {categoricalFilters.map((fc) => {
-                  const options = distinctValuesFor(fc.detectedKey).slice(0, 100).map((v) => ({ value: v, label: v }));
+                  const options = distinctValuesFor(fc.detectedKey).map((v) => ({ value: v, label: v }));
                   return (
                     <FilterSelect
                       key={fc.label}
@@ -2176,7 +2288,23 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
                     />
                   );
                 })}
+                {numericFilters.map((nf) => {
+                  const range = numFilters[nf.key] || { min: "", max: "" };
+                  const setRange = (patch: { min?: string; max?: string }) =>
+                    setNumFilters((prev) => ({ ...prev, [nf.key]: { min: range.min, max: range.max, ...patch } }));
+                  return (
+                    <div key={nf.key} className="flex flex-col gap-1 min-w-0">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">{nf.label}</label>
+                      <div className="flex items-center gap-1">
+                        <input type="number" inputMode="numeric" value={range.min} onChange={(e) => setRange({ min: e.target.value })} placeholder="Min" className="w-full px-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
+                        <span className="text-slate-400 text-[11px]">–</span>
+                        <input type="number" inputMode="numeric" value={range.max} onChange={(e) => setRange({ max: e.target.value })} placeholder="Max" className="w-full px-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
+              {row2Filters.length > 0 && (
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                 {row2Filters.map((fc) => {
                   if (fc.type === "score") {
@@ -2191,7 +2319,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
                       />
                     );
                   }
-                  const options = distinctValuesFor(fc.detectedKey).slice(0, 100).map((v) => ({ value: v, label: v }));
+                  const options = distinctValuesFor(fc.detectedKey).map((v) => ({ value: v, label: v }));
                   return (
                     <FilterSelect
                       key={fc.label}
@@ -2204,6 +2332,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
                   );
                 })}
               </div>
+              )}
             </div>
           )}
 
@@ -2211,9 +2340,6 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
             <div className="flex items-center gap-2 text-[11.5px]">
               <button onClick={clearAllFilters} className="text-[#6800FF] font-semibold hover:underline">Clear All</button>
               <span className="text-slate-500">Showing {sorted.length} of {stats.total} accounts</span>
-              <button onClick={saveCurrentView} className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:text-[#6800FF] hover:bg-violet-50 rounded">
-                <Bookmark size={10} /> Save View
-              </button>
             </div>
             <div className="flex items-center gap-2">
               <div className="inline-flex items-center gap-1">
@@ -2225,13 +2351,55 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
                   <option value="domain_asc">Domain (A–Z)</option>
                   <option value="domain_desc">Domain (Z–A)</option>
                   <option value="company_asc">Company (A–Z)</option>
+                  {hasLeadCounts && <option value="leads_desc">Total Leads (High to Low)</option>}
                   <option value="added_desc">Added (Newest)</option>
                   <option value="added_asc">Added (Oldest)</option>
                 </select>
               </div>
-              <button onClick={() => setColumnsModalOpen(true)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
-                <Settings2 size={11} /> Columns
-              </button>
+              <div className="relative">
+                <button onClick={() => setColMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+                  <Settings2 size={11} /> Columns
+                  {hiddenCols.size > 0 && <span className="text-[9.5px] font-bold text-[#6800FF] bg-[#6800FF]/10 px-1.5 py-0.5 rounded">{visibleDynamicCols.length}/{allDynamicCols.length}</span>}
+                  <ChevronDown size={11} />
+                </button>
+                {colMenuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-30" onClick={() => setColMenuOpen(false)} />
+                    <div className="absolute right-0 top-full mt-1 z-40 bg-white border border-slate-200 rounded-lg shadow-lg w-[240px] py-1">
+                      <div className="px-3 py-1.5 flex items-center justify-between border-b border-slate-100">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Active columns</span>
+                        {hiddenCols.size > 0 && (
+                          <button onClick={() => setHiddenCols(new Set())} className="text-[10.5px] font-semibold text-[#6800FF] hover:underline">Show all</button>
+                        )}
+                      </div>
+                      <div className="max-h-[280px] overflow-y-auto py-1">
+                        {allDynamicCols.length === 0 ? (
+                          <p className="px-3 py-2 text-[11.5px] text-slate-400">No extra columns yet.</p>
+                        ) : allDynamicCols.map((c) => {
+                          const on = !hiddenCols.has(c.key);
+                          return (
+                            <button
+                              key={c.key}
+                              onClick={() => setHiddenCols((prev) => { const next = new Set(prev); if (next.has(c.key)) next.delete(c.key); else next.add(c.key); return next; })}
+                              className="w-full flex items-center gap-2 px-3 py-1.5 text-left text-[12px] text-slate-700 hover:bg-slate-50"
+                            >
+                              <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[#6800FF] border-[#6800FF]" : "border-slate-300"}`}>
+                                {on && <Check size={10} className="text-white" strokeWidth={3} />}
+                              </span>
+                              <span className="truncate">{c.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="border-t border-slate-100 pt-1">
+                        <button onClick={() => { setColMenuOpen(false); setColumnsModalOpen(true); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
+                          <Settings2 size={12} className="text-slate-500" /> Manage columns…
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
@@ -2256,26 +2424,39 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
                 <table className="w-full text-[12.5px] border-separate border-spacing-0">
                   <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur text-slate-500 text-[10px] font-bold uppercase tracking-wider">
                     <tr>
-                      <th rowSpan={2} className="w-10 px-3 py-2.5 text-center align-bottom border-b border-slate-200">
+                      <th rowSpan={hasSubScores ? 2 : 1} className="w-10 px-3 py-2.5 text-center align-bottom border-b border-slate-200">
                         <input type="checkbox" checked={allVisibleSelected} ref={(el) => { if (el) el.indeterminate = someVisibleSelected; }} onChange={toggleAllAccountsVisible} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />
                       </th>
-                      <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Account</th>
-                      <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Industry</th>
-                      <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Employees</th>
-                      <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Location</th>
-                      <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Business Motion</th>
-                      <th colSpan={4} className="px-3 pt-2.5 pb-1 text-center text-[9.5px] text-slate-400 border-b border-slate-200/60 border-l border-slate-200">Scores</th>
-                      <th rowSpan={2} className="px-4 py-2.5 text-center align-bottom border-b border-slate-200 border-l border-slate-200">Final</th>
-                      <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Status</th>
-                      <th rowSpan={2} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Added</th>
-                      <th rowSpan={2} className="w-10 px-2 py-2.5 text-center align-bottom border-b border-slate-200"></th>
+                      <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200 w-[240px] min-w-[200px] max-w-[240px]">Account</th>
+                      <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200 whitespace-nowrap min-w-[150px]">Tags</th>
+                      {visibleDynamicCols.map((c) => (
+                        <th key={c.key} rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200 whitespace-nowrap min-w-[140px]">{c.label}</th>
+                      ))}
+                      {hasLeadCounts && (
+                        <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-right align-bottom border-b border-slate-200 whitespace-nowrap min-w-[100px]">Total Leads</th>
+                      )}
+                      {hasSubScores && (
+                        <th colSpan={4} className="px-3 pt-2.5 pb-1 text-center text-[9.5px] text-slate-400 border-b border-slate-200/60 border-l border-slate-200">Scores</th>
+                      )}
+                      {hasFinal && (
+                        <>
+                          <th rowSpan={hasSubScores ? 2 : 1} className="px-4 py-2.5 text-center align-bottom border-b border-slate-200 border-l border-slate-200">{isDemoScore ? "Score" : "Final"}</th>
+                          <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Status</th>
+                        </>
+                      )}
+                      {hasAdded && (
+                        <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Added</th>
+                      )}
+                      <th rowSpan={hasSubScores ? 2 : 1} className="w-10 px-2 py-2.5 text-center align-bottom border-b border-slate-200"></th>
                     </tr>
-                    <tr>
-                      <th className="px-2 pb-2 pt-1 text-center text-[9.5px] border-b border-slate-200 border-l border-slate-200">Fit</th>
-                      <th className="px-2 pb-2 pt-1 text-center text-[9.5px] border-b border-slate-200">Intent</th>
-                      <th className="px-2 pb-2 pt-1 text-center text-[9.5px] border-b border-slate-200">Why New</th>
-                      <th className="px-2 pb-2 pt-1 text-center text-[9.5px] border-b border-slate-200">Reach</th>
-                    </tr>
+                    {hasSubScores && (
+                      <tr>
+                        <th className="px-2 pb-2 pt-1 text-center text-[9.5px] border-b border-slate-200 border-l border-slate-200">Fit</th>
+                        <th className="px-2 pb-2 pt-1 text-center text-[9.5px] border-b border-slate-200">Intent</th>
+                        <th className="px-2 pb-2 pt-1 text-center text-[9.5px] border-b border-slate-200">Why New</th>
+                        <th className="px-2 pb-2 pt-1 text-center text-[9.5px] border-b border-slate-200">Reach</th>
+                      </tr>
+                    )}
                   </thead>
                   <tbody>
                     {sorted.map((r) => {
@@ -2286,51 +2467,69 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
                           <td className={`relative px-3 py-3 text-center border-b border-slate-100 ${isSelected ? "before:absolute before:left-0 before:top-0 before:bottom-0 before:w-0.5 before:bg-[#6800FF]" : ""}`}>
                             <input type="checkbox" checked={isSelected} onChange={() => toggleAccountRow(r.domain)} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />
                           </td>
-                          <td className="px-3 py-3 border-b border-slate-100">
+                          <td className="px-3 py-3 border-b border-slate-100 w-[240px] max-w-[240px]">
                             <div className="flex items-center gap-2.5 min-w-0">
                               <CompanyAvatar domain={r.domain} company={r.company} size={34} />
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <p className="text-[13px] font-semibold text-slate-900 truncate">{r.company || r.domain}</p>
-                                  {r.band === "high" && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800"><Sparkles size={8} /> Hot</span>}
+                                  {hasFinal && r.band === "high" && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800"><Sparkles size={8} /> Hot</span>}
                                   {r.inCampaign && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700"><Zap size={8} /> Active</span>}
                                 </div>
                                 <p className="text-[10.5px] text-slate-500 truncate">{r.domain}</p>
                               </div>
                             </div>
                           </td>
-                          <td className="px-3 py-3 border-b border-slate-100">
-                            {r.industry ? (
-                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-slate-700 text-[11.5px]">
-                                <Briefcase size={10} className="text-slate-400" />{r.industry}
-                              </span>
-                            ) : <span className="text-slate-300 text-[11.5px]">—</span>}
+                          <td className="px-3 py-3 border-b border-slate-100 align-middle min-w-[150px]">
+                            <div className="flex items-center gap-1 flex-wrap">
+                              {(r.tags || []).map((t) => (
+                                <span key={t} className={`inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full text-[10px] font-bold ${tagChipClass(t)}`}>
+                                  {t}
+                                  <button onClick={() => applyTags([r.domain], [], [t])} className="opacity-60 hover:opacity-100" title={`Remove "${t}"`}><X size={9} /></button>
+                                </span>
+                              ))}
+                              <button onClick={() => openTagModal([r.domain])} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold text-slate-400 hover:text-[#6800FF] hover:bg-violet-50 border border-dashed border-slate-200" title="Add tag">
+                                <Plus size={9} />{(r.tags || []).length === 0 ? "Tag" : ""}
+                              </button>
+                            </div>
                           </td>
-                          <td className="px-3 py-3 border-b border-slate-100 text-slate-700 tabular-nums whitespace-nowrap">{valueOrDash(r.employees)}</td>
-                          <td className="px-3 py-3 border-b border-slate-100 text-slate-700">
-                            {r.location ? (
-                              <span className="inline-flex items-center gap-1 whitespace-nowrap"><MapPin size={11} className="text-slate-400 shrink-0" />{r.location}</span>
-                            ) : <span className="text-slate-300 text-[11.5px]">—</span>}
-                          </td>
-                          <td className="px-3 py-3 border-b border-slate-100 text-slate-700">
-                            {r.motion ? (
-                              <span className="inline-flex items-center gap-1"><Target size={11} className="text-slate-400 shrink-0" />{r.motion}</span>
-                            ) : <span className="text-slate-300 text-[11.5px]">—</span>}
-                          </td>
-                          <td className="px-2 py-3 text-center border-b border-slate-100 border-l border-slate-100"><ScorePill value={r.fitScore} /></td>
-                          <td className="px-2 py-3 text-center border-b border-slate-100"><ScorePill value={r.intentScore} /></td>
-                          <td className="px-2 py-3 text-center border-b border-slate-100"><ScorePill value={r.whyNewScore} /></td>
-                          <td className="px-2 py-3 text-center border-b border-slate-100"><ScorePill value={r.reachScore} /></td>
-                          <td className="px-4 py-3 text-center border-b border-slate-100 border-l border-slate-100"><div className="inline-flex justify-center"><FinalScoreGauge value={r.finalScore} /></div></td>
-                          <td className="px-3 py-3 border-b border-slate-100"><StatusBadge value={r.finalScore} /></td>
-                          <td className="px-3 py-3 border-b border-slate-100 text-slate-600 text-[11.5px] whitespace-nowrap" title={dt?.iso}>
-                            {dt ? (
-                              <span className="inline-flex items-baseline gap-1">
-                                <span className="font-medium text-slate-700">{dt.primary}</span>
-                                {dt.secondary && <span className="text-slate-400 text-[10px]">{dt.secondary}</span>}
-                              </span>
-                            ) : <span className="text-slate-300">—</span>}
-                          </td>
+                          {visibleDynamicCols.map((c) => {
+                            const v = String(r.extras?.[c.key] ?? "").trim();
+                            return (
+                              <td key={c.key} className="px-3 py-3 border-b border-slate-100 text-slate-700 max-w-[280px] truncate min-w-[140px]" title={v}>
+                                {v ? v : <span className="text-slate-300 text-[11.5px]">—</span>}
+                              </td>
+                            );
+                          })}
+                          {hasLeadCounts && (
+                            <td className="px-3 py-3 text-right border-b border-slate-100 tabular-nums">
+                              <LeadsCell count={r.leadCount} leads={r.leadList || []} onOpenLead={onOpenLead} />
+                            </td>
+                          )}
+                          {hasSubScores && (
+                            <>
+                              <td className="px-2 py-3 text-center border-b border-slate-100 border-l border-slate-100"><ScorePill value={r.fitScore} /></td>
+                              <td className="px-2 py-3 text-center border-b border-slate-100"><ScorePill value={r.intentScore} /></td>
+                              <td className="px-2 py-3 text-center border-b border-slate-100"><ScorePill value={r.whyNewScore} /></td>
+                              <td className="px-2 py-3 text-center border-b border-slate-100"><ScorePill value={r.reachScore} /></td>
+                            </>
+                          )}
+                          {hasFinal && (
+                            <>
+                              <td className="px-4 py-3 text-center border-b border-slate-100 border-l border-slate-100"><div className="inline-flex justify-center"><FinalScoreGauge value={r.finalScore} /></div></td>
+                              <td className="px-3 py-3 border-b border-slate-100"><StatusBadge value={r.finalScore} /></td>
+                            </>
+                          )}
+                          {hasAdded && (
+                            <td className="px-3 py-3 border-b border-slate-100 text-slate-600 text-[11.5px] whitespace-nowrap" title={dt?.iso}>
+                              {dt ? (
+                                <span className="inline-flex items-baseline gap-1">
+                                  <span className="font-medium text-slate-700">{dt.primary}</span>
+                                  {dt.secondary && <span className="text-slate-400 text-[10px]">{dt.secondary}</span>}
+                                </span>
+                              ) : <span className="text-slate-300">—</span>}
+                            </td>
+                          )}
                           <td className="px-2 py-3 text-center border-b border-slate-100">
                             <button className="p-1.5 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-violet-50 transition-colors" title="More actions">
                               <MoreVertical size={14} />
@@ -2358,7 +2557,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
             <button onClick={() => setCampaignPickerOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
               <Zap size={12} /> Add to Campaign
             </button>
-            <button onClick={() => alert("Tags are coming next — let me know if you'd like to prioritize this feature.")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+            <button onClick={() => openTagModal(Array.from(selected))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
               <Tag size={12} /> Add Tag
             </button>
             <button onClick={() => exportAccounts("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
@@ -2380,6 +2579,15 @@ function LeadAccountsSection({ projectId, clientName, actorEmail }: { projectId:
           selectedDomains={Array.from(selected)}
           onClose={() => setCampaignPickerOpen(false)}
           onSuccess={() => { clearAccountSelection(); }}
+        />
+      )}
+
+      {tagModalOpen && (
+        <AccountTagModal
+          targetCount={tagTargets.length}
+          suggestions={allTags}
+          onApply={async (tag) => { await applyTags(tagTargets, [tag], []); }}
+          onClose={() => setTagModalOpen(false)}
         />
       )}
 
@@ -2499,7 +2707,7 @@ function AccountsAddToCampaignModal({
           {loading ? (
             <div className="py-8 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading campaigns…</div>
           ) : campaigns.length === 0 ? (
-            <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-[12px] text-slate-500">No Smartlead-linked campaigns for this client yet. Create one from the Campaigns tab first.</div>
+            <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-[12px] text-slate-500">No linked campaigns for this client yet. Create one from the Campaigns tab first.</div>
           ) : (
             <ul className="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-[300px] overflow-y-auto">
               {campaigns.map((c) => (
@@ -2508,7 +2716,7 @@ function AccountsAddToCampaignModal({
                     <input type="radio" name="campaign" checked={picked === c.smartleadCampaignId} onChange={() => setPicked(c.smartleadCampaignId)} className="accent-[#6800FF]" />
                     <div className="min-w-0">
                       <p className="text-[13px] font-semibold text-slate-900 truncate">{c.name}</p>
-                      <p className="text-[10.5px] text-slate-500">Smartlead #{c.smartleadCampaignId} {c.status && `· ${c.status}`}</p>
+                      <p className="text-[10.5px] text-slate-500">Campaign #{c.smartleadCampaignId} {c.status && `· ${c.status}`}</p>
                     </div>
                   </label>
                 </li>
@@ -2521,7 +2729,7 @@ function AccountsAddToCampaignModal({
           <button onClick={onClose} className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
           <button onClick={push} disabled={picked == null || pushing || campaigns.length === 0} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 text-white text-sm font-semibold rounded-lg">
             {pushing ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
-            {pushing ? "Pushing…" : "Push to Smartlead"}
+            {pushing ? "Pushing…" : "Push to Campaign"}
           </button>
         </div>
       </div>
@@ -3315,6 +3523,103 @@ function ManageColumnsModal({ actor, projectId, current, onClose, onSaved }: {
               {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save columns
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LeadsCell({ count, leads, onOpenLead }: { count: number; leads: LeadRef[]; onOpenLead: (id: string) => void }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+
+  const show = () => {
+    if (hideTimer.current) { clearTimeout(hideTimer.current); hideTimer.current = null; }
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    setPos({ left: Math.max(8, Math.min(r.right - 270, window.innerWidth - 278)), top: r.bottom + 4 });
+  };
+  const scheduleHide = () => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setPos(null), 140);
+  };
+
+  if (count <= 0) return <span className="text-slate-300 text-[11.5px]">—</span>;
+
+  return (
+    <span ref={ref} className="relative inline-block" onMouseEnter={show} onMouseLeave={scheduleHide}>
+      <span className="inline-flex items-center justify-center min-w-[28px] px-2 py-0.5 rounded-md text-[11.5px] font-bold bg-[#6800FF]/10 text-[#6800FF] cursor-pointer hover:bg-[#6800FF]/20">{count.toLocaleString()}</span>
+      {pos && leads.length > 0 && createPortal(
+        <div
+          style={{ position: "fixed", left: pos.left, top: pos.top, width: 270 }}
+          className="z-[80] bg-white border border-slate-200 rounded-lg shadow-2xl py-1 text-left"
+          onMouseEnter={() => { if (hideTimer.current) { clearTimeout(hideTimer.current); hideTimer.current = null; } }}
+          onMouseLeave={scheduleHide}
+        >
+          <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100">{count} lead{count === 1 ? "" : "s"} · click to open</p>
+          <div className="max-h-[280px] overflow-y-auto py-1">
+            {leads.slice(0, 50).map((l) => (
+              <button key={l.id} onClick={() => onOpenLead(l.id)} className="w-full text-left px-3 py-1.5 hover:bg-violet-50 group/lead">
+                <span className="block text-[12px] font-semibold text-slate-800 group-hover/lead:text-[#6800FF] truncate">{l.name}</span>
+                {l.title && <span className="block text-[10.5px] text-slate-500 truncate">{l.title}</span>}
+              </button>
+            ))}
+            {count > 50 && <p className="px-3 py-1.5 text-[10.5px] text-slate-400">+{(count - 50).toLocaleString()} more on the Leads page</p>}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </span>
+  );
+}
+
+function AccountTagModal({ targetCount, suggestions, onApply, onClose }: {
+  targetCount: number;
+  suggestions: string[];
+  onApply: (tag: string) => Promise<void> | void;
+  onClose: () => void;
+}) {
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const apply = async (tag: string) => {
+    const t = tag.trim();
+    if (!t || busy) return;
+    setBusy(true);
+    try { await onApply(t); onClose(); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <h3 className="text-[15px] font-semibold text-slate-900">Add tag</h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">Applying to {targetCount} account{targetCount === 1 ? "" : "s"}. Type any label, e.g. &ldquo;High Priority&rdquo;.</p>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700"><X size={18} /></button>
+        </div>
+        <div className="px-5 py-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <input autoFocus value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") apply(value); }} placeholder="Enter a tag…" className="flex-1 px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
+            <button onClick={() => apply(value)} disabled={!value.trim() || busy} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50">{busy ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}Apply</button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {["High Priority", "Medium Priority", "Low Priority"].map((q) => (
+              <button key={q} onClick={() => setValue(q)} className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold ${tagChipClass(q)}`}>{q}</button>
+            ))}
+          </div>
+          {suggestions.length > 0 && (
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Existing tags</p>
+              <div className="flex flex-wrap gap-1.5 max-h-[140px] overflow-y-auto">
+                {suggestions.map((t) => (
+                  <button key={t} onClick={() => apply(t)} className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold ${tagChipClass(t)} hover:ring-2 hover:ring-offset-1 hover:ring-slate-300`}>{t}</button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

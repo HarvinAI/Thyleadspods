@@ -150,7 +150,7 @@ export default function CampaignSetupWizard({
           <div className="min-w-0">
             <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#6800FF]">Finish setup</p>
             <h2 className="text-lg font-bold text-slate-900 truncate">{campaignName}</h2>
-            <p className="text-[11px] text-slate-500 mt-0.5">Smartlead #{smartleadCampaignId}</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">Campaign #{smartleadCampaignId}</p>
           </div>
           <button onClick={onClose} className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
             <X size={18} />
@@ -316,7 +316,7 @@ function MailboxesStep({
   return (
     <div className="space-y-4">
       <div>
-        <p className="text-sm text-slate-700">Pick the mailboxes Smartlead should send from for this campaign.</p>
+        <p className="text-sm text-slate-700">Pick the mailboxes to send from for this campaign.</p>
         <p className="text-[11.5px] text-slate-400 mt-0.5">{accounts.length} mailboxes connected · {selected.size} selected</p>
       </div>
 
@@ -429,7 +429,7 @@ function LeadsStep({
           <button onClick={() => setStagedLeads([])} disabled={stagedCount === 0 || pushing} className="px-3 py-1.5 text-[11.5px] font-semibold text-slate-600 hover:bg-slate-100 disabled:text-slate-300 rounded-lg">Clear staged</button>
           <button onClick={pushLeads} disabled={stagedCount === 0 || pushing} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[12px] font-semibold rounded-lg">
             {pushing ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />}
-            {pushing ? "Pushing…" : `Push ${stagedCount} to Smartlead`}
+            {pushing ? "Pushing…" : `Push ${stagedCount} to Campaign`}
           </button>
         </div>
       </div>
@@ -707,7 +707,7 @@ function PreviousCampaignPanel({ projectId, currentSmartleadCampaignId, actorEma
 
   if (loading) return <div className="py-12 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading prior campaigns…</div>;
   if (error) return <div className="bg-rose-50 border border-rose-200 rounded-lg p-3 text-[12px] text-rose-700">{error}</div>;
-  if (campaigns.length === 0) return <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-[12px] text-slate-500">No prior Smartlead-linked campaigns for this client.</div>;
+  if (campaigns.length === 0) return <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-[12px] text-slate-500">No prior linked campaigns for this client.</div>;
 
   return (
     <div className="space-y-2">
@@ -717,7 +717,7 @@ function PreviousCampaignPanel({ projectId, currentSmartleadCampaignId, actorEma
           <li key={c.id} className="px-4 py-2.5 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[12.5px] font-semibold text-slate-900 truncate">{c.name}</p>
-              <p className="text-[10.5px] text-slate-500">{c.month || "—"} {c.year || ""} · Smartlead #{c.smartleadCampaignId}</p>
+              <p className="text-[10.5px] text-slate-500">{c.month || "—"} {c.year || ""} · Campaign #{c.smartleadCampaignId}</p>
             </div>
             <button onClick={() => c.smartleadCampaignId && pullFrom(c.smartleadCampaignId)} disabled={pulling != null} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded-md disabled:opacity-50">
               {pulling === c.smartleadCampaignId ? <Loader2 size={11} className="animate-spin" /> : <ArrowRight size={11} />}
@@ -831,7 +831,7 @@ function ScheduleStep({
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-sm text-slate-700">Configure when Smartlead is allowed to send for this campaign, then activate it.</p>
+        <p className="text-sm text-slate-700">Configure when the campaign is allowed to send, then activate it.</p>
         {scheduleSaved && <p className="text-[11.5px] text-emerald-600 font-semibold mt-0.5">✓ Schedule saved</p>}
       </div>
 

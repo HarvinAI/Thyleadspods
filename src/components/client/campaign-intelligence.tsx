@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { X, Loader2, ExternalLink, Pencil, Download, ArrowLeft, ChevronRight, Send, MessageSquare, Calendar, CheckCircle2, ThumbsUp, ThumbsDown, Activity, Layers, Users, BarChart3, FileText, Sparkles, Settings, ThumbsUp as PositiveIcon } from "lucide-react";
+import { X, Loader2, Pencil, Download, ArrowLeft, ChevronRight, Send, MessageSquare, Calendar, CheckCircle2, ThumbsUp, ThumbsDown, Activity, Layers, Users, BarChart3, FileText, Sparkles, Settings, ThumbsUp as PositiveIcon } from "lucide-react";
 import type { LocalCampaign } from "@/components/client/campaign-details";
 import CampaignSettingsPanel from "@/components/client/campaign-settings-panel";
 
@@ -118,7 +118,7 @@ export default function CampaignIntelligence({
     return () => { cancelled = true; };
   }, [resolvedId, rangeDays, refreshKey]);
 
-  const resolvedCampaign: LocalCampaign | null = campaign || (detail?.campaign as LocalCampaign | undefined) || null;
+  const resolvedCampaign: LocalCampaign | null = (detail?.campaign as LocalCampaign | undefined) || campaign || null;
 
   const analytics = detail?.smartleadAnalytics || null;
   const sent = toNum(analytics?.sent_count);
@@ -165,12 +165,11 @@ export default function CampaignIntelligence({
             <>
               <div className="mt-1 flex items-center gap-3 flex-wrap">
                 <h1 className="text-xl font-bold text-slate-900">{resolvedCampaign.name} {resolvedCampaign.month && <span className="text-slate-400 font-normal">– {resolvedCampaign.month}</span>}</h1>
-                <StatusPill status={resolvedCampaign.status} />
+                <StatusPill status={resolveDisplayStatus(resolvedCampaign.status, typeof analytics?.campaign_status === "string" ? analytics.campaign_status : undefined)} />
               </div>
               <p className="text-[11.5px] text-slate-500 mt-1">
                 Campaign ID: <span className="font-mono">{resolvedCampaign.id.slice(0, 14)}</span>
                 {resolvedCampaign.owner && <span className="ml-3">Owner: <span className="font-semibold text-slate-700">{resolvedCampaign.owner}</span></span>}
-                {resolvedCampaign.smartleadCampaignId && <span className="ml-3">Smartlead: <a href={`https://app.smartlead.ai/app/email-campaign/${resolvedCampaign.smartleadCampaignId}/analytics`} target="_blank" rel="noopener noreferrer" className="text-[#6800FF] hover:underline inline-flex items-center gap-0.5">#{resolvedCampaign.smartleadCampaignId} <ExternalLink size={9} /></a></span>}
               </p>
             </>
           )}
@@ -262,7 +261,16 @@ export default function CampaignIntelligence({
       projectId={clientId || resolvedCampaign.projectId}
       actorEmail={user?.email || ""}
       onClose={() => setSettingsOpen(false)}
-      onChanged={() => setRefreshKey((k) => k + 1)}
+      onChanged={(hint) => {
+        const nextStatus = hint?.status;
+        if (nextStatus) {
+          setDetail((prev) => {
+            if (!prev || !prev.campaign) return prev;
+            return { ...prev, campaign: { ...prev.campaign, status: nextStatus } };
+          });
+        }
+        setRefreshKey((k) => k + 1);
+      }}
     />
   ) : null;
 
@@ -286,6 +294,21 @@ export default function CampaignIntelligence({
       {settingsPanel}
     </div>
   );
+}
+
+function mapSmartleadToLocal(raw: string | undefined): LocalCampaign["status"] | null {
+  const s = (raw || "").trim().toLowerCase();
+  if (!s) return null;
+  if (["active", "started", "start", "running", "in_progress"].includes(s)) return "active";
+  if (["paused", "pause"].includes(s)) return "paused";
+  if (["stopped", "stop"].includes(s)) return "archived";
+  if (["completed", "complete", "finished"].includes(s)) return "completed";
+  if (["draft", "drafted"].includes(s)) return "planning";
+  return null;
+}
+
+function resolveDisplayStatus(local: LocalCampaign["status"], smartleadRaw?: string): LocalCampaign["status"] {
+  return local || mapSmartleadToLocal(smartleadRaw) || "planning";
 }
 
 function StatusPill({ status }: { status: LocalCampaign["status"] }) {

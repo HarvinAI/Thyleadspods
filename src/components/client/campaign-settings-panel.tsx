@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { X, Loader2, Mail, Layers, Calendar, Users, Power, Plus, Trash2, Check, Search, Play, Pause, Square, Zap, AlertTriangle, Database, ClipboardPaste, Upload, ArrowRight } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { X, Loader2, Mail, Layers, Calendar, Users, Power, Plus, Trash2, Check, Search, Play, Pause, Square, Zap, AlertTriangle, Database, ClipboardPaste, Upload, ArrowRight, RefreshCw, Eye, Code } from "lucide-react";
 
 type EmailAccount = {
   id: number;
@@ -136,7 +136,7 @@ export default function CampaignSettingsPanel({
   projectId: string;
   actorEmail: string;
   onClose: () => void;
-  onChanged?: () => void;
+  onChanged?: (hint?: { status?: "planning" | "active" | "paused" | "completed" | "archived" }) => void;
 }) {
   const [tab, setTab] = useState<Tab>("sequence");
 
@@ -151,12 +151,12 @@ export default function CampaignSettingsPanel({
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-5xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[92vh] overflow-hidden flex flex-col">
+      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[95vw] max-w-[1400px] bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[92vh] overflow-hidden flex flex-col">
         <header className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#6800FF]">Campaign settings</p>
             <h2 className="text-lg font-bold text-slate-900 truncate">{campaignName}</h2>
-            <p className="text-[11px] text-slate-500 mt-0.5">Smartlead #{smartleadCampaignId}</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">Campaign #{smartleadCampaignId}</p>
           </div>
           <button onClick={onClose} className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
             <X size={18} />
@@ -196,12 +196,48 @@ export default function CampaignSettingsPanel({
   );
 }
 
+function sanitizeEmailHtml(html: string): string {
+  return String(html || "")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
+    .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, "")
+    .replace(/<object\b[^>]*>[\s\S]*?<\/object>/gi, "")
+    .replace(/<embed\b[^>]*\/?>/gi, "")
+    .replace(/\son\w+\s*=\s*"[^"]*"/gi, "")
+    .replace(/\son\w+\s*=\s*'[^']*'/gi, "")
+    .replace(/\son\w+\s*=\s*[^\s>]+/gi, "")
+    .replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"');
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function highlightTokens(html: string): string {
+  return html.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, '<span class="inline-block bg-[#6800FF]/10 text-[#6800FF] px-1 rounded font-semibold">{{$1}}</span>');
+}
+
+function renderEmailBody(raw: string): string {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return '<span class="text-slate-400 italic">(empty body)</span>';
+  const hasHtml = /<\/?[a-z][^>]*>/i.test(trimmed);
+  const safe = hasHtml ? sanitizeEmailHtml(trimmed) : escapeHtml(trimmed).replace(/\n/g, "<br/>");
+  return highlightTokens(safe);
+}
+
+function renderSubject(raw: string): string {
+  const t = (raw || "").trim();
+  if (!t) return '<span class="text-slate-400 italic">(empty — replies in same thread)</span>';
+  return highlightTokens(escapeHtml(t));
+}
+
 function SequenceTab({ smartleadCampaignId, actorEmail, onChanged }: { smartleadCampaignId: number; actorEmail: string; onChanged?: () => void }) {
   const [steps, setSteps] = useState<SequenceStep[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [savedAt, setSavedAt] = useState(false);
+  const [viewMode, setViewMode] = useState<"preview" | "source">("preview");
 
   useEffect(() => {
     let cancelled = false;
@@ -274,11 +310,31 @@ function SequenceTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h3 className="text-sm font-bold text-slate-900">Email sequence</h3>
-          <p className="text-[11.5px] text-slate-500 mt-0.5">{steps.length} step{steps.length === 1 ? "" : "s"} · saves replace the current Smartlead sequence.</p>
+          <p className="text-[11.5px] text-slate-500 mt-0.5">{steps.length} step{steps.length === 1 ? "" : "s"} · saves replace the current live sequence.</p>
         </div>
-        <button type="button" onClick={addStep} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded-lg">
-          <Plus size={12} /> Add step
-        </button>
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-md border border-slate-200 overflow-hidden text-[11px] font-semibold" role="tablist" aria-label="Body view mode">
+            <button
+              type="button"
+              onClick={() => setViewMode("preview")}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 ${viewMode === "preview" ? "bg-[#6800FF] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+              title="See how the recipient will read the email"
+            >
+              <Eye size={11} /> Client view
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("source")}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 border-l border-slate-200 ${viewMode === "source" ? "bg-[#6800FF] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+              title="Edit raw HTML"
+            >
+              <Code size={11} /> HTML source
+            </button>
+          </div>
+          <button type="button" onClick={addStep} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded-lg">
+            <Plus size={12} /> Add step
+          </button>
+        </div>
       </div>
 
       <div className="space-y-3">
@@ -305,14 +361,34 @@ function SequenceTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
             </div>
             <div>
               <label className="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-1">Body</label>
-              <textarea value={s.body} onChange={(e) => update(i, { body: e.target.value })} rows={6} className={`${inputCls} resize-y font-mono text-[12px]`} placeholder="Email body… use {{first_name}}, {{company_name}}, etc." />
+              {viewMode === "preview" ? (
+                <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                  <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/60">
+                    <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-500">Subject</p>
+                    <p
+                      className="text-[13px] font-semibold text-slate-900 mt-0.5"
+                      dangerouslySetInnerHTML={{ __html: renderSubject(s.subject) }}
+                    />
+                  </div>
+                  <div
+                    className="px-4 py-4 text-[13px] text-slate-700 leading-relaxed max-h-[420px] overflow-y-auto break-words"
+                    style={{ wordBreak: "break-word" }}
+                    dangerouslySetInnerHTML={{ __html: renderEmailBody(s.body) }}
+                  />
+                  <div className="px-4 py-2 border-t border-slate-100 bg-slate-50/60 text-[10px] text-slate-500">
+                    This is how the recipient will read the email. Tokens like <span className="bg-[#6800FF]/10 text-[#6800FF] px-1 rounded font-semibold">{`{{first_name}}`}</span> are replaced with each lead&apos;s data at send time.
+                  </div>
+                </div>
+              ) : (
+                <textarea value={s.body} onChange={(e) => update(i, { body: e.target.value })} rows={6} className={`${inputCls} resize-y font-mono text-[12px]`} placeholder="Email body… use {{first_name}}, {{company_name}}, etc." />
+              )}
             </div>
           </div>
         ))}
       </div>
 
       <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-        {savedAt && <span className="text-[11.5px] text-emerald-600 font-semibold">✓ Saved to Smartlead</span>}
+        {savedAt && <span className="text-[11.5px] text-emerald-600 font-semibold">✓ Saved</span>}
         <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 text-white text-sm font-semibold rounded-lg">
           {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
           {saving ? "Saving…" : "Save sequence"}
@@ -394,7 +470,7 @@ function ScheduleTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
     <div className="space-y-5">
       <div>
         <h3 className="text-sm font-bold text-slate-900">Schedule & timing</h3>
-        <p className="text-[11.5px] text-slate-500 mt-0.5">Control when Smartlead is allowed to send and how many leads enter per day.</p>
+        <p className="text-[11.5px] text-slate-500 mt-0.5">Control when the campaign is allowed to send and how many leads enter per day.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -432,7 +508,7 @@ function ScheduleTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
       </div>
 
       <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-        {savedAt && <span className="text-[11.5px] text-emerald-600 font-semibold">✓ Saved to Smartlead</span>}
+        {savedAt && <span className="text-[11.5px] text-emerald-600 font-semibold">✓ Saved</span>}
         <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 text-white text-sm font-semibold rounded-lg">
           {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
           {saving ? "Saving…" : "Save schedule"}
@@ -623,7 +699,7 @@ function LeadsTab({ smartleadCampaignId, projectId, actorEmail, onChanged }: { s
           <button onClick={() => setStagedLeads([])} disabled={stagedLeads.length === 0} className="px-3 py-1.5 text-[11.5px] font-semibold text-slate-600 hover:bg-slate-100 disabled:text-slate-300 rounded-lg">Clear staged</button>
           <button onClick={push} disabled={stagedLeads.length === 0 || pushing} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[12px] font-semibold rounded-lg">
             {pushing ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />}
-            {pushing ? "Pushing…" : `Push ${stagedLeads.length} to Smartlead`}
+            {pushing ? "Pushing…" : `Push ${stagedLeads.length} to Campaign`}
           </button>
         </div>
       </div>
@@ -827,13 +903,69 @@ function UploadPanel({ onStage }: { onStage: (rows: LeadInput[]) => void }) {
   );
 }
 
-function StatusTab({ smartleadCampaignId, actorEmail, onChanged }: { smartleadCampaignId: number; actorEmail: string; onChanged?: () => void }) {
+type StatusKind = "active" | "paused" | "stopped" | "completed" | "draft" | "unknown";
+
+function classifyStatus(raw: string): StatusKind {
+  const s = (raw || "").trim().toLowerCase();
+  if (!s) return "unknown";
+  if (s === "active" || s === "started" || s === "start" || s === "running" || s === "in_progress") return "active";
+  if (s === "paused" || s === "pause") return "paused";
+  if (s === "stopped" || s === "stop") return "stopped";
+  if (s === "completed" || s === "complete" || s === "finished") return "completed";
+  if (s === "draft" || s === "drafted") return "draft";
+  return "unknown";
+}
+
+function statusLabel(kind: StatusKind): string {
+  if (kind === "active") return "Active";
+  if (kind === "paused") return "Paused";
+  if (kind === "stopped") return "Stopped";
+  if (kind === "completed") return "Completed";
+  if (kind === "draft") return "Draft";
+  return "Unknown";
+}
+
+function StatusTab({ smartleadCampaignId, actorEmail, onChanged }: { smartleadCampaignId: number; actorEmail: string; onChanged?: (hint?: { status?: "planning" | "active" | "paused" | "completed" | "archived" }) => void }) {
   const [busy, setBusy] = useState<"START" | "PAUSED" | "STOPPED" | null>(null);
+  const [liveStatus, setLiveStatus] = useState<string>("");
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [lastAction, setLastAction] = useState<string>("");
+  const [fetching, setFetching] = useState(true);
+  const [fetchError, setFetchError] = useState<string>("");
+
+  const loadStatus = useCallback(async (forceFresh = false): Promise<string> => {
+    setFetching(true);
+    setFetchError("");
+    try {
+      const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/status?actor=${encodeURIComponent(actorEmail)}${forceFresh ? "&fresh=1" : ""}`, { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to load status");
+      const local = String(data.localStatus || "");
+      const display =
+        local === "active" ? "ACTIVE" :
+        local === "paused" ? "PAUSED" :
+        local === "archived" ? "STOPPED" :
+        local === "completed" ? "COMPLETED" :
+        local === "planning" ? "DRAFTED" :
+        String(data.status || "");
+      setLiveStatus(display);
+      setUpdatedAt(data.updatedAt || null);
+      return local;
+    } catch (e) {
+      setFetchError(e instanceof Error ? e.message : "Failed to load status");
+      return "";
+    } finally {
+      setFetching(false);
+    }
+  }, [smartleadCampaignId, actorEmail]);
+
+  useEffect(() => { void loadStatus(false); }, [loadStatus]);
 
   async function setStatus(status: "START" | "PAUSED" | "STOPPED") {
     if (status === "STOPPED" && !confirm("Stopping a campaign cannot be undone for in-flight sends. Continue?")) return;
+    const before = classifyStatus(liveStatus);
     setBusy(status);
+    setLastAction("");
     try {
       const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/status`, {
         method: "POST",
@@ -842,8 +974,26 @@ function StatusTab({ smartleadCampaignId, actorEmail, onChanged }: { smartleadCa
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Update failed");
-      setLastAction(`Status set to ${status}`);
-      onChanged?.();
+      const localStatus = String(data.localStatus || "");
+      const after: StatusKind =
+        localStatus === "active" ? "active" :
+        localStatus === "paused" ? "paused" :
+        localStatus === "archived" ? "stopped" :
+        localStatus === "completed" ? "completed" :
+        localStatus === "planning" ? "draft" :
+        status === "START" ? "active" : status === "PAUSED" ? "paused" : "stopped";
+      const liveLabel = after === "active" ? "ACTIVE" : after === "paused" ? "PAUSED" : after === "stopped" ? "STOPPED" : after === "completed" ? "COMPLETED" : after === "draft" ? "DRAFTED" : (data.status || status);
+      setLiveStatus(liveLabel);
+      if (data.updatedAt !== undefined) setUpdatedAt(data.updatedAt || null);
+      setLastAction(`${statusLabel(before)} → ${statusLabel(after)}`);
+      const localStatusForParent: "planning" | "active" | "paused" | "completed" | "archived" =
+        after === "active" ? "active" :
+        after === "paused" ? "paused" :
+        after === "stopped" ? "archived" :
+        after === "completed" ? "completed" :
+        after === "draft" ? "planning" :
+        status === "START" ? "active" : status === "PAUSED" ? "paused" : "archived";
+      onChanged?.({ status: localStatusForParent });
     } catch (e) {
       alert(e instanceof Error ? e.message : "Failed");
     } finally {
@@ -851,34 +1001,77 @@ function StatusTab({ smartleadCampaignId, actorEmail, onChanged }: { smartleadCa
     }
   }
 
+  const kind = classifyStatus(liveStatus);
+  const statusBadgeClasses =
+    kind === "active" ? "bg-emerald-100 text-emerald-800 border-emerald-200" :
+    kind === "paused" ? "bg-amber-100 text-amber-800 border-amber-200" :
+    kind === "stopped" ? "bg-rose-100 text-rose-800 border-rose-200" :
+    kind === "completed" ? "bg-slate-200 text-slate-700 border-slate-300" :
+    kind === "draft" ? "bg-violet-100 text-[#6800FF] border-violet-200" :
+    "bg-slate-100 text-slate-600 border-slate-200";
+  const StatusIcon = kind === "active" ? Play : kind === "paused" ? Pause : kind === "stopped" ? Square : Power;
+  const isActive = kind === "active";
+  const isPaused = kind === "paused";
+  const isStopped = kind === "stopped";
+  const isCompleted = kind === "completed";
+
   return (
     <div className="space-y-5">
-      <div>
-        <h3 className="text-sm font-bold text-slate-900">Campaign status</h3>
-        <p className="text-[11.5px] text-slate-500 mt-0.5">Start, pause, or stop sending. Smartlead applies the change immediately.</p>
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h3 className="text-sm font-bold text-slate-900">Campaign status</h3>
+          <p className="text-[11.5px] text-slate-500 mt-0.5">Start, pause, or stop sending. The change is applied immediately.</p>
+        </div>
+        <button onClick={async () => {
+          const local = await loadStatus(true);
+          const typed = (["planning","active","paused","completed","archived"] as const).find((x) => x === local);
+          if (typed) onChanged?.({ status: typed });
+        }} disabled={fetching || busy != null} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded disabled:opacity-50">
+          <RefreshCw size={11} className={fetching ? "animate-spin" : ""} /> Sync
+        </button>
       </div>
 
+      <div className={`flex items-center justify-between gap-3 px-4 py-3 border rounded-xl ${statusBadgeClasses}`}>
+        <div className="flex items-center gap-2.5 min-w-0">
+          {fetching ? <Loader2 size={16} className="animate-spin opacity-70" /> : <StatusIcon size={16} />}
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-wider opacity-70">Current status</p>
+            <p className="text-[15px] font-bold leading-tight">{fetching && !liveStatus ? "Loading…" : statusLabel(kind)}{liveStatus && kind === "unknown" ? ` (${liveStatus})` : ""}</p>
+          </div>
+        </div>
+        {updatedAt && (
+          <div className="text-right shrink-0">
+            <p className="text-[9.5px] font-bold uppercase tracking-wider opacity-70">Updated</p>
+            <p className="text-[11px] font-semibold tabular-nums">{new Date(updatedAt).toLocaleString()}</p>
+          </div>
+        )}
+      </div>
+
+      {fetchError && (
+        <div className="bg-rose-50 border border-rose-200 rounded p-2.5 text-[11.5px] text-rose-700">{fetchError}</div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <button onClick={() => setStatus("START")} disabled={busy != null} className="flex flex-col items-center gap-2 p-5 bg-white border border-emerald-200 hover:bg-emerald-50 rounded-xl transition-colors disabled:opacity-50">
+        <button onClick={() => setStatus("START")} disabled={busy != null || isActive || isCompleted} className={`flex flex-col items-center gap-2 p-5 border rounded-xl transition-colors disabled:cursor-not-allowed ${isActive ? "bg-emerald-50 border-emerald-300 ring-2 ring-emerald-300" : "bg-white border-emerald-200 hover:bg-emerald-50 disabled:opacity-40"}`}>
           {busy === "START" ? <Loader2 size={18} className="animate-spin text-emerald-600" /> : <Play size={18} className="text-emerald-600" />}
-          <p className="text-[13px] font-bold text-emerald-700">Start</p>
-          <p className="text-[10.5px] text-slate-500 text-center">Begin or resume sending</p>
+          <p className="text-[13px] font-bold text-emerald-700">{isActive ? "Active" : "Start"}</p>
+          <p className="text-[10.5px] text-slate-500 text-center">{isActive ? "Campaign is sending now" : isCompleted ? "Already completed" : "Begin or resume sending"}</p>
         </button>
-        <button onClick={() => setStatus("PAUSED")} disabled={busy != null} className="flex flex-col items-center gap-2 p-5 bg-white border border-amber-200 hover:bg-amber-50 rounded-xl transition-colors disabled:opacity-50">
+        <button onClick={() => setStatus("PAUSED")} disabled={busy != null || isPaused || isStopped || isCompleted} className={`flex flex-col items-center gap-2 p-5 border rounded-xl transition-colors disabled:cursor-not-allowed ${isPaused ? "bg-amber-50 border-amber-300 ring-2 ring-amber-300" : "bg-white border-amber-200 hover:bg-amber-50 disabled:opacity-40"}`}>
           {busy === "PAUSED" ? <Loader2 size={18} className="animate-spin text-amber-600" /> : <Pause size={18} className="text-amber-600" />}
-          <p className="text-[13px] font-bold text-amber-700">Pause</p>
-          <p className="text-[10.5px] text-slate-500 text-center">Hold sending; can be resumed</p>
+          <p className="text-[13px] font-bold text-amber-700">{isPaused ? "Paused" : "Pause"}</p>
+          <p className="text-[10.5px] text-slate-500 text-center">{isPaused ? "Sending is on hold" : "Hold sending; can be resumed"}</p>
         </button>
-        <button onClick={() => setStatus("STOPPED")} disabled={busy != null} className="flex flex-col items-center gap-2 p-5 bg-white border border-rose-200 hover:bg-rose-50 rounded-xl transition-colors disabled:opacity-50">
+        <button onClick={() => setStatus("STOPPED")} disabled={busy != null || isStopped || isCompleted} className={`flex flex-col items-center gap-2 p-5 border rounded-xl transition-colors disabled:cursor-not-allowed ${isStopped ? "bg-rose-50 border-rose-300 ring-2 ring-rose-300" : "bg-white border-rose-200 hover:bg-rose-50 disabled:opacity-40"}`}>
           {busy === "STOPPED" ? <Loader2 size={18} className="animate-spin text-rose-600" /> : <Square size={18} className="text-rose-600" />}
-          <p className="text-[13px] font-bold text-rose-700">Stop</p>
-          <p className="text-[10.5px] text-slate-500 text-center">End sending; cannot resume</p>
+          <p className="text-[13px] font-bold text-rose-700">{isStopped ? "Stopped" : "Stop"}</p>
+          <p className="text-[10.5px] text-slate-500 text-center">{isStopped ? "Campaign is fully stopped" : "End sending; cannot resume"}</p>
         </button>
       </div>
 
       {lastAction && (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-[12px] text-emerald-800 inline-flex items-center gap-1.5">
-          <ArrowRight size={11} /> {lastAction}
+        <div className="bg-[#6800FF]/10 border border-[#6800FF]/20 rounded-lg p-3 text-[12px] text-[#6800FF] inline-flex items-center gap-1.5 font-semibold">
+          <ArrowRight size={11} /> Status changed: {lastAction}
         </div>
       )}
     </div>

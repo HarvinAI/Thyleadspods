@@ -765,11 +765,11 @@ function SectionC({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyo
           </label>
           <label className="flex items-center gap-2 text-[12.5px] text-slate-700">
             <input type="checkbox" checked={a.hasSmartlead} onChange={(e) => set("hasSmartlead", e.target.checked)} disabled={disabled} className="accent-[#6800FF]" />
-            Smartlead account already
+            Cold-email sending account already
           </label>
           <div className="grid grid-cols-2 gap-3">
             <div><p className="text-[11px] text-slate-500 mb-1">CRM in use</p><Text id="c10-crm" value={a.crm} onChange={(v) => set("crm", v)} disabled={disabled} /></div>
-            <div><p className="text-[11px] text-slate-500 mb-1">Outreach tool (other than Smartlead)</p><Text id="c10-out" value={a.outreachTool} onChange={(v) => set("outreachTool", v)} disabled={disabled} /></div>
+            <div><p className="text-[11px] text-slate-500 mb-1">Outreach tool (if any)</p><Text id="c10-out" value={a.outreachTool} onChange={(v) => set("outreachTool", v)} disabled={disabled} /></div>
           </div>
           <div><p className="text-[11px] text-slate-500 mb-1">Other relevant tools</p><Text id="c10-oth" value={a.otherTools} onChange={(v) => set("otherTools", v)} disabled={disabled} /></div>
         </div>

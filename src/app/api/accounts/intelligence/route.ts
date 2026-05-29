@@ -4,7 +4,7 @@ import UserModel from "@/lib/models/user";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import AccountNews from "@/lib/models/account-news";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { configuredProviders, isNewsConfigured, searchCompanyNews, type NewsItem } from "@/lib/news-search";
+import { configuredProviders, isNewsConfigured, normalizeWindowDays, searchCompanyNews, type NewsItem } from "@/lib/news-search";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -26,7 +26,7 @@ async function loadAccountRows(projectId: string): Promise<AccountRowLite[]> {
 }
 
 const FRESH_MS = 24 * 60 * 60 * 1000;
-const REFRESH_CAP = 25;
+const BATCH_SIZE = 40;
 
 export async function GET(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
@@ -86,13 +86,14 @@ export async function POST(req: NextRequest) {
   const projectId = String(body.projectId || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
   if (!isNewsConfigured()) {
-    return NextResponse.json({ error: "No news provider configured. Add TAVILY_API_KEY and/or SERPAPI_API_KEY to .env.local." }, { status: 503 });
+    return NextResponse.json({ error: "No news provider configured. Add SERPAPI_API_KEY to .env.local." }, { status: 503 });
   }
 
   await connectDB();
   const allRows = await loadAccountRows(projectId);
   const requestedDomains: string[] = Array.isArray(body.domains) ? body.domains.map(String).filter(Boolean) : [];
   const force = !!body.force;
+  const days = normalizeWindowDays(body.days);
 
   let candidates: AccountRowLite[];
   if (requestedDomains.length > 0) {
@@ -103,23 +104,25 @@ export async function POST(req: NextRequest) {
     const freshSet = new Set(stored.filter((s) => s.fetchedAt && Date.now() - new Date(s.fetchedAt).getTime() < FRESH_MS).map((s) => s.domain));
     candidates = force ? allRows : allRows.filter((r) => !freshSet.has(r.domain));
   }
-  candidates = candidates.slice(0, REFRESH_CAP);
+  candidates = candidates.slice(0, BATCH_SIZE);
 
   if (candidates.length === 0) {
-    return NextResponse.json({ ok: true, refreshed: 0, skipped: allRows.length, message: "All accounts are fresh — pass force=true to override." });
+    return NextResponse.json({ ok: true, refreshed: 0, skipped: allRows.length, days, message: "All accounts are fresh — pass force=true to override." });
   }
 
   let succeeded = 0;
   let failed = 0;
+  let withNews = 0;
   const failures: Array<{ domain: string; error: string }> = [];
-  const CONCURRENCY = 3;
+  const CONCURRENCY = 4;
   let cursor = 0;
   async function worker() {
     while (cursor < candidates.length) {
       const i = cursor++;
       const r = candidates[i];
       try {
-        const items = await searchCompanyNews(r.company || r.domain, r.domain, { maxResults: 6, days: 90 });
+        const items = await searchCompanyNews(r.company || r.domain, r.domain, { maxResults: 8, days });
+        if (items.length > 0) withNews++;
         await AccountNews.updateOne(
           { projectId, domain: r.domain },
           { $set: { projectId, domain: r.domain, company: r.company || r.domain, items, fetchedAt: new Date(), error: "" } },
@@ -144,7 +147,9 @@ export async function POST(req: NextRequest) {
     ok: true,
     refreshed: succeeded,
     failed,
+    withNews,
     total: candidates.length,
+    days,
     failures: failures.slice(0, 10),
   });
 }

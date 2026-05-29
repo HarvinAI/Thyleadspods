@@ -5,7 +5,7 @@ import Project from "@/lib/models/project";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { fetchTabHeaders, fetchTabRows, isApiKeyConfigured, parseSpreadsheetId } from "@/lib/google-sheets";
-import { SYSTEM_COLUMNS, detectHeader, type AccountColumn } from "@/lib/accounts-columns";
+import { SYSTEM_COLUMNS, CATALOG_COLUMNS, detectHeader, type AccountColumn } from "@/lib/accounts-columns";
 
 export const maxDuration = 60;
 
@@ -80,6 +80,7 @@ export async function POST(req: NextRequest) {
   };
 
   const cols: PreviewColumn[] = [];
+  const usedKeys = new Set<string>();
   for (const sys of SYSTEM_COLUMNS) {
     let sourceHeader = "";
     if (sys.key === "domain") {
@@ -90,6 +91,7 @@ export async function POST(req: NextRequest) {
       sourceHeader = detectHeader(headers, sys.needles || []) || "";
     }
     cols.push({ key: sys.key, label: sys.label, type: sys.type, system: true, sourceHeader });
+    usedKeys.add(sys.key);
   }
   for (const c of userCustom) {
     cols.push({
@@ -99,6 +101,13 @@ export async function POST(req: NextRequest) {
       custom: !!c.custom,
       sourceHeader: detectHeader(headers, c.needles || []) || "",
     });
+    usedKeys.add(c.key);
+  }
+  for (const cat of CATALOG_COLUMNS) {
+    if (usedKeys.has(cat.key)) continue;
+    const sourceHeader = detectHeader(headers, cat.needles || []);
+    if (!sourceHeader) continue;
+    cols.push({ key: cat.key, label: cat.label, type: cat.type, sourceHeader });
   }
 
   return NextResponse.json({

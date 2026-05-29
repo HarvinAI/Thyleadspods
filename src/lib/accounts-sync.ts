@@ -2,7 +2,7 @@ import AccountsSheet from "@/lib/models/accounts-sheet";
 import AccountsDailySnapshot from "@/lib/models/accounts-daily-snapshot";
 import { fetchTabRows } from "@/lib/google-sheets";
 import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
-import { detectHeader, type AccountColumn } from "@/lib/accounts-columns";
+import { CATALOG_COLUMNS, detectHeader, type AccountColumn } from "@/lib/accounts-columns";
 import { buildRawExtras, extractExtras, resolveColumnHeaders } from "@/lib/accounts-extract";
 
 function todayKey(d: Date = new Date()): string {
@@ -97,7 +97,17 @@ export async function syncFromGoogleSheet(args: {
   const companyCol = overrideOf("company", detectColumn(headers, COMPANY_NEEDLES) || detectColumn(headers, COMPANY_NAME_ONLY_NEEDLES));
 
   const existingConfig = await AccountsSheet.findOne({ projectId: args.projectId }).select("columns").lean<{ columns?: AccountColumn[] }>();
-  const userCols = (existingConfig?.columns || []).filter((c) => !c.system);
+  const existingUserCols = (existingConfig?.columns || []).filter((c) => !c.system);
+  const existingKeys = new Set(existingUserCols.map((c) => c.key));
+  const autoAttached: AccountColumn[] = [];
+  for (const cat of CATALOG_COLUMNS) {
+    if (existingKeys.has(cat.key)) continue;
+    const overrideHeader = Object.prototype.hasOwnProperty.call(overrides, cat.key) ? overrides[cat.key] : "";
+    const detected = overrideHeader || detectHeader(headers, cat.needles || []) || "";
+    if (!detected) continue;
+    autoAttached.push({ ...cat });
+  }
+  const userCols = [...existingUserCols, ...autoAttached];
   const colOverrides: Record<string, string> = {};
   for (const c of userCols) {
     if (Object.prototype.hasOwnProperty.call(args.columnOverrides || {}, c.key)) {
@@ -141,10 +151,18 @@ export async function syncFromGoogleSheet(args: {
     companyColumn: companyCol || "",
   };
 
-  const updatedColumns = (existing?.columns || []).map((c) => {
+  const existingColsMap = new Map<string, AccountColumn>();
+  for (const c of existing?.columns || []) existingColsMap.set(c.key, c);
+  for (const r of resolvedUserCols) {
+    if (!existingColsMap.has(r.key)) {
+      existingColsMap.set(r.key, { key: r.key, label: r.label, type: r.type, needles: r.needles || [], custom: false, system: false });
+    }
+  }
+  const updatedColumns = Array.from(existingColsMap.values()).map((c) => {
     if (c.system) return c;
-    const sourceHeader = detectHeader(headers, c.needles || []) || "";
-    return { ...c, sourceHeader };
+    const resolved = resolvedUserCols.find((rc) => rc.key === c.key);
+    const sourceHeader = resolved?.sourceHeader || detectHeader(headers, c.needles || []) || "";
+    return { ...c, sourceHeader } as AccountColumn & { sourceHeader: string };
   });
 
   const $set: Record<string, unknown> = {

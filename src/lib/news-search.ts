@@ -10,23 +10,16 @@ export type NewsItem = {
   score: number;
 };
 
-export function isTavilyConfigured(): boolean {
-  return !!process.env.TAVILY_API_KEY;
-}
-
 export function isSerpApiConfigured(): boolean {
   return !!process.env.SERPAPI_API_KEY;
 }
 
 export function isNewsConfigured(): boolean {
-  return isTavilyConfigured() || isSerpApiConfigured();
+  return isSerpApiConfigured();
 }
 
 export function configuredProviders(): string[] {
-  const out: string[] = [];
-  if (isTavilyConfigured()) out.push("tavily");
-  if (isSerpApiConfigured()) out.push("serpapi");
-  return out;
+  return isSerpApiConfigured() ? ["serpapi"] : [];
 }
 
 export function categorizeNews(text: string): NewsCategory {
@@ -44,68 +37,67 @@ function hostnameOf(u: string): string {
   try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; }
 }
 
-const TAVILY_URL = "https://api.tavily.com/search";
+const ALLOWED_DAYS = [7, 14, 30, 60] as const;
+export type NewsWindowDays = (typeof ALLOWED_DAYS)[number];
 
-type TavilyResult = { title?: string; url?: string; content?: string; score?: number; published_date?: string };
-
-function buildQuery(company: string, domain: string): string {
-  const cleanCompany = company.trim();
-  const parts: string[] = [];
-  if (cleanCompany) parts.push(`"${cleanCompany}"`);
-  else if (domain) parts.push(domain);
-  parts.push("(funding OR hiring OR layoffs OR acquisition OR launch OR expansion OR raised)");
-  return parts.join(" ").trim();
+export function normalizeWindowDays(raw: unknown): NewsWindowDays {
+  const n = Number(raw);
+  if (ALLOWED_DAYS.includes(n as NewsWindowDays)) return n as NewsWindowDays;
+  return 30;
 }
 
-export async function searchCompanyNewsTavily(
-  company: string,
-  domain: string,
-  opts?: { maxResults?: number; days?: number; signal?: AbortSignal },
-): Promise<NewsItem[]> {
-  const key = process.env.TAVILY_API_KEY;
-  if (!key) throw new Error("TAVILY_API_KEY not configured");
-  const body = {
-    query: buildQuery(company, domain),
-    api_key: key,
-    search_depth: "basic",
-    topic: "news",
-    max_results: opts?.maxResults || 6,
-    days: opts?.days || 90,
-    include_answer: false,
-    include_raw_content: false,
+function buildQuery(company: string, domain: string, days: NewsWindowDays): string {
+  const cleanCompany = company.trim();
+  const anchor = cleanCompany ? `"${cleanCompany}"` : (domain || "").trim();
+  if (!anchor) return "";
+  return `${anchor} when:${days}d`;
+}
+
+const COMPANY_NOISE_SUFFIXES = /\b(inc|llc|ltd|limited|corp|corporation|co|gmbh|sa|sas|sl|ag|pvt|private|plc|holdings|technologies|technology|tech|labs|the)\b\.?/g;
+
+function compact(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
+function companyVariants(company: string, domain: string): string[] {
+  const out = new Set<string>();
+  const add = (v: string) => {
+    const t = v.trim();
+    if (t.length >= 3) out.add(t.toLowerCase());
   };
-  const res = await fetch(TAVILY_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: opts?.signal,
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Tavily ${res.status}: ${text.slice(0, 240)}`);
+  const c = (company || "").trim();
+  if (c) {
+    add(c);
+    const stripped = c.toLowerCase().replace(COMPANY_NOISE_SUFFIXES, "").replace(/\s+/g, " ").trim();
+    if (stripped) add(stripped);
+    const compactC = compact(c);
+    if (compactC) add(compactC);
+    const firstWord = stripped.split(/[\s,]+/)[0] || "";
+    if (firstWord) add(firstWord);
   }
-  const data = await res.json() as { results?: TavilyResult[] };
-  const results = Array.isArray(data.results) ? data.results : [];
-  const seen = new Set<string>();
-  const out: NewsItem[] = [];
-  for (const r of results) {
-    const url = String(r.url || "").trim();
-    if (!url || seen.has(url)) continue;
-    seen.add(url);
-    const title = String(r.title || "").trim();
-    const snippet = String(r.content || "").trim().slice(0, 280);
-    out.push({
-      title,
-      url,
-      source: hostnameOf(url),
-      snippet,
-      publishedAt: String(r.published_date || ""),
-      category: categorizeNews(`${title} ${snippet}`),
-      score: typeof r.score === "number" ? r.score : 0,
-    });
+  const d = (domain || "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
+  if (d) {
+    add(d);
+    const base = d.replace(/\.(com|in|io|co|ai|net|org|app|tech|biz|tools|us|uk|info|cloud|live|me|store|so)$/, "");
+    if (base) {
+      add(base);
+      add(compact(base));
+    }
   }
-  return out;
+  return Array.from(out);
+}
+
+function mentionsCompany(text: string, variants: string[]): boolean {
+  if (variants.length === 0) return true;
+  const lower = text.toLowerCase();
+  const compactText = compact(text);
+  for (const v of variants) {
+    if (v.length < 3) continue;
+    if (lower.includes(v)) return true;
+    const vc = compact(v);
+    if (vc.length >= 3 && compactText.includes(vc)) return true;
+  }
+  return false;
 }
 
 type SerpNewsResult = {
@@ -141,13 +133,14 @@ function parseRelativeDate(raw: string): string {
 export async function searchCompanyNewsSerp(
   company: string,
   domain: string,
-  opts?: { maxResults?: number; signal?: AbortSignal },
+  opts?: { maxResults?: number; days?: NewsWindowDays; signal?: AbortSignal },
 ): Promise<NewsItem[]> {
   const key = process.env.SERPAPI_API_KEY;
   if (!key) throw new Error("SERPAPI_API_KEY not configured");
+  const days = normalizeWindowDays(opts?.days);
   const params = new URLSearchParams({
     engine: "google_news",
-    q: buildQuery(company, domain),
+    q: buildQuery(company, domain, days),
     api_key: key,
     gl: "us",
     hl: "en",
@@ -161,62 +154,50 @@ export async function searchCompanyNewsSerp(
   const data = await res.json() as { news_results?: SerpNewsResult[]; error?: string };
   if (data.error) throw new Error(`SerpAPI: ${data.error}`);
   const max = opts?.maxResults || 8;
-  const results = Array.isArray(data.news_results) ? data.news_results.slice(0, max) : [];
+  const raw = Array.isArray(data.news_results) ? data.news_results : [];
+  const variants = companyVariants(company, domain);
+  const cutoffMs = Date.now() - days * 86_400_000;
   const seen = new Set<string>();
   const out: NewsItem[] = [];
-  for (const r of results) {
+  for (const r of raw) {
     const link = String(r.link || "").trim();
     if (!link || seen.has(link)) continue;
     seen.add(link);
     const title = String(r.title || "").trim();
     const snippet = String(r.snippet || "").trim().slice(0, 280);
+    if (!mentionsCompany(`${title} ${snippet}`, variants)) continue;
+    const publishedAt = parseRelativeDate(String(r.date || ""));
+    if (publishedAt) {
+      const t = Date.parse(publishedAt);
+      if (Number.isFinite(t) && t < cutoffMs) continue;
+    }
     const sourceName = typeof r.source === "string" ? r.source : (r.source?.name || hostnameOf(link));
     out.push({
       title,
       url: link,
       source: sourceName || hostnameOf(link),
       snippet,
-      publishedAt: parseRelativeDate(String(r.date || "")),
+      publishedAt,
       category: categorizeNews(`${title} ${snippet}`),
       score: 0,
     });
+    if (out.length >= max) break;
   }
   return out;
-}
-
-function mergeNewsResults(buckets: NewsItem[][]): NewsItem[] {
-  const seen = new Map<string, NewsItem>();
-  for (const list of buckets) {
-    for (const it of list) {
-      const key = it.url.toLowerCase();
-      if (!seen.has(key)) {
-        seen.set(key, it);
-      } else {
-        const prev = seen.get(key)!;
-        if (!prev.snippet && it.snippet) prev.snippet = it.snippet;
-        if (!prev.publishedAt && it.publishedAt) prev.publishedAt = it.publishedAt;
-        if ((it.score || 0) > (prev.score || 0)) prev.score = it.score;
-      }
-    }
-  }
-  return Array.from(seen.values()).sort((a, b) => {
-    const aT = a.publishedAt ? Date.parse(a.publishedAt) : 0;
-    const bT = b.publishedAt ? Date.parse(b.publishedAt) : 0;
-    if (bT !== aT) return bT - aT;
-    return (b.score || 0) - (a.score || 0);
-  });
 }
 
 export async function searchCompanyNews(
   company: string,
   domain: string,
-  opts?: { maxResults?: number; days?: number; signal?: AbortSignal },
+  opts?: { maxResults?: number; days?: NewsWindowDays; signal?: AbortSignal },
 ): Promise<NewsItem[]> {
-  const tasks: Array<Promise<NewsItem[]>> = [];
-  if (isTavilyConfigured()) tasks.push(searchCompanyNewsTavily(company, domain, opts).catch(() => [] as NewsItem[]));
-  if (isSerpApiConfigured()) tasks.push(searchCompanyNewsSerp(company, domain, { maxResults: opts?.maxResults, signal: opts?.signal }).catch(() => [] as NewsItem[]));
-  if (tasks.length === 0) throw new Error("No news provider configured (set TAVILY_API_KEY and/or SERPAPI_API_KEY)");
-  const buckets = await Promise.all(tasks);
-  const merged = mergeNewsResults(buckets);
-  return opts?.maxResults ? merged.slice(0, opts.maxResults) : merged;
+  if (!isSerpApiConfigured()) throw new Error("No news provider configured (set SERPAPI_API_KEY)");
+  const items = await searchCompanyNewsSerp(company, domain, { maxResults: opts?.maxResults, days: opts?.days, signal: opts?.signal });
+  items.sort((a, b) => {
+    const aT = a.publishedAt ? Date.parse(a.publishedAt) : 0;
+    const bT = b.publishedAt ? Date.parse(b.publishedAt) : 0;
+    if (bT !== aT) return bT - aT;
+    return (b.score || 0) - (a.score || 0);
+  });
+  return opts?.maxResults ? items.slice(0, opts.maxResults) : items;
 }

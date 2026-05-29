@@ -1075,13 +1075,13 @@ function CampaignsSection({ smartlead, loading, error, projectId }: CampaignsSec
           <h2 className="text-base font-bold text-slate-900">Outbound campaigns</h2>
           <p className="text-[11px] text-slate-500 mt-0.5">
             {reason === "no-name-match"
-              ? "No Smartlead campaigns matched this account's name yet."
-              : "Live Smartlead performance metrics"}
+              ? "No campaigns matched this account's name yet."
+              : "Live campaign performance metrics"}
           </p>
         </div>
         <div className="p-6 text-sm leading-relaxed space-y-2 text-slate-600">
           {isKeyMissing ? (
-            <p>Smartlead isn&apos;t connected on the server yet.</p>
+            <p>Campaigns aren&apos;t connected on the server yet.</p>
           ) : reason === "no-name-match" ? (
             <p>Your Thyleads admin can attach specific campaigns to this account.</p>
           ) : (

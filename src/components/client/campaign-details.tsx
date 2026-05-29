@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, Pencil, Trash2, ExternalLink, Eye, Megaphone, Check, Zap } from "lucide-react";
+import { Loader2, Plus, Pencil, Trash2, Eye, Megaphone, Check, Zap } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import CampaignSetupWizard from "@/components/client/campaign-setup-wizard";
 
@@ -230,7 +230,7 @@ export default function CampaignDetails({
         setLinkingFor(null);
         await load();
         if (data.smartleadPushError) {
-          alert(`Local campaign saved, but Smartlead push failed:\n\n${data.smartleadPushError}`);
+          alert(`Campaign saved, but publishing it live failed:\n\n${data.smartleadPushError}`);
         } else if (data.smartleadPushed && data.campaign?.smartleadCampaignId) {
           setSetupWizard({
             smartleadCampaignId: Number(data.campaign.smartleadCampaignId),
@@ -396,7 +396,7 @@ function CampaignCard({
             </button>
             {row.origin === "smartlead" && (
               <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700">
-                <Zap size={8} /> Smartlead
+                <Zap size={8} /> Live
               </span>
             )}
           </div>
@@ -426,16 +426,7 @@ function CampaignCard({
 
       {row.smartleadCampaignId && (
         <p className="mt-2 inline-flex items-center gap-1 text-[10.5px] text-slate-500 font-mono">
-          <Check size={10} className="text-emerald-500" /> Smartlead #{row.smartleadCampaignId}
-          <a
-            href={`https://app.smartlead.ai/app/email-campaign/${row.smartleadCampaignId}/analytics`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-slate-400 hover:text-[#6800FF] ml-0.5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <ExternalLink size={9} />
-          </a>
+          <Check size={10} className="text-emerald-500" /> Campaign #{row.smartleadCampaignId}
         </p>
       )}
 
@@ -624,10 +615,10 @@ function CampaignForm({
             </Field>
           </div>
 
-          <Field label="Smartlead Campaign ID (optional)">
-            <input value={smartleadId} onChange={(e) => setSmartleadId(e.target.value)} className={inputCls} placeholder="Link to a Smartlead campaign for live metrics" disabled={!initial && pushToSmartlead} />
+          <Field label="Campaign ID (optional)">
+            <input value={smartleadId} onChange={(e) => setSmartleadId(e.target.value)} className={inputCls} placeholder="Link to a campaign for live metrics" disabled={!initial && pushToSmartlead} />
             {!initial && pushToSmartlead && (
-              <p className="text-[10.5px] text-slate-400 mt-1">Auto-filled after creating the campaign on Smartlead.</p>
+              <p className="text-[10.5px] text-slate-400 mt-1">Auto-filled after the campaign is created.</p>
             )}
           </Field>
 
@@ -689,8 +680,8 @@ function CampaignForm({
                 className="mt-0.5 w-4 h-4 accent-[#6800FF]"
               />
               <div>
-                <p className="text-[12.5px] font-semibold text-slate-900">Also create this campaign in Smartlead</p>
-                <p className="text-[11px] text-slate-600 mt-0.5">Pushes the campaign name and sequence steps to your Smartlead workspace. You&apos;ll still need to add leads, email accounts, and a schedule inside Smartlead before it can send.</p>
+                <p className="text-[12.5px] font-semibold text-slate-900">Also publish this campaign live</p>
+                <p className="text-[11px] text-slate-600 mt-0.5">Pushes the campaign name and sequence steps to the sending engine. You&apos;ll still need to add leads, email accounts, and a schedule before it can send.</p>
               </div>
             </label>
           )}
@@ -698,7 +689,7 @@ function CampaignForm({
 
         <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-end gap-2">
           <button onClick={onCancel} className="px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
-          <button onClick={submit} className="px-4 py-2 text-sm font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">{initial ? "Save changes" : (pushToSmartlead && canPush ? "Create & push to Smartlead" : "Create campaign")}</button>
+          <button onClick={submit} className="px-4 py-2 text-sm font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">{initial ? "Save changes" : (pushToSmartlead && canPush ? "Create & publish live" : "Create campaign")}</button>
         </div>
       </div>
     </>
@@ -732,12 +723,12 @@ function LinkSmartleadModal({
       <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onCancel} />
       <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
         <div className="px-6 py-4 border-b border-slate-100">
-          <h3 className="text-lg font-bold text-slate-900">Link Smartlead Campaign</h3>
-          <p className="text-[11.5px] text-slate-500 mt-0.5 truncate">{campaign.name} · Smartlead #{campaign.campaign_id}</p>
+          <h3 className="text-lg font-bold text-slate-900">Link Campaign</h3>
+          <p className="text-[11.5px] text-slate-500 mt-0.5 truncate">{campaign.name} · Campaign #{campaign.campaign_id}</p>
         </div>
         <div className="p-6 space-y-4">
           <p className="text-[12px] text-slate-600">
-            This Smartlead campaign hasn&apos;t been linked yet. Save it as a local campaign to track targets, angles, and meeting outcomes alongside live Smartlead metrics.
+            This campaign hasn&apos;t been linked yet. Save it as a local campaign to track targets, angles, and meeting outcomes alongside live metrics.
           </p>
 
           <div className="grid grid-cols-2 gap-3">

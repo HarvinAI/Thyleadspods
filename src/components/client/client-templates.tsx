@@ -158,7 +158,7 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
       {syncSummary && syncSummary.campaigns > 0 && (
         <div className="mx-4 mt-3 px-3 py-2 rounded-lg bg-violet-50 border border-violet-200 text-[11.5px] text-violet-900 flex items-center gap-1.5">
           <Megaphone size={12} className="shrink-0" />
-          Synced <span className="font-semibold">{syncSummary.total}</span> unique templates from <span className="font-semibold">{syncSummary.campaigns}</span> Smartlead campaign{syncSummary.campaigns === 1 ? "" : "s"}
+          Synced <span className="font-semibold">{syncSummary.total}</span> unique templates from <span className="font-semibold">{syncSummary.campaigns}</span> campaign{syncSummary.campaigns === 1 ? "" : "s"}
           {(syncSummary.created > 0 || syncSummary.updated > 0) && (
             <span className="text-violet-700">· {syncSummary.created} new, {syncSummary.updated} updated</span>
           )}
@@ -166,7 +166,7 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
       )}
       {syncError && (
         <div className="mx-4 mt-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11.5px] text-amber-900">
-          Smartlead sync error: {syncError}
+          Sync error: {syncError}
         </div>
       )}
 
@@ -234,7 +234,7 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
             {templates.length === 0 ? (
               <>
                 No templates yet for this client.<br />
-                <span className="text-[11px] text-slate-400">Click <span className="font-semibold text-[#6800FF]">New Template</span> to paste one, upload an .html/.eml file, or import from a Smartlead sequence.</span>
+                <span className="text-[11px] text-slate-400">Click <span className="font-semibold text-[#6800FF]">New Template</span> to paste one, upload an .html/.eml file, or import from a campaign sequence.</span>
               </>
             ) : (
               "No templates match your filters."
@@ -286,8 +286,8 @@ function TemplateCard({ t, onEdit, onDelete }: { t: TemplateRow; onEdit: () => v
               {t.status}
             </span>
             {isFromSmartlead && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-violet-700" title="Discovered from a Smartlead campaign sequence">
-                <Megaphone size={9} /> from Smartlead
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-violet-700" title="Discovered from a campaign sequence">
+                <Megaphone size={9} /> from Campaign
               </span>
             )}
           </div>
@@ -323,7 +323,7 @@ function TemplateCard({ t, onEdit, onDelete }: { t: TemplateRow; onEdit: () => v
 
       {t.linkedCampaigns.length > 0 && (
         <div className="border-t border-slate-100 pt-2.5">
-          <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Linked Smartlead campaigns ({t.linkedCampaigns.length})</p>
+          <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Linked campaigns ({t.linkedCampaigns.length})</p>
           <ul className="space-y-1">
             {t.linkedCampaigns.slice(0, 3).map((c) => (
               <li key={c.id} className="flex items-center gap-1.5 text-[11px]">
@@ -376,17 +376,17 @@ function lifecycleStyle(l: Lifecycle): { cls: string; icon: React.ReactElement; 
   if (l === "running") return {
     cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
     icon: <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />,
-    hint: "At least one linked Smartlead campaign is currently active",
+    hint: "At least one linked campaign is currently active",
   };
   if (l === "past") return {
     cls: "bg-slate-100 text-slate-600 border-slate-200",
     icon: <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />,
-    hint: "Was used in Smartlead campaigns that are now paused or completed",
+    hint: "Was used in campaigns that are now paused or completed",
   };
   return {
     cls: "bg-violet-50 text-violet-700 border-violet-200",
     icon: <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />,
-    hint: "Managed template — not yet linked to a Smartlead campaign",
+    hint: "Managed template — not yet linked to a campaign",
   };
 }
 
@@ -502,7 +502,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
             <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><FileText size={15} /></span>
             <div>
               <h2 className="text-[14px] font-bold text-slate-900">{isEdit ? "Edit template" : "New template"}</h2>
-              <p className="text-[11px] text-slate-500">{isEdit ? "Update the template details" : "Paste, upload, or import from Smartlead"}</p>
+              <p className="text-[11px] text-slate-500">{isEdit ? "Update the template details" : "Paste, upload, or import from a campaign"}</p>
             </div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={15} /></button>
@@ -513,7 +513,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
             {([
               { key: "paste" as const, label: "Paste", icon: ClipboardEdit },
               { key: "upload" as const, label: "Upload file", icon: FileUp },
-              { key: "smartlead" as const, label: "Import from Smartlead", icon: Megaphone, disabled: !smartleadConfigured },
+              { key: "smartlead" as const, label: "Import from Campaigns", icon: Megaphone, disabled: !smartleadConfigured },
             ]).map((m) => {
               const active = mode === m.key;
               const Icon = m.icon;
@@ -523,7 +523,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                   onClick={() => !m.disabled && setMode(m.key)}
                   disabled={m.disabled}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${active ? "bg-white text-[#6800FF] shadow-sm border border-slate-200" : "text-slate-600 hover:bg-white"}`}
-                  title={m.disabled ? "Smartlead not configured" : undefined}
+                  title={m.disabled ? "Campaign import not configured" : undefined}
                 >
                   <Icon size={11} /> {m.label}
                 </button>
@@ -659,9 +659,9 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
               />
             </div>
             <div className="col-span-2">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Linked Smartlead campaigns <span className="text-slate-400 font-normal normal-case">(used for hot/mild/cold)</span></label>
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Linked campaigns <span className="text-slate-400 font-normal normal-case">(used for hot/mild/cold)</span></label>
               {smartleadCampaigns.length === 0 ? (
-                <p className="mt-1 text-[11px] text-slate-400 italic">No Smartlead campaigns linked to this client yet.</p>
+                <p className="mt-1 text-[11px] text-slate-400 italic">No campaigns linked to this client yet.</p>
               ) : (
                 <div className="mt-1.5 grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto">
                   {smartleadCampaigns.map((c) => {

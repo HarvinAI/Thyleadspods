@@ -8,7 +8,7 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
 import { recordDailySnapshot } from "@/lib/accounts-sync";
-import { type AccountColumn } from "@/lib/accounts-columns";
+import { CATALOG_COLUMNS, type AccountColumn } from "@/lib/accounts-columns";
 import { buildRawExtras, extractExtras, resolveColumnHeaders } from "@/lib/accounts-extract";
 
 export const maxDuration = 120;
@@ -98,7 +98,14 @@ export async function POST(req: NextRequest) {
 
   await migrateLegacyGlobalSheet();
   const existingConfig = await AccountsSheet.findOne({ projectId }).select("columns").lean<{ columns?: AccountColumn[] }>();
-  const userCols = (existingConfig?.columns || []).filter((c) => !c.system);
+  const existingUserCols = (existingConfig?.columns || []).filter((c) => !c.system);
+  const existingKeys = new Set(existingUserCols.map((c) => c.key));
+  const autoAttached: AccountColumn[] = [];
+  for (const cat of CATALOG_COLUMNS) {
+    if (existingKeys.has(cat.key)) continue;
+    if (detectColumn(headers, cat.needles || [])) autoAttached.push({ ...cat });
+  }
+  const userCols = [...existingUserCols, ...autoAttached];
   const resolvedCols = resolveColumnHeaders(userCols, headers);
 
   const parsed: { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> }[] = [];
@@ -123,6 +130,12 @@ export async function POST(req: NextRequest) {
   const allRowsList = parsed.map((p) => p.domain);
 
   const updatedColumns = userCols.length > 0 ? resolvedCols : undefined;
+  if (autoAttached.length > 0 && updatedColumns) {
+    for (const c of updatedColumns) {
+      const wasAuto = autoAttached.find((a) => a.key === c.key);
+      if (wasAuto) c.system = false;
+    }
+  }
 
   const $set: Record<string, unknown> = {
     projectId,

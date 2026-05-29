@@ -182,10 +182,10 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
             onClick={() => fetchData({ force: true })}
             disabled={loading || forceRefreshing}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 rounded-lg transition-colors"
-            title="Bypass cache and pull the latest mailboxes from Smartlead"
+            title="Bypass cache and pull the latest mailboxes"
           >
             {forceRefreshing ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
-            {forceRefreshing ? "Syncing…" : "Sync Smartlead"}
+            {forceRefreshing ? "Syncing…" : "Sync Mailboxes"}
           </button>
           <button onClick={() => fetchData()} disabled={loading || forceRefreshing} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh (uses 3-min cache)">
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
@@ -193,7 +193,7 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
         </div>
       </div>
       {lastSyncedLabel && (
-        <p className="px-4 pt-2 -mb-1 text-[10.5px] text-slate-400">Last synced from Smartlead {lastSyncedLabel}</p>
+        <p className="px-4 pt-2 -mb-1 text-[10.5px] text-slate-400">Last synced {lastSyncedLabel}</p>
       )}
 
       <div className="px-4 py-3 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -256,12 +256,12 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
       {data && data.configured === false && (
         <div className="m-4 p-3 text-[12px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2">
           <AlertTriangle size={13} />
-          Smartlead is not configured on the server.
+          Mailboxes are not configured on the server.
         </div>
       )}
       {data && data.configured && (data.campaigns?.length ?? 0) === 0 && (
         <div className="m-4 p-3 text-[12px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg">
-          No Smartlead campaigns linked to this client yet. Attach campaign IDs from the Campaign Details tab so we can surface their mailboxes here.
+          No campaigns linked to this client yet. Attach campaign IDs from the Campaign Details tab so we can surface their mailboxes here.
         </div>
       )}
 
@@ -533,7 +533,7 @@ function WarmupPanel({ w }: { w: WarmupInfo }) {
   if (!w.status && !w.startDate) {
     return (
       <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11.5px] text-slate-500">
-        No warm-up data reported by Smartlead for this mailbox.
+        No warm-up data reported for this mailbox.
       </div>
     );
   }
