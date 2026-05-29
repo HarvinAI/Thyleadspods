@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 
@@ -42,9 +43,7 @@ type LeadListResponse = {
 };
 
 export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void }) {
-  const [data, setData] = useState<LeadListResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { data, loading, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
   const [search, setSearch] = useState("");
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
@@ -57,23 +56,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<"table" | "sheet">("table");
 
-  const fetchData = useCallback(async () => {
-    if (!actorEmail) return;
-    setLoading(true);
-    setError("");
-    try {
-      const res = await fetch(`/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
-      const json = await res.json();
-      if (!res.ok) { setError(json.error || "Failed to load leads"); return; }
-      setData(json);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error");
-    } finally {
-      setLoading(false);
-    }
-  }, [projectId, actorEmail]);
-
-  useEffect(() => { void fetchData(); }, [fetchData]);
 
   useEffect(() => {
     if (!focusLeadId || loading) return;

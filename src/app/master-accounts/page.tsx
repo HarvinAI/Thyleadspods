@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/auth-context";
+import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { Building2, Search, Loader2, RefreshCw, Filter, ChevronDown, ChevronUp, Megaphone } from "lucide-react";
 
 type ClientLink = { projectId: string; clientName: string };
@@ -92,31 +93,14 @@ function CampaignsCell({ campaigns }: { campaigns: string[] }) {
 export default function MasterAccountsPage() {
   const { user, hydrated } = useAuth();
   const canAccess = !!user && ["admin", "superadmin"].includes(user.role);
-  const [data, setData] = useState<Response | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [sharedOnly, setSharedOnly] = useState(false);
 
-  const fetchData = useCallback(async () => {
-    if (!user?.email) return;
-    setLoading(true);
-    setError("");
-    try {
-      const res = await fetch(`/api/admin/master-accounts?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
-      const json = await res.json();
-      if (!res.ok) { setError(json.error || "Failed to load accounts"); return; }
-      setData(json);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error");
-    } finally {
-      setLoading(false);
-    }
-  }, [user?.email]);
-
-  useEffect(() => { if (canAccess) void fetchData(); }, [canAccess, fetchData]);
+  const fetchKey = canAccess && user?.email ? `/api/admin/master-accounts?actor=${encodeURIComponent(user.email)}` : null;
+  const { data, loading, error, refresh } = useCachedFetch<Response>(fetchKey);
+  const fetchData = refresh;
 
   const columns = useMemo<Column[]>(() => data?.columns || [], [data?.columns]);
   const accounts = useMemo<MasterAccount[]>(() => data?.accounts || [], [data?.accounts]);

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { Sparkles, Loader2, RefreshCw, ExternalLink, AlertTriangle, Search, DollarSign, Users as UsersIcon, TrendingUp, Briefcase, Rocket, ChevronDown, ChevronUp, X } from "lucide-react";
 
 type WindowDays = 7 | 14 | 30 | 60;
@@ -85,10 +86,8 @@ function fmtDate(iso: string): string {
 }
 
 export default function AccountIntelligence({ projectId, actorEmail }: { projectId: string; actorEmail: string }) {
-  const [data, setData] = useState<Payload | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data, loading, error, refresh: load } = useCachedFetch<Payload>(actorEmail ? `/api/accounts/intelligence?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}` : null);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
   const [refreshMsg, setRefreshMsg] = useState("");
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<NewsCategory | "all">("all");
@@ -99,22 +98,6 @@ export default function AccountIntelligence({ projectId, actorEmail }: { project
   const cancelRef = useRef(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await fetch(`/api/accounts/intelligence?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
-      const json = await res.json();
-      if (!res.ok) { setError(json.error || "Failed to load"); return; }
-      setData(json);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error");
-    } finally {
-      setLoading(false);
-    }
-  }, [projectId, actorEmail]);
-
-  useEffect(() => { void load(); }, [load]);
 
   async function refresh(opts?: { force?: boolean; domains?: string[] }) {
     setRefreshing(true);

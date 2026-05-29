@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import { accountDemoScore } from "@/lib/account-score";
+import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { ALL_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs, type PortalTab } from "@/lib/data-types";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
@@ -125,6 +126,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
   const [focusLeadId, setFocusLeadId] = useState<string | null>(null);
+  const [mountedTabs, setMountedTabs] = useState<Set<string>>(() => new Set([initialTab]));
+  const markTabMounted = useCallback((tab: string) => {
+    setMountedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
+  }, []);
+  useEffect(() => { markTabMounted(activeTab); }, [activeTab, markTabMounted]);
   const [subSidebarCollapsed, setSubSidebarCollapsed] = useState<boolean>(false);
   useEffect(() => {
     try {
@@ -473,6 +479,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <button
                       key={t.key}
                       onClick={() => setActiveTab(t.key)}
+                    onMouseEnter={() => markTabMounted(t.key)}
                       className={`relative w-full p-2 rounded-lg flex items-center justify-center transition-colors ${
                         active ? "bg-[#6800FF] text-white shadow-sm" : "text-slate-700 hover:bg-slate-100"
                       }`}
@@ -491,6 +498,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   <button
                     key={t.key}
                     onClick={() => setActiveTab(t.key)}
+                    onMouseEnter={() => markTabMounted(t.key)}
                     className={`w-full text-left px-2.5 py-2 rounded-lg text-[13px] flex items-center justify-between gap-2 transition-colors ${
                       active ? "bg-[#6800FF] text-white font-semibold shadow-sm" : "text-slate-700 hover:bg-slate-100"
                     }`}
@@ -1024,7 +1032,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         </section>
         )}
 
-        {activeTab === "campaigns" && project && (
+        {project && mountedTabs.has("campaigns") && (
+          <div style={{ display: activeTab === "campaigns" ? undefined : "none" }}>
           <CampaignDetails
             projectId={project.id}
             clientName={clientName}
@@ -1038,34 +1047,49 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               }
             }}
           />
+          </div>
         )}
 
-        {activeTab === "accounts" && project && (
-          <LeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={(leadId) => { setFocusLeadId(leadId); setActiveTab("leads"); }} />
+        {project && mountedTabs.has("accounts") && (
+          <div style={{ display: activeTab === "accounts" ? undefined : "none" }}>
+            <LeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={(leadId) => { setFocusLeadId(leadId); setActiveTab("leads"); }} />
+          </div>
         )}
 
-        {activeTab === "intelligence" && project && (
-          <AccountIntelligence projectId={project.id} actorEmail={user?.email || ""} />
+        {project && mountedTabs.has("intelligence") && (
+          <div style={{ display: activeTab === "intelligence" ? undefined : "none" }}>
+            <AccountIntelligence projectId={project.id} actorEmail={user?.email || ""} />
+          </div>
         )}
 
-        {activeTab === "inbox" && project && (
-          <ClientInbox projectId={project.id} />
+        {project && mountedTabs.has("inbox") && (
+          <div style={{ display: activeTab === "inbox" ? undefined : "none" }}>
+            <ClientInbox projectId={project.id} />
+          </div>
         )}
 
-        {activeTab === "leads" && project && (
-          <ClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={focusLeadId} onFocusConsumed={() => setFocusLeadId(null)} />
+        {project && mountedTabs.has("leads") && (
+          <div style={{ display: activeTab === "leads" ? undefined : "none" }}>
+            <ClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={focusLeadId} onFocusConsumed={() => setFocusLeadId(null)} />
+          </div>
         )}
 
-        {activeTab === "templates" && project && (
-          <ClientTemplates projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+        {project && mountedTabs.has("templates") && (
+          <div style={{ display: activeTab === "templates" ? undefined : "none" }}>
+            <ClientTemplates projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+          </div>
         )}
 
-        {activeTab === "reports" && project && (
-          <ReportsOverview projectId={project.id} title={`${clientName} Report`} subtitle="Performance and insights for this client" />
+        {project && mountedTabs.has("reports") && (
+          <div style={{ display: activeTab === "reports" ? undefined : "none" }}>
+            <ReportsOverview projectId={project.id} title={`${clientName} Report`} subtitle="Performance and insights for this client" />
+          </div>
         )}
 
-        {activeTab === "mailboxes" && project && (
-          <ClientMailboxes projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+        {project && mountedTabs.has("mailboxes") && (
+          <div style={{ display: activeTab === "mailboxes" ? undefined : "none" }}>
+            <ClientMailboxes projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+          </div>
         )}
 
         {activeTab === "onboarding" && project && canViewOnboarding && (
@@ -1723,9 +1747,7 @@ function FilterSelect<T extends string>({
 }
 
 function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void }) {
-  const [data, setData] = useState<LeadListResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { data, loading, error, refresh: fetchData, setData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/accounts/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
   const [search, setSearch] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -1754,23 +1776,6 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
   const [tagModalOpen, setTagModalOpen] = useState(false);
   const [tagTargets, setTagTargets] = useState<string[]>([]);
 
-  const fetchData = useCallback(async () => {
-    if (!actorEmail) return;
-    setLoading(true);
-    setError("");
-    try {
-      const res = await fetch(`/api/accounts/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
-      const json = await res.json();
-      if (!res.ok) { setError(json.error || "Failed to load accounts"); return; }
-      setData(json);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error");
-    } finally {
-      setLoading(false);
-    }
-  }, [projectId, actorEmail]);
-
-  useEffect(() => { void fetchData(); }, [fetchData]);
 
   const handleUpload = useCallback(async (file: File) => {
     if (!actorEmail) return;
