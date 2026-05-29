@@ -5,6 +5,7 @@ import { fetchCampaign, fetchCampaignEmailAccounts, fetchAllEmailAccounts } from
 import { getCachedResponse } from "@/lib/route-cache";
 import { resolveClientCampaignIds } from "@/lib/templates-sync";
 import { classifyProvider, detectBan, buildIssues, getConnectionFlags, type MailboxIssue, type BanInfo, type WarmupInfo } from "@/lib/mailbox-health";
+import { isDemoProject, demoMailboxes } from "@/lib/demo-data";
 
 export const maxDuration = 60;
 
@@ -343,6 +344,7 @@ async function composePortalMailboxes(projectId: string, opts?: { force?: boolea
 export async function GET(req: NextRequest) {
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  if (isDemoProject(projectId)) return NextResponse.json(demoMailboxes());
 
   if (!process.env.SMARTLEAD_API_KEY) {
     return NextResponse.json({

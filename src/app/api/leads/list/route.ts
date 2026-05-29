@@ -7,6 +7,7 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { syncLeadsFromGoogleSheet, recordLeadsSyncError } from "@/lib/leads-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
 import { defaultLeadColumns, mergeWithDefaults, sortForDisplay, isDefaultLeadKey, type LeadColumn } from "@/lib/leads-columns";
+import { isDemoProject, demoLeadsList } from "@/lib/demo-data";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -40,6 +41,9 @@ export async function GET(req: NextRequest) {
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   if (!projectId) {
     return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  }
+  if (isDemoProject(projectId)) {
+    return NextResponse.json(demoLeadsList());
   }
 
   await connectDB();

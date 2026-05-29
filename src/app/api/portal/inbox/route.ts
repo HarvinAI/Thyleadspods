@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
 import InboxThread from "@/lib/models/inbox-thread";
 import { fetchAllCampaigns, fetchLeadCategories } from "@/lib/smartlead";
+import { isDemoProject, demoInbox } from "@/lib/demo-data";
 
 function normalize(s: string): string {
   return (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -50,6 +51,7 @@ export async function GET(req: NextRequest) {
 
   const campaignParam = (req.nextUrl.searchParams.get("campaign") || "all").trim();
   const q = (req.nextUrl.searchParams.get("q") || "").trim();
+  if (isDemoProject(projectId)) return NextResponse.json(demoInbox(campaignParam, q));
   const unread = req.nextUrl.searchParams.get("unread") === "1";
   const limit = Math.min(200, Math.max(1, Number(req.nextUrl.searchParams.get("limit") || 50)));
   const offset = Math.max(0, Number(req.nextUrl.searchParams.get("offset") || 0));

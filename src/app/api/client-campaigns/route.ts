@@ -2,12 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import { createSmartleadCampaign, addSmartleadSequences } from "@/lib/smartlead";
+import { isDemoProject, demoClientCampaigns } from "@/lib/demo-data";
 
 export async function GET(req: NextRequest) {
   await connectDB();
   const projectId = req.nextUrl.searchParams.get("projectId");
   if (!projectId) {
     return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  }
+  if (isDemoProject(projectId)) {
+    return NextResponse.json(demoClientCampaigns());
   }
   const includeArchived = req.nextUrl.searchParams.get("includeArchived") === "1";
   const filter: Record<string, unknown> = { projectId };

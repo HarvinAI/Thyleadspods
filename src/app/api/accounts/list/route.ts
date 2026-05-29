@@ -5,6 +5,7 @@ import Project from "@/lib/models/project";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import { buildAccountLeadLinks } from "@/lib/account-lead-map";
+import { isDemoProject, demoAccountsList } from "@/lib/demo-data";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
@@ -66,6 +67,9 @@ export async function GET(req: NextRequest) {
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   if (!projectId) {
     return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  }
+  if (isDemoProject(projectId)) {
+    return NextResponse.json(demoAccountsList());
   }
 
   await connectDB();

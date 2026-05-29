@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import AccountNews from "@/lib/models/account-news";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { isDemoProject, demoIntelligence } from "@/lib/demo-data";
 import { configuredProviders, isNewsConfigured, normalizeWindowDays, searchCompanyNews, type NewsItem } from "@/lib/news-search";
 
 export const maxDuration = 60;
@@ -36,6 +37,7 @@ export async function GET(req: NextRequest) {
   }
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  if (isDemoProject(projectId)) return NextResponse.json(demoIntelligence());
 
   await connectDB();
   const rows = await loadAccountRows(projectId);

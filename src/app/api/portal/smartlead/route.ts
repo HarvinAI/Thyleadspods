@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
 import { fetchAllCampaigns, fetchCampaignAnalytics, fetchCampaignWithAnalytics, getCampaignReplyMetrics } from "@/lib/smartlead";
+import { isDemoProject, demoCampaigns } from "@/lib/demo-data";
 
 const EMPTY_TOTALS = {
   sent: 0, replies: 0, uniqueReplies: 0, positiveReplies: 0, bounces: 0, unsubscribes: 0,
@@ -48,6 +49,7 @@ export async function GET(req: NextRequest) {
   if (!projectId) {
     return NextResponse.json({ error: "projectId required" }, { status: 400 });
   }
+  if (isDemoProject(projectId)) return NextResponse.json(demoCampaigns());
 
   await connectDB();
   const project = await Project.findOne({ id: projectId }).lean<{ smartleadCampaignIds?: string[]; clientName?: string }>();
