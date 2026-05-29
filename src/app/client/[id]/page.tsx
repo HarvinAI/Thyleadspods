@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
+import { accountDemoScore } from "@/lib/account-score";
 import { ALL_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs, type PortalTab } from "@/lib/data-types";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
@@ -1887,14 +1888,12 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
   const demoEnabled = !detected.finalScore && !!(demoKeys.mau || demoKeys.category);
 
   const demoScoreFor = useCallback((extras: Record<string, string>, leadCount: number): number => {
-    const real = (s: string) => { const t = s.trim().toLowerCase(); return !!t && t !== "unknown" && t !== "general" && t !== "n/a" && t !== "-"; };
-    const cat = demoKeys.category ? String(extras[demoKeys.category] || "") : "";
-    const sub = demoKeys.subCategory ? String(extras[demoKeys.subCategory] || "") : "";
-    const mau = Number(String(demoKeys.mau ? extras[demoKeys.mau] || "" : "").replace(/[^0-9.]/g, ""));
-    let mauScore = 0;
-    if (Number.isFinite(mau) && mau > 0) mauScore = Math.max(0, Math.min(40, ((Math.log10(mau) - 2) / 6) * 40));
-    const leadScore = Math.min(30, Math.max(0, leadCount) * 3);
-    return Math.round(Math.max(0, Math.min(100, mauScore + leadScore + (real(cat) ? 15 : 0) + (real(sub) ? 15 : 0))));
+    return accountDemoScore({
+      mau: demoKeys.mau ? extras[demoKeys.mau] : undefined,
+      category: demoKeys.category ? extras[demoKeys.category] : undefined,
+      subCategory: demoKeys.subCategory ? extras[demoKeys.subCategory] : undefined,
+      leadCount,
+    });
   }, [demoKeys]);
 
   const enriched = useMemo(() => flatRows.map((r) => {

@@ -3,15 +3,17 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import AccountsSheet from "@/lib/models/accounts-sheet";
+import LeadsSheet from "@/lib/models/leads-sheet";
 import ClientCampaign from "@/lib/models/client-campaign";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
+import { accountDemoScore } from "@/lib/account-score";
 
 export const maxDuration = 60;
 
 const MAX_ROWS = 5000;
 
-const EXCLUDE_KEYS = new Set(["business_motion", "fit_score", "intent_score", "why_new_score", "reach_score", "added_on", "technologies", "in_campaign"]);
+const EXCLUDE_KEYS = new Set(["business_motion", "fit_score", "intent_score", "why_new_score", "reach_score", "final_score", "added_on", "technologies", "in_campaign"]);
 const ALIAS_KEYS: Record<string, string> = { industry: "category", location: "geography" };
 const canonicalKey = (key: string): string => ALIAS_KEYS[key] || key;
 
@@ -35,6 +37,8 @@ type MasterAccount = {
   clients: { projectId: string; clientName: string }[];
   clientCount: number;
   campaigns: string[];
+  leadCount: number;
+  score: number;
 };
 
 export async function GET(req: NextRequest) {
@@ -45,11 +49,23 @@ export async function GET(req: NextRequest) {
   }
 
   await connectDB();
-  const [sheets, projects, clientCampaigns] = await Promise.all([
+  const [sheets, projects, clientCampaigns, leadsSheets] = await Promise.all([
     AccountsSheet.find({}).select("projectId rows columns").lean<Array<{ projectId: string; rows?: StoredRow[]; columns?: ColumnConfig[] }>>(),
     Project.find({}).select("id clientName").lean<Array<{ id: string; clientName?: string }>>(),
     ClientCampaign.find({ status: "active", archived: { $ne: true } }).select("projectId name").lean<Array<{ projectId: string; name: string }>>(),
+    LeadsSheet.find({}).select("rows").lean<Array<{ rows?: Array<{ extras?: Record<string, string> }> }>>(),
   ]);
+
+  const leadCountByRoot = new Map<string, number>();
+  for (const ls of leadsSheets) {
+    for (const lr of ls.rows || []) {
+      const e = lr.extras || {};
+      const site = (e.website || e.domain || e.company_website || e.url || "").trim();
+      const key = rootKeyFor(normalizeDomain(site));
+      if (!key) continue;
+      leadCountByRoot.set(key, (leadCountByRoot.get(key) || 0) + 1);
+    }
+  }
 
   const clientNameById = new Map<string, string>();
   for (const p of projects) clientNameById.set(p.id, p.clientName || p.id);
@@ -83,7 +99,7 @@ export async function GET(req: NextRequest) {
       const key = r.rootKey || rootKeyFor(domain) || domain;
       let acc = byRoot.get(key);
       if (!acc) {
-        acc = { rootKey: key, displayDomain: domain, company: r.company || "", extras: {}, clients: [], clientCount: 0, campaigns: [] };
+        acc = { rootKey: key, displayDomain: domain, company: r.company || "", extras: {}, clients: [], clientCount: 0, campaigns: [], leadCount: 0, score: 0 };
         byRoot.set(key, acc);
       }
       if (!acc.company && r.company) acc.company = r.company;
@@ -107,8 +123,10 @@ export async function GET(req: NextRequest) {
     const names: string[] = [];
     for (const c of a.clients) for (const n of campaignsByProject.get(c.projectId) || []) if (!names.includes(n)) names.push(n);
     a.campaigns = names;
+    a.leadCount = leadCountByRoot.get(a.rootKey) || 0;
+    a.score = accountDemoScore({ mau: a.extras.mau, category: a.extras.category, subCategory: a.extras.sub_category, leadCount: a.leadCount });
   }
-  all.sort((a, b) => b.clientCount - a.clientCount || a.displayDomain.localeCompare(b.displayDomain));
+  all.sort((a, b) => b.score - a.score || b.clientCount - a.clientCount || a.displayDomain.localeCompare(b.displayDomain));
 
   const totalAccounts = all.length;
   const accounts = all.slice(0, MAX_ROWS);

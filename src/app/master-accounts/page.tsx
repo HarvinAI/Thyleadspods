@@ -15,7 +15,17 @@ type MasterAccount = {
   clients: ClientLink[];
   clientCount: number;
   campaigns: string[];
+  leadCount: number;
+  score: number;
 };
+
+function ScorePill({ value }: { value: number }) {
+  const cls = value >= 80 ? "bg-emerald-50 text-emerald-700"
+    : value >= 60 ? "bg-sky-50 text-sky-700"
+    : value >= 40 ? "bg-amber-50 text-amber-700"
+    : "bg-rose-50 text-rose-700";
+  return <span className={`inline-flex items-center justify-center min-w-[34px] px-2 py-0.5 rounded-md text-[11.5px] font-bold tabular-nums ${cls}`}>{Math.round(value)}</span>;
+}
 type Response = {
   accounts: MasterAccount[];
   columns: Column[];
@@ -220,6 +230,7 @@ export default function MasterAccountsPage() {
             <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur text-slate-500 text-[10px] font-bold uppercase tracking-wider">
               <tr>
                 <th className="px-4 py-2.5 text-left border-b border-slate-200 w-[230px] min-w-[200px] max-w-[230px]">Account</th>
+                <th className="px-3 py-2.5 text-center border-b border-slate-200 w-[70px]">Score</th>
                 {columns.map((c) => (
                   <th key={c.key} className="px-3 py-2.5 text-left border-b border-slate-200 whitespace-nowrap min-w-[130px]">{c.label}</th>
                 ))}
@@ -239,6 +250,7 @@ export default function MasterAccountsPage() {
                       </div>
                     </div>
                   </td>
+                  <td className="px-3 py-3 text-center border-b border-slate-100"><ScorePill value={a.score} /></td>
                   {columns.map((c) => {
                     const v = String(a.extras?.[c.key] ?? "").trim();
                     return (
