@@ -10,7 +10,14 @@ export async function connectDB() {
     throw new Error("MONGO_URI is not defined in environment variables");
   }
   if (!cached.promise) {
-    cached.promise = mongoose.connect(uri);
+    cached.promise = mongoose.connect(uri, {
+      maxPoolSize: 50,
+      minPoolSize: 5,
+      serverSelectionTimeoutMS: 8000,
+      socketTimeoutMS: 45000,
+      maxIdleTimeMS: 60000,
+      compressors: ["zlib"],
+    });
   }
   cached.conn = await cached.promise;
   return cached.conn;

@@ -11,6 +11,10 @@ import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
 import { syncFromGoogleSheet, recordSyncError } from "@/lib/accounts-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
+import { runOnce } from "@/lib/background-sync";
+
+const ACCT_SYNC_TTL_MS = 60_000;
+const ACCT_LINKS_TTL_MS = 60_000;
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -111,46 +115,22 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "project not found" }, { status: 404 });
   }
 
-  let snapshot: typeof initialSnapshot = initialSnapshot;
+  const snapshot: typeof initialSnapshot = initialSnapshot;
 
-  let syncedNow = false;
-  let syncError = "";
+  const syncedNow = false;
+  const syncError = "";
   const gs = snapshot?.googleSheet;
   if (gs?.spreadsheetId && gs.tabTitle && isApiKeyConfigured()) {
-    const STALE_MS = 60_000;
-    const lastSyncMs = gs.lastSyncAt ? new Date(gs.lastSyncAt).getTime() : 0;
-    const isFirstSync = !snapshot?.rows || snapshot.rows.length === 0;
-    const isStale = isFirstSync || Date.now() - lastSyncMs > STALE_MS;
-
-    const userCols = (snapshot?.columns || []).filter((c) => !c.system);
-    const needsColumnHeal = !isFirstSync && userCols.length === 0;
-
-    if (isFirstSync || needsColumnHeal) {
-      try {
-        await syncFromGoogleSheet({
-          projectId,
-          spreadsheetId: gs.spreadsheetId,
-          tabTitle: gs.tabTitle,
-          tabSheetId: gs.tabSheetId ?? null,
-          sheetUrl: gs.sheetUrl,
-          actor,
-        });
-        syncedNow = true;
-        snapshot = await AccountsSheet.findOne({ projectId }).lean<typeof snapshot>();
-      } catch (e) {
-        syncError = e instanceof Error ? e.message : "Sync failed";
-        await recordSyncError(projectId, syncError);
-      }
-    } else if (isStale) {
-      void syncFromGoogleSheet({
+    runOnce(`acct-sync:${projectId}`, ACCT_SYNC_TTL_MS, () =>
+      syncFromGoogleSheet({
         projectId,
-        spreadsheetId: gs.spreadsheetId,
-        tabTitle: gs.tabTitle,
+        spreadsheetId: gs.spreadsheetId!,
+        tabTitle: gs.tabTitle!,
         tabSheetId: gs.tabSheetId ?? null,
         sheetUrl: gs.sheetUrl,
         actor,
-      }).catch((e) => recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {}));
-    }
+      }).catch((e) => recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {})),
+    );
   }
 
   if (!snapshot) {
@@ -196,10 +176,9 @@ export async function GET(req: NextRequest) {
     const leadsUpdated = leadsMeta?.updatedAt ? new Date(leadsMeta.updatedAt).getTime() : 0;
     const isStale = !snapshot.leadLinks || !snapshot.leadsMappedAt || leadsUpdated > mappedAt;
 
-    let links: Record<string, LeadRef[]> = snapshot.leadLinks || {};
+    const links: Record<string, LeadRef[]> = snapshot.leadLinks || {};
     if (hasLeadsSheet && isStale) {
-      const built = await buildAccountLeadLinks(projectId);
-      links = built.leadLinksByDomain;
+      runOnce(`acct-links:${projectId}`, ACCT_LINKS_TTL_MS, () => buildAccountLeadLinks(projectId));
     }
     for (const [domain, refs] of Object.entries(links)) {
       leadsByDomain.set(normalizeDomain(domain), Array.isArray(refs) ? refs : []);

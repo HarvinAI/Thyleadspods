@@ -12,9 +12,12 @@ import {
   fetchCampaignStatistics,
   getCampaignReplyMetrics,
 } from "@/lib/smartlead";
+import { wrap } from "@/lib/server-cache";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
+
+const REPORTS_TTL_MS = 8_000;
 
 type RangePreset = "7d" | "14d" | "30d" | "90d";
 
@@ -122,6 +125,8 @@ export async function GET(req: NextRequest) {
   const projectId = req.nextUrl.searchParams.get("projectId");
   const clientNameFilter = req.nextUrl.searchParams.get("clientName")?.trim() || "";
   const range = parseRange(req.nextUrl.searchParams.get("range"));
+  const cacheKey = `reports-overview:${projectId || "all"}:${clientNameFilter}:${range}`;
+  const payload = await wrap(cacheKey, REPORTS_TTL_MS, async () => {
   const days = daysFor(range);
 
   const today = new Date();
@@ -769,7 +774,7 @@ export async function GET(req: NextRequest) {
     }
   });
 
-  return NextResponse.json({
+  return {
     projectId: projectId || null,
     projectName,
     range,
@@ -804,7 +809,9 @@ export async function GET(req: NextRequest) {
     timingByIndustry,
     timingByPersona,
     winningPlays,
+  };
   });
+  return NextResponse.json(payload);
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

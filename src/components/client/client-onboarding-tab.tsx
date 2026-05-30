@@ -1,7 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ClipboardCheck, FileText, Download, Trash2, Loader2, Check, FilePlus, FolderOpen, AlertCircle, FileSpreadsheet, FileImage, File as FileIcon, CheckCircle2 } from "lucide-react";
+import { useCachedFetch } from "@/lib/use-cached-fetch";
+import { documentsKey } from "@/lib/tab-endpoints";
+
+type DocsResponse = { documents: ProjectDocument[] };
 
 export type OnboardingStatus = "draft" | "sent" | "in_progress" | "submitted";
 
@@ -80,9 +84,8 @@ export default function ClientOnboardingTab({
   intakeFlash?: string;
   formContent?: React.ReactNode;
 }) {
-  const [documents, setDocuments] = useState<ProjectDocument[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { data, loading, error, refresh: fetchDocs, mutate } = useCachedFetch<DocsResponse>(documentsKey(projectId));
+  const documents = useMemo<ProjectDocument[]>(() => data?.documents || [], [data]);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [dragOver, setDragOver] = useState(false);
@@ -91,23 +94,6 @@ export default function ClientOnboardingTab({
   const [deleting, setDeleting] = useState<string | null>(null);
   const [view, setView] = useState<"onboarding" | "documents">("onboarding");
   const inputRef = useRef<HTMLInputElement | null>(null);
-
-  const fetchDocs = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await fetch(`/api/portal/documents?projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
-      const json = await res.json();
-      if (!res.ok) { setError(json.error || "Failed to load documents"); return; }
-      setDocuments(json.documents || []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error");
-    } finally {
-      setLoading(false);
-    }
-  }, [projectId]);
-
-  useEffect(() => { void fetchDocs(); }, [fetchDocs]);
 
   async function uploadFiles(files: FileList | File[]) {
     setUploadError("");
@@ -143,7 +129,7 @@ export default function ClientOnboardingTab({
     setDeleting(id);
     try {
       const res = await fetch(`/api/portal/documents/${id}`, { method: "DELETE" });
-      if (res.ok) setDocuments((prev) => prev.filter((d) => d.id !== id));
+      if (res.ok) mutate((prev) => ({ documents: (prev?.documents || []).filter((d) => d.id !== id) }));
     } finally {
       setDeleting(null);
     }

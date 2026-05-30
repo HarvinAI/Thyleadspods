@@ -8,8 +8,13 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { fetchCampaignWithAnalytics, getCampaignReplyMetrics } from "@/lib/smartlead";
 import { classifyTemperature, type Temperature } from "@/lib/templates-helpers";
 import { syncSmartleadTemplates } from "@/lib/templates-sync";
+import { runOnce, lastRunAt } from "@/lib/background-sync";
+import { wrap, invalidateCached } from "@/lib/server-cache";
 
 export const maxDuration = 60;
+
+const TEMPLATES_SYNC_TTL_MS = 5 * 60_000;
+const TEMPLATES_READ_TTL_MS = 4_000;
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -81,15 +86,17 @@ export async function GET(req: NextRequest) {
   const project = await Project.findOne({ id: projectId }).select("id").lean<{ id: string }>();
   if (!project) return NextResponse.json({ error: "project not found" }, { status: 404 });
 
-  let syncSummary: { created: number; updated: number; total: number; campaigns: number } | null = null;
-  let syncError = "";
-  try {
-    syncSummary = await syncSmartleadTemplates(projectId);
-  } catch (e) {
-    syncError = e instanceof Error ? e.message : "Smartlead sync failed";
+  const syncKey = `tpl-sync:${projectId}`;
+  if (process.env.SMARTLEAD_API_KEY) {
+    runOnce(syncKey, TEMPLATES_SYNC_TTL_MS, () => syncSmartleadTemplates(projectId));
   }
+  const lastSyncedAt = lastRunAt(syncKey);
 
-  const templates = await Template.find({ projectId }).sort({ updatedAt: -1 }).lean<TemplateDoc[]>();
+  const templates = await wrap(
+    `tpl-read:${projectId}`,
+    TEMPLATES_READ_TTL_MS,
+    () => Template.find({ projectId }).sort({ updatedAt: -1 }).lean<TemplateDoc[]>(),
+  );
   const allCampaignIds = Array.from(new Set(templates.flatMap((t) => t.linkedCampaignIds || [])));
   const stats = await fetchStatsFor(allCampaignIds);
 
@@ -132,8 +139,9 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     templates: out,
     smartleadConfigured: !!process.env.SMARTLEAD_API_KEY,
-    syncSummary,
-    syncError,
+    syncSummary: null,
+    syncError: "",
+    lastSyncedAt: lastSyncedAt ? new Date(lastSyncedAt).toISOString() : null,
   });
 }
 
@@ -200,6 +208,7 @@ export async function POST(req: NextRequest) {
     sourceMeta: body.sourceMeta || {},
   });
 
+  invalidateCached(`tpl-read:${projectId}`);
   return NextResponse.json({ ok: true, id: doc.id });
 }
 
@@ -241,6 +250,7 @@ export async function PUT(req: NextRequest) {
 
   const res = await Template.updateOne({ id, projectId }, { $set });
   if (res.matchedCount === 0) return NextResponse.json({ error: "template not found" }, { status: 404 });
+  invalidateCached(`tpl-read:${projectId}`);
   return NextResponse.json({ ok: true });
 }
 
@@ -257,5 +267,6 @@ export async function DELETE(req: NextRequest) {
   await connectDB();
   const res = await Template.deleteOne({ id, projectId });
   if (res.deletedCount === 0) return NextResponse.json({ error: "template not found" }, { status: 404 });
+  invalidateCached(`tpl-read:${projectId}`);
   return NextResponse.json({ ok: true });
 }

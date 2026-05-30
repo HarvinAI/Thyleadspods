@@ -4,6 +4,9 @@ import Project from "@/lib/models/project";
 import InboxThread from "@/lib/models/inbox-thread";
 import { fetchAllCampaigns, fetchLeadCategories } from "@/lib/smartlead";
 import { isDemoProject, demoInbox } from "@/lib/demo-data";
+import { wrap } from "@/lib/server-cache";
+
+const INBOX_TTL_MS = 8_000;
 
 function normalize(s: string): string {
   return (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -56,9 +59,11 @@ export async function GET(req: NextRequest) {
   const limit = Math.min(200, Math.max(1, Number(req.nextUrl.searchParams.get("limit") || 50)));
   const offset = Math.max(0, Number(req.nextUrl.searchParams.get("offset") || 0));
 
+  const cacheKey = `portal-inbox:${projectId}:${campaignParam}:${q}:${unread ? 1 : 0}:${limit}:${offset}`;
+  const payload = await wrap(cacheKey, INBOX_TTL_MS, async () => {
   const { ids, clientName, reason } = await resolveCampaignIds(projectId);
   if (ids.length === 0) {
-    return NextResponse.json({
+    return {
       threads: [],
       total: 0,
       campaigns: [],
@@ -66,7 +71,7 @@ export async function GET(req: NextRequest) {
       unreadCount: 0,
       clientName,
       reason: reason || "no-campaigns",
-    });
+    };
   }
 
   const filter: Record<string, unknown> = { campaignId: { $in: ids } };
@@ -107,7 +112,7 @@ export async function GET(req: NextRequest) {
     fetchLeadCategories().catch(() => []),
   ]);
 
-  return NextResponse.json({
+  return {
     threads,
     total,
     unreadCount,
@@ -115,5 +120,7 @@ export async function GET(req: NextRequest) {
     campaignIds: ids,
     clientName,
     availableCategories: (availableCategories || []).map((c) => ({ id: c.id, name: c.name, description: c.description || "" })),
+  };
   });
+  return NextResponse.json(payload);
 }

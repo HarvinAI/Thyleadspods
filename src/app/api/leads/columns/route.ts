@@ -121,3 +121,26 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ ok: true, columns: normalized, resynced });
 }
+
+export async function PATCH(req: NextRequest) {
+  let body: { actor?: string; projectId?: string; columnOrder?: string[] };
+  try { body = await req.json(); }
+  catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
+
+  const actor = String(body.actor || "");
+  const role = await actorRole(actor);
+  if (role !== "superadmin" && role !== "admin" && role !== "pod") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const projectId = String(body.projectId || "").trim();
+  if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  if (!Array.isArray(body.columnOrder)) return NextResponse.json({ error: "columnOrder array required" }, { status: 400 });
+
+  const columnOrder = Array.from(new Set(body.columnOrder.map((k) => String(k || "").trim()).filter(Boolean)));
+
+  await connectDB();
+  const res = await LeadsSheet.updateOne({ projectId }, { $set: { columnOrder } });
+  if (res.matchedCount === 0) return NextResponse.json({ error: "no leads data for project" }, { status: 404 });
+  return NextResponse.json({ ok: true, columnOrder });
+}

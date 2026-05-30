@@ -5,6 +5,7 @@ import Project from "@/lib/models/project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
 import { buildAccountLeadLinks } from "@/lib/account-lead-map";
+import { rebuildProjectAccounts } from "@/lib/accounts-collection";
 
 export const maxDuration = 60;
 
@@ -37,5 +38,6 @@ export async function POST(req: NextRequest) {
   await migrateLegacyGlobalSheet();
 
   const result = await buildAccountLeadLinks(projectId);
+  void rebuildProjectAccounts(projectId).catch(() => {});
   return NextResponse.json({ ok: true, accounts: result.accounts, leads: result.leads, links: result.links });
 }

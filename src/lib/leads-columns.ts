@@ -75,6 +75,19 @@ export function sortForDisplay(cols: LeadColumn[]): LeadColumn[] {
   return [...sys, ...rest];
 }
 
+export function applyColumnOrder(cols: LeadColumn[], order?: string[] | null): LeadColumn[] {
+  if (!order || order.length === 0) return cols;
+  const idx = new Map(order.map((k, i) => [k, i] as const));
+  return cols
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => {
+      const ai = idx.has(a.c.key) ? (idx.get(a.c.key) as number) : Number.MAX_SAFE_INTEGER;
+      const bi = idx.has(b.c.key) ? (idx.get(b.c.key) as number) : Number.MAX_SAFE_INTEGER;
+      return ai !== bi ? ai - bi : a.i - b.i;
+    })
+    .map((x) => x.c);
+}
+
 function tokenize(s: string): string[] {
   return s
     .toLowerCase()

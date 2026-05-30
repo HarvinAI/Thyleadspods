@@ -4,6 +4,7 @@ import { fetchTabRows } from "@/lib/google-sheets";
 import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { CATALOG_COLUMNS, detectHeader, type AccountColumn } from "@/lib/accounts-columns";
 import { buildRawExtras, extractExtras, resolveColumnHeaders } from "@/lib/accounts-extract";
+import { rebuildProjectAccounts } from "@/lib/accounts-collection";
 
 function todayKey(d: Date = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -193,6 +194,8 @@ export async function syncFromGoogleSheet(args: {
     allDomains: uniqueDomainsList,
     allRows: allRowsList,
   });
+
+  void rebuildProjectAccounts(args.projectId).catch(() => {});
 
   return {
     uploaded: parsed.length,

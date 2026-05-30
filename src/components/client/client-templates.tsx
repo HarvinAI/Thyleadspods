@@ -1,8 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, Flame, Snowflake, Thermometer, CircleDot, ExternalLink, RefreshCw, Save } from "lucide-react";
 import { htmlToPlainPreview, parseEmailFile, type Temperature } from "@/lib/templates-helpers";
+import { useCachedFetch } from "@/lib/use-cached-fetch";
+import { templatesKey } from "@/lib/tab-endpoints";
+
+type TemplatesResponse = { templates: TemplateRow[]; smartleadConfigured: boolean };
 
 type Status = "active" | "paused" | "draft";
 
@@ -36,42 +40,22 @@ type SyncSummary = { created: number; updated: number; total: number; campaigns:
 type SmartleadCampaignLite = { id: number; name: string; status: string };
 
 export default function ClientTemplates({ projectId, clientName, actorEmail }: { projectId: string; clientName: string; actorEmail: string }) {
-  const [templates, setTemplates] = useState<TemplateRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { data, loading, error, refresh: fetchData } = useCachedFetch<TemplatesResponse>(
+    actorEmail ? templatesKey(projectId, actorEmail) : null,
+  );
+  const templates = useMemo<TemplateRow[]>(() => data?.templates || [], [data]);
+  const smartleadConfigured = !!data?.smartleadConfigured;
+  const [syncSummary] = useState<SyncSummary>(null);
+  const [syncError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | Status>("all");
   const [tempFilter, setTempFilter] = useState<"all" | Temperature>("all");
   const [lifecycleFilter, setLifecycleFilter] = useState<"all" | Lifecycle>("all");
-  const [syncSummary, setSyncSummary] = useState<SyncSummary>(null);
-  const [syncError, setSyncError] = useState("");
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<TemplateRow | null>(null);
 
-  const [smartleadConfigured, setSmartleadConfigured] = useState(false);
   const [smartleadCampaigns, setSmartleadCampaigns] = useState<SmartleadCampaignLite[]>([]);
-
-  const fetchData = useCallback(async () => {
-    if (!actorEmail) return;
-    setLoading(true);
-    setError("");
-    try {
-      const res = await fetch(`/api/templates?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
-      const json = await res.json();
-      if (!res.ok) { setError(json.error || "Failed to load templates"); return; }
-      setTemplates(json.templates || []);
-      setSmartleadConfigured(!!json.smartleadConfigured);
-      setSyncSummary(json.syncSummary || null);
-      setSyncError(json.syncError || "");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error");
-    } finally {
-      setLoading(false);
-    }
-  }, [projectId, actorEmail]);
-
-  useEffect(() => { void fetchData(); }, [fetchData]);
 
   useEffect(() => {
     let cancelled = false;

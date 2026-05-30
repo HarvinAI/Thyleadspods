@@ -1,0 +1,166 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB } from "@/lib/mongodb";
+import UserModel from "@/lib/models/user";
+import Project from "@/lib/models/project";
+import AccountsSheet from "@/lib/models/accounts-sheet";
+import ProjectAccount from "@/lib/models/project-account";
+import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { ensureProjectAccounts } from "@/lib/accounts-collection";
+import { isDemoProject, demoAccountsList } from "@/lib/demo-data";
+
+async function actorRole(email: string): Promise<string> {
+  const e = (email || "").toLowerCase().trim();
+  if (!e) return "";
+  if (e === SUPERADMIN_EMAIL) return "superadmin";
+  await connectDB();
+  const u = await UserModel.findOne({ email: e }).select("role").lean<{ role?: string }>();
+  return u?.role || "";
+}
+
+type SortKey =
+  | "final_score_desc" | "final_score_asc"
+  | "domain_asc" | "domain_desc"
+  | "company_asc"
+  | "added_desc" | "added_asc"
+  | "leads_desc";
+
+function sortSpec(sort: SortKey): Record<string, 1 | -1> {
+  switch (sort) {
+    case "final_score_asc": return { score: 1, domain: 1 };
+    case "domain_asc": return { domain: 1 };
+    case "domain_desc": return { domain: -1 };
+    case "company_asc": return { company: 1, domain: 1 };
+    case "added_desc": return { addedOn: -1, domain: 1 };
+    case "added_asc": return { addedOn: 1, domain: 1 };
+    case "leads_desc": return { leadCount: -1, domain: 1 };
+    case "final_score_desc":
+    default: return { score: -1, domain: 1 };
+  }
+}
+
+function bandFilter(band: string): Record<string, unknown> | null {
+  switch (band) {
+    case "high": return { score: { $gte: 80 } };
+    case "mid": return { score: { $gte: 60, $lt: 80 } };
+    case "needs": return { score: { $gte: 40, $lt: 60 } };
+    case "low": return { score: { $lt: 40 } };
+    default: return null;
+  }
+}
+
+export async function GET(req: NextRequest) {
+  const actor = req.nextUrl.searchParams.get("actor") || "";
+  const role = await actorRole(actor);
+  if (role !== "superadmin" && role !== "admin" && role !== "pod") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
+  if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+
+  if (isDemoProject(projectId)) {
+    const demo = demoAccountsList() as {
+      groups?: Array<{ rootKey?: string; company?: string; extras?: Record<string, string>; domains?: Array<{ domain: string; company?: string; extras?: Record<string, string>; leadCount?: number; leadList?: unknown[]; tags?: string[] }> }>;
+      columns?: unknown[];
+      googleSheet?: unknown;
+      source?: string;
+      updatedAt?: string | null;
+      totals?: Record<string, number>;
+      manualDnc?: string[];
+    };
+    const items = (demo.groups || []).flatMap((g) =>
+      (g.domains || []).map((d) => ({
+        domain: d.domain,
+        company: d.company || g.company || "",
+        rootKey: g.rootKey || d.domain,
+        extras: { ...(g.extras || {}), ...(d.extras || {}) },
+        tags: d.tags || [],
+        leadCount: d.leadCount || 0,
+        leadList: d.leadList || [],
+        score: null,
+        addedOn: "",
+      })),
+    );
+    return NextResponse.json({
+      items,
+      total: items.length,
+      nextCursor: null,
+      stats: { total: items.length, high: 0, good: 0, needs: 0, low: 0 },
+      columns: demo.columns || [],
+      googleSheet: demo.googleSheet || null,
+      source: demo.source || "upload",
+      updatedAt: demo.updatedAt || null,
+      totals: demo.totals || null,
+      manualDnc: demo.manualDnc || [],
+    });
+  }
+
+  await connectDB();
+  const project = await Project.findOne({ id: projectId }).select("id").lean<{ id: string }>();
+  if (!project) return NextResponse.json({ error: "project not found" }, { status: 404 });
+
+  await ensureProjectAccounts(projectId);
+
+  const limit = Math.min(5000, Math.max(1, Number(req.nextUrl.searchParams.get("limit") || 50)));
+  const offset = Math.max(0, Number(req.nextUrl.searchParams.get("cursor") || 0));
+  const q = (req.nextUrl.searchParams.get("q") || "").trim();
+  const sort = (req.nextUrl.searchParams.get("sort") || "final_score_desc") as SortKey;
+  const band = req.nextUrl.searchParams.get("band") || "all";
+  const tag = (req.nextUrl.searchParams.get("tag") || "").trim();
+
+  const filter: Record<string, unknown> = { projectId, dnc: { $ne: true } };
+  const bf = bandFilter(band);
+  if (bf) Object.assign(filter, bf);
+  if (tag) filter.tags = tag;
+  if (q) {
+    const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    filter.$or = [{ domain: rx }, { company: rx }];
+  }
+
+  const includeMeta = offset === 0;
+
+  const [items, total, statsAgg, meta] = await Promise.all([
+    ProjectAccount.find(filter)
+      .sort(sortSpec(sort))
+      .skip(offset)
+      .limit(limit)
+      .select("domain company rootKey dnc extras tags leadCount leadList score addedOn")
+      .lean(),
+    ProjectAccount.countDocuments(filter),
+    includeMeta
+      ? ProjectAccount.aggregate<{ _id: null; total: number; high: number; good: number; needs: number; low: number }>([
+          { $match: { projectId, dnc: { $ne: true } } },
+          {
+            $group: {
+              _id: null,
+              total: { $sum: 1 },
+              high: { $sum: { $cond: [{ $gte: ["$score", 80] }, 1, 0] } },
+              good: { $sum: { $cond: [{ $and: [{ $gte: ["$score", 60] }, { $lt: ["$score", 80] }] }, 1, 0] } },
+              needs: { $sum: { $cond: [{ $and: [{ $gte: ["$score", 40] }, { $lt: ["$score", 60] }] }, 1, 0] } },
+              low: { $sum: { $cond: [{ $lt: ["$score", 40] }, 1, 0] } },
+            },
+          },
+        ])
+      : Promise.resolve(null),
+    includeMeta
+      ? AccountsSheet.findOne({ projectId })
+          .select("columns googleSheet source updatedAt totals manualDnc")
+          .lean<{ columns?: unknown[]; googleSheet?: { spreadsheetId?: string } & Record<string, unknown>; source?: string; updatedAt?: Date; totals?: Record<string, number>; manualDnc?: string[] }>()
+      : Promise.resolve(null),
+  ]);
+
+  const nextCursor = offset + items.length < total ? offset + items.length : null;
+
+  const out: Record<string, unknown> = { items, total, nextCursor };
+  if (includeMeta) {
+    const s = (statsAgg && statsAgg[0]) || { total: 0, high: 0, good: 0, needs: 0, low: 0 };
+    out.stats = { total: s.total, high: s.high, good: s.good, needs: s.needs, low: s.low };
+    out.columns = meta?.columns || [];
+    out.googleSheet = meta?.googleSheet?.spreadsheetId ? meta.googleSheet : null;
+    out.source = meta?.source || "upload";
+    out.updatedAt = meta?.updatedAt ? new Date(meta.updatedAt).toISOString() : null;
+    out.totals = meta?.totals || null;
+    out.manualDnc = meta?.manualDnc || [];
+  }
+
+  return NextResponse.json(out);
+}

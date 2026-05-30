@@ -6,7 +6,10 @@ import LeadsSheet from "@/lib/models/leads-sheet";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { syncLeadsFromGoogleSheet, recordLeadsSyncError } from "@/lib/leads-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
-import { defaultLeadColumns, mergeWithDefaults, sortForDisplay, isDefaultLeadKey, type LeadColumn } from "@/lib/leads-columns";
+import { runOnce } from "@/lib/background-sync";
+
+const LEADS_SYNC_TTL_MS = 60_000;
+import { defaultLeadColumns, mergeWithDefaults, sortForDisplay, applyColumnOrder, type LeadColumn } from "@/lib/leads-columns";
 import { isDemoProject, demoLeadsList } from "@/lib/demo-data";
 
 async function actorRole(email: string): Promise<string> {
@@ -60,50 +63,29 @@ export async function GET(req: NextRequest) {
       googleSheet?: GoogleSheetMeta;
       columns?: LeadColumn[];
       hiddenDefaultKeys?: string[];
+      columnOrder?: string[];
     }>(),
   ]);
   if (!project) {
     return NextResponse.json({ error: "project not found" }, { status: 404 });
   }
 
-  let snapshot: typeof initialSnapshot = initialSnapshot;
-  let syncedNow = false;
-  let syncError = "";
+  const snapshot: typeof initialSnapshot = initialSnapshot;
+  const syncedNow = false;
+  const syncError = "";
 
   const gs = snapshot?.googleSheet;
   if (gs?.spreadsheetId && gs.tabTitle && isApiKeyConfigured()) {
-    const STALE_MS = 60_000;
-    const lastSyncMs = gs.lastSyncAt ? new Date(gs.lastSyncAt).getTime() : 0;
-    const isFirstSync = !snapshot?.rows || snapshot.rows.length === 0;
-    const hasUnmappedDefaultCol = (snapshot?.columns || []).some((c) => isDefaultLeadKey(c.key) && !c.sourceHeader);
-    const isStale = isFirstSync || hasUnmappedDefaultCol || Date.now() - lastSyncMs > STALE_MS;
-
-    if (isFirstSync || hasUnmappedDefaultCol) {
-      try {
-        await syncLeadsFromGoogleSheet({
-          projectId,
-          spreadsheetId: gs.spreadsheetId,
-          tabTitle: gs.tabTitle,
-          tabSheetId: gs.tabSheetId ?? null,
-          sheetUrl: gs.sheetUrl,
-          actor,
-        });
-        syncedNow = true;
-        snapshot = await LeadsSheet.findOne({ projectId }).lean<typeof snapshot>();
-      } catch (e) {
-        syncError = e instanceof Error ? e.message : "Sync failed";
-        await recordLeadsSyncError(projectId, syncError);
-      }
-    } else if (isStale) {
-      void syncLeadsFromGoogleSheet({
+    runOnce(`leads-sync:${projectId}`, LEADS_SYNC_TTL_MS, () =>
+      syncLeadsFromGoogleSheet({
         projectId,
-        spreadsheetId: gs.spreadsheetId,
-        tabTitle: gs.tabTitle,
+        spreadsheetId: gs.spreadsheetId!,
+        tabTitle: gs.tabTitle!,
         tabSheetId: gs.tabSheetId ?? null,
         sheetUrl: gs.sheetUrl,
         actor,
-      }).catch((e) => recordLeadsSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {}));
-    }
+      }).catch((e) => recordLeadsSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {})),
+    );
   }
 
   if (!snapshot) {
@@ -129,7 +111,7 @@ export async function GET(req: NextRequest) {
   const mergedCols = (snapshot.columns && snapshot.columns.length > 0)
     ? mergeWithDefaults(snapshot.columns)
     : defaultLeadColumns();
-  const columns = sortForDisplay(mergedCols);
+  const columns = applyColumnOrder(sortForDisplay(mergedCols), snapshot.columnOrder);
 
   const gsOut = snapshot.googleSheet?.spreadsheetId
     ? {
@@ -158,6 +140,7 @@ export async function GET(req: NextRequest) {
     googleSheet: gsOut,
     columns,
     hiddenDefaultKeys: snapshot.hiddenDefaultKeys || [],
+    columnOrder: snapshot.columnOrder || [],
     syncedNow,
     syncError,
   });

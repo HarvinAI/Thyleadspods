@@ -1,12 +1,14 @@
 "use client";
 
-import { use, useState, useMemo, useRef, useCallback, useEffect } from "react";
+import { use, useState, useMemo, useRef, useCallback, useEffect, useTransition, memo } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import { accountDemoScore } from "@/lib/account-score";
-import { useCachedFetch } from "@/lib/use-cached-fetch";
+import { useCachedFetch, prefetch } from "@/lib/use-cached-fetch";
+import { meetingsKey, tabPrefetchKeys } from "@/lib/tab-endpoints";
 import { ALL_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs, type PortalTab } from "@/lib/data-types";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
@@ -33,6 +35,38 @@ const MONTH_OPTIONS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
+
+const DEFERRED_PANEL_TABS = ["campaigns", "accounts", "intelligence", "inbox", "leads", "templates", "reports", "mailboxes", "meetings"] as const;
+
+const MemoLeadAccountsSection = memo(LeadAccountsSection);
+const MemoCampaignDetails = memo(CampaignDetails);
+const MemoAccountIntelligence = memo(AccountIntelligence);
+const MemoClientInbox = memo(ClientInbox);
+const MemoClientLeads = memo(ClientLeads);
+const MemoClientTemplates = memo(ClientTemplates);
+const MemoReportsOverview = memo(ReportsOverview);
+const MemoClientMailboxes = memo(ClientMailboxes);
+
+function TabSkeleton() {
+  return (
+    <div className="animate-pulse">
+      <div className="flex items-center justify-between mb-4">
+        <div className="h-5 w-48 bg-slate-200 rounded" />
+        <div className="h-8 w-32 bg-slate-200 rounded-lg" />
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="h-16 bg-slate-100 rounded-lg border border-slate-200" />
+        ))}
+      </div>
+      <div className="space-y-2">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="h-10 bg-slate-100 rounded-lg" />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const GEO_OPTIONS = ["India", "US", "UK", "UAE", "Canada", "Australia", "APAC", "EMEA", "Global"];
 
@@ -127,8 +161,24 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
   const [focusLeadId, setFocusLeadId] = useState<string | null>(null);
   const [mountedTabs, setMountedTabs] = useState<Set<string>>(() => new Set([initialTab]));
+  const [, startTabTransition] = useTransition();
   const markTabMounted = useCallback((tab: string) => {
-    setMountedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
+    startTabTransition(() => {
+      setMountedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
+    });
+  }, []);
+  const openLeadFromAccounts = useCallback((leadId: string) => {
+    setFocusLeadId(leadId);
+    setActiveTab("leads");
+  }, []);
+  const consumeFocusLead = useCallback(() => setFocusLeadId(null), []);
+  const consumeEditCampaignId = useCallback(() => {
+    setPendingEditCampaignId(null);
+    if (typeof window !== "undefined" && window.history.replaceState) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("edit");
+      window.history.replaceState({}, "", url.toString());
+    }
   }, []);
   useEffect(() => { markTabMounted(activeTab); }, [activeTab, markTabMounted]);
   const [subSidebarCollapsed, setSubSidebarCollapsed] = useState<boolean>(false);
@@ -215,17 +265,19 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     setSmartleadIdsDraft(unique.join(", "));
   }
 
+  const { data: meetingsData } = useCachedFetch<{ remarks?: Record<string, { remark: string; updatedAt: string; updatedBy: string }> }>(meetingsKey(id));
   useEffect(() => {
-    let ignore = false;
-    (async () => {
-      try {
-        const res = await fetch(`/api/portal/meetings?projectId=${id}`);
-        const data = await res.json();
-        if (!ignore) setClientRemarks(data.remarks || {});
-      } catch {}
-    })();
-    return () => { ignore = true; };
-  }, [id]);
+    const remarks = meetingsData?.remarks;
+    if (!remarks) return;
+    let cancelled = false;
+    queueMicrotask(() => { if (!cancelled) setClientRemarks(remarks); });
+    return () => { cancelled = true; };
+  }, [meetingsData]);
+
+  useEffect(() => {
+    if (!project?.id) return;
+    prefetch(tabPrefetchKeys(project.id, user?.email || ""));
+  }, [project?.id, user?.email]);
 
   const filtered = useMemo(() => {
     const rows = records.filter((r) => {
@@ -762,7 +814,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </>
         )}
 
-        {activeTab === "meetings" && (
+        {project && (DEFERRED_PANEL_TABS as readonly string[]).includes(activeTab) && !mountedTabs.has(activeTab) && (
+          <TabSkeleton />
+        )}
+
+        {project && mountedTabs.has("meetings") && (
+        <div style={{ display: activeTab === "meetings" ? undefined : "none" }}>
         <section>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-baseline gap-3 flex-wrap">
@@ -1030,65 +1087,59 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             );
           })()}
         </section>
+        </div>
         )}
 
         {project && mountedTabs.has("campaigns") && (
           <div style={{ display: activeTab === "campaigns" ? undefined : "none" }}>
-          <CampaignDetails
+          <MemoCampaignDetails
             projectId={project.id}
             clientName={clientName}
             editCampaignId={pendingEditCampaignId}
-            onConsumedEditId={() => {
-              setPendingEditCampaignId(null);
-              if (typeof window !== "undefined" && window.history.replaceState) {
-                const url = new URL(window.location.href);
-                url.searchParams.delete("edit");
-                window.history.replaceState({}, "", url.toString());
-              }
-            }}
+            onConsumedEditId={consumeEditCampaignId}
           />
           </div>
         )}
 
         {project && mountedTabs.has("accounts") && (
           <div style={{ display: activeTab === "accounts" ? undefined : "none" }}>
-            <LeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={(leadId) => { setFocusLeadId(leadId); setActiveTab("leads"); }} />
+            <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} />
           </div>
         )}
 
         {project && mountedTabs.has("intelligence") && (
           <div style={{ display: activeTab === "intelligence" ? undefined : "none" }}>
-            <AccountIntelligence projectId={project.id} actorEmail={user?.email || ""} />
+            <MemoAccountIntelligence projectId={project.id} actorEmail={user?.email || ""} />
           </div>
         )}
 
         {project && mountedTabs.has("inbox") && (
           <div style={{ display: activeTab === "inbox" ? undefined : "none" }}>
-            <ClientInbox projectId={project.id} />
+            <MemoClientInbox projectId={project.id} />
           </div>
         )}
 
         {project && mountedTabs.has("leads") && (
           <div style={{ display: activeTab === "leads" ? undefined : "none" }}>
-            <ClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={focusLeadId} onFocusConsumed={() => setFocusLeadId(null)} />
+            <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={focusLeadId} onFocusConsumed={consumeFocusLead} />
           </div>
         )}
 
         {project && mountedTabs.has("templates") && (
           <div style={{ display: activeTab === "templates" ? undefined : "none" }}>
-            <ClientTemplates projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+            <MemoClientTemplates projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
           </div>
         )}
 
         {project && mountedTabs.has("reports") && (
           <div style={{ display: activeTab === "reports" ? undefined : "none" }}>
-            <ReportsOverview projectId={project.id} title={`${clientName} Report`} subtitle="Performance and insights for this client" />
+            <MemoReportsOverview projectId={project.id} title={`${clientName} Report`} subtitle="Performance and insights for this client" />
           </div>
         )}
 
         {project && mountedTabs.has("mailboxes") && (
           <div style={{ display: activeTab === "mailboxes" ? undefined : "none" }}>
-            <ClientMailboxes projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+            <MemoClientMailboxes projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
           </div>
         )}
 
@@ -1746,8 +1797,85 @@ function FilterSelect<T extends string>({
   );
 }
 
+type PagedAccount = {
+  domain: string;
+  company?: string;
+  rootKey?: string;
+  extras?: Record<string, string>;
+  tags?: string[];
+  leadCount?: number;
+  leadList?: LeadRef[];
+  score?: number | null;
+  addedOn?: string;
+};
+
+function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> | null): LeadListResponse {
+  const grouped = new Map<string, LeadAccountGroup>();
+  for (const r of items) {
+    const key = r.rootKey || r.domain;
+    const extras = r.extras || {};
+    const entry = { domain: r.domain, company: r.company || "", extras, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [] };
+    const g = grouped.get(key);
+    if (!g) {
+      grouped.set(key, { rootKey: key, displayDomain: r.domain, company: r.company || "", domains: [entry], extras: { ...extras }, leads: entry.leadCount, tags: [...entry.tags] });
+    } else {
+      g.domains.push(entry);
+      g.leads = (g.leads || 0) + entry.leadCount;
+      g.tags = g.tags || [];
+      for (const t of entry.tags) if (!g.tags.includes(t)) g.tags.push(t);
+      if (!g.company && r.company) g.company = r.company;
+    }
+  }
+  const m = (meta || {}) as { columns?: LeadAccountColumn[]; googleSheet?: LeadGoogleSheetMeta | null; updatedAt?: string | null; totals?: { uploaded?: number; net?: number; uniqueDomains?: number }; manualDnc?: string[] };
+  return {
+    groups: Array.from(grouped.values()),
+    totals: { uploaded: m.totals?.uploaded ?? items.length, net: m.totals?.net ?? items.length, uniqueDomains: m.totals?.uniqueDomains ?? grouped.size, manualDnc: (m.manualDnc || []).length, manualDncMatched: 0 },
+    manualDnc: m.manualDnc || [],
+    googleSheet: m.googleSheet || null,
+    columns: m.columns || [],
+    updatedAt: m.updatedAt ?? null,
+    syncError: "",
+  };
+}
+
+function useAccountsPaged(projectId: string, actorEmail: string) {
+  const [data, setData] = useState<LeadListResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const reqId = useRef(0);
+  const load = useCallback(async () => {
+    if (!actorEmail) { setLoading(false); return; }
+    const my = ++reqId.current;
+    setLoading(true);
+    setError("");
+    try {
+      const PAGE = 5000;
+      let cursor: number | null = 0;
+      const acc: PagedAccount[] = [];
+      let meta: Record<string, unknown> | null = null;
+      while (cursor != null) {
+        const res: Response = await fetch(`/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&limit=${PAGE}&cursor=${cursor}&sort=final_score_desc`, { cache: "no-store" });
+        const json: { items?: PagedAccount[]; nextCursor?: number | null; error?: string } & Record<string, unknown> = await res.json();
+        if (my !== reqId.current) return;
+        if (!res.ok) { setError(json.error || "Failed to load accounts"); break; }
+        for (const it of (json.items || [])) acc.push(it);
+        if (cursor === 0) meta = json;
+        setData(buildAccountsData(acc, meta));
+        setLoading(false);
+        cursor = typeof json.nextCursor === "number" ? json.nextCursor : null;
+      }
+    } catch (e) {
+      if (my === reqId.current) setError(e instanceof Error ? e.message : "Network error");
+    } finally {
+      if (my === reqId.current) setLoading(false);
+    }
+  }, [projectId, actorEmail]);
+  useEffect(() => { void load(); }, [load]);
+  return { data, loading, error, refresh: load, setData };
+}
+
 function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void }) {
-  const { data, loading, error, refresh: fetchData, setData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/accounts/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
+  const { data, loading, error, refresh: fetchData, setData } = useAccountsPaged(projectId, actorEmail);
   const [search, setSearch] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -1996,6 +2124,18 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
     return out;
   }, [filtered, sort]);
 
+  const accountsScrollRef = useRef<HTMLDivElement | null>(null);
+  const rowVirtualizer = useVirtualizer({
+    count: sorted.length,
+    getScrollElement: () => accountsScrollRef.current,
+    estimateSize: () => 58,
+    overscan: 12,
+  });
+  const virtualRows = rowVirtualizer.getVirtualItems();
+  const virtualTotal = rowVirtualizer.getTotalSize();
+  const virtualPadTop = virtualRows.length > 0 ? virtualRows[0].start : 0;
+  const virtualPadBottom = virtualRows.length > 0 ? virtualTotal - virtualRows[virtualRows.length - 1].end : virtualTotal;
+
   const stats = useMemo(() => {
     const total = enriched.length;
     let high = 0, good = 0, needs = 0, low = 0, inCampaign = 0;
@@ -2129,6 +2269,18 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
   const isDemoScore = demoEnabled && !detected.finalScore;
   const hasLeadCounts = useMemo(() => flatRows.some((r) => (r.leadCount || 0) > 0), [flatRows]);
   const hasAdded = !!detected.addedOn;
+
+  const colWidths = useMemo(() => {
+    const w: number[] = [44, 240, 160];
+    for (let i = 0; i < visibleDynamicCols.length; i++) w.push(160);
+    if (hasLeadCounts) w.push(110);
+    if (hasSubScores) w.push(72, 72, 72, 72);
+    if (hasFinal) w.push(96, 120);
+    if (hasAdded) w.push(120);
+    w.push(48);
+    return w;
+  }, [visibleDynamicCols.length, hasLeadCounts, hasSubScores, hasFinal, hasAdded]);
+  const tableMinWidth = useMemo(() => colWidths.reduce((a, b) => a + b, 0), [colWidths]);
 
   const row2Filters: Array<{ label: string; type: "score" | "categorical"; band?: ScoreBand; setBand?: (b: ScoreBand) => void; detectedKey?: string }> = [];
   if (detected.intentScore) row2Filters.push({ label: "Intent Score", type: "score", band: intentBand, setBand: setIntentBand });
@@ -2413,7 +2565,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
               <SheetEmbed sheetUrl={data.googleSheet.sheetUrl} spreadsheetId={data.googleSheet.spreadsheetId} tabSheetId={data.googleSheet.tabSheetId} tabTitle={data.googleSheet.tabTitle} />
             </div>
           ) : (
-            <div className="max-h-[calc(100vh-440px)] overflow-auto">
+            <div ref={accountsScrollRef} className="max-h-[calc(100vh-440px)] overflow-auto">
               {loading && flatRows.length === 0 ? (
                 <div className="flex items-center justify-center py-16 text-sm text-slate-400">
                   <Loader2 size={14} className="animate-spin mr-2" /> Loading accounts…
@@ -2426,7 +2578,10 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
                   {stats.total > 0 ? "No accounts match the current filters." : "No accounts available yet for this client."}
                 </div>
               ) : (
-                <table className="w-full text-[12.5px] border-separate border-spacing-0">
+                <table className="w-full text-[12.5px] border-separate border-spacing-0" style={{ tableLayout: "fixed", minWidth: tableMinWidth }}>
+                  <colgroup>
+                    {colWidths.map((w, i) => <col key={i} style={{ width: w }} />)}
+                  </colgroup>
                   <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur text-slate-500 text-[10px] font-bold uppercase tracking-wider">
                     <tr>
                       <th rowSpan={hasSubScores ? 2 : 1} className="w-10 px-3 py-2.5 text-center align-bottom border-b border-slate-200">
@@ -2464,11 +2619,15 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
                     )}
                   </thead>
                   <tbody>
-                    {sorted.map((r) => {
+                    {virtualPadTop > 0 && (
+                      <tr aria-hidden><td colSpan={99} style={{ height: virtualPadTop, padding: 0, border: 0 }} /></tr>
+                    )}
+                    {virtualRows.map((vrow) => {
+                      const r = sorted[vrow.index];
                       const isSelected = selected.has(r.domain);
                       const dt = formatAddedOn(r.addedOn);
                       return (
-                        <tr key={r.domain} className={`group transition-colors ${isSelected ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}>
+                        <tr key={r.domain} data-index={vrow.index} ref={rowVirtualizer.measureElement} className={`group transition-colors ${isSelected ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}>
                           <td className={`relative px-3 py-3 text-center border-b border-slate-100 ${isSelected ? "before:absolute before:left-0 before:top-0 before:bottom-0 before:w-0.5 before:bg-[#6800FF]" : ""}`}>
                             <input type="checkbox" checked={isSelected} onChange={() => toggleAccountRow(r.domain)} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />
                           </td>
@@ -2543,6 +2702,9 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
                         </tr>
                       );
                     })}
+                    {virtualPadBottom > 0 && (
+                      <tr aria-hidden><td colSpan={99} style={{ height: virtualPadBottom, padding: 0, border: 0 }} /></tr>
+                    )}
                   </tbody>
                 </table>
               )}

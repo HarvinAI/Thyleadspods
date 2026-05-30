@@ -5,6 +5,7 @@ import AccountsSheet from "@/lib/models/accounts-sheet";
 import AccountsDailySnapshot from "@/lib/models/accounts-daily-snapshot";
 import AccountNews from "@/lib/models/account-news";
 import ClientDetail from "@/lib/models/client-detail";
+import ProjectAccount from "@/lib/models/project-account";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
 export const maxDuration = 60;
@@ -35,6 +36,7 @@ export async function POST(req: NextRequest) {
     AccountsDailySnapshot.deleteMany({ projectId }),
     AccountNews.deleteMany({ projectId }),
     ClientDetail.updateMany({ projectId, accountId: { $ne: "" } }, { $set: { accountId: "" } }),
+    ProjectAccount.deleteMany({ projectId }),
   ]);
 
   return NextResponse.json({

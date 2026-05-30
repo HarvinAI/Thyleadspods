@@ -13,6 +13,7 @@
     "@fontsource/inter": "^5.2.8",
     "@react-oauth/google": "^0.13.5",
     "@resvg/resvg-js": "^2.6.2",
+    "@tanstack/react-virtual": "^3.13.26",
     "bcryptjs": "^3.0.3",
     "canvas-confetti": "^1.9.4",
     "gifenc": "^1.0.3",

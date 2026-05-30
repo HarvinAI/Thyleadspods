@@ -8,6 +8,7 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
 import { recordDailySnapshot } from "@/lib/accounts-sync";
+import { rebuildProjectAccounts } from "@/lib/accounts-collection";
 import { CATALOG_COLUMNS, type AccountColumn } from "@/lib/accounts-columns";
 import { buildRawExtras, extractExtras, resolveColumnHeaders } from "@/lib/accounts-extract";
 
@@ -166,6 +167,8 @@ export async function POST(req: NextRequest) {
     allDomains: uniqueDomainsList,
     allRows: allRowsList,
   });
+
+  void rebuildProjectAccounts(projectId).catch(() => {});
 
   return NextResponse.json({
     ok: true,

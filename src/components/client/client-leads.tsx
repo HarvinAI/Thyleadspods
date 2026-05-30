@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
-import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon } from "lucide-react";
+import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 
 type SheetTab = { title: string; sheetId: number; rowCount: number; columnCount: number };
@@ -37,6 +37,7 @@ type LeadListResponse = {
   googleSheet?: LeadGoogleSheetMeta | null;
   columns: LeadColumn[];
   hiddenDefaultKeys?: string[];
+  columnOrder?: string[];
   syncedNow?: boolean;
   syncError?: string;
   updatedAt: string | null;
@@ -55,6 +56,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [columnsModalOpen, setColumnsModalOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<"table" | "sheet">("table");
+  const [orderOverride, setOrderOverride] = useState<string[] | null>(null);
+  const dragColIdx = useRef<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
 
   useEffect(() => {
@@ -101,8 +105,39 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const columns = useMemo<LeadColumn[]>(() => {
     const all = data?.columns || [];
     const hidden = new Set(data?.hiddenDefaultKeys || []);
-    return all.filter((c) => !hidden.has(c.key));
-  }, [data?.columns, data?.hiddenDefaultKeys]);
+    const visible = all.filter((c) => !hidden.has(c.key));
+    if (!orderOverride) return visible;
+    const idx = new Map(orderOverride.map((k, i) => [k, i] as const));
+    return visible
+      .map((c, i) => ({ c, i }))
+      .sort((a, b) => {
+        const ai = idx.has(a.c.key) ? (idx.get(a.c.key) as number) : 1e9;
+        const bi = idx.has(b.c.key) ? (idx.get(b.c.key) as number) : 1e9;
+        return ai !== bi ? ai - bi : a.i - b.i;
+      })
+      .map((x) => x.c);
+  }, [data?.columns, data?.hiddenDefaultKeys, orderOverride]);
+
+  const saveColumnOrder = useCallback(async (order: string[]) => {
+    if (!actorEmail) return;
+    try {
+      await fetch("/api/leads/columns", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, columnOrder: order }),
+      });
+    } catch {}
+  }, [actorEmail, projectId]);
+
+  const reorderColumns = useCallback((from: number, to: number) => {
+    if (from === to || from < 0 || to < 0) return;
+    const next = [...columns];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    const order = next.map((c) => c.key);
+    setOrderOverride(order);
+    void saveColumnOrder(order);
+  }, [columns, saveColumnOrder]);
   const updatedAt = data?.updatedAt || null;
 
   const filtered = useMemo(() => {
@@ -355,8 +390,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           <table className="border-collapse text-[12.5px]" style={{ minWidth: "100%" }}>
             <thead>
               <tr className="sticky top-0 z-20 bg-[#f1f3f4] text-slate-600">
-                <th className="sticky left-0 z-30 bg-[#f1f3f4] w-10 h-7 px-2 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
-                <th className="sticky left-10 z-30 bg-[#f1f3f4] w-12 h-7 px-2 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
+                <th className="sticky left-0 z-30 bg-[#f1f3f4] w-8 h-7 px-1 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
+                <th className="sticky left-8 z-30 bg-[#f1f3f4] w-9 h-7 px-1 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
                 {columns.map((_, idx) => (
                   <th key={`letter-${idx}`} className="h-7 px-3 border-b border-r border-slate-300 text-[10.5px] font-semibold text-center min-w-[140px]">
                     {colLetter(idx)}
@@ -364,7 +399,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 ))}
               </tr>
               <tr className="sticky top-7 z-20 bg-white text-slate-700">
-                <th className="sticky left-0 z-30 bg-[#f8f9fa] w-10 h-9 px-2 border-b border-r border-slate-300 text-center">
+                <th className="sticky left-0 z-30 bg-[#f8f9fa] w-8 h-9 px-1 border-b border-r border-slate-300 text-center">
                   <input
                     type="checkbox"
                     aria-label="Select all visible leads"
@@ -374,16 +409,29 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
                   />
                 </th>
-                <th className="sticky left-10 z-30 bg-[#f8f9fa] w-12 h-9 px-2 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">1</th>
-                {columns.map((c) => (
-                  <th key={c.key} className="h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-[160px]">
-                    {c.label}
-                    {c.sourceHeader && c.sourceHeader !== c.label && (
-                      <span className="ml-1 text-[10px] font-normal text-slate-400" title={`mapped from "${c.sourceHeader}"`}>· {c.sourceHeader}</span>
-                    )}
-                    {!c.sourceHeader && (
-                      <span className="ml-1 text-[10px] font-normal text-amber-600" title="No matching column found in your sheet. Rename the sheet header to match this label.">· unmapped</span>
-                    )}
+                <th className="sticky left-8 z-30 bg-[#f8f9fa] w-9 h-9 px-1 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">1</th>
+                {columns.map((c, idx) => (
+                  <th
+                    key={c.key}
+                    draggable
+                    onDragStart={(e) => { dragColIdx.current = idx; e.dataTransfer.effectAllowed = "move"; }}
+                    onDragOver={(e) => { e.preventDefault(); if (dragOverIdx !== idx) setDragOverIdx(idx); }}
+                    onDragLeave={() => setDragOverIdx((v) => (v === idx ? null : v))}
+                    onDrop={() => { const from = dragColIdx.current; dragColIdx.current = null; setDragOverIdx(null); if (from !== null) reorderColumns(from, idx); }}
+                    onDragEnd={() => { dragColIdx.current = null; setDragOverIdx(null); }}
+                    title="Drag to reorder column"
+                    className={`h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-[160px] cursor-move select-none ${dragOverIdx === idx ? "bg-[#6800FF]/10 border-l-2 border-l-[#6800FF]" : ""}`}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <GripVertical size={11} className="text-slate-300 shrink-0" />
+                      <span>{c.label}</span>
+                      {c.sourceHeader && c.sourceHeader !== c.label && (
+                        <span className="ml-0.5 text-[10px] font-normal text-slate-400" title={`mapped from "${c.sourceHeader}"`}>· {c.sourceHeader}</span>
+                      )}
+                      {!c.sourceHeader && (
+                        <span className="ml-0.5 text-[10px] font-normal text-amber-600" title="No matching column found in your sheet. Rename the sheet header to match this label.">· unmapped</span>
+                      )}
+                    </span>
                   </th>
                 ))}
               </tr>
@@ -398,7 +446,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                   ref={(el) => { if (el && r.id) rowRefs.current.set(r.id, el); }}
                   className={isFocused ? "bg-[#6800FF]/10 ring-2 ring-inset ring-[#6800FF] transition-colors" : isSelected ? "bg-emerald-50/40" : "hover:bg-[#f0fbff]"}
                 >
-                  <td className={`sticky left-0 z-10 w-10 h-8 px-2 border-b border-r border-slate-200 text-center ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>
+                  <td className={`sticky left-0 z-10 w-8 h-8 px-1 border-b border-r border-slate-200 text-center ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>
                     <input
                       type="checkbox"
                       aria-label={`Select lead ${i + 1}`}
@@ -407,7 +455,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
                     />
                   </td>
-                  <td className={`sticky left-10 z-10 w-12 h-8 px-2 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>{i + 2}</td>
+                  <td className={`sticky left-8 z-10 w-9 h-8 px-1 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>{i + 2}</td>
                   {columns.map((c) => {
                     const v = r.extras?.[c.key] || "";
                     if (!v) return <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-slate-300">—</td>;

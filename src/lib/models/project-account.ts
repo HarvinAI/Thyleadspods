@@ -1,0 +1,29 @@
+import mongoose, { Schema } from "mongoose";
+
+const modelName = "ProjectAccount";
+
+const ProjectAccountSchema = new Schema({
+  projectId: { type: String, required: true, index: true },
+  domain: { type: String, required: true },
+  company: { type: String, default: "" },
+  rootKey: { type: String, default: "" },
+  dnc: { type: Boolean, default: false },
+  extras: { type: Schema.Types.Mixed, default: {} },
+  tags: { type: [String], default: [] },
+  leadCount: { type: Number, default: 0 },
+  leadList: { type: Array, default: [] },
+  score: { type: Number, default: null },
+  addedOn: { type: String, default: "" },
+  syncedAt: { type: Date, default: null },
+}, { timestamps: true });
+
+ProjectAccountSchema.index({ projectId: 1, domain: 1 }, { unique: true });
+ProjectAccountSchema.index({ projectId: 1, score: -1 });
+ProjectAccountSchema.index({ projectId: 1, company: 1 });
+ProjectAccountSchema.index({ projectId: 1, rootKey: 1 });
+
+if (mongoose.models[modelName]) delete mongoose.models[modelName];
+const schemas = mongoose as unknown as { modelSchemas?: Record<string, unknown> };
+if (schemas.modelSchemas?.[modelName]) delete schemas.modelSchemas[modelName];
+
+export default mongoose.model(modelName, ProjectAccountSchema);

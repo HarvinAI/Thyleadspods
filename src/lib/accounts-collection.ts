@@ -1,0 +1,137 @@
+import AccountsSheet from "@/lib/models/accounts-sheet";
+import ProjectAccount from "@/lib/models/project-account";
+import { accountDemoScore } from "@/lib/account-score";
+import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
+
+type StoredRow = { domain: string; company: string; dnc: boolean; rootKey: string; extras?: Record<string, string> };
+type LeadRef = { id: string; name: string; title: string };
+type ColumnConfig = { key: string; label: string };
+
+type ScoreKeys = {
+  finalScore?: string;
+  mau?: string;
+  category?: string;
+  subCategory?: string;
+  addedOn?: string;
+};
+
+function detectScoreKeys(columns: ColumnConfig[], sampleExtras: Record<string, string>): ScoreKeys {
+  const keys = new Set<string>([...columns.map((c) => c.key), ...Object.keys(sampleExtras || {})]);
+  const labels = new Map<string, string>(columns.map((c) => [c.key, c.label]));
+  const find = (patterns: RegExp[]): string | undefined => {
+    for (const k of keys) {
+      const label = labels.get(k) || "";
+      for (const p of patterns) if (p.test(k) || p.test(label)) return k;
+    }
+    return undefined;
+  };
+  return {
+    finalScore: find([/^final.?score$/i, /^total.?score$/i, /^score$/i]),
+    mau: find([/\bmau\b/i, /monthly.?active/i, /active.?users/i]),
+    category: find([/^category$/i]),
+    subCategory: find([/sub.?categor/i]),
+    addedOn: find([/added.?on/i, /added.?date/i, /^added$/i, /created.?at/i]),
+  };
+}
+
+function parseScore(raw: string | undefined): number | null {
+  if (raw == null) return null;
+  const n = Number(String(raw).replace(/[^0-9.]/g, ""));
+  return Number.isFinite(n) ? n : null;
+}
+
+export async function rebuildProjectAccounts(projectId: string): Promise<number> {
+  const snapshot = await AccountsSheet.findOne({ projectId }).lean<{
+    rows?: StoredRow[];
+    columns?: ColumnConfig[];
+    accountTags?: Record<string, string[]>;
+    leadLinks?: Record<string, LeadRef[]>;
+    manualDnc?: string[];
+  }>();
+  if (!snapshot) {
+    await ProjectAccount.deleteMany({ projectId });
+    return 0;
+  }
+
+  const rows = snapshot.rows || [];
+  const columns = snapshot.columns || [];
+  const tagsMap = snapshot.accountTags || {};
+  const linksMap = snapshot.leadLinks || {};
+  const manualDnc = new Set((snapshot.manualDnc || []).map((d) => normalizeDomain(d)).filter(Boolean));
+  const manualRoots = new Set(Array.from(manualDnc).map(rootKeyFor).filter(Boolean));
+
+  const keys = detectScoreKeys(columns, rows[0]?.extras || {});
+  const demoEnabled = !keys.finalScore && !!(keys.mau || keys.category);
+
+  const leadsFor = (domain: string): LeadRef[] => {
+    const refs = linksMap[domain] || linksMap[normalizeDomain(domain)];
+    return Array.isArray(refs) ? refs : [];
+  };
+  const tagsFor = (domain: string): string[] => {
+    const t = tagsMap[domain] || tagsMap[normalizeDomain(domain)];
+    return Array.isArray(t) ? t : [];
+  };
+
+  const now = new Date();
+  const ops = rows.map((r) => {
+    const extras = r.extras || {};
+    const leadList = leadsFor(r.domain);
+    const leadCount = leadList.length;
+    const realFinal = parseScore(keys.finalScore ? extras[keys.finalScore] : undefined);
+    const score = realFinal != null
+      ? realFinal
+      : (demoEnabled
+        ? accountDemoScore({
+            mau: keys.mau ? extras[keys.mau] : undefined,
+            category: keys.category ? extras[keys.category] : undefined,
+            subCategory: keys.subCategory ? extras[keys.subCategory] : undefined,
+            leadCount,
+          })
+        : null);
+    const dnc = r.dnc
+      || manualDnc.has(r.domain)
+      || manualDnc.has(normalizeDomain(r.domain))
+      || manualRoots.has(r.rootKey || rootKeyFor(r.domain));
+    return {
+      updateOne: {
+        filter: { projectId, domain: r.domain },
+        update: {
+          $set: {
+            projectId,
+            domain: r.domain,
+            company: r.company || "",
+            rootKey: r.rootKey || rootKeyFor(r.domain) || r.domain,
+            dnc,
+            extras,
+            tags: tagsFor(r.domain),
+            leadCount,
+            leadList,
+            score,
+            addedOn: keys.addedOn ? String(extras[keys.addedOn] || "") : "",
+            syncedAt: now,
+          },
+        },
+        upsert: true,
+      },
+    };
+  });
+
+  if (ops.length > 0) {
+    const BATCH = 1000;
+    for (let i = 0; i < ops.length; i += BATCH) {
+      await ProjectAccount.bulkWrite(ops.slice(i, i + BATCH), { ordered: false });
+    }
+  }
+  await ProjectAccount.deleteMany({ projectId, syncedAt: { $ne: now } });
+  return ops.length;
+}
+
+export async function ensureProjectAccounts(projectId: string): Promise<void> {
+  const count = await ProjectAccount.estimatedDocumentCount();
+  if (count === 0) {
+    await rebuildProjectAccounts(projectId);
+    return;
+  }
+  const has = await ProjectAccount.exists({ projectId });
+  if (!has) await rebuildProjectAccounts(projectId);
+}

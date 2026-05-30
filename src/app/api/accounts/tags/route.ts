@@ -6,6 +6,7 @@ import AccountsSheet from "@/lib/models/accounts-sheet";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
+import { rebuildProjectAccounts } from "@/lib/accounts-collection";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -74,5 +75,6 @@ export async function POST(req: NextRequest) {
     { upsert: true },
   );
 
+  void rebuildProjectAccounts(projectId).catch(() => {});
   return NextResponse.json({ ok: true, accountTags: map });
 }

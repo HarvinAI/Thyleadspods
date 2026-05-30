@@ -5,19 +5,86 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const CACHE = new Map<string, unknown>();
 const INFLIGHT = new Map<string, Promise<unknown>>();
 
-export function primeCache<T>(key: string, value: T): void {
+const STORAGE_KEY = "ucf-cache-v1";
+const MAX_PERSIST_BYTES = 2_000_000;
+
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function hydrateFromStorage(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    for (const [k, v] of Object.entries(parsed)) CACHE.set(k, v);
+  } catch {}
+}
+
+function schedulePersist(): void {
+  if (typeof window === "undefined") return;
+  if (persistTimer) return;
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    try {
+      const obj: Record<string, unknown> = {};
+      for (const [k, v] of CACHE.entries()) obj[k] = v;
+      const serialized = JSON.stringify(obj);
+      if (serialized.length > MAX_PERSIST_BYTES) return;
+      window.sessionStorage.setItem(STORAGE_KEY, serialized);
+    } catch {}
+  }, 400);
+}
+
+function cacheSet<T>(key: string, value: T): void {
   CACHE.set(key, value);
+  schedulePersist();
+}
+
+hydrateFromStorage();
+
+export function primeCache<T>(key: string, value: T): void {
+  cacheSet(key, value);
 }
 
 export function invalidateCache(key: string): void {
   CACHE.delete(key);
   INFLIGHT.delete(key);
+  schedulePersist();
+}
+
+function fetchAndStore<T>(key: string, force = false): Promise<T> {
+  let p = INFLIGHT.get(key) as Promise<T> | undefined;
+  if (!p || force) {
+    p = fetch(key, { cache: "no-store" }).then(async (res) => {
+      const json = await res.json();
+      if (!res.ok) throw new Error((json && json.error) || `Request failed (${res.status})`);
+      return json as T;
+    });
+    INFLIGHT.set(key, p);
+  }
+  return p.then((json) => {
+    INFLIGHT.delete(key);
+    cacheSet(key, json);
+    return json;
+  }).catch((e) => {
+    INFLIGHT.delete(key);
+    throw e;
+  });
+}
+
+export function prefetch(keys: Array<string | null | undefined>): void {
+  for (const key of keys) {
+    if (!key) continue;
+    if (CACHE.has(key) || INFLIGHT.has(key)) continue;
+    void fetchAndStore(key).catch(() => undefined);
+  }
 }
 
 /**
  * Stale-while-revalidate fetch hook.
  * - Returns cached data instantly (loading=false) when available, then revalidates in the background.
  * - Dedupes concurrent requests for the same key across components.
+ * - Persists the cache to sessionStorage so reloads render instantly.
  * - `key` of null disables fetching (e.g. while auth is resolving).
  */
 export function useCachedFetch<T = unknown>(key: string | null, opts?: { enabled?: boolean }) {
@@ -35,21 +102,9 @@ export function useCachedFetch<T = unknown>(key: string | null, opts?: { enabled
     else setLoading(true);
     setError("");
     try {
-      let p = INFLIGHT.get(key);
-      if (!p || force) {
-        p = fetch(key, { cache: "no-store" }).then(async (res) => {
-          const json = await res.json();
-          if (!res.ok) throw new Error((json && json.error) || `Request failed (${res.status})`);
-          return json;
-        });
-        INFLIGHT.set(key, p);
-      }
-      const json = (await p) as T;
-      INFLIGHT.delete(key);
-      CACHE.set(key, json);
+      const json = await fetchAndStore<T>(key, force);
       if (activeKey.current === key) setData(json);
     } catch (e) {
-      INFLIGHT.delete(key);
       if (activeKey.current === key && !CACHE.has(key)) setError(e instanceof Error ? e.message : "Network error");
     } finally {
       if (activeKey.current === key) setLoading(false);
@@ -66,7 +121,7 @@ export function useCachedFetch<T = unknown>(key: string | null, opts?: { enabled
   const mutate = useCallback((updater: T | ((prev: T | null) => T)) => {
     setData((prev) => {
       const next = typeof updater === "function" ? (updater as (p: T | null) => T)(prev) : updater;
-      if (key) CACHE.set(key, next);
+      if (key) cacheSet(key, next);
       return next;
     });
   }, [key]);
