@@ -971,6 +971,28 @@ async function smartleadPost<T>(path: string, body: unknown): Promise<T> {
   throw new Error(`Smartlead ${res.status}: ${text.slice(0, 240) || res.statusText}`);
 }
 
+export interface ReplyToThreadParams {
+  emailStatsId: string;
+  emailBody: string;
+  replyMessageId: string;
+  replyEmailTime: string;
+  replyEmailBody: string;
+  cc?: string;
+  bcc?: string;
+}
+
+export async function replyToEmailThread(campaignId: string, params: ReplyToThreadParams): Promise<unknown> {
+  return smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/reply-email-thread`, {
+    email_stats_id: params.emailStatsId,
+    email_body: params.emailBody,
+    reply_message_id: params.replyMessageId,
+    reply_email_time: params.replyEmailTime,
+    reply_email_body: params.replyEmailBody,
+    cc: params.cc || "",
+    bcc: params.bcc || "",
+  });
+}
+
 export interface CreatedSmartleadCampaign {
   id: number;
   name?: string;

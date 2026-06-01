@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Search, X, Loader2, Mail, MailOpen, RefreshCw, ChevronDown, ChevronRight, Megaphone, Check, Inbox } from "lucide-react";
+import { Search, X, Loader2, Mail, MailOpen, RefreshCw, ChevronDown, ChevronRight, Megaphone, Check, Inbox, Send } from "lucide-react";
 
 type CampaignFacet = { id: number; name: string; count: number };
 type LeadCategory = { id: number; name: string; description: string };
@@ -37,7 +37,15 @@ type InboxMessageRow = {
   fromEmail?: string;
   toEmail?: string;
   time?: string | null;
+  createdAt?: string | null;
 };
+
+function fmtMessageTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
 
 function isReplyType(t: string | undefined): boolean {
   if (!t) return false;
@@ -201,6 +209,18 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json?.error || "Failed to remove category");
     setThreads((prev) => prev.map((t) => t.threadKey === key ? { ...t, category: "" } : t));
+  }, [projectId]);
+
+  const replyToThread = useCallback(async (key: string, replyBody: string, cc: string, bcc: string) => {
+    const [leadIdStr, campaignIdStr] = key.split(":");
+    const res = await fetch(`/api/portal/inbox/thread/${leadIdStr}/${campaignIdStr}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ projectId, action: "reply", body: replyBody, cc, bcc }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.error || "Failed to send reply");
+    if (Array.isArray(json.messages)) setThreadMessages(json.messages);
   }, [projectId]);
 
   const threadCountByCampaignId = useMemo(() => {
@@ -514,6 +534,7 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
               availableCategories={availableCategories}
               onChangeCategory={(categoryId, categoryName) => setThreadCategory(selectedThread.threadKey, categoryId, categoryName)}
               onClearCategory={() => clearThreadCategory(selectedThread.threadKey)}
+              onReply={(replyBody, cc, bcc) => replyToThread(selectedThread.threadKey, replyBody, cc, bcc)}
             />
           ) : (
             <EmptyThreadPane />
@@ -552,7 +573,7 @@ function EmptyThreadPane() {
   );
 }
 
-function ThreadView({ thread, messages, loading, onBack, availableCategories, onChangeCategory, onClearCategory }: {
+function ThreadView({ thread, messages, loading, onBack, availableCategories, onChangeCategory, onClearCategory, onReply }: {
   thread: InboxThreadRow;
   messages: InboxMessageRow[];
   loading: boolean;
@@ -560,6 +581,7 @@ function ThreadView({ thread, messages, loading, onBack, availableCategories, on
   availableCategories: LeadCategory[];
   onChangeCategory: (categoryId: number, categoryName: string) => Promise<void>;
   onClearCategory: () => Promise<void>;
+  onReply: (body: string, cc: string, bcc: string) => Promise<void>;
 }) {
   const fullName = `${thread.leadFirstName || ""} ${thread.leadLastName || ""}`.trim() || thread.leadEmail || "Unknown";
   const cat = categoryStyle(thread.category);
@@ -698,7 +720,7 @@ function ThreadView({ thread, messages, loading, onBack, availableCategories, on
                     {m.subject && <p className="text-[11px] text-slate-500 truncate mt-0.5">{isReply ? "Re: " : ""}{m.subject}</p>}
                   </div>
                   <span className="text-[10px] text-slate-400 tabular-nums shrink-0">
-                    {m.time ? new Date(m.time).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—"}
+                    {fmtMessageTime(m.time || m.createdAt) || "—"}
                   </span>
                 </div>
                 <EmailBody html={m.body || ""} />
@@ -706,6 +728,73 @@ function ThreadView({ thread, messages, loading, onBack, availableCategories, on
             );
           })
         )}
+      </div>
+
+      <ReplyComposer leadEmail={thread.leadEmail || ""} onReply={onReply} />
+    </div>
+  );
+}
+
+function ReplyComposer({ leadEmail, onReply }: { leadEmail: string; onReply: (body: string, cc: string, bcc: string) => Promise<void> }) {
+  const [body, setBody] = useState("");
+  const [cc, setCc] = useState("");
+  const [bcc, setBcc] = useState("");
+  const [showCcBcc, setShowCcBcc] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
+
+  const canSend = body.trim().length > 0 && !sending;
+
+  async function send() {
+    if (!canSend) return;
+    setError("");
+    setSending(true);
+    try {
+      await onReply(body.trim(), cc.trim(), bcc.trim());
+      setBody(""); setCc(""); setBcc(""); setShowCcBcc(false);
+      setSent(true);
+      setTimeout(() => setSent(false), 2500);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to send reply");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="border-t border-slate-200 bg-white px-6 py-3">
+      <div className="flex items-center justify-between mb-1.5">
+        <p className="text-[11px] text-slate-400">Reply to <span className="font-medium text-slate-600">{leadEmail || "lead"}</span></p>
+        <button onClick={() => setShowCcBcc((v) => !v)} className="text-[11px] font-medium text-slate-400 hover:text-[#6800FF]">{showCcBcc ? "Hide Cc/Bcc" : "Cc/Bcc"}</button>
+      </div>
+      {showCcBcc && (
+        <div className="grid grid-cols-2 gap-2 mb-2">
+          <input value={cc} onChange={(e) => setCc(e.target.value)} placeholder="Cc (comma-separated)" className="px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
+          <input value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="Bcc (comma-separated)" className="px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
+        </div>
+      )}
+      <textarea
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); void send(); } }}
+        rows={3}
+        placeholder="Write your reply…"
+        className="w-full px-3 py-2.5 text-[13px] border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#6800FF]/25 focus:border-[#6800FF] resize-none"
+      />
+      <div className="flex items-center justify-between mt-2">
+        <div className="text-[11px]">
+          {error ? (
+            <span className="inline-flex items-center gap-1 text-rose-600"><X size={12} /> {error}</span>
+          ) : sent ? (
+            <span className="inline-flex items-center gap-1 text-emerald-600"><Check size={12} /> Reply sent</span>
+          ) : (
+            <span className="text-slate-400">⌘/Ctrl + Enter to send</span>
+          )}
+        </div>
+        <button onClick={send} disabled={!canSend} className="inline-flex items-center gap-1.5 px-4 py-1.5 text-[12.5px] font-semibold text-white bg-[#6800FF] rounded-lg hover:bg-[#5800DD] disabled:opacity-50 transition-colors">
+          {sending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Send
+        </button>
       </div>
     </div>
   );

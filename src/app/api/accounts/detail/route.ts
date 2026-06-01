@@ -11,6 +11,9 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { accountDemoScore, isMeaningfulValue } from "@/lib/account-score";
 import { ensureProjectAccounts } from "@/lib/accounts-collection";
 import { isDemoProject, demoAccountsList } from "@/lib/demo-data";
+import { normalizeDomain } from "@/lib/accounts-domain";
+import { runOnce, isRunning } from "@/lib/background-sync";
+import { loadMasterLeadsCache, syncMasterLeads, masterLeadsSyncKey } from "@/lib/master-leads-sync";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -23,6 +26,8 @@ async function actorRole(email: string): Promise<string> {
 
 type ColumnConfig = { key: string; label: string };
 type LeadRef = { id: string; name: string; title: string };
+type AccountLead = { id: string; name: string; email: string; title: string; status: string; campaigns: string[] };
+type AccountCampaign = { id: string; name: string; status: string; leadCount: number };
 type NewsItem = { title: string; url: string; source: string; snippet: string; publishedAt: string; category: string; score: number };
 
 function detectKeys(columns: ColumnConfig[], extras: Record<string, string>) {
@@ -78,8 +83,10 @@ type DetailPayload = {
   scores: { final: number | null; fit: number | null; intent: number | null; whyNow: number | null; reach: number | null; band: string; isDemo: boolean };
   scoreReasons: Array<{ label: string; detail: string }>;
   leads: LeadRef[];
+  accountLeads: AccountLead[];
   news: { items: NewsItem[]; fetchedAt: string | null };
-  campaigns: Array<{ id: string; name: string; status: string }>;
+  campaigns: AccountCampaign[];
+  campaignsSyncing: boolean;
   notesCount: number;
 };
 
@@ -106,8 +113,10 @@ function buildDemoDetail(domain: string): DetailPayload | null {
         scores: { final, fit: null, intent: null, whyNow: null, reach: null, band: bandLabel(final), isDemo: true },
         scoreReasons: reasons,
         leads,
+        accountLeads: leads.map((l) => ({ id: l.id, name: l.name, email: "", title: l.title, status: "", campaigns: [] })),
         news: { items: [], fetchedAt: null },
         campaigns: [],
+        campaignsSyncing: false,
         notesCount: 0,
       };
     }
@@ -163,11 +172,65 @@ export async function GET(req: NextRequest) {
     if (keys.subCategory && isMeaningfulValue(extras[keys.subCategory])) scoreReasons.push({ label: "Sub-segment match", detail: extras[keys.subCategory] });
   }
 
-  const [news, campaigns, notesCount] = await Promise.all([
+  const [news, clientCampaigns, notesCount] = await Promise.all([
     AccountNews.findOne({ projectId, domain }).select("items fetchedAt").lean<{ items?: NewsItem[]; fetchedAt?: Date }>(),
     ClientCampaign.find({ projectId, archived: { $ne: true } }).select("id name status").sort({ createdAt: -1 }).lean<Array<{ id: string; name: string; status: string }>>(),
     AccountNote.countDocuments({ projectId, domain }),
   ]);
+
+  const accountRoot = normalizeDomain(account.domain);
+  let accountCampaigns: AccountCampaign[] = [];
+  let campaignLeads: AccountLead[] = [];
+  let campaignsSyncing = false;
+
+  if (process.env.SMARTLEAD_API_KEY) {
+    const ml = await loadMasterLeadsCache(projectId);
+    const syncKey = masterLeadsSyncKey(projectId);
+    runOnce(syncKey, 10 * 60_000, () => syncMasterLeads(projectId));
+    campaignsSyncing = isRunning(syncKey) && !ml;
+
+    if (ml) {
+      const metaById = new Map(ml.campaigns.map((c) => [c.id, c]));
+      const leadCountByCampaign = new Map<number, number>();
+      const campaignIdSet = new Set<number>();
+      const matched = (ml.leads || []).filter((l) => normalizeDomain(l.email.split("@")[1] || "") === accountRoot && accountRoot);
+      campaignLeads = matched.map((l) => {
+        const names: string[] = [];
+        for (const cid of l.campaignIds) {
+          campaignIdSet.add(cid);
+          leadCountByCampaign.set(cid, (leadCountByCampaign.get(cid) || 0) + 1);
+          names.push(metaById.get(cid)?.name || `Campaign ${cid}`);
+        }
+        return {
+          id: l.email,
+          name: `${l.firstName} ${l.lastName}`.trim() || l.email,
+          email: l.email,
+          title: l.jobTitle,
+          status: l.status,
+          campaigns: names,
+        };
+      });
+      accountCampaigns = Array.from(campaignIdSet)
+        .map((cid) => {
+          const meta = metaById.get(cid);
+          return { id: String(cid), name: meta?.name || `Campaign ${cid}`, status: (meta?.status || "").toLowerCase(), leadCount: leadCountByCampaign.get(cid) || 0 };
+        })
+        .sort((a, b) => b.leadCount - a.leadCount || a.name.localeCompare(b.name));
+    }
+  }
+
+  const accountLeadsByKey = new Map<string, AccountLead>();
+  for (const cl of campaignLeads) accountLeadsByKey.set(cl.name.toLowerCase(), cl);
+  for (const sl of leads) {
+    const k = (sl.name || "").toLowerCase();
+    if (!k || accountLeadsByKey.has(k)) continue;
+    accountLeadsByKey.set(k, { id: sl.id, name: sl.name, email: "", title: sl.title, status: "", campaigns: [] });
+  }
+  const accountLeads = Array.from(accountLeadsByKey.values());
+
+  if (accountCampaigns.length === 0) {
+    accountCampaigns = (clientCampaigns || []).map((c) => ({ id: c.id, name: c.name, status: (c.status || "").toLowerCase(), leadCount: 0 }));
+  }
 
   const payload: DetailPayload = {
     domain: account.domain,
@@ -187,8 +250,10 @@ export async function GET(req: NextRequest) {
     scores: { final, fit: sub(keys.fit), intent: sub(keys.intent), whyNow: sub(keys.whyNow), reach: sub(keys.reach), band: bandLabel(final), isDemo },
     scoreReasons,
     leads,
+    accountLeads,
     news: { items: (news?.items || []) as NewsItem[], fetchedAt: news?.fetchedAt?.toISOString?.() || null },
-    campaigns: (campaigns || []).map((c) => ({ id: c.id, name: c.name, status: c.status })),
+    campaigns: accountCampaigns,
+    campaignsSyncing,
     notesCount,
   };
 

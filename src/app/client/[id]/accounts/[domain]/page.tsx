@@ -12,6 +12,8 @@ import { useAuth } from "@/lib/auth-context";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 
 type LeadRef = { id: string; name: string; title: string };
+type AccountLead = { id: string; name: string; email: string; title: string; status: string; campaigns: string[] };
+type AccountCampaign = { id: string; name: string; status: string; leadCount: number };
 type NewsItem = { title: string; url: string; source: string; snippet: string; publishedAt: string; category: string; score: number };
 type Detail = {
   domain: string;
@@ -23,8 +25,10 @@ type Detail = {
   scores: { final: number | null; fit: number | null; intent: number | null; whyNow: number | null; reach: number | null; band: string; isDemo: boolean };
   scoreReasons: Array<{ label: string; detail: string }>;
   leads: LeadRef[];
+  accountLeads: AccountLead[];
   news: { items: NewsItem[]; fetchedAt: string | null };
-  campaigns: Array<{ id: string; name: string; status: string }>;
+  campaigns: AccountCampaign[];
+  campaignsSyncing: boolean;
   notesCount: number;
 };
 type NoteRow = { id: string; body: string; author: string; createdAt: string | null };
@@ -123,6 +127,32 @@ function Chip({ icon, children }: { icon?: React.ReactNode; children: React.Reac
     <span className="inline-flex items-center gap-1 text-[12px] text-slate-500">
       {icon}{children}
     </span>
+  );
+}
+
+function CompanyLogo({ domain, size = 48 }: { domain: string; size?: number }) {
+  const [step, setStep] = useState(0);
+  if (!domain || step >= 2) {
+    return (
+      <div style={{ width: size, height: size }} className="rounded-xl bg-gradient-to-br from-[#6800FF] to-indigo-500 text-white flex items-center justify-center shrink-0">
+        <Building2 size={Math.round(size * 0.46)} />
+      </div>
+    );
+  }
+  const src = step === 0
+    ? `https://logo.clearbit.com/${domain}`
+    : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={domain}
+      width={size}
+      height={size}
+      onError={() => setStep((s) => s + 1)}
+      style={{ width: size, height: size }}
+      className="rounded-xl border border-slate-200 bg-white object-contain shrink-0"
+    />
   );
 }
 
@@ -304,14 +334,14 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
   const goToCampaign = useCallback(() => router.push(`/client/${id}?tab=accounts`), [router, id]);
 
   const leadsByRole = useMemo(() => {
-    const groups = new Map<string, LeadRef[]>();
-    for (const l of data?.leads || []) {
+    const groups = new Map<string, AccountLead[]>();
+    for (const l of data?.accountLeads || []) {
       const key = (l.title || "Other").trim() || "Other";
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key)!.push(l);
     }
     return Array.from(groups.entries());
-  }, [data?.leads]);
+  }, [data?.accountLeads]);
 
   const newsByCategory = useMemo(() => {
     const groups = new Map<string, NewsItem[]>();
@@ -324,6 +354,12 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
   }, [data?.news.items]);
 
   const topSignals = useMemo(() => [...(data?.news.items || [])].sort((a, b) => (b.score || 0) - (a.score || 0)), [data?.news.items]);
+
+  useEffect(() => {
+    if (!data?.campaignsSyncing) return;
+    const t = setTimeout(() => { void refresh(); }, 5000);
+    return () => clearTimeout(t);
+  }, [data?.campaignsSyncing, data, refresh]);
 
   if (loading && !data) {
     return (
@@ -342,7 +378,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
   }
 
   const p = data.profile;
-  const tabCount: Partial<Record<Tab, number>> = { leads: data.leadCount, campaigns: data.campaigns.length, signals: data.news.items.length, notes: data.notesCount };
+  const tabCount: Partial<Record<Tab, number>> = { leads: data.accountLeads.length, campaigns: data.campaigns.length, signals: data.news.items.length, notes: data.notesCount };
   const isActive = data.scores.final != null && data.scores.final >= 60;
 
   return (
@@ -358,7 +394,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
 
         <div className="flex items-start justify-between gap-4 mb-5 flex-wrap">
           <div className="flex items-start gap-3.5 min-w-0">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#6800FF] to-indigo-500 text-white flex items-center justify-center shrink-0"><Building2 size={22} /></div>
+            <CompanyLogo domain={data.domain} size={48} />
             <div className="min-w-0">
               <div className="flex items-center gap-2.5 flex-wrap">
                 <h1 className="text-[22px] font-bold text-slate-900 leading-tight">{data.company}</h1>
@@ -436,10 +472,10 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                   {topSignals.length > 0 ? <SignalsTable items={topSignals.slice(0, 5)} /> : <EmptyState title="No signals yet" hint="Refresh intelligence to pull the latest signals." />}
                 </Card>
 
-                <Card title="Best Fit Personas" icon={<Users size={14} className="text-[#6800FF]" />} action={data.leads.length > 0 ? <ViewAll label="View all leads" onClick={() => setTab("leads")} /> : undefined}>
-                  {data.leads.length > 0 ? (
+                <Card title="Best Fit Personas" icon={<Users size={14} className="text-[#6800FF]" />} action={data.accountLeads.length > 0 ? <ViewAll label="View all leads" onClick={() => setTab("leads")} /> : undefined}>
+                  {data.accountLeads.length > 0 ? (
                     <ul className="space-y-2.5">
-                      {data.leads.slice(0, 5).map((l) => (
+                      {data.accountLeads.slice(0, 5).map((l) => (
                         <li key={l.id} className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[11px] font-semibold shrink-0">{(l.name || "?").slice(0, 2).toUpperCase()}</div>
                           <div className="min-w-0"><p className="text-[13px] font-medium text-slate-800 truncate">{l.name}</p><p className="text-[11.5px] text-slate-500 truncate">{l.title || "—"}</p></div>
@@ -554,22 +590,40 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
 
         {tab === "leads" && (
           <div className="bg-white border border-slate-200 rounded-xl p-4">
-            {data.leads.length > 0 ? (
+            {data.accountLeads.length > 0 ? (
               <div className="space-y-4">
                 {leadsByRole.map(([role, leads]) => (
                   <div key={role}>
                     <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1.5">{role}</p>
                     <ul className="divide-y divide-slate-100">
                       {leads.map((l) => (
-                        <li key={l.id} className="flex items-center gap-3 py-2">
-                          <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[11px] font-semibold">{(l.name || "?").slice(0, 2).toUpperCase()}</div>
-                          <div className="min-w-0"><p className="text-[13px] font-medium text-slate-800 truncate">{l.name}</p><p className="text-[11.5px] text-slate-500 truncate">{l.title}</p></div>
+                        <li key={l.id} className="flex items-center gap-3 py-2.5">
+                          <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[11px] font-semibold shrink-0">{(l.name || "?").slice(0, 2).toUpperCase()}</div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[13px] font-medium text-slate-800 truncate">{l.name}</p>
+                            <div className="flex items-center gap-2 text-[11.5px] text-slate-500">
+                              {l.title && <span className="truncate">{l.title}</span>}
+                              {l.title && l.email && <span className="text-slate-300">·</span>}
+                              {l.email && <a href={`mailto:${l.email}`} className="text-[#6800FF] hover:underline truncate">{l.email}</a>}
+                            </div>
+                          </div>
+                          {l.campaigns.length > 0 && (
+                            <div className="hidden sm:flex flex-wrap gap-1 justify-end max-w-[45%]">
+                              {l.campaigns.map((c) => (
+                                <span key={c} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 text-[#6800FF] text-[10.5px] font-medium truncate max-w-[160px]" title={c}>
+                                  <Megaphone size={9} /> {c}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </li>
                       ))}
                     </ul>
                   </div>
                 ))}
               </div>
+            ) : data.campaignsSyncing ? (
+              <EmptyState icon={<Loader2 size={22} className="animate-spin text-[#6800FF]" />} title="Building lead list…" hint="Pulling this account's leads and their campaigns from the lead source. This page updates automatically." />
             ) : <EmptyState title="No leads linked to this account" hint="Leads are matched to accounts by domain. Map your leads sheet to populate this." />}
           </div>
         )}
@@ -577,15 +631,33 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
         {tab === "campaigns" && (
           <div className="bg-white border border-slate-200 rounded-xl p-4">
             {data.campaigns.length > 0 ? (
-              <ul className="divide-y divide-slate-100">
-                {data.campaigns.map((c) => (
-                  <li key={c.id} className="flex items-center justify-between py-2.5">
-                    <span className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-800"><Megaphone size={13} className="text-slate-400" /> {c.name}</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${c.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{c.status}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <EmptyState title="No campaigns for this client yet" />}
+              <>
+                <p className="text-[12px] text-slate-500 mb-3">Campaigns that {data.company}&apos;s leads have run in.</p>
+                <ul className="divide-y divide-slate-100">
+                  {data.campaigns.map((c) => {
+                    const running = /active|start|running/.test(c.status);
+                    return (
+                      <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
+                        <span className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-800 min-w-0">
+                          <Megaphone size={13} className="text-slate-400 shrink-0" /> <span className="truncate">{c.name}</span>
+                        </span>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          {c.leadCount > 0 && (
+                            <span className="inline-flex items-center gap-1 text-[11.5px] text-slate-500"><Users size={11} className="text-slate-400" />{c.leadCount}</span>
+                          )}
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold capitalize ${running ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${running ? "bg-emerald-500" : "bg-slate-400"}`} />
+                            {running ? "Running" : (c.status || "Ran")}
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            ) : data.campaignsSyncing ? (
+              <EmptyState icon={<Loader2 size={22} className="animate-spin text-[#6800FF]" />} title="Finding campaigns…" hint="Pulling the campaigns this account's leads have run in. This page updates automatically." />
+            ) : <EmptyState title="No campaigns for this account yet" hint="This account's leads haven't been added to any campaign." />}
           </div>
         )}
 

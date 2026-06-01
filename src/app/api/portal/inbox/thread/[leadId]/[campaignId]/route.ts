@@ -4,11 +4,19 @@ import Project from "@/lib/models/project";
 import InboxThread from "@/lib/models/inbox-thread";
 import InboxMessage from "@/lib/models/inbox-message";
 import { syncThreadMessages, refreshThreadCategory } from "@/lib/inbox-sync";
-import { fetchAllCampaigns, updateLeadCategory, SmartleadRateLimitedError } from "@/lib/smartlead";
+import { fetchAllCampaigns, updateLeadCategory, SmartleadRateLimitedError, replyToEmailThread, fetchLeadMessageHistory } from "@/lib/smartlead";
 import { syncPipelineForCategory } from "@/lib/pipeline-leads";
 import { enqueueCategoryUpdate } from "@/lib/category-queue";
 
 const STALE_HISTORY_MS = 2 * 60_000;
+
+function textToHtml(text: string): string {
+  const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return esc
+    .split(/\n{2,}/)
+    .map((para) => `<p>${para.replace(/\n/g, "<br>")}</p>`)
+    .join("");
+}
 
 function normalize(s: string): string {
   return (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -101,6 +109,48 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
   }
 
   await connectDB();
+
+  if (body.action === "reply") {
+    const replyBody = String(body.body || "").trim();
+    if (!replyBody) return NextResponse.json({ error: "Reply body is required" }, { status: 400 });
+    const cc = String(body.cc || "").trim();
+    const bcc = String(body.bcc || "").trim();
+
+    let history;
+    try {
+      history = await fetchLeadMessageHistory(String(campaignId), String(leadId), { force: true });
+    } catch (e) {
+      if (e instanceof SmartleadRateLimitedError) {
+        return NextResponse.json({ error: "Smartlead is rate-limited. Try again in a moment." }, { status: 429 });
+      }
+      return NextResponse.json({ error: "Couldn't load the conversation to reply to." }, { status: 502 });
+    }
+    const target = [...history].reverse().find((m) => m.stats_id || m.message_id);
+    if (!target) {
+      return NextResponse.json({ error: "No email in this thread to reply to yet." }, { status: 400 });
+    }
+
+    try {
+      await replyToEmailThread(String(campaignId), {
+        emailStatsId: target.stats_id || "",
+        emailBody: textToHtml(replyBody),
+        replyMessageId: target.message_id || "",
+        replyEmailTime: target.time || "",
+        replyEmailBody: target.email_body || "",
+        cc,
+        bcc,
+      });
+    } catch (e) {
+      if (e instanceof SmartleadRateLimitedError) {
+        return NextResponse.json({ error: "Smartlead is rate-limited. Try again in a moment." }, { status: 429 });
+      }
+      return NextResponse.json({ error: e instanceof Error ? e.message : "Failed to send reply" }, { status: 502 });
+    }
+
+    await syncThreadMessages(leadId, campaignId, { force: true }).catch(() => {});
+    const messages = await InboxMessage.find({ threadKey }).sort({ time: -1 }).lean();
+    return NextResponse.json({ ok: true, messages });
+  }
 
   if (body.action === "mark-read") {
     await InboxThread.updateOne({ threadKey }, { $set: { locallyReadAt: new Date() } });

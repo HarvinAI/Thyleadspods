@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { Inbox, Search, RefreshCw, Loader2, Mail, MailOpen, Megaphone, ChevronLeft, ChevronDown, ChevronUp, ChevronRight, ArrowDownRight, ArrowUpRight, Check } from "lucide-react";
+import { Inbox, Search, RefreshCw, Loader2, Mail, MailOpen, Megaphone, ChevronLeft, ChevronDown, ChevronUp, ChevronRight, ArrowDownRight, ArrowUpRight, Check, Send, X } from "lucide-react";
 
 type Thread = {
   threadKey: string;
@@ -729,6 +729,20 @@ export default function MasterInboxPage() {
                   } : prev);
                 }
               }}
+              onReply={async (replyBody, cc, bcc) => {
+                if (!user?.email || !selectedKey) return;
+                const [leadId, campaignId] = selectedKey.split(":");
+                const res = await fetch(`/api/inbox/thread/${leadId}/${campaignId}`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ actor: user.email, action: "reply", body: replyBody, cc, bcc }),
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(json.error || "Failed to send reply");
+                if (Array.isArray(json.messages)) {
+                  setThreadData((prev) => prev ? { ...prev, messages: json.messages } : prev);
+                }
+              }}
             />
           )}
         </section>
@@ -762,6 +776,7 @@ function ThreadView({
   onChangeCategory,
   onClearCategory,
   onForceRefresh,
+  onReply,
 }: {
   thread: Thread | null;
   messages: Message[];
@@ -771,6 +786,7 @@ function ThreadView({
   onChangeCategory: (categoryId: number, categoryName: string) => Promise<void>;
   onClearCategory: () => Promise<void>;
   onForceRefresh: () => Promise<void>;
+  onReply: (body: string, cc: string, bcc: string) => Promise<void>;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [updatingCategory, setUpdatingCategory] = useState(false);
@@ -933,6 +949,88 @@ function ThreadView({
               return <MessageCard key={m.messageId} message={m} showSubject={showSubject} defaultExpanded={isLast} />;
             })
           )}
+        </div>
+      </div>
+
+      <ReplyComposer leadEmail={thread.leadEmail} onReply={onReply} />
+    </div>
+  );
+}
+
+function ReplyComposer({ leadEmail, onReply }: { leadEmail: string; onReply: (body: string, cc: string, bcc: string) => Promise<void> }) {
+  const [body, setBody] = useState("");
+  const [cc, setCc] = useState("");
+  const [bcc, setBcc] = useState("");
+  const [showCcBcc, setShowCcBcc] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
+
+  const canSend = body.trim().length > 0 && !sending;
+
+  async function send() {
+    if (!canSend) return;
+    setError("");
+    setSending(true);
+    try {
+      await onReply(body.trim(), cc.trim(), bcc.trim());
+      setBody("");
+      setCc("");
+      setBcc("");
+      setShowCcBcc(false);
+      setSent(true);
+      setTimeout(() => setSent(false), 2500);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to send reply");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="border-t border-slate-200 bg-white px-6 py-3">
+      <div className="max-w-3xl mx-auto">
+        <div className="flex items-center justify-between mb-1.5">
+          <p className="text-[11px] text-slate-400">
+            Reply to <span className="font-medium text-slate-600">{leadEmail || "lead"}</span>
+          </p>
+          <button onClick={() => setShowCcBcc((v) => !v)} className="text-[11px] font-medium text-slate-400 hover:text-[#6800FF]">
+            {showCcBcc ? "Hide Cc/Bcc" : "Cc/Bcc"}
+          </button>
+        </div>
+        {showCcBcc && (
+          <div className="grid grid-cols-2 gap-2 mb-2">
+            <input value={cc} onChange={(e) => setCc(e.target.value)} placeholder="Cc (comma-separated)" className="px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
+            <input value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="Bcc (comma-separated)" className="px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
+          </div>
+        )}
+        <div className="relative">
+          <textarea
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); void send(); } }}
+            rows={3}
+            placeholder="Write your reply…"
+            className="w-full px-3 py-2.5 pr-3 text-[13px] border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#6800FF]/25 focus:border-[#6800FF] resize-none"
+          />
+        </div>
+        <div className="flex items-center justify-between mt-2">
+          <div className="text-[11px]">
+            {error ? (
+              <span className="inline-flex items-center gap-1 text-rose-600"><X size={12} /> {error}</span>
+            ) : sent ? (
+              <span className="inline-flex items-center gap-1 text-emerald-600"><Check size={12} /> Reply sent</span>
+            ) : (
+              <span className="text-slate-400">⌘/Ctrl + Enter to send</span>
+            )}
+          </div>
+          <button
+            onClick={send}
+            disabled={!canSend}
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 text-[12.5px] font-semibold text-white bg-[#6800FF] rounded-lg hover:bg-[#5800DD] disabled:opacity-50 transition-colors"
+          >
+            {sending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Send
+          </button>
         </div>
       </div>
     </div>
