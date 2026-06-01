@@ -29,6 +29,8 @@ type MasterLeadsResponse = {
   configured: boolean;
   reason?: string;
   availableCampaigns?: AvailableCampaign[];
+  syncing?: boolean;
+  lastSyncedAt?: number;
 };
 
 function escapeCsv(val: string) {
@@ -44,6 +46,13 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
 
   const leads = useMemo(() => data?.leads ?? [], [data]);
   const available = useMemo(() => data?.availableCampaigns ?? [], [data]);
+  const syncing = !!data?.syncing;
+
+  useEffect(() => {
+    if (!syncing) return;
+    const t = setTimeout(() => { void refresh(); }, 5000);
+    return () => clearTimeout(t);
+  }, [syncing, data, refresh]);
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -242,6 +251,9 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
           {typeof data?.campaigns === "number" && data.campaigns > 0 && (
             <span className="text-slate-400">· {data.campaigns} campaign{data.campaigns === 1 ? "" : "s"}</span>
           )}
+          {syncing && leads.length > 0 && (
+            <span className="inline-flex items-center gap-1 text-[#6800FF]"><Loader2 size={12} className="animate-spin" /> updating…</span>
+          )}
         </div>
       </div>
 
@@ -264,6 +276,14 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
               {data?.reason === "no-key"
                 ? "Lead source isn't configured on the server."
                 : "Link this client's campaigns in Campaign Details to populate the Master Lead list."}
+            </p>
+          </div>
+        ) : syncing && leads.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
+            <Loader2 size={24} className="text-[#6800FF] mb-2 animate-spin" />
+            <p className="text-sm text-slate-700 font-medium">Building lead list…</p>
+            <p className="text-[12.5px] text-slate-500 mt-1 max-w-sm">
+              Pulling leads from all of {clientName}&apos;s campaigns. The first sync can take a minute — this page updates automatically.
             </p>
           </div>
         ) : filtered.length === 0 ? (

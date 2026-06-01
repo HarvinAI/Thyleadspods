@@ -10,6 +10,10 @@ export function lastRunAt(key: string): number | null {
   return LAST_RUN.get(key) ?? null;
 }
 
+export function isRunning(key: string): boolean {
+  return RUNNING.has(key);
+}
+
 export async function runOnceAwait(key: string, ttlMs: number, task: () => Promise<unknown>): Promise<boolean> {
   if (RUNNING.has(key)) return false;
   if (!staleAfter(LAST_RUN.get(key), ttlMs)) return false;

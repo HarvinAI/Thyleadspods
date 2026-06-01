@@ -31,6 +31,24 @@ export async function resolveClientCampaignIds(projectId: string): Promise<numbe
   return Array.from(new Set(all.filter((c) => normalize(c.name || "").includes(cName)).map((c) => c.id)));
 }
 
+export async function resolveAllClientCampaignIds(projectId: string): Promise<number[]> {
+  const project = await Project.findOne({ id: projectId }).select("id clientName smartleadCampaignIds").lean<{ id: string; clientName?: string; smartleadCampaignIds?: string[] }>();
+  if (!project) return [];
+  const ids = new Set<number>(
+    (project.smartleadCampaignIds || [])
+      .map((s) => Number(String(s).trim()))
+      .filter((n) => Number.isFinite(n))
+  );
+  const cName = normalize(project.clientName || "");
+  if (cName) {
+    const all = await fetchAllCampaigns().catch(() => []);
+    for (const c of all) {
+      if (normalize(c.name || "").includes(cName)) ids.add(c.id);
+    }
+  }
+  return Array.from(ids);
+}
+
 type TemplateLookup = { _id: unknown; id: string; linkedCampaignIds?: number[]; contentHash?: string; subject?: string; body?: string };
 
 export async function syncSmartleadTemplates(projectId: string): Promise<SmartleadSyncResult> {
