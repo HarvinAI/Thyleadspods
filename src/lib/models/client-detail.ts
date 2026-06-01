@@ -14,6 +14,7 @@ const ClientDetailSchema = new Schema({
   geo: { type: String, default: "" },
   salesRep: { type: String, default: "" },
   accountManager: { type: String, default: "" },
+  outreachStatus: { type: String, enum: ["coldCall", "email", "linkedin"], default: "email" },
   meetingDate: { type: String, default: "" },
   meetingTime: { type: String, default: "" },
   meetingStatus: { type: String, enum: ["scheduled", "done", "pipeline", "notInterested", "noShow", "signupInitiated", "signupCompleted", "firstTransactionDone"], default: "scheduled" },

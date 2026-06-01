@@ -195,7 +195,7 @@ export async function syncFromGoogleSheet(args: {
     allRows: allRowsList,
   });
 
-  void rebuildProjectAccounts(args.projectId).catch(() => {});
+  await rebuildProjectAccounts(args.projectId).catch(() => {});
 
   return {
     uploaded: parsed.length,

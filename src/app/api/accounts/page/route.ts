@@ -7,6 +7,11 @@ import ProjectAccount from "@/lib/models/project-account";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { ensureProjectAccounts } from "@/lib/accounts-collection";
 import { isDemoProject, demoAccountsList } from "@/lib/demo-data";
+import { syncFromGoogleSheet, recordSyncError } from "@/lib/accounts-sync";
+import { isApiKeyConfigured } from "@/lib/google-sheets";
+import { runOnceAwait } from "@/lib/background-sync";
+
+const ACCT_SYNC_TTL_MS = 60_000;
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -98,10 +103,33 @@ export async function GET(req: NextRequest) {
   const project = await Project.findOne({ id: projectId }).select("id").lean<{ id: string }>();
   if (!project) return NextResponse.json({ error: "project not found" }, { status: 404 });
 
-  await ensureProjectAccounts(projectId);
-
   const limit = Math.min(5000, Math.max(1, Number(req.nextUrl.searchParams.get("limit") || 50)));
   const offset = Math.max(0, Number(req.nextUrl.searchParams.get("cursor") || 0));
+
+  if (offset === 0) {
+    const sheetMeta = await AccountsSheet.findOne({ projectId })
+      .select("googleSheet rows")
+      .lean<{ googleSheet?: { spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; sheetUrl?: string }; rows?: unknown[] }>();
+    const gs = sheetMeta?.googleSheet;
+    if (gs?.spreadsheetId && gs.tabTitle && isApiKeyConfigured()) {
+      try {
+        await runOnceAwait(`acct-sync:${projectId}`, ACCT_SYNC_TTL_MS, () =>
+          syncFromGoogleSheet({
+            projectId,
+            spreadsheetId: gs.spreadsheetId!,
+            tabTitle: gs.tabTitle!,
+            tabSheetId: gs.tabSheetId ?? null,
+            sheetUrl: gs.sheetUrl,
+            actor,
+          }),
+        );
+      } catch (e) {
+        await recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {});
+      }
+    }
+  }
+
+  await ensureProjectAccounts(projectId);
   const q = (req.nextUrl.searchParams.get("q") || "").trim();
   const sort = (req.nextUrl.searchParams.get("sort") || "final_score_desc") as SortKey;
   const band = req.nextUrl.searchParams.get("band") || "all";
@@ -143,8 +171,8 @@ export async function GET(req: NextRequest) {
       : Promise.resolve(null),
     includeMeta
       ? AccountsSheet.findOne({ projectId })
-          .select("columns googleSheet source updatedAt totals manualDnc")
-          .lean<{ columns?: unknown[]; googleSheet?: { spreadsheetId?: string } & Record<string, unknown>; source?: string; updatedAt?: Date; totals?: Record<string, number>; manualDnc?: string[] }>()
+          .select("columns googleSheet source updatedAt totals manualDnc primaryDomains")
+          .lean<{ columns?: unknown[]; googleSheet?: { spreadsheetId?: string } & Record<string, unknown>; source?: string; updatedAt?: Date; totals?: Record<string, number>; manualDnc?: string[]; primaryDomains?: string[] }>()
       : Promise.resolve(null),
   ]);
 
@@ -160,6 +188,7 @@ export async function GET(req: NextRequest) {
     out.updatedAt = meta?.updatedAt ? new Date(meta.updatedAt).toISOString() : null;
     out.totals = meta?.totals || null;
     out.manualDnc = meta?.manualDnc || [];
+    out.primaryDomains = meta?.primaryDomains || [];
   }
 
   return NextResponse.json(out);

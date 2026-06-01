@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import AccountsSheet from "@/lib/models/accounts-sheet";
-import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
+import { normalizeDomain, rootKeyFor, groupAccountRows, pickDisplayDomain } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
 import { syncFromGoogleSheet, recordSyncError } from "@/lib/accounts-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
@@ -26,18 +26,6 @@ type ColumnConfig = {
   sourceHeader?: string;
 };
 
-const TLD_PRIORITY = [".com", ".io", ".co", ".org", ".net", ".ai"];
-
-function pickDisplayDomain(domains: string[]): string {
-  if (domains.length === 0) return "";
-  const sorted = [...domains].sort();
-  for (const tld of TLD_PRIORITY) {
-    const hit = sorted.find((d) => d.endsWith(tld));
-    if (hit) return hit;
-  }
-  return sorted[0];
-}
-
 export async function GET(req: NextRequest) {
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   if (!projectId) {
@@ -58,6 +46,7 @@ export async function GET(req: NextRequest) {
   let snapshot = await AccountsSheet.findOne({ projectId }).lean<{
     rows?: StoredRow[];
     manualDnc?: string[];
+    primaryDomains?: string[];
     updatedAt?: Date | null;
     googleSheet?: GoogleSheetMeta;
     columns?: ColumnConfig[];
@@ -110,35 +99,27 @@ export async function GET(req: NextRequest) {
     surviving.push(r);
   }
 
-  const grouped = new Map<string, Group>();
-  for (const r of surviving) {
-    const key = r.rootKey || rootKeyFor(r.domain) || r.domain;
-    const extras = r.extras || {};
-    const g = grouped.get(key);
-    if (!g) {
-      grouped.set(key, {
-        rootKey: key,
-        displayDomain: r.domain,
-        company: r.company,
-        domains: [{ domain: r.domain, company: r.company, extras }],
-        extras: { ...extras },
-      });
-    } else {
-      g.domains.push({ domain: r.domain, company: r.company, extras });
-      if (!g.company && r.company) g.company = r.company;
-      for (const [k, v] of Object.entries(extras)) {
-        if (!g.extras[k] && v) g.extras[k] = v;
-      }
-    }
-  }
+  const pinned = new Set((snapshot.primaryDomains || []).map((d) => normalizeDomain(d)).filter(Boolean));
 
-  const groups = Array.from(grouped.values())
-    .map((g) => {
-      const sortedDomains = g.domains.sort((a, b) => a.domain.localeCompare(b.domain));
+  const groups = groupAccountRows(surviving)
+    .map((members): Group => {
+      const sortedDomains = [...members].sort((a, b) => a.domain.localeCompare(b.domain));
+      const extras: Record<string, string> = {};
+      let company = "";
+      for (const r of sortedDomains) {
+        if (!company && r.company) company = r.company;
+        for (const [k, v] of Object.entries(r.extras || {})) {
+          if (!extras[k] && v) extras[k] = v;
+        }
+      }
+      const displayDomain = pickDisplayDomain(sortedDomains.map((d) => d.domain), pinned);
+      const rep = sortedDomains.find((d) => d.domain === displayDomain) || sortedDomains[0];
       return {
-        ...g,
-        displayDomain: pickDisplayDomain(sortedDomains.map((d) => d.domain)),
-        domains: sortedDomains,
+        rootKey: rep.rootKey || rootKeyFor(rep.domain) || rep.domain,
+        displayDomain,
+        company,
+        domains: sortedDomains.map((r) => ({ domain: r.domain, company: r.company, extras: r.extras || {} })),
+        extras,
       };
     })
     .sort((a, b) => a.displayDomain.localeCompare(b.displayDomain));

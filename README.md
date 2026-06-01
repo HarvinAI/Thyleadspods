@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# thyleads
 
-## Getting Started
+Next.js (App Router) application. Runs as a **long-running Node server on GCP** (not serverless). Data lives in a self-hosted MongoDB on GCP.
 
-First, run the development server:
+## Development
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Required environment (`.env.local`):
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `MONGO_URI` — MongoDB connection string
+- plus the app's other service keys (Google OAuth, Smartlead, etc.)
 
-## Learn More
+## Production (GCP)
 
-To learn more about Next.js, take a look at the following resources:
+The app is built as a self-contained server (`output: "standalone"` in `next.config.ts`).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Plain VM:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm ci
+npm run build
+npm run start            # next start on $PORT (default 3000)
+# or, using the standalone bundle:
+npm run start:standalone # node .next/standalone/server.js
+```
 
-## Deploy on Vercel
+Docker (Compute Engine / GKE):
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+docker build -t thyleads .
+docker run -p 3000:3000 --env-file .env.local thyleads
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Node 24 is required (see `.nvmrc` / `engines`).
+
+## Architecture notes
+
+- Single long-running process → module-level in-memory caches (`src/lib/server-cache.ts`) and background syncs (`src/lib/background-sync.ts`) are reliable. Do not introduce Vercel/serverless-only patterns.
+- Tab reads are DB-first; external (Smartlead / Google Sheets) syncs run in the background off the request path.

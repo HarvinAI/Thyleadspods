@@ -1896,9 +1896,9 @@ export default function AttendancePage() {
                                   <p className={`text-base font-bold tabular-nums ${missed ? "text-red-600" : "text-slate-800"}`}>{dayRecord.punchOut ? to12h(dayRecord.punchOut) : missed ? "missing" : "--"}</p>
                                 </div>
                               </div>
-                              {missed && !dayReg && !showRegForm && (
+                              {(missed || dayRecord.status === "half-day") && !dayReg && !showRegForm && (
                                 <button
-                                  onClick={() => { setShowRegForm(true); setRegForm({ punchIn: dayRecord.punchIn || "", punchOut: "", reason: "" }); }}
+                                  onClick={() => { setShowRegForm(true); setRegForm({ punchIn: dayRecord.punchIn || "", punchOut: dayRecord.punchOut || "", reason: "" }); }}
                                   className="w-full mt-2 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] text-white font-semibold text-sm rounded-lg transition-colors flex items-center justify-center gap-2"
                                 >
                                   <FileText size={14} /> Regularize Attendance
@@ -1925,7 +1925,7 @@ export default function AttendancePage() {
                           </div>
                         )}
 
-                        {(!dayReg && (!dayRecord || isMissedPunchOut(dayRecord))) && (
+                        {(!dayReg && (!dayRecord || isMissedPunchOut(dayRecord) || dayRecord.status === "half-day")) && (
                           <>
                             {!showRegForm && !dayRecord ? (
                               <button onClick={() => setShowRegForm(true)} className="w-full py-3 bg-[#6800FF] hover:bg-[#5800DD] text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">

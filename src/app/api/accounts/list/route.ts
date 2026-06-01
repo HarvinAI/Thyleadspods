@@ -7,7 +7,7 @@ import LeadsSheet from "@/lib/models/leads-sheet";
 import { buildAccountLeadLinks } from "@/lib/account-lead-map";
 import { isDemoProject, demoAccountsList } from "@/lib/demo-data";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
+import { normalizeDomain, rootKeyFor, groupAccountRows, pickDisplayDomain } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
 import { syncFromGoogleSheet, recordSyncError } from "@/lib/accounts-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
@@ -49,18 +49,6 @@ type ColumnConfig = {
   custom?: boolean;
   sourceHeader?: string;
 };
-
-const TLD_PRIORITY = [".com", ".io", ".co", ".org", ".net", ".ai"];
-
-function pickDisplayDomain(domains: string[]): string {
-  if (domains.length === 0) return "";
-  const sorted = [...domains].sort();
-  for (const tld of TLD_PRIORITY) {
-    const hit = sorted.find((d) => d.endsWith(tld));
-    if (hit) return hit;
-  }
-  return sorted[0];
-}
 
 export async function GET(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
@@ -109,6 +97,7 @@ export async function GET(req: NextRequest) {
       accountTags?: Record<string, string[]>;
       leadLinks?: Record<string, LeadRef[]>;
       leadsMappedAt?: Date | null;
+      primaryDomains?: string[];
     }>(),
   ]);
   if (!project) {
@@ -194,44 +183,36 @@ export async function GET(req: NextRequest) {
     return Array.isArray(t) ? t : [];
   };
 
-  const grouped = new Map<string, Group>();
-  for (const r of surviving) {
-    const key = r.rootKey || rootKeyFor(r.domain) || r.domain;
-    const extras = r.extras || {};
-    const leadList = leadsFor(r.domain);
-    const leadCount = leadList.length;
-    const tags = tagsFor(r.domain);
-    const g = grouped.get(key);
-    if (!g) {
-      grouped.set(key, {
-        rootKey: key,
-        displayDomain: r.domain,
-        company: r.company,
-        domains: [{ domain: r.domain, company: r.company, extras, leadCount, leadList, tags }],
-        extras: { ...extras },
-        leads: leadCount,
-        leadList: [...leadList],
-        tags: [...tags],
-      });
-    } else {
-      g.domains.push({ domain: r.domain, company: r.company, extras, leadCount, leadList, tags });
-      g.leads += leadCount;
-      g.leadList.push(...leadList);
-      for (const t of tags) if (!g.tags.includes(t)) g.tags.push(t);
-      if (!g.company && r.company) g.company = r.company;
-      for (const [k, v] of Object.entries(extras)) {
-        if (!g.extras[k] && v) g.extras[k] = v;
-      }
-    }
-  }
+  const pinned = new Set((snapshot.primaryDomains || []).map((d) => normalizeDomain(d)).filter(Boolean));
 
-  const groups = Array.from(grouped.values())
-    .map((g) => {
-      const sortedDomains = g.domains.sort((a, b) => a.domain.localeCompare(b.domain));
+  const groups = groupAccountRows(surviving)
+    .map((members): Group => {
+      const sortedRows = [...members].sort((a, b) => a.domain.localeCompare(b.domain));
+      const extras: Record<string, string> = {};
+      const tags: string[] = [];
+      const leadList: LeadRef[] = [];
+      let company = "";
+      const domains = sortedRows.map((r) => {
+        const rExtras = r.extras || {};
+        const rLeads = leadsFor(r.domain);
+        const rTags = tagsFor(r.domain);
+        if (!company && r.company) company = r.company;
+        for (const [k, v] of Object.entries(rExtras)) if (!extras[k] && v) extras[k] = v;
+        for (const t of rTags) if (!tags.includes(t)) tags.push(t);
+        leadList.push(...rLeads);
+        return { domain: r.domain, company: r.company, extras: rExtras, leadCount: rLeads.length, leadList: rLeads, tags: rTags };
+      });
+      const displayDomain = pickDisplayDomain(domains.map((d) => d.domain), pinned);
+      const rep = sortedRows.find((d) => d.domain === displayDomain) || sortedRows[0];
       return {
-        ...g,
-        displayDomain: pickDisplayDomain(sortedDomains.map((d) => d.domain)),
-        domains: sortedDomains,
+        rootKey: rep.rootKey || rootKeyFor(rep.domain) || rep.domain,
+        displayDomain,
+        company,
+        domains,
+        extras,
+        leads: leadList.length,
+        leadList,
+        tags,
       };
     })
     .sort((a, b) => a.displayDomain.localeCompare(b.displayDomain));

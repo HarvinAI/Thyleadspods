@@ -31,6 +31,7 @@ const SheetSchema = new Schema({
   },
   columns: { type: [ColumnConfigSchema], default: [] },
   accountTags: { type: Schema.Types.Mixed, default: {} },
+  primaryDomains: { type: [String], default: [] },
   accountIds: { type: Schema.Types.Mixed, default: {} },
   leadLinks: { type: Schema.Types.Mixed, default: {} },
   leadsMappedAt: { type: Date, default: null },

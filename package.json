@@ -2,10 +2,14 @@
   "name": "thyleads",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "NODE_OPTIONS='--max-old-space-size=8192' next build",
     "start": "next start -p ${PORT:-3000}",
+    "start:standalone": "cp -R public .next/standalone/ && cp -R .next/static .next/standalone/.next/ && node --env-file-if-exists=.env.local .next/standalone/server.js",
     "lint": "eslint"
   },
   "dependencies": {

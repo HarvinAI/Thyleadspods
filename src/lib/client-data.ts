@@ -30,6 +30,16 @@ export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
   firstTransactionDone: "First Transaction Done",
 };
 
+export type OutreachStatus = "coldCall" | "email" | "linkedin";
+
+export const OUTREACH_STATUSES: OutreachStatus[] = ["coldCall", "email", "linkedin"];
+
+export const OUTREACH_STATUS_LABELS: Record<OutreachStatus, string> = {
+  coldCall: "Cold Call",
+  email: "Email",
+  linkedin: "LinkedIn",
+};
+
 export function isWiseClient(clientName?: string | null): boolean {
   return !!clientName && clientName.trim().toLowerCase() === "wise";
 }
@@ -99,6 +109,7 @@ export interface ClientDetail {
   geo: string;
   salesRep: string;
   accountManager: string;
+  outreachStatus?: OutreachStatus;
   meetingDate: string;
   meetingTime: string;
   meetingStatus: MeetingStatus;

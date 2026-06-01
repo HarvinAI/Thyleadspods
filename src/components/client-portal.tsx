@@ -2076,13 +2076,17 @@ function AccountsSection({ groups, columns, loading, error }: { groups: ClientAc
   const extraCols = columns.filter((c) => !c.system);
 
   const flatRows = (() => {
-    const out: { domain: string; company: string; rootKey: string; extras: Record<string, string> }[] = [];
+    const out: { domain: string; company: string; rootKey: string; extras: Record<string, string>; variants: string[] }[] = [];
     for (const g of groups) {
-      for (const d of g.domains) out.push({
-        domain: d.domain,
-        company: d.company || g.company || "",
+      const primary = g.displayDomain || g.domains[0]?.domain || "";
+      if (!primary) continue;
+      const rep = g.domains.find((d) => d.domain === primary) || g.domains[0];
+      out.push({
+        domain: primary,
+        company: rep?.company || g.company || "",
         rootKey: g.rootKey,
-        extras: { ...(g.extras || {}), ...(d.extras || {}) },
+        extras: { ...(g.extras || {}), ...(rep?.extras || {}) },
+        variants: g.domains.map((d) => d.domain).filter((d) => d !== primary),
       });
     }
     return out;
@@ -2092,6 +2096,7 @@ function AccountsSection({ groups, columns, loading, error }: { groups: ClientAc
     const q = search.trim().toLowerCase();
     if (!q) return true;
     if (r.domain.includes(q) || r.company.toLowerCase().includes(q) || r.rootKey.includes(q)) return true;
+    if (r.variants.some((v) => v.includes(q))) return true;
     for (const v of Object.values(r.extras)) {
       if (String(v).toLowerCase().includes(q)) return true;
     }
@@ -2164,7 +2169,14 @@ function AccountsSection({ groups, columns, loading, error }: { groups: ClientAc
                 {filtered.map((r, i) => (
                   <tr key={`${r.domain}-${i}`} className="hover:bg-[#f0fbff]">
                     <td className="sticky left-0 z-10 bg-[#f8f9fa] w-12 h-8 px-2 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums">{i + 2}</td>
-                    <td className="h-8 px-3 border-b border-r border-slate-200 text-slate-900 font-medium">{r.domain}</td>
+                    <td className="px-3 py-1.5 border-b border-r border-slate-200 text-slate-900 font-medium align-top">
+                      <span>{r.domain}</span>
+                      {r.variants.length > 0 && (
+                        <span className="block mt-0.5 text-[10.5px] font-normal text-slate-400 truncate max-w-65" title={r.variants.join(", ")}>
+                          + {r.variants.length === 1 ? "1 other domain" : `${r.variants.length} other domains`}: {r.variants.join(", ")}
+                        </span>
+                      )}
+                    </td>
                     <td className="h-8 px-3 border-b border-r border-slate-200 text-slate-700 truncate max-w-md">{r.company || <span className="text-slate-300">—</span>}</td>
                     {extraCols.map((c) => {
                       const v = r.extras[c.key] || "";

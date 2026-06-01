@@ -293,6 +293,33 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
           </button>
+          <button
+            onClick={async () => {
+              const total = data?.totals?.uploaded ?? 0;
+              const typed = window.prompt(`This will permanently remove all ${total.toLocaleString()} leads for this client, disconnect any linked Google Sheet, clear all column mappings, and unlink leads from accounts. Smartlead campaign data is NOT affected.\n\nType DELETE to confirm:`);
+              if (typed !== "DELETE") return;
+              setUploadError("");
+              setUploadFlash("");
+              try {
+                const res = await fetch("/api/leads/reset", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ actor: actorEmail, projectId }),
+                });
+                const j = await res.json().catch(() => ({}));
+                if (!res.ok) { setUploadError(j.error || "Reset failed"); return; }
+                setUploadFlash(`Removed all leads for this client${j.sheetDeleted ? " (Google Sheet disconnected)" : ""}. Connect a sheet or upload a file to start over.`);
+                await fetchData();
+              } catch (e) {
+                setUploadError(e instanceof Error ? e.message : "Network error");
+              }
+            }}
+            disabled={loading}
+            className="inline-flex items-center justify-center w-8 h-8 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors disabled:opacity-60"
+            title="Remove all leads data"
+          >
+            <Trash2 size={13} />
+          </button>
           <input
             ref={fileRef}
             type="file"

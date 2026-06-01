@@ -4,9 +4,10 @@ import { use, useState, useMemo, useRef, useCallback, useEffect, useTransition, 
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, Database } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import { accountDemoScore } from "@/lib/account-score";
+import { groupAccountRows, pickDisplayDomain } from "@/lib/accounts-domain";
 import { useCachedFetch, prefetch } from "@/lib/use-cached-fetch";
 import { meetingsKey, tabPrefetchKeys } from "@/lib/tab-endpoints";
 import { ALL_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs, type PortalTab } from "@/lib/data-types";
@@ -15,13 +16,14 @@ import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
 import { usePods } from "@/lib/pod-context";
 import { useSidebar } from "@/lib/sidebar-context";
-import { isWiseClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
+import { isWiseClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { fireSideCannons } from "@/lib/confetti-side-cannons";
 import ConfirmDelete from "@/components/confirm-delete";
 import CampaignDetails from "@/components/client/campaign-details";
 import ClientInbox from "@/components/client/client-inbox";
 import ClientLeads from "@/components/client/client-leads";
+import MasterLeads from "@/components/client/master-leads";
 import ClientTemplates from "@/components/client/client-templates";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboarding from "@/components/client/client-onboarding";
@@ -36,13 +38,14 @@ const MONTH_OPTIONS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-const DEFERRED_PANEL_TABS = ["campaigns", "accounts", "intelligence", "inbox", "leads", "templates", "reports", "mailboxes", "meetings"] as const;
+const DEFERRED_PANEL_TABS = ["campaigns", "accounts", "intelligence", "inbox", "leads", "masterLeads", "templates", "reports", "mailboxes", "meetings"] as const;
 
 const MemoLeadAccountsSection = memo(LeadAccountsSection);
 const MemoCampaignDetails = memo(CampaignDetails);
 const MemoAccountIntelligence = memo(AccountIntelligence);
 const MemoClientInbox = memo(ClientInbox);
 const MemoClientLeads = memo(ClientLeads);
+const MemoMasterLeads = memo(MasterLeads);
 const MemoClientTemplates = memo(ClientTemplates);
 const MemoReportsOverview = memo(ReportsOverview);
 const MemoClientMailboxes = memo(ClientMailboxes);
@@ -78,8 +81,8 @@ const contactCols = [
   { label: "Company Name", short: "Company", bp: 130, w: 150 },
   { label: "Geo", short: "Geo", bp: 80, w: 90 },
   { label: "Thyleads Rep", short: "Rep", bp: 110, w: 140 },
-  { label: "Account Manager", short: "AM", bp: 130, w: 140 },
-  { label: "Meeting Status", short: "Status", bp: 140, w: 180 },
+  { label: "Source", short: "Source", bp: 130, w: 150 },
+  { label: "Meeting Status", short: "Meeting", bp: 140, w: 180 },
   { label: "Meeting Link", short: "Link", bp: 100, w: 100 },
   { label: "Contact Name", short: "Contact", bp: 120, w: 140 },
   { label: "Contact Title", short: "Title", bp: 110, w: 140 },
@@ -146,17 +149,17 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     year: String(new Date().getFullYear()),
     geo: "India",
     salesRep: user?.name || "",
-    meetingDate: "", meetingTime: "", meetingStatus: "scheduled" as MeetingStatus, meetingLink: "",
+    meetingDate: "", meetingTime: "", meetingStatus: "scheduled" as MeetingStatus, outreachStatus: "email" as OutreachStatus, meetingLink: "",
     companyName: "", contactName: "", contactTitle: "", contactEmail: "", contactNumber: "",
   }));
   const [viewMeeting, setViewMeeting] = useState<ClientDetail | null>(null);
   const searchParams = useSearchParams();
   const initialTab = (() => {
     const t = searchParams.get("tab");
-    const allowed = ["meetings", "campaigns", "inbox", "accounts", "intelligence", "leads", "templates", "reports", "mailboxes", "onboarding"] as const;
+    const allowed = ["meetings", "campaigns", "inbox", "accounts", "intelligence", "leads", "masterLeads", "templates", "reports", "mailboxes", "onboarding"] as const;
     return (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
   })();
-  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "accounts" | "intelligence" | "leads" | "templates" | "reports" | "mailboxes" | "onboarding">(initialTab);
+  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "accounts" | "intelligence" | "leads" | "masterLeads" | "templates" | "reports" | "mailboxes" | "onboarding">(initialTab);
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
   const [focusLeadId, setFocusLeadId] = useState<string | null>(null);
@@ -339,7 +342,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       year: String(new Date().getFullYear()),
       geo: "India",
       salesRep: user?.name || "",
-      meetingDate: "", meetingTime: "", meetingStatus: "scheduled" as MeetingStatus, meetingLink: "",
+      meetingDate: "", meetingTime: "", meetingStatus: "scheduled" as MeetingStatus, outreachStatus: "email" as OutreachStatus, meetingLink: "",
       companyName: "", contactName: "", contactTitle: "", contactEmail: "", contactNumber: "",
     });
     setShowDetailForm(false);
@@ -350,7 +353,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     const payload = {
       month: detailForm.month, year: Number(detailForm.year), clientName,
       geo: detailForm.geo, salesRep: detailForm.salesRep, meetingDate: detailForm.meetingDate,
-      meetingTime: detailForm.meetingTime, meetingStatus: detailForm.meetingStatus, meetingLink: detailForm.meetingLink,
+      meetingTime: detailForm.meetingTime, meetingStatus: detailForm.meetingStatus, outreachStatus: detailForm.outreachStatus, meetingLink: detailForm.meetingLink,
       companyName: detailForm.companyName, contactName: detailForm.contactName, contactTitle: detailForm.contactTitle,
       contactEmail: detailForm.contactEmail, contactNumber: detailForm.contactNumber,
     };
@@ -414,7 +417,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     setEditingDetailId(d.id);
     setDetailForm({
       month: d.month, year: String(d.year), geo: d.geo, salesRep: d.salesRep,
-      meetingDate: d.meetingDate, meetingTime: d.meetingTime, meetingStatus: d.meetingStatus, meetingLink: d.meetingLink,
+      meetingDate: d.meetingDate, meetingTime: d.meetingTime, meetingStatus: d.meetingStatus, outreachStatus: d.outreachStatus ?? "email", meetingLink: d.meetingLink,
       companyName: d.companyName, contactName: d.contactName, contactTitle: d.contactTitle,
       contactEmail: d.contactEmail, contactNumber: d.contactNumber,
     });
@@ -457,9 +460,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   }
 
   function exportMeetings() {
-    const headers = ["Meeting ID", "Account ID", "Lead ID", "Month", "Year", "Client Name", "Geo", "Thyleads Rep", "Account Manager", "Meeting Date", "Meeting Time", "Meeting Status", "Meeting Link", "Company Name", "Contact Name", "Contact Title", "Contact Email", "Contact Number", "Remarks", "Additional Info", "Meeting Summary"];
+    const headers = ["Meeting ID", "Account ID", "Lead ID", "Month", "Year", "Client Name", "Geo", "Thyleads Rep", "Status", "Meeting Date", "Meeting Time", "Meeting Status", "Meeting Link", "Company Name", "Contact Name", "Contact Title", "Contact Email", "Contact Number", "Remarks", "Additional Info", "Meeting Summary"];
     const rows = filtered.map((r) => [
-      r.meetingId, r.accountId || "", r.leadId || "", r.month, String(r.year), r.clientName, r.geo, r.salesRep, r.accountManager || "", r.meetingDate, r.meetingTime, r.meetingStatus, r.meetingLink, r.companyName, r.contactName, r.contactTitle, r.contactEmail, r.contactNumber, r.remarks || "", r.additionalInfo || "", r.meetingSummary || "",
+      r.meetingId, r.accountId || "", r.leadId || "", r.month, String(r.year), r.clientName, r.geo, r.salesRep, OUTREACH_STATUS_LABELS[r.outreachStatus ?? "email"], r.meetingDate, r.meetingTime, r.meetingStatus, r.meetingLink, r.companyName, r.contactName, r.contactTitle, r.contactEmail, r.contactNumber, r.remarks || "", r.additionalInfo || "", r.meetingSummary || "",
     ]);
     downloadCsv(`${clientName.replace(/\s+/g, "_")}_meetings.csv`, headers, rows);
   }
@@ -519,6 +522,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 { key: "accounts" as const, label: "Accounts", icon: Building2 },
                 { key: "intelligence" as const, label: "Account Intelligence", icon: Sparkles },
                 { key: "leads" as const, label: "Leads", icon: Users },
+                ...(isAdmin ? [{ key: "masterLeads" as const, label: "Master Lead", icon: Database }] : []),
                 { key: "templates" as const, label: "Templates", icon: FileText },
                 { key: "reports" as const, label: "Reports", icon: BarChart3 },
                 { key: "mailboxes" as const, label: "Mailboxes", icon: Mail },
@@ -967,6 +971,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
                   ))}
                 </select>
+                <select value={detailForm.outreachStatus} onChange={(e) => setDetailForm({ ...detailForm, outreachStatus: e.target.value as OutreachStatus })} className={inputClass}>
+                  {OUTREACH_STATUSES.map((s) => (
+                    <option key={s} value={s}>{OUTREACH_STATUS_LABELS[s]}</option>
+                  ))}
+                </select>
                 <input placeholder="Meeting Link" value={detailForm.meetingLink} onChange={(e) => setDetailForm({ ...detailForm, meetingLink: e.target.value })} className={inputClass} />
                 <input placeholder="Company Name" value={detailForm.companyName} onChange={(e) => setDetailForm({ ...detailForm, companyName: e.target.value })} className={inputClass} />
                 <input placeholder="Contact Name" value={detailForm.contactName} onChange={(e) => setDetailForm({ ...detailForm, contactName: e.target.value })} className={inputClass} />
@@ -995,7 +1004,27 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.companyName}</td>
                     <td className="px-4 py-3 overflow-hidden"><span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 truncate">{r.geo}</span></td>
                     <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.salesRep}</td>
-                    <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.accountManager}</td>
+                    <td className="px-4 py-3 overflow-hidden">
+                      <div className="flex items-center justify-center">
+                        {isPod ? (
+                          <select
+                            value={r.outreachStatus ?? "email"}
+                            onChange={(e) => updateDetail(id, r.id, { outreachStatus: e.target.value as OutreachStatus })}
+                            className={`px-2 py-0.5 rounded-md text-xs font-medium border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#6800FF]/30 appearance-none pr-5 bg-[length:8px_8px] bg-no-repeat bg-[right_0.4rem_center] ${OUTREACH_BADGE_CLASS[r.outreachStatus ?? "email"]}`}
+                            style={{ backgroundImage: "url(\"data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E\")" }}
+                            title="Update source"
+                          >
+                            {OUTREACH_STATUSES.map((s) => (
+                              <option key={s} value={s}>{OUTREACH_STATUS_LABELS[s]}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className={`px-2 py-0.5 rounded-md text-xs font-medium ${OUTREACH_BADGE_CLASS[r.outreachStatus ?? "email"]}`}>
+                            {OUTREACH_STATUS_LABELS[r.outreachStatus ?? "email"]}
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="px-4 py-3 overflow-hidden">
                       <div className="flex items-center justify-center gap-1.5">
                         {isPod ? (
@@ -1125,6 +1154,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         )}
 
+        {project && isAdmin && mountedTabs.has("masterLeads") && (
+          <div style={{ display: activeTab === "masterLeads" ? undefined : "none" }}>
+            <MemoMasterLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+          </div>
+        )}
+
         {project && mountedTabs.has("templates") && (
           <div style={{ display: activeTab === "templates" ? undefined : "none" }}>
             <MemoClientTemplates projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
@@ -1199,8 +1234,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   <p className="text-sm text-slate-800">{viewMeeting.salesRep}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Account Manager</p>
-                  <p className="text-sm text-slate-800">{viewMeeting.accountManager || "—"}</p>
+                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Source</p>
+                  <span className={`inline-flex px-2 py-0.5 rounded-md text-xs font-medium ${OUTREACH_BADGE_CLASS[viewMeeting.outreachStatus ?? "email"]}`}>
+                    {OUTREACH_STATUS_LABELS[viewMeeting.outreachStatus ?? "email"]}
+                  </span>
                 </div>
                 <div>
                   <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Contact</p>
@@ -1385,6 +1422,12 @@ const STATUS_BADGE_CLASS: Record<MeetingStatus, string> = {
   firstTransactionDone: "bg-fuchsia-50 text-fuchsia-700",
 };
 
+const OUTREACH_BADGE_CLASS: Record<OutreachStatus, string> = {
+  coldCall: "bg-blue-50 text-blue-700",
+  email: "bg-amber-50 text-amber-700",
+  linkedin: "bg-sky-50 text-sky-700",
+};
+
 const FILTER_DOT: Record<string, string> = {
   slate: "bg-slate-900",
   amber: "bg-amber-500",
@@ -1499,6 +1542,7 @@ type LeadListResponse = {
   groups: LeadAccountGroup[];
   totals: { uploaded: number; net: number; uniqueDomains: number; manualDnc: number; manualDncMatched: number };
   manualDnc: string[];
+  primaryDomains: string[];
   googleSheet?: LeadGoogleSheetMeta | null;
   columns?: LeadAccountColumn[];
   syncedNow?: boolean;
@@ -1514,6 +1558,8 @@ type AccountRow = {
   leadCount: number;
   leadList: LeadRef[];
   tags: string[];
+  variantDomains?: string[];
+  memberDomains?: string[];
 };
 
 type DetectedKeys = {
@@ -1810,27 +1856,32 @@ type PagedAccount = {
 };
 
 function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> | null): LeadListResponse {
-  const grouped = new Map<string, LeadAccountGroup>();
-  for (const r of items) {
-    const key = r.rootKey || r.domain;
-    const extras = r.extras || {};
-    const entry = { domain: r.domain, company: r.company || "", extras, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [] };
-    const g = grouped.get(key);
-    if (!g) {
-      grouped.set(key, { rootKey: key, displayDomain: r.domain, company: r.company || "", domains: [entry], extras: { ...extras }, leads: entry.leadCount, tags: [...entry.tags] });
-    } else {
-      g.domains.push(entry);
-      g.leads = (g.leads || 0) + entry.leadCount;
-      g.tags = g.tags || [];
-      for (const t of entry.tags) if (!g.tags.includes(t)) g.tags.push(t);
-      if (!g.company && r.company) g.company = r.company;
+  const m = (meta || {}) as { columns?: LeadAccountColumn[]; googleSheet?: LeadGoogleSheetMeta | null; updatedAt?: string | null; totals?: { uploaded?: number; net?: number; uniqueDomains?: number }; manualDnc?: string[]; primaryDomains?: string[] };
+  const primaryDomains = (m.primaryDomains || []).map((d) => d.toLowerCase()).filter(Boolean);
+  const pinned = new Set(primaryDomains);
+  const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
+    const entries = [...members]
+      .sort((a, b) => a.domain.localeCompare(b.domain))
+      .map((r) => ({ domain: r.domain, company: r.company || "", extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [] }));
+    const extras: Record<string, string> = {};
+    const tags: string[] = [];
+    let company = "";
+    let leads = 0;
+    for (const e of entries) {
+      if (!company && e.company) company = e.company;
+      for (const [k, v] of Object.entries(e.extras)) if (!extras[k] && v) extras[k] = v;
+      for (const t of e.tags) if (!tags.includes(t)) tags.push(t);
+      leads += e.leadCount;
     }
-  }
-  const m = (meta || {}) as { columns?: LeadAccountColumn[]; googleSheet?: LeadGoogleSheetMeta | null; updatedAt?: string | null; totals?: { uploaded?: number; net?: number; uniqueDomains?: number }; manualDnc?: string[] };
+    const displayDomain = pickDisplayDomain(entries.map((e) => e.domain), pinned);
+    const rep = members.find((r) => r.domain === displayDomain) || members[0];
+    return { rootKey: rep.rootKey || displayDomain, displayDomain, company, domains: entries, extras, leads, tags };
+  });
   return {
-    groups: Array.from(grouped.values()),
-    totals: { uploaded: m.totals?.uploaded ?? items.length, net: m.totals?.net ?? items.length, uniqueDomains: m.totals?.uniqueDomains ?? grouped.size, manualDnc: (m.manualDnc || []).length, manualDncMatched: 0 },
+    groups,
+    totals: { uploaded: m.totals?.uploaded ?? items.length, net: m.totals?.net ?? items.length, uniqueDomains: groups.length, manualDnc: (m.manualDnc || []).length, manualDncMatched: 0 },
     manualDnc: m.manualDnc || [],
+    primaryDomains,
     googleSheet: m.googleSheet || null,
     columns: m.columns || [],
     updatedAt: m.updatedAt ?? null,
@@ -1875,6 +1926,10 @@ function useAccountsPaged(projectId: string, actorEmail: string) {
 }
 
 function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void }) {
+  const accountsRouter = useRouter();
+  const openAccountDetail = useCallback((domain: string) => {
+    accountsRouter.push(`/client/${projectId}/accounts/${encodeURIComponent(domain)}`);
+  }, [accountsRouter, projectId]);
   const { data, loading, error, refresh: fetchData, setData } = useAccountsPaged(projectId, actorEmail);
   const [search, setSearch] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -1885,6 +1940,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
   const [dncModalOpen, setDncModalOpen] = useState(false);
   const [columnsModalOpen, setColumnsModalOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<"table" | "sheet">("table");
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [filters, setFilters] = useState<Record<string, string>>({});
@@ -1966,6 +2022,27 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
     setTagModalOpen(true);
   }, []);
 
+  const setPrimary = useCallback(async (domain: string) => {
+    try {
+      const res = await fetch("/api/accounts/primary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, domain, primary: true }),
+      });
+      const json = await res.json();
+      if (!res.ok) { alert(json.error || "Failed to set primary domain"); return; }
+      const next: string[] = (json.primaryDomains || []).map((d: string) => d.toLowerCase());
+      const pinned = new Set(next);
+      setData((prev) => prev ? {
+        ...prev,
+        primaryDomains: next,
+        groups: prev.groups.map((g) => ({ ...g, displayDomain: pickDisplayDomain(g.domains.map((d) => d.domain), pinned) })),
+      } : prev);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Network error");
+    }
+  }, [actorEmail, projectId, setData]);
+
   const groups = useMemo(() => data?.groups || [], [data?.groups]);
   const updatedAt = data?.updatedAt || null;
   const columns = useMemo<LeadAccountColumn[]>(() => (data?.columns || []).filter((c) => !c.system), [data?.columns]);
@@ -1973,18 +2050,43 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
   const flatRows = useMemo<AccountRow[]>(() => {
     const rows: AccountRow[] = [];
     for (const g of groups) {
-      for (const d of g.domains) rows.push({
-        domain: d.domain,
-        company: d.company || g.company,
+      const members = g.domains;
+      if (members.length === 0) continue;
+      const primary = g.displayDomain || members[0].domain;
+      const rep = members.find((d) => d.domain === primary) || members[0];
+      const leadList: LeadRef[] = [];
+      const tags: string[] = [];
+      let leadCount = 0;
+      for (const d of members) {
+        leadCount += d.leadCount ?? 0;
+        if (d.leadList) leadList.push(...d.leadList);
+        for (const t of (d.tags || [])) if (!tags.includes(t)) tags.push(t);
+      }
+      rows.push({
+        domain: primary,
+        company: rep.company || g.company,
         rootKey: g.rootKey,
-        extras: { ...(g.extras || {}), ...(d.extras || {}) },
-        leadCount: d.leadCount ?? 0,
-        leadList: d.leadList ?? [],
-        tags: d.tags ?? [],
+        extras: { ...(g.extras || {}), ...(rep.extras || {}) },
+        leadCount,
+        leadList,
+        tags,
+        variantDomains: members.map((d) => d.domain).filter((d) => d !== primary),
+        memberDomains: members.map((d) => d.domain),
       });
     }
     return rows;
   }, [groups]);
+
+  const membersByPrimary = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const r of flatRows) m.set(r.domain, r.memberDomains || [r.domain]);
+    return m;
+  }, [flatRows]);
+  const expandToMembers = useCallback((primaries: string[]): string[] => {
+    const out = new Set<string>();
+    for (const p of primaries) for (const d of (membersByPrimary.get(p) || [p])) out.add(d);
+    return Array.from(out);
+  }, [membersByPrimary]);
 
   const detected = useMemo<DetectedKeys>(() => detectColumnKeys(columns, flatRows[0]?.extras || {}), [columns, flatRows]);
 
@@ -2005,8 +2107,10 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
   }, [flatRows]);
 
   const demoKeys = useMemo(() => {
-    const candidates = new Set<string>([...columns.map((c) => c.key), ...Object.keys(flatRows[0]?.extras || {})]);
-    const labels = new Map<string, string>(columns.map((c) => [c.key, c.label]));
+    const candidates = new Set<string>(columns.map((c) => c.key));
+    for (const c of (data?.columns || [])) candidates.add(c.key);
+    for (const r of flatRows) for (const k of Object.keys(r.extras || {})) candidates.add(k);
+    const labels = new Map<string, string>((data?.columns || []).map((c) => [c.key, c.label]));
     const find = (re: RegExp): string | undefined => {
       for (const k of candidates) { if (re.test(k) || re.test(labels.get(k) || "")) return k; }
       return undefined;
@@ -2016,7 +2120,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
       return undefined;
     })();
     return { mau: find(/\bmau\b|monthly.?active|active.?users/i), subCategory: find(/sub.?categor/i), category };
-  }, [columns, flatRows]);
+  }, [columns, flatRows, data?.columns]);
 
   const demoEnabled = !detected.finalScore && !!(demoKeys.mau || demoKeys.category);
 
@@ -2064,7 +2168,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
     const q = search.trim().toLowerCase();
     return enriched.filter((r) => {
       if (q) {
-        const hay = [r.domain, r.company, r.rootKey, ...(r.tags || []), ...Object.values(r.extras)].join(" ").toLowerCase();
+        const hay = [r.domain, ...(r.variantDomains || []), r.company, r.rootKey, ...(r.tags || []), ...Object.values(r.extras)].join(" ").toLowerCase();
         if (!hay.includes(q)) return false;
       }
       if (tagFilter && !(r.tags || []).includes(tagFilter)) return false;
@@ -2095,9 +2199,21 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
 
   const sorted = useMemo(() => {
     const out = [...filtered];
+    const mauKey = demoKeys.mau;
+    const mauNum = (v: string | undefined): number | null => {
+      if (!v || !String(v).trim()) return null;
+      const n = Number(String(v).replace(/[^0-9.]/g, ""));
+      return Number.isFinite(n) ? n : null;
+    };
     switch (sort) {
       case "final_score_desc":
         out.sort((a, b) => (b.finalScore ?? -1) - (a.finalScore ?? -1));
+        break;
+      case "mau_desc":
+        if (mauKey) out.sort((a, b) => (mauNum(b.extras[mauKey]) ?? -1) - (mauNum(a.extras[mauKey]) ?? -1));
+        break;
+      case "mau_asc":
+        if (mauKey) out.sort((a, b) => (mauNum(a.extras[mauKey]) ?? Number.MAX_SAFE_INTEGER) - (mauNum(b.extras[mauKey]) ?? Number.MAX_SAFE_INTEGER));
         break;
       case "final_score_asc":
         out.sort((a, b) => (a.finalScore ?? 1e9) - (b.finalScore ?? 1e9));
@@ -2122,7 +2238,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
         break;
     }
     return out;
-  }, [filtered, sort]);
+  }, [filtered, sort, demoKeys.mau]);
 
   const accountsScrollRef = useRef<HTMLDivElement | null>(null);
   const rowVirtualizer = useVirtualizer({
@@ -2267,7 +2383,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
   const hasSubScores = !!(detected.fitScore || detected.intentScore || detected.whyNewScore || detected.reachScore);
   const hasFinal = !!detected.finalScore || demoEnabled;
   const isDemoScore = demoEnabled && !detected.finalScore;
-  const hasLeadCounts = useMemo(() => flatRows.some((r) => (r.leadCount || 0) > 0), [flatRows]);
+  const hasLeadCounts = true;
   const hasAdded = !!detected.addedOn;
 
   const colWidths = useMemo(() => {
@@ -2315,6 +2431,9 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
           <div className="flex items-center gap-2">
             <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
               {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import Accounts
+            </button>
+            <button onClick={() => exportAccounts("all")} disabled={stats.total === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
+              <Download size={12} /> Export CSV
             </button>
             <div className="relative">
               <button onClick={() => setAddAccountsMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
@@ -2509,6 +2628,8 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
                   <option value="domain_desc">Domain (Z–A)</option>
                   <option value="company_asc">Company (A–Z)</option>
                   {hasLeadCounts && <option value="leads_desc">Total Leads (High to Low)</option>}
+                  {demoKeys.mau && <option value="mau_desc">MAU (High to Low)</option>}
+                  {demoKeys.mau && <option value="mau_asc">MAU (Low to High)</option>}
                   <option value="added_desc">Added (Newest)</option>
                   <option value="added_asc">Added (Oldest)</option>
                 </select>
@@ -2631,16 +2752,48 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
                           <td className={`relative px-3 py-3 text-center border-b border-slate-100 ${isSelected ? "before:absolute before:left-0 before:top-0 before:bottom-0 before:w-0.5 before:bg-[#6800FF]" : ""}`}>
                             <input type="checkbox" checked={isSelected} onChange={() => toggleAccountRow(r.domain)} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />
                           </td>
-                          <td className="px-3 py-3 border-b border-slate-100 w-[240px] max-w-[240px]">
+                          <td className="px-3 py-3 border-b border-slate-100 w-[260px] max-w-[260px]">
                             <div className="flex items-center gap-2.5 min-w-0">
                               <CompanyAvatar domain={r.domain} company={r.company} size={34} />
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <p className="text-[13px] font-semibold text-slate-900 truncate">{r.company || r.domain}</p>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 flex-wrap cursor-pointer group/acct" onClick={() => openAccountDetail(r.domain)} title="View account detail">
+                                  <p className="text-[13px] font-semibold text-slate-900 truncate group-hover/acct:text-[#6800FF]">{r.company || r.domain}</p>
                                   {hasFinal && r.band === "high" && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800"><Sparkles size={8} /> Hot</span>}
                                   {r.inCampaign && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700"><Zap size={8} /> Active</span>}
                                 </div>
-                                <p className="text-[10.5px] text-slate-500 truncate">{r.domain}</p>
+                                <div className="flex items-center gap-1.5">
+                                  <p className="text-[10.5px] text-slate-500 truncate cursor-pointer hover:text-[#6800FF]" onClick={() => openAccountDetail(r.domain)}>{r.domain}</p>
+                                  {(r.variantDomains?.length ?? 0) > 0 && (
+                                    <button
+                                      onClick={() => setExpandedGroups((prev) => { const n = new Set(prev); if (n.has(r.domain)) n.delete(r.domain); else n.add(r.domain); return n; })}
+                                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold text-[#6800FF] bg-violet-50 hover:bg-violet-100 whitespace-nowrap"
+                                      title="Show grouped domains"
+                                    >
+                                      +{r.variantDomains!.length} domain{r.variantDomains!.length === 1 ? "" : "s"}
+                                      {expandedGroups.has(r.domain) ? <ChevronUp size={9} /> : <ChevronDown size={9} />}
+                                    </button>
+                                  )}
+                                </div>
+                                {(r.variantDomains?.length ?? 0) > 0 && expandedGroups.has(r.domain) && (
+                                  <div className="mt-1.5 flex flex-col gap-1">
+                                    {(r.memberDomains || []).map((md) => {
+                                      const isPrimary = md === r.domain;
+                                      return (
+                                        <div key={md} className="flex items-center gap-1.5 group/var">
+                                          <button
+                                            onClick={() => { if (!isPrimary) void setPrimary(md); }}
+                                            disabled={isPrimary}
+                                            className={`inline-flex items-center gap-0.5 ${isPrimary ? "text-amber-500" : "text-slate-300 hover:text-amber-500"}`}
+                                            title={isPrimary ? "Primary domain" : "Set as primary"}
+                                          >
+                                            <Star size={11} fill={isPrimary ? "currentColor" : "none"} />
+                                          </button>
+                                          <span className={`text-[10.5px] truncate ${isPrimary ? "font-semibold text-slate-700" : "text-slate-500"}`}>{md}</span>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </td>
@@ -2649,10 +2802,10 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
                               {(r.tags || []).map((t) => (
                                 <span key={t} className={`inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full text-[10px] font-bold ${tagChipClass(t)}`}>
                                   {t}
-                                  <button onClick={() => applyTags([r.domain], [], [t])} className="opacity-60 hover:opacity-100" title={`Remove "${t}"`}><X size={9} /></button>
+                                  <button onClick={() => applyTags(r.memberDomains || [r.domain], [], [t])} className="opacity-60 hover:opacity-100" title={`Remove "${t}"`}><X size={9} /></button>
                                 </span>
                               ))}
-                              <button onClick={() => openTagModal([r.domain])} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold text-slate-400 hover:text-[#6800FF] hover:bg-violet-50 border border-dashed border-slate-200" title="Add tag">
+                              <button onClick={() => openTagModal(r.memberDomains || [r.domain])} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold text-slate-400 hover:text-[#6800FF] hover:bg-violet-50 border border-dashed border-slate-200" title="Add tag">
                                 <Plus size={9} />{(r.tags || []).length === 0 ? "Tag" : ""}
                               </button>
                             </div>
@@ -2724,7 +2877,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
             <button onClick={() => setCampaignPickerOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
               <Zap size={12} /> Add to Campaign
             </button>
-            <button onClick={() => openTagModal(Array.from(selected))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+            <button onClick={() => openTagModal(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
               <Tag size={12} /> Add Tag
             </button>
             <button onClick={() => exportAccounts("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
@@ -2743,7 +2896,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
         <AccountsAddToCampaignModal
           projectId={projectId}
           actorEmail={actorEmail}
-          selectedDomains={Array.from(selected)}
+          selectedDomains={expandToMembers(Array.from(selected))}
           onClose={() => setCampaignPickerOpen(false)}
           onSuccess={() => { clearAccountSelection(); }}
         />
