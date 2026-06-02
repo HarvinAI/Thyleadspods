@@ -218,8 +218,9 @@ export default function IntakeForm({ clientName, onClientNameChange, answers, on
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[264px_1fr] gap-6 items-start">
-      <aside className="lg:sticky lg:top-6 self-start">
+    <div className="grid grid-cols-1 lg:grid-cols-[264px_1fr] gap-6">
+      <div>
+        <aside className="lg:sticky lg:top-6">
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           <div className="px-4 pt-4 pb-3 border-b border-slate-100">
             <h2 className="text-[15px] font-bold text-slate-900 leading-tight">Onboarding form</h2>
@@ -255,7 +256,8 @@ export default function IntakeForm({ clientName, onClientNameChange, answers, on
             })}
           </nav>
         </div>
-      </aside>
+        </aside>
+      </div>
 
       <div className="space-y-5 min-w-0">
         <div className="flex items-center gap-2 text-[12px] text-slate-500">

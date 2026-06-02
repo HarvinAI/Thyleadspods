@@ -59,3 +59,13 @@ body {
   from { transform: translateX(100%); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }
 }
+
+@keyframes inboxFlash {
+  0% { background-color: rgba(16, 185, 129, 0.22); }
+  60% { background-color: rgba(16, 185, 129, 0.12); }
+  100% { background-color: transparent; }
+}
+
+.inbox-flash {
+  animation: inboxFlash 2.6s ease-out;
+}

@@ -172,7 +172,7 @@ export default function ClientOnboarding({ projectId, clientName, actorEmail, ca
           </div>
           <h2 className="text-base font-semibold text-slate-800">No onboarding intake yet</h2>
           <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-            Create the v13 onboarding intake for <span className="font-semibold text-slate-700">{clientName}</span>.
+            Create the onboarding intake for <span className="font-semibold text-slate-700">{clientName}</span>.
             You&apos;ll then be able to send the form to their notification email(s).
           </p>
           {canEdit ? (
@@ -196,15 +196,15 @@ export default function ClientOnboarding({ projectId, clientName, actorEmail, ca
   const lifecycle = STATUS_STYLES[intake.status];
 
   return (
-    <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <header className="px-5 py-4 border-b border-slate-200 bg-slate-50/40 flex items-center justify-between gap-3 flex-wrap">
+    <section className="bg-white border border-slate-200 rounded-xl">
+      <header className="px-5 py-4 border-b border-slate-200 bg-slate-50/40 rounded-t-xl flex items-center justify-between gap-3 flex-wrap">
         <div className="min-w-0 flex items-center gap-3">
           <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${lifecycle.iconBg}`}>
             <lifecycle.Icon size={16} />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <h2 className="text-[14px] font-semibold text-slate-800">Onboarding form · v13</h2>
+              <h2 className="text-[14px] font-semibold text-slate-800">Onboarding form</h2>
               <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${lifecycle.badge}`}>{lifecycle.label}</span>
               {intake.notificationEmailsAtSend.length > 0 && (
                 <span className="inline-flex items-center gap-1 text-[10.5px] text-slate-500" title={intake.notificationEmailsAtSend.join(", ")}>

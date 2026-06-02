@@ -206,6 +206,9 @@ export async function GET(req: NextRequest) {
       progress: state.progress || null,
       stale: isStale(state.lastSyncedAt),
       lastError: state.lastError || "",
+      lastSyncCompletedAt: state.lastSyncCompletedAt || null,
+      lastSyncNewThreads: state.lastSyncNewThreads || 0,
+      lastSyncRefreshed: state.lastSyncRefreshed || 0,
     },
     queue: {
       pendingCategoryUpdates: await pendingCategoryCount().catch(() => 0),

@@ -57,11 +57,11 @@ export async function POST(req: NextRequest) {
 
   const wait = body.wait === true || req.nextUrl.searchParams.get("wait") === "1";
   if (wait) {
-    const result = await syncMasterInbox();
+    const result = await syncMasterInbox({ refreshExisting: true });
     const state = await getSyncState();
     return NextResponse.json({ ok: true, result, sync: { lastSyncedAt: state.lastSyncedAt, syncingAt: state.syncingAt } });
   }
-  void syncMasterInbox();
+  void syncMasterInbox({ refreshExisting: true });
   const state = await getSyncState();
   return NextResponse.json({ ok: true, queued: true, sync: { lastSyncedAt: state.lastSyncedAt, syncingAt: state.syncingAt } });
 }

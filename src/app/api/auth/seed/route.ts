@@ -58,6 +58,11 @@ export async function POST() {
       else skipped++;
       continue;
     }
+    const stillTombstoned = await DeletedSeedEmail.exists({ email: u.email.toLowerCase() });
+    if (stillTombstoned) {
+      tombstoned++;
+      continue;
+    }
     const hashed = await bcrypt.hash(u.password, 10);
     await UserModel.create({
       name: u.name,

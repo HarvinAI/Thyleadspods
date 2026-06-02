@@ -27,9 +27,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const docs = await UserModel.find({}).sort({ createdAt: -1 }).lean();
+  const tombDocs = await DeletedSeedEmail.find({}).select("email").lean<{ email?: string }[]>();
+  const tombSet = new Set(tombDocs.map((d) => (d.email || "").toLowerCase()));
   const filteredDocs = docs.filter((u) => {
     const email = ((u as { email?: string }).email || "").toLowerCase();
-    return !REMOVED_EMAIL_SET.has(email);
+    return !REMOVED_EMAIL_SET.has(email) && !tombSet.has(email);
   });
   const users = filteredDocs.map((u) => {
     const x = u as unknown as {
@@ -70,8 +72,6 @@ export async function DELETE(req: NextRequest) {
   if ((target.email || "").toLowerCase() === SUPERADMIN_EMAIL) {
     return NextResponse.json({ error: "Cannot delete the primary superadmin account" }, { status: 403 });
   }
-  await UserModel.findByIdAndDelete(id);
-
   const targetEmail = (target.email || "").toLowerCase();
   const isSeedUser = SEED_USERS.some((u) => u.email.toLowerCase() === targetEmail);
   if (isSeedUser && targetEmail) {
@@ -81,6 +81,8 @@ export async function DELETE(req: NextRequest) {
       { upsert: true },
     );
   }
+
+  await UserModel.findByIdAndDelete(id);
 
   return NextResponse.json({ ok: true, deletedEmail: target.email || "" });
 }

@@ -364,7 +364,7 @@ async function mapLimitedLocal<T, R>(items: T[], limit: number, fn: (item: T) =>
 
 const CAMPAIGN_PARALLELISM = 4;
 
-export async function syncMasterInbox(): Promise<{ campaigns: number; threads: number; skipped?: boolean; cancelled?: boolean; error?: string }> {
+export async function syncMasterInbox(opts?: { refreshExisting?: boolean }): Promise<{ campaigns: number; threads: number; refreshed?: number; skipped?: boolean; cancelled?: boolean; error?: string }> {
   const acquired = await tryAcquireSyncLock();
   if (!acquired) return { campaigns: 0, threads: 0, skipped: true };
 
@@ -374,6 +374,46 @@ export async function syncMasterInbox(): Promise<{ campaigns: number; threads: n
 
   try {
     heartbeatTimer = setInterval(() => { void heartbeat(); }, HEARTBEAT_INTERVAL_MS);
+
+    let refreshed = 0;
+    if (opts?.refreshExisting && !(await isCancelled())) {
+      const windowDays = Number(process.env.INBOX_SYNC_REFRESH_WINDOW_DAYS) || 30;
+      const maxRefresh = Number(process.env.INBOX_SYNC_REFRESH_MAX) || 400;
+      const freshMs = Number(process.env.INBOX_SYNC_FRESH_MS) || 600_000;
+      const refreshCutoff = new Date(Date.now() - windowDays * 86_400_000);
+      const freshThreshold = new Date(Date.now() - freshMs);
+      await connectDB();
+      const toRefresh = await InboxThread.find({
+        lastReplyAt: { $gte: refreshCutoff },
+        $or: [
+          { messageHistorySyncedAt: { $exists: false } },
+          { messageHistorySyncedAt: null },
+          { messageHistorySyncedAt: { $lt: freshThreshold } },
+        ],
+      })
+        .sort({ messageHistorySyncedAt: 1 })
+        .limit(maxRefresh)
+        .select("leadId campaignId")
+        .lean<{ leadId: number; campaignId: number }[]>();
+      await heartbeat({ stage: "refreshing", refreshTotal: toRefresh.length, refreshDone: 0 });
+      let rcursor = 0;
+      const refreshWorkers = Array.from({ length: Math.min(4, toRefresh.length) }, async () => {
+        while (rcursor < toRefresh.length) {
+          if (await isCancelled()) return;
+          const { leadId, campaignId } = toRefresh[rcursor++];
+          if (!Number.isFinite(leadId) || !Number.isFinite(campaignId)) continue;
+          try {
+            await syncThreadMessages(Number(leadId), Number(campaignId), { force: true });
+          } catch {
+            continue;
+          }
+          refreshed++;
+          if (refreshed % 3 === 0) await heartbeat({ stage: "refreshing", refreshTotal: toRefresh.length, refreshDone: refreshed });
+        }
+      });
+      await Promise.all(refreshWorkers);
+      await heartbeat({ stage: "refreshing", refreshTotal: toRefresh.length, refreshDone: refreshed });
+    }
 
     const [campaigns, categories] = await Promise.all([
       fetchAllCampaigns(),
@@ -489,12 +529,15 @@ export async function syncMasterInbox(): Promise<{ campaigns: number; threads: n
           lastSyncedAt: new Date(),
           lastSyncedCampaignCount: active.length,
           lastSyncedThreadCount: totalThreads,
+          lastSyncNewThreads: totalThreads,
+          lastSyncRefreshed: refreshed,
+          lastSyncCompletedAt: new Date(),
           lastError: "",
         },
       },
     );
     await releaseSyncLock();
-    return { campaigns: active.length, threads: totalThreads };
+    return { campaigns: active.length, threads: totalThreads, refreshed };
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Sync failed";
     await releaseSyncLock(msg);
@@ -592,10 +635,11 @@ export async function syncThreadMessages(leadId: number, campaignId: number, opt
 
     if (needsLeadInfo || needsCampaignInfo) {
       const leadFromAddr = parseFromAddress(replyMessages[0]?.from || last?.from);
-      const [campaignMeta, leadMeta] = await Promise.all([
+      const [campaignMeta, leadRow] = await Promise.all([
         needsCampaignInfo ? fetchCampaign(String(campaignId)).catch(() => null) : Promise.resolve(null),
-        needsLeadInfo ? fetchLead(String(leadId)).catch(() => null) : Promise.resolve(null),
+        needsLeadInfo ? fetchLeadInCampaign(String(campaignId), String(leadId)).catch(() => null) : Promise.resolve(null),
       ]);
+      const leadMeta = leadRow?.lead || (await fetchLead(String(leadId)).catch(() => null));
       if (needsCampaignInfo) {
         setFields.campaignName = campaignMeta?.name || `Campaign ${campaignId}`;
         setFields.campaignStatus = campaignMeta?.status || "";

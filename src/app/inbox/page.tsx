@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { Inbox, Search, RefreshCw, Loader2, Mail, MailOpen, Megaphone, ChevronLeft, ChevronDown, ChevronUp, ChevronRight, ArrowDownRight, ArrowUpRight, Check, Send, X } from "lucide-react";
 
@@ -34,6 +34,8 @@ type SyncProgress = {
   currentCampaign?: string;
   leadsScanned?: number;
   threadsPersisted?: number;
+  refreshTotal?: number;
+  refreshDone?: number;
 };
 
 type ListResponse = {
@@ -50,7 +52,11 @@ type ListResponse = {
     progress?: SyncProgress | null;
     stale: boolean;
     lastError: string;
+    lastSyncCompletedAt?: string | null;
+    lastSyncNewThreads?: number;
+    lastSyncRefreshed?: number;
   };
+  queue?: { rateLimitedFor?: number; pendingCategoryUpdates?: number };
 };
 
 type Message = {
@@ -67,6 +73,20 @@ type Message = {
 };
 
 type ThreadResponse = { thread: Thread | null; messages: Message[] };
+
+function prettyName(first?: string, last?: string, email?: string): string {
+  const full = `${first || ""} ${last || ""}`.trim();
+  if (full) return full;
+  const local = (email || "").split("@")[0] || "";
+  const parts = local.split(/[._\-+]+/).filter((p) => p && /^[a-zA-Z]/.test(p));
+  if (parts.length > 0) {
+    return parts
+      .filter((p) => !/^\d+$/.test(p))
+      .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+      .join(" ") || (email || "Unknown");
+  }
+  return email || "Unknown";
+}
 
 function relativeTime(iso?: string | null): string {
   if (!iso) return "";
@@ -145,6 +165,12 @@ export default function MasterInboxPage() {
   const [clientsOpen, setClientsOpen] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [flashKeys, setFlashKeys] = useState<Set<string>>(new Set());
+  const [newCount, setNewCount] = useState(0);
+  const [syncMsg, setSyncMsg] = useState("");
+  const prevReplyRef = useRef<Map<string, string> | null>(null);
+  const filterSigRef = useRef<string>("");
+  const lastSyncStampRef = useRef<string | null>(null);
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -186,7 +212,7 @@ export default function MasterInboxPage() {
   useEffect(() => {
     if (!canAccess) return;
     const isSyncing = !!data?.sync?.syncingAt;
-    const interval = isSyncing ? 5_000 : 15_000;
+    const interval = isSyncing ? 5_000 : 10_000;
     const t = setInterval(() => { void fetchList(); }, interval);
     const onVisible = () => { if (document.visibilityState === "visible") void fetchList(); };
     document.addEventListener("visibilitychange", onVisible);
@@ -197,6 +223,57 @@ export default function MasterInboxPage() {
       window.removeEventListener("focus", onVisible);
     };
   }, [canAccess, fetchList, data?.sync?.syncingAt]);
+
+  useEffect(() => {
+    const threads = data?.threads;
+    if (!threads) return;
+    const next = new Map<string, string>();
+    for (const t of threads) next.set(t.threadKey, t.lastReplyAt);
+
+    const sig = `${campaign}|${client}|${Array.from(categories).sort().join(",")}|${unreadOnly}|${search}`;
+    if (filterSigRef.current !== sig || prevReplyRef.current === null) {
+      filterSigRef.current = sig;
+      prevReplyRef.current = next;
+      return;
+    }
+
+    const prev = prevReplyRef.current;
+    const changed: string[] = [];
+    for (const [k, v] of next) {
+      const old = prev.get(k);
+      if (old === undefined || (v && old && new Date(v).getTime() > new Date(old).getTime())) changed.push(k);
+    }
+    prevReplyRef.current = next;
+    if (changed.length === 0) return;
+
+    setNewCount((c) => c + changed.length);
+    setFlashKeys((cur) => {
+      const n = new Set(cur);
+      for (const k of changed) n.add(k);
+      return n;
+    });
+    const timer = setTimeout(() => {
+      setFlashKeys((cur) => {
+        const n = new Set(cur);
+        for (const k of changed) n.delete(k);
+        return n;
+      });
+    }, 2600);
+    return () => clearTimeout(timer);
+  }, [data, campaign, client, categories, unreadOnly, search]);
+
+  useEffect(() => {
+    const stamp = data?.sync?.lastSyncCompletedAt;
+    if (!stamp) return;
+    if (lastSyncStampRef.current === null) { lastSyncStampRef.current = stamp; return; }
+    if (lastSyncStampRef.current === stamp) return;
+    lastSyncStampRef.current = stamp;
+    const nw = data?.sync?.lastSyncNewThreads || 0;
+    const rf = data?.sync?.lastSyncRefreshed || 0;
+    setSyncMsg(nw === 0 && rf === 0 ? "Already updated" : `Synced${rf ? ` · ${rf} replies` : ""}${nw ? ` · ${nw} new` : ""}`);
+    const tmr = setTimeout(() => setSyncMsg(""), 4000);
+    return () => clearTimeout(tmr);
+  }, [data?.sync?.lastSyncCompletedAt, data?.sync?.lastSyncNewThreads, data?.sync?.lastSyncRefreshed]);
 
   const loadThread = useCallback(async (key: string) => {
     if (!user?.email) return;
@@ -303,24 +380,37 @@ export default function MasterInboxPage() {
               )}
             </p>
           </div>
+          {newCount > 0 && (
+            <button
+              onClick={() => { setNewCount(0); void fetchList(); }}
+              title="Jump to newest — clear new-reply counter"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold hover:bg-emerald-100 transition-colors animate-pulse"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              {newCount} new
+            </button>
+          )}
         </div>
         <div className="flex items-center gap-3">
           {(() => {
             const isSyncing = !!data?.sync?.syncingAt;
             const p = data?.sync?.progress || {};
-            const total = p.campaignsTotal || 0;
-            const done = p.campaignsProcessed || 0;
+            const refreshing = p.stage === "refreshing";
+            const total = refreshing ? (p.refreshTotal || 0) : (p.campaignsTotal || 0);
+            const done = refreshing ? (p.refreshDone || 0) : (p.campaignsProcessed || 0);
             const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
             const stuck = !!data?.sync?.heartbeatAt && Date.now() - new Date(data.sync.heartbeatAt!).getTime() > 90_000;
+            const rateMs = data?.queue?.rateLimitedFor || 0;
 
             if (isSyncing && !stuck) {
               return (
                 <div className="flex flex-col text-[11px] text-slate-600 min-w-[180px]">
                   <div className="flex items-center gap-1.5">
                     <Loader2 size={12} className="animate-spin text-[#6800FF]" />
-                    <span className="font-semibold text-slate-700">Syncing all emails…</span>
+                    <span className="font-semibold text-slate-700">{refreshing ? "Pulling new replies…" : "Finding new threads…"}</span>
                     {total > 0 && <span className="text-slate-400 tabular-nums">{done}/{total}</span>}
-                    {(p.threadsPersisted || 0) > 0 && <span className="text-slate-400">· {p.threadsPersisted} threads</span>}
+                    {!refreshing && (p.threadsPersisted || 0) > 0 && <span className="text-slate-400">· {p.threadsPersisted} new</span>}
+                    {rateMs > 1500 && <span className="text-amber-600">· waiting on Smartlead</span>}
                   </div>
                   {total > 0 && (
                     <div className="h-1 mt-1 bg-slate-100 rounded-full overflow-hidden">
@@ -332,14 +422,21 @@ export default function MasterInboxPage() {
             }
 
             return (
-              <button
-                onClick={stuck ? async () => { await forceUnlock(); await triggerSync(); } : triggerSync}
-                disabled={syncing}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors disabled:opacity-60 shadow-sm"
-              >
-                <RefreshCw size={13} className={syncing ? "animate-spin" : ""} />
-                {syncing ? "Starting…" : stuck ? "Resync (stalled)" : "Sync emails"}
-              </button>
+              <div className="flex items-center gap-2">
+                {syncMsg && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                    <Check size={12} /> {syncMsg}
+                  </span>
+                )}
+                <button
+                  onClick={stuck ? async () => { await forceUnlock(); await triggerSync(); } : triggerSync}
+                  disabled={syncing}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors disabled:opacity-60 shadow-sm"
+                >
+                  <RefreshCw size={13} className={syncing ? "animate-spin" : ""} />
+                  {syncing ? "Starting…" : stuck ? "Resync (stalled)" : "Sync emails"}
+                </button>
+              </div>
             );
           })()}
         </div>
@@ -551,18 +648,21 @@ export default function MasterInboxPage() {
               <ul className="divide-y divide-slate-100">
                 {filteredThreads.map((t) => {
                   const unread = !t.locallyReadAt;
-                  const name = `${t.leadFirstName} ${t.leadLastName}`.trim() || t.leadEmail || "Unknown";
+                  const name = prettyName(t.leadFirstName, t.leadLastName, t.leadEmail);
                   const active = selectedKey === t.threadKey;
                   const catStyle = categoryStyle(t.category);
                   const AvatarIcon = unread ? Mail : MailOpen;
+                  const flashing = flashKeys.has(t.threadKey);
                   return (
-                    <li key={t.threadKey}>
+                    <li key={t.threadKey} className={flashing ? "inbox-flash" : undefined}>
                       <button
                         onClick={() => loadThread(t.threadKey)}
                         className={`w-full text-left px-4 py-3 flex gap-3 transition-colors border-l-2 ${
                           active
                             ? "bg-[#f0e6ff] border-l-[#6800FF]"
-                            : "border-l-transparent hover:bg-slate-50"
+                            : flashing
+                              ? "border-l-emerald-400 bg-emerald-50/40"
+                              : "border-l-transparent hover:bg-slate-50"
                         }`}
                       >
                         <div
@@ -776,7 +876,7 @@ function ThreadView({
       </div>
     );
   }
-  const name = `${thread.leadFirstName} ${thread.leadLastName}`.trim() || thread.leadEmail || "Unknown";
+  const name = prettyName(thread.leadFirstName, thread.leadLastName, thread.leadEmail);
   const cat = categoryStyle(thread.category);
   async function pick(c: { id: number; name: string }) {
     setUpdateError("");

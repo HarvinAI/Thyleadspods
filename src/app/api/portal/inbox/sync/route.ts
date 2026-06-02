@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "SMARTLEAD_API_KEY missing on server" }, { status: 503 });
   }
 
-  void syncMasterInbox();
+  void syncMasterInbox({ refreshExisting: true });
   const state = await getSyncState();
   return NextResponse.json({ ok: true, queued: true, sync: { lastSyncedAt: state.lastSyncedAt, syncingAt: state.syncingAt } });
 }

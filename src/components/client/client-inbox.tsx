@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, X, Loader2, Mail, MailOpen, RefreshCw, ChevronDown, ChevronRight, Megaphone, Check, Inbox, Send } from "lucide-react";
 
 type CampaignFacet = { id: number; name: string; count: number };
@@ -51,6 +51,20 @@ function isReplyType(t: string | undefined): boolean {
   if (!t) return false;
   const u = t.toString().toUpperCase();
   return u === "REPLY" || u === "RECEIVED" || u === "INBOUND" || u.includes("REPLY");
+}
+
+function prettyName(first?: string, last?: string, email?: string): string {
+  const full = `${first || ""} ${last || ""}`.trim();
+  if (full) return full;
+  const local = (email || "").split("@")[0] || "";
+  const parts = local.split(/[._\-+]+/).filter((p) => p && /^[a-zA-Z]/.test(p));
+  if (parts.length > 0) {
+    return parts
+      .filter((p) => !/^\d+$/.test(p))
+      .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+      .join(" ") || (email || "Unknown");
+  }
+  return email || "Unknown";
 }
 
 function fmtThreadTime(iso: string | null): string {
@@ -111,6 +125,10 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
   const [campaignsSectionOpen, setCampaignsSectionOpen] = useState(true);
 
   const [refreshTick, setRefreshTick] = useState(0);
+  const [flashKeys, setFlashKeys] = useState<Set<string>>(new Set());
+  const [newCount, setNewCount] = useState(0);
+  const prevReplyRef = useRef<Map<string, string> | null>(null);
+  const filterSigRef = useRef<string>("");
 
   useEffect(() => {
     if (!projectId) return;
@@ -160,6 +178,52 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
   }, [projectId, campaignFilter, search, unreadOnly]);
 
   useEffect(() => { void loadThreads(); }, [loadThreads, refreshTick]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    const t = setInterval(() => { void loadThreads(); }, 10_000);
+    const onVisible = () => { if (document.visibilityState === "visible") void loadThreads(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [projectId, loadThreads]);
+
+  useEffect(() => {
+    const next = new Map<string, string>();
+    for (const t of threads) if (t.lastReplyAt) next.set(t.threadKey, t.lastReplyAt);
+    const sig = `${projectId}|${campaignFilter}|${Array.from(categoryFilters).sort().join(",")}|${unreadOnly}|${search}`;
+    if (filterSigRef.current !== sig || prevReplyRef.current === null) {
+      filterSigRef.current = sig;
+      prevReplyRef.current = next;
+      return;
+    }
+    const prev = prevReplyRef.current;
+    const changed: string[] = [];
+    for (const [k, v] of next) {
+      const old = prev.get(k);
+      if (old === undefined || (v && old && new Date(v).getTime() > new Date(old).getTime())) changed.push(k);
+    }
+    prevReplyRef.current = next;
+    if (changed.length === 0) return;
+    setNewCount((c) => c + changed.length);
+    setFlashKeys((cur) => {
+      const n = new Set(cur);
+      for (const k of changed) n.add(k);
+      return n;
+    });
+    const timer = setTimeout(() => {
+      setFlashKeys((cur) => {
+        const n = new Set(cur);
+        for (const k of changed) n.delete(k);
+        return n;
+      });
+    }, 2600);
+    return () => clearTimeout(timer);
+  }, [threads, projectId, campaignFilter, categoryFilters, unreadOnly, search]);
 
   const loadThreadMessages = useCallback(async (key: string) => {
     setSelectedThreadKey(key);
@@ -322,6 +386,16 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
               {threadsTotal.toLocaleString()} threads · {threadsUnread.toLocaleString()} unread
             </p>
           </div>
+          {newCount > 0 && (
+            <button
+              onClick={() => { setNewCount(0); void loadThreads(); }}
+              title="Jump to newest — clear new-reply counter"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold hover:bg-emerald-100 transition-colors animate-pulse"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              {newCount} new
+            </button>
+          )}
         </div>
         <button
           onClick={runSync}
@@ -479,18 +553,21 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
               <ul className="divide-y divide-slate-100">
                 {visibleThreads.map((t) => {
                   const unread = !t.locallyReadAt;
-                  const name = `${t.leadFirstName || ""} ${t.leadLastName || ""}`.trim() || t.leadEmail || "Unknown";
+                  const name = prettyName(t.leadFirstName, t.leadLastName, t.leadEmail);
                   const active = selectedThreadKey === t.threadKey;
                   const cat = categoryStyle(t.category);
                   const AvatarIcon = unread ? Mail : MailOpen;
+                  const flashing = flashKeys.has(t.threadKey);
                   return (
-                    <li key={t.threadKey}>
+                    <li key={t.threadKey} className={flashing ? "inbox-flash" : undefined}>
                       <button
                         onClick={() => loadThreadMessages(t.threadKey)}
                         className={`w-full text-left px-4 py-3 flex gap-3 transition-colors border-l-2 ${
                           active
                             ? "bg-[#f0e6ff] border-l-[#6800FF]"
-                            : "border-l-transparent hover:bg-slate-50"
+                            : flashing
+                              ? "border-l-emerald-400 bg-emerald-50/40"
+                              : "border-l-transparent hover:bg-slate-50"
                         }`}
                       >
                         <div
@@ -618,7 +695,7 @@ function ThreadView({ thread, messages, loading, onBack, availableCategories, on
   onClearCategory: () => Promise<void>;
   onReply: (body: string, cc: string, bcc: string) => Promise<void>;
 }) {
-  const fullName = `${thread.leadFirstName || ""} ${thread.leadLastName || ""}`.trim() || thread.leadEmail || "Unknown";
+  const fullName = prettyName(thread.leadFirstName, thread.leadLastName, thread.leadEmail);
   const cat = categoryStyle(thread.category);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [updating, setUpdating] = useState(false);
