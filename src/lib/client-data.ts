@@ -6,7 +6,16 @@ export type MeetingStatus =
   | "noShow"
   | "signupInitiated"
   | "signupCompleted"
-  | "firstTransactionDone";
+  | "firstTransactionDone"
+  | "postMeetingFollowups"
+  | "opportunity"
+  | "meetingNurture"
+  | "contractSent"
+  | "dealWon"
+  | "dealLost"
+  | "accountsReached"
+  | "prospectsReached"
+  | "interested";
 
 export const WISE_PIPELINE_STATUSES: MeetingStatus[] = [
   "pipeline",
@@ -19,6 +28,26 @@ export const WISE_PIPELINE_STATUSES: MeetingStatus[] = [
   "firstTransactionDone",
 ];
 
+export const THYLEADS_PIPELINE_STATUSES: MeetingStatus[] = [
+  "pipeline",
+  "scheduled",
+  "done",
+  "postMeetingFollowups",
+  "opportunity",
+  "meetingNurture",
+  "contractSent",
+  "dealWon",
+  "dealLost",
+];
+
+export const LOCATE365_PIPELINE_STATUSES: MeetingStatus[] = [
+  "accountsReached",
+  "prospectsReached",
+  "interested",
+  "notInterested",
+  "scheduled",
+];
+
 export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
   pipeline: "Pipeline",
   scheduled: "Scheduled",
@@ -28,6 +57,15 @@ export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
   signupInitiated: "Signup Initiated",
   signupCompleted: "Signup Completed",
   firstTransactionDone: "First Transaction Done",
+  postMeetingFollowups: "Post Meeting Followups",
+  opportunity: "Opportunity",
+  meetingNurture: "Meeting Nurture",
+  contractSent: "Contract Sent",
+  dealWon: "Deal Won",
+  dealLost: "Deal Lost",
+  accountsReached: "Accounts Reached",
+  prospectsReached: "Prospects Reached",
+  interested: "Interested / Follow-up",
 };
 
 export type OutreachStatus = "coldCall" | "email" | "linkedin";
@@ -42,6 +80,14 @@ export const OUTREACH_STATUS_LABELS: Record<OutreachStatus, string> = {
 
 export function isWiseClient(clientName?: string | null): boolean {
   return !!clientName && clientName.trim().toLowerCase() === "wise";
+}
+
+export function isThyLeadsClient(clientName?: string | null): boolean {
+  return !!clientName && clientName.trim().toLowerCase() === "thyleads";
+}
+
+export function isLocate365Client(clientName?: string | null): boolean {
+  return !!clientName && clientName.trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "locate365";
 }
 
 export function meetingIdPrefix(clientName?: string | null): string {

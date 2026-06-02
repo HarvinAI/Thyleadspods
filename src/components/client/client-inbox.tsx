@@ -211,6 +211,40 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
     setThreads((prev) => prev.map((t) => t.threadKey === key ? { ...t, category: "" } : t));
   }, [projectId]);
 
+  const [syncing, setSyncing] = useState(false);
+
+  const runSync = useCallback(async () => {
+    if (!projectId || syncing) return;
+    setSyncing(true);
+    try {
+      const res = await fetch(`/api/portal/inbox/sync`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId }),
+      });
+      if (!res.ok) { setSyncing(false); return; }
+      // Poll the global sync state; refetch threads as emails land, stop when done.
+      const started = Date.now();
+      const poll = async () => {
+        let stillSyncing = false;
+        try {
+          const s = await fetch(`/api/portal/inbox/sync`, { cache: "no-store" });
+          const j = await s.json().catch(() => ({}));
+          stillSyncing = !!j?.sync?.syncingAt;
+        } catch { /* ignore */ }
+        setRefreshTick((t) => t + 1);
+        if (stillSyncing && Date.now() - started < 5 * 60_000) {
+          setTimeout(poll, 6000);
+        } else {
+          setSyncing(false);
+        }
+      };
+      setTimeout(poll, 4000);
+    } catch {
+      setSyncing(false);
+    }
+  }, [projectId, syncing]);
+
   const replyToThread = useCallback(async (key: string, replyBody: string, cc: string, bcc: string) => {
     const [leadIdStr, campaignIdStr] = key.split(":");
     const res = await fetch(`/api/portal/inbox/thread/${leadIdStr}/${campaignIdStr}`, {
@@ -290,11 +324,12 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
           </div>
         </div>
         <button
-          onClick={() => setRefreshTick((t) => t + 1)}
-          disabled={threadsLoading}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-60"
+          onClick={runSync}
+          disabled={syncing}
+          title="Sync all emails from Smartlead"
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors disabled:opacity-60 shadow-sm"
         >
-          <RefreshCw size={12} className={threadsLoading ? "animate-spin text-[#6800FF]" : ""} /> Sync
+          <RefreshCw size={13} className={syncing ? "animate-spin" : ""} /> {syncing ? "Syncing all emails…" : "Sync emails"}
         </button>
       </header>
 

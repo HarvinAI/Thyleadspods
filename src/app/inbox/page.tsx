@@ -255,16 +255,6 @@ export default function MasterInboxPage() {
     }
   }
 
-  async function cancelSync() {
-    if (!user?.email) return;
-    await fetch(`/api/inbox/sync`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ actor: user.email, action: "cancel" }),
-    });
-    await fetchList();
-  }
-
   async function forceUnlock() {
     if (!user?.email) return;
     await fetch(`/api/inbox/sync`, {
@@ -314,57 +304,44 @@ export default function MasterInboxPage() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          {data?.sync?.syncingAt && (() => {
-            const p = data.sync.progress || {};
+        <div className="flex items-center gap-3">
+          {(() => {
+            const isSyncing = !!data?.sync?.syncingAt;
+            const p = data?.sync?.progress || {};
             const total = p.campaignsTotal || 0;
             const done = p.campaignsProcessed || 0;
             const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
-            const stuck = data.sync.heartbeatAt && Date.now() - new Date(data.sync.heartbeatAt).getTime() > 90_000;
-            return (
-              <div className="flex items-center gap-2">
+            const stuck = !!data?.sync?.heartbeatAt && Date.now() - new Date(data.sync.heartbeatAt!).getTime() > 90_000;
+
+            if (isSyncing && !stuck) {
+              return (
                 <div className="flex flex-col text-[11px] text-slate-600 min-w-[180px]">
                   <div className="flex items-center gap-1.5">
                     <Loader2 size={12} className="animate-spin text-[#6800FF]" />
-                    <span className="font-semibold">
-                      {data.sync.cancelRequested ? "Cancelling…" : stuck ? "Sync stalled" : "Syncing"}
-                    </span>
+                    <span className="font-semibold text-slate-700">Syncing all emails…</span>
                     {total > 0 && <span className="text-slate-400 tabular-nums">{done}/{total}</span>}
                     {(p.threadsPersisted || 0) > 0 && <span className="text-slate-400">· {p.threadsPersisted} threads</span>}
                   </div>
-                  {p.currentCampaign && <p className="text-[10px] text-slate-400 truncate max-w-[260px]">{p.currentCampaign}</p>}
                   {total > 0 && (
                     <div className="h-1 mt-1 bg-slate-100 rounded-full overflow-hidden">
                       <div className="h-full bg-[#6800FF] rounded-full transition-all duration-300" style={{ width: `${pct}%` }} />
                     </div>
                   )}
                 </div>
-                {!data.sync.cancelRequested && (
-                  <button
-                    onClick={cancelSync}
-                    className="inline-flex items-center px-2 py-1 text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"
-                  >
-                    Cancel
-                  </button>
-                )}
-                {stuck && (
-                  <button
-                    onClick={forceUnlock}
-                    className="inline-flex items-center px-2 py-1 text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200 hover:bg-red-100 rounded-lg transition-colors"
-                  >
-                    Force unlock
-                  </button>
-                )}
-              </div>
+              );
+            }
+
+            return (
+              <button
+                onClick={stuck ? async () => { await forceUnlock(); await triggerSync(); } : triggerSync}
+                disabled={syncing}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors disabled:opacity-60 shadow-sm"
+              >
+                <RefreshCw size={13} className={syncing ? "animate-spin" : ""} />
+                {syncing ? "Starting…" : stuck ? "Resync (stalled)" : "Sync emails"}
+              </button>
             );
           })()}
-          <button
-            onClick={triggerSync}
-            disabled={syncing || !!data?.sync?.syncingAt}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-60"
-          >
-            <RefreshCw size={12} className={syncing ? "animate-spin" : ""} /> {syncing ? "Starting" : "Sync now"}
-          </button>
         </div>
       </header>
 

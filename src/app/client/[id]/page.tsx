@@ -16,8 +16,9 @@ import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
 import { usePods } from "@/lib/pod-context";
 import { useSidebar } from "@/lib/sidebar-context";
-import { isWiseClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
+import { isWiseClient, isThyLeadsClient, isLocate365Client, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
+import { PipelineStepper } from "@/components/pipeline-stepper";
 import { fireSideCannons } from "@/lib/confetti-side-cannons";
 import ConfirmDelete from "@/components/confirm-delete";
 import CampaignDetails from "@/components/client/campaign-details";
@@ -137,6 +138,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [tableFlipped, setTableFlipped] = useState(false);
+  const [selectedMeetings, setSelectedMeetings] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [monthFilter, setMonthFilter] = useState<string>(() => new Date().toLocaleString("en-US", { month: "long" }));
   const availableMonths = useMemo(() => {
     const currentMonth = new Date().toLocaleString("en-US", { month: "long" });
@@ -284,7 +287,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
   const filtered = useMemo(() => {
     const rows = records.filter((r) => {
-      if (r.meetingStatus === "notInterested" || r.meetingStatus === "noShow") return false;
+      const isDrop = r.meetingStatus === "notInterested" || r.meetingStatus === "noShow" || r.meetingStatus === "dealLost";
+      if (isDrop && statusFilter !== r.meetingStatus) return false;
       if (monthFilter && r.month !== monthFilter) return false;
       if (statusFilter !== "all" && r.meetingStatus !== statusFilter) return false;
       if (search) {
@@ -330,11 +334,55 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       signupInitiated: scope.filter((r) => r.meetingStatus === "signupInitiated").length,
       signupCompleted: scope.filter((r) => r.meetingStatus === "signupCompleted").length,
       firstTransactionDone: scope.filter((r) => r.meetingStatus === "firstTransactionDone").length,
+      postMeetingFollowups: scope.filter((r) => r.meetingStatus === "postMeetingFollowups").length,
+      opportunity: scope.filter((r) => r.meetingStatus === "opportunity").length,
+      meetingNurture: scope.filter((r) => r.meetingStatus === "meetingNurture").length,
+      contractSent: scope.filter((r) => r.meetingStatus === "contractSent").length,
+      dealWon: scope.filter((r) => r.meetingStatus === "dealWon").length,
+      dealLost: scope.filter((r) => r.meetingStatus === "dealLost").length,
+      accountsReached: scope.filter((r) => r.meetingStatus === "accountsReached").length,
+      prospectsReached: scope.filter((r) => r.meetingStatus === "prospectsReached").length,
+      interested: scope.filter((r) => r.meetingStatus === "interested").length,
       total: scope.length,
     };
   }, [records, monthFilter]);
 
   const isWise = isWiseClient(clientName);
+  const isThyLeads = isThyLeadsClient(clientName);
+  const isLocate365 = isLocate365Client(clientName);
+  const isSuperadmin = user?.role === "superadmin";
+
+  function toggleMeetingSelected(detailId: string) {
+    setSelectedMeetings((prev) => {
+      const next = new Set(prev);
+      if (next.has(detailId)) next.delete(detailId); else next.add(detailId);
+      return next;
+    });
+  }
+
+  function toggleSelectAll(rows: ClientDetail[]) {
+    setSelectedMeetings((prev) => {
+      const next = new Set(prev);
+      const allSelected = rows.length > 0 && rows.every((r) => next.has(r.id));
+      if (allSelected) rows.forEach((r) => next.delete(r.id));
+      else rows.forEach((r) => next.add(r.id));
+      return next;
+    });
+  }
+
+  async function handleBulkDeleteMeetings() {
+    if (!isSuperadmin || selectedMeetings.size === 0) return;
+    if (!window.confirm(`Delete ${selectedMeetings.size} selected meeting${selectedMeetings.size === 1 ? "" : "s"}? This cannot be undone.`)) return;
+    setBulkDeleting(true);
+    try {
+      for (const detailId of selectedMeetings) {
+        await deleteDetail(id, detailId);
+      }
+      setSelectedMeetings(new Set());
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
 
   function resetDetailForm() {
     setDetailForm({
@@ -844,7 +892,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
               >
                 <option value="all">All Statuses</option>
-                {(isWise ? WISE_PIPELINE_STATUSES : (["pipeline", "scheduled", "done"] as MeetingStatus[])).map((s) => (
+                {(isLocate365 ? LOCATE365_PIPELINE_STATUSES : isThyLeads ? THYLEADS_PIPELINE_STATUSES : isWise ? WISE_PIPELINE_STATUSES : (["pipeline", "scheduled", "done"] as MeetingStatus[])).map((s) => (
                   <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
                 ))}
               </select>
@@ -878,6 +926,44 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               : remaining === 0
                 ? "Target hit"
                 : `${targetPct}% of ${target}`;
+            if (isLocate365) {
+              return (
+                <PipelineStepper
+                  stages={[
+                    { status: "accountsReached", label: "Accounts reached (campaign emails)", short: "Accounts ·✉", value: monthCounts.accountsReached },
+                    { status: "prospectsReached", label: "Prospects reached (calls)", short: "Prospects ·☎", value: monthCounts.prospectsReached },
+                    { status: "interested", label: "Interested / Follow-up", short: "Interested", value: monthCounts.interested },
+                    { status: "notInterested", label: "Not Interested", short: "Not Int.", value: monthCounts.notInterested },
+                    { status: "scheduled", label: "Meeting Scheduled", short: "Mtg Set", value: monthCounts.scheduled },
+                  ]}
+                  activeStatus={statusFilter}
+                  onSelect={(s) => setStatusFilter(s)}
+                  total={monthCounts.total}
+                  totalSub={monthFilter || "All months"}
+                />
+              );
+            }
+            if (isThyLeads) {
+              return (
+                <PipelineStepper
+                  stages={[
+                    { status: "pipeline", label: MEETING_STATUS_LABELS.pipeline, short: "Pipeline", value: monthCounts.pipeline },
+                    { status: "scheduled", label: MEETING_STATUS_LABELS.scheduled, short: "Scheduled", value: monthCounts.scheduled },
+                    { status: "done", label: MEETING_STATUS_LABELS.done, short: "Meeting", value: monthCounts.done },
+                    { status: "postMeetingFollowups", label: MEETING_STATUS_LABELS.postMeetingFollowups, short: "Post-Mtg", value: monthCounts.postMeetingFollowups },
+                    { status: "opportunity", label: MEETING_STATUS_LABELS.opportunity, short: "Opp.", value: monthCounts.opportunity },
+                    { status: "meetingNurture", label: MEETING_STATUS_LABELS.meetingNurture, short: "Nurture", value: monthCounts.meetingNurture },
+                    { status: "contractSent", label: MEETING_STATUS_LABELS.contractSent, short: "Contract", value: monthCounts.contractSent },
+                    { status: "dealWon", label: MEETING_STATUS_LABELS.dealWon, short: "Won", value: monthCounts.dealWon },
+                  ]}
+                  lost={{ status: "dealLost", label: MEETING_STATUS_LABELS.dealLost, short: "Lost", value: monthCounts.dealLost }}
+                  activeStatus={statusFilter}
+                  onSelect={(s) => setStatusFilter(s)}
+                  total={monthCounts.total}
+                  totalSub={monthFilter || "All months"}
+                />
+              );
+            }
             if (isWise) {
               return (
                 <PipelineFunnel
@@ -967,7 +1053,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 <input type="date" value={detailForm.meetingDate} onChange={(e) => setDetailForm({ ...detailForm, meetingDate: e.target.value })} className={inputClass} />
                 <input type="time" value={detailForm.meetingTime} onChange={(e) => setDetailForm({ ...detailForm, meetingTime: e.target.value })} className={inputClass} />
                 <select value={detailForm.meetingStatus} onChange={(e) => setDetailForm({ ...detailForm, meetingStatus: e.target.value as MeetingStatus })} className={inputClass}>
-                  {(isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline", "notInterested", "noShow"] as MeetingStatus[])).map((s) => (
+                  {(isLocate365 ? LOCATE365_PIPELINE_STATUSES : isThyLeads ? THYLEADS_PIPELINE_STATUSES : isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline", "notInterested", "noShow"] as MeetingStatus[])).map((s) => (
                     <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
                   ))}
                 </select>
@@ -994,7 +1080,18 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             const renderRows = (rows: ClientDetail[], emptyText: string) => (
               <tbody className="divide-y divide-slate-100">
                 {rows.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50/80 transition-colors group">
+                  <tr key={r.id} className={`hover:bg-slate-50/80 transition-colors group ${selectedMeetings.has(r.id) ? "bg-[#f6f0ff]" : ""}`}>
+                    {isSuperadmin && (
+                      <td className="px-2 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={selectedMeetings.has(r.id)}
+                          onChange={() => toggleMeetingSelected(r.id)}
+                          className="w-4 h-4 rounded border-slate-300 text-[#6800FF] focus:ring-[#6800FF]/30 cursor-pointer accent-[#6800FF]"
+                          title="Select meeting"
+                        />
+                      </td>
+                    )}
                     <td className="px-4 py-3 overflow-hidden">
                       <button onClick={() => openMeetingPopup(r)} className="text-[#6800FF] hover:text-indigo-800 font-mono text-xs font-semibold hover:underline transition-colors">{r.meetingId}</button>
                     </td>
@@ -1035,7 +1132,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                             style={{ backgroundImage: "url(\"data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E\")" }}
                             title="Update meeting status"
                           >
-                            {(isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline", "notInterested", "noShow"] as MeetingStatus[])).map((s) => (
+                            {(isLocate365 ? LOCATE365_PIPELINE_STATUSES : isThyLeads ? THYLEADS_PIPELINE_STATUSES : isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline", "notInterested", "noShow"] as MeetingStatus[])).map((s) => (
                               <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
                             ))}
                           </select>
@@ -1067,7 +1164,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   </tr>
                 ))}
                 {rows.length === 0 && (
-                  <tr><td colSpan={contactCols.length + (isPod ? 1 : 0)} className="px-4 py-12 text-center text-slate-400">{emptyText}</td></tr>
+                  <tr><td colSpan={contactCols.length + (isPod ? 1 : 0) + (isSuperadmin ? 1 : 0)} className="px-4 py-12 text-center text-slate-400">{emptyText}</td></tr>
                 )}
               </tbody>
             );
@@ -1075,13 +1172,25 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             const renderTableCard = (rows: ClientDetail[], emptyText: string) => (
               <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden h-full">
                 <div className="overflow-auto max-h-[70vh]">
-                  <table className="w-full text-sm text-center" style={{ tableLayout: "fixed", minWidth: contactResize.widths.reduce((a, b) => a + b, 0) + (isPod ? 80 : 0) }}>
+                  <table className="w-full text-sm text-center" style={{ tableLayout: "fixed", minWidth: contactResize.widths.reduce((a, b) => a + b, 0) + (isPod ? 80 : 0) + (isSuperadmin ? 44 : 0) }}>
                     <colgroup>
+                      {isSuperadmin && <col style={{ width: 44 }} />}
                       {contactResize.widths.map((w, i) => <col key={i} style={{ width: w }} />)}
                       {isPod && <col style={{ width: 80 }} />}
                     </colgroup>
                     <thead className="sticky top-0 z-10">
                       <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500 uppercase tracking-wider">
+                        {isSuperadmin && (
+                          <th className="px-2 py-3 bg-slate-50 text-center">
+                            <input
+                              type="checkbox"
+                              checked={rows.length > 0 && rows.every((r) => selectedMeetings.has(r.id))}
+                              onChange={() => toggleSelectAll(rows)}
+                              className="w-4 h-4 rounded border-slate-300 cursor-pointer accent-[#6800FF]"
+                              title="Select all"
+                            />
+                          </th>
+                        )}
                         {contactCols.map((col, i) => (
                           <th key={i} title={col.label} className="relative px-4 py-3 font-semibold overflow-hidden text-ellipsis whitespace-nowrap bg-slate-50 text-center">
                             {contactResize.widths[i] < col.bp ? col.short : col.label}
@@ -1099,6 +1208,26 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
             return (
               <div className="relative">
+                {isSuperadmin && selectedMeetings.size > 0 && (
+                  <div className="absolute -top-10 left-0 z-30 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#6800FF] text-white shadow-md">
+                    <span className="text-[12px] font-semibold tabular-nums">{selectedMeetings.size} selected</span>
+                    <button
+                      type="button"
+                      onClick={handleBulkDeleteMeetings}
+                      disabled={bulkDeleting}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/15 hover:bg-white/25 text-[12px] font-semibold disabled:opacity-50 transition-colors"
+                    >
+                      {bulkDeleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />} Delete
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMeetings(new Set())}
+                      className="text-[12px] font-medium text-white/80 hover:text-white"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => setTableFlipped((v) => !v)}
@@ -1420,6 +1549,15 @@ const STATUS_BADGE_CLASS: Record<MeetingStatus, string> = {
   signupInitiated: "bg-indigo-50 text-indigo-700",
   signupCompleted: "bg-violet-50 text-violet-700",
   firstTransactionDone: "bg-fuchsia-50 text-fuchsia-700",
+  postMeetingFollowups: "bg-sky-50 text-sky-700",
+  opportunity: "bg-indigo-50 text-indigo-700",
+  meetingNurture: "bg-violet-50 text-violet-700",
+  contractSent: "bg-fuchsia-50 text-fuchsia-700",
+  dealWon: "bg-emerald-100 text-emerald-800",
+  dealLost: "bg-rose-50 text-rose-700",
+  accountsReached: "bg-sky-50 text-sky-700",
+  prospectsReached: "bg-indigo-50 text-indigo-700",
+  interested: "bg-emerald-50 text-emerald-700",
 };
 
 const OUTREACH_BADGE_CLASS: Record<OutreachStatus, string> = {

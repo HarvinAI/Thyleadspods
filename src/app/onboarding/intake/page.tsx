@@ -150,7 +150,7 @@ export default function IntakeV13Page() {
           </div>
           <h1 className="text-base font-bold text-slate-900 mt-3">Admins only</h1>
           <p className="text-xs text-slate-600 mt-1.5">
-            The v13 intake form is restricted to admins and superadmins.
+            The intake form is restricted to admins and superadmins.
           </p>
         </div>
       </div>
@@ -196,7 +196,7 @@ export default function IntakeV13Page() {
               <ArrowLeft size={16} />
             </button>
             <div>
-              <h1 className="text-xl font-bold text-slate-900">Client onboarding · v13</h1>
+              <h1 className="text-xl font-bold text-slate-900">Client onboarding</h1>
               <p className="text-xs text-slate-500 mt-0.5">Comprehensive intake form for the ingestion engine</p>
             </div>
           </div>
@@ -488,7 +488,7 @@ function IntakeEditor({ id, actor, onBack, embedded }: { id: string; actor: stri
         <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-[14px] font-bold text-slate-900 flex items-center gap-2">
-              <ClipboardCheck size={14} className="text-[#6800FF]" /> Onboarding Form (v13)
+              <ClipboardCheck size={14} className="text-[#6800FF]" /> Onboarding form
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">
               {isSubmitted ? (
@@ -538,7 +538,7 @@ function IntakeEditor({ id, actor, onBack, embedded }: { id: string; actor: stri
               <ArrowLeft size={16} />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[16px] font-bold text-slate-900 truncate">{clientName || "Untitled"} · v13 intake</h1>
+              <h1 className="text-[16px] font-bold text-slate-900 truncate">{clientName || "Untitled"}Onboarding form</h1>
               <p className="text-[11px] text-slate-500 mt-0.5">
                 {isSubmitted ? (
                   <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold"><CheckCircle2 size={10} /> Submitted</span>

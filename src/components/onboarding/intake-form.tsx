@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Plus, Trash2, Building2, Users, ClipboardList, Target, FileUp, CheckSquare } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Plus, Trash2, Building2, Users, ClipboardList, Target, FileUp, CheckSquare, Check, ArrowLeft, ArrowRight } from "lucide-react";
 
 type Impact = "critical" | "high" | "useful";
 
@@ -173,14 +173,26 @@ function emptyDeal(): Deal {
 
 type Section = "A" | "B" | "C" | "D" | "E" | "F";
 
-const SECTIONS: { key: Section; title: string; subtitle: string; icon: React.ComponentType<{ size?: number; className?: string }> }[] = [
-  { key: "A", title: "Company & positioning", subtitle: "Day 0 · ~30 min", icon: Building2 },
-  { key: "B", title: "Customers & deals", subtitle: "Week 1 · ~60 min", icon: Users },
-  { key: "C", title: "ICP, triggers, tooling", subtitle: "Week 2 · ~45 min", icon: Target },
-  { key: "D", title: "Engagement targets", subtitle: "Day 0 · ~10 min", icon: ClipboardList },
-  { key: "E", title: "Documents", subtitle: "Required uploads", icon: FileUp },
-  { key: "F", title: "Operator sign-off", subtitle: "Final review", icon: CheckSquare },
+const SECTIONS: { key: Section; title: string; subtitle: string; blurb: string; icon: React.ComponentType<{ size?: number; className?: string }> }[] = [
+  { key: "A", title: "Company & positioning", subtitle: "~10 min", blurb: "Who you are and what makes you different.", icon: Building2 },
+  { key: "B", title: "Customers & deals", subtitle: "~15 min", blurb: "Your best customers — so we can find more like them.", icon: Users },
+  { key: "C", title: "Ideal customer & triggers", subtitle: "~12 min", blurb: "Exactly who to target and when to reach out.", icon: Target },
+  { key: "D", title: "Engagement targets", subtitle: "~5 min", blurb: "Goals and who handles the meetings we book.", icon: ClipboardList },
+  { key: "E", title: "Documents", subtitle: "~3 min", blurb: "A few assets that sharpen our messaging.", icon: FileUp },
+  { key: "F", title: "Review & sign-off", subtitle: "~2 min", blurb: "Confirm everything looks right.", icon: CheckSquare },
 ];
+
+function sectionCompletion(a: IntakeAnswers): Record<Section, number> {
+  const ratio = (checks: boolean[]) => (checks.length ? checks.filter(Boolean).length / checks.length : 0);
+  return {
+    A: ratio([!!a.companyWebsite, !!a.productDescription, !!a.yourName, !!a.yourEmail, a.usps.some((u) => u.trim()), a.directCompetitors.some((c) => c.name.trim())]),
+    B: ratio([a.activeCustomers.some((c) => c.name.trim()), a.deals.some((d) => d.industry.trim()), !!a.antiIcp, !!a.typicalDealDays, !!a.medianAcv]),
+    C: ratio([a.primaryIndustries.some((x) => x.trim()), a.painPoints.some((x) => x.trim()), !!a.sweetSpotMin, !!a.championPersonaTitles, a.strongTriggers.length > 0]),
+    D: ratio([!!a.meetingTarget, a.meetingHandlers.some((h) => h.name.trim()), !!a.senderDomains]),
+    E: ratio([a.docsSalesDeck || a.docsCaseStudies || a.docsTestimonials || a.docsActiveCustomers || a.docsPastMeetings]),
+    F: ratio([a.signoffAllCritical, !!a.signoffName, a.signoffCustomers, a.signoffDeals]),
+  };
+}
 
 export default function IntakeForm({ clientName, onClientNameChange, answers, onChange, disabled }: {
   clientName: string;
@@ -195,39 +207,94 @@ export default function IntakeForm({ clientName, onClientNameChange, answers, on
     onChange({ ...answers, [key]: value });
   }
 
+  const completion = useMemo(() => sectionCompletion(answers), [answers]);
+  const completedCount = SECTIONS.filter((s) => completion[s.key] >= 0.999).length;
+  const idx = SECTIONS.findIndex((s) => s.key === section);
+  const current = SECTIONS[idx];
+
+  function goTo(key: Section) {
+    setSection(key);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   return (
-    <div className="grid grid-cols-[220px_1fr] gap-6">
-      <aside className="sticky top-20 self-start">
-        <nav className="space-y-1">
-          {SECTIONS.map((s) => {
-            const Icon = s.icon;
-            const active = section === s.key;
-            return (
-              <button
-                key={s.key}
-                onClick={() => setSection(s.key)}
-                className={`w-full text-left px-3 py-2.5 rounded-lg text-[13px] flex items-center gap-2.5 transition-colors ${
-                  active ? "bg-[#6800FF] text-white shadow-sm" : "text-slate-700 hover:bg-slate-100"
-                }`}
-              >
-                <Icon size={14} className="shrink-0" />
-                <span className="min-w-0">
-                  <span className="block font-semibold truncate">Section {s.key} · {s.title}</span>
-                  <span className={`block text-[10.5px] mt-0.5 ${active ? "text-white/80" : "text-slate-400"}`}>{s.subtitle}</span>
-                </span>
-              </button>
-            );
-          })}
-        </nav>
+    <div className="grid grid-cols-1 lg:grid-cols-[264px_1fr] gap-6 items-start">
+      <aside className="lg:sticky lg:top-6 self-start">
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="px-4 pt-4 pb-3 border-b border-slate-100">
+            <h2 className="text-[15px] font-bold text-slate-900 leading-tight">Onboarding form</h2>
+            <p className="text-[11.5px] text-slate-500 mt-0.5 truncate">
+              {clientName || "New client"}
+              <span className="mx-1.5 text-slate-300">·</span>
+              {completedCount}/{SECTIONS.length} done
+            </p>
+          </div>
+          <nav className="p-2 space-y-0.5">
+            {SECTIONS.map((s, i) => {
+              const active = section === s.key;
+              const done = completion[s.key] >= 0.999;
+              return (
+                <button
+                  key={s.key}
+                  onClick={() => goTo(s.key)}
+                  className={`w-full text-left px-2.5 py-2 rounded-xl text-[13px] flex items-center gap-2.5 transition-colors ${
+                    active ? "bg-[#6800FF] text-white" : "text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <span className={`shrink-0 w-6 h-6 rounded-lg flex items-center justify-center text-[11px] font-bold ${
+                    done ? "bg-emerald-500 text-white" : active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                  }`}>
+                    {done ? <Check size={13} /> : i + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold truncate">{s.title}</span>
+                    <span className={`block text-[10px] mt-0.5 ${active ? "text-white/75" : "text-slate-400"}`}>{s.subtitle}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
       </aside>
 
-      <div className="space-y-6">
+      <div className="space-y-5 min-w-0">
+        <div className="flex items-center gap-2 text-[12px] text-slate-500">
+          <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#f0e6ff] text-[#6800FF] text-[11px] font-bold">{idx + 1}</span>
+          <span className="font-semibold text-slate-700">Step {idx + 1} of {SECTIONS.length}</span>
+          <span className="text-slate-300">·</span>
+          <span>{current.blurb}</span>
+        </div>
+
         {section === "A" && <SectionA clientName={clientName} onClientNameChange={onClientNameChange} a={answers} set={set} disabled={disabled} />}
         {section === "B" && <SectionB a={answers} set={set} disabled={disabled} />}
         {section === "C" && <SectionC a={answers} set={set} disabled={disabled} />}
         {section === "D" && <SectionD a={answers} set={set} disabled={disabled} />}
         {section === "E" && <SectionE a={answers} set={set} disabled={disabled} />}
         {section === "F" && <SectionF a={answers} set={set} disabled={disabled} />}
+
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <button
+            type="button"
+            onClick={() => idx > 0 && goTo(SECTIONS[idx - 1].key)}
+            disabled={idx === 0}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          >
+            <ArrowLeft size={15} /> Back
+          </button>
+          {idx < SECTIONS.length - 1 ? (
+            <button
+              type="button"
+              onClick={() => goTo(SECTIONS[idx + 1].key)}
+              className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg shadow-sm transition-colors"
+            >
+              Next: {SECTIONS[idx + 1].title} <ArrowRight size={15} />
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg">
+              <Check size={15} /> All steps done — review your answers, then submit
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -406,7 +473,7 @@ function SectionA({ clientName, onClientNameChange, a, set, disabled }: { client
           onChange={(v) => set("geoSplit", v)}
           disabled={disabled}
           options={[
-            { value: "India-only", label: "We sell ONLY in India to Indian-HQ companies (engine default; full v13 SKILL applies)" },
+            { value: "India-only", label: "We sell ONLY in India to Indian-HQ companies (engine default)" },
             { value: "India-primary", label: "We sell in India primarily, with some India offices of foreign-HQ companies (engine adds India-decisioned filter)" },
             { value: "Global-including-India", label: "We sell globally including India (engine restricts to India-HQ leads only; global outbound runs separately)" },
             { value: "Outside-India", label: "We sell only outside India (Thyleads cannot serve this engagement; flag for sales team)" },

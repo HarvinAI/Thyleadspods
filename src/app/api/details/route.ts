@@ -2,9 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import ClientDetail from "@/lib/models/client-detail";
 import { nextMeetingId, isNewFormatMeetingId } from "@/lib/meeting-id";
+import { runOnceAwait } from "@/lib/background-sync";
+import { carryForwardPipeline } from "@/lib/pipeline-carryover";
 
 export async function GET() {
   await connectDB();
+  await runOnceAwait("pipeline-carryover", 60 * 60_000, () => carryForwardPipeline()).catch(() => {});
   const details = await ClientDetail.find({}).lean();
   const map: Record<string, unknown[]> = {};
   for (const d of details as unknown as Array<Record<string, unknown> & { projectId: string }>) {

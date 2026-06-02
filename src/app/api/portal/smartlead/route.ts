@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
-import { fetchAllCampaigns, fetchCampaignAnalytics, fetchCampaignWithAnalytics, getCampaignReplyMetrics } from "@/lib/smartlead";
+import { fetchAllCampaigns, fetchCampaignAnalytics, getCampaignReplyMetrics } from "@/lib/smartlead";
 import { isDemoProject, demoCampaigns } from "@/lib/demo-data";
 
 const EMPTY_TOTALS = {
@@ -69,48 +69,44 @@ export async function GET(req: NextRequest) {
     }, { status: 503 });
   }
 
-  // Path 1: admin has explicitly chosen campaign IDs for this client.
-  if (campaignIds.length > 0) {
-    const settled = await Promise.all(campaignIds.map((id) => fetchCampaignWithAnalytics(id)));
-    const base = settled.filter((c): c is NonNullable<typeof c> => c !== null);
-    const campaigns = await enrichWithReplyMetrics(base);
-    const totals = aggregateClientTotals(campaigns);
-    return NextResponse.json({ campaigns, totals, configured: true, source: "manual" });
-  }
-
-  // Path 2: auto-match by client name — campaigns whose name contains the client name.
-  if (!clientName) {
-    return NextResponse.json({
-      campaigns: [],
-      totals: EMPTY_TOTALS,
-      configured: false,
-      reason: "no-campaigns",
-    });
-  }
-
+  // Resolve campaigns = manually-pinned IDs UNION campaigns whose name matches the
+  // client. The name-match auto-includes active/new campaigns so admins no longer
+  // have to add them by hand; manual IDs stay pinned (e.g. differently-named ones).
   try {
     const all = await fetchAllCampaigns();
+    const byId = new Map(all.map((c) => [String(c.id), c]));
+    const isActive = (s?: string) => {
+      const v = (s || "").toLowerCase();
+      return v === "active" || v === "start" || v === "running";
+    };
     const needle = normalize(clientName);
-    const matched = needle ? all.filter((c) => normalize(c.name || "").includes(needle)) : [];
-    if (matched.length === 0) {
+    const matchedIds = needle ? all.filter((c) => normalize(c.name || "").includes(needle)).map((c) => String(c.id)) : [];
+    const manualSet = new Set(campaignIds);
+    // Only active/running campaigns are shown — auto-matched or manually pinned.
+    const unionIds = Array.from(new Set([...campaignIds, ...matchedIds])).filter((id) => isActive(byId.get(id)?.status));
+
+    if (unionIds.length === 0) {
       return NextResponse.json({
         campaigns: [],
         totals: EMPTY_TOTALS,
-        configured: false,
-        reason: "no-name-match",
+        configured: true,
+        reason: "no-active-campaigns",
         clientName,
       });
     }
-    const settled = await Promise.all(matched.map(async (m) => {
+
+    const settled = await Promise.all(unionIds.map(async (id) => {
+      const meta = byId.get(id);
       try {
-        const stats = await fetchCampaignAnalytics(String(m.id));
+        const stats = await fetchCampaignAnalytics(id);
         return {
           ...stats,
-          campaign_id: m.id,
-          name: m.name || stats.campaign_name || `Campaign ${m.id}`,
-          status: m.status || stats.campaign_status || "unknown",
-          created_at: m.created_at,
-          start_date: m.start_date,
+          campaign_id: Number(id),
+          name: meta?.name || stats.campaign_name || `Campaign ${id}`,
+          status: meta?.status || stats.campaign_status || "unknown",
+          created_at: meta?.created_at,
+          start_date: meta?.start_date,
+          pinned: manualSet.has(id),
         };
       } catch {
         return null;
@@ -119,7 +115,13 @@ export async function GET(req: NextRequest) {
     const base = settled.filter((c): c is NonNullable<typeof c> => c !== null);
     const campaigns = await enrichWithReplyMetrics(base);
     const totals = aggregateClientTotals(campaigns);
-    return NextResponse.json({ campaigns, totals, configured: true, source: "auto-name-match", clientName });
+    return NextResponse.json({
+      campaigns,
+      totals,
+      configured: true,
+      source: manualSet.size > 0 ? "manual+auto" : "auto-name-match",
+      clientName,
+    });
   } catch (e) {
     return NextResponse.json({
       error: e instanceof Error ? e.message : "Smartlead error",

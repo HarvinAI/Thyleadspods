@@ -1855,6 +1855,9 @@ function PortalRecentActivityCard({ meetings, onOpen }: { meetings: ClientDetail
               done: "bg-emerald-500", scheduled: "bg-amber-500", pipeline: "bg-indigo-500",
               notInterested: "bg-rose-500", noShow: "bg-slate-500",
               signupInitiated: "bg-indigo-500", signupCompleted: "bg-violet-500", firstTransactionDone: "bg-fuchsia-500",
+              postMeetingFollowups: "bg-sky-500", opportunity: "bg-indigo-500", meetingNurture: "bg-violet-500",
+              contractSent: "bg-fuchsia-500", dealWon: "bg-emerald-600", dealLost: "bg-rose-500",
+              accountsReached: "bg-sky-500", prospectsReached: "bg-indigo-500", interested: "bg-emerald-500",
             };
             const dot = dotMap[m.meetingStatus] || "bg-slate-400";
             const label = MEETING_STATUS_LABELS[m.meetingStatus] || m.meetingStatus;
