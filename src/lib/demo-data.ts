@@ -177,25 +177,81 @@ const NEWS: DemoNews[] = [
   ] },
 ];
 
+const NEWS_SOURCES = ["TechCrunch", "Inc42", "Entrackr", "ET Tech", "YourStory", "Bloomberg", "Reuters", "Business Wire", "Moneycontrol", "VCCircle"];
+const INVESTORS = ["Accel", "Sequoia", "Tiger Global", "Lightspeed", "Peak XV", "Nexus Venture Partners", "Elevation Capital"];
+const REGIONS = ["Southeast Asia", "the Middle East", "Europe", "North America", "the UK & Ireland"];
+const ROLES = ["Chief Revenue Officer", "VP of Engineering", "Chief Marketing Officer", "Head of Sales", "Chief Product Officer"];
+
+function strHash(s: string): number {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+function genNewsItems(domain: string, company: string): DemoNews["items"] {
+  const h = strHash(domain);
+  const at = <T,>(arr: T[], salt: number) => arr[(h + salt) % arr.length];
+  const amt = [120, 85, 60, 45, 33, 25, 18, 12][h % 8];
+  const series = ["A", "B", "C", "D"][h % 4];
+  const acqAmt = [40, 25, 15][h % 3];
+  const users = [2, 5, 10, 18][h % 4];
+  const pct = [6, 8, 10][h % 3];
+
+  const funding = { title: `${company} raises $${amt}M Series ${series} led by ${at(INVESTORS, 2)}`, source: at(NEWS_SOURCES, 4), snippet: `${company} will use the fresh capital to expand its platform and grow the team across new markets.`, category: "funding" as NewsCat, days: (h % 6) + 1 };
+  const rest: DemoNews["items"] = [
+    { title: `${company} appoints a new ${at(ROLES, 3)}`, source: at(NEWS_SOURCES, 5), snippet: `The veteran leader joins ${company} to drive its next phase of go-to-market expansion.`, category: "hiring", days: (h % 9) + 3 },
+    { title: `${company} expands operations to ${at(REGIONS, 1)}`, source: at(NEWS_SOURCES, 6), snippet: `${company} opens new offices amid strong customer demand in the region.`, category: "scaling", days: (h % 12) + 4 },
+    { title: `${company} launches an enterprise tier with advanced governance`, source: at(NEWS_SOURCES, 7), snippet: `The new tier targets regulated industries with SSO, audit logs and data residency controls.`, category: "product", days: (h % 10) + 2 },
+    { title: `${company} crosses ${users}M monthly active users`, source: at(NEWS_SOURCES, 8), snippet: `A milestone for ${company} after a strong year of organic growth.`, category: "scaling", days: (h % 14) + 6 },
+    { title: `${company} acquires an analytics startup for $${acqAmt}M`, source: at(NEWS_SOURCES, 9), snippet: `The all-cash deal adds a real-time analytics engine and a small engineering team.`, category: "acquisition", days: (h % 20) + 7 },
+    { title: `${company} ships an AI assistant across its core platform`, source: at(NEWS_SOURCES, 0), snippet: `${company} brings generative AI to everyday customer workflows.`, category: "product", days: (h % 8) + 2 },
+    { title: `${company} restructures, trims ${pct}% of roles to sharpen focus`, source: at(NEWS_SOURCES, 1), snippet: `${company} cites a sharper focus on profitability heading into the next fiscal year.`, category: "layoff", days: (h % 16) + 9 },
+  ];
+  const count = 3 + (h % 3);
+  const start = h % rest.length;
+  const out: DemoNews["items"] = [funding];
+  for (let i = 0; i < rest.length && out.length < count; i++) out.push(rest[(start + i) % rest.length]);
+  return out;
+}
+
+export function demoNewsForDomain(domain: string, company: string) {
+  const known = NEWS.find((n) => n.dom === domain);
+  const raw = known ? known.items : genNewsItems(domain, company);
+  const now = Date.now();
+  return raw.map((it) => ({
+    title: it.title,
+    url: `https://news.example.com/${domain.split(".")[0]}/${encodeURIComponent(it.title.slice(0, 24))}`,
+    source: it.source,
+    snippet: it.snippet,
+    publishedAt: new Date(now - it.days * 86_400_000).toISOString(),
+    category: it.category,
+    score: 95 - it.days,
+  }));
+}
+
+export function demoAccountCampaigns(domain: string): Array<{ id: string; name: string; status: string; leadCount: number }> {
+  const h = strHash(domain);
+  const pool = [
+    { id: "demo-camp-q2-push", name: "Q2 Expansion Push", status: "active" },
+    { id: "demo-camp-icp-launch", name: "ICP Launch — Enterprise", status: "active" },
+    { id: "demo-camp-retention", name: "Retention Drip — Lapsed Trials", status: "paused" },
+  ];
+  const n = 1 + (h % 2);
+  const start = h % pool.length;
+  const out: Array<{ id: string; name: string; status: string; leadCount: number }> = [];
+  for (let i = 0; i < n; i++) { const c = pool[(start + i) % pool.length]; out.push({ ...c, leadCount: 2 + ((h + i) % 5) }); }
+  return out;
+}
+
 export function demoIntelligence() {
-  const byDom = new Map(NEWS.map((n) => [n.dom, n.items]));
   const accounts = ACCOUNTS.map((a) => {
-    const raw = byDom.get(a.domain) || [];
-    const items = raw.map((it) => ({
-      title: it.title,
-      url: `https://news.example.com/${a.domain.split(".")[0]}/${encodeURIComponent(it.title.slice(0, 24))}`,
-      source: it.source,
-      snippet: it.snippet,
-      publishedAt: new Date(Date.parse("2026-05-29T09:00:00.000Z") - it.days * 86_400_000).toISOString(),
-      category: it.category,
-      score: 90 - it.days,
-    }));
+    const items = demoNewsForDomain(a.domain, a.company);
     return {
       domain: a.domain,
       company: a.company,
       industry: a.category,
       items,
-      fetchedAt: "2026-05-29T08:00:00.000Z",
+      fetchedAt: new Date().toISOString(),
       stale: false,
       error: "",
     };

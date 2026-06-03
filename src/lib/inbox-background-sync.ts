@@ -8,11 +8,13 @@ let started = false;
 let refreshing = false;
 let discovering = false;
 
-const ACTIVE_REFRESH_MS = Math.max(20_000, Number(process.env.INBOX_ACTIVE_REFRESH_MS) || 60_000);
-const DISCOVER_MS = Math.max(300_000, Number(process.env.INBOX_DISCOVER_MS) || 1_800_000);
+const ACTIVE_REFRESH_MS = Math.max(60_000, Number(process.env.INBOX_ACTIVE_REFRESH_MS) || 120_000);
 const ACTIVE_WINDOW_DAYS = Number(process.env.INBOX_ACTIVE_WINDOW_DAYS) || 14;
-const ACTIVE_BATCH = Math.max(1, Number(process.env.INBOX_ACTIVE_BATCH) || 12);
-const ACTIVE_CONCURRENCY = Math.max(1, Number(process.env.INBOX_ACTIVE_CONCURRENCY) || 3);
+const ACTIVE_BATCH = Math.max(1, Number(process.env.INBOX_ACTIVE_BATCH) || 8);
+const ACTIVE_CONCURRENCY = Math.max(1, Number(process.env.INBOX_ACTIVE_CONCURRENCY) || 2);
+
+const BG_DISCOVERY = process.env.INBOX_BG_DISCOVERY === "true";
+const DISCOVER_MS = Math.max(900_000, Number(process.env.INBOX_DISCOVER_MS) || 3_600_000);
 
 function rateLimited(): boolean {
   try {
@@ -81,12 +83,14 @@ export function startInboxBackgroundSync(): void {
     return;
   }
   started = true;
-  console.log(`[inbox-bg] background sync on — active refresh every ${Math.round(ACTIVE_REFRESH_MS / 1000)}s (batch ${ACTIVE_BATCH}), discovery every ${Math.round(DISCOVER_MS / 1000)}s; webhook is the instant path`);
+  console.log(`[inbox-bg] webhook-first mode — webhook is the primary path; light active-refresh backstop every ${Math.round(ACTIVE_REFRESH_MS / 1000)}s (batch ${ACTIVE_BATCH}, skips while rate-limited); auto-discovery ${BG_DISCOVERY ? `every ${Math.round(DISCOVER_MS / 1000)}s` : "OFF (manual Sync only)"}`);
 
   setTimeout(() => {
     void refreshActiveThreads();
     setInterval(() => { void refreshActiveThreads(); }, ACTIVE_REFRESH_MS);
-  }, 15_000);
+  }, 20_000);
 
-  setInterval(() => { void discoverNewThreads(); }, DISCOVER_MS);
+  if (BG_DISCOVERY) {
+    setInterval(() => { void discoverNewThreads(); }, DISCOVER_MS);
+  }
 }

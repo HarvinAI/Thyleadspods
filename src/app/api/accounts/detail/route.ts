@@ -10,7 +10,7 @@ import ClientCampaign from "@/lib/models/client-campaign";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { accountDemoScore, isMeaningfulValue } from "@/lib/account-score";
 import { ensureProjectAccounts } from "@/lib/accounts-collection";
-import { isDemoProject, demoAccountsList } from "@/lib/demo-data";
+import { isDemoProject, demoAccountsList, demoNewsForDomain, demoAccountCampaigns } from "@/lib/demo-data";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { runOnce, isRunning } from "@/lib/background-sync";
 import { loadMasterLeadsCache, syncMasterLeads, masterLeadsSyncKey } from "@/lib/master-leads-sync";
@@ -114,8 +114,8 @@ function buildDemoDetail(domain: string): DetailPayload | null {
         scoreReasons: reasons,
         leads,
         accountLeads: leads.map((l) => ({ id: l.id, name: l.name, email: "", title: l.title, status: "", campaigns: [] })),
-        news: { items: [], fetchedAt: null },
-        campaigns: [],
+        news: { items: demoNewsForDomain(domain, d.company || g.company || domain), fetchedAt: new Date().toISOString() },
+        campaigns: demoAccountCampaigns(domain),
         campaignsSyncing: false,
         notesCount: 0,
       };

@@ -33,7 +33,7 @@ type Detail = {
 };
 type NoteRow = { id: string; body: string; author: string; createdAt: string | null };
 
-const TABS = ["overview", "intelligence", "leads", "campaigns", "signals", "notes"] as const;
+const TABS = ["overview", "intelligence", "leads", "campaigns", "notes"] as const;
 type Tab = typeof TABS[number];
 const SOON_TABS = ["research", "activity"] as const;
 
@@ -166,14 +166,14 @@ function EmptyState({ title, hint, icon }: { title: string; hint?: string; icon?
   );
 }
 
-function Card({ title, icon, action, children, className }: { title: string; icon?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
+function Card({ title, icon, action, children, className, bodyClassName }: { title: string; icon?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string; bodyClassName?: string }) {
   return (
     <div className={`bg-white border border-slate-200 rounded-xl p-4 ${className || ""}`}>
-      <div className="flex items-center justify-between mb-3 gap-2">
+      <div className="flex items-center justify-between mb-3 gap-2 shrink-0">
         <h3 className="text-[13px] font-semibold text-slate-800 flex items-center gap-1.5">{icon}{title}</h3>
         {action}
       </div>
-      {children}
+      <div className={bodyClassName}>{children}</div>
     </div>
   );
 }
@@ -203,41 +203,30 @@ function ageOf(iso: string): string {
 
 function SignalsTable({ items }: { items: NewsItem[] }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-[12.5px]">
-        <thead>
-          <tr className="text-[10.5px] font-bold uppercase tracking-wide text-slate-400 text-left">
-            <th className="font-bold pb-2 pr-3">Signal</th>
-            <th className="font-bold pb-2 pr-3">Type</th>
-            <th className="font-bold pb-2 pr-3">Source</th>
-            <th className="font-bold pb-2 pr-3 w-32">Confidence</th>
-            <th className="font-bold pb-2 text-right">Age</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((it, i) => {
-            const conf = Math.max(0, Math.min(100, Math.round(it.score || 0)));
-            return (
-              <tr key={i} className="border-t border-slate-100 align-top">
-                <td className="py-2.5 pr-3">
-                  <a href={it.url} target="_blank" rel="noreferrer" className="font-medium text-slate-800 hover:text-[#6800FF]">{it.title}</a>
-                  {it.snippet && <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">{it.snippet}</p>}
-                </td>
-                <td className="py-2.5 pr-3"><span className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${CATEGORY_CHIP[it.category] || CATEGORY_CHIP.other}`}>{CATEGORY_LABEL[it.category] || it.category || "Other"}</span></td>
-                <td className="py-2.5 pr-3 text-slate-500">{it.source || "—"}</td>
-                <td className="py-2.5 pr-3">
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${scoreBar(conf)}`} style={{ width: `${conf}%` }} /></div>
-                    <span className="text-[11px] text-slate-500 tabular-nums w-8">{conf}%</span>
-                  </div>
-                </td>
-                <td className="py-2.5 text-right text-slate-400">{ageOf(it.publishedAt)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <ul className="divide-y divide-slate-100">
+      {items.map((it, i) => {
+        const conf = Math.max(0, Math.min(100, Math.round(it.score || 0)));
+        return (
+          <li key={i} className="py-2.5 first:pt-0">
+            <a href={it.url} target="_blank" rel="noreferrer" className="group block">
+              <div className="flex items-start gap-2">
+                <p className="flex-1 text-[12.5px] font-semibold text-slate-800 group-hover:text-[#6800FF] leading-snug line-clamp-2">{it.title}</p>
+                <span className="text-[10.5px] text-slate-400 whitespace-nowrap shrink-0 mt-0.5">{ageOf(it.publishedAt)}</span>
+              </div>
+              {it.snippet && <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">{it.snippet}</p>}
+              <div className="flex items-center gap-2 mt-1.5">
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${CATEGORY_CHIP[it.category] || CATEGORY_CHIP.other}`}>{CATEGORY_LABEL[it.category] || it.category || "Other"}</span>
+                {it.source && <span className="text-[10.5px] text-slate-400 truncate">{it.source}</span>}
+                <span className="ml-auto flex items-center gap-1.5 shrink-0">
+                  <div className="w-14 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${scoreBar(conf)}`} style={{ width: `${conf}%` }} /></div>
+                  <span className="text-[10.5px] text-slate-500 tabular-nums w-7 text-right">{conf}%</span>
+                </span>
+              </div>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -378,7 +367,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
   }
 
   const p = data.profile;
-  const tabCount: Partial<Record<Tab, number>> = { leads: data.accountLeads.length, campaigns: data.campaigns.length, signals: data.news.items.length, notes: data.notesCount };
+  const tabCount: Partial<Record<Tab, number>> = { leads: data.accountLeads.length, campaigns: data.campaigns.length, intelligence: data.news.items.length, notes: data.notesCount };
   const isActive = data.scores.final != null && data.scores.final >= 60;
 
   return (
@@ -468,9 +457,11 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <Card title="Top Signals" icon={<Radar size={14} className="text-[#6800FF]" />} action={data.news.items.length > 0 ? <ViewAll label="View all signals" onClick={() => setTab("signals")} /> : undefined}>
-                  {topSignals.length > 0 ? <SignalsTable items={topSignals.slice(0, 5)} /> : <EmptyState title="No signals yet" hint="Refresh intelligence to pull the latest signals." />}
-                </Card>
+                <div className="relative min-h-[280px]">
+                  <Card title="Top Signals" icon={<Radar size={14} className="text-[#6800FF]" />} className="absolute inset-0 flex flex-col" bodyClassName="flex-1 min-h-0 overflow-y-auto pr-1 -mr-1" action={data.news.items.length > 0 ? <ViewAll label="View all signals" onClick={() => setTab("intelligence")} /> : undefined}>
+                    {topSignals.length > 0 ? <SignalsTable items={topSignals} /> : <EmptyState title="No signals yet" hint="Refresh intelligence to pull the latest signals." />}
+                  </Card>
+                </div>
 
                 <Card title="Best Fit Personas" icon={<Users size={14} className="text-[#6800FF]" />} action={data.accountLeads.length > 0 ? <ViewAll label="View all leads" onClick={() => setTab("leads")} /> : undefined}>
                   {data.accountLeads.length > 0 ? (
@@ -577,7 +568,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                         <li key={i}>
                           <a href={it.url} target="_blank" rel="noreferrer" className="text-[13px] font-medium text-slate-800 hover:text-[#6800FF] flex items-start gap-1">{it.title} <ExternalLink size={11} className="mt-0.5 shrink-0 text-slate-400" /></a>
                           {it.snippet && <p className="text-[11.5px] text-slate-500 mt-0.5 line-clamp-2">{it.snippet}</p>}
-                          <p className="text-[10.5px] text-slate-400 mt-0.5">{it.source}{it.publishedAt ? ` · ${it.publishedAt}` : ""}</p>
+                          <p className="text-[10.5px] text-slate-400 mt-0.5">{it.source}{it.publishedAt ? ` · ${fmtDate(it.publishedAt)}` : ""}</p>
                         </li>
                       ))}
                     </ul>
@@ -658,18 +649,6 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
             ) : data.campaignsSyncing ? (
               <EmptyState icon={<Loader2 size={22} className="animate-spin text-[#6800FF]" />} title="Finding campaigns…" hint="Pulling the campaigns this account's leads have run in. This page updates automatically." />
             ) : <EmptyState title="No campaigns for this account yet" hint="This account's leads haven't been added to any campaign." />}
-          </div>
-        )}
-
-        {tab === "signals" && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <p className="text-[12px] text-slate-500">{data.news.fetchedAt ? `Last refreshed ${fmtDate(data.news.fetchedAt)}` : "Not yet enriched"}</p>
-              <button onClick={refreshIntel} disabled={refreshingIntel} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-60"><RefreshCw size={12} className={refreshingIntel ? "animate-spin" : ""} /> Refresh</button>
-            </div>
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
-              {topSignals.length > 0 ? <SignalsTable items={topSignals} /> : <EmptyState title="No signals yet" hint="Refresh intelligence to pull the latest buying signals for this account." />}
-            </div>
           </div>
         )}
 
