@@ -1,7 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Search, X, Loader2, Mail, MailOpen, RefreshCw, ChevronDown, ChevronRight, Megaphone, Check, Inbox, Send } from "lucide-react";
+import { Search, X, Loader2, Mail, MailOpen, RefreshCw, ChevronDown, ChevronRight, Megaphone, Check, Inbox, FileText, Send, Star, Clock, Bell, CalendarClock, Archive, MailQuestion, ArrowUpDown, Filter } from "lucide-react";
+import { type ReplyAttachment } from "@/components/inbox/rich-reply-composer";
+import { InboxConversation } from "@/components/inbox/inbox-conversation";
+
+type FolderCounts = { inbox: number; unread: number; drafts: number; sent: number; important: number; snoozed: number; reminders: number; scheduled: number; archived: number; untracked: number };
+type FolderKey = "inbox" | "unread" | "drafts" | "sent" | "important" | "snoozed" | "reminders" | "scheduled" | "archived" | "untracked";
+type FolderIcon = React.ComponentType<{ size?: number; className?: string }>;
+const FOR_ME_FOLDERS: { key: FolderKey; label: string; Icon: FolderIcon }[] = [
+  { key: "inbox", label: "Inbox", Icon: Inbox },
+  { key: "unread", label: "Unread Replies", Icon: MailOpen },
+  { key: "drafts", label: "Drafts by Agent", Icon: FileText },
+  { key: "sent", label: "Sent", Icon: Send },
+  { key: "important", label: "Important", Icon: Star },
+  { key: "snoozed", label: "Snoozed", Icon: Clock },
+  { key: "reminders", label: "Reminders", Icon: Bell },
+  { key: "scheduled", label: "Scheduled", Icon: CalendarClock },
+  { key: "archived", label: "Archived", Icon: Archive },
+  { key: "untracked", label: "Untracked Replies", Icon: MailQuestion },
+];
 
 type CampaignFacet = { id: number; name: string; count: number };
 type LeadCategory = { id: number; name: string; description: string };
@@ -28,9 +46,16 @@ type InboxThreadRow = {
   lastReplyPreview: string;
   lastReplySubject: string;
   locallyReadAt: string | null;
+  campaignStatus?: string;
+  leadPhone?: string;
+  leadStatus?: string;
+  starred?: boolean;
+  archivedAt?: string | null;
+  assignedTo?: string;
 };
 
 type InboxMessageRow = {
+  messageId?: string;
   type: string;
   subject?: string;
   body?: string;
@@ -105,7 +130,10 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
   const [campaignsError, setCampaignsError] = useState("");
 
   const [campaignFilter, setCampaignFilter] = useState<"all" | number>("all");
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [folder, setFolder] = useState<FolderKey>("inbox");
+  const [folderCounts, setFolderCounts] = useState<FolderCounts | null>(null);
+  const [viewsOpen, setViewsOpen] = useState(true);
+  const [viewSortAsc, setViewSortAsc] = useState(true);
   const [categoryFilters, setCategoryFilters] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
 
@@ -121,7 +149,6 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
   const [threadMessages, setThreadMessages] = useState<InboxMessageRow[]>([]);
   const [threadMessagesLoading, setThreadMessagesLoading] = useState(false);
 
-  const [categoriesSectionOpen, setCategoriesSectionOpen] = useState(true);
   const [campaignsSectionOpen, setCampaignsSectionOpen] = useState(true);
 
   const [refreshTick, setRefreshTick] = useState(0);
@@ -160,7 +187,7 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
       const qs = new URLSearchParams({ projectId });
       if (campaignFilter !== "all") qs.set("campaign", String(campaignFilter));
       if (search.trim()) qs.set("q", search.trim());
-      if (unreadOnly) qs.set("unread", "1");
+      qs.set("folder", folder);
       qs.set("limit", "150");
       const res = await fetch(`/api/portal/inbox?${qs.toString()}`, { cache: "no-store" });
       const json = await res.json();
@@ -170,12 +197,13 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
       setThreadsUnread(json.unreadCount || 0);
       setThreadsCampaignFacet(json.campaigns || []);
       setAvailableCategories(json.availableCategories || []);
+      setFolderCounts(json.folderCounts || null);
     } catch (e) {
       setThreadsError(e instanceof Error ? e.message : "Network error");
     } finally {
       setThreadsLoading(false);
     }
-  }, [projectId, campaignFilter, search, unreadOnly]);
+  }, [projectId, campaignFilter, search, folder]);
 
   useEffect(() => { void loadThreads(); }, [loadThreads, refreshTick]);
 
@@ -195,7 +223,7 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
   useEffect(() => {
     const next = new Map<string, string>();
     for (const t of threads) if (t.lastReplyAt) next.set(t.threadKey, t.lastReplyAt);
-    const sig = `${projectId}|${campaignFilter}|${Array.from(categoryFilters).sort().join(",")}|${unreadOnly}|${search}`;
+    const sig = `${projectId}|${campaignFilter}|${Array.from(categoryFilters).sort().join(",")}|${folder}|${search}`;
     if (filterSigRef.current !== sig || prevReplyRef.current === null) {
       filterSigRef.current = sig;
       prevReplyRef.current = next;
@@ -223,7 +251,7 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
       });
     }, 2600);
     return () => clearTimeout(timer);
-  }, [threads, projectId, campaignFilter, categoryFilters, unreadOnly, search]);
+  }, [threads, projectId, campaignFilter, categoryFilters, folder, search]);
 
   const loadThreadMessages = useCallback(async (key: string) => {
     setSelectedThreadKey(key);
@@ -309,17 +337,49 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
     }
   }, [projectId, syncing]);
 
-  const replyToThread = useCallback(async (key: string, replyBody: string, cc: string, bcc: string) => {
+  const postThread = useCallback(async (key: string, payload: Record<string, unknown>) => {
     const [leadIdStr, campaignIdStr] = key.split(":");
     const res = await fetch(`/api/portal/inbox/thread/${leadIdStr}/${campaignIdStr}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ projectId, action: "reply", body: replyBody, cc, bcc }),
+      body: JSON.stringify({ projectId, ...payload }),
     });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json?.error || "Failed to send reply");
-    if (Array.isArray(json.messages)) setThreadMessages(json.messages);
+    if (!res.ok) throw new Error(json?.error || "Request failed");
+    return json;
   }, [projectId]);
+
+  const replyToThread = useCallback(async (key: string, replyBody: string, cc: string, bcc: string, attachments: ReplyAttachment[], messageId?: string) => {
+    const json = await postThread(key, { action: "reply", body: replyBody, isHtml: true, cc, bcc, attachments, replyToMessageId: messageId || "" });
+    if (Array.isArray(json.messages)) setThreadMessages(json.messages);
+  }, [postThread]);
+
+  const forwardThread = useCallback(async (key: string, htmlBody: string, to: string, cc: string, bcc: string) => {
+    const subj = threadMessages.find((m) => m.subject)?.subject || "";
+    await postThread(key, { action: "forward", to, cc, bcc, subject: subj ? `Fwd: ${subj.replace(/^(re:|fwd:)\s*/i, "")}` : "Fwd: conversation", body: htmlBody });
+  }, [postThread, threadMessages]);
+
+  const generateReply = useCallback(async (key: string) => {
+    const json = await postThread(key, { action: "generate-reply" });
+    return String(json.html || "");
+  }, [postThread]);
+
+  const scheduleThread = useCallback(async (key: string, htmlBody: string, whenISO: string, timezone: string, cc: string, bcc: string, attachments: ReplyAttachment[], messageId?: string) => {
+    await postThread(key, { action: "schedule-send", body: htmlBody, whenISO, timezone, cc, bcc, attachments, replyToMessageId: messageId || "" });
+    setRefreshTick((t) => t + 1);
+  }, [postThread]);
+
+  const toggleStarThread = useCallback(async (key: string, next: boolean) => {
+    setThreads((prev) => prev.map((t) => t.threadKey === key ? { ...t, starred: next } : t));
+    await postThread(key, { action: "toggle-star", starred: next }).catch(() => {});
+  }, [postThread]);
+
+  const toggleArchiveThread = useCallback(async (key: string, next: boolean) => {
+    setThreads((prev) => prev.filter((t) => t.threadKey !== key));
+    if (selectedThreadKey === key) { setSelectedThreadKey(null); setThreadMessages([]); }
+    await postThread(key, { action: "toggle-archive", archived: next }).catch(() => {});
+    setRefreshTick((t) => t + 1);
+  }, [postThread, selectedThreadKey]);
 
   const threadCountByCampaignId = useMemo(() => {
     const m = new Map<number, number>();
@@ -374,7 +434,7 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
   }
 
   return (
-    <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+    <section className="h-full flex flex-col bg-white overflow-hidden">
       <header className="bg-white border-b border-slate-200 px-5 py-3 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center">
@@ -400,44 +460,66 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
         <button
           onClick={runSync}
           disabled={syncing}
-          title="Sync all emails from Smartlead"
+          title="Sync all replies"
           className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors disabled:opacity-60 shadow-sm"
         >
           <RefreshCw size={13} className={syncing ? "animate-spin" : ""} /> {syncing ? "Syncing all emails…" : "Sync emails"}
         </button>
       </header>
 
-      <div className="flex min-h-[calc(100vh-180px)] max-h-[calc(100vh-120px)]">
+      <div className="flex-1 flex min-h-0">
         <aside className="w-56 shrink-0 border-r border-slate-200 bg-white overflow-y-auto">
-          <div className="p-3 space-y-4">
+          <div className="p-3 space-y-5">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 px-2">Status</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-2">For me</p>
               <div className="space-y-0.5">
-                <SidebarItem label="All threads" count={threadsTotal} active={!unreadOnly} onClick={() => setUnreadOnly(false)} />
-                <SidebarItem label="Unread" count={threadsUnread} active={unreadOnly} onClick={() => setUnreadOnly(true)} />
+                {FOR_ME_FOLDERS.map(({ key, label, Icon }) => {
+                  const active = folder === key;
+                  const count = folderCounts?.[key] ?? (key === "inbox" ? threadsTotal : key === "unread" ? threadsUnread : 0);
+                  return (
+                    <button
+                      key={key}
+                      onClick={() => setFolder(key)}
+                      className={`w-full text-left px-2 py-1.5 rounded-lg text-[13px] flex items-center justify-between gap-2 transition-colors ${
+                        active ? "bg-[#f0e6ff] text-[#6800FF] font-semibold" : "text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Icon size={15} className={active ? "text-[#6800FF] shrink-0" : "text-slate-400 shrink-0"} />
+                        <span className="truncate">{label}</span>
+                      </span>
+                      {count > 0 && <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[#6800FF]" : "text-slate-400"}`}>{count}</span>}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1.5 px-2">
                 <button
-                  onClick={() => setCategoriesSectionOpen((v) => !v)}
-                  className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 hover:text-slate-700"
+                  onClick={() => setViewsOpen((v) => !v)}
+                  className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600"
                 >
-                  {categoriesSectionOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-                  Categories
+                  {viewsOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                  Views
                   {categoryFilters.size > 0 && (
                     <span className="ml-1 px-1.5 py-px rounded-full bg-[#6800FF] text-white text-[9px] tabular-nums">{categoryFilters.size}</span>
                   )}
                 </button>
-                {categoryFilters.size > 0 && (
-                  <button onClick={() => setCategoryFilters(new Set())} className="text-[10px] font-semibold text-slate-400 hover:text-red-600">Clear</button>
-                )}
+                <div className="flex items-center gap-2">
+                  {categoryFilters.size > 0 && (
+                    <button onClick={() => setCategoryFilters(new Set())} className="text-[10px] font-semibold text-slate-400 hover:text-red-600">Clear</button>
+                  )}
+                  <button onClick={() => setViewSortAsc((v) => !v)} className="inline-flex items-center gap-0.5 text-[10px] font-medium text-slate-400 hover:text-slate-600" title="Sort views">
+                    <ArrowUpDown size={11} /> {viewSortAsc ? "A–Z" : "Z–A"}
+                  </button>
+                </div>
               </div>
-              {categoriesSectionOpen && (
+              {viewsOpen && (
                 <div className="space-y-0.5">
-                  {categoryFacet.length === 0 && <p className="text-[11px] text-slate-400 px-2 py-1">No categories yet</p>}
-                  {categoryFacet.map((c) => {
+                  {categoryFacet.length === 0 && <p className="text-[11px] text-slate-400 px-2 py-1">No views yet</p>}
+                  {[...categoryFacet].sort((a, b) => viewSortAsc ? a.key.localeCompare(b.key) : b.key.localeCompare(a.key)).map((c) => {
                     const checked = categoryFilters.has(c.key);
                     return (
                       <button
@@ -449,19 +531,15 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
                             return next;
                           });
                         }}
-                        className={`w-full text-left px-2 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors ${
+                        className={`w-full text-left px-2 py-1.5 rounded-lg text-[13px] flex items-center justify-between gap-2 transition-colors ${
                           checked ? "bg-[#f0e6ff] text-[#6800FF] font-semibold" : "text-slate-600 hover:bg-slate-50"
                         }`}
                       >
-                        <span className="flex items-center gap-2 min-w-0 flex-1">
-                          <span className={`shrink-0 w-3.5 h-3.5 rounded border flex items-center justify-center ${
-                            checked ? "bg-[#6800FF] border-[#6800FF] text-white" : "border-slate-300 bg-white"
-                          }`}>
-                            {checked && <Check size={10} />}
-                          </span>
+                        <span className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <Filter size={13} className={checked ? "text-[#6800FF] shrink-0" : "text-slate-400 shrink-0"} />
                           <span className="truncate">{c.key}</span>
                         </span>
-                        <span className={`text-[10px] tabular-nums shrink-0 ${checked ? "text-[#6800FF]" : "text-slate-400"}`}>{c.count}</span>
+                        <span className={`text-[11px] tabular-nums shrink-0 ${checked ? "text-[#6800FF]" : "text-slate-400"}`}>{c.count}</span>
                       </button>
                     );
                   })}
@@ -473,7 +551,7 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
               <div className="flex items-center justify-between mb-1.5 px-2">
                 <button
                   onClick={() => setCampaignsSectionOpen((v) => !v)}
-                  className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 hover:text-slate-700"
+                  className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600"
                 >
                   {campaignsSectionOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
                   Campaigns
@@ -514,7 +592,7 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
           </div>
         </aside>
 
-        <section className="w-[400px] shrink-0 border-r border-slate-200 bg-white flex flex-col">
+        <section className="w-[300px] shrink-0 border-r border-slate-200 bg-white flex flex-col">
           <div className="px-3 pt-3 pb-2 border-b border-slate-200">
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-[14px] font-bold text-slate-900">
@@ -545,7 +623,7 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
             ) : visibleThreads.length === 0 ? (
               <div className="text-center py-14 px-4 text-sm text-slate-400">
                 <Inbox size={22} className="text-slate-300 mx-auto mb-2" />
-                {search || unreadOnly || categoryFilters.size > 0
+                {search || folder !== "inbox" || categoryFilters.size > 0
                   ? "No threads match these filters."
                   : campaignFilter !== "all" ? "No replies for this campaign yet." : "No replies received yet."}
               </div>
@@ -636,17 +714,36 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
           </div>
         </section>
 
-        <section className="flex-1 bg-slate-50/40 min-w-0 flex flex-col">
+        <section className="flex-1 bg-white min-w-0 flex flex-col">
           {selectedThread ? (
-            <ThreadView
-              thread={selectedThread}
-              messages={threadMessages}
+            <InboxConversation
+              thread={{ ...selectedThread, campaignStatus: selectedThread.campaignStatus || "", lastReplyAt: selectedThread.lastReplyAt || "" }}
+              messages={threadMessages.map((m, i) => ({
+                messageId: m.messageId || `${selectedThread.threadKey}-${i}`,
+                threadKey: selectedThread.threadKey,
+                leadId: selectedThread.leadId,
+                campaignId: selectedThread.campaignId,
+                time: m.time || m.createdAt || null,
+                type: m.type || "",
+                subject: m.subject || "",
+                body: m.body || "",
+                fromEmail: m.fromEmail || "",
+                toEmail: m.toEmail || "",
+              }))}
               loading={threadMessagesLoading}
               onBack={() => { setSelectedThreadKey(null); setThreadMessages([]); }}
+              onToggleStar={(next) => toggleStarThread(selectedThread.threadKey, next)}
+              onToggleArchive={(next) => toggleArchiveThread(selectedThread.threadKey, next)}
+              members={[]}
+              onAssign={() => {}}
               availableCategories={availableCategories}
               onChangeCategory={(categoryId, categoryName) => setThreadCategory(selectedThread.threadKey, categoryId, categoryName)}
               onClearCategory={() => clearThreadCategory(selectedThread.threadKey)}
-              onReply={(replyBody, cc, bcc) => replyToThread(selectedThread.threadKey, replyBody, cc, bcc)}
+              onForceRefresh={() => loadThreadMessages(selectedThread.threadKey)}
+              onReply={(html, cc, bcc, atts, messageId) => replyToThread(selectedThread.threadKey, html, cc, bcc, atts, messageId)}
+              onForward={(html, to, cc, bcc) => forwardThread(selectedThread.threadKey, html, to, cc, bcc)}
+              onGenerateReply={() => generateReply(selectedThread.threadKey)}
+              onSchedule={(html, whenISO, tz, cc, bcc, atts, messageId) => scheduleThread(selectedThread.threadKey, html, whenISO, tz, cc, bcc, atts, messageId)}
             />
           ) : (
             <EmptyThreadPane />
@@ -685,239 +782,3 @@ function EmptyThreadPane() {
   );
 }
 
-function ThreadView({ thread, messages, loading, onBack, availableCategories, onChangeCategory, onClearCategory, onReply }: {
-  thread: InboxThreadRow;
-  messages: InboxMessageRow[];
-  loading: boolean;
-  onBack: () => void;
-  availableCategories: LeadCategory[];
-  onChangeCategory: (categoryId: number, categoryName: string) => Promise<void>;
-  onClearCategory: () => Promise<void>;
-  onReply: (body: string, cc: string, bcc: string) => Promise<void>;
-}) {
-  const fullName = prettyName(thread.leadFirstName, thread.leadLastName, thread.leadEmail);
-  const cat = categoryStyle(thread.category);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [updating, setUpdating] = useState(false);
-  const [updateError, setUpdateError] = useState("");
-
-  async function pick(c: LeadCategory) {
-    setUpdateError("");
-    setUpdating(true);
-    try {
-      await onChangeCategory(c.id, c.name);
-      setPickerOpen(false);
-    } catch (e) {
-      setUpdateError(e instanceof Error ? e.message : "Failed to update");
-    } finally {
-      setUpdating(false);
-    }
-  }
-
-  async function clearCat() {
-    setUpdateError("");
-    setUpdating(true);
-    try {
-      await onClearCategory();
-      setPickerOpen(false);
-    } catch (e) {
-      setUpdateError(e instanceof Error ? e.message : "Failed to remove");
-    } finally {
-      setUpdating(false);
-    }
-  }
-
-  return (
-    <div className="flex flex-col h-full bg-white">
-      <div className="px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3 min-w-0">
-          <button onClick={onBack} className="lg:hidden p-1.5 -ml-1 rounded text-slate-400 hover:bg-slate-100" title="Back">
-            <X size={15} />
-          </button>
-          <div className="shrink-0 w-10 h-10 rounded-lg bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center text-[13px] font-bold uppercase">
-            {(fullName.charAt(0) || "?").toUpperCase()}
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-[15px] font-bold text-slate-900 truncate">{fullName}</h3>
-              <div className="relative">
-                <button
-                  onClick={() => setPickerOpen((v) => !v)}
-                  disabled={updating || availableCategories.length === 0}
-                  className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider rounded px-1.5 py-0.5 border transition-colors hover:opacity-90 disabled:opacity-60 ${cat.bg} ${cat.text} ${cat.border}`}
-                  title={availableCategories.length === 0 ? "No categories configured" : "Change category"}
-                >
-                  {updating && <Loader2 size={9} className="animate-spin" />}
-                  {thread.category || "Set category"}
-                  <ChevronDown size={10} />
-                </button>
-                {pickerOpen && (
-                  <>
-                    <div className="fixed inset-0 z-30" onClick={() => setPickerOpen(false)} />
-                    <div className="absolute z-40 left-0 mt-1 w-64 max-h-72 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-lg py-1">
-                      {thread.category && (
-                        <button
-                          onClick={() => void clearCat()}
-                          className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-rose-50 text-rose-700 border-b border-slate-100"
-                        >
-                          <span className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-rose-300 bg-rose-50 text-rose-600">
-                            ×
-                          </span>
-                          <span className="flex-1 truncate font-medium">Remove category (no category)</span>
-                        </button>
-                      )}
-                      {availableCategories.length === 0 ? (
-                        <p className="px-3 py-2 text-xs text-slate-400">No categories configured.</p>
-                      ) : (
-                        availableCategories.map((c) => {
-                          const s = categoryStyle(c.name);
-                          const selected = thread.category === c.name;
-                          return (
-                            <button
-                              key={c.id}
-                              onClick={() => void pick(c)}
-                              className={`w-full text-left px-3 py-2 text-xs flex items-center gap-2 hover:bg-slate-50 ${selected ? "bg-slate-50" : ""}`}
-                            >
-                              <span className={`inline-flex items-center justify-center w-4 h-4 rounded-full border ${selected ? `${s.bg} ${s.text} ${s.border}` : "border-slate-200 bg-white text-transparent"}`}>
-                                <Check size={10} />
-                              </span>
-                              <span className="flex-1 truncate font-medium text-slate-700">{c.name}</span>
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-            <p className="text-[11px] text-slate-500 truncate mt-0.5">
-              {thread.leadEmail}
-              {thread.leadCompany && <span className="text-slate-400"> · {thread.leadCompany}</span>}
-              {thread.leadTitle && <span className="text-slate-400"> · {thread.leadTitle}</span>}
-            </p>
-            <p className="text-[10px] text-slate-400 mt-0.5 truncate flex items-center gap-1">
-              <Megaphone size={9} />
-              {thread.campaignName || `Campaign #${thread.campaignId}`}
-            </p>
-            {updateError && <p className="text-[10px] text-rose-600 mt-1">{updateError}</p>}
-          </div>
-        </div>
-        <button onClick={onBack} className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-100 rounded-md transition-colors">
-          <X size={12} /> Close
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto bg-slate-50/40 p-6 space-y-3">
-        {loading && messages.length === 0 ? (
-          <div className="flex items-center justify-center py-20 text-sm text-slate-500">
-            <Loader2 size={14} className="animate-spin mr-2" /> Loading messages…
-          </div>
-        ) : messages.length === 0 ? (
-          <div className="text-center py-12 text-sm text-slate-400">No messages in this thread yet.</div>
-        ) : (
-          messages.map((m, i) => {
-            const isReply = isReplyType(m.type);
-            return (
-              <div
-                key={i}
-                className={`rounded-xl border p-4 shadow-sm ${isReply ? "bg-white border-violet-200 ring-1 ring-violet-100" : "bg-white border-slate-200"}`}
-              >
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <div className="min-w-0">
-                    <p className="text-[12px] font-semibold text-slate-900 truncate flex items-center gap-1.5">
-                      <span className={`inline-block w-1.5 h-1.5 rounded-full ${isReply ? "bg-violet-500" : "bg-slate-300"}`} />
-                      {isReply ? "Reply from" : "Sent to"}: <span className="font-mono text-slate-600">{isReply ? (m.fromEmail || "—") : (m.toEmail || "—")}</span>
-                    </p>
-                    {m.subject && <p className="text-[11px] text-slate-500 truncate mt-0.5">{isReply ? "Re: " : ""}{m.subject}</p>}
-                  </div>
-                  <span className="text-[10px] text-slate-400 tabular-nums shrink-0">
-                    {fmtMessageTime(m.time || m.createdAt) || "—"}
-                  </span>
-                </div>
-                <EmailBody html={m.body || ""} />
-              </div>
-            );
-          })
-        )}
-      </div>
-
-      <ReplyComposer leadEmail={thread.leadEmail || ""} onReply={onReply} />
-    </div>
-  );
-}
-
-function ReplyComposer({ leadEmail, onReply }: { leadEmail: string; onReply: (body: string, cc: string, bcc: string) => Promise<void> }) {
-  const [body, setBody] = useState("");
-  const [cc, setCc] = useState("");
-  const [bcc, setBcc] = useState("");
-  const [showCcBcc, setShowCcBcc] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
-  const [sent, setSent] = useState(false);
-
-  const canSend = body.trim().length > 0 && !sending;
-
-  async function send() {
-    if (!canSend) return;
-    setError("");
-    setSending(true);
-    try {
-      await onReply(body.trim(), cc.trim(), bcc.trim());
-      setBody(""); setCc(""); setBcc(""); setShowCcBcc(false);
-      setSent(true);
-      setTimeout(() => setSent(false), 2500);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to send reply");
-    } finally {
-      setSending(false);
-    }
-  }
-
-  return (
-    <div className="border-t border-slate-200 bg-white px-6 py-3">
-      <div className="flex items-center justify-between mb-1.5">
-        <p className="text-[11px] text-slate-400">Reply to <span className="font-medium text-slate-600">{leadEmail || "lead"}</span></p>
-        <button onClick={() => setShowCcBcc((v) => !v)} className="text-[11px] font-medium text-slate-400 hover:text-[#6800FF]">{showCcBcc ? "Hide Cc/Bcc" : "Cc/Bcc"}</button>
-      </div>
-      {showCcBcc && (
-        <div className="grid grid-cols-2 gap-2 mb-2">
-          <input value={cc} onChange={(e) => setCc(e.target.value)} placeholder="Cc (comma-separated)" className="px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
-          <input value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="Bcc (comma-separated)" className="px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
-        </div>
-      )}
-      <textarea
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); void send(); } }}
-        rows={3}
-        placeholder="Write your reply…"
-        className="w-full px-3 py-2.5 text-[13px] border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#6800FF]/25 focus:border-[#6800FF] resize-none"
-      />
-      <div className="flex items-center justify-between mt-2">
-        <div className="text-[11px]">
-          {error ? (
-            <span className="inline-flex items-center gap-1 text-rose-600"><X size={12} /> {error}</span>
-          ) : sent ? (
-            <span className="inline-flex items-center gap-1 text-emerald-600"><Check size={12} /> Reply sent</span>
-          ) : (
-            <span className="text-slate-400">⌘/Ctrl + Enter to send</span>
-          )}
-        </div>
-        <button onClick={send} disabled={!canSend} className="inline-flex items-center gap-1.5 px-4 py-1.5 text-[12.5px] font-semibold text-white bg-[#6800FF] rounded-lg hover:bg-[#5800DD] disabled:opacity-50 transition-colors">
-          {sending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Send
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function EmailBody({ html }: { html: string }) {
-  if (!html) return <p className="text-xs text-slate-400 italic">No body content.</p>;
-  return (
-    <div
-      className="prose prose-sm max-w-none text-slate-700 text-[13px] leading-relaxed [&_p]:my-2 [&_a]:text-[#6800FF] [&_a]:underline"
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
-  );
-}

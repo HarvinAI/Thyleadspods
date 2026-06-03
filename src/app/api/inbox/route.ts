@@ -81,6 +81,7 @@ export async function GET(req: NextRequest) {
     ? []
     : categoryRaw.split(",").map((s) => s.trim()).filter(Boolean);
   const unread = req.nextUrl.searchParams.get("unread") === "1";
+  const folder = (req.nextUrl.searchParams.get("folder") || "inbox").trim();
   const q = (req.nextUrl.searchParams.get("q") || "").trim();
   const limit = Math.min(200, Math.max(1, Number(req.nextUrl.searchParams.get("limit") || 100)));
   const offset = Math.max(0, Number(req.nextUrl.searchParams.get("offset") || 0));
@@ -152,6 +153,40 @@ export async function GET(req: NextRequest) {
   }
   if (categoryList.length > 0) filter.category = { $in: categoryList };
   if (unread) filter.locallyReadAt = null;
+
+  const untrackedIds = (clientGroups.get(UNMATCHED)?.campaigns || []).map((c) => c.id);
+  const now = new Date();
+  switch (folder) {
+    case "unread":
+      filter.locallyReadAt = null;
+      filter.archivedAt = null;
+      break;
+    case "important":
+      filter.starred = true;
+      break;
+    case "snoozed":
+      filter.snoozedUntil = { $gt: now };
+      break;
+    case "reminders":
+      filter.reminderAt = { $ne: null };
+      break;
+    case "archived":
+      filter.archivedAt = { $ne: null };
+      break;
+    case "untracked":
+      filter.campaignId = untrackedIds.length > 0 ? { $in: untrackedIds } : -1;
+      filter.archivedAt = null;
+      break;
+    case "sent":
+    case "drafts":
+    case "scheduled":
+      filter.threadKey = "__none__";
+      break;
+    case "inbox":
+    default:
+      filter.archivedAt = null;
+      break;
+  }
   if (q) {
     const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     filter.$or = [
@@ -164,7 +199,7 @@ export async function GET(req: NextRequest) {
     ];
   }
 
-  const [threads, total, categories, unreadCount, availableCategories] = await Promise.all([
+  const [threads, total, categories, unreadCount, availableCategories, folderCounts] = await Promise.all([
     InboxThread.find(filter).sort({ lastReplyAt: -1 }).skip(offset).limit(limit).lean(),
     InboxThread.countDocuments(filter),
     InboxThread.aggregate<{ _id: string; count: number }>([
@@ -172,8 +207,20 @@ export async function GET(req: NextRequest) {
       { $group: { _id: "$category", count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ]),
-    InboxThread.countDocuments({ locallyReadAt: null }),
+    InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null }),
     fetchLeadCategories().catch(() => []),
+    (async () => {
+      const [inbox, unreadReplies, important, snoozed, reminders, archived, untracked] = await Promise.all([
+        InboxThread.countDocuments({ archivedAt: null }),
+        InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null }),
+        InboxThread.countDocuments({ starred: true }),
+        InboxThread.countDocuments({ snoozedUntil: { $gt: now } }),
+        InboxThread.countDocuments({ reminderAt: { $ne: null } }),
+        InboxThread.countDocuments({ archivedAt: { $ne: null } }),
+        untrackedIds.length > 0 ? InboxThread.countDocuments({ campaignId: { $in: untrackedIds }, archivedAt: null }) : Promise.resolve(0),
+      ]);
+      return { inbox, unread: unreadReplies, drafts: 0, sent: 0, important, snoozed, reminders, scheduled: 0, archived, untracked };
+    })(),
   ]);
 
   const sweepDisabled = req.nextUrl.searchParams.get("sweep") === "0";
@@ -192,6 +239,7 @@ export async function GET(req: NextRequest) {
     threads,
     total,
     unreadCount,
+    folderCounts,
     facets: {
       clients: clientsFacet,
       campaigns: campaignsWithClient,

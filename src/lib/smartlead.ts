@@ -979,10 +979,11 @@ export interface ReplyToThreadParams {
   replyEmailBody: string;
   cc?: string;
   bcc?: string;
+  attachments?: Array<{ name: string; type: string; content: string }>;
 }
 
 export async function replyToEmailThread(campaignId: string, params: ReplyToThreadParams): Promise<unknown> {
-  return smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/reply-email-thread`, {
+  const payload: Record<string, unknown> = {
     email_stats_id: params.emailStatsId,
     email_body: params.emailBody,
     reply_message_id: params.replyMessageId,
@@ -990,7 +991,11 @@ export async function replyToEmailThread(campaignId: string, params: ReplyToThre
     reply_email_body: params.replyEmailBody,
     cc: params.cc || "",
     bcc: params.bcc || "",
-  });
+  };
+  if (params.attachments && params.attachments.length) {
+    payload.attachments = params.attachments.map((a) => ({ name: a.name, content: a.content, content_type: a.type }));
+  }
+  return smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/reply-email-thread`, payload);
 }
 
 export interface CreatedSmartleadCampaign {

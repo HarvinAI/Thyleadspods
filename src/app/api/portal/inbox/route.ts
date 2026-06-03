@@ -56,10 +56,11 @@ export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") || "").trim();
   if (isDemoProject(projectId)) return NextResponse.json(demoInbox(campaignParam, q));
   const unread = req.nextUrl.searchParams.get("unread") === "1";
+  const folder = (req.nextUrl.searchParams.get("folder") || "inbox").trim();
   const limit = Math.min(200, Math.max(1, Number(req.nextUrl.searchParams.get("limit") || 50)));
   const offset = Math.max(0, Number(req.nextUrl.searchParams.get("offset") || 0));
 
-  const cacheKey = `portal-inbox:${projectId}:${campaignParam}:${q}:${unread ? 1 : 0}:${limit}:${offset}`;
+  const cacheKey = `portal-inbox:${projectId}:${campaignParam}:${q}:${unread ? 1 : 0}:${folder}:${limit}:${offset}`;
   const payload = await wrap(cacheKey, INBOX_TTL_MS, async () => {
   const { ids, clientName, reason } = await resolveCampaignIds(projectId);
   if (ids.length === 0) {
@@ -94,28 +95,51 @@ export async function GET(req: NextRequest) {
     ];
   }
 
+  const now = new Date();
+  switch (folder) {
+    case "unread": filter.locallyReadAt = null; filter.archivedAt = null; break;
+    case "important": filter.starred = true; break;
+    case "snoozed": filter.snoozedUntil = { $gt: now }; break;
+    case "reminders": filter.reminderAt = { $ne: null }; break;
+    case "archived": filter.archivedAt = { $ne: null }; break;
+    case "sent": case "drafts": case "scheduled": case "untracked": filter.threadKey = "__none__"; break;
+    case "inbox": default: filter.archivedAt = null; break;
+  }
+
   await connectDB();
-  const [threads, total, campaignsAgg, unreadCount, availableCategories] = await Promise.all([
+  const scope = { campaignId: { $in: ids } };
+  const [threads, total, campaignsAgg, unreadCount, availableCategories, folderCounts] = await Promise.all([
     InboxThread.find(filter)
       .sort({ lastReplyAt: -1 })
       .skip(offset)
       .limit(limit)
-      .select("threadKey leadId campaignId campaignName leadFirstName leadLastName leadEmail leadCompany leadTitle category replyCount lastReplyAt lastReplyPreview lastReplySubject locallyReadAt")
+      .select("threadKey leadId campaignId campaignName leadFirstName leadLastName leadEmail leadCompany leadTitle leadPhone leadStatus category replyCount lastReplyAt lastReplyPreview lastReplySubject locallyReadAt starred archivedAt reminderAt assignedTo")
       .lean(),
     InboxThread.countDocuments(filter),
     InboxThread.aggregate<{ _id: number; name: string; count: number }>([
-      { $match: { campaignId: { $in: ids } } },
+      { $match: scope },
       { $group: { _id: "$campaignId", name: { $last: "$campaignName" }, count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ]),
-    InboxThread.countDocuments({ campaignId: { $in: ids }, locallyReadAt: null }),
+    InboxThread.countDocuments({ ...scope, locallyReadAt: null, archivedAt: null }),
     fetchLeadCategories().catch(() => []),
+    (async () => {
+      const [inbox, unreadReplies, important, reminders, archived] = await Promise.all([
+        InboxThread.countDocuments({ ...scope, archivedAt: null }),
+        InboxThread.countDocuments({ ...scope, locallyReadAt: null, archivedAt: null }),
+        InboxThread.countDocuments({ ...scope, starred: true }),
+        InboxThread.countDocuments({ ...scope, reminderAt: { $ne: null } }),
+        InboxThread.countDocuments({ ...scope, archivedAt: { $ne: null } }),
+      ]);
+      return { inbox, unread: unreadReplies, drafts: 0, sent: 0, important, snoozed: 0, reminders, scheduled: 0, archived, untracked: 0 };
+    })(),
   ]);
 
   return {
     threads,
     total,
     unreadCount,
+    folderCounts,
     campaigns: campaignsAgg.map((c) => ({ id: c._id, name: c.name, count: c.count })),
     campaignIds: ids,
     clientName,

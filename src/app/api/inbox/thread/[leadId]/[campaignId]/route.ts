@@ -8,6 +8,29 @@ import { syncThreadMessages, refreshThreadCategory } from "@/lib/inbox-sync";
 import { updateLeadCategory, SmartleadRateLimitedError, replyToEmailThread, fetchLeadMessageHistory } from "@/lib/smartlead";
 import { syncPipelineForCategory } from "@/lib/pipeline-leads";
 import { enqueueCategoryUpdate } from "@/lib/category-queue";
+import { llm } from "@/lib/onboarding/llm";
+import { sendHtmlEmail, isSmtpConfigured } from "@/lib/mailer";
+import ScheduledSend from "@/lib/models/scheduled-send";
+import { zonedTimeToUtc } from "@/lib/scheduled-send";
+
+function stripHtml(html: string): string {
+  return (html || "")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/g, " ")
+    .replace(/&[a-z]+;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function textToReplyHtml(text: string): string {
+  const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return esc
+    .split(/\n{2,}/)
+    .map((para) => `<p>${para.trim().replace(/\n/g, "<br>")}</p>`)
+    .join("");
+}
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -94,6 +117,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
     if (!replyBody) return NextResponse.json({ error: "Reply body is required" }, { status: 400 });
     const cc = String(body.cc || "").trim();
     const bcc = String(body.bcc || "").trim();
+    const isHtml = body.isHtml === true;
+    const attachments = Array.isArray(body.attachments)
+      ? (body.attachments as Array<{ name?: string; type?: string; dataBase64?: string }>)
+          .filter((a) => a && a.dataBase64)
+          .map((a) => ({ name: String(a.name || "attachment"), type: String(a.type || "application/octet-stream"), content: String(a.dataBase64 || "") }))
+      : [];
 
     let history;
     try {
@@ -104,7 +133,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
       }
       return NextResponse.json({ error: "Couldn't load the conversation to reply to." }, { status: 502 });
     }
-    const target = [...history].reverse().find((m) => m.stats_id || m.message_id);
+    const wantId = String(body.replyToMessageId || "").trim();
+    const target = (wantId && history.find((m) => m.message_id === wantId || m.stats_id === wantId))
+      || [...history].reverse().find((m) => m.stats_id || m.message_id);
     if (!target) {
       return NextResponse.json({ error: "No email in this thread to reply to yet." }, { status: 400 });
     }
@@ -112,12 +143,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
     try {
       await replyToEmailThread(String(campaignId), {
         emailStatsId: target.stats_id || "",
-        emailBody: textToHtml(replyBody),
+        emailBody: isHtml ? replyBody : textToHtml(replyBody),
         replyMessageId: target.message_id || "",
         replyEmailTime: target.time || "",
         replyEmailBody: target.email_body || "",
         cc,
         bcc,
+        attachments: attachments.length ? attachments : undefined,
       });
     } catch (e) {
       if (e instanceof SmartleadRateLimitedError) {
@@ -138,6 +170,96 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
   if (body.action === "mark-unread") {
     await InboxThread.updateOne({ threadKey }, { $set: { locallyReadAt: null } });
     return NextResponse.json({ ok: true });
+  }
+  if (body.action === "toggle-star") {
+    const starred = body.starred === true;
+    await InboxThread.updateOne({ threadKey }, { $set: { starred } });
+    return NextResponse.json({ ok: true, starred });
+  }
+  if (body.action === "toggle-archive") {
+    const archived = body.archived === true;
+    await InboxThread.updateOne({ threadKey }, { $set: { archivedAt: archived ? new Date() : null } });
+    return NextResponse.json({ ok: true, archived });
+  }
+  if (body.action === "assign") {
+    const assignee = typeof body.assignee === "string" ? body.assignee.trim() : "";
+    await InboxThread.updateOne({ threadKey }, { $set: { assignedTo: assignee } });
+    let notified = false;
+    if (assignee && /@/.test(assignee) && isSmtpConfigured()) {
+      const t = await InboxThread.findOne({ threadKey })
+        .select("leadFirstName leadLastName leadEmail leadCompany campaignName")
+        .lean<{ leadFirstName?: string; leadLastName?: string; leadEmail?: string; leadCompany?: string; campaignName?: string }>();
+      const lead = `${t?.leadFirstName || ""} ${t?.leadLastName || ""}`.trim() || t?.leadEmail || "a lead";
+      const html = `<p>You've been assigned a conversation to review.</p>
+<p><strong>Lead:</strong> ${lead}${t?.leadCompany ? ` (${t.leadCompany})` : ""}<br>
+<strong>Email:</strong> ${t?.leadEmail || ""}<br>
+${t?.campaignName ? `<strong>Campaign:</strong> ${t.campaignName}<br>` : ""}</p>
+<p>Please consider this email and follow up from the Master Inbox.</p>`;
+      const sent = await sendHtmlEmail({ to: assignee, subject: `You've been assigned: ${lead}`, html }).catch(() => ({ ok: false }));
+      notified = !!sent.ok;
+    }
+    return NextResponse.json({ ok: true, assignedTo: assignee, notified });
+  }
+  if (body.action === "forward") {
+    const to = String(body.to || "").trim();
+    if (!to) return NextResponse.json({ error: "A recipient (To) is required to forward." }, { status: 400 });
+    if (!isSmtpConfigured()) return NextResponse.json({ error: "Forwarding needs SMTP configured (SMTP_USER / SMTP_PASS)." }, { status: 503 });
+    const html = String(body.body || "");
+    if (!stripHtml(html)) return NextResponse.json({ error: "Message body is required." }, { status: 400 });
+    const subject = String(body.subject || "Fwd: conversation");
+    const extra = [String(body.cc || ""), String(body.bcc || "")].join(",").split(/[,;]/).map((s) => s.trim()).filter(Boolean);
+    const recipients = [to, ...extra];
+    const sent = await sendHtmlEmail({ to: recipients, subject, html });
+    if (!sent.ok) return NextResponse.json({ error: sent.error || "Failed to forward." }, { status: 502 });
+    return NextResponse.json({ ok: true });
+  }
+  if (body.action === "schedule-send") {
+    const html = String(body.body || "");
+    if (!stripHtml(html)) return NextResponse.json({ error: "Message body is required." }, { status: 400 });
+    const sendAt = zonedTimeToUtc(String(body.whenISO || ""), String(body.timezone || "UTC"));
+    if (Number.isNaN(sendAt.getTime())) return NextResponse.json({ error: "Invalid schedule time." }, { status: 400 });
+    if (sendAt.getTime() < Date.now() - 60_000) return NextResponse.json({ error: "Pick a time in the future." }, { status: 400 });
+    const attachments = Array.isArray(body.attachments) ? body.attachments : [];
+    await ScheduledSend.create({
+      threadKey, leadId, campaignId, body: html,
+      cc: String(body.cc || "").trim(), bcc: String(body.bcc || "").trim(),
+      replyToMessageId: String(body.replyToMessageId || "").trim(),
+      attachments, sendAt, timezone: String(body.timezone || "UTC"), createdBy: actor,
+    });
+    return NextResponse.json({ ok: true, scheduledAt: sendAt.toISOString() });
+  }
+  if (body.action === "set-reminder") {
+    const raw = typeof body.remindAt === "string" ? body.remindAt : "";
+    const at = raw ? new Date(raw) : new Date(Date.now() + 24 * 60 * 60 * 1000);
+    if (Number.isNaN(at.getTime())) return NextResponse.json({ error: "Invalid reminder time" }, { status: 400 });
+    await InboxThread.updateOne({ threadKey }, { $set: { reminderAt: at } });
+    return NextResponse.json({ ok: true, reminderAt: at.toISOString() });
+  }
+  if (body.action === "generate-reply") {
+    const thread = await InboxThread.findOne({ threadKey })
+      .select("leadFirstName leadLastName leadEmail leadCompany leadTitle campaignName")
+      .lean<{ leadFirstName?: string; leadLastName?: string; leadEmail?: string; leadCompany?: string; leadTitle?: string; campaignName?: string }>();
+    const history = await InboxMessage.find({ threadKey }).sort({ time: 1 }).lean<Array<{ type?: string; subject?: string; body?: string; fromEmail?: string }>>();
+    if (history.length === 0) return NextResponse.json({ error: "No conversation to reply to yet." }, { status: 400 });
+
+    const leadName = `${thread?.leadFirstName || ""} ${thread?.leadLastName || ""}`.trim() || (thread?.leadEmail || "the lead");
+    const transcript = history.slice(-8).map((m) => {
+      const who = (m.type || "").toUpperCase() === "REPLY" ? leadName : "Us";
+      const text = stripHtml(m.body || "").slice(0, 1200);
+      return `${who}: ${text}`;
+    }).join("\n\n");
+
+    const userIntent = typeof body.intent === "string" && body.intent.trim() ? `\n\nDesired direction for the reply: ${body.intent.trim()}` : "";
+    const result = await llm({
+      model: "sonnet",
+      maxTokens: 700,
+      system: "You are an expert B2B sales development representative. Draft a concise, warm, professional email reply that moves the conversation forward (e.g. toward booking a meeting) without being pushy. Plain text only — no subject line, no markdown, no placeholders like [Name]; use the real recipient name. Keep it under 130 words and end with a clear, friendly call to action.",
+      user: `Recipient: ${leadName}${thread?.leadTitle ? `, ${thread.leadTitle}` : ""}${thread?.leadCompany ? ` at ${thread.leadCompany}` : ""}.\nCampaign: ${thread?.campaignName || ""}.\n\nConversation so far (most recent last):\n${transcript}${userIntent}\n\nWrite only the body of our next reply.`,
+      mockOutput: `Hi ${leadName.split(" ")[0] || "there"},\n\nThanks so much for getting back to me — really appreciate it. Would you be open to a quick 15-minute call this week to walk through how we can help? Happy to work around your schedule.\n\nBest regards`,
+    });
+    const text = (result.text || "").trim();
+    if (!text) return NextResponse.json({ error: "Couldn't generate a reply. Try again." }, { status: 502 });
+    return NextResponse.json({ ok: true, html: textToReplyHtml(text), text, live: result.isLive });
   }
   if (body.action === "clear-category") {
     let pushed = false;

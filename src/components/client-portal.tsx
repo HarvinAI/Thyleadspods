@@ -478,8 +478,8 @@ export default function ClientPortal() {
         </div>
       </aside>
 
-      <div className="flex-1 min-w-0 w-full px-6 lg:px-10 py-6">
-        {activeTab !== "meetings" && activeTab !== "onboarding" && (
+      <div className={`flex-1 min-w-0 w-full ${activeTab === "inbox" ? "h-screen" : "px-6 lg:px-10 py-6"}`}>
+        {activeTab !== "meetings" && activeTab !== "onboarding" && activeTab !== "inbox" && (
           <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
             <div>
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
@@ -490,21 +490,19 @@ export default function ClientPortal() {
                   ? "Live performance across your outbound campaigns"
                   : activeTab === "accounts"
                     ? `${accounts?.total || 0} target accounts in your TAL`
-                    : activeTab === "inbox"
-                      ? "All replies from your active campaigns"
-                      : activeTab === "leads"
-                        ? "Lead list managed by your Thyleads team"
-                        : activeTab === "templates"
-                          ? "Email templates used across your campaigns"
-                          : activeTab === "mailboxes"
-                            ? "Sending mailboxes, domains, and servers"
-                            : "Periodic performance reports"}
+                    : activeTab === "leads"
+                      ? "Lead list managed by your Thyleads team"
+                      : activeTab === "templates"
+                        ? "Email templates used across your campaigns"
+                        : activeTab === "mailboxes"
+                          ? "Sending mailboxes, domains, and servers"
+                          : "Periodic performance reports"}
               </p>
             </div>
           </div>
         )}
 
-        {intake && !intakeLoading && intake.status !== "submitted" && activeTab !== "onboarding" && (
+        {intake && !intakeLoading && intake.status !== "submitted" && activeTab !== "onboarding" && activeTab !== "inbox" && (
           <div className="mb-6 rounded-xl border border-[#6800FF]/30 bg-gradient-to-r from-[#f0e6ff] to-white p-4 flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#6800FF] text-white flex items-center justify-center shrink-0">
               <ClipboardCheck size={18} />
@@ -525,7 +523,7 @@ export default function ClientPortal() {
             </button>
           </div>
         )}
-        {intake && intake.status === "submitted" && activeTab !== "onboarding" && (
+        {intake && intake.status === "submitted" && activeTab !== "onboarding" && activeTab !== "inbox" && (
           <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-3 flex items-center gap-2 text-[12.5px] text-emerald-800">
             <CheckCircle2 size={14} />
             <span className="font-semibold">Onboarding form submitted.</span>

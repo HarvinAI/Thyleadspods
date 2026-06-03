@@ -69,3 +69,11 @@ body {
 .inbox-flash {
   animation: inboxFlash 2.6s ease-out;
 }
+
+.reply-editor ul { list-style: disc; padding-left: 1.4rem; margin: 0.25rem 0; }
+.reply-editor ol { list-style: decimal; padding-left: 1.4rem; margin: 0.25rem 0; }
+.reply-editor li { margin: 0.1rem 0; }
+.reply-editor a { color: #6800ff; text-decoration: underline; }
+.reply-editor b, .reply-editor strong { font-weight: 700; }
+.reply-editor i, .reply-editor em { font-style: italic; }
+.reply-editor u { text-decoration: underline; }
