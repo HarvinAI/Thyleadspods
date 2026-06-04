@@ -9,6 +9,7 @@ import { getSyncState, isStale, syncMasterInbox, refreshThreadCategory } from "@
 import { fetchLeadCategories, mapLimited } from "@/lib/smartlead";
 import { drainCategoryQueue, pendingCategoryCount } from "@/lib/category-queue";
 import { getSmartleadCooldownRemainingMs } from "@/lib/smartlead";
+import { wrap } from "@/lib/server-cache";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -94,54 +95,47 @@ export async function GET(req: NextRequest) {
     void syncMasterInbox();
   }
 
-  // Build client keyword list from projects.
-  const projects = await Project.find({}).select("clientName").lean<Array<{ clientName?: string }>>();
-  const clientKeywords = Array.from(new Map(
-    projects
-      .map((p) => (p.clientName || "").trim())
-      .filter(Boolean)
-      .map((name) => [name, { name, key: normalize(name) }])
-  ).values()).filter((c) => c.key);
+  // Client + campaign facets need a full-collection aggregation that rarely changes.
+  // Cache it (in-memory, single-flight) so polling requests don't recompute it every time.
+  const { campaignsWithClient, clientsFacet, clientGroups } = await wrap("inbox-facets", 60_000, async () => {
+    const projects = await Project.find({}).select("clientName").lean<Array<{ clientName?: string }>>();
+    const clientKeywords = Array.from(new Map(
+      projects
+        .map((p) => (p.clientName || "").trim())
+        .filter(Boolean)
+        .map((name) => [name, { name, key: normalize(name) }])
+    ).values()).filter((c) => c.key);
 
-  function clientFor(campaignName: string): string {
-    const cn = normalize(campaignName || "");
-    for (const c of clientKeywords) {
-      if (c.key && cn.includes(c.key)) return c.name;
+    const clientFor = (campaignName: string): string => {
+      const cn = normalize(campaignName || "");
+      for (const c of clientKeywords) {
+        if (c.key && cn.includes(c.key)) return c.name;
+      }
+      return UNMATCHED;
+    };
+
+    const allCampaigns = await InboxThread.aggregate<{ _id: number; name: string; count: number }>([
+      { $group: { _id: "$campaignId", name: { $last: "$campaignName" }, count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+    ]);
+    const campaignsWithClient = allCampaigns.map((c) => ({ id: c._id, name: c.name, count: c.count, client: clientFor(c.name) }));
+
+    const clientGroups = new Map<string, { name: string; count: number; campaigns: Array<{ id: number; name: string; count: number }> }>();
+    for (const c of campaignsWithClient) {
+      if (!clientGroups.has(c.client)) clientGroups.set(c.client, { name: c.client, count: 0, campaigns: [] });
+      const g = clientGroups.get(c.client)!;
+      g.count += c.count;
+      g.campaigns.push({ id: c.id, name: c.name, count: c.count });
     }
-    return UNMATCHED;
-  }
-
-  // Build a campaignId → client map from the threads we have.
-  const allCampaigns = await InboxThread.aggregate<{ _id: number; name: string; count: number }>([
-    { $group: { _id: "$campaignId", name: { $last: "$campaignName" }, count: { $sum: 1 } } },
-    { $sort: { count: -1 } },
-  ]);
-  const campaignsWithClient = allCampaigns.map((c) => ({
-    id: c._id,
-    name: c.name,
-    count: c.count,
-    client: clientFor(c.name),
-  }));
-
-  // Group campaigns by client + compute client totals.
-  const clientGroups = new Map<string, { name: string; count: number; campaigns: Array<{ id: number; name: string; count: number }> }>();
-  for (const c of campaignsWithClient) {
-    if (!clientGroups.has(c.client)) clientGroups.set(c.client, { name: c.client, count: 0, campaigns: [] });
-    const g = clientGroups.get(c.client)!;
-    g.count += c.count;
-    g.campaigns.push({ id: c.id, name: c.name, count: c.count });
-  }
-  const clientsFacet = Array.from(clientGroups.values())
-    .map((g) => ({
-      name: g.name,
-      count: g.count,
-      campaigns: g.campaigns.sort((a, b) => b.count - a.count),
-    }))
-    .sort((a, b) => {
-      if (a.name === UNMATCHED) return 1;
-      if (b.name === UNMATCHED) return -1;
-      return b.count - a.count;
-    });
+    const clientsFacet = Array.from(clientGroups.values())
+      .map((g) => ({ name: g.name, count: g.count, campaigns: g.campaigns.sort((a, b) => b.count - a.count) }))
+      .sort((a, b) => {
+        if (a.name === UNMATCHED) return 1;
+        if (b.name === UNMATCHED) return -1;
+        return b.count - a.count;
+      });
+    return { campaignsWithClient, clientsFacet, clientGroups };
+  });
 
   // Compose the thread filter.
   const filter: Record<string, unknown> = {};
@@ -209,14 +203,14 @@ export async function GET(req: NextRequest) {
   const [threads, total, categories, unreadCount, availableCategories, folderCounts] = await Promise.all([
     InboxThread.find(filter).sort({ lastReplyAt: -1 }).skip(offset).limit(limit).lean(),
     InboxThread.countDocuments(filter),
-    InboxThread.aggregate<{ _id: string; count: number }>([
+    wrap("inbox-categoryfacet", 30_000, () => InboxThread.aggregate<{ _id: string; count: number }>([
       { $match: { category: { $ne: "" } } },
       { $group: { _id: "$category", count: { $sum: 1 } } },
       { $sort: { count: -1 } },
-    ]),
+    ])),
     InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null }),
     fetchLeadCategories().catch(() => []),
-    (async () => {
+    wrap("inbox-foldercounts", 15_000, async () => {
       const [inbox, unreadReplies, important, sent, snoozed, reminders, archived, untracked] = await Promise.all([
         InboxThread.countDocuments({ archivedAt: null }),
         InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null }),
@@ -228,7 +222,7 @@ export async function GET(req: NextRequest) {
         untrackedIds.length > 0 ? InboxThread.countDocuments({ campaignId: { $in: untrackedIds }, archivedAt: null }) : Promise.resolve(0),
       ]);
       return { inbox, unread: unreadReplies, drafts: 0, sent, important, snoozed, reminders, scheduled: scheduledKeys.length, archived, untracked };
-    })(),
+    }),
   ]);
 
   const sweepDisabled = req.nextUrl.searchParams.get("sweep") === "0";
