@@ -222,7 +222,7 @@ export default function ClientInbox({ projectId, actorEmail }: { projectId: stri
 
   useEffect(() => {
     if (!projectId) return;
-    const t = setInterval(() => { void loadThreads(); }, 10_000);
+    const t = setInterval(() => { if (document.hidden) return; void loadThreads(); }, 30_000);
     const onVisible = () => { if (document.visibilityState === "visible") void loadThreads(); };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);

@@ -57,7 +57,7 @@ export function PodProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!hydrated) return;
-    const t = setInterval(() => { void refresh(); }, 20_000);
+    const t = setInterval(() => { void refresh(); }, 45_000);
     const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);

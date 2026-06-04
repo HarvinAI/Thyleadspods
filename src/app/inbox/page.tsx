@@ -231,8 +231,8 @@ export default function MasterInboxPage() {
   useEffect(() => {
     if (!canAccess) return;
     const isSyncing = !!data?.sync?.syncingAt;
-    const interval = isSyncing ? 5_000 : 10_000;
-    const t = setInterval(() => { void fetchList(); }, interval);
+    const interval = isSyncing ? 6_000 : 30_000;
+    const t = setInterval(() => { if (document.hidden) return; void fetchList(); }, interval);
     const onVisible = () => { if (document.visibilityState === "visible") void fetchList(); };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);

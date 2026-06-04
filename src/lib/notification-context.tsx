@@ -25,7 +25,7 @@ interface NotificationContextType {
 
 const NotificationContext = createContext<NotificationContextType | null>(null);
 
-const POLL_MS = 15_000;
+const POLL_MS = 30_000;
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();

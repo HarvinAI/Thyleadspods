@@ -29,6 +29,11 @@ const InboxThreadSchema = new Schema({
 InboxThreadSchema.index({ lastReplyAt: -1 });
 InboxThreadSchema.index({ campaignId: 1, lastReplyAt: -1 });
 InboxThreadSchema.index({ category: 1 });
+InboxThreadSchema.index({ archivedAt: 1, lastReplyAt: -1 });
+InboxThreadSchema.index({ campaignId: 1, archivedAt: 1, lastReplyAt: -1 });
+InboxThreadSchema.index({ starred: 1, archivedAt: 1, lastReplyAt: -1 });
+InboxThreadSchema.index({ hasSentReply: 1, archivedAt: 1, lastReplyAt: -1 });
+InboxThreadSchema.index({ locallyReadAt: 1, archivedAt: 1, lastReplyAt: -1 });
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];
 const schemas = mongoose as unknown as { modelSchemas?: Record<string, unknown> };

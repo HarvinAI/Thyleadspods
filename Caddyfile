@@ -1,0 +1,16 @@
+# Caddy reverse proxy with automatic HTTPS (Let's Encrypt) for the VM.
+# Replace the email, then: `caddy run --config ./Caddyfile` (or run Caddy as a service).
+# Caddy obtains + renews the TLS cert automatically and proxies to the Next.js server on :3000.
+
+{
+	email admin@thyleads.com
+}
+
+portal-thyleads.com, www.portal-thyleads.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000 {
+		health_uri /api/health
+		health_interval 30s
+		health_timeout 5s
+	}
+}

@@ -233,14 +233,7 @@ export async function GET(req: NextRequest) {
 
   const sweepDisabled = req.nextUrl.searchParams.get("sweep") === "0";
   if (!sweepDisabled) {
-    const result = await runSharedSweep(threads as unknown as ThreadLike[]);
-    if (result) {
-      const byKey = new Map(result.map((r) => [r.threadKey, r.category]));
-      for (const t of threads as unknown as Array<{ threadKey: string; category?: string }>) {
-        const next = byKey.get(t.threadKey);
-        if (next !== undefined) t.category = next;
-      }
-    }
+    void runSharedSweep(threads as unknown as ThreadLike[]).catch(() => null);
   }
 
   return NextResponse.json({

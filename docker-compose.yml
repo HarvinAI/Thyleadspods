@@ -1,0 +1,40 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+    image: employee-tracking:latest
+    container_name: employee-tracking-web
+    restart: unless-stopped
+    env_file: .env.local
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>{process.exit(r.ok?0:1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 45s
+
+# Optional: run MongoDB on the SAME host/VPC to make DB latency local instead of cross-cloud.
+# Uncomment and point MONGO_URI=mongodb://app:CHANGE_ME@mongo:27017/thytrack in .env.local.
+#  mongo:
+#    image: mongo:7
+#    container_name: employee-tracking-mongo
+#    restart: unless-stopped
+#    command: ["--bind_ip_all"]
+#    environment:
+#      MONGO_INITDB_ROOT_USERNAME: app
+#      MONGO_INITDB_ROOT_PASSWORD: CHANGE_ME
+#    volumes:
+#      - mongo-data:/data/db
+#    ports:
+#      - "127.0.0.1:27017:27017"
+#
+#volumes:
+#  mongo-data:

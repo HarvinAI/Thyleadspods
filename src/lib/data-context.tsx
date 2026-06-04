@@ -30,7 +30,7 @@ interface DataContextType {
 
 const DataContext = createContext<DataContextType | null>(null);
 
-const REFRESH_INTERVAL_MS = 15_000;
+const REFRESH_INTERVAL_MS = 45_000;
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
