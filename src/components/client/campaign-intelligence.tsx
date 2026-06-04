@@ -446,7 +446,7 @@ function OverviewTab({
           {campaign.angles.length === 0 ? (
             <p className="text-[12px] text-slate-400">No angles defined for this campaign yet.</p>
           ) : (
-            <table className="w-full text-[12px]">
+            <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
               <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 <tr className="border-b border-slate-200">
                   <th className="text-left py-2">Angle</th>
@@ -491,7 +491,7 @@ function OverviewTab({
           {campaign.sequenceSteps.length === 0 ? (
             <SyntheticSequenceTable analytics={analytics} />
           ) : (
-            <table className="w-full text-[12px]">
+            <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
               <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 <tr className="border-b border-slate-200">
                   <th className="text-left py-2">Step</th>
@@ -684,7 +684,7 @@ function Donut({ data, total }: { data: Array<{ label: string; value: number; co
 function SyntheticSequenceTable({ analytics }: { analytics: { sent: number; opens: number; replies: number; meetingsBooked: number } }) {
   const steps = [1, 2, 3, 4, 5];
   return (
-    <table className="w-full text-[12px]">
+    <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
       <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
         <tr className="border-b border-slate-200">
           <th className="text-left py-2">Step</th>

@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import InboxThread from "@/lib/models/inbox-thread";
+import ScheduledSend from "@/lib/models/scheduled-send";
 import { getSyncState, isStale, syncMasterInbox, refreshThreadCategory } from "@/lib/inbox-sync";
 import { fetchLeadCategories, mapLimited } from "@/lib/smartlead";
 import { drainCategoryQueue, pendingCategoryCount } from "@/lib/category-queue";
@@ -156,6 +157,7 @@ export async function GET(req: NextRequest) {
 
   const untrackedIds = (clientGroups.get(UNMATCHED)?.campaigns || []).map((c) => c.id);
   const now = new Date();
+  const scheduledKeys = await ScheduledSend.distinct("threadKey", { status: "pending" }) as string[];
   switch (folder) {
     case "unread":
       filter.locallyReadAt = null;
@@ -178,8 +180,13 @@ export async function GET(req: NextRequest) {
       filter.archivedAt = null;
       break;
     case "sent":
-    case "drafts":
+      filter.hasSentReply = true;
+      filter.archivedAt = null;
+      break;
     case "scheduled":
+      filter.threadKey = scheduledKeys.length > 0 ? { $in: scheduledKeys } : "__none__";
+      break;
+    case "drafts":
       filter.threadKey = "__none__";
       break;
     case "inbox":
@@ -210,16 +217,17 @@ export async function GET(req: NextRequest) {
     InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null }),
     fetchLeadCategories().catch(() => []),
     (async () => {
-      const [inbox, unreadReplies, important, snoozed, reminders, archived, untracked] = await Promise.all([
+      const [inbox, unreadReplies, important, sent, snoozed, reminders, archived, untracked] = await Promise.all([
         InboxThread.countDocuments({ archivedAt: null }),
         InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null }),
         InboxThread.countDocuments({ starred: true }),
+        InboxThread.countDocuments({ hasSentReply: true, archivedAt: null }),
         InboxThread.countDocuments({ snoozedUntil: { $gt: now } }),
         InboxThread.countDocuments({ reminderAt: { $ne: null } }),
         InboxThread.countDocuments({ archivedAt: { $ne: null } }),
         untrackedIds.length > 0 ? InboxThread.countDocuments({ campaignId: { $in: untrackedIds }, archivedAt: null }) : Promise.resolve(0),
       ]);
-      return { inbox, unread: unreadReplies, drafts: 0, sent: 0, important, snoozed, reminders, scheduled: 0, archived, untracked };
+      return { inbox, unread: unreadReplies, drafts: 0, sent, important, snoozed, reminders, scheduled: scheduledKeys.length, archived, untracked };
     })(),
   ]);
 

@@ -859,7 +859,7 @@ function ContactsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
         <p className="text-[11px] text-slate-400 italic">No contacts yet. Paste the sheet URL above to import.</p>
       ) : (
         <div className="border border-slate-100 rounded-lg max-h-[360px] overflow-y-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-xs [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
             <thead className="bg-slate-50/80 sticky top-0">
               <tr>
                 <th className="px-2 py-1.5 text-left text-[9px] font-bold uppercase tracking-wider text-slate-500">Name</th>

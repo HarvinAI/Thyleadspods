@@ -123,7 +123,20 @@ function statusDotCls(s: string): string {
   return "bg-slate-300";
 }
 
-export default function ClientInbox({ projectId }: { projectId: string }) {
+type Member = { name: string; email: string; role?: string };
+
+export default function ClientInbox({ projectId, actorEmail }: { projectId: string; actorEmail?: string }) {
+  const [members, setMembers] = useState<Member[]>([]);
+  useEffect(() => {
+    if (!actorEmail) return;
+    void (async () => {
+      try {
+        const res = await fetch(`/api/users?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+        const json = await res.json();
+        if (res.ok && Array.isArray(json.users)) setMembers(json.users.map((u: Member) => ({ name: u.name, email: u.email, role: u.role })));
+      } catch { setMembers([]); }
+    })();
+  }, [actorEmail]);
   const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
   const [configured, setConfigured] = useState(false);
   const [campaignsLoading, setCampaignsLoading] = useState(true);
@@ -734,8 +747,8 @@ export default function ClientInbox({ projectId }: { projectId: string }) {
               onBack={() => { setSelectedThreadKey(null); setThreadMessages([]); }}
               onToggleStar={(next) => toggleStarThread(selectedThread.threadKey, next)}
               onToggleArchive={(next) => toggleArchiveThread(selectedThread.threadKey, next)}
-              members={[]}
-              onAssign={() => {}}
+              members={members}
+              onAssign={(assignee) => { void postThread(selectedThread.threadKey, { action: "assign", assignee }).then(() => { setThreads((prev) => prev.map((t) => t.threadKey === selectedThread.threadKey ? { ...t, assignedTo: assignee } : t)); }).catch(() => {}); }}
               availableCategories={availableCategories}
               onChangeCategory={(categoryId, categoryName) => setThreadCategory(selectedThread.threadKey, categoryId, categoryName)}
               onClearCategory={() => clearThreadCategory(selectedThread.threadKey)}

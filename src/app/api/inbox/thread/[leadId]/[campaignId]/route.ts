@@ -12,6 +12,22 @@ import { llm } from "@/lib/onboarding/llm";
 import { sendHtmlEmail, isSmtpConfigured } from "@/lib/mailer";
 import ScheduledSend from "@/lib/models/scheduled-send";
 import { zonedTimeToUtc } from "@/lib/scheduled-send";
+import Notification from "@/lib/models/notification";
+
+async function notifyAssignee(assignee: string, threadKey: string): Promise<boolean> {
+  if (!assignee || !/@/.test(assignee)) return false;
+  const t = await InboxThread.findOne({ threadKey })
+    .select("leadFirstName leadLastName leadEmail leadCompany")
+    .lean<{ leadFirstName?: string; leadLastName?: string; leadEmail?: string; leadCompany?: string }>();
+  const lead = `${t?.leadFirstName || ""} ${t?.leadLastName || ""}`.trim() || t?.leadEmail || "a lead";
+  await Notification.create({
+    forRole: "pod",
+    forPodId: "__assigned__",
+    forUserEmail: assignee.toLowerCase(),
+    message: `You've been assigned a conversation with ${lead}${t?.leadCompany ? ` (${t.leadCompany})` : ""}. Please review and follow up from the Master Inbox.`,
+  }).catch(() => null);
+  return true;
+}
 
 function stripHtml(html: string): string {
   return (html || "")
@@ -159,6 +175,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
     }
 
     await syncThreadMessages(leadId, campaignId, { force: true }).catch(() => {});
+    await InboxThread.updateOne({ threadKey }, { $set: { lastReplyAt: new Date(), hasSentReply: true } });
     const messages = await InboxMessage.find({ threadKey }).sort({ time: -1 }).lean();
     return NextResponse.json({ ok: true, messages });
   }
@@ -184,6 +201,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
   if (body.action === "assign") {
     const assignee = typeof body.assignee === "string" ? body.assignee.trim() : "";
     await InboxThread.updateOne({ threadKey }, { $set: { assignedTo: assignee } });
+    if (assignee) await notifyAssignee(assignee, threadKey);
     let notified = false;
     if (assignee && /@/.test(assignee) && isSmtpConfigured()) {
       const t = await InboxThread.findOne({ threadKey })

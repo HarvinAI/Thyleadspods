@@ -95,7 +95,7 @@ export default function ClientLeadsPortal({ projectId, clientName }: { projectId
             {rows.length === 0 ? "No leads available yet." : "No matches for your search."}
           </div>
         ) : (
-          <table className="border-collapse text-[12.5px]" style={{ minWidth: "100%" }}>
+          <table className="border-collapse text-[12.5px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0" style={{ minWidth: "100%" }}>
             <thead>
               <tr className="sticky top-0 z-20 bg-white text-slate-700">
                 <th className="sticky left-0 z-30 bg-[#f8f9fa] w-12 h-9 px-2 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">#</th>

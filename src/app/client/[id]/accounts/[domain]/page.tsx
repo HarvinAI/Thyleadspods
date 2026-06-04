@@ -481,7 +481,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                 <Card title="Recent Campaigns & Outreach Performance" icon={<Megaphone size={14} className="text-[#6800FF]" />} action={data.campaigns.length > 0 ? <ViewAll label="View all campaigns" onClick={() => setTab("campaigns")} /> : undefined}>
                   {data.campaigns.length > 0 ? (
                     <div className="overflow-x-auto">
-                      <table className="w-full text-[12.5px]">
+                      <table className="w-full text-[12.5px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
                         <thead><tr className="text-[10.5px] font-bold uppercase tracking-wide text-slate-400 text-left"><th className="font-bold pb-2 pr-3">Campaign</th><th className="font-bold pb-2 pr-3">Status</th><th className="font-bold pb-2 text-right">Reply Rate</th></tr></thead>
                         <tbody>
                           {data.campaigns.map((c) => (

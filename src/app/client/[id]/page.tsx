@@ -142,8 +142,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [monthFilter, setMonthFilter] = useState<string>(() => new Date().toLocaleString("en-US", { month: "long" }));
   const availableMonths = useMemo(() => {
-    const currentMonth = new Date().toLocaleString("en-US", { month: "long" });
-    return [...new Set([currentMonth, ...records.map((r) => r.month)])];
+    const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const curIdx = new Date().getMonth();
+    const uniq = [...new Set([MONTHS[curIdx], ...records.map((r) => r.month)])];
+    return uniq.sort((a, b) => ((curIdx - MONTHS.indexOf(a) + 12) % 12) - ((curIdx - MONTHS.indexOf(b) + 12) % 12));
   }, [records]);
   const [showDetailForm, setShowDetailForm] = useState(false);
   const [editingDetailId, setEditingDetailId] = useState<string | null>(null);
@@ -648,7 +650,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         </aside>
 
-        <main className="flex-1 min-w-0 overflow-y-auto pl-8 pr-8 pt-5 pb-8 space-y-8">
+        <main className={`flex-1 min-w-0 min-h-0 ${activeTab === "inbox" ? "overflow-hidden" : "overflow-y-auto pl-8 pr-8 pt-5 pb-8 space-y-8"}`}>
 
         {activeTab === "campaigns" && isAdmin && (
           <section className="bg-white border border-slate-200 rounded-xl p-4">
@@ -1172,7 +1174,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             const renderTableCard = (rows: ClientDetail[], emptyText: string) => (
               <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden h-full">
                 <div className="overflow-auto max-h-[70vh]">
-                  <table className="w-full text-sm text-center" style={{ tableLayout: "fixed", minWidth: contactResize.widths.reduce((a, b) => a + b, 0) + (isPod ? 80 : 0) + (isSuperadmin ? 44 : 0) }}>
+                  <table className="w-full text-sm text-center [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0" style={{ tableLayout: "fixed", minWidth: contactResize.widths.reduce((a, b) => a + b, 0) + (isPod ? 80 : 0) + (isSuperadmin ? 44 : 0) }}>
                     <colgroup>
                       {isSuperadmin && <col style={{ width: 44 }} />}
                       {contactResize.widths.map((w, i) => <col key={i} style={{ width: w }} />)}
@@ -1272,8 +1274,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         )}
 
         {project && mountedTabs.has("inbox") && (
-          <div style={{ display: activeTab === "inbox" ? undefined : "none" }}>
-            <MemoClientInbox projectId={project.id} />
+          <div className="h-full" style={{ display: activeTab === "inbox" ? undefined : "none" }}>
+            <MemoClientInbox projectId={project.id} actorEmail={user?.email || ""} />
           </div>
         )}
 
@@ -2837,7 +2839,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
                   {stats.total > 0 ? "No accounts match the current filters." : "No accounts available yet for this client."}
                 </div>
               ) : (
-                <table className="w-full text-[12.5px] border-separate border-spacing-0" style={{ tableLayout: "fixed", minWidth: tableMinWidth }}>
+                <table className="w-full text-[12.5px] border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0" style={{ tableLayout: "fixed", minWidth: tableMinWidth }}>
                   <colgroup>
                     {colWidths.map((w, i) => <col key={i} style={{ width: w }} />)}
                   </colgroup>
@@ -3626,7 +3628,7 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
                 </div>
               )}
               <div className="rounded-lg border border-slate-200 overflow-hidden">
-                <table className="w-full text-[12px]">
+                <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
                   <thead className="bg-slate-50 text-slate-600">
                     <tr>
                       <th className="text-left px-3 py-2 font-semibold w-[40%]">Account field</th>

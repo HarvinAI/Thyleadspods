@@ -802,7 +802,7 @@ function MailboxTable({ mailboxes, actorEmail, onAfterUnblock, notifiedAt, onAft
           {flash.msg}
         </div>
       )}
-      <table className="w-full text-[12px] border-separate border-spacing-0">
+      <table className="w-full text-[12px] border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
         <thead className="bg-slate-50 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
           <tr>
             <th className="text-left px-3 py-2.5 border-b border-slate-200">Mailbox</th>

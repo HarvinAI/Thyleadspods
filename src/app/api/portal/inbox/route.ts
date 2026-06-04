@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
 import InboxThread from "@/lib/models/inbox-thread";
+import ScheduledSend from "@/lib/models/scheduled-send";
 import { fetchAllCampaigns, fetchLeadCategories } from "@/lib/smartlead";
 import { isDemoProject, demoInbox } from "@/lib/demo-data";
 import { wrap } from "@/lib/server-cache";
@@ -95,18 +96,21 @@ export async function GET(req: NextRequest) {
     ];
   }
 
+  await connectDB();
   const now = new Date();
+  const scheduledKeys = await ScheduledSend.distinct("threadKey", { status: "pending", campaignId: { $in: ids } }) as string[];
   switch (folder) {
     case "unread": filter.locallyReadAt = null; filter.archivedAt = null; break;
     case "important": filter.starred = true; break;
     case "snoozed": filter.snoozedUntil = { $gt: now }; break;
     case "reminders": filter.reminderAt = { $ne: null }; break;
     case "archived": filter.archivedAt = { $ne: null }; break;
-    case "sent": case "drafts": case "scheduled": case "untracked": filter.threadKey = "__none__"; break;
+    case "sent": filter.hasSentReply = true; filter.archivedAt = null; break;
+    case "scheduled": filter.threadKey = scheduledKeys.length > 0 ? { $in: scheduledKeys } : "__none__"; break;
+    case "drafts": case "untracked": filter.threadKey = "__none__"; break;
     case "inbox": default: filter.archivedAt = null; break;
   }
 
-  await connectDB();
   const scope = { campaignId: { $in: ids } };
   const [threads, total, campaignsAgg, unreadCount, availableCategories, folderCounts] = await Promise.all([
     InboxThread.find(filter)
@@ -124,14 +128,15 @@ export async function GET(req: NextRequest) {
     InboxThread.countDocuments({ ...scope, locallyReadAt: null, archivedAt: null }),
     fetchLeadCategories().catch(() => []),
     (async () => {
-      const [inbox, unreadReplies, important, reminders, archived] = await Promise.all([
+      const [inbox, unreadReplies, important, sent, reminders, archived] = await Promise.all([
         InboxThread.countDocuments({ ...scope, archivedAt: null }),
         InboxThread.countDocuments({ ...scope, locallyReadAt: null, archivedAt: null }),
         InboxThread.countDocuments({ ...scope, starred: true }),
+        InboxThread.countDocuments({ ...scope, hasSentReply: true, archivedAt: null }),
         InboxThread.countDocuments({ ...scope, reminderAt: { $ne: null } }),
         InboxThread.countDocuments({ ...scope, archivedAt: { $ne: null } }),
       ]);
-      return { inbox, unread: unreadReplies, drafts: 0, sent: 0, important, snoozed: 0, reminders, scheduled: 0, archived, untracked: 0 };
+      return { inbox, unread: unreadReplies, drafts: 0, sent, important, snoozed: 0, reminders, scheduled: scheduledKeys.length, archived, untracked: 0 };
     })(),
   ]);
 

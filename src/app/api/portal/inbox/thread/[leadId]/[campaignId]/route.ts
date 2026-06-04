@@ -10,6 +10,21 @@ import { enqueueCategoryUpdate } from "@/lib/category-queue";
 import { llm } from "@/lib/onboarding/llm";
 import ScheduledSend from "@/lib/models/scheduled-send";
 import { zonedTimeToUtc } from "@/lib/scheduled-send";
+import Notification from "@/lib/models/notification";
+
+async function notifyAssignee(assignee: string, threadKey: string): Promise<void> {
+  if (!assignee || !/@/.test(assignee)) return;
+  const t = await InboxThread.findOne({ threadKey })
+    .select("leadFirstName leadLastName leadEmail leadCompany")
+    .lean<{ leadFirstName?: string; leadLastName?: string; leadEmail?: string; leadCompany?: string }>();
+  const lead = `${t?.leadFirstName || ""} ${t?.leadLastName || ""}`.trim() || t?.leadEmail || "a lead";
+  await Notification.create({
+    forRole: "pod",
+    forPodId: "__assigned__",
+    forUserEmail: assignee.toLowerCase(),
+    message: `You've been assigned a conversation with ${lead}${t?.leadCompany ? ` (${t.leadCompany})` : ""}. Please review and follow up.`,
+  }).catch(() => null);
+}
 
 function stripHtml(html: string): string {
   return (html || "")
@@ -170,6 +185,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
     }
 
     await syncThreadMessages(leadId, campaignId, { force: true }).catch(() => {});
+    await InboxThread.updateOne({ threadKey }, { $set: { lastReplyAt: new Date(), hasSentReply: true } });
     const messages = await InboxMessage.find({ threadKey }).sort({ time: -1 }).lean();
     return NextResponse.json({ ok: true, messages });
   }
@@ -183,6 +199,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
     const archived = body.archived === true;
     await InboxThread.updateOne({ threadKey }, { $set: { archivedAt: archived ? new Date() : null } });
     return NextResponse.json({ ok: true, archived });
+  }
+  if (body.action === "assign") {
+    const assignee = typeof body.assignee === "string" ? body.assignee.trim() : "";
+    await InboxThread.updateOne({ threadKey }, { $set: { assignedTo: assignee } });
+    if (assignee) await notifyAssignee(assignee, threadKey);
+    return NextResponse.json({ ok: true, assignedTo: assignee });
   }
   if (body.action === "schedule-send") {
     const html = String(body.body || "");

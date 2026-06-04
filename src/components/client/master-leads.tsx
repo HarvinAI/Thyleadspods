@@ -296,7 +296,7 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
           </div>
         ) : (
           <div className="overflow-auto max-h-[72vh]">
-            <table className="w-full text-[13px]">
+            <table className="w-full text-[13px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
               <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                 <tr>
                   <th className="px-4 py-3 text-left">First Name</th>

@@ -478,7 +478,7 @@ export default function ClientPortal() {
         </div>
       </aside>
 
-      <div className={`flex-1 min-w-0 w-full ${activeTab === "inbox" ? "h-screen" : "px-6 lg:px-10 py-6"}`}>
+      <div className={`flex-1 min-w-0 w-full ${activeTab === "inbox" ? "h-screen overflow-hidden" : "px-6 lg:px-10 py-6"}`}>
         {activeTab !== "meetings" && activeTab !== "onboarding" && activeTab !== "inbox" && (
           <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
             <div>
@@ -1167,7 +1167,7 @@ function CampaignsSection({ smartlead, loading, error, projectId }: CampaignsSec
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-sm border-separate border-spacing-0">
+        <table className="w-full text-sm border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
           <thead className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
             <tr>
               <th className="bg-slate-50/60 border-b border-slate-200 text-left px-5 py-2.5">Campaign</th>
@@ -1384,7 +1384,7 @@ function CampaignDetailFullView({
               <p className="text-sm text-slate-400 italic">No email accounts configured.</p>
             ) : (
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <table className="w-full">
+                <table className="w-full [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
                   <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                     <tr>
                       <th className="text-left px-4 py-2">From</th>
@@ -1674,7 +1674,7 @@ function DashboardView({
             return (
               <div className="rounded-xl border border-slate-200 bg-white overflow-hidden h-full">
                 <div className="overflow-auto max-h-[600px]">
-                  <table className="w-full text-[12.5px] border-separate border-spacing-0">
+                  <table className="w-full text-[12.5px] border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
                     <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                       <tr>
                         {[
@@ -2145,7 +2145,7 @@ function AccountsSection({ groups, columns, loading, error }: { groups: ClientAc
               {flatRows.length > 0 ? "No matches for your search." : "No accounts available yet."}
             </div>
           ) : (
-            <table className="border-collapse text-[12.5px]" style={{ minWidth: "100%" }}>
+            <table className="border-collapse text-[12.5px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0" style={{ minWidth: "100%" }}>
               <thead>
                 <tr className="sticky top-0 z-20 bg-[#f1f3f4] text-slate-600">
                   <th className="sticky left-0 z-30 bg-[#f1f3f4] w-12 h-7 px-2 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>

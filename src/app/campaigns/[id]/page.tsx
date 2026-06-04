@@ -299,7 +299,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
 
         {tab === "accounts" && (
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <table className="w-full">
+            <table className="w-full [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
               <thead className="bg-slate-50 border-b border-slate-200">
                 <tr className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   <th className="text-left px-4 py-3">From</th>

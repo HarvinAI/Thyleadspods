@@ -346,7 +346,7 @@ export default function MembersPage() {
         {pending.length === 0 ? (
           <p className="px-4 py-6 text-xs text-slate-500 text-center">No pending requests. New signups will appear here for you to approve.</p>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full text-sm [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
             <thead className="bg-amber-50 text-[10px] font-bold text-amber-700 uppercase tracking-wider">
               <tr>
                 <th className="text-left px-4 py-2">Name</th>
@@ -390,7 +390,7 @@ export default function MembersPage() {
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
           <thead className="bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
             <tr>
               <th className="text-left px-3 py-2.5">Name</th>

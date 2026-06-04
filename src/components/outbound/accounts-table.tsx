@@ -37,7 +37,7 @@ export default function AccountsTable({ accounts }: { accounts: PilotAccountRow[
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <table className="w-full text-xs">
+        <table className="w-full text-xs [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
           <thead className="bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
             <tr>
               <th className="text-left px-3 py-2">Rank</th>

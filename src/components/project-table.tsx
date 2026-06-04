@@ -762,7 +762,7 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
 
       <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="text-sm text-left w-full" style={{ tableLayout: "fixed", minWidth: colWidths.reduce((a, b) => a + b, 0) }}>
+            <table className="text-sm text-left w-full [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0" style={{ tableLayout: "fixed", minWidth: colWidths.reduce((a, b) => a + b, 0) }}>
               <colgroup>
                 {colWidths.map((w, i) => (
                   <col key={i} style={{ width: w }} />

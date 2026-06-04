@@ -1,6 +1,7 @@
 import { connectDB } from "@/lib/mongodb";
 import ScheduledSend from "@/lib/models/scheduled-send";
 import InboxMessage from "@/lib/models/inbox-message";
+import InboxThread from "@/lib/models/inbox-thread";
 import { replyToEmailThread, fetchLeadMessageHistory } from "@/lib/smartlead";
 import { syncThreadMessages } from "@/lib/inbox-sync";
 
@@ -44,6 +45,7 @@ async function processOne(doc: { _id: unknown; threadKey: string; leadId: number
     attachments: attachments.length ? attachments : undefined,
   });
   await syncThreadMessages(doc.leadId, doc.campaignId, { force: true }).catch(() => {});
+  await InboxThread.updateOne({ threadKey: doc.threadKey }, { $set: { lastReplyAt: new Date(), hasSentReply: true } }).catch(() => {});
   void InboxMessage;
 }
 

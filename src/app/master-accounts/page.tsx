@@ -210,7 +210,7 @@ export default function MasterAccountsPage() {
         ) : filtered.length === 0 ? (
           <div className="text-center py-20 text-sm text-slate-400"><Building2 size={22} className="text-slate-300 mx-auto mb-2" />{accounts.length > 0 ? "No accounts match your filters." : "No accounts found across clients yet."}</div>
         ) : (
-          <table className="w-full text-[12.5px] border-separate border-spacing-0">
+          <table className="w-full text-[12.5px] border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
             <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur text-slate-500 text-[10px] font-bold uppercase tracking-wider">
               <tr>
                 <th className="px-4 py-2.5 text-left border-b border-slate-200 w-[230px] min-w-[200px] max-w-[230px]">Account</th>

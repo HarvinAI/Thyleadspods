@@ -414,7 +414,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             )}
           </div>
         ) : (
-          <table className="border-collapse text-[12.5px]" style={{ minWidth: "100%" }}>
+          <table className="border-collapse text-[12.5px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0" style={{ minWidth: "100%" }}>
             <thead>
               <tr className="sticky top-0 z-20 bg-[#f1f3f4] text-slate-600">
                 <th className="sticky left-0 z-30 bg-[#f1f3f4] w-8 h-7 px-1 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
@@ -825,7 +825,7 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
                 <p>We&apos;ve auto-matched headers by name. Re-assign or set to <i>Not mapped</i> for anything you don&apos;t want imported. <b>{columns.filter((c) => c.sourceHeader).length}</b> of <b>{columns.length}</b> currently mapped.</p>
               </div>
               <div className="rounded-lg border border-slate-200 overflow-hidden">
-                <table className="w-full text-[12px]">
+                <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
                   <thead className="bg-slate-50 text-slate-600">
                     <tr>
                       <th className="text-left px-3 py-2 font-semibold w-[42%]">Lead field</th>

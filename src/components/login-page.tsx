@@ -298,18 +298,20 @@ export default function LoginPage() {
                   <div className="relative flex justify-center"><span className="px-4 bg-white text-xs text-slate-400 uppercase tracking-wider">or continue with</span></div>
                 </div>
 
-                <div className="flex justify-center">
-                  <GoogleLogin
-                    onSuccess={handleGoogleSuccess}
-                    onError={() => setError("Google sign-in failed")}
-                    theme="outline"
-                    size="large"
-                    width="380"
-                    text="signin_with"
-                    shape="pill"
-                    hosted_domain="thyleads.com"
-                  />
-                </div>
+                {!!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
+                  <div className="flex justify-center">
+                    <GoogleLogin
+                      onSuccess={handleGoogleSuccess}
+                      onError={() => setError("Google sign-in failed")}
+                      theme="outline"
+                      size="large"
+                      width="380"
+                      text="signin_with"
+                      shape="pill"
+                      hosted_domain="thyleads.com"
+                    />
+                  </div>
+                )}
 
                 <p className="text-center text-sm text-slate-500 mt-6">
                   Don&apos;t have an account?{" "}
@@ -372,17 +374,19 @@ export default function LoginPage() {
                   <div className="relative flex justify-center"><span className="px-4 bg-white text-xs text-slate-400 uppercase tracking-wider">or</span></div>
                 </div>
 
-                <div className="flex justify-center">
-                  <GoogleLogin
-                    onSuccess={handleGoogleSuccess}
-                    onError={() => setError("Google sign-in failed")}
-                    theme="outline"
-                    size="large"
-                    width="380"
-                    text="signup_with"
-                    shape="pill"
-                  />
-                </div>
+                {!!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
+                  <div className="flex justify-center">
+                    <GoogleLogin
+                      onSuccess={handleGoogleSuccess}
+                      onError={() => setError("Google sign-in failed")}
+                      theme="outline"
+                      size="large"
+                      width="380"
+                      text="signup_with"
+                      shape="pill"
+                    />
+                  </div>
+                )}
 
                 <p className="text-center text-sm text-slate-500 mt-6">
                   Already have an account?{" "}

@@ -704,7 +704,7 @@ function AgentAngleTab({ leads, testLeads, canEdit, running, onRegenerate, onTes
                 </div>
                 <div className="text-[10px] text-slate-600 font-medium">{g.leads.length} lead{g.leads.length === 1 ? "" : "s"}</div>
               </div>
-              <table className="w-full text-xs">
+              <table className="w-full text-xs [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
                 <thead className="bg-white border-b border-slate-100">
                   <tr>
                     <th className="text-left px-2.5 py-1.5 font-semibold text-slate-500 w-[16%]">Person · ICP</th>

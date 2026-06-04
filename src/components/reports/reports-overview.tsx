@@ -407,7 +407,7 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
           {data.topCampaigns.length === 0 ? (
             <div className="py-8 text-center text-[12px] text-slate-400">No campaigns with engagement data yet.</div>
           ) : (
-            <table className="w-full text-[12px]">
+            <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
               <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 <tr className="border-b border-slate-200">
                   <th className="text-left py-2">Campaign</th>
@@ -639,7 +639,7 @@ function CampaignsTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCam
       </div>
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="max-h-[60vh] overflow-y-auto">
-          <table className="w-full text-[12px]">
+          <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
             <thead className="sticky top-0 bg-slate-50 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
               <tr className="border-b border-slate-200">
                 <th className="text-left px-3 py-2.5">Campaign</th>
@@ -787,7 +787,7 @@ function PersonasTab({ data }: { data: ReportPayload }) {
       <div className="bg-white border border-slate-200 rounded-xl p-4">
         <h3 className="text-[13px] font-bold text-slate-900 mb-3">Lead Personas ({data.personas.length})</h3>
         <p className="text-[10.5px] text-slate-400 mb-3">Grouped from job titles in uploaded leads. {fmtInt(totalLeads)} leads classified.</p>
-        <table className="w-full text-[12px]">
+        <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
           <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
             <tr className="border-b border-slate-200">
               <th className="text-left py-2">Persona</th>
@@ -836,7 +836,7 @@ function AnglesTab({ data }: { data: ReportPayload }) {
     <div className="space-y-3">
       <div className="bg-white border border-slate-200 rounded-xl p-4">
         <h3 className="text-[13px] font-bold text-slate-900 mb-3">All Angles ({data.topAngles.length})</h3>
-        <table className="w-full text-[12px]">
+        <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
           <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
             <tr className="border-b border-slate-200">
               <th className="text-left py-2">Angle</th>
@@ -878,7 +878,7 @@ function StoriesTab({ data }: { data: ReportPayload }) {
             <h3 className="text-[13px] font-bold text-slate-900">Top Subject Lines by Reply Rate</h3>
             <span className="text-[10.5px] text-slate-400">Sampled from live campaign statistics (top {data.topSubjects.length})</span>
           </div>
-          <table className="w-full text-[12px]">
+          <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
             <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
               <tr className="border-b border-slate-200">
                 <th className="text-left py-2">Subject</th>
@@ -978,7 +978,7 @@ function MeetingsTab({ data, onOpenClient }: { data: ReportPayload; onOpenClient
         <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4">
           <h3 className="text-[13px] font-bold text-slate-900 mb-3">Recent Meetings ({data.meetingsList.length})</h3>
           <div className="max-h-[420px] overflow-y-auto">
-            <table className="w-full text-[12px]">
+            <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
               <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 bg-white">
                 <tr className="border-b border-slate-200">
                   <th className="text-left py-2">Company</th>
@@ -1009,7 +1009,7 @@ function MeetingsTab({ data, onOpenClient }: { data: ReportPayload; onOpenClient
       {data.members.length > 0 && (
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <h3 className="text-[13px] font-bold text-slate-900 mb-3">By Sales Rep ({data.members.length})</h3>
-          <table className="w-full text-[12px]">
+          <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
             <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
               <tr className="border-b border-slate-200">
                 <th className="text-left py-2">Member</th>
@@ -1165,7 +1165,7 @@ function WinningPlaysPanel({ plays }: { plays?: WinningPlay[] }) {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-[12.5px] border-separate border-spacing-0">
+        <table className="w-full text-[12.5px] border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
           <thead>
             <tr className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
               <th className="text-left px-5 py-2.5 border-b border-slate-200 w-[1px] whitespace-nowrap">Client</th>
@@ -1330,7 +1330,7 @@ function RankedTimeTable({ title, rows, totalMax }: { title: string; rows: Array
   return (
     <div>
       <p className="px-5 pt-4 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">{title}</p>
-      <table className="w-full text-[12px]">
+      <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
         <tbody>
           {rows.map((r, i) => {
             const isPeak = i === 0;
@@ -1403,7 +1403,7 @@ function TimingBreakdownPanel({ title, subtitle, buckets }: { title: string; sub
         </div>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-[12.5px] border-separate border-spacing-0">
+        <table className="w-full text-[12.5px] border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
           <thead>
             <tr className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
               <th className="text-left px-5 py-2.5 border-b border-slate-200">Group</th>
