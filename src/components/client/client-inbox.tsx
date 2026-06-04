@@ -125,6 +125,19 @@ function statusDotCls(s: string): string {
 
 type Member = { name: string; email: string; role?: string };
 
+type PortalInboxPayload = {
+  threads?: InboxThreadRow[];
+  total?: number;
+  unreadCount?: number;
+  campaigns?: CampaignFacet[];
+  availableCategories?: LeadCategory[];
+  folderCounts?: FolderCounts | null;
+};
+const PORTAL_INBOX_CACHE = new Map<string, PortalInboxPayload>();
+function portalInboxKey(projectId: string, campaign: "all" | number, folder: string, q: string): string {
+  return `${projectId}|${campaign}|${folder}|${q}`;
+}
+
 export default function ClientInbox({ projectId, actorEmail }: { projectId: string; actorEmail?: string }) {
   const [members, setMembers] = useState<Member[]>([]);
   useEffect(() => {
@@ -149,9 +162,10 @@ export default function ClientInbox({ projectId, actorEmail }: { projectId: stri
   const [viewSortAsc, setViewSortAsc] = useState(true);
   const [categoryFilters, setCategoryFilters] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
 
-  const [threads, setThreads] = useState<InboxThreadRow[]>([]);
-  const [threadsLoading, setThreadsLoading] = useState(false);
+  const [threads, setThreads] = useState<InboxThreadRow[]>(() => PORTAL_INBOX_CACHE.get(portalInboxKey(projectId, "all", "inbox", ""))?.threads ?? []);
+  const [threadsLoading, setThreadsLoading] = useState<boolean>(() => !PORTAL_INBOX_CACHE.has(portalInboxKey(projectId, "all", "inbox", "")));
   const [threadsError, setThreadsError] = useState("");
   const [threadsTotal, setThreadsTotal] = useState(0);
   const [threadsUnread, setThreadsUnread] = useState(0);
@@ -169,6 +183,16 @@ export default function ClientInbox({ projectId, actorEmail }: { projectId: stri
   const [newCount, setNewCount] = useState(0);
   const prevReplyRef = useRef<Map<string, string> | null>(null);
   const filterSigRef = useRef<string>("");
+  const lastFetchRef = useRef<number>(0);
+
+  const applyPayload = useCallback((json: PortalInboxPayload) => {
+    setThreads(json.threads || []);
+    setThreadsTotal(json.total || 0);
+    setThreadsUnread(json.unreadCount || 0);
+    setThreadsCampaignFacet(json.campaigns || []);
+    setAvailableCategories(json.availableCategories || []);
+    setFolderCounts(json.folderCounts || null);
+  }, []);
 
   useEffect(() => {
     if (!projectId) return;
@@ -192,44 +216,52 @@ export default function ClientInbox({ projectId, actorEmail }: { projectId: stri
     return () => { cancelled = true; };
   }, [projectId, refreshTick]);
 
-  const loadThreads = useCallback(async () => {
+  const loadThreads = useCallback(async (opts?: { silent?: boolean }) => {
     if (!projectId) return;
-    setThreadsLoading(true);
+    const q = appliedSearch.trim();
+    const key = portalInboxKey(projectId, campaignFilter, folder, q);
+    const cached = PORTAL_INBOX_CACHE.get(key);
+    if (cached) applyPayload(cached);
+    if (!cached && !opts?.silent) setThreadsLoading(true);
     setThreadsError("");
     try {
       const qs = new URLSearchParams({ projectId });
       if (campaignFilter !== "all") qs.set("campaign", String(campaignFilter));
-      if (search.trim()) qs.set("q", search.trim());
+      if (q) qs.set("q", q);
       qs.set("folder", folder);
       qs.set("limit", "150");
       const res = await fetch(`/api/portal/inbox?${qs.toString()}`, { cache: "no-store" });
       const json = await res.json();
-      if (!res.ok) { setThreadsError(json.error || "Failed to load replies"); return; }
-      setThreads(json.threads || []);
-      setThreadsTotal(json.total || 0);
-      setThreadsUnread(json.unreadCount || 0);
-      setThreadsCampaignFacet(json.campaigns || []);
-      setAvailableCategories(json.availableCategories || []);
-      setFolderCounts(json.folderCounts || null);
+      if (!res.ok) { if (!cached) setThreadsError(json.error || "Failed to load replies"); return; }
+      PORTAL_INBOX_CACHE.set(key, json);
+      lastFetchRef.current = Date.now();
+      applyPayload(json);
     } catch (e) {
-      setThreadsError(e instanceof Error ? e.message : "Network error");
+      if (!cached) setThreadsError(e instanceof Error ? e.message : "Network error");
     } finally {
       setThreadsLoading(false);
     }
-  }, [projectId, campaignFilter, search, folder]);
+  }, [projectId, campaignFilter, appliedSearch, folder, applyPayload]);
 
   useEffect(() => { void loadThreads(); }, [loadThreads, refreshTick]);
 
   useEffect(() => {
+    const t = setTimeout(() => setAppliedSearch(search), 350);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => {
     if (!projectId) return;
-    const t = setInterval(() => { if (document.hidden) return; void loadThreads(); }, 30_000);
-    const onVisible = () => { if (document.visibilityState === "visible") void loadThreads(); };
+    const t = setInterval(() => { if (!document.hidden) void loadThreads({ silent: true }); }, 30_000);
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastFetchRef.current < 15_000) return;
+      void loadThreads({ silent: true });
+    };
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", onVisible);
     return () => {
       clearInterval(t);
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("focus", onVisible);
     };
   }, [projectId, loadThreads]);
 

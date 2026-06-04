@@ -153,15 +153,22 @@ const FOR_ME_FOLDERS: { key: FolderKey; label: string; Icon: FolderIcon }[] = [
   { key: "untracked", label: "Untracked Replies", Icon: MailQuestion },
 ];
 
+const INBOX_CACHE = new Map<string, ListResponse>();
+function inboxKey(p: { campaign: string; client: string; category: string; folder: string; q: string }): string {
+  return `${p.folder}|${p.campaign}|${p.client}|${p.category}|${p.q}`;
+}
+const DEFAULT_INBOX_KEY = "inbox|all|all|all|";
+
 export default function MasterInboxPage() {
   const { user, hydrated } = useAuth();
-  const [data, setData] = useState<ListResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<ListResponse | null>(() => INBOX_CACHE.get(DEFAULT_INBOX_KEY) ?? null);
+  const [loading, setLoading] = useState<boolean>(() => !INBOX_CACHE.has(DEFAULT_INBOX_KEY));
   const [error, setError] = useState("");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [threadData, setThreadData] = useState<ThreadResponse | null>(null);
   const [threadLoading, setThreadLoading] = useState(false);
   const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [campaign, setCampaign] = useState<string>("all");
   const [client, setClient] = useState<string>("all");
   const [categories, setCategories] = useState<Set<string>>(new Set());
@@ -179,11 +186,12 @@ export default function MasterInboxPage() {
   const prevReplyRef = useRef<Map<string, string> | null>(null);
   const filterSigRef = useRef<string>("");
   const lastSyncStampRef = useRef<string | null>(null);
+  const lastFetchRef = useRef<number>(0);
 
   async function handleRefresh() {
     setRefreshing(true);
     try {
-      await fetchList();
+      await fetchList({ silent: true });
     } finally {
       setRefreshing(false);
     }
@@ -191,31 +199,37 @@ export default function MasterInboxPage() {
 
   const canAccess = !!user && ["admin", "superadmin"].includes(user.role);
 
-  const fetchList = useCallback(async () => {
+  const fetchList = useCallback(async (opts?: { silent?: boolean }) => {
     if (!user?.email) return;
-    setLoading(true);
+    const cat = categories.size > 0 ? Array.from(categories).join(",") : "all";
+    const q = appliedSearch.trim();
+    const key = inboxKey({ campaign, client, category: cat, folder, q });
+    const cached = INBOX_CACHE.get(key);
+    if (cached) setData(cached);
+    if (!cached && !opts?.silent) setLoading(true);
     setError("");
     try {
-      const params = new URLSearchParams({
-        actor: user.email,
-        campaign,
-        client,
-        category: categories.size > 0 ? Array.from(categories).join(",") : "all",
-        folder,
-      });
-      if (search.trim()) params.set("q", search.trim());
+      const params = new URLSearchParams({ actor: user.email, campaign, client, category: cat, folder });
+      if (q) params.set("q", q);
       const res = await fetch(`/api/inbox?${params.toString()}`, { cache: "no-store" });
       const json = await res.json();
-      if (!res.ok) { setError(json.error || "Failed to load inbox"); return; }
+      if (!res.ok) { if (!cached) setError(json.error || "Failed to load inbox"); return; }
+      INBOX_CACHE.set(key, json);
+      lastFetchRef.current = Date.now();
       setData(json);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error");
+      if (!cached) setError(e instanceof Error ? e.message : "Network error");
     } finally {
       setLoading(false);
     }
-  }, [user?.email, campaign, client, categories, folder, search]);
+  }, [user?.email, campaign, client, categories, folder, appliedSearch]);
 
   useEffect(() => { if (canAccess) void fetchList(); }, [fetchList, canAccess]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setAppliedSearch(search), 350);
+    return () => clearTimeout(t);
+  }, [search]);
 
   useEffect(() => {
     if (!canAccess || !user?.email) return;
@@ -231,15 +245,17 @@ export default function MasterInboxPage() {
   useEffect(() => {
     if (!canAccess) return;
     const isSyncing = !!data?.sync?.syncingAt;
-    const interval = isSyncing ? 6_000 : 30_000;
-    const t = setInterval(() => { if (document.hidden) return; void fetchList(); }, interval);
-    const onVisible = () => { if (document.visibilityState === "visible") void fetchList(); };
+    const interval = isSyncing ? 10_000 : 30_000;
+    const t = setInterval(() => { if (!document.hidden) void fetchList({ silent: true }); }, interval);
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastFetchRef.current < 15_000) return;
+      void fetchList({ silent: true });
+    };
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", onVisible);
     return () => {
       clearInterval(t);
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("focus", onVisible);
     };
   }, [canAccess, fetchList, data?.sync?.syncingAt]);
 
@@ -249,7 +265,7 @@ export default function MasterInboxPage() {
     const next = new Map<string, string>();
     for (const t of threads) next.set(t.threadKey, t.lastReplyAt);
 
-    const sig = `${campaign}|${client}|${Array.from(categories).sort().join(",")}|${folder}|${search}`;
+    const sig = `${campaign}|${client}|${Array.from(categories).sort().join(",")}|${folder}|${appliedSearch}`;
     if (filterSigRef.current !== sig || prevReplyRef.current === null) {
       filterSigRef.current = sig;
       prevReplyRef.current = next;
@@ -279,7 +295,7 @@ export default function MasterInboxPage() {
       });
     }, 2600);
     return () => clearTimeout(timer);
-  }, [data, campaign, client, categories, folder, search]);
+  }, [data, campaign, client, categories, folder, appliedSearch]);
 
   useEffect(() => {
     const stamp = data?.sync?.lastSyncCompletedAt;

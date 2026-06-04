@@ -2029,15 +2029,19 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
   };
 }
 
+const ACCOUNTS_CACHE = new Map<string, LeadListResponse>();
+
 function useAccountsPaged(projectId: string, actorEmail: string) {
-  const [data, setData] = useState<LeadListResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<LeadListResponse | null>(() => ACCOUNTS_CACHE.get(projectId) ?? null);
+  const [loading, setLoading] = useState<boolean>(() => !ACCOUNTS_CACHE.has(projectId));
   const [error, setError] = useState("");
   const reqId = useRef(0);
   const load = useCallback(async () => {
     if (!actorEmail) { setLoading(false); return; }
     const my = ++reqId.current;
-    setLoading(true);
+    const cached = ACCOUNTS_CACHE.get(projectId);
+    if (cached) setData(cached);
+    if (!cached) setLoading(true);
     setError("");
     try {
       const PAGE = 5000;
@@ -2048,15 +2052,17 @@ function useAccountsPaged(projectId: string, actorEmail: string) {
         const res: Response = await fetch(`/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&limit=${PAGE}&cursor=${cursor}&sort=final_score_desc`, { cache: "no-store" });
         const json: { items?: PagedAccount[]; nextCursor?: number | null; error?: string } & Record<string, unknown> = await res.json();
         if (my !== reqId.current) return;
-        if (!res.ok) { setError(json.error || "Failed to load accounts"); break; }
+        if (!res.ok) { if (!cached) setError(json.error || "Failed to load accounts"); break; }
         for (const it of (json.items || [])) acc.push(it);
         if (cursor === 0) meta = json;
-        setData(buildAccountsData(acc, meta));
+        const built = buildAccountsData(acc, meta);
+        setData(built);
+        ACCOUNTS_CACHE.set(projectId, built);
         setLoading(false);
         cursor = typeof json.nextCursor === "number" ? json.nextCursor : null;
       }
     } catch (e) {
-      if (my === reqId.current) setError(e instanceof Error ? e.message : "Network error");
+      if (my === reqId.current && !cached) setError(e instanceof Error ? e.message : "Network error");
     } finally {
       if (my === reqId.current) setLoading(false);
     }
