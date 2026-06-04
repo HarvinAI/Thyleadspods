@@ -6,7 +6,17 @@
 	email admin@thyleads.com
 }
 
-portal-thyleads.com, www.portal-thyleads.com {
+# Separate site blocks → independent certs, so one name's DNS lag doesn't block the other.
+portal-thyleads.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000 {
+		health_uri /api/health
+		health_interval 30s
+		health_timeout 5s
+	}
+}
+
+www.portal-thyleads.com {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:3000 {
 		health_uri /api/health
