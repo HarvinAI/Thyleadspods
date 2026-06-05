@@ -1,266 +1,141 @@
 # ThyLeads Portal — Design & Architecture
 
-> [!IMPORTANT]
-> **Status (2026-06-04): production was on Vercel serverless; decision taken to migrate to a single long-running VM (Option A).**
-> Evidence it *was* serverless: live `/api/inbox` returned `Server: Vercel`, IP `64.29.17.65`. That broke the code's single-process assumptions (cold caches, useless dedup, `setInterval` sync that never ran) and caused ~4s TTFB. **The diagram below is now the TARGET we're moving to** (a VM — what the code is built for). Migration kit is in the repo: `docker-compose.yml`, `Caddyfile`, `/api/health`, and the step-by-step runbook **[`docs/DEPLOY-VM.md`](docs/DEPLOY-VM.md)**. See **§8** for the diagnosis. Until DNS is cut over, the live site is still Vercel.
+> **Status (2026-06-05): LIVE on a horizontally-scaled, self-hosted GCP stack.**
+> Production runs behind a **GCP External HTTPS Load Balancer** in front of an **autoscaling group of web instances**, a **single background worker**, a **shared Redis cache**, and a **3-member MongoDB replica set** — all in the user's own GCP project `thyleads-dashboard` (region `asia-south1`).
+>
+> History: was on Vercel serverless → migrated to a single GCP VM → then scaled horizontally (LB + MIG + Redis + replica set). The earlier single-VM phases are kept only as context in git history; this document describes the **current** topology.
 
-> Production domain: **portal-thyleads.com** · Stack: **Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 · MongoDB (Mongoose)** · **Intended** runtime: a single long-running Node server (Docker). **Actual** runtime: Vercel serverless (see correction above).
+> Domain: **portal-thyleads.com** + **www.portal-thyleads.com** · Stack: **Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 · MongoDB (Mongoose) · Redis (ioredis)** · Runtime: long-running Node (Docker) on Container-Optimized OS / Ubuntu VMs.
 
-This document traces a request from the moment a user types the URL all the way to the rendered page, then describes the runtime topology, application layers, data/read paths, and the cross-cutting flows (auth, inbox sync, scheduled send, webhooks).
-
-![ThyLeads Portal — System Architecture](docs/architecture.png)
-
-> Rendered diagram: [`docs/architecture.png`](docs/architecture.png) · source: [`docs/architecture.html`](docs/architecture.html)
-
-**Legend** — what's grounded vs. inferred:
-- ✅ **In the repo:** the Node server, `next.config.ts`, `Dockerfile`, all `src/app` / `src/lib` / models, caching, background timers, integrations.
-- 🟦 **Inferred / external infra (not in the repo):** DNS A-record, the TLS-terminating reverse proxy / load balancer in front of `:3000`, and that MongoDB runs on a GCP VM (per project notes — `MONGO_URI`).
+This document traces a request from the URL the user types all the way to the rendered page, then describes the runtime topology, the web/worker split, caching, the data layer, cross-cutting flows, and the deploy pipeline.
 
 ---
 
-## 1. End-to-end request lifecycle — URL → rendered page
+## 1. Request lifecycle (URL → pixels)
+
+1. **DNS** — `portal-thyleads.com` (apex) and `www` both resolve to the load balancer's anycast IP **`8.233.86.209`** (Hostinger A-record on the apex; `www` is a CNAME → apex). This is the only public IP; servers are added/removed *behind* it without DNS changes.
+2. **GCP External HTTPS Load Balancer** terminates TLS with a **Google-managed certificate** (auto-renewing) and routes by URL:
+   - `/api/inbox/webhook/*` → **worker backend** (so all Smartlead webhook traffic lands on the one worker).
+   - everything else → **web backend** (the autoscaling group).
+   - HTTP `:80` → 301 redirect to HTTPS.
+3. **Web instance** (one of N in the Managed Instance Group) receives the request on `:3000`, runs the Next.js Node server, reads from **Redis** (shared cache) and **MongoDB** (replica set), and returns HTML/JSON.
+4. **Browser** renders; client-side React (`src/app`, `src/components`) hydrates and drives subsequent `fetch` calls to the same `/api/*` routes through the LB.
 
 ```
-┌──────────┐  1. type portal-thyleads.com/client/p1
-│ Browser  │─────────────────────────────────────────────┐
-└──────────┘                                              │
-     │ 2. DNS resolve                                      ▼
-     │   browser cache → OS resolver → recursive resolver ┌─────────────────────┐
-     │   → .com TLD → authoritative NS for thyleads.com   │ 🟦 DNS  (A record)   │
-     │   ← returns IPv4 (the GCP VM's public IP)          │  portal-thyleads.com │
-     │◄───────────────────────────────────────────────────│   → 34.x.x.x        │
-     │                                                     └─────────────────────┘
-     │ 3. TCP :443 + TLS handshake (SNI=portal-thyleads.com)
-     ▼
-┌──────────────────────────── GCP Compute Engine VM (single host) ───────────────────────────┐
-│                                                                                              │
-│   ┌────────────────────────┐   4. terminate HTTPS, proxy → 127.0.0.1:3000                   │
-│   │ 🟦 Edge / reverse proxy │   (Nginx / Caddy / GCP LB — inferred, not in repo)            │
-│   │  TLS, gzip/br, routing  │                                                                │
-│   └───────────┬────────────┘                                                                 │
-│               │ HTTP :3000                                                                   │
-│   ┌───────────▼─────────────────────────── Docker container ─────────────────────────────┐  │
-│   │  image: employee-tracking  (node:24-slim, EXPOSE 3000)                                │  │
-│   │  CMD: node server.js   ← Next.js 16 standalone server (ONE long-running process)      │  │
-│   │                                                                                        │  │
-│   │   5. Next.js router decides: static asset │ prerendered doc │ RSC │ API route         │  │
-│   └────────────────────────────────────────────────────────────────────────────────────┘  │
-│               │                                   │                                          │
-│               │ reads/writes                      │ outbound HTTPS                           │
-│               ▼                                   ▼                                          │
-│   (other VM / same VPC)                  external SaaS APIs                                  │
-│   ┌────────────────────┐                 Smartlead · Anthropic · Apollo · Google · SMTP     │
-│   │ MongoDB (self-host)│                 Coresignal · Apify · SerpAPI · Tavily              │
-│   │  MONGO_URI          │                                                                    │
-│   └────────────────────┘                                                                    │
-└──────────────────────────────────────────────────────────────────────────────────────────┘
-     │ 6. HTML shell (Cache-Control: no-cache) + 7. hashed JS/CSS (immutable, 1yr)
-     ▼
-┌──────────┐  8. hydrate → useAuth reads localStorage(thyleads_user)
-│ Browser  │  9. client fetch() → /api/* (cache:"no-store") → JSON → render panes
-└──────────┘
-```
-
-**Why it's shaped this way**
-- `next.config.ts` → `output: "standalone"` produces a self-contained `server.js`.
-- HTML documents are served `Cache-Control: no-cache, must-revalidate` (so deploys show up on reload); `/_next/static/*` is content-hashed and `immutable` (1yr).
-- The whole app is **one** Node process, so module-level in-memory state (caches, the scheduler timer) is reliable — this is a vertical-scaling design, not serverless.
-
-### Mermaid (renders as a real diagram in GitHub / VS Code)
-
-```mermaid
-flowchart LR
-    U[Browser] -->|1. type URL| DNS[(🟦 DNS A-record<br/>portal-thyleads.com → IP)]
-    DNS -->|2. IP| U
-    U -->|3. TLS :443| PX[🟦 Reverse proxy / LB<br/>TLS termination]
-    PX -->|4. HTTP :3000| N[Next.js standalone server<br/>node server.js]
-    N -->|static / prerendered shell| U
-    N -->|API route handlers| SVC[Service layer src/lib]
-    SVC --> DB[(MongoDB<br/>Mongoose pool)]
-    SVC --> EXT[External APIs<br/>Smartlead · Anthropic · SMTP · Google · …]
-    EXT -->|webhook| N
-    U -->|6. hydrate + fetch /api| N
+                      ┌──────────────────────── GCP project: thyleads-dashboard (asia-south1) ───────────────────────┐
+  user ──HTTPS──►  DNS ──►  LB 8.233.86.209  ──►  ┌─ web backend ─────────────────┐                                    │
+  portal-thyleads.com     (managed cert,          │  Managed Instance Group         │   reads/writes                   │
+                           URL map)               │  "web-mig" (autoscale 2→6)      │ ───────────┐                     │
+                              │                   │  COS VMs, APP_ROLE=web          │            │                     │
+                              │                   │  pull image ← Artifact Registry │            ▼                     │
+                              │                   │  secrets ← Secret Manager       │     ┌──────────────┐  ┌─────────┐│
+                              │                   └─────────────────────────────────┘     │   Redis      │  │ MongoDB  ││
+                              │                                                           │  (shared L2) │  │ replica  ││
+                              │   /api/inbox/webhook/*                                     │ 10.160.0.2   │  │ set rs0  ││
+                              └──────────────►  ┌─ worker backend ──────────────┐  ───────►│  :6379       │  │ PRIM .2  ││
+                                                │  VM "app-thyleads"             │         └──────────────┘  │ SEC  .6  ││
+   Smartlead ──webhook──────────────────────►  │  APP_ROLE=worker               │ ───────────────────────► │ ARB  .3  ││
+                                                │  • background inbox sync       │                           └─────────┘│
+                                                │  • scheduled-send processor    │   (Redis container + the Mongo arbiter │
+                                                │  • Mongo ARBITER (co-located)  │    are co-located on the data/worker   │
+                                                └────────────────────────────────┘    VMs to save cost)                  │
+                                                                                                                         ┘
 ```
 
 ---
 
-## 2. Deployment / runtime topology
+## 2. Runtime topology (GCP)
 
-```
-                         build time (Docker multi-stage)
-  ┌──────────┐   npm ci   ┌──────────┐  COPY . .   ┌──────────┐  copy .next/standalone
-  │  deps    │──────────▶ │ builder  │──npm build─▶│  runner  │  + .next/static + public
-  │node:24   │            │node:24   │             │node:24   │  USER nextjs, EXPOSE 3000
-  └──────────┘            └──────────┘             └────┬─────┘
-                                                        │ docker run -p 3000:3000
-                                                        │ --env-file .env.local --restart unless-stopped
-                                                        ▼
-                                            ONE container = ONE Node server
-                                            ├─ HTTP request handling (pages + /api)
-                                            ├─ in-memory caches (survive across requests)
-                                            └─ background timers (setInterval)
-                                                 ├─ scheduled-send processor (every 30s)
-                                                 └─ inbox background sync (Smartlead)
-```
-
-**Deploy flow:** `docker stop employee-tracking-web` → `docker build --pull=false -t employee-tracking .` → `docker run … -p 3000:3000 --env-file .env.local --restart unless-stopped`.
-Build-time `NEXT_PUBLIC_*` values are inlined into the client bundle.
-
----
-
-## 3. Application layers (inside the Node server)
-
-```
-┌───────────────────────── Next.js App Router (src/app) ─────────────────────────┐
-│                                                                                  │
-│  PRESENTATION  (mostly "use client" + client-side data fetching)                 │
-│   Pages:  /  (login OR ClientPortal)   /inbox (Master Inbox)                      │
-│           /client/[id] (agency view of a client)                                 │
-│           /master-accounts  /campaigns/[id]  /members  /mailboxes  /attendance   │
-│   Shared UI: InboxConversation, RichReplyComposer (right-drawer), tables         │
-│   Client state: useAuth (localStorage) · use-cached-fetch (sessionStorage SWR)   │
-│                                                                                  │
-│  ── fetch('/api/…', {cache:'no-store'}) ───────────────────────────────────┐    │
-│                                                                             ▼    │
-│  API LAYER  (src/app/api/** route handlers — Node runtime)                       │
-│   /api/inbox/*        master inbox: list · thread GET/POST(reply, assign,         │
-│                       schedule-send, star, archive, generate-reply, …) · sync ·   │
-│                       webhook                                                     │
-│   /api/portal/inbox/* client-scoped mirror (auth by projectId)                   │
-│   /api/users · /api/notifications · /api/details · /api/accounts/* · /api/projects│
-│   Auth: handler re-checks actor email → role in DB (client state NOT trusted)     │
-│                                                                                  │
-│  SERVICE / DOMAIN LAYER  (src/lib)                                                │
-│   smartlead.ts (rate-limited + DB-cached) · onboarding/llm.ts (Anthropic)         │
-│   mailer.ts (SMTP/nodemailer) · inbox-sync.ts · inbox-background-sync.ts           │
-│   scheduled-send.ts (30s timer) · category-queue · pipeline-leads                 │
-│   Caching: server-cache.ts (TTL Map + single-flight) · route-cache.ts ·          │
-│            background-sync.ts (runOnce)                                           │
-│                                                                                  │
-│  DATA LAYER  (src/lib/models — Mongoose)                                          │
-│   InboxThread · InboxMessage · ScheduledSend · Notification · Project · User ·    │
-│   Account / ProjectAccount · …                                                   │
-│   mongodb.ts: pooled connection (minPoolSize 5, maxPoolSize 50, zlib), reused     │
-└──────────────────────────────────────────────────────────────────────────────┘
-        │                          │                               │
-        ▼ MongoDB                  ▼ external HTTPS                 ▼ inbound webhook
-   InboxThread / Project / …   Smartlead / Anthropic / SMTP   Smartlead →
-                               Apollo / Google / Coresignal   /api/inbox/webhook/smartlead?secret=…
-```
-
----
-
-## 4. Read-path pattern (DB-first + background refresh)
-
-```
-client tab opens → fetch /api/portal/inbox?projectId=p1
-   └─▶ route handler:  ① DB-first read (Mongo, instant)  →  return immediately
-                       ② wrap(cacheKey, 8s, …) in-memory TTL cache (single-flight)
-                       ③ fire-and-forget background sync to Smartlead (NEVER awaited)
-Smartlead data lands later → next poll/refetch shows it.
-(DB is the source of truth for reads; external APIs are refreshed off the read path.)
-```
-
-**Cache layers, nearest-to-user first:**
-`use-cached-fetch` (browser sessionStorage) → `route-cache` / `server-cache` (server module memory — survives because it's a single process) → MongoDB → external API (refreshed in background).
-
----
-
-## 5. Cross-cutting flows
-
-### 5a. Auth (server trusts nothing from the client)
-
-```
-Browser: localStorage.thyleads_user → useAuth() gates which UI renders
-   every API call carries actor=email  →  handler looks up role in Mongo  →  allow / deny (403)
-   Google OAuth (@react-oauth/google) appears only on the login screen,
-   guarded by NEXT_PUBLIC_GOOGLE_CLIENT_ID (no client id → button not rendered).
-```
-
-### 5b. Scheduled send (durable background work on the single server)
-
-```mermaid
-sequenceDiagram
-    participant C as Composer (drawer)
-    participant API as /api/.../thread POST
-    participant DB as MongoDB
-    participant T as setInterval (30s)
-    participant SL as Smartlead
-
-    C->>API: action: schedule-send {sendAt, tz}
-    API->>DB: ScheduledSend {status: pending}
-    Note over C: thread shows in "Scheduled" folder
-    T->>DB: find due (status:pending, sendAt<=now)
-    T->>SL: replyToEmailThread(...)
-    T->>DB: status:sent · thread.hasSentReply=true · lastReplyAt=now
-    Note over C: thread leaves "Scheduled" → enters "Sent" → jumps to top
-```
-
-### 5c. Inbox sync + webhook
-
-```
-Pull:  periodic / on-demand → inbox-background-sync → Smartlead API → upsert InboxThread/InboxMessage
-Push:  Smartlead → POST /api/inbox/webhook/smartlead?secret=INBOX_WEBHOOK_SECRET → upsert + bump thread
-Reply: POST reply → Smartlead replyToEmailThread → syncThreadMessages → lastReplyAt=now (thread to top)
-Assign: POST assign → set assignedTo → create Notification(forUserEmail=member) → member sees it on dashboard
-```
-
----
-
-## 6. Key folders
-
-| Path | Responsibility |
-|------|----------------|
-| `src/app/**/page.tsx` | App Router pages (client-rendered shells) |
-| `src/app/api/**/route.ts` | HTTP API handlers (Node runtime) |
-| `src/components/**` | UI (inbox conversation, composer, tables, portals) |
-| `src/lib/*.ts` | Services: smartlead, mailer, llm, caches, scheduler, sync |
-| `src/lib/models/*.ts` | Mongoose schemas |
-| `src/lib/mongodb.ts` | Pooled DB connection (reused across requests) |
-| `next.config.ts` | `standalone` output + document `no-cache` headers |
-| `Dockerfile` | 3-stage build → `node server.js` on :3000 |
-
----
-
-## 7. External integrations (env-keyed)
-
-| Service | Env key | Used for |
-|---------|---------|----------|
-| Smartlead | `SMARTLEAD_API_KEY` | campaigns, replies, message history, categories |
-| Anthropic (Claude) | `ANTHROPIC_API_KEY` | "Generate Reply" + onboarding agents |
-| SMTP (nodemailer) | `SMTP_HOST/PORT/USER/PASS` | forwards, OTP, notifications |
-| Google | `GOOGLE_*`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | OAuth login, Sheets/Drive |
-| Apollo / Coresignal / Apify / SerpAPI / Tavily | `*_API_KEY` | enrichment & research |
-| MongoDB | `MONGO_URI` | primary datastore |
-| Webhook | `INBOX_WEBHOOK_SECRET` | authenticates inbound Smartlead webhook |
-
----
-
-### Caveats
-- The **edge layer (DNS, TLS, reverse proxy/LB)** is part of your GCP infrastructure and is **not** in this repo — the boxes marked 🟦 above represent the standard/likely setup. If you share the actual Nginx/Caddy/GCP-LB config (or a `docker-compose`), this doc can be updated to pin those exactly.
-- Rendering is **document-shell + client hydration + `/api` fetches** (not heavy server-side rendering), which is why the HTML is served `no-cache` and data flows through `/api/*` route handlers.
-
----
-
-## 8. Reality vs. intended, and the fix (added 2026-06-04)
-
-**Evidence the app is on Vercel serverless (not a VM):** `Server: Vercel` header, Remote Address `64.29.17.65` (Vercel Anycast), no `vercel.json` (Vercel auto-detects Next.js), GitHub remote `Thyleadspods` (push → Vercel deploy).
-
-**Why that makes it slow** — the codebase assumes ONE long-running process; on serverless each request can hit a fresh, frozen-after-response instance:
-
-| Mechanism (built for a VM) | What happens on Vercel | Effect |
+| Component | Resource | Detail |
 |---|---|---|
-| `server-cache.ts` / `route-cache.ts` in-memory TTL caches | per-instance, cold on most requests | cache ~always misses → every request hits DB/Smartlead |
-| `background-sync.ts` `runOnce` (RUNNING/LAST_RUN Maps) | per-instance | dedup fails → duplicate work across concurrent instances |
-| `inbox-background-sync.ts` `setTimeout(20s)→setInterval(120s)` | instance freezes after the response | **background refresh never runs**; only the webhook path survives (each webhook = a fresh invocation) |
-| `mongodb.ts` pool (min 5 / max 50) | short-lived per-instance pool | cold start re-establishes Mongo connection; if Mongo is on a GCP VM, this is a **cross-cloud** TLS+auth+topology handshake → 2–3s |
-| `/api/inbox` `await runSharedSweep` (Smartlead, 3.5s budget) | throttle state resets per instance | up to **3.5s of blocking Smartlead calls on the read path** → ~4.15s TTFB |
+| **Load balancer** | `thyleads-lb` (url-map) + `thyleads-https-proxy` + global forwarding rules | Static IP `8.233.86.209`. Managed cert `thyleads-cert` (auto-renews). Path matcher: webhook → worker, default → web. HTTP→HTTPS redirect (`thyleads-redirect`). |
+| **Web tier** | Regional MIG **`web-mig`** | Container-Optimized OS, template `web-tmpl-v2`, autoscale **2→6** @ 60% CPU. Each VM runs the prebuilt image as **`APP_ROLE=web`** (stateless). Backend `web-backend`, health check `web-hc` → `/api/health:3000`. |
+| **Worker** | VM **`app-thyleads`** (`10.160.0.3`) | Runs the image as **`APP_ROLE=worker`** — the only instance running background jobs + receiving the Smartlead webhook. Also hosts the Mongo **arbiter** container. Backend `worker-backend`. |
+| **Shared cache** | **Redis** container on `mongo-thyleads` | Internal-only `10.160.0.2:6379` (requirepass, `maxmemory 512mb allkeys-lru`). L2 of the cache; best-effort (app degrades to memory/DB if down). |
+| **Database** | **MongoDB replica set `rs0`** | PRIMARY `mongo-thyleads` `10.160.0.2` (e2-standard-2) · SECONDARY `mongo-thyleads-2` `10.160.0.6` (read replica) · ARBITER `10.160.0.3` (on the worker VM → automatic failover). keyFile internal auth, cluster write concern `{w:1}`. |
+| **Image registry** | Artifact Registry `asia-south1-docker.pkg.dev/thyleads-dashboard/thyleads-app/web` | Web + worker run the same image; role is set by the `APP_ROLE` env. |
+| **Secrets** | Secret Manager `thyleads-app-env` | Runtime env (MONGO_URI, REDIS_URL, SMARTLEAD/ANTHROPIC/SMTP keys, INBOX_WEBHOOK_SECRET…). Web instances fetch it at boot via their SA; the worker keeps it in `~/app/.env.local`. |
+| **Network** | default VPC, subnet `10.160.0.0/20` | `default-allow-internal` lets web↔Redis↔Mongo talk; `allow-lb-health` opens `:3000` to the GCP health-check ranges (`130.211.0.0/22`, `35.191.0.0/16`). |
 
-**Applied immediately (safe on any infra):** `/api/inbox` no longer `await`s `runSharedSweep` — categories refresh via webhook / per-thread open instead. This removes the 3.5s block from the read path. (Needs a `git push` to reach Vercel prod; local Docker builds don't.)
+---
 
-**The real decision (yours to make):**
+## 3. The web / worker split (`APP_ROLE`)
 
-- **Option A — move prod to a long-running server (recommended).** A single decent VM (the model this code is already written for). In-memory cache persists → warm/fast; `runOnce` dedup works; `setInterval` background sync actually runs → server stays fresh so the client doesn't need to poll hard; no cold starts → TTFB collapses; if Mongo is co-located in the same VPC, DB latency goes from cross-cloud to local. Vertical scaling handles 10–50× current traffic; no load balancer needed. Lowest code change — the Dockerfile + standalone build already exist.
-- **Option B — make the code serverless-correct (stay on Vercel).** Move all background work to **Vercel Cron** (scheduled functions) + `waitUntil` for post-response work; replace in-memory caches with a shared store (Vercel KV/Redis or Mongo-backed); use **MongoDB Atlas in Vercel's region** to kill the cross-cloud handshake; accept that `runOnce`/in-memory dedup must become DB/lock-based. More code change, but scales horizontally.
+This is what makes horizontal scaling safe for a codebase that assumes **single-process** background work.
 
-Pick A or B and the diagram in §1 / `docs/architecture.png` gets re-rendered to match the chosen reality.
+- `src/instrumentation.ts` `register()` starts the background workers (`inbox-background-sync`, `scheduled-send`) **only when `APP_ROLE=worker`** (the default when unset). Web instances (`APP_ROLE=web`) skip them.
+- `src/app/api/inbox/route.ts` skips its per-request Smartlead category sweep when `APP_ROLE=web`.
+
+Without this, N web replicas would each run the Smartlead background sync → N× the API calls → instant rate-limit, plus duplicate scheduled-email sends. With it, the worker is the **only** place that polls Smartlead at volume; web instances are stateless and just read Mongo/Redis.
+
+---
+
+## 4. Caching & read path (DB-first)
+
+The golden rule: **a browser-facing route must never block on a live external call.** Reads come from Mongo (and Redis); external syncs happen in the background.
+
+- **`src/lib/server-cache.ts` `wrap(key, ttl, loader)`** — two-tier: **L1** short per-instance memory (≤8s) + **L2 shared Redis** (`sc:*`). The expensive inbox aggregations (client/campaign facets, folder counts, category facets) therefore compute ~once per TTL **across the whole fleet**. Best-effort: if `REDIS_URL` is unset or Redis is unreachable, `getRedis()` returns null and it falls back to memory/DB. **Cached values must be plain JSON** (no `Map`/`Set` — those are rebuilt locally from the cached arrays; caching a `Map` once caused every `/api/inbox` to 500).
+- **`src/lib/smartlead.ts`** — DB-backed (`SmartleadCache` model) + in-memory stale-while-revalidate layer. Every Smartlead live call is **fail-fast**: on an active rate-limit cooldown it throws immediately instead of sleeping, so no request can hang on Smartlead. The per-instance rate limiter needs no sharing because only the worker calls Smartlead.
+- **`src/lib/use-cached-fetch.ts`** + the inbox pages' module caches — client-side SWR: paint cached data instantly, revalidate silently.
+- **`src/lib/mongodb.ts`** — tuned pool (`minPoolSize`/`maxPoolSize`, compression); RS-aware connection string.
+
+---
+
+## 5. Data layer — MongoDB replica set
+
+- **Topology:** 3 voting members — PRIMARY + SECONDARY (data-bearing) + ARBITER (votes only). This gives **automatic failover** (a 2-member set can't elect a new primary). The SECONDARY is a full read replica.
+- **Connection:** `MONGO_URI=mongodb://app:…@10.160.0.2:27017,10.160.0.6:27017/thytrack?replicaSet=rs0&authSource=thytrack&readPreference=primaryPreferred`. `primaryPreferred` keeps reads on the primary (no read-after-write staleness) while allowing failover. Switch to `secondaryPreferred` for true read fan-out only after auditing read-after-write paths — and note most heavy reads are already served from Redis.
+- **Internal auth:** shared keyFile (`/etc/mongo/keyfile`, mode 400, uid 999) on every member; user auth (`app`/`admin`) unchanged from the standalone era.
+- **Models:** `src/lib/models/*` (InboxThread, InboxMessage, Project, User, ScheduledSend, Notification, SmartleadCache, ProjectAccount, …). `InboxThread` carries compound indexes for the inbox folder/sort queries.
+
+---
+
+## 6. Application layers
+
+- **`src/app`** — App Router pages + `/api/*` route handlers (the backend). Master inbox `src/app/inbox`, client portal `src/components/client-portal.tsx` + portal API under `/api/portal/*`, dashboard at `/`, client workspace `/client/[id]`.
+- **`src/lib`** — server libraries: `mongodb.ts`, `redis.ts`, `server-cache.ts`, `smartlead.ts`, `inbox-sync.ts` / `inbox-background-sync.ts`, `scheduled-send.ts`, `category-queue.ts`, `sanitize-email-html.ts`, auth/seed/approval helpers, client/data contexts.
+- **`src/components`** — React UI; heavy panels are `React.memo`'d with stable props; large tables are virtualized.
+- **Auth** — Google sign-in via `@react-oauth/google` (`NEXT_PUBLIC_GOOGLE_CLIENT_ID`, OAuth client in `thyleads-dashboard`); server verifies the credential against Google `tokeninfo` (`/api/auth/google`) and restricts to `@thyleads.com`. Calendar OAuth uses `GOOGLE_CLIENT_SECRET` (Calendar API enabled in the project).
+
+---
+
+## 7. Cross-cutting flows
+
+- **Inbox sync (worker only):** `register()` → `inbox-background-sync` polls Smartlead on a timer, writes threads/messages to Mongo. Web instances read those from Mongo; they never poll Smartlead.
+- **Smartlead webhook (→ worker):** the LB routes `/api/inbox/webhook/smartlead` to the worker. On a reply event it persists the inline reply + runs `syncThreadMessages`; on a category event it updates the thread category. This is the **real-time** path (categories + replies arrive without polling). Webhook URL is unchanged through the migrations (same host).
+- **Scheduled send (worker only):** the `scheduled-send` processor (started in `register()`) sends due `ScheduledSend` records; web instances only create the records via the API.
+- **Client portal inbox** shows **replies only** (`InboxConversation repliesOnly`), while the internal master inbox shows the full sent+reply sequence. Inline email images using the `cid:` scheme are stripped (`sanitize-email-html.ts`).
+
+---
+
+## 8. Deploy pipeline (no GitHub in the path)
+
+Production deploys via GCP, not GitHub (GitHub is an optional off-site mirror).
+
+```
+local code ──► Cloud Storage bucket (scripts/gcp-push.sh, git-tracked files only)
+           ──► build image (Cloud Build cloudbuild.yaml, or docker build on a VM)
+           ──► Artifact Registry  web:latest + web:<sha>
+           ──► web:  gcloud compute instance-groups managed recreate-instances web-mig … (one at a time = zero-downtime)
+               worker: re-run the container with APP_ROLE=worker on app-thyleads
+```
+
+- Web instances pull `web:latest` + the latest Secret Manager version **at boot**, so a rolling **recreate** picks up new code *and* new env.
+- `GCP-PUSH-COMMANDS.txt` documents the bucket push commands; `scripts/vm-web-startup.sh` is the MIG startup script (COS: `DOCKER_CONFIG` points at writable `/var/run` since the root fs is read-only).
+
+---
+
+## 9. Scaling characteristics
+
+- **Horizontal:** add web capacity by raising the MIG max (autoscales on CPU) — no DNS or code change. The web/worker split keeps Smartlead load constant regardless of web count.
+- **Shared state:** caches in Redis (shared) + Mongo (replica set). No sticky sessions — web instances are stateless.
+- **Failure modes:** a web instance dies → LB routes around it, MIG replaces it. Redis down → degrades to memory/DB (no outage). Mongo primary down → secondary+arbiter elect a new primary.
+- **Next levers (not yet done):** Memorystore (managed Redis HA) instead of self-hosted; true read fan-out (`secondaryPreferred`) after a read-after-write audit; a 2nd full secondary (PSS) or bigger Mongo nodes if read load grows.
+
+---
+
+### Legend
+- ✅ **In the repo:** the Node server, `next.config.ts`, `Dockerfile`, `docker-compose.yml`, `cloudbuild.yaml`, `scripts/`, all `src/app` / `src/lib` / models, caching, background timers, integrations.
+- 🟦 **GCP infra (not in the repo, lives in `thyleads-dashboard`):** the LB + url-map + managed cert, the MIG + instance template, Artifact Registry, Secret Manager, the Redis container, and the MongoDB replica set.
+
+> The earlier rendered diagram `docs/architecture.png` reflects the **old single-VM** target and is superseded by the ASCII diagram in §1.
