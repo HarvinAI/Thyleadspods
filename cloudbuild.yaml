@@ -1,0 +1,19 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --build-arg
+      - NEXT_PUBLIC_GOOGLE_CLIENT_ID=${_GOOGLE_CLIENT_ID}
+      - --build-arg
+      - NEXT_PUBLIC_APP_URL=${_APP_URL}
+      - -t
+      - asia-south1-docker.pkg.dev/thyleads-dashboard/thyleads-app/web:latest
+      - -t
+      - asia-south1-docker.pkg.dev/thyleads-dashboard/thyleads-app/web:${_TAG}
+      - .
+images:
+  - asia-south1-docker.pkg.dev/thyleads-dashboard/thyleads-app/web:latest
+  - asia-south1-docker.pkg.dev/thyleads-dashboard/thyleads-app/web:${_TAG}
+options:
+  machineType: E2_HIGHCPU_8
+timeout: 1500s

@@ -1,0 +1,7 @@
+.git/
+node_modules/
+.next/
+.code-review-graph/
+.env*
+*.tar.gz
+.DS_Store
