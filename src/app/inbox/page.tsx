@@ -154,6 +154,7 @@ const FOR_ME_FOLDERS: { key: FolderKey; label: string; Icon: FolderIcon }[] = [
 ];
 
 const INBOX_CACHE = new Map<string, ListResponse>();
+const THREAD_CACHE = new Map<string, ThreadResponse>();
 function inboxKey(p: { campaign: string; client: string; category: string; folder: string; q: string }): string {
   return `${p.folder}|${p.campaign}|${p.client}|${p.category}|${p.q}`;
 }
@@ -165,6 +166,7 @@ export default function MasterInboxPage() {
   const [loading, setLoading] = useState<boolean>(() => !INBOX_CACHE.has(DEFAULT_INBOX_KEY));
   const [error, setError] = useState("");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const selectedKeyRef = useRef<string | null>(null);
   const [threadData, setThreadData] = useState<ThreadResponse | null>(null);
   const [threadLoading, setThreadLoading] = useState(false);
   const [search, setSearch] = useState("");
@@ -314,12 +316,16 @@ export default function MasterInboxPage() {
     if (!user?.email) return;
     const [leadId, campaignId] = key.split(":");
     setSelectedKey(key);
-    setThreadLoading(true);
-    setThreadData(null);
+    selectedKeyRef.current = key;
+    const cached = THREAD_CACHE.get(key);
+    setThreadData(cached ?? null);
+    setThreadLoading(!cached);
     try {
       const res = await fetch(`/api/inbox/thread/${leadId}/${campaignId}?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
       const json = await res.json();
-      if (!res.ok) { setError(json.error || "Failed to load thread"); return; }
+      if (selectedKeyRef.current !== key) return;
+      if (!res.ok) { if (!cached) setError(json.error || "Failed to load thread"); return; }
+      THREAD_CACHE.set(key, json);
       setThreadData(json);
       void fetch(`/api/inbox/thread/${leadId}/${campaignId}`, {
         method: "POST",
@@ -346,9 +352,9 @@ export default function MasterInboxPage() {
         unreadCount: Math.max(0, prev.unreadCount - (prev.threads.find((t) => t.threadKey === key && !t.locallyReadAt) ? 1 : 0)),
       } : prev);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error");
+      if (selectedKeyRef.current === key) setError(e instanceof Error ? e.message : "Network error");
     } finally {
-      setThreadLoading(false);
+      if (selectedKeyRef.current === key) setThreadLoading(false);
     }
   }, [user?.email]);
 
@@ -376,6 +382,14 @@ export default function MasterInboxPage() {
     });
     await fetchList();
   }
+
+  const applyCategory = useCallback((key: string, category: string) => {
+    setData((prev) => prev ? {
+      ...prev,
+      threads: prev.threads.map((t) => t.threadKey === key ? { ...t, category } : t),
+    } : prev);
+    setThreadData((prev) => prev && prev.thread && prev.thread.threadKey === key ? { ...prev, thread: { ...prev.thread, category } } : prev);
+  }, []);
 
   const toggleStar = useCallback(async (key: string, next: boolean) => {
     if (!user?.email) return;
@@ -857,38 +871,42 @@ export default function MasterInboxPage() {
               onChangeCategory={async (categoryId, categoryName) => {
                 if (!user?.email || !selectedKey) return;
                 const [leadId, campaignId] = selectedKey.split(":");
-                const res = await fetch(`/api/inbox/thread/${leadId}/${campaignId}`, {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ actor: user.email, action: "set-category", categoryId, categoryName }),
-                });
-                if (!res.ok) {
-                  const j = await res.json().catch(() => ({}));
-                  throw new Error(j.error || "Failed to update Smartlead");
+                const prevCat = selectedThread?.category ?? "";
+                applyCategory(selectedKey, categoryName);
+                try {
+                  const res = await fetch(`/api/inbox/thread/${leadId}/${campaignId}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ actor: user.email, action: "set-category", categoryId, categoryName }),
+                  });
+                  if (!res.ok) {
+                    const j = await res.json().catch(() => ({}));
+                    throw new Error(j.error || "Failed to update Smartlead");
+                  }
+                } catch (e) {
+                  applyCategory(selectedKey, prevCat);
+                  throw e;
                 }
-                setData((prev) => prev ? {
-                  ...prev,
-                  threads: prev.threads.map((t) => t.threadKey === selectedKey ? { ...t, category: categoryName } : t),
-                } : prev);
-                setThreadData((prev) => prev && prev.thread ? { ...prev, thread: { ...prev.thread, category: categoryName } } : prev);
               }}
               onClearCategory={async () => {
                 if (!user?.email || !selectedKey) return;
                 const [leadId, campaignId] = selectedKey.split(":");
-                const res = await fetch(`/api/inbox/thread/${leadId}/${campaignId}`, {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ actor: user.email, action: "clear-category" }),
-                });
-                if (!res.ok) {
-                  const j = await res.json().catch(() => ({}));
-                  throw new Error(j.error || "Failed to clear in Smartlead");
+                const prevCat = selectedThread?.category ?? "";
+                applyCategory(selectedKey, "");
+                try {
+                  const res = await fetch(`/api/inbox/thread/${leadId}/${campaignId}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ actor: user.email, action: "clear-category" }),
+                  });
+                  if (!res.ok) {
+                    const j = await res.json().catch(() => ({}));
+                    throw new Error(j.error || "Failed to clear in Smartlead");
+                  }
+                } catch (e) {
+                  applyCategory(selectedKey, prevCat);
+                  throw e;
                 }
-                setData((prev) => prev ? {
-                  ...prev,
-                  threads: prev.threads.map((t) => t.threadKey === selectedKey ? { ...t, category: "" } : t),
-                } : prev);
-                setThreadData((prev) => prev && prev.thread ? { ...prev, thread: { ...prev.thread, category: "" } } : prev);
               }}
               onForceRefresh={async () => {
                 if (!user?.email || !selectedKey) return;
@@ -897,6 +915,7 @@ export default function MasterInboxPage() {
                 const json = await res.json();
                 if (!res.ok) throw new Error(json.error || "Refresh failed");
                 if (json.thread) {
+                  THREAD_CACHE.set(selectedKey, json);
                   setThreadData(json);
                   setData((prev) => prev ? {
                     ...prev,

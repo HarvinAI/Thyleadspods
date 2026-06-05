@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
+import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw } from "lucide-react";
 import { isWiseClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
@@ -1365,7 +1366,7 @@ function CampaignDetailFullView({
                             {v.email_body && (
                               <div
                                 className="prose prose-sm max-w-none text-[12px] leading-[1.6] text-slate-700 [&_a]:text-[#6800FF] [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0"
-                                dangerouslySetInnerHTML={{ __html: v.email_body }}
+                                dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(v.email_body) }}
                               />
                             )}
                           </div>

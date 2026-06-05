@@ -134,6 +134,7 @@ type PortalInboxPayload = {
   folderCounts?: FolderCounts | null;
 };
 const PORTAL_INBOX_CACHE = new Map<string, PortalInboxPayload>();
+const PORTAL_THREAD_MSG_CACHE = new Map<string, InboxMessageRow[]>();
 function portalInboxKey(projectId: string, campaign: "all" | number, folder: string, q: string): string {
   return `${projectId}|${campaign}|${folder}|${q}`;
 }
@@ -173,6 +174,8 @@ export default function ClientInbox({ projectId, actorEmail }: { projectId: stri
   const [availableCategories, setAvailableCategories] = useState<LeadCategory[]>([]);
 
   const [selectedThreadKey, setSelectedThreadKey] = useState<string | null>(null);
+  const selectedThreadKeyRef = useRef<string | null>(null);
+  selectedThreadKeyRef.current = selectedThreadKey;
   const [threadMessages, setThreadMessages] = useState<InboxMessageRow[]>([]);
   const [threadMessagesLoading, setThreadMessagesLoading] = useState(false);
 
@@ -300,13 +303,16 @@ export default function ClientInbox({ projectId, actorEmail }: { projectId: stri
 
   const loadThreadMessages = useCallback(async (key: string) => {
     setSelectedThreadKey(key);
-    setThreadMessagesLoading(true);
+    const cachedMsgs = PORTAL_THREAD_MSG_CACHE.get(key);
+    setThreadMessages(cachedMsgs ?? []);
+    setThreadMessagesLoading(!cachedMsgs);
     try {
       const [leadIdStr, campaignIdStr] = key.split(":");
       const res = await fetch(`/api/portal/inbox/thread/${leadIdStr}/${campaignIdStr}?projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) return;
-      setThreadMessages(json.messages || []);
+      PORTAL_THREAD_MSG_CACHE.set(key, json.messages || []);
+      if (selectedThreadKeyRef.current === key) setThreadMessages(json.messages || []);
       const target = threads.find((t) => t.threadKey === key);
       if (target && !target.locallyReadAt) {
         void fetch(`/api/portal/inbox/thread/${leadIdStr}/${campaignIdStr}`, {
@@ -320,33 +326,45 @@ export default function ClientInbox({ projectId, actorEmail }: { projectId: stri
         }).catch(() => {});
       }
     } finally {
-      setThreadMessagesLoading(false);
+      if (selectedThreadKeyRef.current === key) setThreadMessagesLoading(false);
     }
   }, [projectId, threads]);
 
   const setThreadCategory = useCallback(async (key: string, categoryId: number, categoryName: string) => {
     const [leadIdStr, campaignIdStr] = key.split(":");
-    const res = await fetch(`/api/portal/inbox/thread/${leadIdStr}/${campaignIdStr}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ projectId, action: "set-category", categoryId, categoryName }),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json?.error || "Failed to update category");
+    const prevCat = threads.find((t) => t.threadKey === key)?.category ?? "";
     setThreads((prev) => prev.map((t) => t.threadKey === key ? { ...t, category: categoryName } : t));
+    try {
+      const res = await fetch(`/api/portal/inbox/thread/${leadIdStr}/${campaignIdStr}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId, action: "set-category", categoryId, categoryName }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || "Failed to update category");
+    } catch (e) {
+      setThreads((prev) => prev.map((t) => t.threadKey === key ? { ...t, category: prevCat } : t));
+      throw e;
+    }
   }, [projectId, threads]);
 
   const clearThreadCategory = useCallback(async (key: string) => {
     const [leadIdStr, campaignIdStr] = key.split(":");
-    const res = await fetch(`/api/portal/inbox/thread/${leadIdStr}/${campaignIdStr}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ projectId, action: "clear-category" }),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json?.error || "Failed to remove category");
+    const prevCat = threads.find((t) => t.threadKey === key)?.category ?? "";
     setThreads((prev) => prev.map((t) => t.threadKey === key ? { ...t, category: "" } : t));
-  }, [projectId]);
+    try {
+      const res = await fetch(`/api/portal/inbox/thread/${leadIdStr}/${campaignIdStr}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId, action: "clear-category" }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || "Failed to remove category");
+    } catch (e) {
+      setThreads((prev) => prev.map((t) => t.threadKey === key ? { ...t, category: prevCat } : t));
+      throw e;
+    }
+  }, [projectId, threads]);
 
   const [syncing, setSyncing] = useState(false);
 

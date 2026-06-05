@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronDown, ChevronUp, Loader2, RefreshCw, Archive, ArchiveRestore, UserPlus, Check, DollarSign, ListChecks, StickyNote, CornerUpRight, Phone, MoreVertical, MoreHorizontal, Megaphone, Info, Flag, Star, Copy, Reply, Forward, Mail, ArrowDownRight, ArrowUpRight, X } from "lucide-react";
 import { RichReplyComposer, type ReplyAttachment } from "@/components/inbox/rich-reply-composer";
+import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 
 export type Member = { name: string; email: string; role?: string };
 
@@ -162,10 +163,10 @@ export function InboxConversation({
   const name = prettyName(thread.leadFirstName, thread.leadLastName, thread.leadEmail);
   async function pick(c: { id: number; name: string }) {
     setUpdateError("");
+    setPickerOpen(false);
     setUpdatingCategory(true);
     try {
       await onChangeCategory(c.id, c.name);
-      setPickerOpen(false);
     } catch (e) {
       setUpdateError(e instanceof Error ? e.message : "Failed to update category");
     } finally {
@@ -174,10 +175,10 @@ export function InboxConversation({
   }
   async function clearCat() {
     setUpdateError("");
+    setPickerOpen(false);
     setUpdatingCategory(true);
     try {
       await onClearCategory();
-      setPickerOpen(false);
     } catch (e) {
       setUpdateError(e instanceof Error ? e.message : "Failed to clear category");
     } finally {
@@ -494,6 +495,7 @@ function TimelineMessage({ message, campaignName, seq, defaultExpanded, onReplyC
     return d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
   };
   const subject = (message.subject || "").trim();
+  const safeBody = sanitizeEmailHtml(message.body);
   const previewText = (message.body || "")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
@@ -551,7 +553,7 @@ function TimelineMessage({ message, campaignName, seq, defaultExpanded, onReplyC
             expanded ? (
               <div
                 className="prose prose-sm max-w-none text-[13.5px] leading-[1.65] text-slate-700 [&_a]:text-[#6800FF] [&_a]:underline [&_p]:my-2.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0"
-                dangerouslySetInnerHTML={{ __html: message.body }}
+                dangerouslySetInnerHTML={{ __html: safeBody }}
               />
             ) : (
               <p className="text-[13px] text-slate-600 line-clamp-2 leading-relaxed">{previewText || "(no preview)"}</p>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, use } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
+import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 import { ArrowLeft, ExternalLink, Loader2, Megaphone, Mail, Users, Send, Layers, Settings, RefreshCw } from "lucide-react";
 
 type Analytics = {
@@ -284,7 +285,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                           {v.email_body && (
                             <div
                               className="prose prose-sm max-w-none text-[12.5px] leading-[1.6] text-slate-700 [&_a]:text-[#6800FF] [&_p]:my-1.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 mt-1"
-                              dangerouslySetInnerHTML={{ __html: v.email_body }}
+                              dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(v.email_body) }}
                             />
                           )}
                         </div>
