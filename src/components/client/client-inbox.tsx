@@ -780,6 +780,7 @@ export default function ClientInbox({ projectId, actorEmail }: { projectId: stri
         <section className="flex-1 bg-white min-w-0 flex flex-col">
           {selectedThread ? (
             <InboxConversation
+              repliesOnly
               thread={{ ...selectedThread, campaignStatus: selectedThread.campaignStatus || "", lastReplyAt: selectedThread.lastReplyAt || "" }}
               messages={threadMessages.map((m, i) => ({
                 messageId: m.messageId || `${selectedThread.threadKey}-${i}`,

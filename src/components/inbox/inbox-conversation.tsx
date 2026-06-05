@@ -126,6 +126,7 @@ export function InboxConversation({
   onGenerateReply,
   onSchedule,
   campaignTimezone,
+  repliesOnly,
 }: {
   thread: Thread | null;
   messages: Message[];
@@ -144,6 +145,7 @@ export function InboxConversation({
   onGenerateReply: () => Promise<string>;
   onSchedule: (htmlBody: string, whenISO: string, timezone: string, cc: string, bcc: string, attachments: ReplyAttachment[], messageId?: string) => Promise<void>;
   campaignTimezone?: string;
+  repliesOnly?: boolean;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
@@ -195,6 +197,9 @@ export function InboxConversation({
     }
     return map;
   })();
+  const displayMessages = repliesOnly
+    ? messages.filter((m) => (m.type || "").toUpperCase() === "REPLY")
+    : messages;
   const isArchived = !!thread.archivedAt;
   const assignedMember = members.find((m) => m.email === thread.assignedTo || m.name === thread.assignedTo);
   const assignedLabel = assignedMember?.name || (thread.assignedTo ? thread.assignedTo : "Assign to");
@@ -411,17 +416,17 @@ export function InboxConversation({
 
       <div className="flex-1 overflow-y-auto bg-slate-50/40">
         <div className="max-w-3xl mx-auto px-6 py-6">
-          {loading && messages.length === 0 ? (
+          {loading && displayMessages.length === 0 ? (
             <div className="flex items-center justify-center py-10 text-sm text-slate-400">
               <Loader2 size={14} className="animate-spin mr-2" /> Loading messages…
             </div>
-          ) : messages.length === 0 ? (
-            <div className="text-center py-10 text-sm text-slate-400">No messages in this thread yet.</div>
+          ) : displayMessages.length === 0 ? (
+            <div className="text-center py-10 text-sm text-slate-400">No replies in this thread yet.</div>
           ) : (
             <div className="relative pl-9">
               <div className="absolute left-[13px] top-3 bottom-3 w-px bg-slate-200" />
               <div className="space-y-5">
-                {messages.map((m, idx) => (
+                {displayMessages.map((m, idx) => (
                   <TimelineMessage
                     key={m.messageId}
                     message={m}
