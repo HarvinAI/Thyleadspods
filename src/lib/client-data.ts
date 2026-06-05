@@ -82,6 +82,10 @@ export function isWiseClient(clientName?: string | null): boolean {
   return !!clientName && clientName.trim().toLowerCase() === "wise";
 }
 
+export function isPazoClient(clientName?: string | null): boolean {
+  return !!clientName && clientName.trim().toLowerCase() === "pazo";
+}
+
 export function isThyLeadsClient(clientName?: string | null): boolean {
   return !!clientName && clientName.trim().toLowerCase() === "thyleads";
 }

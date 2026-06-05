@@ -16,7 +16,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
 import { usePods } from "@/lib/pod-context";
 import { useSidebar } from "@/lib/sidebar-context";
-import { isWiseClient, isThyLeadsClient, isLocate365Client, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
+import { isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { PipelineStepper } from "@/components/pipeline-stepper";
 import { fireSideCannons } from "@/lib/confetti-side-cannons";
@@ -74,7 +74,7 @@ function TabSkeleton() {
 
 const GEO_OPTIONS = ["India", "US", "UK", "UAE", "Canada", "Australia", "APAC", "EMEA", "Global"];
 
-const contactCols = [
+const BASE_CONTACT_COLS = [
   { label: "Meeting ID", short: "MID", bp: 100, w: 110 },
   { label: "Month", short: "Mon", bp: 90, w: 100 },
   { label: "Meeting Date", short: "Date", bp: 120, w: 130 },
@@ -94,6 +94,10 @@ const contactCols = [
 function useResizableCols(defaults: number[]) {
   const [widths, setWidths] = useState(defaults);
   const dragRef = useRef<{ i: number; startX: number; startW: number } | null>(null);
+
+  useEffect(() => {
+    setWidths((prev) => (prev.length === defaults.length ? prev : defaults));
+  }, [defaults.length]);
 
   const onMouseDown = useCallback((i: number, e: React.MouseEvent) => {
     e.preventDefault();
@@ -129,10 +133,18 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
   const isPod = user?.role === "pod" || user?.role === "admin" || user?.role === "superadmin";
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
-  const contactResize = useResizableCols(contactCols.map((c) => c.w));
   const project = projects.find((p) => p.id === id);
   const records = useMemo(() => details[id] ?? [], [details, id]);
   const clientName = project?.clientName ?? records[0]?.clientName ?? "Unknown Client";
+  const isPazo = isPazoClient(clientName);
+  const contactCols = useMemo(() => {
+    if (!isPazo) return BASE_CONTACT_COLS;
+    const cols = [...BASE_CONTACT_COLS];
+    const repIdx = cols.findIndex((c) => c.label === "Thyleads Rep");
+    cols.splice(repIdx + 1, 0, { label: "Pazo Rep", short: "Pazo Rep", bp: 110, w: 140 });
+    return cols;
+  }, [isPazo]);
+  const contactResize = useResizableCols(contactCols.map((c) => c.w));
   const podLabel = project?.assignedPod ? (podMap[project.assignedPod]?.name ?? "") : "";
 
   const [search, setSearch] = useState("");
@@ -154,6 +166,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     year: String(new Date().getFullYear()),
     geo: "India",
     salesRep: user?.name || "",
+    accountManager: "",
     meetingDate: "", meetingTime: "", meetingStatus: "scheduled" as MeetingStatus, outreachStatus: "email" as OutreachStatus, meetingLink: "",
     companyName: "", contactName: "", contactTitle: "", contactEmail: "", contactNumber: "",
   }));
@@ -392,6 +405,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       year: String(new Date().getFullYear()),
       geo: "India",
       salesRep: user?.name || "",
+      accountManager: "",
       meetingDate: "", meetingTime: "", meetingStatus: "scheduled" as MeetingStatus, outreachStatus: "email" as OutreachStatus, meetingLink: "",
       companyName: "", contactName: "", contactTitle: "", contactEmail: "", contactNumber: "",
     });
@@ -402,7 +416,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   function handleSaveDetail() {
     const payload = {
       month: detailForm.month, year: Number(detailForm.year), clientName,
-      geo: detailForm.geo, salesRep: detailForm.salesRep, meetingDate: detailForm.meetingDate,
+      geo: detailForm.geo, salesRep: detailForm.salesRep, accountManager: detailForm.accountManager, meetingDate: detailForm.meetingDate,
       meetingTime: detailForm.meetingTime, meetingStatus: detailForm.meetingStatus, outreachStatus: detailForm.outreachStatus, meetingLink: detailForm.meetingLink,
       companyName: detailForm.companyName, contactName: detailForm.contactName, contactTitle: detailForm.contactTitle,
       contactEmail: detailForm.contactEmail, contactNumber: detailForm.contactNumber,
@@ -413,7 +427,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     } else {
       const uuid = crypto.randomUUID();
       const newId = `d${uuid}`;
-      addDetail(id, { id: newId, meetingId: "", ...payload, accountManager: "", remarks: "", additionalInfo: "", meetingSummary: "" });
+      addDetail(id, { id: newId, meetingId: "", ...payload, remarks: "", additionalInfo: "", meetingSummary: "" });
       void fetch("/api/admin/resolve-account-lead", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -466,7 +480,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   function startEditDetail(d: ClientDetail) {
     setEditingDetailId(d.id);
     setDetailForm({
-      month: d.month, year: String(d.year), geo: d.geo, salesRep: d.salesRep,
+      month: d.month, year: String(d.year), geo: d.geo, salesRep: d.salesRep, accountManager: d.accountManager || "",
       meetingDate: d.meetingDate, meetingTime: d.meetingTime, meetingStatus: d.meetingStatus, outreachStatus: d.outreachStatus ?? "email", meetingLink: d.meetingLink,
       companyName: d.companyName, contactName: d.contactName, contactTitle: d.contactTitle,
       contactEmail: d.contactEmail, contactNumber: d.contactNumber,
@@ -1052,6 +1066,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <option value={detailForm.salesRep}>{detailForm.salesRep} (legacy)</option>
                   )}
                 </select>
+                {isPazo && (
+                  <input placeholder="Pazo Rep" value={detailForm.accountManager} onChange={(e) => setDetailForm({ ...detailForm, accountManager: e.target.value })} className={inputClass} />
+                )}
                 <input type="date" value={detailForm.meetingDate} onChange={(e) => setDetailForm({ ...detailForm, meetingDate: e.target.value })} className={inputClass} />
                 <input type="time" value={detailForm.meetingTime} onChange={(e) => setDetailForm({ ...detailForm, meetingTime: e.target.value })} className={inputClass} />
                 <select value={detailForm.meetingStatus} onChange={(e) => setDetailForm({ ...detailForm, meetingStatus: e.target.value as MeetingStatus })} className={inputClass}>
@@ -1103,6 +1120,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.companyName}</td>
                     <td className="px-4 py-3 overflow-hidden"><span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 truncate">{r.geo}</span></td>
                     <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.salesRep}</td>
+                    {isPazo && <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.accountManager || "—"}</td>}
                     <td className="px-4 py-3 overflow-hidden">
                       <div className="flex items-center justify-center">
                         {isPod ? (

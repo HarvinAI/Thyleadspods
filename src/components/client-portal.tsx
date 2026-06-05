@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw } from "lucide-react";
-import { isWiseClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
+import { isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
 import ClientInbox from "@/components/client/client-inbox";
@@ -682,7 +682,7 @@ export default function ClientPortal() {
                   <p className="text-[10px] font-semibold text-slate-400 uppercase mb-2">Assigned Team</p>
                   <div className="flex items-center gap-6">
                     {selected.salesRep && <div className="text-sm"><span className="text-slate-400">Campaign Owner:</span> <span className="font-medium text-slate-800">{selected.salesRep}</span></div>}
-                    {selected.accountManager && <div className="text-sm"><span className="text-slate-400">AM:</span> <span className="font-medium text-slate-800">{selected.accountManager}</span></div>}
+                    {selected.accountManager && <div className="text-sm"><span className="text-slate-400">{isPazoClient(selected.clientName) ? "Pazo Rep:" : "AM:"}</span> <span className="font-medium text-slate-800">{selected.accountManager}</span></div>}
                   </div>
                 </div>
               )}
@@ -1458,6 +1458,7 @@ function DashboardView({
   monthlyTarget: number;
 }) {
   const isWise = isWiseClient(clientName);
+  const isPazo = isPazoClient(clientName);
   const now = new Date();
   const currentMonth = now.toLocaleDateString("en-US", { month: "long" });
   const currentYear = now.getFullYear();
@@ -1686,7 +1687,7 @@ function DashboardView({
                           { l: "Company Name" },
                           { l: "Geo" },
                           { l: "Thyleads Rep" },
-                          { l: "Account Manager" },
+                          { l: isPazo ? "Pazo Rep" : "Account Manager" },
                           { l: "Status" },
                           { l: "Meeting Link" },
                           { l: "Contact Name" },
