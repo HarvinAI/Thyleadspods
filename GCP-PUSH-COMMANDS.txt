@@ -1,0 +1,115 @@
+==============================================================================
+ GCP CLOUD STORAGE — PUSH COMMANDS (deploy bucket for the Thyleads app)
+==============================================================================
+ Bucket : gs://thyleads-dashboard-app
+ Prefix : /app   (the repo root maps to gs://thyleads-dashboard-app/app)
+ Project: thyleads-dashboard
+
+ This is the GCP equivalent of "git push". It uploads files to a bucket;
+ it does NOT change the live site until you run the deploy step on the VM.
+ Always run these from the repo root: /Users/akashsingh/employee-tracking
+==============================================================================
+
+
+------------------------------------------------------------------------------
+ 0) PUSH EVERYTHING (all git-tracked source) — the normal full push
+------------------------------------------------------------------------------
+   bash scripts/gcp-push.sh
+
+   (Mirrors only git-tracked files, so .env / secrets / node_modules are
+    never uploaded. Deletes from the bucket anything no longer in the repo.)
+
+
+------------------------------------------------------------------------------
+ 1) PUSH A SINGLE FILE  (existing or brand-new — same command)
+------------------------------------------------------------------------------
+   gcloud storage cp <local-path> gs://thyleads-dashboard-app/app/<same-path>
+
+   Examples:
+   gcloud storage cp src/app/inbox/page.tsx \
+       gs://thyleads-dashboard-app/app/src/app/inbox/page.tsx
+
+   gcloud storage cp Caddyfile gs://thyleads-dashboard-app/app/Caddyfile
+
+   Tip: keep the path after /app/ identical to the repo path so the file
+   lands in the right place.
+
+
+------------------------------------------------------------------------------
+ 2) PUSH A SELECTED FOLDER  (existing or new — recursive)
+------------------------------------------------------------------------------
+   Option A — copy (simple, uploads everything in the folder):
+   gcloud storage cp -r <local-folder> \
+       gs://thyleads-dashboard-app/app/<same-folder>
+
+   Example:
+   gcloud storage cp -r src/components/inbox \
+       gs://thyleads-dashboard-app/app/src/components/inbox
+
+   Option B — rsync (only changed files; can also delete removed ones):
+   gcloud storage rsync -r src/components/inbox \
+       gs://thyleads-dashboard-app/app/src/components/inbox
+
+   Add  --delete-unmatched-destination-objects  to also remove files from
+   the bucket that you deleted locally:
+   gcloud storage rsync -r --delete-unmatched-destination-objects \
+       src/components/inbox \
+       gs://thyleads-dashboard-app/app/src/components/inbox
+
+
+------------------------------------------------------------------------------
+ 3) PUSH A NEW FILE / NEW FOLDER
+------------------------------------------------------------------------------
+   New file   -> same as (1):
+   gcloud storage cp newfile.ts gs://thyleads-dashboard-app/app/newfile.ts
+
+   New folder -> same as (2), cp -r creates the path automatically:
+   gcloud storage cp -r src/lib/newmodule \
+       gs://thyleads-dashboard-app/app/src/lib/newmodule
+
+
+------------------------------------------------------------------------------
+ 4) CHECK WHAT'S IN THE BUCKET
+------------------------------------------------------------------------------
+   List a folder:
+   gcloud storage ls gs://thyleads-dashboard-app/app/src/
+
+   List everything (recursive):
+   gcloud storage ls -r gs://thyleads-dashboard-app/app/**
+
+   Total size:
+   gcloud storage du -s gs://thyleads-dashboard-app/app
+
+
+------------------------------------------------------------------------------
+ 5) REMOVE A FILE / FOLDER FROM THE BUCKET
+------------------------------------------------------------------------------
+   One file:
+   gcloud storage rm gs://thyleads-dashboard-app/app/path/to/file.ts
+
+   A folder (recursive):
+   gcloud storage rm -r gs://thyleads-dashboard-app/app/path/to/folder
+
+   Purge ALL versions (versioning is ON — needed to fully delete secrets):
+   gcloud storage rm --all-versions gs://thyleads-dashboard-app/app/path/to/file
+
+
+------------------------------------------------------------------------------
+ 6) DEPLOY TO THE LIVE VM  (run ON the VM, after pushing)
+------------------------------------------------------------------------------
+   bash scripts/gcp-deploy.sh
+   (Pulls the bucket into ~/app, keeps the VM's .env files, rebuilds Docker.)
+
+   Manual equivalent on the VM:
+   gcloud storage rsync -r gs://thyleads-dashboard-app/app ~/app
+   cd ~/app && set -a; . ./.env; set +a && sudo -E docker compose up -d --build
+
+
+==============================================================================
+ SAFETY NOTES
+==============================================================================
+ - NEVER cp a .env file or a service-account *.json key to the bucket.
+   The full push (scripts/gcp-push.sh) already excludes them automatically;
+   the manual cp/rsync commands above do NOT — so don't point them at secrets.
+ - The bucket is private; only you and the VM's service account can read it.
+==============================================================================

@@ -45,3 +45,6 @@ credentials.txt
 *.iam.gserviceaccount.com.json
 brave-aviary-*.json
 service-account*.json
+
+# Claude Code local state
+/.claude/
