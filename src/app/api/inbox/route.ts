@@ -100,7 +100,7 @@ export async function GET(req: NextRequest) {
 
   // Client + campaign facets need a full-collection aggregation that rarely changes.
   // Cache it (in-memory, single-flight) so polling requests don't recompute it every time.
-  const { campaignsWithClient, clientsFacet, clientGroups } = await wrap("inbox-facets", 60_000, async () => {
+  const { campaignsWithClient, clientsFacet } = await wrap("inbox-facets", 60_000, async () => {
     const projects = await Project.find({}).select("clientName").lean<Array<{ clientName?: string }>>();
     const clientKeywords = Array.from(new Map(
       projects
@@ -137,8 +137,19 @@ export async function GET(req: NextRequest) {
         if (b.name === UNMATCHED) return -1;
         return b.count - a.count;
       });
-    return { campaignsWithClient, clientsFacet, clientGroups };
+    return { campaignsWithClient, clientsFacet };
   });
+
+  // Rebuild the client→campaigns Map locally from the cache-safe facet arrays.
+  // (A Map can't survive JSON serialization into the shared Redis cache, so it
+  // must NOT live inside the wrapped value — rebuilding it here is cheap.)
+  const clientGroups = new Map<string, { name: string; count: number; campaigns: Array<{ id: number; name: string; count: number }> }>();
+  for (const c of campaignsWithClient) {
+    if (!clientGroups.has(c.client)) clientGroups.set(c.client, { name: c.client, count: 0, campaigns: [] });
+    const g = clientGroups.get(c.client)!;
+    g.count += c.count;
+    g.campaigns.push({ id: c.id, name: c.name, count: c.count });
+  }
 
   // Compose the thread filter.
   const filter: Record<string, unknown> = {};

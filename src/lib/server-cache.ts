@@ -48,9 +48,17 @@ async function redisGet<T>(key: string): Promise<T | undefined> {
 }
 
 function redisSet<T>(key: string, value: T, ttlMs: number): void {
-  const r = getRedis();
-  if (!r) return;
-  r.set(RKEY(key), JSON.stringify(value), "PX", ttlMs).catch(() => {});
+  // Never let caching crash the caller — serialization or client errors are
+  // swallowed and the value simply isn't shared. NOTE: wrapped values must be
+  // plain JSON (no Map/Set/class instances) or they won't round-trip the shared
+  // cache; build those structures outside wrap() from the cached arrays.
+  try {
+    const r = getRedis();
+    if (!r) return;
+    r.set(RKEY(key), JSON.stringify(value), "PX", ttlMs).catch(() => {});
+  } catch {
+    /* ignore */
+  }
 }
 
 export async function wrap<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
