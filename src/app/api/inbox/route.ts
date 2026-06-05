@@ -8,7 +8,7 @@ import ScheduledSend from "@/lib/models/scheduled-send";
 import { getSyncState, isStale, syncMasterInbox, refreshThreadCategory } from "@/lib/inbox-sync";
 import { fetchLeadCategories, mapLimited } from "@/lib/smartlead";
 import { drainCategoryQueue, pendingCategoryCount } from "@/lib/category-queue";
-import { getSmartleadCooldownRemainingMs } from "@/lib/smartlead";
+import { getSmartleadCooldownRemainingMs, isSmartleadRateLimited } from "@/lib/smartlead";
 import { wrap } from "@/lib/server-cache";
 
 async function actorRole(email: string): Promise<string> {
@@ -29,10 +29,10 @@ function normalize(s: string): string {
 type ThreadLike = { threadKey: string; leadId: number; campaignId: number; categorySyncedAt?: Date | null };
 type SweepResult = Array<{ threadKey: string; category: string }>;
 
-const SWEEP_STALE_MS = 60_000;
-const SWEEP_MAX_REFRESH = 5;
+const SWEEP_STALE_MS = 5 * 60_000;
+const SWEEP_MAX_REFRESH = 3;
 const SWEEP_DEADLINE_MS = 3500;
-const SWEEP_MIN_INTERVAL_MS = 10_000;
+const SWEEP_MIN_INTERVAL_MS = 60_000;
 
 let lastSweepFinishedAt = 0;
 let inflightSweep: Promise<SweepResult> | null = null;
@@ -41,6 +41,9 @@ async function runSharedSweep(threads: ThreadLike[]): Promise<SweepResult | null
   const now = Date.now();
   if (inflightSweep) return inflightSweep;
   if (now - lastSweepFinishedAt < SWEEP_MIN_INTERVAL_MS) return null;
+  // Never add Smartlead load while a cooldown is active — categories arrive via
+  // the webhook anyway. This keeps a rate-limit from snowballing.
+  if (isSmartleadRateLimited()) return null;
 
   const stale = threads
     .filter((t) => !t.categorySyncedAt || now - new Date(t.categorySyncedAt).getTime() > SWEEP_STALE_MS)

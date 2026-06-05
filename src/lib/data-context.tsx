@@ -30,7 +30,7 @@ interface DataContextType {
 
 const DataContext = createContext<DataContextType | null>(null);
 
-const REFRESH_INTERVAL_MS = 45_000;
+const REFRESH_INTERVAL_MS = 90_000;
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
@@ -82,11 +82,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
     })();
 
+    let lastFetchAt = Date.now();
     const interval = setInterval(() => {
-      if (!document.hidden) void fetchAll();
+      if (!document.hidden) { lastFetchAt = Date.now(); void fetchAll(); }
     }, REFRESH_INTERVAL_MS);
 
-    const onFocus = () => void fetchAll();
+    // Refresh on focus, but throttle so rapid tab-switching can't burst the
+    // dashboard endpoints (these change slowly).
+    const onFocus = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastFetchAt < 30_000) return;
+      lastFetchAt = Date.now();
+      void fetchAll();
+    };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onFocus);
 

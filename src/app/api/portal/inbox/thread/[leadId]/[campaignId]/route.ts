@@ -108,8 +108,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ lead
     }
   }
 
+  // Only block on the Smartlead refresh for an explicit ?force=1; otherwise
+  // fire-and-forget so the thread never waits on a rate-limited Smartlead call
+  // (categories arrive via the webhook).
   const force = req.nextUrl.searchParams.get("force") === "1";
-  await refreshThreadCategory(leadId, campaignId, { force }).catch(() => {});
+  if (force) {
+    await refreshThreadCategory(leadId, campaignId, { force: true }).catch(() => {});
+  } else {
+    void refreshThreadCategory(leadId, campaignId, {}).catch(() => {});
+  }
 
   const [updatedThread, messages] = await Promise.all([
     InboxThread.findOne({ threadKey }).lean(),

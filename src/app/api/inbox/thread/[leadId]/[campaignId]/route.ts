@@ -97,14 +97,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ lead
     }
   }
 
-  // Pull the latest category from Smartlead so changes made in the Smartlead
-  // master inbox flow back here. Wait for it so the response reflects the
-  // current state. ?force=1 bypasses the 5s TTL — useful when the user clicks
-  // the refresh button after just changing a category in Smartlead.
+  // Only block on the Smartlead category refresh when the user explicitly hits
+  // the refresh button (?force=1). On a normal open, fire-and-forget — the
+  // category is kept current by the Smartlead category webhook, so the thread
+  // must never wait on a (possibly rate-limited) Smartlead call.
   const force = req.nextUrl.searchParams.get("force") === "1";
-  await refreshThreadCategory(leadId, campaignId, { force }).catch((e) => {
-    console.warn(`[thread-route] refreshThreadCategory failed for ${threadKey}:`, e instanceof Error ? e.message : e);
-  });
+  if (force) {
+    await refreshThreadCategory(leadId, campaignId, { force: true }).catch((e) => {
+      console.warn(`[thread-route] refreshThreadCategory failed for ${threadKey}:`, e instanceof Error ? e.message : e);
+    });
+  } else {
+    void refreshThreadCategory(leadId, campaignId, {}).catch(() => {});
+  }
 
   const [updatedThread, messages] = await Promise.all([
     InboxThread.findOne({ threadKey }).lean(),

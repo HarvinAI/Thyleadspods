@@ -101,20 +101,29 @@ export class SmartleadRateLimitedError extends Error {
   }
 }
 
+const RATE_MAX_WAIT_MS = 1200;
+
 async function waitForRateBudget() {
+  // A Smartlead call must NEVER hang a request. On an active cooldown, fail fast
+  // so callers fall back to cached/stale data (the webhook keeps data fresh). If
+  // the per-minute budget is momentarily full, wait only a short bounded time
+  // before giving up — never the full 30-60s cooldown that froze the app.
+  const deadline = Date.now() + RATE_MAX_WAIT_MS;
   while (true) {
     const now = Date.now();
     if (globalCooldownUntil > now) {
-      await sleep(Math.min(globalCooldownUntil - now + 50, 30_000));
-      continue;
+      throw new SmartleadRateLimitedError(globalCooldownUntil - now);
     }
     while (rateTimestamps.length > 0 && rateTimestamps[0] < now - RATE_WINDOW_MS) rateTimestamps.shift();
     if (rateTimestamps.length < RATE_MAX) {
       rateTimestamps.push(now);
       return;
     }
-    const wait = (rateTimestamps[0] + RATE_WINDOW_MS) - now + 50;
-    await sleep(Math.max(50, wait));
+    const until = (rateTimestamps[0] + RATE_WINDOW_MS) - now + 50;
+    if (now + until > deadline) {
+      throw new SmartleadRateLimitedError(until);
+    }
+    await sleep(Math.max(50, until));
   }
 }
 
@@ -169,12 +178,13 @@ async function liveFetch<T>(path: string): Promise<T> {
     lastError = `Smartlead ${res.status}: ${body.slice(0, 240) || res.statusText}`;
     if (res.status === 429) {
       const retryAfter = Number(res.headers.get("Retry-After")) || 0;
-      const backoff = retryAfter > 0 ? retryAfter * 1000 : 1500 * (attempt + 1);
+      const backoff = retryAfter > 0 ? retryAfter * 1000 : 10_000;
       const cooldown = Math.min(Math.max(backoff, 5_000), 60_000);
-      tripGlobalCooldown(cooldown, `liveFetch ${path} attempt ${attempt + 1}`);
-      await sleep(Math.min(backoff, 15_000));
-      attempt++;
-      continue;
+      tripGlobalCooldown(cooldown, `liveFetch ${path}`);
+      // Do NOT sleep-and-retry on the request path — that is exactly what froze
+      // the app. Throw immediately; cached/stale data is served and the
+      // background refresh retries once the cooldown clears.
+      throw new SmartleadRateLimitedError(cooldown);
     }
     throw new Error(lastError);
   }
@@ -589,10 +599,12 @@ export async function fetchLeadInCampaign(campaignId: string, leadId: string, op
     }
   }
 
-  // Strategy C: paginate campaign leads and find by ID. Last resort — bounded
-  // to 20 pages (2000 leads) so it doesn't run away on huge campaigns.
+  // Strategy C: paginate campaign leads and find by ID. Last resort — tightly
+  // bounded (3 pages / 300 leads) so a category refresh can never fan out into
+  // dozens of Smartlead calls. Categories also arrive via the webhook, so this
+  // best-effort lookup does not need to scan the whole campaign.
   try {
-    for (let page = 0; page < 20; page++) {
+    for (let page = 0; page < 3; page++) {
       const resp = await fetchCampaignLeads(campaignId, { limit: 100, offset: page * 100, force: !!opts?.force });
       const rows = resp.data || [];
       if (rows.length === 0) break;
