@@ -228,7 +228,11 @@ export async function GET(req: NextRequest) {
     }),
   ]);
 
-  const sweepDisabled = req.nextUrl.searchParams.get("sweep") === "0";
+  // The per-request Smartlead sweep runs only off the worker role. On web
+  // instances it is skipped so N replicas never multiply Smartlead load —
+  // category freshness comes from the worker's webhook + background sync.
+  const sweepDisabled = req.nextUrl.searchParams.get("sweep") === "0"
+    || (process.env.APP_ROLE || "worker").toLowerCase() === "web";
   if (!sweepDisabled) {
     void runSharedSweep(threads as unknown as ThreadLike[]).catch(() => null);
   }
