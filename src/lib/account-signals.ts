@@ -141,3 +141,53 @@ export function activeSignals(signals: AccountSignalSet | null | undefined): Sig
   if (!signals) return [];
   return SIGNAL_KEYS.filter((k) => signals[k]?.detected);
 }
+
+// Accurate extraction: hand the news to Claude Haiku, which reports signals ONLY
+// for the target company (keyword rules can't tell that news about another firm
+// in the same article isn't about this account). Returns null if Claude is
+// unavailable/errors → caller falls back to extractSignalsFromNews. An empty (no
+// news) set is returned as emptySignals() so the account is still marked scored.
+export async function extractSignalsViaClaude(
+  company: string,
+  domain: string,
+  items: NewsItem[] | null | undefined,
+): Promise<AccountSignalSet | null> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return null;
+  const news = (items || [])
+    .slice(0, 8)
+    .map((it) => `- ${it.title || ""} :: ${(it.snippet || "").slice(0, 200)}`)
+    .join("\n")
+    .trim()
+    .slice(0, 2500);
+  if (!news) return emptySignals();
+  const system = "You extract buyer-intent signals about ONE specific company from news snippets. CRITICAL: only report a signal as present if the news is clearly about THAT exact company — ignore signals that belong to other companies mentioned. Return ONLY minified JSON, no prose.";
+  const user = `Company: "${company}" (${domain})\n\nNEWS:\n${news}\n\nFor each signal in the last ~90 days FOR THIS COMPANY ONLY return JSON:\n{"funding":{"present":bool,"strength":0..1,"evidence":"<=12 word quote"},"hiring":{"present":bool,"strength":0..1,"evidence":""},"bulkHiring":{"present":bool,"strength":0..1,"evidence":""},"expansion":{"present":bool,"strength":0..1,"evidence":""},"firing":{"present":bool,"strength":0..1,"evidence":""}}\nDefinitions: funding=raised money/investment; hiring=actively hiring/new roles; bulkHiring=hiring many (10+) roles at once; expansion=new market/office/product launch/M&A; firing=layoffs/workforce cuts. If the news does not specifically concern ${company}, set every present=false.`;
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "claude-haiku-4-5-20251001", max_tokens: 400, system, messages: [{ role: "user", content: user }] }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { content?: Array<{ text?: string }> };
+    const txt = (data.content?.[0]?.text || "").trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+    const j = JSON.parse(txt) as Record<string, { present?: boolean; strength?: number; evidence?: string }>;
+    const sig = emptySignals();
+    for (const k of SIGNAL_KEYS) {
+      const s = j[k];
+      if (s?.present) {
+        sig[k] = {
+          detected: true,
+          strength: Math.max(0.3, Math.min(1, Number(s.strength) || 0.6)),
+          recencyDays: null,
+          count: 1,
+          evidence: s.evidence ? [String(s.evidence).slice(0, 120)] : [],
+        };
+      }
+    }
+    return sig;
+  } catch {
+    return null;
+  }
+}

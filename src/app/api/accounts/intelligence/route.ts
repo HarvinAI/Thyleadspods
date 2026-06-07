@@ -6,9 +6,9 @@ import AccountNews from "@/lib/models/account-news";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { isDemoProject, demoIntelligence } from "@/lib/demo-data";
 import { configuredProviders, isNewsConfigured, normalizeWindowDays, searchCompanyNews, type NewsItem } from "@/lib/news-search";
-import { rescoreProjectSignals } from "@/lib/account-signals-store";
+import { extractProjectSignals } from "@/lib/account-signals-store";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 export const dynamic = "force-dynamic";
 
 async function actorRole(email: string): Promise<string> {
@@ -146,8 +146,9 @@ export async function POST(req: NextRequest) {
   }
   await Promise.all(new Array(CONCURRENCY).fill(0).map(() => worker()));
 
-  // Derive buyer-signal scores from the freshly-fetched news (cheap, DB-only).
-  const scored = await rescoreProjectSignals(projectId).catch(() => ({ updated: 0, withSignals: 0 }));
+  // Extract buyer-signals from the freshly-fetched news (Claude, scoped to the
+  // accounts we just refreshed) and score them.
+  const scored = await extractProjectSignals(projectId, { domains: candidates.map((c) => c.domain) }).catch(() => ({ extracted: 0, withSignals: 0 }));
 
   return NextResponse.json({
     ok: true,
@@ -156,7 +157,7 @@ export async function POST(req: NextRequest) {
     withNews,
     total: candidates.length,
     days,
-    scored: scored.updated,
+    scored: scored.extracted,
     withSignals: scored.withSignals,
     failures: failures.slice(0, 10),
   });
