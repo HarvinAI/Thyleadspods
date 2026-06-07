@@ -24,6 +24,7 @@ async function actorRole(email: string): Promise<string> {
 
 type SortKey =
   | "final_score_desc" | "final_score_asc"
+  | "signal_score_desc" | "signal_score_asc"
   | "domain_asc" | "domain_desc"
   | "company_asc"
   | "added_desc" | "added_asc"
@@ -32,6 +33,8 @@ type SortKey =
 function sortSpec(sort: SortKey): Record<string, 1 | -1> {
   switch (sort) {
     case "final_score_asc": return { score: 1, domain: 1 };
+    case "signal_score_desc": return { signalScore: -1, score: -1, domain: 1 };
+    case "signal_score_asc": return { signalScore: 1, domain: 1 };
     case "domain_asc": return { domain: 1 };
     case "domain_desc": return { domain: -1 };
     case "company_asc": return { company: 1, domain: 1 };
@@ -139,6 +142,12 @@ export async function GET(req: NextRequest) {
   const bf = bandFilter(band);
   if (bf) Object.assign(filter, bf);
   if (tag) filter.tags = tag;
+  // Signal filter: "any" = has any buyer signal; a specific key = that signal present.
+  const signal = (req.nextUrl.searchParams.get("signal") || "").trim();
+  if (signal === "any") filter.signalScore = { $gt: 0 };
+  else if (signal && ["funding", "hiring", "bulkHiring", "expansion", "firing"].includes(signal)) {
+    filter[`signals.${signal}.detected`] = true;
+  }
   if (q) {
     const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     filter.$or = [{ domain: rx }, { company: rx }];
@@ -151,7 +160,7 @@ export async function GET(req: NextRequest) {
       .sort(sortSpec(sort))
       .skip(offset)
       .limit(limit)
-      .select("domain company rootKey dnc extras tags leadCount leadList score addedOn")
+      .select("domain company rootKey dnc extras tags leadCount leadList score signalScore signals signalsRefreshedAt addedOn")
       .lean(),
     ProjectAccount.countDocuments(filter),
     includeMeta

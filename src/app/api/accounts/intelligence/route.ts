@@ -6,6 +6,7 @@ import AccountNews from "@/lib/models/account-news";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { isDemoProject, demoIntelligence } from "@/lib/demo-data";
 import { configuredProviders, isNewsConfigured, normalizeWindowDays, searchCompanyNews, type NewsItem } from "@/lib/news-search";
+import { rescoreProjectSignals } from "@/lib/account-signals-store";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -145,6 +146,9 @@ export async function POST(req: NextRequest) {
   }
   await Promise.all(new Array(CONCURRENCY).fill(0).map(() => worker()));
 
+  // Derive buyer-signal scores from the freshly-fetched news (cheap, DB-only).
+  const scored = await rescoreProjectSignals(projectId).catch(() => ({ updated: 0, withSignals: 0 }));
+
   return NextResponse.json({
     ok: true,
     refreshed: succeeded,
@@ -152,6 +156,8 @@ export async function POST(req: NextRequest) {
     withNews,
     total: candidates.length,
     days,
+    scored: scored.updated,
+    withSignals: scored.withSignals,
     failures: failures.slice(0, 10),
   });
 }

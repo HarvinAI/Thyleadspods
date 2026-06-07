@@ -13,12 +13,16 @@ const ProjectAccountSchema = new Schema({
   leadCount: { type: Number, default: 0 },
   leadList: { type: Array, default: [] },
   score: { type: Number, default: null },
+  signals: { type: Schema.Types.Mixed, default: null },
+  signalScore: { type: Number, default: null },
+  signalsRefreshedAt: { type: Date, default: null },
   addedOn: { type: String, default: "" },
   syncedAt: { type: Date, default: null },
 }, { timestamps: true });
 
 ProjectAccountSchema.index({ projectId: 1, domain: 1 }, { unique: true });
 ProjectAccountSchema.index({ projectId: 1, score: -1 });
+ProjectAccountSchema.index({ projectId: 1, signalScore: -1 });
 ProjectAccountSchema.index({ projectId: 1, company: 1 });
 ProjectAccountSchema.index({ projectId: 1, rootKey: 1 });
 
