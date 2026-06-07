@@ -26,8 +26,7 @@
    gcloud storage cp <local-path> gs://thyleads-dashboard-app/app/<same-path>
 
    Examples:
-   gcloud storage cp src/app/inbox/page.tsx \
-       gs://thyleads-dashboard-app/app/src/app/inbox/page.tsx
+   gcloud storage cp src/app/inbox/page.tsx \gs://thyleads-dashboard-app/app/src/app/inbox/page.tsx
 
    gcloud storage cp Caddyfile gs://thyleads-dashboard-app/app/Caddyfile
 
