@@ -378,36 +378,10 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, onImporte
 function SequencesStep({ smartleadCampaignId, actorEmail, value, onChange, onBack, onNext }: { smartleadCampaignId: number; actorEmail: string; value: SeqStep[] | null; onChange: (s: SeqStep[]) => void; onBack: () => void; onNext: () => void }) {
   const [steps, setSteps] = useState<SeqStep[]>(value && value.length ? value : [{ subject: "", body: "", delayDays: 0 }]);
   const [active, setActive] = useState(0);
-  const [loading, setLoading] = useState(value == null);
   const [saving, setSaving] = useState(false);
   const [focusField, setFocusField] = useState<"subject" | "body">("body");
 
   useEffect(() => { onChange(steps); }, [steps, onChange]);
-
-  useEffect(() => {
-    if (value != null) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/sequences?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
-        const data = await res.json();
-        if (cancelled) return;
-        const raw = Array.isArray(data?.sequences) ? data.sequences : [];
-        const mapped: SeqStep[] = raw
-          .map((s: Record<string, unknown>) => {
-            const variant = Array.isArray((s as { seq_variants?: unknown[] }).seq_variants) ? ((s as { seq_variants?: Array<Record<string, unknown>> }).seq_variants || [])[0] : undefined;
-            return {
-              subject: String(s.subject || variant?.subject || ""),
-              body: String(s.email_body || variant?.email_body || ""),
-              delayDays: Number((s.seq_delay_details as { delay_in_days?: number } | undefined)?.delay_in_days) || 0,
-            };
-          });
-        if (mapped.length) setSteps(mapped);
-      } catch {}
-      finally { if (!cancelled) setLoading(false); }
-    })();
-    return () => { cancelled = true; };
-  }, [smartleadCampaignId, actorEmail, value]);
 
   function update(i: number, patch: Partial<SeqStep>) {
     setSteps((prev) => prev.map((s, idx) => idx === i ? { ...s, ...patch } : s));
@@ -448,8 +422,6 @@ function SequencesStep({ smartleadCampaignId, actorEmail, value, onChange, onBac
       setSaving(false);
     }
   }
-
-  if (loading) return <div className="py-24 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading sequence…</div>;
 
   const cur = steps[active];
 
@@ -1073,8 +1045,6 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, actorEmail, name
     }
   }
 
-  if (loading) return <div className="py-24 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading review…</div>;
-
   return (
     <div className="flex flex-col h-full">
       <div className="flex-1 grid grid-cols-[320px_1fr] overflow-hidden">
@@ -1088,7 +1058,7 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, actorEmail, name
           </div>
           <div className="flex-1 overflow-y-auto">
             {filteredLeads.length === 0 ? (
-              <div className="px-4 py-8 text-center text-[12.5px] text-slate-400">No leads imported yet. Add leads in step 1.</div>
+              <div className="px-4 py-8 text-center text-[12.5px] text-slate-400">{loading ? "Loading leads…" : "No leads imported yet. Add leads in step 1."}</div>
             ) : filteredLeads.map((l) => {
               const on = l.email === selectedEmail;
               return (
