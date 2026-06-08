@@ -43,10 +43,12 @@ type Derived = {
   trend: Trend;
 };
 
+type SeqStep = { step: number; delayDays: number; subject: string; body: string };
 type Detail = {
   campaign: LocalCampaign;
   smartleadAnalytics: Record<string, unknown> | null;
   smartleadSequences: unknown[];
+  syncing?: boolean;
   derived: Derived;
 };
 
@@ -65,6 +67,7 @@ type CampaignLead = {
 };
 type Audience = {
   configured: boolean;
+  syncing?: boolean;
   totalLeads: number;
   leadsShown: number;
   leads: CampaignLead[];
@@ -74,8 +77,8 @@ type Audience = {
 
 type EmailAccount = { fromName: string; fromEmail: string; dailyLimit: number; dailySent: number; minTimeGap: number; smtpOk: boolean; imapOk: boolean; warmupStatus: string; warmupReputation: string | number | null; blocked: boolean; issue: string };
 type SeqRow = { step: number; sent: number; opened: number; clicked: number; replied: number; bounced: number; unsubscribed: number };
-type SmartleadDetail = { configured: boolean; analytics: Record<string, unknown> | null; emailAccounts: EmailAccount[] };
-type SeqData = { configured: boolean; sequenceBreakup: SeqRow[]; statsSampled: boolean };
+type SmartleadDetail = { configured: boolean; analytics: Record<string, unknown> | null; emailAccounts: EmailAccount[]; syncing?: boolean };
+type SeqData = { configured: boolean; sequenceBreakup: SeqRow[]; statsSampled: boolean; syncing?: boolean };
 
 // Per-campaign client caches so re-opening a campaign/tab is instant (the data
 // is also shared-cached server-side; this avoids even the round-trip on revisit).
@@ -335,7 +338,7 @@ export default function CampaignIntelligence({
       ) : tab === "analytics" ? (
         <AnalyticsTab seqData={seqData} seqLoading={seqLoading} trend={detail?.derived.trend} analytics={{ sent, uniqueOpens, uniqueReplies, positive, bounces, total }} />
       ) : tab === "templates" ? (
-        <TemplatesTab campaign={resolvedCampaign} />
+        <TemplatesTab sequences={(detail?.smartleadSequences as SeqStep[] | undefined) || []} fallback={resolvedCampaign.sequenceSteps || []} syncing={!!detail?.syncing} />
       ) : tab === "leads" ? (
         <LeadListTab audience={audience} loading={audienceLoading} />
       ) : tab === "signals" ? (
@@ -841,13 +844,14 @@ function SequencesTab({ campaign }: { campaign: LocalCampaign }) {
 }
 
 // ── Templates: the actual email templates running in the campaign ──
-function TemplatesTab({ campaign }: { campaign: LocalCampaign }) {
-  const steps = (campaign.sequenceSteps || []).slice().sort((a, b) => a.step - b.step);
+function TemplatesTab({ sequences, fallback, syncing }: { sequences: SeqStep[]; fallback: SeqStep[]; syncing: boolean }) {
+  const src = (sequences && sequences.length ? sequences : fallback) || [];
+  const steps = src.slice().sort((a, b) => a.step - b.step);
   return (
     <div className="space-y-3">
       <p className="text-[12px] text-slate-500">{steps.length} email template{steps.length === 1 ? "" : "s"} running in this campaign.</p>
       {steps.length === 0 ? (
-        <Empty text="No email templates configured yet." />
+        <Empty text={syncing ? "Syncing campaign templates from Smartlead — they appear within ~30s." : "No email templates configured for this campaign."} />
       ) : steps.map((s) => (
         <div key={s.step} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-slate-50/60">
@@ -915,7 +919,7 @@ function PerformanceTab({ sl, slLoading, campaign, analytics }: { sl: SmartleadD
       {/* Sender email accounts */}
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="px-4 py-2.5 border-b border-slate-100 text-sm font-bold text-slate-900">Sender Email Accounts {accts.length > 0 && <span className="text-slate-400 font-normal">({accts.length})</span>}</div>
-        {slLoading && !sl ? <TabLoading /> : accts.length === 0 ? <div className="px-4 py-8 text-center text-[13px] text-slate-400">No sender mailboxes found for this campaign.</div> : (
+        {slLoading && !sl ? <TabLoading /> : accts.length === 0 ? <div className="px-4 py-8 text-center text-[13px] text-slate-400">{sl?.syncing ? "Syncing sender mailboxes — they appear within ~30s." : "No sender mailboxes found for this campaign."}</div> : (
           <div className="max-h-[420px] overflow-auto">
             <table className="w-full text-[12.5px]">
               <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 bg-slate-50"><tr>
@@ -979,7 +983,7 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
       {/* Sequence breakup */}
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="px-4 py-2.5 border-b border-slate-100 text-sm font-bold text-slate-900">Sequence Breakup{seqData?.statsSampled && <span className="ml-2 text-[10px] font-normal text-amber-600">(sampled — large campaign)</span>}</div>
-        {seqLoading && !seqData ? <TabLoading /> : seq.length === 0 ? <div className="px-4 py-8 text-center text-[13px] text-slate-400">No sequence activity yet.</div> : (
+        {seqLoading && !seqData ? <TabLoading /> : seq.length === 0 ? <div className="px-4 py-8 text-center text-[13px] text-slate-400">{seqData?.syncing ? "Syncing sequence breakup — it appears within ~30s." : "No sequence activity yet."}</div> : (
           <table className="w-full text-[12.5px]">
             <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50"><tr>
               <th className="text-left px-4 py-2">Step</th><th className="text-right px-4 py-2">Sent</th><th className="text-right px-4 py-2">Opened</th><th className="text-right px-4 py-2">Replied</th><th className="text-right px-4 py-2">Bounced</th><th className="text-right px-4 py-2">Unsub</th>
@@ -1007,8 +1011,8 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
 function LeadListTab({ audience, loading }: { audience: Audience | null; loading: boolean }) {
   const [q, setQ] = useState("");
   if (loading || !audience) return <TabLoading />;
-  if (!audience.configured) return <Empty text="Link a Smartlead campaign to see its leads." />;
-  if (audience.leads.length === 0) return <Empty text="No leads in this campaign yet." />;
+  if (!audience.configured) return <Empty text="Link a campaign to see its leads." />;
+  if (audience.leads.length === 0) return <Empty text={audience.syncing ? "Syncing campaign leads — they appear within ~30s." : "No leads in this campaign yet."} />;
   const ql = q.trim().toLowerCase();
   const rows = ql ? audience.leads.filter((l) => `${l.firstName} ${l.lastName} ${l.email} ${l.company}`.toLowerCase().includes(ql)) : audience.leads;
   return (

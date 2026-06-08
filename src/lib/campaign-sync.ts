@@ -1,0 +1,166 @@
+import { connectDB } from "./mongodb";
+import ClientCampaign from "./models/client-campaign";
+import CampaignSnapshot from "./models/campaign-snapshot";
+import {
+  fetchCampaignAnalytics,
+  fetchCampaignSequences,
+  fetchCampaignEmailAccounts,
+  fetchCampaignStatistics,
+  fetchCampaignLeads,
+  getCampaignReplyMetrics,
+  isSmartleadRateLimited,
+} from "./smartlead";
+
+function domainOf(email: string): string {
+  const d = (email || "").toLowerCase().trim().split("@")[1] || "";
+  return d.replace(/^www\./, "");
+}
+
+type LocalLite = { id: string; smartleadCampaignId?: number | null; projectId?: string };
+
+// Pull a campaign's Smartlead data into its snapshot. Runs on the WORKER only —
+// never on a page request. Bounded so a huge campaign can't run forever.
+export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
+  if (!local.smartleadCampaignId) return false;
+  const cid = String(local.smartleadCampaignId);
+  await connectDB();
+  await CampaignSnapshot.updateOne(
+    { localId: local.id },
+    { $set: { smartleadCampaignId: local.smartleadCampaignId, projectId: local.projectId || "", syncingAt: new Date() } },
+    { upsert: true },
+  );
+  try {
+    const [analytics, sequencesRaw, accountsRaw, replyMetrics] = await Promise.all([
+      fetchCampaignAnalytics(cid).catch(() => null),
+      fetchCampaignSequences(cid).catch(() => []),
+      fetchCampaignEmailAccounts(cid).catch(() => []),
+      getCampaignReplyMetrics(cid).catch(() => ({ uniqueReplyCount: 0, positiveReplyCount: 0 })),
+    ]);
+
+    const sequences = (sequencesRaw || [])
+      .map((s) => ({ step: s.seq_number || 0, delayDays: s.seq_delay_details?.delay_in_days || 0, subject: s.subject || "", body: s.email_body || "" }))
+      .filter((s) => s.step > 0 || s.subject || s.body)
+      .sort((a, b) => a.step - b.step);
+
+    const emailAccounts = (accountsRaw || []).map((a) => ({
+      fromName: a.from_name || "",
+      fromEmail: a.from_email || a.username || "",
+      dailyLimit: a.message_per_day || 0,
+      dailySent: a.warmup_details?.daily_sent_count ?? a.daily_sent_count ?? 0,
+      smtpOk: a.is_smtp_success !== false,
+      imapOk: a.is_imap_success !== false,
+      warmupStatus: a.warmup_details?.status || a.status || "",
+      warmupReputation: a.warmup_details?.warmup_reputation ?? null,
+      blocked: !!(a.is_blocked || a.is_banned),
+    }));
+
+    // ── sequence breakup + daily reach from /statistics (parallel batches, bounded)
+    const seq = new Map<number, { step: number; sent: number; opened: number; replied: number; bounced: number; unsubscribed: number }>();
+    const days = new Map<string, { date: string; sent: number; replied: number }>();
+    let statsSampled = false;
+    const SBATCH = 6, SMAX = 48;
+    for (let base = 0; base < SMAX; base += SBATCH) {
+      if (isSmartleadRateLimited()) { statsSampled = true; break; }
+      const pages = await Promise.all(Array.from({ length: SBATCH }, (_, i) => fetchCampaignStatistics(cid, { limit: 100, offset: (base + i) * 100 }).catch(() => null)));
+      let anyFull = false;
+      for (const resp of pages) {
+        const rows = (resp?.data as Array<Record<string, unknown>> | undefined) || [];
+        if (rows.length === 100) anyFull = true;
+        for (const r of rows) {
+          const step = Number(r.sequence_number) || 1;
+          if (!seq.has(step)) seq.set(step, { step, sent: 0, opened: 0, replied: 0, bounced: 0, unsubscribed: 0 });
+          const s = seq.get(step)!;
+          if (r.sent_time) s.sent++;
+          if (r.open_time) s.opened++;
+          if (r.reply_time) s.replied++;
+          if (r.is_bounced) s.bounced++;
+          if (r.is_unsubscribed) s.unsubscribed++;
+          const dk = r.sent_time ? new Date(String(r.sent_time)).toISOString().slice(0, 10) : "";
+          if (dk) { if (!days.has(dk)) days.set(dk, { date: dk, sent: 0, replied: 0 }); const d = days.get(dk)!; d.sent++; if (r.reply_time) d.replied++; }
+        }
+      }
+      if (!anyFull) break;
+      if (base + SBATCH >= SMAX) statsSampled = true;
+    }
+    const sequenceBreakup = Array.from(seq.values()).sort((a, b) => a.step - b.step);
+    const dailyReach = Array.from(days.values()).sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
+
+    // ── leads sample + total + status counts + coverage domains (bounded)
+    const leadRows: Array<Record<string, unknown>> = [];
+    let totalLeads = 0;
+    const first = await fetchCampaignLeads(cid, { limit: 100, offset: 0 }).catch(() => null);
+    totalLeads = first?.total_leads || 0;
+    leadRows.push(...((first?.data as Array<Record<string, unknown>>) || []));
+    if ((first?.data?.length || 0) === 100) {
+      const more = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => fetchCampaignLeads(cid, { limit: 100, offset: p * 100 }).catch(() => null)));
+      for (const m of more) leadRows.push(...((m?.data as Array<Record<string, unknown>>) || []));
+    }
+    const domains = new Set<string>();
+    const statusCounts: Record<string, number> = {};
+    const leadSample = leadRows.map((r) => {
+      const lead = (r.lead as Record<string, unknown>) || {};
+      const map = (r.campaign_lead_map as Record<string, unknown>) || {};
+      const email = String(lead.email || "");
+      const d = domainOf(email);
+      if (d) domains.add(d);
+      const status = String(map.status || r.status || "");
+      statusCounts[status || "in_sequence"] = (statusCounts[status || "in_sequence"] || 0) + 1;
+      return { email, firstName: String(lead.first_name || ""), lastName: String(lead.last_name || ""), company: String(lead.company_name || ""), title: String(lead.job_title || ""), status, lastRepliedAt: (map.last_replied_at as string) || null, repliedCount: Number(map.total_replied_count) || 0, domain: d };
+    });
+
+    await CampaignSnapshot.updateOne(
+      { localId: local.id },
+      { $set: {
+        analytics, sequences, emailAccounts, sequenceBreakup, dailyReach,
+        leadSample: leadSample.slice(0, 500), totalLeads: totalLeads || leadSample.length,
+        leadStatusCounts: statusCounts, coverageDomains: Array.from(domains),
+        uniqueReplies: replyMetrics.uniqueReplyCount, positiveReplies: replyMetrics.positiveReplyCount,
+        statsSampled, syncedAt: new Date(), syncingAt: null, requestedAt: null, lastError: "",
+      } },
+    );
+    return true;
+  } catch (e) {
+    await CampaignSnapshot.updateOne({ localId: local.id }, { $set: { syncingAt: null, lastError: e instanceof Error ? e.message : "sync failed" } }).catch(() => undefined);
+    return false;
+  }
+}
+
+const FULL_RESYNC_MS = 20 * 60_000;
+const TICK_MS = 30_000;
+const PER_TICK = 3;
+let started = false;
+
+async function tick(): Promise<void> {
+  if (isSmartleadRateLimited()) return;
+  try {
+    await connectDB();
+    const campaigns = await ClientCampaign.find({ smartleadCampaignId: { $ne: null } }).select("id smartleadCampaignId projectId").lean<LocalLite[]>();
+    if (campaigns.length === 0) return;
+    const snaps = await CampaignSnapshot.find({ localId: { $in: campaigns.map((c) => c.id) } }).select("localId syncedAt requestedAt").lean<Array<{ localId: string; syncedAt?: Date; requestedAt?: Date }>>();
+    const snapMap = new Map(snaps.map((s) => [s.localId, s]));
+    const now = Date.now();
+    const due = campaigns.filter((c) => {
+      const s = snapMap.get(c.id);
+      if (!s || !s.syncedAt) return true;
+      if (s.requestedAt && (!s.syncedAt || new Date(s.requestedAt) > new Date(s.syncedAt))) return true;
+      return now - new Date(s.syncedAt).getTime() > FULL_RESYNC_MS;
+    });
+    // Requested-first so a just-opened campaign syncs next.
+    due.sort((a, b) => {
+      const sa = snapMap.get(a.id)?.requestedAt ? 1 : 0;
+      const sb = snapMap.get(b.id)?.requestedAt ? 1 : 0;
+      return sb - sa;
+    });
+    for (const c of due.slice(0, PER_TICK)) {
+      if (isSmartleadRateLimited()) break;
+      await syncCampaignSnapshot(c);
+    }
+  } catch { /* ignore */ }
+}
+
+export function startCampaignBackgroundSync(): void {
+  if (started) return;
+  started = true;
+  setInterval(() => { void tick(); }, TICK_MS);
+  setTimeout(() => { void tick(); }, 5_000);
+}

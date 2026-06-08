@@ -10,4 +10,6 @@ export async function register() {
   const { startInboxBackgroundSync } = await import("@/lib/inbox-background-sync");
   startInboxBackgroundSync();
   await import("@/lib/scheduled-send");
+  const { startCampaignBackgroundSync } = await import("@/lib/campaign-sync");
+  startCampaignBackgroundSync();
 }

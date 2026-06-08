@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import ClientDetail from "@/lib/models/client-detail";
+import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import {
   fetchCampaignAnalytics,
   fetchCampaignAnalyticsByDate,
@@ -174,32 +175,41 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }));
   }
 
+  // DB-ONLY: read the worker-maintained snapshot — never call Smartlead here, so
+  // page traffic can never overload Smartlead or the server.
   let smartleadAnalytics: Record<string, unknown> | null = null;
   let smartleadSequences: unknown[] = [];
   let trend: TrendBuckets = emptyTrend(rangeDays);
+  let syncing = false;
   if (includeMetrics && campaign.smartleadCampaignId) {
-    const slId = String(campaign.smartleadCampaignId);
-    const [analyticsRes, sequencesRes, replyMetricsRes, trendRes] = await Promise.all([
-      fetchCampaignAnalytics(slId).catch(() => null),
-      fetchCampaignSequences(slId).catch(() => [] as unknown[]),
-      getCampaignReplyMetrics(slId).catch(() => ({ uniqueReplyCount: 0, positiveReplyCount: 0 })),
-      buildDailyTrend(slId, rangeDays, allMeetings).catch(() => emptyTrend(rangeDays)),
-    ]);
-    if (analyticsRes) {
-      smartleadAnalytics = {
-        ...(analyticsRes as unknown as Record<string, unknown>),
-        unique_reply_count: replyMetricsRes.uniqueReplyCount,
-        positive_reply_count: replyMetricsRes.positiveReplyCount,
+    const snap = await CampaignSnapshot.findOne({ localId: id })
+      .select("analytics sequences dailyReach uniqueReplies positiveReplies syncedAt")
+      .lean<{ analytics?: Record<string, unknown>; sequences?: unknown[]; dailyReach?: Array<{ date: string; sent: number; replied: number }>; uniqueReplies?: number; positiveReplies?: number; syncedAt?: Date } | null>();
+    if (snap?.syncedAt) {
+      smartleadAnalytics = snap.analytics ? { ...snap.analytics, unique_reply_count: snap.uniqueReplies || 0, positive_reply_count: snap.positiveReplies || 0 } : null;
+      smartleadSequences = snap.sequences || [];
+      const { labels, isoDates } = buildDayWindow(rangeDays);
+      const reach = new Map((snap.dailyReach || []).map((d) => [d.date, d]));
+      const meetByDay = new Map<string, number>();
+      for (const m of allMeetings) { const md = String(m.meetingDate || "").slice(0, 10); if (md) meetByDay.set(md, (meetByDay.get(md) || 0) + 1); }
+      trend = {
+        rangeDays, labels, isoDates,
+        sent: isoDates.map((d) => reach.get(d)?.sent || 0),
+        opens: isoDates.map(() => 0),
+        replies: isoDates.map((d) => reach.get(d)?.replied || 0),
+        meetings: isoDates.map((d) => meetByDay.get(d) || 0),
       };
+    } else {
+      syncing = true;
+      await CampaignSnapshot.updateOne({ localId: id }, { $set: { requestedAt: new Date(), smartleadCampaignId: campaign.smartleadCampaignId, projectId: campaign.projectId || "" } }, { upsert: true }).catch(() => undefined);
     }
-    smartleadSequences = sequencesRes;
-    trend = trendRes;
   }
 
   return NextResponse.json({
     campaign: rest,
     smartleadAnalytics,
     smartleadSequences,
+    syncing,
     derived: {
       meetingsBooked,
       signups,
