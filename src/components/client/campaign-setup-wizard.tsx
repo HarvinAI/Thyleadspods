@@ -188,6 +188,7 @@ export default function CampaignSetupWizard({
   projectId,
   actorEmail,
   initialSequences,
+  initialLeads,
   onClose,
   onDone,
 }: {
@@ -197,15 +198,16 @@ export default function CampaignSetupWizard({
   projectId: string;
   actorEmail: string;
   initialSequences?: SeqStep[];
+  initialLeads?: ReviewLead[];
   onClose: () => void;
   onDone?: () => void;
 }) {
-  const isEdit = !!(initialSequences && initialSequences.length);
+  const isEdit = !!((initialSequences && initialSequences.length) || (initialLeads && initialLeads.length));
   const [step, setStep] = useState<StepKey>("leads");
   const [name, setName] = useState(campaignName || "Untitled Campaign");
   const [done, setDone] = useState<Set<StepKey>>(() => isEdit ? new Set(STEPS.map((s) => s.key)) : new Set());
   const [seqSteps, setSeqSteps] = useState<SeqStep[] | null>(initialSequences && initialSequences.length ? initialSequences : null);
-  const [importedLeads, setImportedLeads] = useState<ReviewLead[]>([]);
+  const [importedLeads, setImportedLeads] = useState<ReviewLead[]>(initialLeads || []);
   const [setupDone, setSetupDone] = useState<SetupState>({ sender: false, schedule: false, settings: false });
   const stepIndex = STEPS.findIndex((s) => s.key === step);
 
@@ -248,7 +250,7 @@ export default function CampaignSetupWizard({
 
       <div className="flex-1 overflow-y-auto">
         {step === "leads" && (
-          <ImportLeadsStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} onImported={addImported} onNext={goNext} />
+          <ImportLeadsStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} importedLeads={importedLeads} onImported={addImported} onNext={goNext} />
         )}
         {step === "sequences" && (
           <SequencesStep smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} value={seqSteps} onChange={setSeqSteps} onBack={goBack} onNext={goNext} />
@@ -317,7 +319,7 @@ function GhostBtn({ onClick, children }: { onClick: () => void; children: React.
   );
 }
 
-function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, onImported, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; onImported: (rows: ReviewLead[]) => void; onNext: () => void }) {
+function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedLeads, onImported, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; importedLeads: ReviewLead[]; onImported: (rows: ReviewLead[]) => void; onNext: () => void }) {
   const [source, setSource] = useState<LeadSource>("existing");
   const [stagedLeads, setStagedLeads] = useState<LeadInput[]>([]);
   const [pushing, setPushing] = useState(false);
@@ -360,6 +362,24 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, onImporte
             {stagedCount > 0 ? <><strong className="text-slate-700">{stagedCount}</strong> leads staged{result && <span className="ml-2 text-emerald-600 font-semibold">· ✓ {result}</span>}</> : result ? <span className="text-emerald-600 font-semibold">✓ {result}</span> : "Pick a source to add leads to this campaign."}
           </p>
         </div>
+
+        {importedLeads.length > 0 && (
+          <details className="bg-emerald-50/60 border border-emerald-200 rounded-xl" open>
+            <summary className="cursor-pointer px-4 py-2.5 text-[13px] font-semibold text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 size={15} className="text-emerald-600" /> {importedLeads.length} lead{importedLeads.length === 1 ? "" : "s"} added to this campaign
+            </summary>
+            <div className="max-h-[160px] overflow-y-auto px-4 pb-3 divide-y divide-emerald-100/70">
+              {importedLeads.slice(0, 300).map((l, i) => (
+                <div key={l.email + i} className="py-1.5 text-[12px] flex items-center gap-2">
+                  <span className="font-medium text-slate-800">{[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}</span>
+                  <span className="text-slate-500">{l.email}</span>
+                  {l.company_name && <span className="text-slate-400">· {l.company_name}</span>}
+                </div>
+              ))}
+              {importedLeads.length > 300 && <div className="py-1.5 text-[11px] text-slate-400">…and {importedLeads.length - 300} more</div>}
+            </div>
+          </details>
+        )}
 
         <div className="grid grid-cols-[200px_1fr] gap-5">
           <nav className="space-y-1">

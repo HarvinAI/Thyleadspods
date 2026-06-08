@@ -115,7 +115,7 @@ export default function CampaignDetails({
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<LocalCampaign | null>(null);
   const [linkingFor, setLinkingFor] = useState<SmartleadCampaign | null>(null);
-  const [setupWizard, setSetupWizard] = useState<{ smartleadCampaignId: number; campaignName: string; localCampaignId?: string; initialSequences?: Array<{ subject: string; body: string; delayDays: number }> } | null>(null);
+  const [setupWizard, setSetupWizard] = useState<{ smartleadCampaignId: number; campaignName: string; localCampaignId?: string; initialSequences?: Array<{ subject: string; body: string; delayDays: number }>; initialLeads?: Array<{ email: string; first_name: string; last_name: string; company_name: string }> } | null>(null);
 
   const load = useCallback(async () => {
     if (!projectId) return;
@@ -144,9 +144,9 @@ export default function CampaignDetails({
     if (!editCampaignId || campaigns.length === 0) return;
     const target = campaigns.find((c) => c.id === editCampaignId);
     if (!target) return;
-    setEditing(target);
-    setShowForm(true);
+    void editInWizard(target);
     onConsumedEditId?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editCampaignId, campaigns, onConsumedEditId]);
 
   const merged = useMemo<MergedRow[]>(() => {
@@ -209,22 +209,35 @@ export default function CampaignDetails({
     setCreating(true);
     try {
       let initialSequences: Array<{ subject: string; body: string; delayDays: number }> | undefined;
+      let initialLeads: Array<{ email: string; first_name: string; last_name: string; company_name: string }> | undefined;
       try {
-        const res = await fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}?metrics=0`, { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
+        const [detRes, audRes] = await Promise.all([
+          fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}?metrics=0`, { cache: "no-store" }),
+          fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}/audience`, { cache: "no-store" }),
+        ]);
+        if (detRes.ok) {
+          const data = await detRes.json();
           const raw = Array.isArray(data?.smartleadSequences) ? data.smartleadSequences : [];
           const mapped = raw
             .map((s: Record<string, unknown>) => ({ subject: String(s.subject || ""), body: String(s.body || ""), delayDays: Number(s.delayDays) || 0 }))
             .filter((s: { subject: string; body: string }) => s.subject || s.body);
           if (mapped.length) initialSequences = mapped;
         }
-      } catch { /* fall through with no pre-filled sequences */ }
+        if (audRes.ok) {
+          const aud = await audRes.json();
+          const leadRows = Array.isArray(aud?.leads) ? aud.leads : [];
+          const mappedLeads = leadRows
+            .map((l: Record<string, unknown>) => ({ email: String(l.email || ""), first_name: String(l.firstName || l.first_name || ""), last_name: String(l.lastName || l.last_name || ""), company_name: String(l.company || l.company_name || "") }))
+            .filter((l: { email: string }) => l.email);
+          if (mappedLeads.length) initialLeads = mappedLeads;
+        }
+      } catch { /* fall through with no pre-filled data */ }
       setSetupWizard({
         smartleadCampaignId: Number(c.smartleadCampaignId),
         campaignName: c.name || "Campaign",
         localCampaignId: c.id,
         initialSequences,
+        initialLeads,
       });
     } finally {
       setCreating(false);
@@ -438,6 +451,7 @@ export default function CampaignDetails({
           campaignName={setupWizard.campaignName}
           localCampaignId={setupWizard.localCampaignId}
           initialSequences={setupWizard.initialSequences}
+          initialLeads={setupWizard.initialLeads}
           projectId={projectId}
           actorEmail={user?.email || ""}
           onClose={() => setSetupWizard(null)}
