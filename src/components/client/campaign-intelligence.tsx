@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { X, Loader2, Pencil, Download, ArrowLeft, ChevronRight, Send, MessageSquare, Calendar, CheckCircle2, ThumbsUp, ThumbsDown, Activity, Layers, Users, BarChart3, FileText, Sparkles, Settings, ThumbsUp as PositiveIcon } from "lucide-react";
 import type { LocalCampaign } from "@/components/client/campaign-details";
@@ -74,16 +74,14 @@ type Audience = {
 
 type EmailAccount = { fromName: string; fromEmail: string; dailyLimit: number; dailySent: number; minTimeGap: number; smtpOk: boolean; imapOk: boolean; warmupStatus: string; warmupReputation: string | number | null; blocked: boolean; issue: string };
 type SeqRow = { step: number; sent: number; opened: number; clicked: number; replied: number; bounced: number; unsubscribed: number };
-type DayRow = { date: string; sent: number; opened: number; clicked: number; replied: number; bounced: number };
-type SmartleadDetail = {
-  configured: boolean;
-  analytics: Record<string, unknown> | null;
-  replyMetrics: { uniqueReplyCount: number; positiveReplyCount: number };
-  emailAccounts: EmailAccount[];
-  sequenceBreakup: SeqRow[];
-  dailyReach: DayRow[];
-  statsSampled: boolean;
-};
+type SmartleadDetail = { configured: boolean; analytics: Record<string, unknown> | null; emailAccounts: EmailAccount[] };
+type SeqData = { configured: boolean; sequenceBreakup: SeqRow[]; statsSampled: boolean };
+
+// Per-campaign client caches so re-opening a campaign/tab is instant (the data
+// is also shared-cached server-side; this avoids even the round-trip on revisit).
+const CAMP_SL_CACHE = new Map<string, SmartleadDetail>();
+const CAMP_SEQ_CACHE = new Map<string, SeqData>();
+const CAMP_AUD_CACHE = new Map<string, Audience>();
 
 const SIGNAL_KEYS: SignalKey[] = ["funding", "hiring", "bulkHiring", "expansion", "firing"];
 const SIGNAL_LABEL: Record<SignalKey, string> = { funding: "Funding", hiring: "Hiring", bulkHiring: "Bulk Hiring", expansion: "Expansion", firing: "Layoffs" };
@@ -133,10 +131,12 @@ export default function CampaignIntelligence({
   const [rangeDays, setRangeDays] = useState<number>(14);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [audience, setAudience] = useState<Audience | null>(null);
+  const [audience, setAudience] = useState<Audience | null>(() => (resolvedId && CAMP_AUD_CACHE.get(resolvedId)) || null);
   const [audienceLoading, setAudienceLoading] = useState(false);
-  const [sl, setSl] = useState<SmartleadDetail | null>(null);
+  const [sl, setSl] = useState<SmartleadDetail | null>(() => (resolvedId && CAMP_SL_CACHE.get(resolvedId)) || null);
   const [slLoading, setSlLoading] = useState(false);
+  const [seqData, setSeqData] = useState<SeqData | null>(() => (resolvedId && CAMP_SEQ_CACHE.get(resolvedId)) || null);
+  const [seqLoading, setSeqLoading] = useState(false);
 
   useEffect(() => {
     if (!resolvedId) return;
@@ -159,9 +159,15 @@ export default function CampaignIntelligence({
     return () => { cancelled = true; };
   }, [resolvedId, rangeDays, refreshKey]);
 
-  // Lazily load the Smartlead detail (sender accounts, sequence breakup, daily
-  // reach) for the Performance + Analytics tabs.
-  useEffect(() => { setSl(null); }, [resolvedId, refreshKey]);
+  // On a manual refresh, drop the per-campaign client caches so everything re-fetches.
+  const didMountRef = useRef(false);
+  useEffect(() => {
+    if (!didMountRef.current) { didMountRef.current = true; return; }
+    if (resolvedId) { CAMP_SL_CACHE.delete(resolvedId); CAMP_SEQ_CACHE.delete(resolvedId); CAMP_AUD_CACHE.delete(resolvedId); }
+    setSl(null); setSeqData(null); setAudience(null);
+  }, [refreshKey, resolvedId]);
+
+  // Fast detail (sender accounts) for Performance + Analytics tabs.
   useEffect(() => {
     if (!resolvedId || sl || slLoading) return;
     if (!["performance", "analytics"].includes(tab)) return;
@@ -171,25 +177,38 @@ export default function CampaignIntelligence({
       try {
         const res = await fetch(`/api/client-campaigns/${encodeURIComponent(resolvedId)}/smartlead-detail`, { cache: "no-store" });
         const data = await res.json();
-        if (!cancelled && res.ok) setSl(data);
+        if (!cancelled && res.ok) { setSl(data); CAMP_SL_CACHE.set(resolvedId, data); }
       } catch { /* ignore */ } finally { if (!cancelled) setSlLoading(false); }
     })();
     return () => { cancelled = true; };
   }, [resolvedId, tab, sl, slLoading]);
 
-  // Lazily load the campaign audience (leads → accounts → signals) the first
-  // time a tab that needs it is opened. Re-fetched when the campaign reloads.
-  useEffect(() => { setAudience(null); }, [resolvedId, refreshKey]);
+  // Heavy per-step sequence breakup — only on the Analytics tab.
+  useEffect(() => {
+    if (!resolvedId || seqData || seqLoading || tab !== "analytics") return;
+    let cancelled = false;
+    (async () => {
+      setSeqLoading(true);
+      try {
+        const res = await fetch(`/api/client-campaigns/${encodeURIComponent(resolvedId)}/sequence-breakup`, { cache: "no-store" });
+        const data = await res.json();
+        if (!cancelled && res.ok) { setSeqData(data); CAMP_SEQ_CACHE.set(resolvedId, data); }
+      } catch { /* ignore */ } finally { if (!cancelled) setSeqLoading(false); }
+    })();
+    return () => { cancelled = true; };
+  }, [resolvedId, tab, seqData, seqLoading]);
+
+  // Campaign audience (leads → accounts → signals) for Lead List + Signals.
   useEffect(() => {
     if (!resolvedId || audience || audienceLoading) return;
-    if (!["leads", "coverage", "signals"].includes(tab)) return;
+    if (!["leads", "signals"].includes(tab)) return;
     let cancelled = false;
     (async () => {
       setAudienceLoading(true);
       try {
         const res = await fetch(`/api/client-campaigns/${encodeURIComponent(resolvedId)}/audience`, { cache: "no-store" });
         const data = await res.json();
-        if (!cancelled && res.ok) setAudience(data);
+        if (!cancelled && res.ok) { setAudience(data); CAMP_AUD_CACHE.set(resolvedId, data); }
       } catch { /* ignore */ } finally { if (!cancelled) setAudienceLoading(false); }
     })();
     return () => { cancelled = true; };
@@ -314,7 +333,7 @@ export default function CampaignIntelligence({
       ) : tab === "performance" ? (
         <PerformanceTab sl={sl} slLoading={slLoading} campaign={resolvedCampaign} analytics={{ sent, uniqueOpens, uniqueReplies, positive, bounces, total, meetingsBooked, signups }} />
       ) : tab === "analytics" ? (
-        <AnalyticsTab sl={sl} slLoading={slLoading} analytics={{ sent, uniqueOpens, uniqueReplies, positive, bounces, total }} />
+        <AnalyticsTab seqData={seqData} seqLoading={seqLoading} trend={detail?.derived.trend} analytics={{ sent, uniqueOpens, uniqueReplies, positive, bounces, total }} />
       ) : tab === "templates" ? (
         <TemplatesTab campaign={resolvedCampaign} />
       ) : tab === "leads" ? (
@@ -921,10 +940,11 @@ function PerformanceTab({ sl, slLoading, campaign, analytics }: { sl: SmartleadD
 }
 
 // ── Analytics: email reach + daily reach + sequence breakup ──
-function AnalyticsTab({ sl, slLoading, analytics }: { sl: SmartleadDetail | null; slLoading: boolean; analytics: { sent: number; uniqueOpens: number; uniqueReplies: number; positive: number; bounces: number; total: number } }) {
+function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqData | null; seqLoading: boolean; trend?: Trend; analytics: { sent: number; uniqueOpens: number; uniqueReplies: number; positive: number; bounces: number; total: number } }) {
   const a = analytics;
-  const seq = sl?.sequenceBreakup || [];
-  const daily = sl?.dailyReach || [];
+  const seq = seqData?.sequenceBreakup || [];
+  // Daily reach comes from the already-loaded campaign trend — instant, no extra call.
+  const daily = (trend?.isoDates || []).map((date, i) => ({ date, sent: trend?.sent[i] || 0, replied: trend?.replies[i] || 0 })).filter((d) => d.sent > 0 || d.replied > 0);
   const maxDay = Math.max(1, ...daily.map((d) => d.sent));
   const rate = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : "—");
   return (
@@ -938,8 +958,8 @@ function AnalyticsTab({ sl, slLoading, analytics }: { sl: SmartleadDetail | null
 
       {/* Daily email reach */}
       <div className="rounded-xl border border-slate-200 bg-white p-5">
-        <h3 className="text-sm font-bold text-slate-900 mb-4">Email Reach Breakup <span className="text-[11px] font-normal text-slate-400">(last {daily.length} active days)</span></h3>
-        {slLoading && !sl ? <TabLoading /> : daily.length === 0 ? <p className="text-[13px] text-slate-400 py-6 text-center">No send activity yet.</p> : (
+        <h3 className="text-sm font-bold text-slate-900 mb-4">Email Reach Breakup <span className="text-[11px] font-normal text-slate-400">(active days)</span></h3>
+        {daily.length === 0 ? <p className="text-[13px] text-slate-400 py-6 text-center">No send activity yet.</p> : (
           <div className="flex items-end gap-2 h-44 overflow-x-auto">
             {daily.map((d) => (
               <div key={d.date} className="flex flex-col items-center gap-1 min-w-[44px] flex-1">
@@ -958,8 +978,8 @@ function AnalyticsTab({ sl, slLoading, analytics }: { sl: SmartleadDetail | null
 
       {/* Sequence breakup */}
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-slate-100 text-sm font-bold text-slate-900">Sequence Breakup{sl?.statsSampled && <span className="ml-2 text-[10px] font-normal text-amber-600">(sampled — large campaign)</span>}</div>
-        {slLoading && !sl ? <TabLoading /> : seq.length === 0 ? <div className="px-4 py-8 text-center text-[13px] text-slate-400">No sequence activity yet.</div> : (
+        <div className="px-4 py-2.5 border-b border-slate-100 text-sm font-bold text-slate-900">Sequence Breakup{seqData?.statsSampled && <span className="ml-2 text-[10px] font-normal text-amber-600">(sampled — large campaign)</span>}</div>
+        {seqLoading && !seqData ? <TabLoading /> : seq.length === 0 ? <div className="px-4 py-8 text-center text-[13px] text-slate-400">No sequence activity yet.</div> : (
           <table className="w-full text-[12.5px]">
             <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50"><tr>
               <th className="text-left px-4 py-2">Step</th><th className="text-right px-4 py-2">Sent</th><th className="text-right px-4 py-2">Opened</th><th className="text-right px-4 py-2">Replied</th><th className="text-right px-4 py-2">Bounced</th><th className="text-right px-4 py-2">Unsub</th>
