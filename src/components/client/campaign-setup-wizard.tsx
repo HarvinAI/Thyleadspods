@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Upload, ClipboardPaste, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles } from "lucide-react";
+import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Upload, ClipboardPaste, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck } from "lucide-react";
+import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 
 type EmailAccount = {
   id: number;
@@ -283,7 +284,7 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, onNext }:
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex-1 max-w-5xl mx-auto w-full px-6 py-6 space-y-4">
+      <div className="flex-1 w-full px-8 py-6 space-y-4">
         <div>
           <h1 className="text-lg font-bold text-slate-900">Import your leads</h1>
           <p className="text-[13px] text-slate-500 mt-0.5">
@@ -331,19 +332,148 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, onNext }:
   );
 }
 
-function SequencesStep({ onBack, onNext }: { smartleadCampaignId: number; actorEmail: string; onBack: () => void; onNext: () => void }) {
+type SeqStep = { subject: string; body: string; delayDays: number };
+
+const MERGE_TAGS = [
+  { tag: "{{first_name}}", label: "First name" },
+  { tag: "{{last_name}}", label: "Last name" },
+  { tag: "{{company_name}}", label: "Company" },
+  { tag: "{{email}}", label: "Email" },
+];
+
+function SequencesStep({ smartleadCampaignId, actorEmail, onBack, onNext }: { smartleadCampaignId: number; actorEmail: string; onBack: () => void; onNext: () => void }) {
+  const [steps, setSteps] = useState<SeqStep[]>([{ subject: "", body: "", delayDays: 0 }]);
+  const [active, setActive] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [focusField, setFocusField] = useState<"subject" | "body">("body");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/sequences?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+        const data = await res.json();
+        if (cancelled) return;
+        const raw = Array.isArray(data?.sequences) ? data.sequences : [];
+        const mapped: SeqStep[] = raw
+          .map((s: Record<string, unknown>) => {
+            const variant = Array.isArray((s as { seq_variants?: unknown[] }).seq_variants) ? ((s as { seq_variants?: Array<Record<string, unknown>> }).seq_variants || [])[0] : undefined;
+            return {
+              subject: String(s.subject || variant?.subject || ""),
+              body: String(s.email_body || variant?.email_body || ""),
+              delayDays: Number((s.seq_delay_details as { delay_in_days?: number } | undefined)?.delay_in_days) || 0,
+            };
+          });
+        if (mapped.length) setSteps(mapped);
+      } catch {}
+      finally { if (!cancelled) setLoading(false); }
+    })();
+    return () => { cancelled = true; };
+  }, [smartleadCampaignId, actorEmail]);
+
+  function update(i: number, patch: Partial<SeqStep>) {
+    setSteps((prev) => prev.map((s, idx) => idx === i ? { ...s, ...patch } : s));
+  }
+  function addStep() {
+    setSteps((prev) => [...prev, { subject: "", body: "", delayDays: 2 }]);
+    setActive(steps.length);
+  }
+  function removeStep(i: number) {
+    if (steps.length === 1) return;
+    setSteps((prev) => prev.filter((_, idx) => idx !== i));
+    setActive((a) => Math.max(0, a >= i ? a - 1 : a));
+  }
+  function insertTag(tag: string) {
+    const cur = steps[active];
+    if (!cur) return;
+    if (focusField === "subject") update(active, { subject: (cur.subject || "") + tag });
+    else update(active, { body: (cur.body || "") + tag });
+  }
+
+  async function save(): Promise<boolean> {
+    const cleaned = steps.map((s, i) => ({ step: i + 1, delayDays: i === 0 ? 0 : Math.max(0, s.delayDays || 0), subject: s.subject.trim(), body: s.body.trim() }));
+    if (cleaned.every((s) => !s.subject && !s.body)) return true;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/sequences`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, steps: cleaned }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Save failed");
+      return true;
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to save sequence");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) return <div className="py-24 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading sequence…</div>;
+
+  const cur = steps[active];
+
   return (
     <div className="flex flex-col h-full">
-      <div className="flex-1 max-w-3xl mx-auto w-full px-6 py-16">
-        <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center">
-          <div className="h-12 w-12 rounded-2xl bg-violet-50 flex items-center justify-center mx-auto mb-4"><Layers size={22} className="text-[#6800FF]" /></div>
-          <h2 className="text-lg font-bold text-slate-900">Email sequence editor</h2>
-          <p className="text-[13px] text-slate-500 mt-1.5 max-w-md mx-auto">The full multi-step sequence builder (subject, body, merge tags, follow-up delays) lands in the next update. For now you can continue and configure sending.</p>
+      <div className="flex-1 w-full px-8 py-6">
+        <h1 className="text-lg font-bold text-slate-900 mb-4">Build your email sequence</h1>
+        <div className="grid grid-cols-[240px_1fr] gap-5">
+          <div className="space-y-2">
+            {steps.map((s, i) => (
+              <button key={i} onClick={() => setActive(i)} className={`w-full text-left px-4 py-3 rounded-xl border transition-colors ${active === i ? "border-[#6800FF] bg-violet-50" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-[13px] font-bold text-slate-900">Email {i + 1}</span>
+                  {i > 0 && <span className="text-[11px] text-slate-400">+{s.delayDays || 0}d</span>}
+                </div>
+                <p className="text-[11.5px] text-slate-500 truncate mt-0.5">{s.subject || "(no subject)"}</p>
+              </button>
+            ))}
+            <button onClick={addStep} className="w-full px-4 py-2.5 rounded-xl border border-dashed border-slate-300 text-[12.5px] font-semibold text-[#6800FF] hover:bg-violet-50">+ Add follow-up</button>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-bold text-slate-900">Email {active + 1}</h2>
+              {steps.length > 1 && <button onClick={() => removeStep(active)} className="text-[12px] font-semibold text-rose-500 hover:text-rose-600">Remove step</button>}
+            </div>
+
+            {active > 0 && (
+              <div className="flex items-center gap-2">
+                <span className="text-[12.5px] text-slate-600">Wait</span>
+                <input type="number" min={0} value={cur.delayDays} onChange={(e) => update(active, { delayDays: Math.max(0, Number(e.target.value) || 0) })} className="w-20 px-3 py-1.5 border border-slate-200 rounded-lg text-[13px] focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
+                <span className="text-[12.5px] text-slate-600">days after the previous email, then send.</span>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-[12px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Subject</label>
+              <input value={cur.subject} onFocus={() => setFocusField("subject")} onChange={(e) => update(active, { subject: e.target.value })} className={inputCls} placeholder="Quick question, {{first_name}}" />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-[12px] font-bold uppercase tracking-wider text-slate-500">Body</label>
+                <div className="flex items-center gap-1.5">
+                  {MERGE_TAGS.map((m) => (
+                    <button key={m.tag} onClick={() => insertTag(m.tag)} title={`Insert ${m.label}`} className="px-2 py-0.5 text-[11px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded">{m.label}</button>
+                  ))}
+                </div>
+              </div>
+              <textarea value={cur.body} onFocus={() => setFocusField("body")} onChange={(e) => update(active, { body: e.target.value })} rows={12} className={`${inputCls} resize-none leading-relaxed`} placeholder={"Hi {{first_name}},\n\nI noticed {{company_name}} is …\n\nWorth a quick chat?"} />
+              <p className="text-[11.5px] text-slate-400 mt-1.5">Merge tags like <code>{"{{first_name}}"}</code> are replaced per lead. Basic HTML is supported.</p>
+            </div>
+          </div>
         </div>
       </div>
+
       <BottomBar>
         <GhostBtn onClick={onBack}><ArrowLeft size={14} /> Back</GhostBtn>
-        <PrimaryBtn onClick={onNext}>Save & Next <ChevronRight size={15} /></PrimaryBtn>
+        <PrimaryBtn onClick={async () => { const ok = await save(); if (ok) onNext(); }} disabled={saving}>
+          {saving ? <Loader2 size={14} className="animate-spin" /> : null} {saving ? "Saving…" : "Save & Next"} {!saving && <ChevronRight size={15} />}
+        </PrimaryBtn>
       </BottomBar>
     </div>
   );
@@ -846,8 +976,74 @@ function Radio({ checked, onChange }: { checked: boolean; onChange: () => void }
   );
 }
 
+type ReviewLead = { email: string; first_name: string; last_name: string; company_name: string };
+
+function fillMergeTags(text: string, lead: ReviewLead | null): string {
+  if (!text) return "";
+  const map: Record<string, string> = {
+    first_name: lead?.first_name || "there",
+    firstname: lead?.first_name || "there",
+    "first name": lead?.first_name || "there",
+    last_name: lead?.last_name || "",
+    lastname: lead?.last_name || "",
+    "last name": lead?.last_name || "",
+    company_name: lead?.company_name || "your company",
+    company: lead?.company_name || "your company",
+    email: lead?.email || "",
+  };
+  return text.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_m, key: string) => {
+    const k = String(key).toLowerCase().trim();
+    return k in map ? map[k] : `{{${key}}}`;
+  });
+}
+
 function FinalReviewStep({ onBack, onDone, smartleadCampaignId, actorEmail, name }: { smartleadCampaignId: number; actorEmail: string; name: string; onBack: () => void; onDone: () => void }) {
+  const [leads, setLeads] = useState<ReviewLead[]>([]);
+  const [steps, setSteps] = useState<SeqStep[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedEmail, setSelectedEmail] = useState<string>("");
+  const [stepIdx, setStepIdx] = useState(0);
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [search, setSearch] = useState("");
   const [starting, setStarting] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [leadsRes, seqRes] = await Promise.all([
+          fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/leads?actor=${encodeURIComponent(actorEmail)}&limit=100&offset=0`, { cache: "no-store" }),
+          fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/sequences?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" }),
+        ]);
+        const leadsData = await leadsRes.json();
+        const seqData = await seqRes.json();
+        if (cancelled) return;
+        const rows = Array.isArray(leadsData?.data) ? leadsData.data : [];
+        const mappedLeads: ReviewLead[] = rows.map((r: Record<string, unknown>) => {
+          const l = (r.lead as Record<string, unknown>) || r;
+          return { email: String(l.email || ""), first_name: String(l.first_name || ""), last_name: String(l.last_name || ""), company_name: String(l.company_name || "") };
+        }).filter((l: ReviewLead) => l.email);
+        setLeads(mappedLeads);
+        if (mappedLeads[0]) setSelectedEmail(mappedLeads[0].email);
+        const rawSeq = Array.isArray(seqData?.sequences) ? seqData.sequences : [];
+        const mappedSteps: SeqStep[] = rawSeq.map((s: Record<string, unknown>) => {
+          const variant = Array.isArray((s as { seq_variants?: unknown[] }).seq_variants) ? ((s as { seq_variants?: Array<Record<string, unknown>> }).seq_variants || [])[0] : undefined;
+          return { subject: String(s.subject || variant?.subject || ""), body: String(s.email_body || variant?.email_body || ""), delayDays: Number((s.seq_delay_details as { delay_in_days?: number } | undefined)?.delay_in_days) || 0 };
+        });
+        setSteps(mappedSteps);
+      } catch {}
+      finally { if (!cancelled) setLoading(false); }
+    })();
+    return () => { cancelled = true; };
+  }, [smartleadCampaignId, actorEmail]);
+
+  const lead = useMemo(() => leads.find((l) => l.email === selectedEmail) || null, [leads, selectedEmail]);
+  const step = steps[stepIdx];
+  const filteredLeads = useMemo(() => {
+    const q = search.toLowerCase().trim();
+    if (!q) return leads;
+    return leads.filter((l) => `${l.first_name} ${l.last_name} ${l.email} ${l.company_name}`.toLowerCase().includes(q));
+  }, [leads, search]);
 
   async function start() {
     if (!confirm(`Start campaign "${name}" now? Emails will begin sending per your schedule.`)) return;
@@ -868,17 +1064,66 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, actorEmail, name
     }
   }
 
+  if (loading) return <div className="py-24 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading review…</div>;
+
   return (
     <div className="flex flex-col h-full">
-      <div className="flex-1 max-w-3xl mx-auto w-full px-6 py-16">
-        <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center">
-          <div className="h-12 w-12 rounded-2xl bg-violet-50 flex items-center justify-center mx-auto mb-4"><Send size={20} className="text-[#6800FF]" /></div>
-          <h2 className="text-lg font-bold text-slate-900">Final review</h2>
-          <p className="text-[13px] text-slate-500 mt-1.5 max-w-md mx-auto">The per-lead mail preview, spam test, and test-email tools arrive in the next update. You can start the campaign now — it will send per your schedule and sender accounts.</p>
+      <div className="flex-1 grid grid-cols-[320px_1fr] overflow-hidden">
+        <div className="border-r border-slate-200 bg-white flex flex-col min-h-0">
+          <div className="px-4 pt-4 pb-2">
+            <h2 className="text-[15px] font-bold text-slate-900">Review Your Mail Individually</h2>
+            <div className="relative mt-2.5">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, email id…" className="w-full pl-8 pr-3 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            {filteredLeads.length === 0 ? (
+              <div className="px-4 py-8 text-center text-[12.5px] text-slate-400">No leads imported yet. Add leads in step 1.</div>
+            ) : filteredLeads.map((l) => {
+              const on = l.email === selectedEmail;
+              return (
+                <button key={l.email} onClick={() => setSelectedEmail(l.email)} className={`w-full text-left px-4 py-3 border-l-2 border-b border-slate-50 ${on ? "border-l-[#6800FF] bg-violet-50/50" : "border-l-transparent hover:bg-slate-50"}`}>
+                  <div className="text-[13.5px] font-semibold text-slate-900 truncate">{[l.first_name, l.last_name].filter(Boolean).join(" ") || l.email}</div>
+                  <div className="text-[12px] text-slate-500 truncate">{l.email}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="overflow-y-auto p-6">
+          <div className="flex items-center justify-between mb-4">
+            <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5">
+              <button onClick={() => setDevice("desktop")} className={`p-1.5 rounded ${device === "desktop" ? "bg-[#6800FF] text-white" : "text-slate-500"}`}><Monitor size={15} /></button>
+              <button onClick={() => setDevice("mobile")} className={`p-1.5 rounded ${device === "mobile" ? "bg-[#6800FF] text-white" : "text-slate-500"}`}><Smartphone size={15} /></button>
+            </div>
+            {steps.length > 0 && (
+              <select value={stepIdx} onChange={(e) => setStepIdx(Number(e.target.value))} className="px-3 py-2 text-[13px] font-semibold border border-slate-200 rounded-lg bg-white">
+                {steps.map((_, i) => <option key={i} value={i}>Email – {i + 1}</option>)}
+              </select>
+            )}
+          </div>
+
+          <div className={`mx-auto bg-white border border-slate-200 rounded-2xl overflow-hidden transition-all ${device === "mobile" ? "max-w-sm" : "max-w-3xl"}`}>
+            <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-3">
+              <span className="text-[12px] text-slate-400 w-16">Email:</span>
+              <span className="text-[13px] text-slate-700">{lead?.email || "—"}</span>
+            </div>
+            <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-3">
+              <span className="text-[12px] text-slate-400 w-16">Subject:</span>
+              <span className="text-[14px] font-semibold text-slate-900">{step ? fillMergeTags(step.subject, lead) || "(no subject)" : "No sequence yet"}</span>
+            </div>
+            <div className="px-5 py-5 prose prose-sm max-w-none text-[13.5px] leading-[1.7] text-slate-700 [&_a]:text-[#6800FF] [&_p]:my-2 min-h-[200px]"
+              dangerouslySetInnerHTML={{ __html: step ? (sanitizeEmailHtml(fillMergeTags(step.body, lead)) || "<p class='text-slate-400'>This email has no body yet — add one in the Sequences step.</p>") : "<p class='text-slate-400'>No sequence configured. Go back to the Sequences step to write your emails.</p>" }} />
+          </div>
         </div>
       </div>
+
       <BottomBar>
         <GhostBtn onClick={onBack}><ArrowLeft size={14} /> Back</GhostBtn>
+        <button onClick={() => alert("Spam test arrives in a later update.")} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-violet-50 hover:bg-violet-100 text-[#6800FF] text-sm font-semibold rounded-xl"><ShieldCheck size={14} /> Run Spam Test</button>
+        <button onClick={() => alert("Test email sending arrives in a later update.")} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-violet-50 hover:bg-violet-100 text-[#6800FF] text-sm font-semibold rounded-xl"><Send size={14} /> Send Test Email</button>
         <button onClick={start} disabled={starting} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 text-white text-sm font-semibold rounded-xl">
           {starting ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />} {starting ? "Starting…" : "Start Campaign"}
         </button>
