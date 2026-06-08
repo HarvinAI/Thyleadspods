@@ -165,6 +165,18 @@ function fillMergeTags(text: string, lead: ReviewLead | null): string {
   });
 }
 
+const DAY_ABBR = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function scheduleSummary(s: Record<string, unknown> | null | undefined): string {
+  if (!s) return "";
+  const daysArr = Array.isArray(s.days_of_the_week) ? (s.days_of_the_week as number[]) : [];
+  const days = daysArr.length ? daysArr.map((d) => DAY_ABBR[d] || "").filter(Boolean).join(", ") : "";
+  const from = String(s.start_hour || "");
+  const to = String(s.end_hour || "");
+  const window = from && to ? `${from}–${to}` : "";
+  return [days, window, String(s.timezone || "")].filter(Boolean).join("  ·  ");
+}
+
 const SPAM_WORDS = ["free", "guarantee", "guaranteed", "act now", "limited time", "click here", "buy now", "cash", "cheap", "discount", "earn money", "winner", "congratulations", "risk-free", "100%", "urgent", "offer expires", "no obligation", "credit card", "$$$", "income", "investment", "no cost"];
 
 function spamCheck(subject: string, bodyHtml: string): { score: number; issues: string[] } {
@@ -215,7 +227,7 @@ export default function CampaignSetupWizard({
   const [done, setDone] = useState<Set<StepKey>>(() => isEdit ? new Set(STEPS.map((s) => s.key)) : new Set());
   const [seqSteps, setSeqSteps] = useState<SeqStep[] | null>(initialSequences && initialSequences.length ? initialSequences : null);
   const [importedLeads, setImportedLeads] = useState<ReviewLead[]>(initialLeads || []);
-  const [setupDone, setSetupDone] = useState<SetupState>({ sender: false, schedule: false, settings: false });
+  const [setupDone, setSetupDone] = useState<SetupState>(() => isEdit ? { sender: true, schedule: true, settings: true } : { sender: false, schedule: false, settings: false });
   const stepIndex = STEPS.findIndex((s) => s.key === step);
 
   const markDone = useCallback((k: StepKey) => setDone((p) => new Set(p).add(k)), []);
@@ -553,6 +565,31 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorE
   onNext: () => void;
 }) {
   const [modal, setModal] = useState<null | "sender" | "schedule" | "settings">(null);
+  const [senders, setSenders] = useState<Array<{ fromEmail?: string; from_email?: string; fromName?: string }>>([]);
+  const [schedule, setSchedule] = useState<Record<string, unknown> | null>(null);
+
+  useEffect(() => {
+    if (!localCampaignId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}/smartlead-detail`, { cache: "no-store" });
+        if (!res.ok) return;
+        const d = await res.json();
+        if (cancelled) return;
+        const accts = Array.isArray(d.emailAccounts) ? d.emailAccounts : [];
+        setSenders(accts);
+        setSchedule(d.schedule || null);
+        setSetupDone((p) => ({ ...p, sender: p.sender || accts.length > 0, schedule: p.schedule || !!d.schedule }));
+      } catch { /* DB-first read; ignore */ }
+    })();
+    return () => { cancelled = true; };
+  }, [localCampaignId, setSetupDone]);
+
+  const senderSummary = senders.length
+    ? `${senders.length} mailbox${senders.length === 1 ? "" : "es"}: ${senders.slice(0, 3).map((a) => a.fromEmail || a.from_email).filter(Boolean).join(", ")}${senders.length > 3 ? " …" : ""}`
+    : "Who is sending this campaign?";
+  const schedSummary = scheduleSummary(schedule) || "Email will be triggered based on time chosen here";
 
   return (
     <div className="flex flex-col h-full">
@@ -561,16 +598,16 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorE
           <SetupRow
             done={setupDone.sender}
             title="Sender Accounts"
-            subtitle="Who is sending this campaign?"
-            action="Choose Sender Accounts"
+            subtitle={senderSummary}
+            action={senders.length ? "Edit Sender Accounts" : "Choose Sender Accounts"}
             onClick={() => setModal("sender")}
           />
           <div className="border-t border-slate-100" />
           <SetupRow
             done={setupDone.schedule}
             title="Schedule Campaign"
-            subtitle="Email will be triggered based on time chosen here"
-            action="Schedule Campaign"
+            subtitle={schedSummary}
+            action={schedule ? "Edit Schedule" : "Schedule Campaign"}
             onClick={() => setModal("schedule")}
           />
           <div className="border-t border-slate-100" />
@@ -596,7 +633,7 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorE
       )}
       {modal === "schedule" && (
         <Modal title="Schedule Settings" onClose={() => setModal(null)}>
-          <ScheduleSettings smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} onSaved={() => { setSetupDone((p) => ({ ...p, schedule: true })); setModal(null); }} />
+          <ScheduleSettings smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} initial={schedule} onSaved={(saved) => { setSchedule(saved); setSetupDone((p) => ({ ...p, schedule: true })); setModal(null); }} />
         </Modal>
       )}
       {modal === "settings" && (
@@ -776,18 +813,20 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
   );
 }
 
-function ScheduleSettings({ smartleadCampaignId, actorEmail, onSaved }: { smartleadCampaignId: number; actorEmail: string; onSaved: () => void }) {
-  const [loading, setLoading] = useState(true);
-  const [timezone, setTimezone] = useState("Asia/Kolkata");
-  const [days, setDays] = useState<Set<number>>(new Set([1, 2, 3, 4, 5]));
-  const [fromHour, setFromHour] = useState("09:00");
-  const [toHour, setToHour] = useState("18:00");
-  const [everyMin, setEveryMin] = useState<number>(20);
+function ScheduleSettings({ smartleadCampaignId, actorEmail, initial, onSaved }: { smartleadCampaignId: number; actorEmail: string; initial?: Record<string, unknown> | null; onSaved: (saved: Record<string, unknown>) => void }) {
+  const seedDays = Array.isArray(initial?.days_of_the_week) ? (initial!.days_of_the_week as number[]) : [];
+  const [loading, setLoading] = useState(!initial);
+  const [timezone, setTimezone] = useState(String(initial?.timezone || "Asia/Kolkata"));
+  const [days, setDays] = useState<Set<number>>(new Set(seedDays.length ? seedDays : [1, 2, 3, 4, 5]));
+  const [fromHour, setFromHour] = useState(String(initial?.start_hour || "09:00"));
+  const [toHour, setToHour] = useState(String(initial?.end_hour || "18:00"));
+  const [everyMin, setEveryMin] = useState<number>(Number(initial?.min_time_btw_emails) || 20);
   const [startDate, setStartDate] = useState("");
-  const [maxLeads, setMaxLeads] = useState<number>(100);
+  const [maxLeads, setMaxLeads] = useState<number>(Number(initial?.max_new_leads_per_day) || 100);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    if (initial) return;
     let cancelled = false;
     (async () => {
       try {
@@ -805,7 +844,7 @@ function ScheduleSettings({ smartleadCampaignId, actorEmail, onSaved }: { smartl
       finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [smartleadCampaignId, actorEmail]);
+  }, [smartleadCampaignId, actorEmail, initial]);
 
   const triggersPerDay = useMemo(() => {
     const [fh, fm] = fromHour.split(":").map(Number);
@@ -821,26 +860,23 @@ function ScheduleSettings({ smartleadCampaignId, actorEmail, onSaved }: { smartl
 
   async function save() {
     setSaving(true);
+    const savedObj: Record<string, unknown> = {
+      timezone,
+      days_of_the_week: Array.from(days).sort((a, b) => a - b),
+      start_hour: fromHour,
+      end_hour: toHour,
+      min_time_btw_emails: everyMin,
+      max_new_leads_per_day: maxLeads,
+    };
     try {
       const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/schedule`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          actor: actorEmail,
-          schedule: {
-            timezone,
-            days_of_the_week: Array.from(days).sort((a, b) => a - b),
-            start_hour: fromHour,
-            end_hour: toHour,
-            min_time_btw_emails: everyMin,
-            max_new_leads_per_day: maxLeads,
-            ...(startDate ? { start_date: startDate } : {}),
-          },
-        }),
+        body: JSON.stringify({ actor: actorEmail, schedule: { ...savedObj, ...(startDate ? { start_date: startDate } : {}) } }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Save failed");
-      onSaved();
+      onSaved(savedObj);
     } catch (e) {
       alert(e instanceof Error ? e.message : "Failed to save schedule");
     } finally {

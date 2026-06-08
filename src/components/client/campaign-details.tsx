@@ -212,7 +212,7 @@ export default function CampaignDetails({
       let initialLeads: Array<{ email: string; first_name: string; last_name: string; company_name: string }> | undefined;
       try {
         const [detRes, audRes] = await Promise.all([
-          fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}?metrics=0`, { cache: "no-store" }),
+          fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}`, { cache: "no-store" }),
           fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}/audience`, { cache: "no-store" }),
         ]);
         if (detRes.ok) {

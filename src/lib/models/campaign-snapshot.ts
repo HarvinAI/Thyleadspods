@@ -12,6 +12,7 @@ const CampaignSnapshotSchema = new Schema({
   analytics: { type: Schema.Types.Mixed, default: null },
   sequences: { type: Array, default: [] },          // templates: { step, delayDays, subject, body }
   emailAccounts: { type: Array, default: [] },
+  schedule: { type: Schema.Types.Mixed, default: null }, // { timezone, days_of_the_week, start_hour, end_hour, min_time_btw_emails, max_new_leads_per_day }
   sequenceBreakup: { type: Array, default: [] },     // per-step { step, sent, opened, replied, bounced, unsubscribed }
   dailyReach: { type: Array, default: [] },          // { date, sent, replied }
   leadSample: { type: Array, default: [] },          // up to ~1000 leads for the Lead List

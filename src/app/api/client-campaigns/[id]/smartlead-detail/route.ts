@@ -11,9 +11,9 @@ export const maxDuration = 15;
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await connectDB();
   const { id } = await params;
-  const snap = await CampaignSnapshot.findOne({ localId: id }).select("analytics emailAccounts syncedAt").lean<{ analytics?: unknown; emailAccounts?: unknown[]; syncedAt?: Date } | null>();
+  const snap = await CampaignSnapshot.findOne({ localId: id }).select("analytics emailAccounts schedule syncedAt").lean<{ analytics?: unknown; emailAccounts?: unknown[]; schedule?: unknown; syncedAt?: Date } | null>();
   if (snap?.syncedAt) {
-    return NextResponse.json({ configured: true, syncing: false, analytics: snap.analytics ?? null, emailAccounts: snap.emailAccounts || [] });
+    return NextResponse.json({ configured: true, syncing: false, analytics: snap.analytics ?? null, emailAccounts: snap.emailAccounts || [], schedule: snap.schedule ?? null });
   }
   // Not synced yet — ask the worker to sync this one next, then report "syncing".
   const campaign = await ClientCampaign.findOne({ id }).select("smartleadCampaignId projectId").lean<{ smartleadCampaignId?: number | null; projectId?: string } | null>();

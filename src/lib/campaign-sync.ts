@@ -7,6 +7,7 @@ import {
   fetchCampaignEmailAccounts,
   fetchCampaignStatistics,
   fetchCampaignLeads,
+  fetchCampaignSchedule,
   getCampaignReplyMetrics,
   isSmartleadRateLimited,
   smartleadUsageInWindow,
@@ -33,11 +34,12 @@ export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
     { upsert: true },
   );
   try {
-    const [analytics, sequencesRaw, accountsRaw, replyMetrics] = await Promise.all([
+    const [analytics, sequencesRaw, accountsRaw, replyMetrics, scheduleRaw] = await Promise.all([
       fetchCampaignAnalytics(cid).catch(() => null),
       fetchCampaignSequences(cid).catch(() => []),
       fetchCampaignEmailAccounts(cid).catch(() => []),
       getCampaignReplyMetrics(cid).catch(() => ({ uniqueReplyCount: 0, positiveReplyCount: 0 })),
+      fetchCampaignSchedule(cid).catch(() => null),
     ]);
 
     const sequences = (sequencesRaw || [])
@@ -124,7 +126,7 @@ export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
     await CampaignSnapshot.updateOne(
       { localId: local.id },
       { $set: {
-        analytics, sequences, emailAccounts, sequenceBreakup, dailyReach,
+        analytics, sequences, emailAccounts, schedule: scheduleRaw, sequenceBreakup, dailyReach,
         leadSample: leadSample.slice(0, 500), totalLeads: totalLeads || leadSample.length,
         leadStatusCounts: statusCounts, coverageDomains: Array.from(domains),
         uniqueReplies: replyMetrics.uniqueReplyCount, positiveReplies: replyMetrics.positiveReplyCount,
