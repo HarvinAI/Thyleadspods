@@ -7,7 +7,7 @@ import type { LocalCampaign } from "@/components/client/campaign-details";
 import CampaignSettingsPanel from "@/components/client/campaign-settings-panel";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 
-type Tab = "overview" | "sequences" | "leads" | "coverage" | "performance" | "signals" | "templates";
+type Tab = "performance" | "analytics" | "leads" | "signals" | "templates";
 
 type Trend = {
   rangeDays: number;
@@ -72,16 +72,27 @@ type Audience = {
   coverage: { accountsInCampaign: number; accountsMatched: number; accountsWithSignals: number; leadsTotal: number };
 };
 
+type EmailAccount = { fromName: string; fromEmail: string; dailyLimit: number; dailySent: number; minTimeGap: number; smtpOk: boolean; imapOk: boolean; warmupStatus: string; warmupReputation: string | number | null; blocked: boolean; issue: string };
+type SeqRow = { step: number; sent: number; opened: number; clicked: number; replied: number; bounced: number; unsubscribed: number };
+type DayRow = { date: string; sent: number; opened: number; clicked: number; replied: number; bounced: number };
+type SmartleadDetail = {
+  configured: boolean;
+  analytics: Record<string, unknown> | null;
+  replyMetrics: { uniqueReplyCount: number; positiveReplyCount: number };
+  emailAccounts: EmailAccount[];
+  sequenceBreakup: SeqRow[];
+  dailyReach: DayRow[];
+  statsSampled: boolean;
+};
+
 const SIGNAL_KEYS: SignalKey[] = ["funding", "hiring", "bulkHiring", "expansion", "firing"];
 const SIGNAL_LABEL: Record<SignalKey, string> = { funding: "Funding", hiring: "Hiring", bulkHiring: "Bulk Hiring", expansion: "Expansion", firing: "Layoffs" };
 const SIGNAL_COLOR: Record<SignalKey, string> = { funding: "#16a34a", hiring: "#0ea5e9", bulkHiring: "#6800FF", expansion: "#f59e0b", firing: "#ef4444" };
 
 const TABS: Array<{ key: Tab; label: string; icon: React.ComponentType<{ size?: number; className?: string }> }> = [
-  { key: "overview", label: "Overview", icon: BarChart3 },
-  { key: "sequences", label: "Sequences", icon: Layers },
-  { key: "leads", label: "Leads", icon: Users },
-  { key: "coverage", label: "Account Coverage", icon: Users },
   { key: "performance", label: "Performance", icon: Activity },
+  { key: "analytics", label: "Analytics", icon: BarChart3 },
+  { key: "leads", label: "Lead List", icon: Users },
   { key: "signals", label: "Signals & Angles", icon: Sparkles },
   { key: "templates", label: "Templates", icon: FileText },
 ];
@@ -118,12 +129,14 @@ export default function CampaignIntelligence({
   const [detail, setDetail] = useState<Detail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>("performance");
   const [rangeDays, setRangeDays] = useState<number>(14);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [audience, setAudience] = useState<Audience | null>(null);
   const [audienceLoading, setAudienceLoading] = useState(false);
+  const [sl, setSl] = useState<SmartleadDetail | null>(null);
+  const [slLoading, setSlLoading] = useState(false);
 
   useEffect(() => {
     if (!resolvedId) return;
@@ -145,6 +158,24 @@ export default function CampaignIntelligence({
     })();
     return () => { cancelled = true; };
   }, [resolvedId, rangeDays, refreshKey]);
+
+  // Lazily load the Smartlead detail (sender accounts, sequence breakup, daily
+  // reach) for the Performance + Analytics tabs.
+  useEffect(() => { setSl(null); }, [resolvedId, refreshKey]);
+  useEffect(() => {
+    if (!resolvedId || sl || slLoading) return;
+    if (!["performance", "analytics"].includes(tab)) return;
+    let cancelled = false;
+    (async () => {
+      setSlLoading(true);
+      try {
+        const res = await fetch(`/api/client-campaigns/${encodeURIComponent(resolvedId)}/smartlead-detail`, { cache: "no-store" });
+        const data = await res.json();
+        if (!cancelled && res.ok) setSl(data);
+      } catch { /* ignore */ } finally { if (!cancelled) setSlLoading(false); }
+    })();
+    return () => { cancelled = true; };
+  }, [resolvedId, tab, sl, slLoading]);
 
   // Lazily load the campaign audience (leads → accounts → signals) the first
   // time a tab that needs it is opened. Re-fetched when the campaign reloads.
@@ -251,7 +282,6 @@ export default function CampaignIntelligence({
           const Icon = t.icon;
           const count =
             t.key === "leads" ? (audience?.totalLeads ?? total) :
-            t.key === "coverage" ? (audience?.coverage.accountsInCampaign ?? undefined) :
             undefined;
           return (
             <button
@@ -281,25 +311,14 @@ export default function CampaignIntelligence({
         <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">{error}</div>
       ) : !resolvedCampaign ? (
         <div className="bg-white border border-slate-200 rounded-xl p-6 text-sm text-slate-500">Campaign not found.</div>
-      ) : tab === "overview" ? (
-        <OverviewTab
-          campaign={resolvedCampaign}
-          tiles={tiles}
-          analytics={{ sent, opens, uniqueOpens, replies, uniqueReplies, positive, bounces, total, meetingsBooked, signups, noShow: detail?.derived.noShow || 0, notInterested: detail?.derived.notInterested || 0 }}
-          derived={detail?.derived}
-          rangeDays={rangeDays}
-          onRangeChange={setRangeDays}
-        />
-      ) : tab === "sequences" ? (
-        <SequencesTab campaign={resolvedCampaign} />
+      ) : tab === "performance" ? (
+        <PerformanceTab sl={sl} slLoading={slLoading} campaign={resolvedCampaign} analytics={{ sent, uniqueOpens, uniqueReplies, positive, bounces, total, meetingsBooked, signups }} />
+      ) : tab === "analytics" ? (
+        <AnalyticsTab sl={sl} slLoading={slLoading} analytics={{ sent, uniqueOpens, uniqueReplies, positive, bounces, total }} />
       ) : tab === "templates" ? (
         <TemplatesTab campaign={resolvedCampaign} />
-      ) : tab === "performance" ? (
-        <PerformanceTab analytics={{ sent, opens, uniqueOpens, replies, uniqueReplies, positive, bounces, total, meetingsBooked, signups }} campaign={resolvedCampaign} />
       ) : tab === "leads" ? (
-        <LeadsTab audience={audience} loading={audienceLoading} />
-      ) : tab === "coverage" ? (
-        <CoverageTab audience={audience} loading={audienceLoading} />
+        <LeadListTab audience={audience} loading={audienceLoading} />
       ) : tab === "signals" ? (
         <SignalsTab audience={audience} loading={audienceLoading} campaign={resolvedCampaign} />
       ) : null}
@@ -825,73 +844,185 @@ function TemplatesTab({ campaign }: { campaign: LocalCampaign }) {
 }
 
 // ── Performance: the full funnel + rates + deliverability ──
-function PerformanceTab({ analytics, campaign }: { analytics: { sent: number; opens: number; uniqueOpens: number; replies: number; uniqueReplies: number; positive: number; bounces: number; total: number; meetingsBooked: number; signups: number }; campaign: LocalCampaign }) {
+// ── Performance: campaign completion + lead breakdown + sender accounts ──
+function PerformanceTab({ sl, slLoading, campaign, analytics }: { sl: SmartleadDetail | null; slLoading: boolean; campaign: LocalCampaign; analytics: { sent: number; uniqueOpens: number; uniqueReplies: number; positive: number; bounces: number; total: number; meetingsBooked: number; signups: number } }) {
   const a = analytics;
-  const funnel: Array<{ label: string; value: number; of: number; color: string }> = [
-    { label: "Leads", value: a.total || campaign.targetLeads || 0, of: a.total || campaign.targetLeads || 0, color: "#6800FF" },
-    { label: "Emails Sent", value: a.sent, of: a.total || a.sent, color: "#6366f1" },
-    { label: "Opened", value: a.uniqueOpens, of: a.sent, color: "#0ea5e9" },
-    { label: "Replied", value: a.uniqueReplies, of: a.sent, color: "#10b981" },
-    { label: "Positive", value: a.positive, of: a.sent, color: "#f59e0b" },
-    { label: "Meetings", value: a.meetingsBooked, of: a.sent, color: "#ec4899" },
-  ];
+  const total = a.total || campaign.targetLeads || 0;
+  const contacted = a.sent;
+  const completion = total ? Math.min(100, Math.round((contacted / total) * 100)) : 0;
   const rate = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : "—");
+  const accts = sl?.emailAccounts || [];
+  const blocked = accts.filter((x) => x.blocked).length;
+  const smtpBad = accts.filter((x) => !x.smtpOk || !x.imapOk).length;
+  const efficiency = accts.length ? Math.max(0, Math.round(10 - (blocked * 3 + smtpBad) / accts.length * 10)) : 10;
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-slate-200 bg-white p-5">
-        <h3 className="text-sm font-bold text-slate-900 mb-4">Conversion funnel</h3>
-        <div className="space-y-2.5">
-          {funnel.map((f) => {
-            const w = f.of ? Math.max(2, Math.round((f.value / f.of) * 100)) : 0;
-            return (
-              <div key={f.label} className="flex items-center gap-3">
-                <span className="w-24 text-[12px] font-semibold text-slate-600 shrink-0">{f.label}</span>
-                <div className="flex-1 h-6 bg-slate-100 rounded-md overflow-hidden"><div className="h-full rounded-md flex items-center justify-end pr-2 text-[10px] font-bold text-white" style={{ width: `${w}%`, background: f.color, minWidth: 36 }}>{f.value.toLocaleString()}</div></div>
-                <span className="w-12 text-[11px] text-slate-400 text-right shrink-0">{f.of && f.label !== "Leads" ? rate(f.value, f.of) : ""}</span>
-              </div>
-            );
-          })}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Completion + lead breakdown */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="text-[26px] font-extrabold text-slate-900">{completion}%<span className="text-[13px] font-medium text-slate-500"> of Campaign Completed</span></div>
+          <div className="mt-2 h-2.5 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-emerald-400 rounded-full" style={{ width: `${completion}%` }} /></div>
+          <div className="mt-4 space-y-2.5">
+            <Row label="Total No. of Leads" value={total.toLocaleString()} />
+            <Row label="Leads Contacted" value={contacted.toLocaleString()} />
+            <Row label="Replied" value={a.uniqueReplies.toLocaleString()} />
+            <Row label="Positive Replies" value={a.positive.toLocaleString()} />
+            <Row label="Meetings Booked" value={a.meetingsBooked.toLocaleString()} />
+            <Row label="Yet to be Contacted" value={Math.max(0, total - contacted).toLocaleString()} />
+          </div>
+        </div>
+        {/* Email reach */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <h3 className="text-sm font-bold text-slate-900 mb-3">Reach &amp; outcomes</h3>
+          <div className="space-y-2.5">
+            <Row label="Open Rate" value={rate(a.uniqueOpens, a.sent)} />
+            <Row label="Reply Rate" value={rate(a.uniqueReplies, a.sent)} />
+            <Row label="Positive Reply Rate" value={rate(a.positive, a.sent)} />
+            <Row label="Bounce Rate" value={rate(a.bounces, a.sent)} />
+            <Row label="Signups" value={a.signups.toLocaleString()} />
+          </div>
+        </div>
+        {/* Sending efficiency */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="flex items-baseline gap-1"><span className="text-[26px] font-extrabold text-emerald-600">{efficiency}</span><span className="text-[13px] text-slate-500">/10 sending efficiency</span></div>
+          <div className="mt-3 space-y-2">
+            <Check ok={blocked === 0} label="No blocked / banned mailboxes" />
+            <Check ok={smtpBad === 0} label="All mailboxes SMTP + IMAP healthy" />
+            <Check ok={accts.length > 0} label={`${accts.length} sender mailbox${accts.length === 1 ? "" : "es"} active`} />
+          </div>
         </div>
       </div>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Metric label="Open Rate" value={rate(a.uniqueOpens, a.sent)} sub={`${a.uniqueOpens.toLocaleString()} opened`} />
-        <Metric label="Reply Rate" value={rate(a.uniqueReplies, a.sent)} sub={`${a.uniqueReplies.toLocaleString()} replied`} />
-        <Metric label="Positive Reply Rate" value={rate(a.positive, a.sent)} sub={`${a.positive.toLocaleString()} positive`} />
-        <Metric label="Bounce Rate" value={rate(a.bounces, a.sent)} sub={`${a.bounces.toLocaleString()} bounced`} tone={a.sent && a.bounces / a.sent > 0.05 ? "bad" : "ok"} />
+
+      {/* Sender email accounts */}
+      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-slate-100 text-sm font-bold text-slate-900">Sender Email Accounts {accts.length > 0 && <span className="text-slate-400 font-normal">({accts.length})</span>}</div>
+        {slLoading && !sl ? <TabLoading /> : accts.length === 0 ? <div className="px-4 py-8 text-center text-[13px] text-slate-400">No sender mailboxes found for this campaign.</div> : (
+          <div className="max-h-[420px] overflow-auto">
+            <table className="w-full text-[12.5px]">
+              <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 bg-slate-50"><tr>
+                <th className="text-left px-4 py-2">Name &amp; Email</th><th className="text-left px-4 py-2 w-40">Daily Sent / Limit</th><th className="text-center px-4 py-2 w-28">Health</th><th className="text-left px-4 py-2">Warmup</th>
+              </tr></thead>
+              <tbody>
+                {accts.map((x, i) => (
+                  <tr key={x.fromEmail + i} className="border-b border-slate-50 hover:bg-slate-50/60">
+                    <td className="px-4 py-2"><div className="font-semibold text-slate-800 truncate max-w-[220px]">{x.fromName || x.fromEmail}</div><div className="text-[11px] text-[#6800FF] truncate max-w-[220px]">{x.fromEmail}</div></td>
+                    <td className="px-4 py-2"><div className="flex items-center gap-2"><div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-[#6800FF]" style={{ width: `${x.dailyLimit ? Math.min(100, (x.dailySent / x.dailyLimit) * 100) : 0}%` }} /></div><span className="text-[11px] tabular-nums text-slate-500 shrink-0">{x.dailySent}/{x.dailyLimit}</span></div></td>
+                    <td className="px-4 py-2 text-center">{x.blocked ? <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700">Blocked</span> : (x.smtpOk && x.imapOk) ? <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">Healthy</span> : <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">Check</span>}</td>
+                    <td className="px-4 py-2 text-slate-600 truncate max-w-[160px]">{x.warmupStatus || "—"}{x.warmupReputation ? ` · ${x.warmupReputation}` : ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-// ── Leads: everyone running in the campaign ──
-function LeadsTab({ audience, loading }: { audience: Audience | null; loading: boolean }) {
-  if (loading || !audience) return <TabLoading />;
-  if (!audience.configured) return <Empty text="Link a Smartlead campaign to see its leads." />;
-  if (audience.leads.length === 0) return <Empty text="No leads in this campaign yet." />;
+// ── Analytics: email reach + daily reach + sequence breakup ──
+function AnalyticsTab({ sl, slLoading, analytics }: { sl: SmartleadDetail | null; slLoading: boolean; analytics: { sent: number; uniqueOpens: number; uniqueReplies: number; positive: number; bounces: number; total: number } }) {
+  const a = analytics;
+  const seq = sl?.sequenceBreakup || [];
+  const daily = sl?.dailyReach || [];
+  const maxDay = Math.max(1, ...daily.map((d) => d.sent));
+  const rate = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : "—");
   return (
-    <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-      <div className="px-4 py-2.5 border-b border-slate-100 text-[12px] text-slate-500">{audience.totalLeads.toLocaleString()} leads in campaign · showing {audience.leadsShown}</div>
-      <div className="max-h-[560px] overflow-auto">
-        <table className="w-full text-[12.5px]">
-          <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 bg-slate-50"><tr>
-            <th className="text-left px-4 py-2">Lead</th><th className="text-left px-4 py-2">Company</th><th className="text-left px-4 py-2">Title</th><th className="text-left px-4 py-2">Status</th><th className="text-right px-4 py-2">Replies</th>
-          </tr></thead>
-          <tbody>
-            {audience.leads.map((l, i) => (
-              <tr key={l.email + i} className="border-b border-slate-50 hover:bg-slate-50/60">
-                <td className="px-4 py-2"><div className="font-semibold text-slate-800 truncate max-w-[200px]">{[l.firstName, l.lastName].filter(Boolean).join(" ") || l.email}</div><div className="text-[11px] text-slate-400 truncate max-w-[200px]">{l.email}</div></td>
-                <td className="px-4 py-2 text-slate-700 truncate max-w-[160px]">{l.company || l.domain}</td>
-                <td className="px-4 py-2 text-slate-500 truncate max-w-[160px]">{l.title || "—"}</td>
-                <td className="px-4 py-2"><span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{l.status || "—"}</span></td>
-                <td className="px-4 py-2 text-right tabular-nums text-slate-600">{l.repliedCount || 0}</td>
-              </tr>
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Metric label="Total Leads Contacted" value={a.sent.toLocaleString()} />
+        <Metric label="Unique Replied" value={`${a.uniqueReplies.toLocaleString()}`} sub={rate(a.uniqueReplies, a.sent)} />
+        <Metric label="Positive Replies" value={`${a.positive.toLocaleString()}`} sub={a.uniqueReplies ? rate(a.positive, a.uniqueReplies) + " of replies" : undefined} />
+        <Metric label="Bounce Rate" value={rate(a.bounces, a.sent)} sub={`${a.bounces.toLocaleString()} bounced`} tone={a.sent && a.bounces / a.sent > 0.05 ? "bad" : "ok"} />
+      </div>
+
+      {/* Daily email reach */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <h3 className="text-sm font-bold text-slate-900 mb-4">Email Reach Breakup <span className="text-[11px] font-normal text-slate-400">(last {daily.length} active days)</span></h3>
+        {slLoading && !sl ? <TabLoading /> : daily.length === 0 ? <p className="text-[13px] text-slate-400 py-6 text-center">No send activity yet.</p> : (
+          <div className="flex items-end gap-2 h-44 overflow-x-auto">
+            {daily.map((d) => (
+              <div key={d.date} className="flex flex-col items-center gap-1 min-w-[44px] flex-1">
+                <span className="text-[10px] font-semibold text-[#6800FF]">{d.sent}</span>
+                <div className="w-full flex flex-col justify-end" style={{ height: 130 }}>
+                  <div className="w-full bg-[#6800FF] rounded-t" style={{ height: `${(d.sent / maxDay) * 100}%` }} title={`Sent ${d.sent}`} />
+                  {d.replied > 0 && <div className="w-full bg-emerald-400" style={{ height: `${Math.max(3, (d.replied / maxDay) * 100)}%` }} title={`Replied ${d.replied}`} />}
+                </div>
+                <span className="text-[9px] text-slate-400 whitespace-nowrap">{d.date.slice(5)}</span>
+              </div>
             ))}
-          </tbody>
-        </table>
+          </div>
+        )}
+        <div className="mt-2 flex items-center gap-4 text-[10px] text-slate-500"><Legend2 c="#6800FF" l="Sent" /><Legend2 c="#34d399" l="Replied" /></div>
+      </div>
+
+      {/* Sequence breakup */}
+      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-slate-100 text-sm font-bold text-slate-900">Sequence Breakup{sl?.statsSampled && <span className="ml-2 text-[10px] font-normal text-amber-600">(sampled — large campaign)</span>}</div>
+        {slLoading && !sl ? <TabLoading /> : seq.length === 0 ? <div className="px-4 py-8 text-center text-[13px] text-slate-400">No sequence activity yet.</div> : (
+          <table className="w-full text-[12.5px]">
+            <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50"><tr>
+              <th className="text-left px-4 py-2">Step</th><th className="text-right px-4 py-2">Sent</th><th className="text-right px-4 py-2">Opened</th><th className="text-right px-4 py-2">Replied</th><th className="text-right px-4 py-2">Bounced</th><th className="text-right px-4 py-2">Unsub</th>
+            </tr></thead>
+            <tbody>
+              {seq.map((s) => (
+                <tr key={s.step} className="border-b border-slate-50">
+                  <td className="px-4 py-2.5 font-semibold text-slate-800">{s.step}. Email</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-slate-900">{s.sent.toLocaleString()}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">{s.opened.toLocaleString()} <span className="text-slate-400 text-[10px]">{rate(s.opened, s.sent)}</span></td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-emerald-700">{s.replied.toLocaleString()} <span className="text-slate-400 text-[10px]">{rate(s.replied, s.sent)}</span></td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-rose-600">{s.bounced.toLocaleString()}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-slate-500">{s.unsubscribed.toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   );
 }
+
+// ── Lead List: the leads running in the campaign (rich cards) ──
+function LeadListTab({ audience, loading }: { audience: Audience | null; loading: boolean }) {
+  const [q, setQ] = useState("");
+  if (loading || !audience) return <TabLoading />;
+  if (!audience.configured) return <Empty text="Link a Smartlead campaign to see its leads." />;
+  if (audience.leads.length === 0) return <Empty text="No leads in this campaign yet." />;
+  const ql = q.trim().toLowerCase();
+  const rows = ql ? audience.leads.filter((l) => `${l.firstName} ${l.lastName} ${l.email} ${l.company}`.toLowerCase().includes(ql)) : audience.leads;
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[12px] text-slate-500">{audience.totalLeads.toLocaleString()} leads · showing {audience.leadsShown}</p>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search lead…" className="text-[12.5px] border border-slate-200 rounded-lg px-3 py-1.5 w-56" />
+      </div>
+      <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+        {rows.map((l, i) => (
+          <div key={l.email + i} className="px-4 py-3 grid grid-cols-1 md:grid-cols-3 gap-3 hover:bg-slate-50/50">
+            <div>
+              <div className="font-bold text-slate-900">{[l.firstName, l.lastName].filter(Boolean).join(" ") || "—"}</div>
+              <div className="text-[12px] text-[#6800FF]">{l.email}</div>
+            </div>
+            <div className="text-[12px] text-slate-600 space-y-0.5">
+              {l.company && <div>🏢 {l.company}</div>}
+              {l.title && <div className="text-slate-500">{l.title}</div>}
+              {l.domain && <div className="text-slate-400">{l.domain}</div>}
+            </div>
+            <div className="md:text-right">
+              <span className={`inline-flex text-[11px] font-semibold px-2 py-0.5 rounded ${/repl|interest|meet|positiv/i.test(l.status) ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{l.status || "In sequence"}</span>
+              {l.repliedCount > 0 && <div className="text-[11px] text-slate-400 mt-1">{l.repliedCount} repl{l.repliedCount === 1 ? "y" : "ies"}{l.lastRepliedAt ? ` · ${new Date(l.lastRepliedAt).toLocaleDateString()}` : ""}</div>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) { return <div className="flex items-center justify-between text-[12.5px]"><span className="text-slate-500">{label}</span><span className="font-bold text-slate-900 tabular-nums">{value}</span></div>; }
+function Check({ ok, label }: { ok: boolean; label: string }) { return <div className="flex items-center gap-2 text-[12px]"><CheckCircle2 size={14} className={ok ? "text-emerald-500" : "text-slate-300"} /><span className={ok ? "text-slate-700" : "text-slate-400"}>{label}</span></div>; }
+function Legend2({ c, l }: { c: string; l: string }) { return <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: c }} />{l}</span>; }
 
 // ── Account Coverage: which accounts (companies) this campaign touches ──
 function CoverageTab({ audience, loading }: { audience: Audience | null; loading: boolean }) {
