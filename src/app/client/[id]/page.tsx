@@ -4,7 +4,7 @@ import { use, useState, useMemo, useRef, useCallback, useEffect, useTransition, 
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, Database } from "lucide-react";
+import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import { accountDemoScore } from "@/lib/account-score";
 import { groupAccountRows, pickDisplayDomain } from "@/lib/accounts-domain";
@@ -24,7 +24,6 @@ import ConfirmDelete from "@/components/confirm-delete";
 import CampaignDetails from "@/components/client/campaign-details";
 import ClientInbox from "@/components/client/client-inbox";
 import ClientLeads from "@/components/client/client-leads";
-import MasterLeads from "@/components/client/master-leads";
 import ClientTemplates from "@/components/client/client-templates";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboarding from "@/components/client/client-onboarding";
@@ -40,7 +39,7 @@ const MONTH_OPTIONS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-const DEFERRED_PANEL_TABS = ["campaigns", "accounts", "intelligence", "inbox", "leads", "masterLeads", "templates", "reports", "mailboxes", "meetings"] as const;
+const DEFERRED_PANEL_TABS = ["campaigns", "accounts", "intelligence", "inbox", "leads", "templates", "reports", "mailboxes", "meetings"] as const;
 
 const MemoLeadAccountsSection = memo(LeadAccountsSection);
 const MemoCampaignDetails = memo(CampaignDetails);
@@ -48,7 +47,6 @@ const MemoAccountIntelligence = memo(AccountIntelligence);
 const MemoAccountSignals = memo(AccountSignals);
 const MemoClientInbox = memo(ClientInbox);
 const MemoClientLeads = memo(ClientLeads);
-const MemoMasterLeads = memo(MasterLeads);
 const MemoClientTemplates = memo(ClientTemplates);
 const MemoReportsOverview = memo(ReportsOverview);
 const MemoClientMailboxes = memo(ClientMailboxes);
@@ -176,10 +174,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const searchParams = useSearchParams();
   const initialTab = (() => {
     const t = searchParams.get("tab");
-    const allowed = ["meetings", "campaigns", "inbox", "accounts", "intelligence", "leads", "masterLeads", "templates", "reports", "mailboxes", "onboarding"] as const;
+    const allowed = ["meetings", "campaigns", "inbox", "accounts", "intelligence", "leads", "templates", "reports", "mailboxes", "onboarding"] as const;
     return (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
   })();
-  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "accounts" | "intelligence" | "leads" | "masterLeads" | "templates" | "reports" | "mailboxes" | "onboarding">(initialTab);
+  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "accounts" | "intelligence" | "leads" | "templates" | "reports" | "mailboxes" | "onboarding">(initialTab);
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
   const [focusLeadId, setFocusLeadId] = useState<string | null>(null);
@@ -588,7 +586,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 { key: "accounts" as const, label: "Accounts", icon: Building2 },
                 { key: "intelligence" as const, label: "Account Intelligence", icon: Sparkles },
                 { key: "leads" as const, label: "Leads", icon: Users },
-                ...(isAdmin ? [{ key: "masterLeads" as const, label: "Master Lead", icon: Database }] : []),
                 { key: "templates" as const, label: "Templates", icon: FileText },
                 { key: "reports" as const, label: "Reports", icon: BarChart3 },
                 { key: "mailboxes" as const, label: "Mailboxes", icon: Mail },
@@ -1303,12 +1300,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         {project && mountedTabs.has("leads") && (
           <div style={{ display: activeTab === "leads" ? undefined : "none" }}>
             <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={focusLeadId} onFocusConsumed={consumeFocusLead} />
-          </div>
-        )}
-
-        {project && isAdmin && mountedTabs.has("masterLeads") && (
-          <div style={{ display: activeTab === "masterLeads" ? undefined : "none" }}>
-            <MemoMasterLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
           </div>
         )}
 
