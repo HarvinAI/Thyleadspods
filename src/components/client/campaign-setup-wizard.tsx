@@ -128,6 +128,36 @@ function dedupe(rows: LeadInput[]): LeadInput[] {
   return out;
 }
 
+type SeqStep = { subject: string; body: string; delayDays: number };
+type ReviewLead = { email: string; first_name: string; last_name: string; company_name: string };
+type SetupState = { sender: boolean; schedule: boolean; settings: boolean };
+
+const MERGE_TAGS = [
+  { tag: "{{first_name}}", label: "First name" },
+  { tag: "{{last_name}}", label: "Last name" },
+  { tag: "{{company_name}}", label: "Company" },
+  { tag: "{{email}}", label: "Email" },
+];
+
+function fillMergeTags(text: string, lead: ReviewLead | null): string {
+  if (!text) return "";
+  const map: Record<string, string> = {
+    first_name: lead?.first_name || "there",
+    firstname: lead?.first_name || "there",
+    "first name": lead?.first_name || "there",
+    last_name: lead?.last_name || "",
+    lastname: lead?.last_name || "",
+    "last name": lead?.last_name || "",
+    company_name: lead?.company_name || "your company",
+    company: lead?.company_name || "your company",
+    email: lead?.email || "",
+  };
+  return text.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_m, key: string) => {
+    const k = String(key).toLowerCase().trim();
+    return k in map ? map[k] : `{{${key}}}`;
+  });
+}
+
 export default function CampaignSetupWizard({
   smartleadCampaignId,
   campaignName,
@@ -148,6 +178,9 @@ export default function CampaignSetupWizard({
   const [step, setStep] = useState<StepKey>("leads");
   const [name, setName] = useState(campaignName || "Untitled Campaign");
   const [done, setDone] = useState<Set<StepKey>>(new Set());
+  const [seqSteps, setSeqSteps] = useState<SeqStep[] | null>(null);
+  const [importedLeads, setImportedLeads] = useState<ReviewLead[]>([]);
+  const [setupDone, setSetupDone] = useState<SetupState>({ sender: false, schedule: false, settings: false });
   const stepIndex = STEPS.findIndex((s) => s.key === step);
 
   const markDone = useCallback((k: StepKey) => setDone((p) => new Set(p).add(k)), []);
@@ -160,6 +193,15 @@ export default function CampaignSetupWizard({
     const prev = STEPS[Math.max(0, stepIndex - 1)];
     setStep(prev.key);
   }, [stepIndex]);
+
+  const addImported = useCallback((rows: ReviewLead[]) => {
+    setImportedLeads((prev) => {
+      const seen = new Set(prev.map((l) => l.email));
+      const merged = [...prev];
+      for (const r of rows) { if (r.email && !seen.has(r.email)) { seen.add(r.email); merged.push(r); } }
+      return merged;
+    });
+  }, []);
 
   return (
     <div className="fixed inset-0 z-50 bg-[#F8F9FA] flex flex-col">
@@ -180,16 +222,16 @@ export default function CampaignSetupWizard({
 
       <div className="flex-1 overflow-y-auto">
         {step === "leads" && (
-          <ImportLeadsStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} onNext={goNext} />
+          <ImportLeadsStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} onImported={addImported} onNext={goNext} />
         )}
         {step === "sequences" && (
-          <SequencesStep smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} onBack={goBack} onNext={goNext} />
+          <SequencesStep smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} value={seqSteps} onChange={setSeqSteps} onBack={goBack} onNext={goNext} />
         )}
         {step === "setup" && (
-          <SetupStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} name={name} setName={setName} actorEmail={actorEmail} onBack={goBack} onNext={goNext} />
+          <SetupStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} name={name} setName={setName} actorEmail={actorEmail} setupDone={setupDone} setSetupDone={setSetupDone} onBack={goBack} onNext={goNext} />
         )}
         {step === "review" && (
-          <FinalReviewStep smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} name={name} onBack={goBack} onDone={() => { onDone?.(); onClose(); }} />
+          <FinalReviewStep smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} name={name} seqSteps={seqSteps || []} importedLeads={importedLeads} onBack={goBack} onDone={() => { onDone?.(); onClose(); }} />
         )}
       </div>
     </div>
@@ -249,7 +291,7 @@ function GhostBtn({ onClick, children }: { onClick: () => void; children: React.
   );
 }
 
-function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; onNext: () => void }) {
+function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, onImported, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; onImported: (rows: ReviewLead[]) => void; onNext: () => void }) {
   const [source, setSource] = useState<LeadSource>("existing");
   const [stagedLeads, setStagedLeads] = useState<LeadInput[]>([]);
   const [pushing, setPushing] = useState(false);
@@ -272,6 +314,7 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, onNext }:
       const added = r.upload_count ?? r.total_leads ?? data.submitted ?? 0;
       const dupes = r.already_added_to_campaign ?? r.duplicate_count ?? 0;
       setResult(`Added ${added} · ${dupes} duplicates`);
+      onImported(stagedLeads.map((l) => ({ email: l.email, first_name: l.first_name || "", last_name: l.last_name || "", company_name: l.company_name || "" })));
       setStagedLeads([]);
       return true;
     } catch (e) {
@@ -332,23 +375,17 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, onNext }:
   );
 }
 
-type SeqStep = { subject: string; body: string; delayDays: number };
-
-const MERGE_TAGS = [
-  { tag: "{{first_name}}", label: "First name" },
-  { tag: "{{last_name}}", label: "Last name" },
-  { tag: "{{company_name}}", label: "Company" },
-  { tag: "{{email}}", label: "Email" },
-];
-
-function SequencesStep({ smartleadCampaignId, actorEmail, onBack, onNext }: { smartleadCampaignId: number; actorEmail: string; onBack: () => void; onNext: () => void }) {
-  const [steps, setSteps] = useState<SeqStep[]>([{ subject: "", body: "", delayDays: 0 }]);
+function SequencesStep({ smartleadCampaignId, actorEmail, value, onChange, onBack, onNext }: { smartleadCampaignId: number; actorEmail: string; value: SeqStep[] | null; onChange: (s: SeqStep[]) => void; onBack: () => void; onNext: () => void }) {
+  const [steps, setSteps] = useState<SeqStep[]>(value && value.length ? value : [{ subject: "", body: "", delayDays: 0 }]);
   const [active, setActive] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(value == null);
   const [saving, setSaving] = useState(false);
   const [focusField, setFocusField] = useState<"subject" | "body">("body");
 
+  useEffect(() => { onChange(steps); }, [steps, onChange]);
+
   useEffect(() => {
+    if (value != null) return;
     let cancelled = false;
     (async () => {
       try {
@@ -370,7 +407,7 @@ function SequencesStep({ smartleadCampaignId, actorEmail, onBack, onNext }: { sm
       finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [smartleadCampaignId, actorEmail]);
+  }, [smartleadCampaignId, actorEmail, value]);
 
   function update(i: number, patch: Partial<SeqStep>) {
     setSteps((prev) => prev.map((s, idx) => idx === i ? { ...s, ...patch } : s));
@@ -479,26 +516,25 @@ function SequencesStep({ smartleadCampaignId, actorEmail, onBack, onNext }: { sm
   );
 }
 
-function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorEmail, onBack, onNext }: {
+function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorEmail, setupDone, setSetupDone, onBack, onNext }: {
   smartleadCampaignId: number;
   localCampaignId?: string;
   name: string;
   setName: (s: string) => void;
   actorEmail: string;
+  setupDone: SetupState;
+  setSetupDone: (fn: (prev: SetupState) => SetupState) => void;
   onBack: () => void;
   onNext: () => void;
 }) {
   const [modal, setModal] = useState<null | "sender" | "schedule" | "settings">(null);
-  const [senderDone, setSenderDone] = useState(false);
-  const [scheduleDone, setScheduleDone] = useState(false);
-  const [settingsDone, setSettingsDone] = useState(false);
 
   return (
     <div className="flex flex-col h-full">
       <div className="flex-1 max-w-3xl mx-auto w-full px-6 py-10">
         <div className="bg-white border border-slate-200 rounded-2xl p-2">
           <SetupRow
-            done={senderDone}
+            done={setupDone.sender}
             title="Sender Accounts"
             subtitle="Who is sending this campaign?"
             action="Choose Sender Accounts"
@@ -506,7 +542,7 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorE
           />
           <div className="border-t border-slate-100" />
           <SetupRow
-            done={scheduleDone}
+            done={setupDone.schedule}
             title="Schedule Campaign"
             subtitle="Email will be triggered based on time chosen here"
             action="Schedule Campaign"
@@ -514,7 +550,7 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorE
           />
           <div className="border-t border-slate-100" />
           <SetupRow
-            done={settingsDone}
+            done={setupDone.settings}
             title="Campaign Settings"
             subtitle="Configure the settings for this campaign"
             action="Modify Settings"
@@ -525,17 +561,17 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorE
 
       <BottomBar>
         <GhostBtn onClick={onBack}><ArrowLeft size={14} /> Back</GhostBtn>
-        <PrimaryBtn onClick={onNext} disabled={!senderDone}>Save & Next <ChevronRight size={15} /></PrimaryBtn>
+        <PrimaryBtn onClick={onNext} disabled={!setupDone.sender}>Save & Next <ChevronRight size={15} /></PrimaryBtn>
       </BottomBar>
 
       {modal === "sender" && (
         <Modal title="Choose Sender Accounts" onClose={() => setModal(null)} wide>
-          <EmailAccountsTable smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} saveLabel="Save Sender Accounts" onSaved={() => { setSenderDone(true); setModal(null); }} />
+          <EmailAccountsTable smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} saveLabel="Save Sender Accounts" onSaved={() => { setSetupDone((p) => ({ ...p, sender: true })); setModal(null); }} />
         </Modal>
       )}
       {modal === "schedule" && (
         <Modal title="Schedule Settings" onClose={() => setModal(null)}>
-          <ScheduleSettings smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} onSaved={() => { setScheduleDone(true); setModal(null); }} />
+          <ScheduleSettings smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} onSaved={() => { setSetupDone((p) => ({ ...p, schedule: true })); setModal(null); }} />
         </Modal>
       )}
       {modal === "settings" && (
@@ -546,7 +582,7 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorE
           setName={setName}
           actorEmail={actorEmail}
           onClose={() => setModal(null)}
-          onSaved={() => { setSettingsDone(true); }}
+          onSaved={() => { setSetupDone((p) => ({ ...p, settings: true })); }}
         />
       )}
     </div>
@@ -659,8 +695,8 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
   if (error) return <div className="m-6 bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">{error}</div>;
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="px-6 pt-5 pb-3 flex items-center gap-3">
+    <div className="flex flex-col">
+      <div className="sticky top-0 z-20 bg-white px-6 pt-5 pb-3 flex items-center gap-3 border-b border-slate-50">
         <h3 className="text-[15px] font-bold text-slate-900 whitespace-nowrap">Email List <span className="text-slate-400 font-semibold">({accounts.length})</span></h3>
         <div className="flex-1" />
         <div className="relative w-64">
@@ -670,9 +706,9 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
         <span className="text-[12px] font-semibold text-[#6800FF] bg-violet-50 px-2.5 py-1.5 rounded-lg">{selected.size} selected</span>
       </div>
 
-      <div className="px-6 flex-1 overflow-y-auto">
+      <div className="px-6">
         <table className="w-full text-[13px]">
-          <thead className="sticky top-0 bg-[#F7F7FB] z-10">
+          <thead className="sticky top-[58px] bg-[#F7F7FB] z-10">
             <tr className="text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <th className="px-3 py-2.5 w-10"><input type="checkbox" checked={allVisibleChecked} onChange={toggleAll} className="h-4 w-4 accent-[#6800FF]" /></th>
               <th className="px-3 py-2.5">Name &amp; Email</th>
@@ -704,7 +740,8 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
         </table>
       </div>
 
-      <div className="px-6 py-4 border-t border-slate-100 flex justify-end">
+      <div className="sticky bottom-0 px-6 py-4 border-t border-slate-100 bg-white flex items-center justify-between gap-3 z-10">
+        <span className="text-[12.5px] text-slate-500">{selected.size} mailbox{selected.size === 1 ? "" : "es"} selected</span>
         <button onClick={save} disabled={saving || selected.size === 0} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-semibold rounded-xl">
           {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
           {saving ? "Saving…" : saveLabel}
@@ -789,7 +826,7 @@ function ScheduleSettings({ smartleadCampaignId, actorEmail, onSaved }: { smartl
   if (loading) return <div className="py-20 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading…</div>;
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col">
       <div className="px-6 py-5 space-y-6">
         <div>
           <label className="block text-[14px] font-bold text-slate-900 mb-2">Timezone</label>
@@ -845,9 +882,9 @@ function ScheduleSettings({ smartleadCampaignId, actorEmail, onSaved }: { smartl
         </div>
       </div>
 
-      <div className="px-6 py-4 border-t border-slate-100 flex justify-end">
+      <div className="sticky bottom-0 px-6 py-4 border-t border-slate-100 bg-white flex justify-end z-10">
         <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 text-white text-sm font-semibold rounded-xl">
-          {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {saving ? "Saving…" : "Save"}
+          {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {saving ? "Saving…" : "Save & Close"}
         </button>
       </div>
     </div>
@@ -881,6 +918,7 @@ function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, set
         setName(draftName.trim());
       }
       onSaved();
+      onClose();
     } finally {
       setSaving(false);
     }
@@ -945,7 +983,7 @@ function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, set
             </div>
           )}
           {tab === "accounts" && (
-            <EmailAccountsTable smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} saveLabel="Save Email Accounts" onSaved={() => { onSaved(); }} />
+            <EmailAccountsTable smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} saveLabel="Save & Close" onSaved={() => { onSaved(); onClose(); }} />
           )}
           {(tab === "webhooks" || tab === "reply") && (
             <div className="px-6 py-16 text-center">
@@ -959,7 +997,7 @@ function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, set
         {tab === "general" && (
           <div className="px-6 py-4 border-t border-slate-100 flex justify-end">
             <button onClick={saveGeneral} disabled={saving} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 text-white text-sm font-semibold rounded-xl">
-              {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {saving ? "Saving…" : "Save General Settings"}
+              {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {saving ? "Saving…" : "Save & Close"}
             </button>
           </div>
         )}
@@ -976,68 +1014,39 @@ function Radio({ checked, onChange }: { checked: boolean; onChange: () => void }
   );
 }
 
-type ReviewLead = { email: string; first_name: string; last_name: string; company_name: string };
-
-function fillMergeTags(text: string, lead: ReviewLead | null): string {
-  if (!text) return "";
-  const map: Record<string, string> = {
-    first_name: lead?.first_name || "there",
-    firstname: lead?.first_name || "there",
-    "first name": lead?.first_name || "there",
-    last_name: lead?.last_name || "",
-    lastname: lead?.last_name || "",
-    "last name": lead?.last_name || "",
-    company_name: lead?.company_name || "your company",
-    company: lead?.company_name || "your company",
-    email: lead?.email || "",
-  };
-  return text.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_m, key: string) => {
-    const k = String(key).toLowerCase().trim();
-    return k in map ? map[k] : `{{${key}}}`;
-  });
-}
-
-function FinalReviewStep({ onBack, onDone, smartleadCampaignId, actorEmail, name }: { smartleadCampaignId: number; actorEmail: string; name: string; onBack: () => void; onDone: () => void }) {
-  const [leads, setLeads] = useState<ReviewLead[]>([]);
-  const [steps, setSteps] = useState<SeqStep[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedEmail, setSelectedEmail] = useState<string>("");
+function FinalReviewStep({ onBack, onDone, smartleadCampaignId, actorEmail, name, seqSteps, importedLeads }: { smartleadCampaignId: number; actorEmail: string; name: string; seqSteps: SeqStep[]; importedLeads: ReviewLead[]; onBack: () => void; onDone: () => void }) {
+  const [fetchedLeads, setFetchedLeads] = useState<ReviewLead[]>([]);
+  const [loading, setLoading] = useState(importedLeads.length === 0);
+  const [selectedEmail, setSelectedEmail] = useState<string>(importedLeads[0]?.email || "");
   const [stepIdx, setStepIdx] = useState(0);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [search, setSearch] = useState("");
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
+    if (importedLeads.length > 0) return;
     let cancelled = false;
     (async () => {
       try {
-        const [leadsRes, seqRes] = await Promise.all([
-          fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/leads?actor=${encodeURIComponent(actorEmail)}&limit=100&offset=0`, { cache: "no-store" }),
-          fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/sequences?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" }),
-        ]);
-        const leadsData = await leadsRes.json();
-        const seqData = await seqRes.json();
+        const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/leads?actor=${encodeURIComponent(actorEmail)}&limit=100&offset=0`, { cache: "no-store" });
+        const leadsData = await res.json();
         if (cancelled) return;
         const rows = Array.isArray(leadsData?.data) ? leadsData.data : [];
         const mappedLeads: ReviewLead[] = rows.map((r: Record<string, unknown>) => {
           const l = (r.lead as Record<string, unknown>) || r;
           return { email: String(l.email || ""), first_name: String(l.first_name || ""), last_name: String(l.last_name || ""), company_name: String(l.company_name || "") };
         }).filter((l: ReviewLead) => l.email);
-        setLeads(mappedLeads);
-        if (mappedLeads[0]) setSelectedEmail(mappedLeads[0].email);
-        const rawSeq = Array.isArray(seqData?.sequences) ? seqData.sequences : [];
-        const mappedSteps: SeqStep[] = rawSeq.map((s: Record<string, unknown>) => {
-          const variant = Array.isArray((s as { seq_variants?: unknown[] }).seq_variants) ? ((s as { seq_variants?: Array<Record<string, unknown>> }).seq_variants || [])[0] : undefined;
-          return { subject: String(s.subject || variant?.subject || ""), body: String(s.email_body || variant?.email_body || ""), delayDays: Number((s.seq_delay_details as { delay_in_days?: number } | undefined)?.delay_in_days) || 0 };
-        });
-        setSteps(mappedSteps);
+        setFetchedLeads(mappedLeads);
+        if (mappedLeads[0]) setSelectedEmail((cur) => cur || mappedLeads[0].email);
       } catch {}
       finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [smartleadCampaignId, actorEmail]);
+  }, [smartleadCampaignId, actorEmail, importedLeads.length]);
 
-  const lead = useMemo(() => leads.find((l) => l.email === selectedEmail) || null, [leads, selectedEmail]);
+  const leads = importedLeads.length > 0 ? importedLeads : fetchedLeads;
+  const steps = seqSteps;
+  const lead = useMemo(() => leads.find((l) => l.email === selectedEmail) || leads[0] || null, [leads, selectedEmail]);
   const step = steps[stepIdx];
   const filteredLeads = useMemo(() => {
     const q = search.toLowerCase().trim();
