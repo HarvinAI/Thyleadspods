@@ -171,12 +171,14 @@ export default function CampaignIntelligence({
   }, [refreshKey, resolvedId]);
 
   // Fast detail (sender accounts) for Performance + Analytics tabs.
+  // NOTE: the loading flag must NOT be in the deps — setting it true would re-run
+  // the effect, whose cleanup cancels the in-flight fetch → stuck "Loading…".
   useEffect(() => {
-    if (!resolvedId || sl || slLoading) return;
+    if (!resolvedId || sl) return;
     if (!["performance", "analytics"].includes(tab)) return;
     let cancelled = false;
+    setSlLoading(true);
     (async () => {
-      setSlLoading(true);
       try {
         const res = await fetch(`/api/client-campaigns/${encodeURIComponent(resolvedId)}/smartlead-detail`, { cache: "no-store" });
         const data = await res.json();
@@ -184,14 +186,14 @@ export default function CampaignIntelligence({
       } catch { /* ignore */ } finally { if (!cancelled) setSlLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [resolvedId, tab, sl, slLoading]);
+  }, [resolvedId, tab, sl]);
 
   // Heavy per-step sequence breakup — only on the Analytics tab.
   useEffect(() => {
-    if (!resolvedId || seqData || seqLoading || tab !== "analytics") return;
+    if (!resolvedId || seqData || tab !== "analytics") return;
     let cancelled = false;
+    setSeqLoading(true);
     (async () => {
-      setSeqLoading(true);
       try {
         const res = await fetch(`/api/client-campaigns/${encodeURIComponent(resolvedId)}/sequence-breakup`, { cache: "no-store" });
         const data = await res.json();
@@ -199,15 +201,15 @@ export default function CampaignIntelligence({
       } catch { /* ignore */ } finally { if (!cancelled) setSeqLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [resolvedId, tab, seqData, seqLoading]);
+  }, [resolvedId, tab, seqData]);
 
   // Campaign audience (leads → accounts → signals) for Lead List + Signals.
   useEffect(() => {
-    if (!resolvedId || audience || audienceLoading) return;
+    if (!resolvedId || audience) return;
     if (!["leads", "signals"].includes(tab)) return;
     let cancelled = false;
+    setAudienceLoading(true);
     (async () => {
-      setAudienceLoading(true);
       try {
         const res = await fetch(`/api/client-campaigns/${encodeURIComponent(resolvedId)}/audience`, { cache: "no-store" });
         const data = await res.json();
@@ -215,7 +217,7 @@ export default function CampaignIntelligence({
       } catch { /* ignore */ } finally { if (!cancelled) setAudienceLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [resolvedId, tab, audience, audienceLoading]);
+  }, [resolvedId, tab, audience]);
 
   const resolvedCampaign: LocalCampaign | null = (detail?.campaign as LocalCampaign | undefined) || campaign || null;
 
