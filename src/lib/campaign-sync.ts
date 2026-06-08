@@ -41,8 +41,18 @@ export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
     ]);
 
     const sequences = (sequencesRaw || [])
-      .map((s) => ({ step: s.seq_number || 0, delayDays: s.seq_delay_details?.delay_in_days || 0, subject: s.subject || "", body: s.email_body || "" }))
-      .filter((s) => s.step > 0 || s.subject || s.body)
+      .map((s) => {
+        const variant = Array.isArray((s as { seq_variants?: Array<{ subject?: string; email_body?: string }> }).seq_variants)
+          ? (s as { seq_variants?: Array<{ subject?: string; email_body?: string }> }).seq_variants![0]
+          : undefined;
+        return {
+          step: s.seq_number || 0,
+          delayDays: s.seq_delay_details?.delay_in_days || 0,
+          subject: s.subject || variant?.subject || "",
+          body: s.email_body || variant?.email_body || "",
+        };
+      })
+      .filter((s) => s.subject || s.body)
       .sort((a, b) => a.step - b.step);
 
     const emailAccounts = (accountsRaw || []).map((a) => ({

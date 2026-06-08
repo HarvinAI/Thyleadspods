@@ -158,12 +158,36 @@ function fillMergeTags(text: string, lead: ReviewLead | null): string {
   });
 }
 
+const SPAM_WORDS = ["free", "guarantee", "guaranteed", "act now", "limited time", "click here", "buy now", "cash", "cheap", "discount", "earn money", "winner", "congratulations", "risk-free", "100%", "urgent", "offer expires", "no obligation", "credit card", "$$$", "income", "investment", "no cost"];
+
+function spamCheck(subject: string, bodyHtml: string): { score: number; issues: string[] } {
+  const text = bodyHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  const issues: string[] = [];
+  let penalty = 0;
+  const hay = `${subject} ${text}`.toLowerCase();
+  const hits = SPAM_WORDS.filter((w) => hay.includes(w));
+  if (hits.length) { penalty += hits.length * 8; issues.push(`Spam-trigger words: ${hits.slice(0, 6).join(", ")}${hits.length > 6 ? "…" : ""}`); }
+  const links = (bodyHtml.match(/<a\s/gi) || []).length;
+  if (links > 3) { penalty += (links - 3) * 6; issues.push(`${links} links — keep it to 1–2 for cold email.`); }
+  const exclaims = (subject.match(/!/g) || []).length + (text.match(/!/g) || []).length;
+  if (exclaims > 2) { penalty += exclaims * 4; issues.push("Too many exclamation marks."); }
+  if (subject === subject.toUpperCase() && subject.length > 6) { penalty += 15; issues.push("Subject is ALL CAPS."); }
+  if (subject.length > 70) { penalty += 8; issues.push(`Subject is long (${subject.length} chars) — aim for under 60.`); }
+  if (!text || text.length < 25) { penalty += 10; issues.push("Body is very short / empty."); }
+  const wordCount = text ? text.split(" ").length : 0;
+  if (wordCount > 220) { penalty += 8; issues.push(`Body is long (${wordCount} words) — short cold emails perform better.`); }
+  if (/unsubscribe/i.test(text)) { /* good, no penalty */ }
+  const score = Math.max(0, 100 - penalty);
+  return { score, issues };
+}
+
 export default function CampaignSetupWizard({
   smartleadCampaignId,
   campaignName,
   localCampaignId,
   projectId,
   actorEmail,
+  initialSequences,
   onClose,
   onDone,
 }: {
@@ -172,13 +196,15 @@ export default function CampaignSetupWizard({
   localCampaignId?: string;
   projectId: string;
   actorEmail: string;
+  initialSequences?: SeqStep[];
   onClose: () => void;
   onDone?: () => void;
 }) {
+  const isEdit = !!(initialSequences && initialSequences.length);
   const [step, setStep] = useState<StepKey>("leads");
   const [name, setName] = useState(campaignName || "Untitled Campaign");
-  const [done, setDone] = useState<Set<StepKey>>(new Set());
-  const [seqSteps, setSeqSteps] = useState<SeqStep[] | null>(null);
+  const [done, setDone] = useState<Set<StepKey>>(() => isEdit ? new Set(STEPS.map((s) => s.key)) : new Set());
+  const [seqSteps, setSeqSteps] = useState<SeqStep[] | null>(initialSequences && initialSequences.length ? initialSequences : null);
   const [importedLeads, setImportedLeads] = useState<ReviewLead[]>([]);
   const [setupDone, setSetupDone] = useState<SetupState>({ sender: false, schedule: false, settings: false });
   const stepIndex = STEPS.findIndex((s) => s.key === step);
@@ -994,6 +1020,7 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, actorEmail, name
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [search, setSearch] = useState("");
   const [starting, setStarting] = useState(false);
+  const [sendingTest, setSendingTest] = useState(false);
 
   useEffect(() => {
     if (importedLeads.length > 0) return;
@@ -1025,6 +1052,35 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, actorEmail, name
     if (!q) return leads;
     return leads.filter((l) => `${l.first_name} ${l.last_name} ${l.email} ${l.company_name}`.toLowerCase().includes(q));
   }, [leads, search]);
+
+  async function sendTest() {
+    if (!step) { alert("Write an email in the Sequences step first."); return; }
+    const to = window.prompt("Send a test of this email to which address?", actorEmail || "");
+    if (!to) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim())) { alert("That doesn't look like a valid email address."); return; }
+    setSendingTest(true);
+    try {
+      const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/test-email`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, to: to.trim(), subject: fillMergeTags(step.subject, lead), body: fillMergeTags(step.body, lead) }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to send");
+      alert(`Test email sent to ${to.trim()}.`);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to send test email");
+    } finally {
+      setSendingTest(false);
+    }
+  }
+
+  function runSpamTest() {
+    if (!step) { alert("Write an email in the Sequences step first."); return; }
+    const { score, issues } = spamCheck(fillMergeTags(step.subject, lead), fillMergeTags(step.body, lead));
+    const verdict = score >= 85 ? "Looks good ✅" : score >= 65 ? "Some risk ⚠️" : "High spam risk ❌";
+    alert(`Spam score: ${score}/100 — ${verdict}\n\n${issues.length ? issues.map((i) => "• " + i).join("\n") : "No common spam triggers found."}`);
+  }
 
   async function start() {
     if (!confirm(`Start campaign "${name}" now? Emails will begin sending per your schedule.`)) return;
@@ -1101,8 +1157,8 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, actorEmail, name
 
       <BottomBar>
         <GhostBtn onClick={onBack}><ArrowLeft size={14} /> Back</GhostBtn>
-        <button onClick={() => alert("Spam test arrives in a later update.")} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-violet-50 hover:bg-violet-100 text-[#6800FF] text-sm font-semibold rounded-xl"><ShieldCheck size={14} /> Run Spam Test</button>
-        <button onClick={() => alert("Test email sending arrives in a later update.")} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-violet-50 hover:bg-violet-100 text-[#6800FF] text-sm font-semibold rounded-xl"><Send size={14} /> Send Test Email</button>
+        <button onClick={runSpamTest} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-violet-50 hover:bg-violet-100 text-[#6800FF] text-sm font-semibold rounded-xl"><ShieldCheck size={14} /> Run Spam Test</button>
+        <button onClick={sendTest} disabled={sendingTest} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-violet-50 hover:bg-violet-100 disabled:opacity-50 text-[#6800FF] text-sm font-semibold rounded-xl">{sendingTest ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Send Test Email</button>
         <button onClick={start} disabled={starting} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 text-white text-sm font-semibold rounded-xl">
           {starting ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />} {starting ? "Starting…" : "Start Campaign"}
         </button>

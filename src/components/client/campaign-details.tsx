@@ -115,7 +115,7 @@ export default function CampaignDetails({
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<LocalCampaign | null>(null);
   const [linkingFor, setLinkingFor] = useState<SmartleadCampaign | null>(null);
-  const [setupWizard, setSetupWizard] = useState<{ smartleadCampaignId: number; campaignName: string; localCampaignId?: string } | null>(null);
+  const [setupWizard, setSetupWizard] = useState<{ smartleadCampaignId: number; campaignName: string; localCampaignId?: string; initialSequences?: Array<{ subject: string; body: string; delayDays: number }> } | null>(null);
 
   const load = useCallback(async () => {
     if (!projectId) return;
@@ -203,6 +203,33 @@ export default function CampaignDetails({
       return bDate.localeCompare(aDate);
     });
   }, [campaigns, smartleadCampaigns]);
+
+  async function editInWizard(c: LocalCampaign) {
+    if (!c.smartleadCampaignId) { setEditing(c); setShowForm(true); return; }
+    setCreating(true);
+    try {
+      let initialSequences: Array<{ subject: string; body: string; delayDays: number }> | undefined;
+      try {
+        const res = await fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}?metrics=0`, { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          const raw = Array.isArray(data?.smartleadSequences) ? data.smartleadSequences : [];
+          const mapped = raw
+            .map((s: Record<string, unknown>) => ({ subject: String(s.subject || ""), body: String(s.body || ""), delayDays: Number(s.delayDays) || 0 }))
+            .filter((s: { subject: string; body: string }) => s.subject || s.body);
+          if (mapped.length) initialSequences = mapped;
+        }
+      } catch { /* fall through with no pre-filled sequences */ }
+      setSetupWizard({
+        smartleadCampaignId: Number(c.smartleadCampaignId),
+        campaignName: c.name || "Campaign",
+        localCampaignId: c.id,
+        initialSequences,
+      });
+    } finally {
+      setCreating(false);
+    }
+  }
 
   async function startNewCampaign() {
     if (creating) return;
@@ -379,7 +406,7 @@ export default function CampaignDetails({
               row={row}
               isEditor={isEditor}
               onOpen={() => openIntelligence(row)}
-              onEdit={() => row.local && (() => { setEditing(row.local!); setShowForm(true); })()}
+              onEdit={() => row.local && void editInWizard(row.local)}
               onDelete={() => row.local && handleDelete(row.local)}
             />
           ))}
@@ -410,6 +437,7 @@ export default function CampaignDetails({
           smartleadCampaignId={setupWizard.smartleadCampaignId}
           campaignName={setupWizard.campaignName}
           localCampaignId={setupWizard.localCampaignId}
+          initialSequences={setupWizard.initialSequences}
           projectId={projectId}
           actorEmail={user?.email || ""}
           onClose={() => setSetupWizard(null)}

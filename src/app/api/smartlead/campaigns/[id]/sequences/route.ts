@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { addSmartleadSequences, fetchCampaignSequences } from "@/lib/smartlead";
+import { addSmartleadSequences, fetchCampaignSequences, invalidateSmartleadCache } from "@/lib/smartlead";
+import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -50,6 +51,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   try {
     await addSmartleadSequences(Number(id), cleaned);
+    void invalidateSmartleadCache(`/campaigns/${id}/sequences`).catch(() => undefined);
+    try {
+      await connectDB();
+      await CampaignSnapshot.updateOne({ smartleadCampaignId: Number(id) }, { $set: { requestedAt: new Date() } });
+    } catch { /* snapshot re-sync is best-effort */ }
     return NextResponse.json({ ok: true, saved: cleaned.length });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error" }, { status: 502 });
