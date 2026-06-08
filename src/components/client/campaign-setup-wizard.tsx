@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X, Loader2, Check, Mail, Users, Calendar, ArrowLeft, ArrowRight, Search, Upload, ClipboardPaste, Database, Layers, Zap, AlertTriangle } from "lucide-react";
+import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Upload, ClipboardPaste, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles } from "lucide-react";
 
 type EmailAccount = {
   id: number;
@@ -10,6 +10,7 @@ type EmailAccount = {
   message_per_day?: number;
   warmup_details?: { warmup_reputation?: string; status?: string };
   daily_sent_count?: number;
+  min_time_btwn_emails?: number;
   type?: string;
 };
 
@@ -33,33 +34,34 @@ type LocalCampaignSummary = {
 
 type StoredLeadRow = { id: string; extras?: Record<string, string> };
 
-type Step = 1 | 2 | 3;
+type StepKey = "leads" | "sequences" | "setup" | "review";
 type LeadSource = "existing" | "paste" | "upload" | "previous";
+type StopCondition = "REPLY" | "CLICK" | "OPEN";
+type Distribution = "PATTERN" | "RANDOM";
 
-const DAYS = [
-  { value: 1, label: "Mon" },
-  { value: 2, label: "Tue" },
-  { value: 3, label: "Wed" },
-  { value: 4, label: "Thu" },
-  { value: 5, label: "Fri" },
-  { value: 6, label: "Sat" },
-  { value: 0, label: "Sun" },
+const STEPS: { key: StepKey; label: string }[] = [
+  { key: "leads", label: "Import Leads" },
+  { key: "sequences", label: "Sequences" },
+  { key: "setup", label: "Setup" },
+  { key: "review", label: "Final Review" },
+];
+
+const WEEK = [
+  { value: 0, label: "Sunday" },
+  { value: 1, label: "Monday" },
+  { value: 2, label: "Tuesday" },
+  { value: 3, label: "Wednesday" },
+  { value: 4, label: "Thursday" },
+  { value: 5, label: "Friday" },
+  { value: 6, label: "Saturday" },
 ];
 
 const COMMON_TZ = [
-  "UTC",
-  "America/New_York",
-  "America/Los_Angeles",
-  "America/Chicago",
-  "Europe/London",
-  "Europe/Berlin",
-  "Asia/Kolkata",
-  "Asia/Singapore",
-  "Asia/Dubai",
-  "Australia/Sydney",
+  "Asia/Kolkata", "UTC", "America/New_York", "America/Los_Angeles", "America/Chicago",
+  "Europe/London", "Europe/Berlin", "Asia/Singapore", "Asia/Dubai", "Australia/Sydney",
 ];
 
-const inputCls = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]";
+const inputCls = "w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]";
 
 function isEmail(s: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
@@ -128,6 +130,7 @@ function dedupe(rows: LeadInput[]): LeadInput[] {
 export default function CampaignSetupWizard({
   smartleadCampaignId,
   campaignName,
+  localCampaignId,
   projectId,
   actorEmail,
   onClose,
@@ -135,83 +138,85 @@ export default function CampaignSetupWizard({
 }: {
   smartleadCampaignId: number;
   campaignName: string;
+  localCampaignId?: string;
   projectId: string;
   actorEmail: string;
   onClose: () => void;
   onDone?: () => void;
 }) {
-  const [step, setStep] = useState<Step>(1);
+  const [step, setStep] = useState<StepKey>("leads");
+  const [name, setName] = useState(campaignName || "Untitled Campaign");
+  const [done, setDone] = useState<Set<StepKey>>(new Set());
+  const stepIndex = STEPS.findIndex((s) => s.key === step);
+
+  const markDone = useCallback((k: StepKey) => setDone((p) => new Set(p).add(k)), []);
+  const goNext = useCallback(() => {
+    markDone(step);
+    const next = STEPS[Math.min(STEPS.length - 1, stepIndex + 1)];
+    setStep(next.key);
+  }, [step, stepIndex, markDone]);
+  const goBack = useCallback(() => {
+    const prev = STEPS[Math.max(0, stepIndex - 1)];
+    setStep(prev.key);
+  }, [stepIndex]);
 
   return (
-    <>
-      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[92vh] overflow-hidden flex flex-col">
-        <header className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#6800FF]">Finish setup</p>
-            <h2 className="text-lg font-bold text-slate-900 truncate">{campaignName}</h2>
-            <p className="text-[11px] text-slate-500 mt-0.5">Campaign #{smartleadCampaignId}</p>
-          </div>
-          <button onClick={onClose} className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
-            <X size={18} />
-          </button>
-        </header>
-
-        <StepHeader step={step} />
-
-        <div className="flex-1 overflow-y-auto px-6 py-5">
-          {step === 1 && (
-            <MailboxesStep
-              smartleadCampaignId={smartleadCampaignId}
-              actorEmail={actorEmail}
-              onNext={() => setStep(2)}
-              onCancel={onClose}
-            />
-          )}
-          {step === 2 && (
-            <LeadsStep
-              smartleadCampaignId={smartleadCampaignId}
-              projectId={projectId}
-              actorEmail={actorEmail}
-              onBack={() => setStep(1)}
-              onNext={() => setStep(3)}
-            />
-          )}
-          {step === 3 && (
-            <ScheduleStep
-              smartleadCampaignId={smartleadCampaignId}
-              actorEmail={actorEmail}
-              onBack={() => setStep(2)}
-              onDone={() => { onDone?.(); onClose(); }}
-            />
-          )}
+    <div className="fixed inset-0 z-50 bg-[#F8F9FA] flex flex-col">
+      <header className="bg-white border-b border-slate-200 px-5 py-3 flex items-center gap-4">
+        <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100" title="Back to campaigns"><ArrowLeft size={18} /></button>
+        <div className="h-9 w-9 rounded-xl bg-[#6800FF] flex items-center justify-center flex-shrink-0"><Megaphone size={16} className="text-white" /></div>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="w-[300px] max-w-[36vw] px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
+          placeholder="Untitled Campaign"
+        />
+        <div className="flex-1 flex items-center justify-center">
+          <Stepper step={step} done={done} onJump={(k) => setStep(k)} />
         </div>
+        <div className="w-[300px] max-w-[36vw]" />
+      </header>
+
+      <div className="flex-1 overflow-y-auto">
+        {step === "leads" && (
+          <ImportLeadsStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} onNext={goNext} />
+        )}
+        {step === "sequences" && (
+          <SequencesStep smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} onBack={goBack} onNext={goNext} />
+        )}
+        {step === "setup" && (
+          <SetupStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} name={name} setName={setName} actorEmail={actorEmail} onBack={goBack} onNext={goNext} />
+        )}
+        {step === "review" && (
+          <FinalReviewStep smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} name={name} onBack={goBack} onDone={() => { onDone?.(); onClose(); }} />
+        )}
       </div>
-    </>
+    </div>
   );
 }
 
-function StepHeader({ step }: { step: Step }) {
-  const items = [
-    { n: 1 as Step, label: "Mailboxes", icon: Mail },
-    { n: 2 as Step, label: "Leads", icon: Users },
-    { n: 3 as Step, label: "Schedule & Activate", icon: Calendar },
-  ];
+function Stepper({ step, done, onJump }: { step: StepKey; done: Set<StepKey>; onJump: (k: StepKey) => void }) {
+  const activeIdx = STEPS.findIndex((s) => s.key === step);
   return (
-    <div className="px-6 py-3 border-b border-slate-100 bg-slate-50/60 flex items-center gap-2">
-      {items.map((it, idx) => {
-        const active = step === it.n;
-        const done = step > it.n;
-        const Icon = it.icon;
+    <div className="flex items-center">
+      {STEPS.map((s, i) => {
+        const isActive = s.key === step;
+        const isDone = done.has(s.key) && !isActive;
+        const reachable = isDone || i <= activeIdx;
         return (
-          <div key={it.n} className="flex items-center gap-2">
-            <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold ${
-              active ? "bg-[#6800FF] text-white" : done ? "bg-emerald-100 text-emerald-700" : "bg-white border border-slate-200 text-slate-500"
-            }`}>
-              {done ? <Check size={11} /> : <Icon size={11} />}
-              <span>{it.label}</span>
-            </div>
-            {idx < items.length - 1 && <ArrowRight size={11} className="text-slate-300" />}
+          <div key={s.key} className="flex items-center">
+            <button
+              onClick={() => reachable && onJump(s.key)}
+              className={`inline-flex items-center gap-2 ${reachable ? "cursor-pointer" : "cursor-default"}`}
+            >
+              <span className={`h-5 w-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                isDone ? "bg-[#6800FF] text-white" : isActive ? "border-2 border-[#6800FF] text-[#6800FF]" : "border-2 border-slate-300 text-slate-400"
+              }`}>
+                {isDone ? <Check size={11} /> : i + 1}
+              </span>
+              <span className={`text-[13px] font-semibold ${isActive ? "text-[#6800FF]" : isDone ? "text-slate-700" : "text-slate-400"}`}>{s.label}</span>
+            </button>
+            {i < STEPS.length - 1 && <span className="w-10 h-px bg-slate-200 mx-3" />}
           </div>
         );
       })}
@@ -219,24 +224,241 @@ function StepHeader({ step }: { step: Step }) {
   );
 }
 
-function MailboxesStep({
-  smartleadCampaignId,
-  actorEmail,
-  onNext,
-  onCancel,
-}: {
+function BottomBar({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="sticky bottom-0 bg-white border-t border-slate-200 px-5 py-3 flex items-center justify-end gap-3">
+      {children}
+    </div>
+  );
+}
+
+function PrimaryBtn({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} disabled={disabled} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-semibold rounded-xl">
+      {children}
+    </button>
+  );
+}
+
+function GhostBtn({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl">
+      {children}
+    </button>
+  );
+}
+
+function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; onNext: () => void }) {
+  const [source, setSource] = useState<LeadSource>("existing");
+  const [stagedLeads, setStagedLeads] = useState<LeadInput[]>([]);
+  const [pushing, setPushing] = useState(false);
+  const [result, setResult] = useState<string>("");
+  const stagedCount = stagedLeads.length;
+
+  async function pushLeads(): Promise<boolean> {
+    if (stagedCount === 0) return true;
+    setPushing(true);
+    setResult("");
+    try {
+      const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/leads`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, leads: stagedLeads }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Push failed");
+      const r = data.result || {};
+      const added = r.upload_count ?? r.total_leads ?? data.submitted ?? 0;
+      const dupes = r.already_added_to_campaign ?? r.duplicate_count ?? 0;
+      setResult(`Added ${added} · ${dupes} duplicates`);
+      setStagedLeads([]);
+      return true;
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to push leads");
+      return false;
+    } finally {
+      setPushing(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex-1 max-w-5xl mx-auto w-full px-6 py-6 space-y-4">
+        <div>
+          <h1 className="text-lg font-bold text-slate-900">Import your leads</h1>
+          <p className="text-[13px] text-slate-500 mt-0.5">
+            {stagedCount > 0 ? <><strong className="text-slate-700">{stagedCount}</strong> leads staged{result && <span className="ml-2 text-emerald-600 font-semibold">· ✓ {result}</span>}</> : result ? <span className="text-emerald-600 font-semibold">✓ {result}</span> : "Pick a source to add leads to this campaign."}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-[200px_1fr] gap-5">
+          <nav className="space-y-1">
+            {([
+              { key: "existing" as LeadSource, label: "Client leads", icon: Database },
+              { key: "paste" as LeadSource, label: "Paste emails", icon: ClipboardPaste },
+              { key: "upload" as LeadSource, label: "Upload CSV", icon: Upload },
+              { key: "previous" as LeadSource, label: "From a campaign", icon: Layers },
+            ]).map((t) => {
+              const Icon = t.icon;
+              const active = source === t.key;
+              return (
+                <button key={t.key} onClick={() => setSource(t.key)} className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[13px] rounded-xl transition-colors ${active ? "bg-[#6800FF] text-white font-semibold" : "text-slate-700 hover:bg-slate-100"}`}>
+                  <Icon size={14} /> {t.label}
+                </button>
+              );
+            })}
+            {stagedCount > 0 && (
+              <button onClick={() => setStagedLeads([])} className="w-full mt-2 px-3.5 py-2 text-[12px] font-semibold text-slate-500 hover:bg-slate-100 rounded-xl">Clear staged ({stagedCount})</button>
+            )}
+          </nav>
+
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 min-h-[360px]">
+            {source === "existing" && <ExistingLeadsPanel projectId={projectId} actorEmail={actorEmail} onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />}
+            {source === "paste" && <PasteLeadsPanel onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />}
+            {source === "upload" && <UploadCsvPanel onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />}
+            {source === "previous" && <PreviousCampaignPanel projectId={projectId} currentSmartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />}
+          </div>
+        </div>
+      </div>
+
+      <BottomBar>
+        <PrimaryBtn onClick={async () => { const ok = await pushLeads(); if (ok) onNext(); }} disabled={pushing}>
+          {pushing ? <Loader2 size={14} className="animate-spin" /> : null}
+          {pushing ? "Importing…" : "Save & Next"} {!pushing && <ChevronRight size={15} />}
+        </PrimaryBtn>
+      </BottomBar>
+    </div>
+  );
+}
+
+function SequencesStep({ onBack, onNext }: { smartleadCampaignId: number; actorEmail: string; onBack: () => void; onNext: () => void }) {
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex-1 max-w-3xl mx-auto w-full px-6 py-16">
+        <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center">
+          <div className="h-12 w-12 rounded-2xl bg-violet-50 flex items-center justify-center mx-auto mb-4"><Layers size={22} className="text-[#6800FF]" /></div>
+          <h2 className="text-lg font-bold text-slate-900">Email sequence editor</h2>
+          <p className="text-[13px] text-slate-500 mt-1.5 max-w-md mx-auto">The full multi-step sequence builder (subject, body, merge tags, follow-up delays) lands in the next update. For now you can continue and configure sending.</p>
+        </div>
+      </div>
+      <BottomBar>
+        <GhostBtn onClick={onBack}><ArrowLeft size={14} /> Back</GhostBtn>
+        <PrimaryBtn onClick={onNext}>Save & Next <ChevronRight size={15} /></PrimaryBtn>
+      </BottomBar>
+    </div>
+  );
+}
+
+function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorEmail, onBack, onNext }: {
   smartleadCampaignId: number;
+  localCampaignId?: string;
+  name: string;
+  setName: (s: string) => void;
   actorEmail: string;
+  onBack: () => void;
   onNext: () => void;
-  onCancel: () => void;
 }) {
+  const [modal, setModal] = useState<null | "sender" | "schedule" | "settings">(null);
+  const [senderDone, setSenderDone] = useState(false);
+  const [scheduleDone, setScheduleDone] = useState(false);
+  const [settingsDone, setSettingsDone] = useState(false);
+
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex-1 max-w-3xl mx-auto w-full px-6 py-10">
+        <div className="bg-white border border-slate-200 rounded-2xl p-2">
+          <SetupRow
+            done={senderDone}
+            title="Sender Accounts"
+            subtitle="Who is sending this campaign?"
+            action="Choose Sender Accounts"
+            onClick={() => setModal("sender")}
+          />
+          <div className="border-t border-slate-100" />
+          <SetupRow
+            done={scheduleDone}
+            title="Schedule Campaign"
+            subtitle="Email will be triggered based on time chosen here"
+            action="Schedule Campaign"
+            onClick={() => setModal("schedule")}
+          />
+          <div className="border-t border-slate-100" />
+          <SetupRow
+            done={settingsDone}
+            title="Campaign Settings"
+            subtitle="Configure the settings for this campaign"
+            action="Modify Settings"
+            onClick={() => setModal("settings")}
+          />
+        </div>
+      </div>
+
+      <BottomBar>
+        <GhostBtn onClick={onBack}><ArrowLeft size={14} /> Back</GhostBtn>
+        <PrimaryBtn onClick={onNext} disabled={!senderDone}>Save & Next <ChevronRight size={15} /></PrimaryBtn>
+      </BottomBar>
+
+      {modal === "sender" && (
+        <Modal title="Choose Sender Accounts" onClose={() => setModal(null)} wide>
+          <EmailAccountsTable smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} saveLabel="Save Sender Accounts" onSaved={() => { setSenderDone(true); setModal(null); }} />
+        </Modal>
+      )}
+      {modal === "schedule" && (
+        <Modal title="Schedule Settings" onClose={() => setModal(null)}>
+          <ScheduleSettings smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} onSaved={() => { setScheduleDone(true); setModal(null); }} />
+        </Modal>
+      )}
+      {modal === "settings" && (
+        <CampaignSettingsModal
+          smartleadCampaignId={smartleadCampaignId}
+          localCampaignId={localCampaignId}
+          name={name}
+          setName={setName}
+          actorEmail={actorEmail}
+          onClose={() => setModal(null)}
+          onSaved={() => { setSettingsDone(true); }}
+        />
+      )}
+    </div>
+  );
+}
+
+function SetupRow({ done, title, subtitle, action, onClick }: { done: boolean; title: string; subtitle: string; action: string; onClick: () => void }) {
+  return (
+    <div className="flex items-center gap-4 px-5 py-5">
+      {done ? <CheckCircle2 size={22} className="text-emerald-500 flex-shrink-0" /> : <span className="h-5 w-5 rounded-full border-2 border-slate-300 flex-shrink-0" />}
+      <div className="flex-1 min-w-0">
+        <h3 className="text-[15px] font-bold text-slate-900">{title}</h3>
+        <p className="text-[12.5px] text-slate-500 mt-0.5">{subtitle}</p>
+      </div>
+      <button onClick={onClick} className="px-4 py-2 text-[13px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded-lg whitespace-nowrap">{action}</button>
+    </div>
+  );
+}
+
+function Modal({ title, children, onClose, wide }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
+  return (
+    <>
+      <div className="fixed inset-0 z-[60] bg-black/40" onClick={onClose} />
+      <div className={`fixed z-[60] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full ${wide ? "max-w-4xl" : "max-w-2xl"} bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] overflow-hidden flex flex-col`}>
+        <header className="px-6 py-4 bg-[#F4F2FF] border-b border-slate-100 flex items-center justify-between">
+          <h2 className="text-base font-bold text-slate-900">{title}</h2>
+          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:bg-white"><X size={18} /></button>
+        </header>
+        <div className="flex-1 overflow-y-auto">{children}</div>
+      </div>
+    </>
+  );
+}
+
+function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSaved }: { smartleadCampaignId: number; actorEmail: string; saveLabel: string; onSaved: () => void }) {
   const [accounts, setAccounts] = useState<EmailAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [assignedIds, setAssignedIds] = useState<Set<number>>(new Set());
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
-  const [assignedIds, setAssignedIds] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     let cancelled = false;
@@ -250,8 +472,7 @@ function MailboxesStep({
         const assignedData = await assignedRes.json();
         if (cancelled) return;
         if (!allRes.ok) { setError(allData.error || "Failed to load mailboxes"); return; }
-        const list: EmailAccount[] = (allData.accounts || []) as EmailAccount[];
-        setAccounts(list);
+        setAccounts((allData.accounts || []) as EmailAccount[]);
         const already = new Set<number>((assignedData?.accounts || []).map((a: EmailAccount) => Number(a.id)).filter((n: number) => Number.isFinite(n)));
         setAssignedIds(already);
         setSelected(new Set(already));
@@ -270,25 +491,23 @@ function MailboxesStep({
     return accounts.filter((a) => (a.from_email || "").toLowerCase().includes(q) || (a.from_name || "").toLowerCase().includes(q));
   }, [accounts, search]);
 
-  function toggle(id: number) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  }
+  const allVisibleChecked = filtered.length > 0 && filtered.every((a) => selected.has(a.id));
 
-  function selectAllVisible() {
+  function toggle(id: number) {
+    setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  }
+  function toggleAll() {
     setSelected((prev) => {
-      const next = new Set(prev);
-      for (const a of filtered) next.add(a.id);
-      return next;
+      const n = new Set(prev);
+      if (allVisibleChecked) { for (const a of filtered) n.delete(a.id); }
+      else { for (const a of filtered) n.add(a.id); }
+      return n;
     });
   }
 
   async function save() {
     const toAssign = Array.from(selected).filter((id) => !assignedIds.has(id));
-    if (toAssign.length === 0) { onNext(); return; }
+    if (toAssign.length === 0) { onSaved(); return; }
     setSaving(true);
     try {
       const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/email-accounts`, {
@@ -298,188 +517,372 @@ function MailboxesStep({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Assign failed");
-      onNext();
+      onSaved();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to assign mailboxes");
+      alert(e instanceof Error ? e.message : "Failed to save mailboxes");
     } finally {
       setSaving(false);
     }
   }
 
-  if (loading) {
-    return <div className="py-16 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading mailboxes…</div>;
-  }
-  if (error) {
-    return <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">{error}</div>;
-  }
+  if (loading) return <div className="py-20 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading mailboxes…</div>;
+  if (error) return <div className="m-6 bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">{error}</div>;
 
   return (
-    <div className="space-y-4">
-      <div>
-        <p className="text-sm text-slate-700">Pick the mailboxes to send from for this campaign.</p>
-        <p className="text-[11.5px] text-slate-400 mt-0.5">{accounts.length} mailboxes connected · {selected.size} selected</p>
+    <div className="flex flex-col h-full">
+      <div className="px-6 pt-5 pb-3 flex items-center gap-3">
+        <h3 className="text-[15px] font-bold text-slate-900 whitespace-nowrap">Email List <span className="text-slate-400 font-semibold">({accounts.length})</span></h3>
+        <div className="flex-1" />
+        <div className="relative w-64">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search Email Account" className="w-full pl-8 pr-3 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
+        </div>
+        <span className="text-[12px] font-semibold text-[#6800FF] bg-violet-50 px-2.5 py-1.5 rounded-lg">{selected.size} selected</span>
       </div>
 
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by email or name…" className="w-full pl-8 pr-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]" />
-        </div>
-        <button onClick={selectAllVisible} className="px-3 py-1.5 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Select visible</button>
+      <div className="px-6 flex-1 overflow-y-auto">
+        <table className="w-full text-[13px]">
+          <thead className="sticky top-0 bg-[#F7F7FB] z-10">
+            <tr className="text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <th className="px-3 py-2.5 w-10"><input type="checkbox" checked={allVisibleChecked} onChange={toggleAll} className="h-4 w-4 accent-[#6800FF]" /></th>
+              <th className="px-3 py-2.5">Name &amp; Email</th>
+              <th className="px-3 py-2.5 text-center">Warmup Reputation</th>
+              <th className="px-3 py-2.5 text-center">Daily Limit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.length === 0 ? (
+              <tr><td colSpan={4} className="px-3 py-10 text-center text-slate-400">No mailboxes match your search.</td></tr>
+            ) : filtered.map((a) => {
+              const checked = selected.has(a.id);
+              const rep = a.warmup_details?.warmup_reputation;
+              return (
+                <tr key={a.id} className="border-b border-slate-50 hover:bg-slate-50/60">
+                  <td className="px-3 py-3"><input type="checkbox" checked={checked} onChange={() => toggle(a.id)} className="h-4 w-4 accent-[#6800FF]" /></td>
+                  <td className="px-3 py-3">
+                    <div className="font-semibold text-slate-900">{a.from_name || "—"}</div>
+                    <div className="text-[12px] text-slate-500">{a.from_email || `#${a.id}`}</div>
+                  </td>
+                  <td className="px-3 py-3 text-center">
+                    {rep ? <span className="inline-block text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">{rep}{/\d$/.test(String(rep)) ? " %" : ""}</span> : <span className="text-slate-300">—</span>}
+                  </td>
+                  <td className="px-3 py-3 text-center tabular-nums text-slate-600">{a.daily_sent_count ?? 0} / {a.message_per_day ?? 0}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
 
-      <div className="border border-slate-200 rounded-xl overflow-hidden">
-        <div className="max-h-[40vh] overflow-y-auto divide-y divide-slate-100">
-          {filtered.length === 0 ? (
-            <div className="px-4 py-8 text-center text-sm text-slate-400">No mailboxes match your search.</div>
-          ) : filtered.map((a) => {
-            const checked = selected.has(a.id);
-            const wasAssigned = assignedIds.has(a.id);
-            const rep = a.warmup_details?.warmup_reputation || "";
-            return (
-              <label key={a.id} className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-slate-50/80 ${checked ? "bg-violet-50/30" : ""}`}>
-                <input type="checkbox" checked={checked} onChange={() => toggle(a.id)} className="h-4 w-4 accent-[#6800FF]" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-[13px] font-semibold text-slate-900 truncate">{a.from_email || `#${a.id}`}</p>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    {a.from_name || "—"}
-                    {a.message_per_day != null && <span className="ml-2">· {a.message_per_day}/day</span>}
-                    {a.daily_sent_count != null && <span className="ml-2">· sent today {a.daily_sent_count}</span>}
-                  </p>
-                </div>
-                {rep && <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">Warmup {rep}</span>}
-                {wasAssigned && <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">Assigned</span>}
-              </label>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between pt-2">
-        <button onClick={onCancel} className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
-        <div className="flex items-center gap-2">
-          <button onClick={onNext} className="px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Skip for now</button>
-          <button onClick={save} disabled={saving || selected.size === 0} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 text-white text-sm font-semibold rounded-lg">
-            {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
-            {saving ? "Assigning…" : `Assign ${selected.size > 0 ? `(${selected.size})` : ""}`}
-            {!saving && <ArrowRight size={13} />}
-          </button>
-        </div>
+      <div className="px-6 py-4 border-t border-slate-100 flex justify-end">
+        <button onClick={save} disabled={saving || selected.size === 0} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-semibold rounded-xl">
+          {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+          {saving ? "Saving…" : saveLabel}
+        </button>
       </div>
     </div>
   );
 }
 
-function LeadsStep({
-  smartleadCampaignId,
-  projectId,
-  actorEmail,
-  onBack,
-  onNext,
-}: {
-  smartleadCampaignId: number;
-  projectId: string;
-  actorEmail: string;
-  onBack: () => void;
-  onNext: () => void;
-}) {
-  const [source, setSource] = useState<LeadSource>("existing");
-  const [stagedLeads, setStagedLeads] = useState<LeadInput[]>([]);
-  const [pushing, setPushing] = useState(false);
-  const [result, setResult] = useState<string>("");
+function ScheduleSettings({ smartleadCampaignId, actorEmail, onSaved }: { smartleadCampaignId: number; actorEmail: string; onSaved: () => void }) {
+  const [loading, setLoading] = useState(true);
+  const [timezone, setTimezone] = useState("Asia/Kolkata");
+  const [days, setDays] = useState<Set<number>>(new Set([1, 2, 3, 4, 5]));
+  const [fromHour, setFromHour] = useState("09:00");
+  const [toHour, setToHour] = useState("18:00");
+  const [everyMin, setEveryMin] = useState<number>(20);
+  const [startDate, setStartDate] = useState("");
+  const [maxLeads, setMaxLeads] = useState<number>(100);
+  const [saving, setSaving] = useState(false);
 
-  const stagedCount = stagedLeads.length;
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/schedule?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+        const data = await res.json();
+        if (cancelled || !data?.schedule) return;
+        const s = data.schedule;
+        if (s.timezone) setTimezone(s.timezone);
+        if (Array.isArray(s.days_of_the_week) && s.days_of_the_week.length) setDays(new Set(s.days_of_the_week));
+        if (s.start_hour) setFromHour(String(s.start_hour));
+        if (s.end_hour) setToHour(String(s.end_hour));
+        if (s.min_time_btw_emails != null) setEveryMin(Number(s.min_time_btw_emails));
+        if (s.max_new_leads_per_day != null) setMaxLeads(Number(s.max_new_leads_per_day));
+      } catch {}
+      finally { if (!cancelled) setLoading(false); }
+    })();
+    return () => { cancelled = true; };
+  }, [smartleadCampaignId, actorEmail]);
 
-  async function pushLeads() {
-    if (stagedCount === 0) { onNext(); return; }
-    setPushing(true);
-    setResult("");
+  const triggersPerDay = useMemo(() => {
+    const [fh, fm] = fromHour.split(":").map(Number);
+    const [th, tm] = toHour.split(":").map(Number);
+    const mins = (th * 60 + tm) - (fh * 60 + fm);
+    if (!Number.isFinite(mins) || mins <= 0 || !everyMin) return 0;
+    return Math.floor(mins / everyMin);
+  }, [fromHour, toHour, everyMin]);
+
+  function toggleDay(d: number) {
+    setDays((prev) => { const n = new Set(prev); if (n.has(d)) n.delete(d); else n.add(d); return n; });
+  }
+
+  async function save() {
+    setSaving(true);
     try {
-      const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/leads`, {
+      const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/schedule`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor: actorEmail, leads: stagedLeads }),
+        body: JSON.stringify({
+          actor: actorEmail,
+          schedule: {
+            timezone,
+            days_of_the_week: Array.from(days).sort((a, b) => a - b),
+            start_hour: fromHour,
+            end_hour: toHour,
+            min_time_btw_emails: everyMin,
+            max_new_leads_per_day: maxLeads,
+            ...(startDate ? { start_date: startDate } : {}),
+          },
+        }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Push failed");
-      const r = data.result || {};
-      const added = r.upload_count ?? r.total_leads ?? data.submitted ?? 0;
-      const dupes = r.already_added_to_campaign ?? r.duplicate_count ?? 0;
-      const invalid = r.invalid_email_count ?? 0;
-      setResult(`Added ${added} · ${dupes} duplicates · ${invalid} invalid`);
-      setStagedLeads([]);
+      if (!res.ok) throw new Error(data.error || "Save failed");
+      onSaved();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to push leads");
+      alert(e instanceof Error ? e.message : "Failed to save schedule");
     } finally {
-      setPushing(false);
+      setSaving(false);
+    }
+  }
+
+  if (loading) return <div className="py-20 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading…</div>;
+
+  return (
+    <div className="flex flex-col h-full">
+      <div className="px-6 py-5 space-y-6">
+        <div>
+          <label className="block text-[14px] font-bold text-slate-900 mb-2">Timezone</label>
+          <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className={inputCls}>
+            {COMMON_TZ.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-[14px] font-bold text-slate-900 mb-2.5">Send these days</label>
+          <div className="flex items-center gap-4 flex-wrap">
+            {WEEK.map((d) => (
+              <label key={d.value} className="inline-flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={days.has(d.value)} onChange={() => toggleDay(d.value)} className="h-4 w-4 accent-[#6800FF] rounded" />
+                <span className="text-[13px] text-slate-700">{d.label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-[14px] font-bold text-slate-900 mb-2.5">Time Period Between Sequences</label>
+          <div className="grid grid-cols-3 gap-4 items-end">
+            <div>
+              <span className="block text-[12px] text-slate-500 mb-1">From</span>
+              <div className="relative"><input type="time" value={fromHour} onChange={(e) => setFromHour(e.target.value)} className={inputCls} /><Clock size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" /></div>
+            </div>
+            <div>
+              <span className="block text-[12px] text-slate-500 mb-1">To</span>
+              <div className="relative"><input type="time" value={toHour} onChange={(e) => setToHour(e.target.value)} className={inputCls} /><Clock size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" /></div>
+            </div>
+            <div>
+              <span className="block text-[12px] text-slate-500 mb-1">An email will be sent every:</span>
+              <div className="relative"><input type="number" min={1} value={everyMin} onChange={(e) => setEveryMin(Math.max(1, Number(e.target.value) || 0))} className={`${inputCls} pr-20`} /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-slate-400">minutes</span></div>
+            </div>
+          </div>
+          <p className="text-[12px] text-slate-400 mt-1.5">{triggersPerDay} triggers will be sent / day / sender account</p>
+        </div>
+
+        <div className="bg-[#F4F2FF] rounded-xl px-4 py-3 flex items-start gap-2">
+          <Sparkles size={15} className="text-[#6800FF] mt-0.5 flex-shrink-0" />
+          <p className="text-[12.5px] text-slate-600">Our AI introduces a 30 to 60-second variance trigger, adding a human touch to enhance deliverability.</p>
+        </div>
+
+        <div>
+          <label className="block text-[14px] font-bold text-slate-900 mb-2">Campaign Start Date</label>
+          <div className="relative max-w-xs"><input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={inputCls} /><Calendar size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" /></div>
+        </div>
+
+        <div>
+          <label className="block text-[14px] font-bold text-slate-900 mb-2">Max Number Of New Leads Reached Per Day Per Campaign</label>
+          <input type="number" min={1} value={maxLeads} onChange={(e) => setMaxLeads(Math.max(1, Number(e.target.value) || 0))} className={`${inputCls} max-w-xs`} />
+        </div>
+      </div>
+
+      <div className="px-6 py-4 border-t border-slate-100 flex justify-end">
+        <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 text-white text-sm font-semibold rounded-xl">
+          {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {saving ? "Saving…" : "Save"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, setName, actorEmail, onClose, onSaved }: {
+  smartleadCampaignId: number;
+  localCampaignId?: string;
+  name: string;
+  setName: (s: string) => void;
+  actorEmail: string;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [tab, setTab] = useState<"general" | "accounts" | "webhooks" | "reply">("general");
+  const [stopOn, setStopOn] = useState<StopCondition>("REPLY");
+  const [distribution, setDistribution] = useState<Distribution>("PATTERN");
+  const [draftName, setDraftName] = useState(name);
+  const [saving, setSaving] = useState(false);
+
+  async function saveGeneral() {
+    setSaving(true);
+    try {
+      if (localCampaignId && draftName.trim() && draftName !== name) {
+        await fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: draftName.trim() }),
+        }).catch(() => undefined);
+        setName(draftName.trim());
+      }
+      onSaved();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const TABS = [
+    { key: "general" as const, label: "General" },
+    { key: "accounts" as const, label: "Email Accounts" },
+    { key: "webhooks" as const, label: "Webhooks" },
+    { key: "reply" as const, label: "Reply Agent" },
+  ];
+
+  return (
+    <>
+      <div className="fixed inset-0 z-[60] bg-black/40" onClick={onClose} />
+      <div className="fixed z-[60] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] overflow-hidden flex flex-col">
+        <header className="px-6 pt-5 pb-0 bg-[#F4F2FF] border-b border-slate-100">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-slate-900">Campaign Settings</h2>
+            <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:bg-white"><X size={18} /></button>
+          </div>
+          <nav className="flex items-center gap-6 mt-3">
+            {TABS.map((t) => (
+              <button key={t.key} onClick={() => setTab(t.key)} className={`pb-2.5 text-[13.5px] font-semibold border-b-2 ${tab === t.key ? "text-[#6800FF] border-[#6800FF]" : "text-slate-500 border-transparent hover:text-slate-700"}`}>{t.label}</button>
+            ))}
+          </nav>
+        </header>
+
+        <div className="flex-1 overflow-y-auto">
+          {tab === "general" && (
+            <div className="px-6 py-6 space-y-7">
+              <div>
+                <label className="block text-[14px] font-bold text-slate-900 mb-2">Campaign Name</label>
+                <input value={draftName} onChange={(e) => setDraftName(e.target.value)} className={inputCls} placeholder="Untitled Campaign" />
+              </div>
+              <div className="border-t border-slate-100" />
+              <div>
+                <h3 className="text-[14px] font-bold text-slate-900 mb-3">Stop sending messages when your lead</h3>
+                <div className="space-y-3">
+                  {([["REPLY", "Replies to a message"], ["CLICK", "Clicks on a link"], ["OPEN", "Opens an email"]] as [StopCondition, string][]).map(([v, label]) => (
+                    <label key={v} className="flex items-center gap-3 cursor-pointer">
+                      <Radio checked={stopOn === v} onChange={() => setStopOn(v)} />
+                      <span className="text-[13.5px] text-slate-700">{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <div className="border-t border-slate-100" />
+              <div>
+                <h3 className="text-[14px] font-bold text-slate-900 mb-1">Email Variant and Spintax Distribution Mode</h3>
+                <p className="text-[12.5px] text-slate-500 mb-3">Choose how your email variants and Spintax content are sent across your campaign.</p>
+                <div className="space-y-3">
+                  {([["PATTERN", "Pattern-Based"], ["RANDOM", "Randomized"]] as [Distribution, string][]).map(([v, label]) => (
+                    <label key={v} className="flex items-center gap-3 cursor-pointer">
+                      <Radio checked={distribution === v} onChange={() => setDistribution(v)} />
+                      <span className="text-[13.5px] text-slate-700">{label}</span>
+                    </label>
+                  ))}
+                </div>
+                <div className="mt-3 bg-[#F4F2FF] rounded-lg px-4 py-2.5 text-[12.5px] italic text-slate-500">Note: The distribution mode cannot be changed once the campaign is active.</div>
+              </div>
+            </div>
+          )}
+          {tab === "accounts" && (
+            <EmailAccountsTable smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} saveLabel="Save Email Accounts" onSaved={() => { onSaved(); }} />
+          )}
+          {(tab === "webhooks" || tab === "reply") && (
+            <div className="px-6 py-16 text-center">
+              <div className="h-12 w-12 rounded-2xl bg-violet-50 flex items-center justify-center mx-auto mb-3">{tab === "webhooks" ? <Zap size={20} className="text-[#6800FF]" /> : <Mail size={20} className="text-[#6800FF]" />}</div>
+              <p className="text-[14px] font-bold text-slate-900">{tab === "webhooks" ? "Webhooks" : "Reply Agent"}</p>
+              <p className="text-[12.5px] text-slate-500 mt-1">Available in a later update.</p>
+            </div>
+          )}
+        </div>
+
+        {tab === "general" && (
+          <div className="px-6 py-4 border-t border-slate-100 flex justify-end">
+            <button onClick={saveGeneral} disabled={saving} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 text-white text-sm font-semibold rounded-xl">
+              {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {saving ? "Saving…" : "Save General Settings"}
+            </button>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Radio({ checked, onChange }: { checked: boolean; onChange: () => void }) {
+  return (
+    <button type="button" onClick={onChange} className={`h-5 w-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${checked ? "border-[#6800FF]" : "border-slate-300"}`}>
+      {checked && <span className="h-2.5 w-2.5 rounded-full bg-[#6800FF]" />}
+    </button>
+  );
+}
+
+function FinalReviewStep({ onBack, onDone, smartleadCampaignId, actorEmail, name }: { smartleadCampaignId: number; actorEmail: string; name: string; onBack: () => void; onDone: () => void }) {
+  const [starting, setStarting] = useState(false);
+
+  async function start() {
+    if (!confirm(`Start campaign "${name}" now? Emails will begin sending per your schedule.`)) return;
+    setStarting(true);
+    try {
+      const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, status: "START" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to start");
+      onDone();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to start campaign");
+    } finally {
+      setStarting(false);
     }
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <p className="text-sm text-slate-700">Add leads to this campaign. Choose a source on the left.</p>
-          <p className="text-[11.5px] text-slate-400 mt-0.5">
-            {stagedCount > 0 ? <><strong className="text-slate-700">{stagedCount}</strong> leads staged · ready to push</> : "Nothing staged yet"}
-            {result && <span className="ml-3 text-emerald-600 font-semibold">✓ {result}</span>}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setStagedLeads([])} disabled={stagedCount === 0 || pushing} className="px-3 py-1.5 text-[11.5px] font-semibold text-slate-600 hover:bg-slate-100 disabled:text-slate-300 rounded-lg">Clear staged</button>
-          <button onClick={pushLeads} disabled={stagedCount === 0 || pushing} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[12px] font-semibold rounded-lg">
-            {pushing ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />}
-            {pushing ? "Pushing…" : `Push ${stagedCount} to Campaign`}
-          </button>
+    <div className="flex flex-col h-full">
+      <div className="flex-1 max-w-3xl mx-auto w-full px-6 py-16">
+        <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center">
+          <div className="h-12 w-12 rounded-2xl bg-violet-50 flex items-center justify-center mx-auto mb-4"><Send size={20} className="text-[#6800FF]" /></div>
+          <h2 className="text-lg font-bold text-slate-900">Final review</h2>
+          <p className="text-[13px] text-slate-500 mt-1.5 max-w-md mx-auto">The per-lead mail preview, spam test, and test-email tools arrive in the next update. You can start the campaign now — it will send per your schedule and sender accounts.</p>
         </div>
       </div>
-
-      <div className="grid grid-cols-[180px_1fr] gap-4">
-        <nav className="space-y-1">
-          {([
-            { key: "existing" as LeadSource, label: "Client leads", icon: Database },
-            { key: "paste" as LeadSource, label: "Paste emails", icon: ClipboardPaste },
-            { key: "upload" as LeadSource, label: "Upload CSV", icon: Upload },
-            { key: "previous" as LeadSource, label: "From campaign", icon: Layers },
-          ]).map((t) => {
-            const Icon = t.icon;
-            const active = source === t.key;
-            return (
-              <button key={t.key} onClick={() => setSource(t.key)} className={`w-full flex items-center gap-2 px-3 py-2 text-[12.5px] rounded-lg transition-colors ${
-                active ? "bg-[#6800FF] text-white font-semibold" : "text-slate-700 hover:bg-slate-100"
-              }`}>
-                <Icon size={13} /> {t.label}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="min-h-[280px]">
-          {source === "existing" && <ExistingLeadsPanel projectId={projectId} actorEmail={actorEmail} onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />}
-          {source === "paste" && <PasteLeadsPanel onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />}
-          {source === "upload" && <UploadCsvPanel onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />}
-          {source === "previous" && <PreviousCampaignPanel projectId={projectId} currentSmartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />}
-        </div>
-      </div>
-
-      {stagedCount > 0 && (
-        <details className="bg-slate-50 border border-slate-200 rounded-lg">
-          <summary className="cursor-pointer px-3 py-2 text-[11.5px] font-semibold text-slate-700">Preview staged leads ({stagedCount})</summary>
-          <div className="max-h-[180px] overflow-y-auto px-3 py-2 text-[11.5px] font-mono text-slate-600">
-            {stagedLeads.slice(0, 200).map((l) => <div key={l.email}>{l.email}{l.first_name ? ` — ${l.first_name} ${l.last_name || ""}` : ""}{l.company_name ? ` · ${l.company_name}` : ""}</div>)}
-            {stagedLeads.length > 200 && <div className="text-slate-400 mt-1">…and {stagedLeads.length - 200} more</div>}
-          </div>
-        </details>
-      )}
-
-      <div className="flex items-center justify-between pt-2">
-        <button onClick={onBack} className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">
-          <ArrowLeft size={13} /> Back
+      <BottomBar>
+        <GhostBtn onClick={onBack}><ArrowLeft size={14} /> Back</GhostBtn>
+        <button onClick={start} disabled={starting} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 text-white text-sm font-semibold rounded-xl">
+          {starting ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />} {starting ? "Starting…" : "Start Campaign"}
         </button>
-        <button onClick={onNext} className="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg">
-          Continue <ArrowRight size={13} />
-        </button>
-      </div>
+      </BottomBar>
     </div>
   );
 }
@@ -562,14 +965,14 @@ function ExistingLeadsPanel({ projectId, actorEmail, onStage }: { projectId: str
       <div className="flex items-center gap-2 flex-wrap">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search rows…" className="w-full pl-8 pr-3 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search rows…" className="w-full pl-8 pr-3 py-2 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
         </div>
-        <select value={emailKey} onChange={(e) => setEmailKey(e.target.value)} className="px-2 py-1.5 text-[12px] border border-slate-200 rounded-lg bg-white">
+        <select value={emailKey} onChange={(e) => setEmailKey(e.target.value)} className="px-2 py-2 text-[12px] border border-slate-200 rounded-lg bg-white">
           <option value="">Email column…</option>
           {columns.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
         </select>
-        <button onClick={pickAllVisible} className="px-3 py-1.5 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Select visible ({filtered.length})</button>
-        <button onClick={stage} disabled={picked.size === 0} className="px-3 py-1.5 text-[11.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 rounded-lg">Stage {picked.size > 0 ? `(${picked.size})` : ""}</button>
+        <button onClick={pickAllVisible} className="px-3 py-2 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Select visible ({filtered.length})</button>
+        <button onClick={stage} disabled={picked.size === 0} className="px-3 py-2 text-[11.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 rounded-lg">Stage {picked.size > 0 ? `(${picked.size})` : ""}</button>
       </div>
       <div className="border border-slate-200 rounded-lg overflow-hidden">
         <div className="max-h-[280px] overflow-y-auto divide-y divide-slate-100">
@@ -577,7 +980,7 @@ function ExistingLeadsPanel({ projectId, actorEmail, onStage }: { projectId: str
             const checked = picked.has(r.id);
             const email = emailKey ? r.extras?.[emailKey] : Object.values(r.extras || {}).find((v) => /^[^\s@]+@[^\s@]+/.test(String(v)));
             return (
-              <label key={r.id} className={`flex items-center gap-3 px-3 py-1.5 cursor-pointer hover:bg-slate-50 ${checked ? "bg-violet-50/30" : ""}`}>
+              <label key={r.id} className={`flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-slate-50 ${checked ? "bg-violet-50/30" : ""}`}>
                 <input type="checkbox" checked={checked} onChange={() => toggle(r.id)} className="h-3.5 w-3.5 accent-[#6800FF]" />
                 <span className="text-[12px] text-slate-700 truncate">{String(email || "—")}</span>
               </label>
@@ -595,11 +998,11 @@ function PasteLeadsPanel({ onStage }: { onStage: (rows: LeadInput[]) => void }) 
   const parsed = useMemo(() => parseCsvText(text), [text]);
   return (
     <div className="space-y-3">
-      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={10} className={`${inputCls} resize-none font-mono text-[12px]`}
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={11} className={`${inputCls} resize-none font-mono text-[12px]`}
         placeholder={"Paste one email per line, or a CSV with header row:\n\nemail,first name,last name,company name\nalice@acme.com,Alice,Lee,Acme\nbob@beta.io,Bob,Singh,Beta"} />
       <div className="flex items-center justify-between">
         <p className="text-[11.5px] text-slate-500">{parsed.length} valid leads detected</p>
-        <button onClick={() => { onStage(parsed); setText(""); }} disabled={parsed.length === 0} className="px-3 py-1.5 text-[11.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 rounded-lg">
+        <button onClick={() => { onStage(parsed); setText(""); }} disabled={parsed.length === 0} className="px-4 py-2 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 rounded-lg">
           Stage {parsed.length > 0 ? `(${parsed.length})` : ""}
         </button>
       </div>
@@ -628,9 +1031,9 @@ function UploadCsvPanel({ onStage }: { onStage: (rows: LeadInput[]) => void }) {
 
   return (
     <div className="space-y-3">
-      <label className="block border-2 border-dashed border-slate-200 rounded-xl px-6 py-10 text-center cursor-pointer hover:bg-slate-50 transition-colors">
-        <Upload size={20} className="mx-auto text-slate-400 mb-2" />
-        <p className="text-[12px] text-slate-600 font-semibold">{filename || "Click to choose a CSV file"}</p>
+      <label className="block border-2 border-dashed border-slate-200 rounded-xl px-6 py-12 text-center cursor-pointer hover:bg-slate-50 transition-colors">
+        <Upload size={22} className="mx-auto text-slate-400 mb-2" />
+        <p className="text-[12.5px] text-slate-600 font-semibold">{filename || "Click to choose a CSV file"}</p>
         <p className="text-[10.5px] text-slate-400 mt-0.5">Expected header: email (required), first name, last name, company name</p>
         <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }} />
       </label>
@@ -638,7 +1041,7 @@ function UploadCsvPanel({ onStage }: { onStage: (rows: LeadInput[]) => void }) {
       {parsed.length > 0 && (
         <div className="flex items-center justify-between">
           <p className="text-[11.5px] text-slate-500">{parsed.length} valid leads parsed from <code>{filename}</code></p>
-          <button onClick={() => { onStage(parsed); setParsed([]); setFilename(""); }} className="px-3 py-1.5 text-[11.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">Stage ({parsed.length})</button>
+          <button onClick={() => { onStage(parsed); setParsed([]); setFilename(""); }} className="px-4 py-2 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">Stage ({parsed.length})</button>
         </div>
       )}
     </div>
@@ -711,13 +1114,13 @@ function PreviousCampaignPanel({ projectId, currentSmartleadCampaignId, actorEma
 
   return (
     <div className="space-y-2">
-      <p className="text-[11.5px] text-slate-500">Pull leads from another linked campaign for this client.</p>
+      <p className="text-[11.5px] text-slate-500">Pull leads from another campaign for this client.</p>
       <ul className="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-[300px] overflow-y-auto">
         {campaigns.map((c) => (
           <li key={c.id} className="px-4 py-2.5 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[12.5px] font-semibold text-slate-900 truncate">{c.name}</p>
-              <p className="text-[10.5px] text-slate-500">{c.month || "—"} {c.year || ""} · Campaign #{c.smartleadCampaignId}</p>
+              <p className="text-[10.5px] text-slate-500">{c.month || "—"} {c.year || ""}</p>
             </div>
             <button onClick={() => c.smartleadCampaignId && pullFrom(c.smartleadCampaignId)} disabled={pulling != null} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded-md disabled:opacity-50">
               {pulling === c.smartleadCampaignId ? <Loader2 size={11} className="animate-spin" /> : <ArrowRight size={11} />}
@@ -726,173 +1129,6 @@ function PreviousCampaignPanel({ projectId, currentSmartleadCampaignId, actorEma
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-function ScheduleStep({
-  smartleadCampaignId,
-  actorEmail,
-  onBack,
-  onDone,
-}: {
-  smartleadCampaignId: number;
-  actorEmail: string;
-  onBack: () => void;
-  onDone: () => void;
-}) {
-  const [loading, setLoading] = useState(true);
-  const [timezone, setTimezone] = useState("UTC");
-  const [days, setDays] = useState<Set<number>>(new Set([1, 2, 3, 4, 5]));
-  const [startHour, setStartHour] = useState("09:00");
-  const [endHour, setEndHour] = useState("17:00");
-  const [minGap, setMinGap] = useState<number>(10);
-  const [dailyCap, setDailyCap] = useState<number>(50);
-  const [saving, setSaving] = useState(false);
-  const [activating, setActivating] = useState(false);
-  const [scheduleSaved, setScheduleSaved] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/schedule?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
-        const data = await res.json();
-        if (cancelled || !data?.schedule) return;
-        const s = data.schedule;
-        if (s.timezone) setTimezone(s.timezone);
-        if (Array.isArray(s.days_of_the_week) && s.days_of_the_week.length) setDays(new Set(s.days_of_the_week));
-        if (s.start_hour) setStartHour(String(s.start_hour));
-        if (s.end_hour) setEndHour(String(s.end_hour));
-        if (s.min_time_btw_emails != null) setMinGap(Number(s.min_time_btw_emails));
-        if (s.max_new_leads_per_day != null) setDailyCap(Number(s.max_new_leads_per_day));
-      } catch {}
-      finally { if (!cancelled) setLoading(false); }
-    })();
-    return () => { cancelled = true; };
-  }, [smartleadCampaignId, actorEmail]);
-
-  function toggleDay(d: number) {
-    setDays((prev) => { const n = new Set(prev); if (n.has(d)) n.delete(d); else n.add(d); return n; });
-  }
-
-  async function saveSchedule(): Promise<boolean> {
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/schedule`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          actor: actorEmail,
-          schedule: {
-            timezone,
-            days_of_the_week: Array.from(days).sort((a, b) => a - b),
-            start_hour: startHour,
-            end_hour: endHour,
-            min_time_btw_emails: minGap,
-            max_new_leads_per_day: dailyCap,
-          },
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Save failed");
-      setScheduleSaved(true);
-      return true;
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to save schedule");
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function activate() {
-    const ok = await saveSchedule();
-    if (!ok) return;
-    setActivating(true);
-    try {
-      const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/status`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor: actorEmail, status: "START" }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Activate failed");
-      onDone();
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to activate");
-    } finally {
-      setActivating(false);
-    }
-  }
-
-  if (loading) return <div className="py-12 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading schedule…</div>;
-
-  return (
-    <div className="space-y-5">
-      <div>
-        <p className="text-sm text-slate-700">Configure when the campaign is allowed to send, then activate it.</p>
-        {scheduleSaved && <p className="text-[11.5px] text-emerald-600 font-semibold mt-0.5">✓ Schedule saved</p>}
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Field label="Timezone">
-          <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className={inputCls}>
-            {COMMON_TZ.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-        </Field>
-        <Field label="Daily cap (max new leads/day)">
-          <input type="number" min={1} value={dailyCap} onChange={(e) => setDailyCap(Math.max(1, Number(e.target.value) || 0))} className={inputCls} />
-        </Field>
-        <Field label="Start hour (HH:MM)">
-          <input type="time" value={startHour} onChange={(e) => setStartHour(e.target.value)} className={inputCls} />
-        </Field>
-        <Field label="End hour (HH:MM)">
-          <input type="time" value={endHour} onChange={(e) => setEndHour(e.target.value)} className={inputCls} />
-        </Field>
-        <Field label="Min gap between emails (minutes)">
-          <input type="number" min={1} value={minGap} onChange={(e) => setMinGap(Math.max(1, Number(e.target.value) || 0))} className={inputCls} />
-        </Field>
-      </div>
-
-      <div>
-        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Sending days</p>
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {DAYS.map((d) => {
-            const on = days.has(d.value);
-            return (
-              <button key={d.value} type="button" onClick={() => toggleDay(d.value)} className={`px-3 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${
-                on ? "bg-[#6800FF] text-white border-[#6800FF]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-              }`}>{d.label}</button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-        <button onClick={onBack} className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">
-          <ArrowLeft size={13} /> Back
-        </button>
-        <div className="flex items-center gap-2">
-          <button onClick={() => void saveSchedule()} disabled={saving || activating} className="inline-flex items-center gap-1.5 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg disabled:opacity-50">
-            {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
-            {saving ? "Saving…" : "Save schedule"}
-          </button>
-          <button onClick={activate} disabled={saving || activating} className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg disabled:opacity-50">
-            {activating ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
-            {activating ? "Activating…" : "Save & Activate"}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">{label}</label>
-      {children}
     </div>
   );
 }

@@ -114,7 +114,7 @@ export default function CampaignDetails({
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<LocalCampaign | null>(null);
   const [linkingFor, setLinkingFor] = useState<SmartleadCampaign | null>(null);
-  const [setupWizard, setSetupWizard] = useState<{ smartleadCampaignId: number; campaignName: string } | null>(null);
+  const [setupWizard, setSetupWizard] = useState<{ smartleadCampaignId: number; campaignName: string; localCampaignId?: string } | null>(null);
 
   const load = useCallback(async () => {
     if (!projectId) return;
@@ -235,6 +235,7 @@ export default function CampaignDetails({
           setSetupWizard({
             smartleadCampaignId: Number(data.campaign.smartleadCampaignId),
             campaignName: data.campaign.name || "New campaign",
+            localCampaignId: data.campaign.id,
           });
         }
         return data.campaign?.id || null;
@@ -357,6 +358,7 @@ export default function CampaignDetails({
         <CampaignSetupWizard
           smartleadCampaignId={setupWizard.smartleadCampaignId}
           campaignName={setupWizard.campaignName}
+          localCampaignId={setupWizard.localCampaignId}
           projectId={projectId}
           actorEmail={user?.email || ""}
           onClose={() => setSetupWizard(null)}
