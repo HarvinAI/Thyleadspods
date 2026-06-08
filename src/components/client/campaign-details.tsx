@@ -112,6 +112,7 @@ export default function CampaignDetails({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<LocalCampaign | null>(null);
   const [linkingFor, setLinkingFor] = useState<SmartleadCampaign | null>(null);
   const [setupWizard, setSetupWizard] = useState<{ smartleadCampaignId: number; campaignName: string; localCampaignId?: string } | null>(null);
@@ -202,6 +203,46 @@ export default function CampaignDetails({
       return bDate.localeCompare(aDate);
     });
   }, [campaigns, smartleadCampaigns]);
+
+  async function startNewCampaign() {
+    if (creating) return;
+    setCreating(true);
+    try {
+      const now = new Date();
+      const month = now.toLocaleString("en-US", { month: "long" });
+      const res = await fetch(`/api/client-campaigns`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Untitled Campaign",
+          month,
+          year: now.getFullYear(),
+          status: "planning",
+          owner: user?.name || user?.email || "",
+          pushToSmartlead: true,
+          projectId,
+          clientName: clientName || "",
+          createdBy: user?.email || "",
+        }),
+      });
+      if (!res.ok) throw new Error("Create failed");
+      const data = await res.json();
+      await load();
+      if (data.smartleadPushError || !data.campaign?.smartleadCampaignId) {
+        alert(`Couldn't start the campaign builder:\n\n${data.smartleadPushError || "the campaign service did not return a campaign id."}`);
+        return;
+      }
+      setSetupWizard({
+        smartleadCampaignId: Number(data.campaign.smartleadCampaignId),
+        campaignName: data.campaign.name || "Untitled Campaign",
+        localCampaignId: data.campaign.id,
+      });
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to start a new campaign");
+    } finally {
+      setCreating(false);
+    }
+  }
 
   async function handleSave(payload: Partial<LocalCampaign> & { pushToSmartlead?: boolean }): Promise<string | null> {
     try {
@@ -298,13 +339,23 @@ export default function CampaignDetails({
           </div>
         </div>
         {isEditor && (
-          <button
-            type="button"
-            onClick={() => { setEditing(null); setShowForm(true); }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#6800FF] hover:bg-[#5800DD] text-white text-sm font-semibold rounded-lg transition-colors"
-          >
-            <Plus size={14} /> New Campaign
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => { setEditing(null); setShowForm(true); }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg transition-colors"
+            >
+              Advanced
+            </button>
+            <button
+              type="button"
+              onClick={startNewCampaign}
+              disabled={creating}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors"
+            >
+              {creating ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} New Campaign
+            </button>
+          </div>
         )}
       </div>
 
