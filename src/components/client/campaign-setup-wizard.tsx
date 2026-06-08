@@ -72,12 +72,19 @@ function parseCsvText(text: string): LeadInput[] {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (lines.length === 0) return [];
   const headerLine = lines[0];
-  const looksLikeHeader = /email/i.test(headerLine) && headerLine.includes(",");
+  const looksLikeHeader = /email/i.test(headerLine) && headerLine.includes(",") && !isEmail(splitCsvLine(headerLine)[0]?.trim() || "");
   if (!looksLikeHeader) {
     const out: LeadInput[] = [];
     for (const line of lines) {
-      const e = line.split(",")[0].trim();
-      if (isEmail(e)) out.push({ email: e.toLowerCase() });
+      const cells = splitCsvLine(line);
+      const e = (cells[0] || "").trim();
+      if (!isEmail(e)) continue;
+      out.push({
+        email: e.toLowerCase(),
+        first_name: (cells[1] || "").trim() || undefined,
+        last_name: (cells[2] || "").trim() || undefined,
+        company_name: (cells[3] || "").trim() || undefined,
+      });
     }
     return out;
   }
@@ -1299,7 +1306,7 @@ function PasteLeadsPanel({ onStage }: { onStage: (rows: LeadInput[]) => void }) 
   return (
     <div className="space-y-3">
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={11} className={`${inputCls} resize-none font-mono text-[12px]`}
-        placeholder={"Paste one email per line, or a CSV with header row:\n\nemail,first name,last name,company name\nalice@acme.com,Alice,Lee,Acme\nbob@beta.io,Bob,Singh,Beta"} />
+        placeholder={"One lead per line as: email, first name, last name, company\n\nalice@acme.com, Alice, Lee, Acme\nbob@beta.io, Bob, Singh, Beta\n\n(Just emails also work — first name will be blank.)"} />
       <div className="flex items-center justify-between">
         <p className="text-[11.5px] text-slate-500">{parsed.length} valid leads detected</p>
         <button onClick={() => { onStage(parsed); setText(""); }} disabled={parsed.length === 0} className="px-4 py-2 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 rounded-lg">
