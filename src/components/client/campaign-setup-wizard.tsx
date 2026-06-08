@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Upload, ClipboardPaste, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck } from "lucide-react";
+import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Upload, ClipboardPaste, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 
 type EmailAccount = {
@@ -165,6 +165,23 @@ function fillMergeTags(text: string, lead: ReviewLead | null): string {
   });
 }
 
+function renderPreview(text: string, lead: ReviewLead | null): string {
+  if (!text) return "";
+  let out = fillMergeTags(text, lead);
+  out = out.replace(/\{\{\s*sl_time_of_day\s*\}\}/gi, "morning");
+  out = out.replace(/\{\{[^{}]+\}\}/g, "");
+  out = out.replace(/%sender[-_ ]?name%/gi, "Your Name");
+  out = out.replace(/%[^%\n]+%/g, "");
+  let prev = "";
+  let guard = 0;
+  while (out !== prev && guard < 12) {
+    prev = out;
+    out = out.replace(/\{([^{}]*\|[^{}]*)\}/g, (_m, g: string) => (g.split("|")[0] || "").trim());
+    guard++;
+  }
+  return out;
+}
+
 const DAY_ABBR = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function scheduleSummary(s: Record<string, unknown> | null | undefined): string {
@@ -272,7 +289,7 @@ export default function CampaignSetupWizard({
           <ImportLeadsStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} importedLeads={importedLeads} onImported={addImported} onNext={goNext} />
         )}
         {step === "sequences" && (
-          <SequencesStep smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} value={seqSteps} onChange={setSeqSteps} onBack={goBack} onNext={goNext} />
+          <SequencesStep smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} value={seqSteps} importedLeads={importedLeads} onChange={setSeqSteps} onBack={goBack} onNext={goNext} />
         )}
         {step === "setup" && (
           <SetupStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} name={name} setName={setName} actorEmail={actorEmail} setupDone={setupDone} setSetupDone={setSetupDone} onBack={goBack} onNext={goNext} />
@@ -440,11 +457,12 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
   );
 }
 
-function SequencesStep({ smartleadCampaignId, actorEmail, value, onChange, onBack, onNext }: { smartleadCampaignId: number; actorEmail: string; value: SeqStep[] | null; onChange: (s: SeqStep[]) => void; onBack: () => void; onNext: () => void }) {
+function SequencesStep({ smartleadCampaignId, actorEmail, value, importedLeads, onChange, onBack, onNext }: { smartleadCampaignId: number; actorEmail: string; value: SeqStep[] | null; importedLeads: ReviewLead[]; onChange: (s: SeqStep[]) => void; onBack: () => void; onNext: () => void }) {
   const [steps, setSteps] = useState<SeqStep[]>(value && value.length ? value : [{ subject: "", body: "", delayDays: 0 }]);
   const [active, setActive] = useState(0);
   const [saving, setSaving] = useState(false);
   const [focusField, setFocusField] = useState<"subject" | "body">("body");
+  const [preview, setPreview] = useState(false);
 
   useEffect(() => { onChange(steps); }, [steps, onChange]);
 
@@ -511,7 +529,10 @@ function SequencesStep({ smartleadCampaignId, actorEmail, value, onChange, onBac
           <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-[15px] font-bold text-slate-900">Email {active + 1}</h2>
-              {steps.length > 1 && <button onClick={() => removeStep(active)} className="text-[12px] font-semibold text-rose-500 hover:text-rose-600">Remove step</button>}
+              <div className="flex items-center gap-3">
+                <button onClick={() => setPreview(true)} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#6800FF] hover:text-[#5800DD]"><Play size={13} /> Preview</button>
+                {steps.length > 1 && <button onClick={() => removeStep(active)} className="text-[12px] font-semibold text-rose-500 hover:text-rose-600">Remove step</button>}
+              </div>
             </div>
 
             {active > 0 && (
@@ -549,7 +570,102 @@ function SequencesStep({ smartleadCampaignId, actorEmail, value, onChange, onBac
           {saving ? <Loader2 size={14} className="animate-spin" /> : null} {saving ? "Saving…" : "Save & Next"} {!saving && <ChevronRight size={15} />}
         </PrimaryBtn>
       </BottomBar>
+
+      {preview && (
+        <SequencePreview
+          smartleadCampaignId={smartleadCampaignId}
+          actorEmail={actorEmail}
+          subject={cur?.subject || ""}
+          body={cur?.body || ""}
+          stepLabel={`Email ${active + 1}`}
+          leads={importedLeads}
+          onClose={() => setPreview(false)}
+        />
+      )}
     </div>
+  );
+}
+
+function SequencePreview({ smartleadCampaignId, actorEmail, subject, body, stepLabel, leads, onClose }: { smartleadCampaignId: number; actorEmail: string; subject: string; body: string; stepLabel: string; leads: ReviewLead[]; onClose: () => void }) {
+  const [selectedEmail, setSelectedEmail] = useState<string>(leads[0]?.email || "");
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [sending, setSending] = useState(false);
+  const lead = useMemo(() => leads.find((l) => l.email === selectedEmail) || leads[0] || null, [leads, selectedEmail]);
+  const renderedSubject = renderPreview(subject, lead);
+  const renderedBody = sanitizeEmailHtml(renderPreview(body, lead));
+
+  async function sendTest() {
+    const to = window.prompt("Send a test of this email to which address?", actorEmail || "");
+    if (!to) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim())) { alert("That doesn't look like a valid email address."); return; }
+    setSending(true);
+    try {
+      const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/test-email`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, to: to.trim(), subject: renderedSubject, body: renderPreview(body, lead) }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to send");
+      alert(`Test email sent to ${to.trim()}.`);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to send test email");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="fixed inset-0 z-[60] bg-black/40" onClick={onClose} />
+      <div className="fixed z-[60] top-0 right-0 h-full w-full max-w-2xl bg-white shadow-2xl flex flex-col">
+        <header className="px-6 py-4 bg-[#F4F2FF] border-b border-slate-100 flex items-center justify-between">
+          <h2 className="text-base font-bold text-slate-900">Sequence Preview · {stepLabel}</h2>
+          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:bg-white"><X size={18} /></button>
+        </header>
+
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+          <div>
+            <label className="block text-[13px] font-bold text-slate-900 mb-1.5">Select a lead</label>
+            {leads.length === 0 ? (
+              <p className="text-[12.5px] text-slate-500">No leads imported yet — import leads in step 1 to preview with real values. Showing sample fallbacks.</p>
+            ) : (
+              <select value={selectedEmail} onChange={(e) => setSelectedEmail(e.target.value)} className={inputCls}>
+                {leads.map((l) => <option key={l.email} value={l.email}>{[l.first_name, l.last_name].filter(Boolean).join(" ") || l.email} · {l.email}</option>)}
+              </select>
+            )}
+            <p className="text-[11.5px] text-slate-400 mt-1.5">Merge tags, spintax {"{a|b|c}"} and tokens are resolved as the recipient would see them.</p>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <h3 className="text-[13px] font-bold text-slate-900">Email preview</h3>
+            <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5">
+              <button onClick={() => setDevice("desktop")} className={`p-1.5 rounded ${device === "desktop" ? "bg-[#6800FF] text-white" : "text-slate-500"}`}><Monitor size={15} /></button>
+              <button onClick={() => setDevice("mobile")} className={`p-1.5 rounded ${device === "mobile" ? "bg-[#6800FF] text-white" : "text-slate-500"}`}><Smartphone size={15} /></button>
+            </div>
+          </div>
+
+          <div className={`mx-auto bg-white border border-slate-200 rounded-2xl overflow-hidden transition-all ${device === "mobile" ? "max-w-sm" : "w-full"}`}>
+            <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-3">
+              <span className="text-[12px] text-slate-400 w-16">To:</span>
+              <span className="text-[13px] text-slate-700">{lead?.email || "sample@lead.com"}</span>
+            </div>
+            <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-3">
+              <span className="text-[12px] text-slate-400 w-16">Subject:</span>
+              <span className="text-[14px] font-semibold text-slate-900">{renderedSubject || "(no subject)"}</span>
+            </div>
+            <div className="px-5 py-5 prose prose-sm max-w-none text-[13.5px] leading-[1.7] text-slate-700 [&_a]:text-[#6800FF] [&_p]:my-2 min-h-[220px]"
+              dangerouslySetInnerHTML={{ __html: renderedBody || "<p class='text-slate-400'>This email has no body yet.</p>" }} />
+          </div>
+        </div>
+
+        <div className="px-6 py-4 border-t border-slate-100 flex justify-end">
+          <button onClick={sendTest} disabled={sending} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 text-white text-sm font-semibold rounded-xl">
+            {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} {sending ? "Sending…" : "Send Test Email"}
+          </button>
+        </div>
+      </div>
+    </>
   );
 }
 
