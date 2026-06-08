@@ -72,7 +72,7 @@ function ttlFor(path: string): number {
 function sleep(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
 
 const RATE_WINDOW_MS = 60_000;
-const RATE_MAX = 140;
+const RATE_MAX = 110;
 const rateTimestamps: number[] = [];
 let globalCooldownUntil = 0;
 
@@ -82,6 +82,12 @@ export function getSmartleadCooldownRemainingMs(): number {
 
 export function isSmartleadRateLimited(): boolean {
   return globalCooldownUntil > Date.now();
+}
+
+export function smartleadUsageInWindow(): number {
+  const now = Date.now();
+  while (rateTimestamps.length > 0 && rateTimestamps[0] < now - RATE_WINDOW_MS) rateTimestamps.shift();
+  return rateTimestamps.length;
 }
 
 function tripGlobalCooldown(durationMs: number, reason: string) {

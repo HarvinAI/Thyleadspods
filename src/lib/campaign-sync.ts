@@ -9,7 +9,10 @@ import {
   fetchCampaignLeads,
   getCampaignReplyMetrics,
   isSmartleadRateLimited,
+  smartleadUsageInWindow,
 } from "./smartlead";
+
+const LIVE_RESERVE = 55;
 
 function domainOf(email: string): string {
   const d = (email || "").toLowerCase().trim().split("@")[1] || "";
@@ -58,9 +61,9 @@ export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
     const seq = new Map<number, { step: number; sent: number; opened: number; replied: number; bounced: number; unsubscribed: number }>();
     const days = new Map<string, { date: string; sent: number; replied: number }>();
     let statsSampled = false;
-    const SBATCH = 6, SMAX = 48;
+    const SBATCH = 3, SMAX = 12;
     for (let base = 0; base < SMAX; base += SBATCH) {
-      if (isSmartleadRateLimited()) { statsSampled = true; break; }
+      if (isSmartleadRateLimited() || smartleadUsageInWindow() > LIVE_RESERVE) { statsSampled = true; break; }
       const pages = await Promise.all(Array.from({ length: SBATCH }, (_, i) => fetchCampaignStatistics(cid, { limit: 100, offset: (base + i) * 100 }).catch(() => null)));
       let anyFull = false;
       for (const resp of pages) {
@@ -91,8 +94,8 @@ export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
     const first = await fetchCampaignLeads(cid, { limit: 100, offset: 0 }).catch(() => null);
     totalLeads = first?.total_leads || 0;
     leadRows.push(...((first?.data as Array<Record<string, unknown>>) || []));
-    if ((first?.data?.length || 0) === 100) {
-      const more = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => fetchCampaignLeads(cid, { limit: 100, offset: p * 100 }).catch(() => null)));
+    if ((first?.data?.length || 0) === 100 && !isSmartleadRateLimited() && smartleadUsageInWindow() <= LIVE_RESERVE) {
+      const more = await Promise.all([1, 2, 3, 4].map((p) => fetchCampaignLeads(cid, { limit: 100, offset: p * 100 }).catch(() => null)));
       for (const m of more) leadRows.push(...((m?.data as Array<Record<string, unknown>>) || []));
     }
     const domains = new Set<string>();
@@ -127,11 +130,11 @@ export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
 
 const FULL_RESYNC_MS = 20 * 60_000;
 const TICK_MS = 30_000;
-const PER_TICK = 3;
+const PER_TICK = 1;
 let started = false;
 
 async function tick(): Promise<void> {
-  if (isSmartleadRateLimited()) return;
+  if (isSmartleadRateLimited() || smartleadUsageInWindow() > LIVE_RESERVE) return;
   try {
     await connectDB();
     const campaigns = await ClientCampaign.find({ smartleadCampaignId: { $ne: null } }).select("id smartleadCampaignId projectId").lean<LocalLite[]>();
@@ -152,7 +155,7 @@ async function tick(): Promise<void> {
       return sb - sa;
     });
     for (const c of due.slice(0, PER_TICK)) {
-      if (isSmartleadRateLimited()) break;
+      if (isSmartleadRateLimited() || smartleadUsageInWindow() > LIVE_RESERVE) break;
       await syncCampaignSnapshot(c);
     }
   } catch { /* ignore */ }
