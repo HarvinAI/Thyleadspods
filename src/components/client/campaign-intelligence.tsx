@@ -5,8 +5,9 @@ import { useAuth } from "@/lib/auth-context";
 import { X, Loader2, Pencil, Download, ArrowLeft, ChevronRight, Send, MessageSquare, Calendar, CheckCircle2, ThumbsUp, ThumbsDown, Activity, Layers, Users, BarChart3, FileText, Sparkles, Settings, ThumbsUp as PositiveIcon } from "lucide-react";
 import type { LocalCampaign } from "@/components/client/campaign-details";
 import CampaignSettingsPanel from "@/components/client/campaign-settings-panel";
+import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 
-type Tab = "overview" | "sequences" | "leads" | "coverage" | "performance" | "replies" | "signals" | "activity";
+type Tab = "overview" | "sequences" | "leads" | "coverage" | "performance" | "signals" | "templates";
 
 type Trend = {
   rangeDays: number;
@@ -49,15 +50,40 @@ type Detail = {
   derived: Derived;
 };
 
+type SignalKey = "funding" | "hiring" | "bulkHiring" | "expansion" | "firing";
+type SignalDetail = { detected: boolean; strength: number; evidence?: string[] };
+type CampaignAccount = {
+  domain: string;
+  company?: string;
+  signalScore?: number | null;
+  signals?: Record<SignalKey, SignalDetail> | null;
+  leadCount?: number;
+};
+type CampaignLead = {
+  email: string; firstName: string; lastName: string; company: string; title: string;
+  status: string; lastRepliedAt: string | null; repliedCount: number; domain: string;
+};
+type Audience = {
+  configured: boolean;
+  totalLeads: number;
+  leadsShown: number;
+  leads: CampaignLead[];
+  accounts: CampaignAccount[];
+  coverage: { accountsInCampaign: number; accountsMatched: number; accountsWithSignals: number; leadsTotal: number };
+};
+
+const SIGNAL_KEYS: SignalKey[] = ["funding", "hiring", "bulkHiring", "expansion", "firing"];
+const SIGNAL_LABEL: Record<SignalKey, string> = { funding: "Funding", hiring: "Hiring", bulkHiring: "Bulk Hiring", expansion: "Expansion", firing: "Layoffs" };
+const SIGNAL_COLOR: Record<SignalKey, string> = { funding: "#16a34a", hiring: "#0ea5e9", bulkHiring: "#6800FF", expansion: "#f59e0b", firing: "#ef4444" };
+
 const TABS: Array<{ key: Tab; label: string; icon: React.ComponentType<{ size?: number; className?: string }> }> = [
   { key: "overview", label: "Overview", icon: BarChart3 },
   { key: "sequences", label: "Sequences", icon: Layers },
   { key: "leads", label: "Leads", icon: Users },
   { key: "coverage", label: "Account Coverage", icon: Users },
   { key: "performance", label: "Performance", icon: Activity },
-  { key: "replies", label: "Replies & Meetings", icon: MessageSquare },
   { key: "signals", label: "Signals & Angles", icon: Sparkles },
-  { key: "activity", label: "Activity Log", icon: FileText },
+  { key: "templates", label: "Templates", icon: FileText },
 ];
 
 function toNum(v: unknown): number {
@@ -96,6 +122,8 @@ export default function CampaignIntelligence({
   const [rangeDays, setRangeDays] = useState<number>(14);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [audience, setAudience] = useState<Audience | null>(null);
+  const [audienceLoading, setAudienceLoading] = useState(false);
 
   useEffect(() => {
     if (!resolvedId) return;
@@ -117,6 +145,24 @@ export default function CampaignIntelligence({
     })();
     return () => { cancelled = true; };
   }, [resolvedId, rangeDays, refreshKey]);
+
+  // Lazily load the campaign audience (leads → accounts → signals) the first
+  // time a tab that needs it is opened. Re-fetched when the campaign reloads.
+  useEffect(() => { setAudience(null); }, [resolvedId, refreshKey]);
+  useEffect(() => {
+    if (!resolvedId || audience || audienceLoading) return;
+    if (!["leads", "coverage", "signals"].includes(tab)) return;
+    let cancelled = false;
+    (async () => {
+      setAudienceLoading(true);
+      try {
+        const res = await fetch(`/api/client-campaigns/${encodeURIComponent(resolvedId)}/audience`, { cache: "no-store" });
+        const data = await res.json();
+        if (!cancelled && res.ok) setAudience(data);
+      } catch { /* ignore */ } finally { if (!cancelled) setAudienceLoading(false); }
+    })();
+    return () => { cancelled = true; };
+  }, [resolvedId, tab, audience, audienceLoading]);
 
   const resolvedCampaign: LocalCampaign | null = (detail?.campaign as LocalCampaign | undefined) || campaign || null;
 
@@ -204,9 +250,8 @@ export default function CampaignIntelligence({
           const active = tab === t.key;
           const Icon = t.icon;
           const count =
-            t.key === "leads" ? total :
-            t.key === "coverage" ? Math.max(0, Math.round(total / 4)) :
-            t.key === "replies" ? meetingsBooked :
+            t.key === "leads" ? (audience?.totalLeads ?? total) :
+            t.key === "coverage" ? (audience?.coverage.accountsInCampaign ?? undefined) :
             undefined;
           return (
             <button
@@ -245,12 +290,19 @@ export default function CampaignIntelligence({
           rangeDays={rangeDays}
           onRangeChange={setRangeDays}
         />
-      ) : (
-        <div className="bg-white border border-slate-200 rounded-xl px-5 py-12 text-center text-sm text-slate-500">
-          <p className="font-semibold text-slate-700">{TABS.find((t) => t.key === tab)?.label}</p>
-          <p className="mt-1 text-[12px]">Coming soon — this tab will be populated as the campaign progresses.</p>
-        </div>
-      )}
+      ) : tab === "sequences" ? (
+        <SequencesTab campaign={resolvedCampaign} />
+      ) : tab === "templates" ? (
+        <TemplatesTab campaign={resolvedCampaign} />
+      ) : tab === "performance" ? (
+        <PerformanceTab analytics={{ sent, opens, uniqueOpens, replies, uniqueReplies, positive, bounces, total, meetingsBooked, signups }} campaign={resolvedCampaign} />
+      ) : tab === "leads" ? (
+        <LeadsTab audience={audience} loading={audienceLoading} />
+      ) : tab === "coverage" ? (
+        <CoverageTab audience={audience} loading={audienceLoading} />
+      ) : tab === "signals" ? (
+        <SignalsTab audience={audience} loading={audienceLoading} campaign={resolvedCampaign} />
+      ) : null}
     </div>
   );
 
@@ -714,4 +766,240 @@ function SyntheticSequenceTable({ analytics }: { analytics: { sent: number; open
       </tbody>
     </table>
   );
+}
+
+// ── Sequences: the email-step flow (how many steps, the cadence) ──
+function SequencesTab({ campaign }: { campaign: LocalCampaign }) {
+  const steps = (campaign.sequenceSteps || []).slice().sort((a, b) => a.step - b.step);
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-4">
+        <Glance label="Sequence Steps" value={String(steps.length)} />
+        <Glance label="Total Cadence" value={`${steps.reduce((s, x) => s + (x.delayDays || 0), 0)} days`} />
+      </div>
+      {steps.length === 0 ? (
+        <Empty text="No sequence steps configured for this campaign yet." />
+      ) : (
+        <div className="relative pl-8">
+          <div className="absolute left-[11px] top-2 bottom-2 w-px bg-slate-200" />
+          <div className="space-y-3">
+            {steps.map((s, i) => (
+              <div key={s.step} className="relative">
+                <span className="absolute -left-[29px] top-1 w-6 h-6 rounded-full bg-[#6800FF] text-white text-[11px] font-bold flex items-center justify-center shadow-sm">{s.step}</span>
+                <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[13px] font-semibold text-slate-900 truncate">{s.subject || <span className="text-slate-400 font-normal">(no subject)</span>}</p>
+                    <span className="text-[11px] font-semibold text-slate-500 shrink-0">{i === 0 ? "Day 0 · sent first" : `+${s.delayDays || 0} day${(s.delayDays || 0) === 1 ? "" : "s"} after step ${s.step - 1}`}</span>
+                  </div>
+                  <p className="text-[11.5px] text-slate-500 mt-1 line-clamp-1">{stripHtml(s.body).slice(0, 140) || "—"}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Templates: the actual email templates running in the campaign ──
+function TemplatesTab({ campaign }: { campaign: LocalCampaign }) {
+  const steps = (campaign.sequenceSteps || []).slice().sort((a, b) => a.step - b.step);
+  return (
+    <div className="space-y-3">
+      <p className="text-[12px] text-slate-500">{steps.length} email template{steps.length === 1 ? "" : "s"} running in this campaign.</p>
+      {steps.length === 0 ? (
+        <Empty text="No email templates configured yet." />
+      ) : steps.map((s) => (
+        <div key={s.step} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-slate-50/60">
+            <span className="text-[11px] font-bold text-[#6800FF]">STEP {s.step}{s.step > 1 ? ` · +${s.delayDays || 0}d` : ""}</span>
+            <span className="text-[12.5px] font-semibold text-slate-800 truncate ml-3">{s.subject || "(no subject)"}</span>
+          </div>
+          <div className="px-4 py-3 prose prose-sm max-w-none text-[13px] leading-[1.6] text-slate-700 [&_a]:text-[#6800FF] [&_p]:my-1.5"
+            dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(s.body) || "<p class='text-slate-400'>No body.</p>" }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Performance: the full funnel + rates + deliverability ──
+function PerformanceTab({ analytics, campaign }: { analytics: { sent: number; opens: number; uniqueOpens: number; replies: number; uniqueReplies: number; positive: number; bounces: number; total: number; meetingsBooked: number; signups: number }; campaign: LocalCampaign }) {
+  const a = analytics;
+  const funnel: Array<{ label: string; value: number; of: number; color: string }> = [
+    { label: "Leads", value: a.total || campaign.targetLeads || 0, of: a.total || campaign.targetLeads || 0, color: "#6800FF" },
+    { label: "Emails Sent", value: a.sent, of: a.total || a.sent, color: "#6366f1" },
+    { label: "Opened", value: a.uniqueOpens, of: a.sent, color: "#0ea5e9" },
+    { label: "Replied", value: a.uniqueReplies, of: a.sent, color: "#10b981" },
+    { label: "Positive", value: a.positive, of: a.sent, color: "#f59e0b" },
+    { label: "Meetings", value: a.meetingsBooked, of: a.sent, color: "#ec4899" },
+  ];
+  const rate = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : "—");
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <h3 className="text-sm font-bold text-slate-900 mb-4">Conversion funnel</h3>
+        <div className="space-y-2.5">
+          {funnel.map((f) => {
+            const w = f.of ? Math.max(2, Math.round((f.value / f.of) * 100)) : 0;
+            return (
+              <div key={f.label} className="flex items-center gap-3">
+                <span className="w-24 text-[12px] font-semibold text-slate-600 shrink-0">{f.label}</span>
+                <div className="flex-1 h-6 bg-slate-100 rounded-md overflow-hidden"><div className="h-full rounded-md flex items-center justify-end pr-2 text-[10px] font-bold text-white" style={{ width: `${w}%`, background: f.color, minWidth: 36 }}>{f.value.toLocaleString()}</div></div>
+                <span className="w-12 text-[11px] text-slate-400 text-right shrink-0">{f.of && f.label !== "Leads" ? rate(f.value, f.of) : ""}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Metric label="Open Rate" value={rate(a.uniqueOpens, a.sent)} sub={`${a.uniqueOpens.toLocaleString()} opened`} />
+        <Metric label="Reply Rate" value={rate(a.uniqueReplies, a.sent)} sub={`${a.uniqueReplies.toLocaleString()} replied`} />
+        <Metric label="Positive Reply Rate" value={rate(a.positive, a.sent)} sub={`${a.positive.toLocaleString()} positive`} />
+        <Metric label="Bounce Rate" value={rate(a.bounces, a.sent)} sub={`${a.bounces.toLocaleString()} bounced`} tone={a.sent && a.bounces / a.sent > 0.05 ? "bad" : "ok"} />
+      </div>
+    </div>
+  );
+}
+
+// ── Leads: everyone running in the campaign ──
+function LeadsTab({ audience, loading }: { audience: Audience | null; loading: boolean }) {
+  if (loading || !audience) return <TabLoading />;
+  if (!audience.configured) return <Empty text="Link a Smartlead campaign to see its leads." />;
+  if (audience.leads.length === 0) return <Empty text="No leads in this campaign yet." />;
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+      <div className="px-4 py-2.5 border-b border-slate-100 text-[12px] text-slate-500">{audience.totalLeads.toLocaleString()} leads in campaign · showing {audience.leadsShown}</div>
+      <div className="max-h-[560px] overflow-auto">
+        <table className="w-full text-[12.5px]">
+          <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 bg-slate-50"><tr>
+            <th className="text-left px-4 py-2">Lead</th><th className="text-left px-4 py-2">Company</th><th className="text-left px-4 py-2">Title</th><th className="text-left px-4 py-2">Status</th><th className="text-right px-4 py-2">Replies</th>
+          </tr></thead>
+          <tbody>
+            {audience.leads.map((l, i) => (
+              <tr key={l.email + i} className="border-b border-slate-50 hover:bg-slate-50/60">
+                <td className="px-4 py-2"><div className="font-semibold text-slate-800 truncate max-w-[200px]">{[l.firstName, l.lastName].filter(Boolean).join(" ") || l.email}</div><div className="text-[11px] text-slate-400 truncate max-w-[200px]">{l.email}</div></td>
+                <td className="px-4 py-2 text-slate-700 truncate max-w-[160px]">{l.company || l.domain}</td>
+                <td className="px-4 py-2 text-slate-500 truncate max-w-[160px]">{l.title || "—"}</td>
+                <td className="px-4 py-2"><span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{l.status || "—"}</span></td>
+                <td className="px-4 py-2 text-right tabular-nums text-slate-600">{l.repliedCount || 0}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ── Account Coverage: which accounts (companies) this campaign touches ──
+function CoverageTab({ audience, loading }: { audience: Audience | null; loading: boolean }) {
+  if (loading || !audience) return <TabLoading />;
+  if (!audience.configured) return <Empty text="Link a Smartlead campaign to see account coverage." />;
+  const c = audience.coverage;
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Metric label="Accounts in Campaign" value={c.accountsInCampaign.toLocaleString()} sub="unique companies" />
+        <Metric label="Known Accounts" value={c.accountsMatched.toLocaleString()} sub="matched in this client" />
+        <Metric label="With Buyer Signals" value={c.accountsWithSignals.toLocaleString()} sub="funding/hiring/etc." />
+        <Metric label="Leads Covering Them" value={c.leadsTotal.toLocaleString()} sub="total leads" />
+      </div>
+      {audience.accounts.length === 0 ? (
+        <Empty text="None of this campaign's lead domains match accounts in this client's account list." />
+      ) : (
+        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-slate-100 text-[12px] font-semibold text-slate-700">Accounts covered ({audience.accounts.length})</div>
+          <div className="max-h-[480px] overflow-auto">
+            <table className="w-full text-[12.5px]">
+              <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 bg-slate-50"><tr>
+                <th className="text-left px-4 py-2">Account</th><th className="text-center px-4 py-2 w-16">Leads</th><th className="text-center px-4 py-2 w-20">Signal</th><th className="text-left px-4 py-2">Signals</th>
+              </tr></thead>
+              <tbody>
+                {audience.accounts.map((a) => {
+                  const on = a.signals ? SIGNAL_KEYS.filter((k) => a.signals![k]?.detected) : [];
+                  return (
+                    <tr key={a.domain} className="border-b border-slate-50 hover:bg-slate-50/60">
+                      <td className="px-4 py-2"><div className="font-semibold text-slate-800 truncate max-w-[200px]">{a.company || a.domain}</div><div className="text-[11px] text-slate-400">{a.domain}</div></td>
+                      <td className="px-4 py-2 text-center tabular-nums text-slate-600">{a.leadCount || 0}</td>
+                      <td className="px-4 py-2 text-center"><ScorePill score={a.signalScore || 0} /></td>
+                      <td className="px-4 py-2"><SignalBadges keys={on} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Signals & Angles: the account intelligence for this campaign's accounts ──
+function SignalsTab({ audience, loading, campaign }: { audience: Audience | null; loading: boolean; campaign: LocalCampaign }) {
+  if (loading || !audience) return <TabLoading />;
+  const scored = (audience.accounts || []).filter((a) => (a.signalScore || 0) > 0);
+  const counts: Record<SignalKey, number> = { funding: 0, hiring: 0, bulkHiring: 0, expansion: 0, firing: 0 };
+  for (const a of scored) for (const k of SIGNAL_KEYS) if (a.signals?.[k]?.detected) counts[k]++;
+  const angles = (campaign.angles || []).filter(Boolean);
+  return (
+    <div className="space-y-4">
+      {angles.length > 0 && (
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <h3 className="text-sm font-bold text-slate-900 mb-2">Campaign angles</h3>
+          <div className="flex flex-wrap gap-1.5">{angles.map((g, i) => <span key={i} className="text-[12px] font-medium text-[#6800FF] bg-[#f0e6ff] border border-[#6800FF]/20 rounded-md px-2 py-1">{g}</span>)}</div>
+        </div>
+      )}
+      <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <h3 className="text-sm font-bold text-slate-900 mb-3">Buyer signals across this campaign&apos;s accounts</h3>
+        <div className="grid grid-cols-5 gap-2">
+          {SIGNAL_KEYS.map((k) => (
+            <div key={k} className="rounded-lg border border-slate-200 p-2.5 text-center">
+              <div className="text-[18px] font-bold tabular-nums" style={{ color: SIGNAL_COLOR[k] }}>{counts[k]}</div>
+              <div className="text-[10.5px] font-semibold text-slate-500">{SIGNAL_LABEL[k]}</div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-[11px] text-slate-400">From the same Account Intelligence signals — {scored.length} of {audience.accounts.length} covered accounts carry a signal. Refresh signals in the Account Intelligence tab.</p>
+      </div>
+      {scored.length > 0 && (
+        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-slate-100 text-[12px] font-semibold text-slate-700">High-signal accounts in this campaign</div>
+          <div className="max-h-[440px] overflow-auto">
+            {scored.map((a) => {
+              const on = a.signals ? SIGNAL_KEYS.filter((k) => a.signals![k]?.detected) : [];
+              const ev = a.signals ? SIGNAL_KEYS.map((k) => a.signals![k]?.evidence?.[0]).filter(Boolean)[0] : "";
+              return (
+                <div key={a.domain} className="px-4 py-2.5 border-b border-slate-50 flex items-start gap-3">
+                  <ScorePill score={a.signalScore || 0} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2"><span className="font-semibold text-slate-800 text-[13px] truncate">{a.company || a.domain}</span><SignalBadges keys={on} /></div>
+                    {ev && <p className="text-[11.5px] text-slate-500 mt-0.5 line-clamp-1">{ev}</p>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── shared bits ──
+function stripHtml(s: string): string { return (s || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ").trim(); }
+function Empty({ text }: { text: string }) { return <div className="bg-white border border-slate-200 rounded-xl px-5 py-12 text-center text-[13px] text-slate-500">{text}</div>; }
+function TabLoading() { return <div className="flex items-center justify-center py-16 text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading…</div>; }
+function Metric({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "ok" | "bad" }) {
+  return <div className="rounded-xl border border-slate-200 bg-white p-3.5"><div className="text-[11px] font-semibold text-slate-500">{label}</div><div className={`text-[20px] font-bold mt-0.5 ${tone === "bad" ? "text-rose-600" : "text-slate-900"}`}>{value}</div>{sub && <div className="text-[11px] text-slate-400 mt-0.5">{sub}</div>}</div>;
+}
+function ScorePill({ score }: { score: number }) {
+  const cls = score >= 70 ? "bg-emerald-50 text-emerald-700" : score >= 40 ? "bg-amber-50 text-amber-700" : score > 0 ? "bg-slate-100 text-slate-600" : "bg-slate-50 text-slate-300";
+  return <span className={`inline-flex items-center justify-center w-9 h-7 rounded-md text-[13px] font-bold shrink-0 ${cls}`}>{score}</span>;
+}
+function SignalBadges({ keys }: { keys: SignalKey[] }) {
+  if (keys.length === 0) return <span className="text-[11px] text-slate-300">—</span>;
+  return <span className="inline-flex flex-wrap gap-1">{keys.map((k) => <span key={k} className="text-[9.5px] font-semibold px-1.5 py-0.5 rounded border" style={{ color: SIGNAL_COLOR[k], borderColor: `${SIGNAL_COLOR[k]}33`, background: `${SIGNAL_COLOR[k]}11` }}>{SIGNAL_LABEL[k]}</span>)}</span>;
 }
