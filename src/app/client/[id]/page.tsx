@@ -2002,34 +2002,6 @@ function StatCard({ label, value, pct, accent, icon: Icon, active, onClick }: {
   );
 }
 
-function FilterSelect<T extends string>({
-  label,
-  value,
-  onChange,
-  options,
-  placeholder = "All",
-}: {
-  label: string;
-  value: T;
-  onChange: (v: T) => void;
-  options: Array<{ value: T; label: string }>;
-  placeholder?: string;
-}) {
-  return (
-    <div className="flex flex-col gap-1 min-w-0">
-      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</label>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value as T)}
-        className="w-full px-2.5 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 truncate"
-      >
-        <option value="">{placeholder}</option>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-    </div>
-  );
-}
-
 type PagedAccount = {
   domain: string;
   company?: string;
@@ -2145,7 +2117,6 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<"table" | "sheet">("table");
-  const [filtersOpen, setFiltersOpen] = useState(true);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [scoreBandFilter, setScoreBandFilter] = useState<ScoreBand>("all");
   const [fitBand, setFitBand] = useState<ScoreBand>("all");
@@ -2834,84 +2805,8 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
               <Filter size={12} /> Filters
               {appliedFilterCount > 0 && <span className="ml-0.5 text-[10px] font-bold text-white bg-[#6800FF] px-1.5 py-0.5 rounded-full leading-none">{appliedFilterCount}</span>}
             </button>
-            <span className="text-[11.5px] text-slate-500">Showing <span className="font-semibold text-slate-700">{sorted.length.toLocaleString()}</span> of {stats.total.toLocaleString()}</span>
-          </div>
-
-          {filtersOpen && (
-            <div className="px-4 py-3 bg-slate-50/40 border-b border-slate-200 space-y-3">
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-                {hasFinal && (
-                  <FilterSelect label="Score" value={scoreBandFilter} onChange={setScoreBandFilter} options={SCORE_BAND_OPTIONS.filter((o) => o.value !== "all")} placeholder="All" />
-                )}
-                {allTags.length > 0 && (
-                  <FilterSelect label="Tag" value={tagFilter} onChange={setTagFilter} options={allTags.map((t) => ({ value: t, label: t }))} placeholder="All" />
-                )}
-                {categoricalFilters.map((fc) => {
-                  const options = distinctValuesFor(fc.detectedKey).map((v) => ({ value: v, label: v }));
-                  return (
-                    <FilterSelect
-                      key={fc.label}
-                      label={fc.label}
-                      value={getFilterValue(fc.detectedKey)}
-                      onChange={(v) => setFilterValue(fc.detectedKey, v)}
-                      options={options}
-                      placeholder={fc.detectedKey ? "All" : "—"}
-                    />
-                  );
-                })}
-                {numericFilters.map((nf) => {
-                  const range = numFilters[nf.key] || { min: "", max: "" };
-                  const setRange = (patch: { min?: string; max?: string }) =>
-                    setNumFilters((prev) => ({ ...prev, [nf.key]: { min: range.min, max: range.max, ...patch } }));
-                  return (
-                    <div key={nf.key} className="flex flex-col gap-1 min-w-0">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">{nf.label}</label>
-                      <div className="flex items-center gap-1">
-                        <input type="number" inputMode="numeric" value={range.min} onChange={(e) => setRange({ min: e.target.value })} placeholder="Min" className="w-full px-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
-                        <span className="text-slate-400 text-[11px]">–</span>
-                        <input type="number" inputMode="numeric" value={range.max} onChange={(e) => setRange({ max: e.target.value })} placeholder="Max" className="w-full px-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              {row2Filters.length > 0 && (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-                {row2Filters.map((fc) => {
-                  if (fc.type === "score") {
-                    return (
-                      <FilterSelect
-                        key={fc.label}
-                        label={fc.label}
-                        value={fc.band || "all"}
-                        onChange={(v) => fc.setBand?.(v)}
-                        options={SCORE_BAND_OPTIONS.filter((o) => o.value !== "all")}
-                        placeholder="All"
-                      />
-                    );
-                  }
-                  const options = distinctValuesFor(fc.detectedKey).map((v) => ({ value: v, label: v }));
-                  return (
-                    <FilterSelect
-                      key={fc.label}
-                      label={fc.label}
-                      value={getFilterValue(fc.detectedKey)}
-                      onChange={(v) => setFilterValue(fc.detectedKey, v)}
-                      options={options}
-                      placeholder={fc.detectedKey ? "All" : "—"}
-                    />
-                  );
-                })}
-              </div>
-              )}
-            </div>
-          )}
-
-          <div className="px-4 py-2 border-b border-slate-200 bg-white flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 text-[11.5px]">
-              <button onClick={clearAllFilters} className="inline-flex items-center gap-1 text-slate-600 font-semibold hover:text-[#6800FF]"><ListX size={11} /> Clear filters</button>
-            </div>
             <div className="flex items-center gap-2">
+              <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline">Showing <span className="font-semibold text-slate-700">{sorted.length.toLocaleString()}</span> of {stats.total.toLocaleString()}</span>
               <div className="inline-flex items-center gap-1">
                 <ArrowUpDown size={11} className="text-slate-400" />
                 <label className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Sort by</label>
@@ -2930,7 +2825,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
               </div>
               <div className="relative">
                 <button onClick={() => setColMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
-                  <Settings2 size={11} /> Columns
+                  <TableIcon size={12} /> Columns
                   {hiddenCols.size > 0 && <span className="text-[9.5px] font-bold text-[#6800FF] bg-[#6800FF]/10 px-1.5 py-0.5 rounded">{visibleDynamicCols.length}/{allDynamicCols.length}</span>}
                   <ChevronDown size={11} />
                 </button>
@@ -2996,7 +2891,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
               <SheetEmbed sheetUrl={data.googleSheet.sheetUrl} spreadsheetId={data.googleSheet.spreadsheetId} tabSheetId={data.googleSheet.tabSheetId} tabTitle={data.googleSheet.tabTitle} />
             </div>
           ) : (
-            <div ref={accountsScrollRef} className="overflow-auto" style={{ maxHeight: filtersOpen ? "calc(100vh - 440px)" : "calc(100vh - 290px)" }}>
+            <div ref={accountsScrollRef} className="overflow-auto" style={{ maxHeight: "calc(100vh - 300px)" }}>
               {loading && flatRows.length === 0 ? (
                 <div className="flex items-center justify-center py-16 text-sm text-slate-400">
                   <Loader2 size={14} className="animate-spin mr-2" /> Loading accounts…
