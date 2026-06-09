@@ -1,0 +1,183 @@
+"use client";
+
+import { useState } from "react";
+import { X, Settings2, Check, Trash2, Plus, Loader2, Save } from "lucide-react";
+
+export type ManageColumn = {
+  key: string;
+  label: string;
+  type: "text" | "number" | "url";
+  needles?: string[];
+  system?: boolean;
+  custom?: boolean;
+  sourceHeader?: string;
+};
+
+// Shared "Manage Columns" modal used by both the Accounts and Leads tabs so the
+// two behave identically: it shows the ACTUAL columns mapped from the uploaded
+// sheet/file (not a hardcoded catalog), lets you hide/show each, add custom
+// fields, and persists hidden columns via the given API path.
+export default function ManageColumnsModal({ apiPath, scopeLabel, allowNumber = false, persistAllColumns = false, actor, projectId, current, initialHidden, onClose, onSaved }: {
+  apiPath: string;
+  scopeLabel: string;
+  allowNumber?: boolean;
+  // Accounts store the FULL mapped column set in `columns`; Leads store only
+  // custom columns (defaults are implicit). When true, save the mapped columns
+  // too so they aren't wiped.
+  persistAllColumns?: boolean;
+  actor: string;
+  projectId: string;
+  current: ManageColumn[];
+  initialHidden: string[];
+  onClose: () => void;
+  onSaved: () => Promise<void> | void;
+}) {
+  const [selected, setSelected] = useState<ManageColumn[]>(current.filter((c) => c.custom));
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set(initialHidden));
+  const [customLabel, setCustomLabel] = useState("");
+  const [customType, setCustomType] = useState<"text" | "number" | "url">("text");
+  const [customNeedles, setCustomNeedles] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState("");
+
+  const defaults = current.filter((c) => !c.custom && !c.system);
+  const enabledKeys = new Set(selected.map((c) => c.key));
+  const hiddenDefaultCount = defaults.filter((c) => hidden.has(c.key)).length;
+  const visibleDefaultCount = defaults.length - hiddenDefaultCount;
+
+  function removeColumn(key: string) {
+    setSelected((prev) => prev.filter((c) => c.key !== key));
+  }
+  function toggleDefault(key: string) {
+    setHidden((prev) => { const next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); return next; });
+  }
+  function addCustom() {
+    const label = customLabel.trim();
+    if (!label) return;
+    const key = label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    if (!key) return;
+    if (enabledKeys.has(key) || defaults.some((c) => c.key === key)) { setErr("That column already exists."); return; }
+    const needles = customNeedles.split(",").map((n) => n.trim().toLowerCase()).filter(Boolean);
+    setSelected((prev) => [...prev, { key, label, type: customType, needles: needles.length > 0 ? needles : [label.toLowerCase()], custom: true }]);
+    setCustomLabel(""); setCustomNeedles(""); setCustomType("text"); setErr("");
+  }
+
+  async function save() {
+    setSaving(true);
+    setErr("");
+    try {
+      const columnsToSave = persistAllColumns ? [...defaults, ...selected] : selected;
+      const res = await fetch(apiPath, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor, projectId, columns: columnsToSave, hiddenDefaultKeys: Array.from(hidden) }),
+      });
+      const json = await res.json();
+      if (!res.ok) { setErr(json.error || "Failed to save columns"); return; }
+      await onSaved();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><Settings2 size={15} /></span>
+            <div>
+              <h2 className="text-[14px] font-bold text-slate-900">Manage columns · {scopeLabel}</h2>
+              <p className="text-[11px] text-slate-500">These are the columns mapped from your uploaded data. Toggle any on/off, or add your own.</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"><X size={15} /></button>
+        </div>
+        <div className="px-5 py-4 space-y-5 max-h-[65vh] overflow-y-auto">
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Mapped columns ({visibleDefaultCount}/{defaults.length} visible)</p>
+              {hiddenDefaultCount > 0 && (
+                <button onClick={() => setHidden((prev) => { const next = new Set(prev); for (const c of defaults) next.delete(c.key); return next; })} className="text-[10.5px] font-semibold text-[#6800FF] hover:underline">Show all</button>
+              )}
+            </div>
+            <p className="text-[10.5px] text-slate-500 mb-2">Click a column to hide it from the table. Hidden columns aren&apos;t deleted — re-enable them anytime.</p>
+            {defaults.length === 0 ? (
+              <p className="text-[11.5px] text-slate-400 italic">No columns mapped yet — upload a file or connect a sheet first.</p>
+            ) : (
+              <div className="grid grid-cols-3 gap-1.5">
+                {defaults.map((c) => {
+                  const isHidden = hidden.has(c.key);
+                  return (
+                    <button
+                      key={c.key}
+                      type="button"
+                      onClick={() => toggleDefault(c.key)}
+                      title={isHidden ? `Click to show "${c.label}"` : `Click to hide "${c.label}"`}
+                      className={`px-2.5 py-1.5 rounded-lg border text-[12px] truncate text-left transition-colors flex items-center gap-1.5 ${
+                        isHidden
+                          ? "bg-white border-slate-200 text-slate-400 line-through hover:border-slate-300"
+                          : "bg-[#f0e6ff] border-[#6800FF]/30 text-[#6800FF] hover:bg-[#e6d5ff]"
+                      }`}
+                    >
+                      <span className={`shrink-0 w-3.5 h-3.5 rounded border flex items-center justify-center ${isHidden ? "border-slate-300 bg-white" : "border-[#6800FF] bg-[#6800FF] text-white"}`}>
+                        {!isHidden && <Check size={9} strokeWidth={3} />}
+                      </span>
+                      <span className="truncate">{c.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Custom columns ({selected.length})</p>
+            </div>
+            {selected.length === 0 ? (
+              <p className="text-[11.5px] text-slate-400 italic">No custom columns yet.</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {selected.map((c) => (
+                  <li key={c.key} className="flex items-center justify-between px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                    <div className="min-w-0">
+                      <p className="text-[12.5px] font-semibold text-slate-800 truncate">{c.label}</p>
+                      <p className="text-[10.5px] text-slate-500 truncate">{c.type} · matches: {(c.needles || []).join(", ") || c.label.toLowerCase()}</p>
+                    </div>
+                    <button onClick={() => removeColumn(c.key)} className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50">
+                      <Trash2 size={13} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="border-t border-slate-200 pt-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Add a custom column</p>
+            <div className="grid grid-cols-[1fr_120px] gap-2 mb-2">
+              <input value={customLabel} onChange={(e) => setCustomLabel(e.target.value)} placeholder="Column label (e.g. Phone)" className="px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
+              <select value={customType} onChange={(e) => setCustomType(e.target.value as "text" | "number" | "url")} className="px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]">
+                <option value="text">Text</option>
+                {allowNumber && <option value="number">Number</option>}
+                <option value="url">URL</option>
+              </select>
+            </div>
+            <input value={customNeedles} onChange={(e) => setCustomNeedles(e.target.value)} placeholder="Header aliases, comma separated (e.g. phone, mobile, contact number)" className="w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 mb-2" />
+            <button onClick={addCustom} disabled={!customLabel.trim()} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-50">
+              <Plus size={12} /> Add column
+            </button>
+          </div>
+          {err && <div className="text-[12px] px-3 py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700">{err}</div>}
+        </div>
+        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center justify-end gap-2">
+          <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition-colors">Cancel</button>
+          <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg transition-colors">
+            {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save & re-sync
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

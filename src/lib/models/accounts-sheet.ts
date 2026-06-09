@@ -30,6 +30,7 @@ const SheetSchema = new Schema({
     uniqueDomains: { type: Number, default: 0 },
   },
   columns: { type: [ColumnConfigSchema], default: [] },
+  hiddenDefaultKeys: { type: [String], default: [] },
   accountTags: { type: Schema.Types.Mixed, default: {} },
   primaryDomains: { type: [String], default: [] },
   accountIds: { type: Schema.Types.Mixed, default: {} },

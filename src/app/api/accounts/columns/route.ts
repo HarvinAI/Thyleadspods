@@ -83,7 +83,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string; columns?: IncomingColumn[] };
+  let body: { actor?: string; projectId?: string; columns?: IncomingColumn[]; hiddenDefaultKeys?: string[] };
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
@@ -95,20 +95,37 @@ export async function POST(req: NextRequest) {
 
   const projectId = String(body.projectId || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
-  if (!Array.isArray(body.columns)) return NextResponse.json({ error: "columns array required" }, { status: 400 });
+  const hasColumns = Array.isArray(body.columns);
+  const hasHidden = Array.isArray(body.hiddenDefaultKeys);
+  if (!hasColumns && !hasHidden) return NextResponse.json({ error: "columns or hiddenDefaultKeys required" }, { status: 400 });
 
   await connectDB();
   const project = await Project.findOne({ id: projectId }).select("id").lean<{ id: string }>();
   if (!project) return NextResponse.json({ error: "project not found" }, { status: 404 });
   await migrateLegacyGlobalSheet();
 
-  const normalized = normalizeColumns(body.columns);
+  const set: Record<string, unknown> = {};
+  let normalized: ReturnType<typeof normalizeColumns> = [];
+  if (hasColumns) {
+    normalized = normalizeColumns(body.columns as IncomingColumn[]);
+    set.columns = normalized;
+  } else {
+    const existing = await AccountsSheet.findOne({ projectId }).select("columns").lean<{ columns?: AccountColumn[] }>();
+    normalized = (existing?.columns || []) as ReturnType<typeof normalizeColumns>;
+  }
+  if (hasHidden) {
+    set.hiddenDefaultKeys = Array.from(new Set((body.hiddenDefaultKeys as string[]).map((k) => String(k || "").trim()).filter(Boolean)));
+  }
 
   await AccountsSheet.updateOne(
     { projectId },
-    { $set: { columns: normalized }, $setOnInsert: { projectId, rows: [], manualDnc: [] } },
+    { $set: set, $setOnInsert: { projectId, rows: [], manualDnc: [] } },
     { upsert: true },
   );
+
+  if (!hasColumns) {
+    return NextResponse.json({ ok: true, columns: normalized, hiddenDefaultKeys: set.hiddenDefaultKeys || [] });
+  }
 
   const sheet = await AccountsSheet.findOne({ projectId }).select("googleSheet rows").lean<{
     googleSheet?: { spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; sheetUrl?: string };

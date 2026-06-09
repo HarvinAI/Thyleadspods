@@ -24,6 +24,7 @@ import ConfirmDelete from "@/components/confirm-delete";
 import CampaignDetails from "@/components/client/campaign-details";
 import ClientInbox from "@/components/client/client-inbox";
 import ClientLeads from "@/components/client/client-leads";
+import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
 import ClientTemplates from "@/components/client/client-templates";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboarding from "@/components/client/client-onboarding";
@@ -588,7 +589,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 { key: "meetings" as const, label: "Meeting Details", icon: Calendar, count: records.length },
                 { key: "campaigns" as const, label: "Campaign Details", icon: Megaphone, count: (project?.smartleadCampaignIds || []).length || undefined },
                 { key: "inbox" as const, label: "Inbox", icon: Inbox },
-                { key: "lead-building" as const, label: "Lead Building", icon: Building2 },
+                { key: "lead-building" as const, label: "Data Building", icon: Building2 },
                 ...(isAdmin ? [{ key: "verified-accounts" as const, label: "Verified Accounts", icon: BadgeCheck }] : []),
                 { key: "intelligence" as const, label: "Account Intelligence", icon: Sparkles },
                 { key: "templates" as const, label: "Templates", icon: FileText },
@@ -1723,6 +1724,7 @@ type LeadListResponse = {
   syncError?: string;
   updatedAt: string | null;
   dncCount?: number;
+  hiddenDefaultKeys?: string[];
 };
 
 type AccountRow = {
@@ -2039,7 +2041,7 @@ type PagedAccount = {
 };
 
 function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> | null): LeadListResponse {
-  const m = (meta || {}) as { columns?: LeadAccountColumn[]; googleSheet?: LeadGoogleSheetMeta | null; updatedAt?: string | null; totals?: { uploaded?: number; net?: number; uniqueDomains?: number }; manualDnc?: string[]; primaryDomains?: string[]; stats?: { dnc?: number } };
+  const m = (meta || {}) as { columns?: LeadAccountColumn[]; googleSheet?: LeadGoogleSheetMeta | null; updatedAt?: string | null; totals?: { uploaded?: number; net?: number; uniqueDomains?: number }; manualDnc?: string[]; primaryDomains?: string[]; stats?: { dnc?: number }; hiddenDefaultKeys?: string[] };
   const primaryDomains = (m.primaryDomains || []).map((d) => d.toLowerCase()).filter(Boolean);
   const pinned = new Set(primaryDomains);
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
@@ -2071,6 +2073,7 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
     columns: m.columns || [],
     updatedAt: m.updatedAt ?? null,
     dncCount: m.stats?.dnc || 0,
+    hiddenDefaultKeys: m.hiddenDefaultKeys || [],
     syncError: "",
   };
 }
@@ -2242,6 +2245,21 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       alert(e instanceof Error ? e.message : "Network error");
     }
   }, [actorEmail, projectId, verifiedOnly, setData]);
+
+  const hiddenKeysSig = (data?.hiddenDefaultKeys || []).join(",");
+  useEffect(() => {
+    setHiddenCols(new Set(hiddenKeysSig ? hiddenKeysSig.split(",") : []));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hiddenKeysSig]);
+  const persistHiddenCols = useCallback(async (next: Set<string>) => {
+    try {
+      await fetch("/api/accounts/columns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, hiddenDefaultKeys: Array.from(next) }),
+      });
+    } catch { /* best-effort persist of the quick column toggle */ }
+  }, [actorEmail, projectId]);
 
   const openTagModal = useCallback((domains: string[]) => {
     const targets = Array.from(new Set(domains.filter(Boolean)));
@@ -2887,7 +2905,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                       <div className="px-3 py-1.5 flex items-center justify-between border-b border-slate-100">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Active columns</span>
                         {hiddenCols.size > 0 && (
-                          <button onClick={() => setHiddenCols(new Set())} className="text-[10.5px] font-semibold text-[#6800FF] hover:underline">Show all</button>
+                          <button onClick={() => { setHiddenCols(new Set()); void persistHiddenCols(new Set()); }} className="text-[10.5px] font-semibold text-[#6800FF] hover:underline">Show all</button>
                         )}
                       </div>
                       <div className="max-h-[280px] overflow-y-auto py-1">
@@ -2898,7 +2916,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                           return (
                             <button
                               key={c.key}
-                              onClick={() => setHiddenCols((prev) => { const next = new Set(prev); if (next.has(c.key)) next.delete(c.key); else next.add(c.key); return next; })}
+                              onClick={() => { const next = new Set(hiddenCols); if (next.has(c.key)) next.delete(c.key); else next.add(c.key); setHiddenCols(next); void persistHiddenCols(next); }}
                               className="w-full flex items-center gap-2 px-3 py-1.5 text-left text-[12px] text-slate-700 hover:bg-slate-50"
                             >
                               <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[#6800FF] border-[#6800FF]" : "border-slate-300"}`}>
@@ -3190,10 +3208,15 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       )}
 
       {columnsModalOpen && (
-        <ManageColumnsModal
+        <SharedManageColumnsModal
+          apiPath="/api/accounts/columns"
+          scopeLabel="Accounts"
+          allowNumber
+          persistAllColumns
           actor={actorEmail}
           projectId={projectId}
-          current={data?.columns || []}
+          current={(data?.columns || []).filter((c) => !c.system) as ManageColumn[]}
+          initialHidden={data?.hiddenDefaultKeys || []}
           onClose={() => setColumnsModalOpen(false)}
           onSaved={async () => { setColumnsModalOpen(false); await fetchData(); }}
         />

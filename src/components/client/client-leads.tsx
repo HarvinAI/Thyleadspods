@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
+import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
 
 type SheetTab = { title: string; sheetId: number; rowCount: number; columnCount: number };
 
@@ -518,10 +519,12 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       )}
 
       {columnsModalOpen && (
-        <LeadsColumnsModal
+        <SharedManageColumnsModal
+          apiPath="/api/leads/columns"
+          scopeLabel="Leads"
           actor={actorEmail}
           projectId={projectId}
-          current={data?.columns || []}
+          current={(data?.columns || []) as ManageColumn[]}
           initialHidden={data?.hiddenDefaultKeys || []}
           onClose={() => setColumnsModalOpen(false)}
           onSaved={async () => { setColumnsModalOpen(false); await fetchData(); }}

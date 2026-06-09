@@ -183,8 +183,8 @@ export async function GET(req: NextRequest) {
       : Promise.resolve(null),
     includeMeta
       ? AccountsSheet.findOne({ projectId })
-          .select("columns googleSheet source updatedAt totals manualDnc primaryDomains")
-          .lean<{ columns?: unknown[]; googleSheet?: { spreadsheetId?: string } & Record<string, unknown>; source?: string; updatedAt?: Date; totals?: Record<string, number>; manualDnc?: string[]; primaryDomains?: string[] }>()
+          .select("columns googleSheet source updatedAt totals manualDnc primaryDomains hiddenDefaultKeys")
+          .lean<{ columns?: unknown[]; googleSheet?: { spreadsheetId?: string } & Record<string, unknown>; source?: string; updatedAt?: Date; totals?: Record<string, number>; manualDnc?: string[]; primaryDomains?: string[]; hiddenDefaultKeys?: string[] }>()
       : Promise.resolve(null),
     includeMeta ? ProjectAccount.countDocuments({ projectId, dnc: true }) : Promise.resolve(0),
   ]);
@@ -202,6 +202,7 @@ export async function GET(req: NextRequest) {
     out.totals = meta?.totals || null;
     out.manualDnc = meta?.manualDnc || [];
     out.primaryDomains = meta?.primaryDomains || [];
+    out.hiddenDefaultKeys = meta?.hiddenDefaultKeys || [];
   }
 
   return NextResponse.json(out);
