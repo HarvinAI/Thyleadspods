@@ -1943,35 +1943,41 @@ function StatusBadge({ value }: { value: number | null }) {
   );
 }
 
-function StatCard({ label, value, sub, accent, icon: Icon, active, onClick }: {
+function StatCard({ label, value, pct, accent, icon: Icon, active, onClick }: {
   label: string;
   value: number | string;
-  sub?: string;
+  pct?: number;
   accent: "violet" | "emerald" | "sky" | "amber" | "rose" | "indigo";
   icon: React.ComponentType<{ size?: number; className?: string }>;
   active?: boolean;
   onClick?: () => void;
 }) {
-  const accentMap: Record<string, string> = {
-    violet: "bg-violet-50 text-violet-700",
-    emerald: "bg-emerald-50 text-emerald-700",
-    sky: "bg-sky-50 text-sky-700",
-    amber: "bg-amber-50 text-amber-700",
-    rose: "bg-rose-50 text-rose-700",
-    indigo: "bg-indigo-50 text-indigo-700",
+  const accentMap: Record<string, { chip: string; bar: string }> = {
+    violet: { chip: "bg-violet-100 text-violet-700", bar: "bg-violet-500" },
+    emerald: { chip: "bg-emerald-100 text-emerald-700", bar: "bg-emerald-500" },
+    sky: { chip: "bg-sky-100 text-sky-700", bar: "bg-sky-500" },
+    amber: { chip: "bg-amber-100 text-amber-700", bar: "bg-amber-500" },
+    rose: { chip: "bg-rose-100 text-rose-700", bar: "bg-rose-500" },
+    indigo: { chip: "bg-indigo-100 text-indigo-700", bar: "bg-indigo-500" },
   };
+  const a = accentMap[accent];
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`text-left bg-white border rounded-xl p-3 transition-all ${active ? "border-[#6800FF] ring-2 ring-[#6800FF]/20" : "border-slate-200 hover:border-slate-300 hover:shadow-sm"}`}
+      className={`group text-left bg-white border rounded-2xl p-3.5 transition-all ${active ? "border-[#6800FF] ring-2 ring-[#6800FF]/15 shadow-sm" : "border-slate-200 hover:border-slate-300 hover:shadow-sm"}`}
     >
       <div className="flex items-center justify-between">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
-        <span className={`w-6 h-6 rounded-md flex items-center justify-center ${accentMap[accent]}`}><Icon size={11} /></span>
+        <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${a.chip}`}><Icon size={13} /></span>
+        {typeof pct === "number" && <span className="text-[10.5px] font-bold text-slate-400 tabular-nums">{pct}%</span>}
       </div>
-      <p className="text-[22px] font-bold text-slate-900 tabular-nums leading-none mt-2">{typeof value === "number" ? value.toLocaleString() : value}</p>
-      {sub && <p className="text-[10.5px] text-slate-500 mt-1">{sub}</p>}
+      <p className="text-[26px] font-extrabold text-slate-900 tabular-nums leading-none mt-2.5">{typeof value === "number" ? value.toLocaleString() : value}</p>
+      <p className="text-[11px] font-semibold text-slate-500 mt-1">{label}</p>
+      {typeof pct === "number" && (
+        <div className="mt-2.5 h-1 rounded-full bg-slate-100 overflow-hidden">
+          <div className={`h-full rounded-full ${a.bar} transition-all`} style={{ width: `${Math.min(100, pct > 0 ? Math.max(4, pct) : 0)}%` }} />
+        </div>
+      )}
     </button>
   );
 }
@@ -2463,15 +2469,16 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
 
   const stats = useMemo(() => {
     const total = enriched.length;
-    let high = 0, good = 0, needs = 0, low = 0, inCampaign = 0;
+    let high = 0, good = 0, needs = 0, low = 0, inCampaign = 0, verified = 0;
     for (const r of enriched) {
       if (r.band === "high") high++;
       else if (r.band === "good") good++;
       else if (r.band === "needs") needs++;
       else if (r.band === "low") low++;
       if (r.inCampaign) inCampaign++;
+      if (r.verified) verified++;
     }
-    return { total, high, good, needs, low, inCampaign };
+    return { total, high, good, needs, low, inCampaign, verified };
   }, [enriched]);
 
   const filteredKeys = useMemo(() => sorted.map((r) => r.domain), [sorted]);
@@ -2619,11 +2626,15 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         <div className="flex items-end justify-between gap-3 flex-wrap mb-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h2 className="text-[18px] font-bold text-slate-900">Accounts</h2>
+              {verifiedOnly ? <BadgeCheck size={18} className="text-emerald-600" /> : <Building2 size={18} className="text-[#6800FF]" />}
+              <h2 className="text-[18px] font-bold text-slate-900">{verifiedOnly ? "Verified Accounts" : "Accounts"}</h2>
               <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 rounded">{stats.total.toLocaleString()}</span>
             </div>
             <p className="text-[11.5px] text-slate-500 mt-0.5">
-              All accounts in this project
+              {verifiedOnly ? "Admin-verified accounts for this client" : "All accounts in this project"}
+              {!verifiedOnly && stats.verified > 0 && (
+                <span className="ml-2 inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700"><BadgeCheck size={9} /> {stats.verified.toLocaleString()} verified</span>
+              )}
               {data?.googleSheet && (
                 <span className="ml-2 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#6800FF]">
                   <Link2 size={9} /> {data.googleSheet.tabTitle}
@@ -2638,13 +2649,20 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search account, domain, industry…" className="w-60 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
+            </div>
+            <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Refresh">
+              <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+            </button>
             {!verifiedOnly && (
               <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
-                {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import Accounts
+                {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import
               </button>
             )}
             <button onClick={() => exportAccounts("all")} disabled={stats.total === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
-              <Download size={12} /> Export CSV
+              <Download size={12} /> Export
             </button>
             {!verifiedOnly && (
             <div className="relative">
@@ -2730,34 +2748,25 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         )}
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-4">
-          <StatCard label="Total Accounts" value={stats.total} sub="100% of total" accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
-          <StatCard label="High Priority" value={stats.high} sub={`${stats.total ? Math.round((stats.high / stats.total) * 100) : 0}% of total`} accent="emerald" icon={Star} active={statusFilter === "high"} onClick={() => setStatusFilter(statusFilter === "high" ? "all" : "high")} />
-          <StatCard label="Good Fit" value={stats.good} sub={`${stats.total ? Math.round((stats.good / stats.total) * 100) : 0}% of total`} accent="sky" icon={CheckCircle2} active={statusFilter === "good"} onClick={() => setStatusFilter(statusFilter === "good" ? "all" : "good")} />
-          <StatCard label="Needs Attention" value={stats.needs} sub={`${stats.total ? Math.round((stats.needs / stats.total) * 100) : 0}% of total`} accent="amber" icon={AlertTriangle} active={statusFilter === "needs"} onClick={() => setStatusFilter(statusFilter === "needs" ? "all" : "needs")} />
-          <StatCard label="Low Priority" value={stats.low} sub={`${stats.total ? Math.round((stats.low / stats.total) * 100) : 0}% of total`} accent="rose" icon={ChevronDown} active={statusFilter === "low"} onClick={() => setStatusFilter(statusFilter === "low" ? "all" : "low")} />
-          <StatCard label="In Campaign" value={stats.inCampaign} sub={`${stats.total ? Math.round((stats.inCampaign / stats.total) * 100) : 0}% of total`} accent="indigo" icon={Zap} active={statusFilter === "in_campaign"} onClick={() => setStatusFilter(statusFilter === "in_campaign" ? "all" : "in_campaign")} />
+          <StatCard label="Total Accounts" value={stats.total} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
+          <StatCard label="High Priority" value={stats.high} pct={stats.total ? Math.round((stats.high / stats.total) * 100) : 0} accent="emerald" icon={Star} active={statusFilter === "high"} onClick={() => setStatusFilter(statusFilter === "high" ? "all" : "high")} />
+          <StatCard label="Good Fit" value={stats.good} pct={stats.total ? Math.round((stats.good / stats.total) * 100) : 0} accent="sky" icon={CheckCircle2} active={statusFilter === "good"} onClick={() => setStatusFilter(statusFilter === "good" ? "all" : "good")} />
+          <StatCard label="Needs Attention" value={stats.needs} pct={stats.total ? Math.round((stats.needs / stats.total) * 100) : 0} accent="amber" icon={AlertTriangle} active={statusFilter === "needs"} onClick={() => setStatusFilter(statusFilter === "needs" ? "all" : "needs")} />
+          <StatCard label="Low Priority" value={stats.low} pct={stats.total ? Math.round((stats.low / stats.total) * 100) : 0} accent="rose" icon={ChevronDown} active={statusFilter === "low"} onClick={() => setStatusFilter(statusFilter === "low" ? "all" : "low")} />
+          <StatCard label="In Campaign" value={stats.inCampaign} pct={stats.total ? Math.round((stats.inCampaign / stats.total) * 100) : 0} accent="indigo" icon={Zap} active={statusFilter === "in_campaign"} onClick={() => setStatusFilter(statusFilter === "in_campaign" ? "all" : "in_campaign")} />
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
-            <button onClick={() => setFiltersOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-slate-700 hover:bg-slate-100 rounded-lg">
-              {filtersOpen ? <ChevronUp size={11} /> : <Filter size={11} />} {filtersOpen ? "Hide" : "Show"} Filters
+            <button onClick={() => setFiltersOpen((o) => !o)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold rounded-lg ${filtersOpen ? "text-[#6800FF] bg-violet-50" : "text-slate-700 hover:bg-slate-100"}`}>
+              {filtersOpen ? <ChevronUp size={11} /> : <SlidersHorizontal size={11} />} Filters
             </button>
-            <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Refresh">
-              <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-            </button>
+            <span className="text-[11.5px] text-slate-500">Showing <span className="font-semibold text-slate-700">{sorted.length.toLocaleString()}</span> of {stats.total.toLocaleString()}</span>
           </div>
 
           {filtersOpen && (
             <div className="px-4 py-3 bg-slate-50/40 border-b border-slate-200 space-y-3">
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-                <div className="flex flex-col gap-1 min-w-0">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Search</label>
-                  <div className="relative">
-                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={12} />
-                    <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Accounts, company, industry…" className="w-full pl-7 pr-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
-                  </div>
-                </div>
                 {hasFinal && (
                   <FilterSelect label="Score" value={scoreBandFilter} onChange={setScoreBandFilter} options={SCORE_BAND_OPTIONS.filter((o) => o.value !== "all")} placeholder="All" />
                 )}
@@ -2827,8 +2836,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
 
           <div className="px-4 py-2 border-b border-slate-200 bg-white flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 text-[11.5px]">
-              <button onClick={clearAllFilters} className="text-[#6800FF] font-semibold hover:underline">Clear All</button>
-              <span className="text-slate-500">Showing {sorted.length} of {stats.total} accounts</span>
+              <button onClick={clearAllFilters} className="inline-flex items-center gap-1 text-slate-600 font-semibold hover:text-[#6800FF]"><ListX size={11} /> Clear filters</button>
             </div>
             <div className="flex items-center gap-2">
               <div className="inline-flex items-center gap-1">
