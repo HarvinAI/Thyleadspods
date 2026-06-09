@@ -4,7 +4,7 @@ import { use, useState, useMemo, useRef, useCallback, useEffect, useTransition, 
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import { accountDemoScore } from "@/lib/account-score";
 import { groupAccountRows, pickDisplayDomain } from "@/lib/accounts-domain";
@@ -39,7 +39,7 @@ const MONTH_OPTIONS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-const DEFERRED_PANEL_TABS = ["campaigns", "accounts", "intelligence", "inbox", "leads", "templates", "reports", "mailboxes", "meetings"] as const;
+const DEFERRED_PANEL_TABS = ["campaigns", "accounts", "verified-accounts", "intelligence", "inbox", "leads", "templates", "reports", "mailboxes", "meetings"] as const;
 
 const MemoLeadAccountsSection = memo(LeadAccountsSection);
 const MemoCampaignDetails = memo(CampaignDetails);
@@ -174,10 +174,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const searchParams = useSearchParams();
   const initialTab = (() => {
     const t = searchParams.get("tab");
-    const allowed = ["meetings", "campaigns", "inbox", "accounts", "intelligence", "leads", "templates", "reports", "mailboxes", "onboarding"] as const;
+    const allowed = ["meetings", "campaigns", "inbox", "accounts", "verified-accounts", "intelligence", "leads", "templates", "reports", "mailboxes", "onboarding"] as const;
     return (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
   })();
-  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "accounts" | "intelligence" | "leads" | "templates" | "reports" | "mailboxes" | "onboarding">(initialTab);
+  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "accounts" | "verified-accounts" | "intelligence" | "leads" | "templates" | "reports" | "mailboxes" | "onboarding">(initialTab);
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
   const [focusLeadId, setFocusLeadId] = useState<string | null>(null);
@@ -584,6 +584,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 { key: "campaigns" as const, label: "Campaign Details", icon: Megaphone, count: (project?.smartleadCampaignIds || []).length || undefined },
                 { key: "inbox" as const, label: "Inbox", icon: Inbox },
                 { key: "accounts" as const, label: "Accounts", icon: Building2 },
+                ...(isAdmin ? [{ key: "verified-accounts" as const, label: "Verified Accounts", icon: BadgeCheck }] : []),
                 { key: "intelligence" as const, label: "Account Intelligence", icon: Sparkles },
                 { key: "leads" as const, label: "Leads", icon: Users },
                 { key: "templates" as const, label: "Templates", icon: FileText },
@@ -1280,7 +1281,13 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {project && mountedTabs.has("accounts") && (
           <div style={{ display: activeTab === "accounts" ? undefined : "none" }}>
-            <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} />
+            <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} />
+          </div>
+        )}
+
+        {project && isAdmin && mountedTabs.has("verified-accounts") && (
+          <div style={{ display: activeTab === "verified-accounts" ? undefined : "none" }}>
+            <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} verifiedOnly />
           </div>
         )}
 
@@ -1659,10 +1666,11 @@ type LeadAccountGroup = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[] }[];
+  domains: { domain: string; company: string; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean }[];
   extras?: Record<string, string>;
   leads?: number;
   tags?: string[];
+  verified?: boolean;
 };
 
 type LeadRef = { id: string; name: string; title: string };
@@ -1710,6 +1718,7 @@ type AccountRow = {
   leadCount: number;
   leadList: LeadRef[];
   tags: string[];
+  verified?: boolean;
   variantDomains?: string[];
   memberDomains?: string[];
 };
@@ -2005,6 +2014,7 @@ type PagedAccount = {
   leadList?: LeadRef[];
   score?: number | null;
   addedOn?: string;
+  verified?: boolean;
 };
 
 function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> | null): LeadListResponse {
@@ -2014,20 +2024,22 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
     const entries = [...members]
       .sort((a, b) => a.domain.localeCompare(b.domain))
-      .map((r) => ({ domain: r.domain, company: r.company || "", extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [] }));
+      .map((r) => ({ domain: r.domain, company: r.company || "", extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false }));
     const extras: Record<string, string> = {};
     const tags: string[] = [];
     let company = "";
     let leads = 0;
+    let verified = false;
     for (const e of entries) {
       if (!company && e.company) company = e.company;
       for (const [k, v] of Object.entries(e.extras)) if (!extras[k] && v) extras[k] = v;
       for (const t of e.tags) if (!tags.includes(t)) tags.push(t);
       leads += e.leadCount;
+      if (e.verified) verified = true;
     }
     const displayDomain = pickDisplayDomain(entries.map((e) => e.domain), pinned);
     const rep = members.find((r) => r.domain === displayDomain) || members[0];
-    return { rootKey: rep.rootKey || displayDomain, displayDomain, company, domains: entries, extras, leads, tags };
+    return { rootKey: rep.rootKey || displayDomain, displayDomain, company, domains: entries, extras, leads, tags, verified };
   });
   return {
     groups,
@@ -2043,15 +2055,16 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
 
 const ACCOUNTS_CACHE = new Map<string, LeadListResponse>();
 
-function useAccountsPaged(projectId: string, actorEmail: string) {
-  const [data, setData] = useState<LeadListResponse | null>(() => ACCOUNTS_CACHE.get(projectId) ?? null);
-  const [loading, setLoading] = useState<boolean>(() => !ACCOUNTS_CACHE.has(projectId));
+function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = false) {
+  const cacheKey = verifiedOnly ? `${projectId}:verified` : projectId;
+  const [data, setData] = useState<LeadListResponse | null>(() => ACCOUNTS_CACHE.get(cacheKey) ?? null);
+  const [loading, setLoading] = useState<boolean>(() => !ACCOUNTS_CACHE.has(cacheKey));
   const [error, setError] = useState("");
   const reqId = useRef(0);
   const load = useCallback(async () => {
     if (!actorEmail) { setLoading(false); return; }
     const my = ++reqId.current;
-    const cached = ACCOUNTS_CACHE.get(projectId);
+    const cached = ACCOUNTS_CACHE.get(cacheKey);
     if (cached) setData(cached);
     if (!cached) setLoading(true);
     setError("");
@@ -2060,8 +2073,9 @@ function useAccountsPaged(projectId: string, actorEmail: string) {
       let cursor: number | null = 0;
       const acc: PagedAccount[] = [];
       let meta: Record<string, unknown> | null = null;
+      const verifiedParam = verifiedOnly ? "&verified=true" : "";
       while (cursor != null) {
-        const res: Response = await fetch(`/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&limit=${PAGE}&cursor=${cursor}&sort=final_score_desc`, { cache: "no-store" });
+        const res: Response = await fetch(`/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&limit=${PAGE}&cursor=${cursor}&sort=final_score_desc${verifiedParam}`, { cache: "no-store" });
         const json: { items?: PagedAccount[]; nextCursor?: number | null; error?: string } & Record<string, unknown> = await res.json();
         if (my !== reqId.current) return;
         if (!res.ok) { if (!cached) setError(json.error || "Failed to load accounts"); break; }
@@ -2069,7 +2083,7 @@ function useAccountsPaged(projectId: string, actorEmail: string) {
         if (cursor === 0) meta = json;
         const built = buildAccountsData(acc, meta);
         setData(built);
-        ACCOUNTS_CACHE.set(projectId, built);
+        ACCOUNTS_CACHE.set(cacheKey, built);
         setLoading(false);
         cursor = typeof json.nextCursor === "number" ? json.nextCursor : null;
       }
@@ -2078,17 +2092,17 @@ function useAccountsPaged(projectId: string, actorEmail: string) {
     } finally {
       if (my === reqId.current) setLoading(false);
     }
-  }, [projectId, actorEmail]);
+  }, [projectId, actorEmail, cacheKey, verifiedOnly]);
   useEffect(() => { void load(); }, [load]);
   return { data, loading, error, refresh: load, setData };
 }
 
-function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void }) {
+function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, isAdmin = false, verifiedOnly = false }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void; isAdmin?: boolean; verifiedOnly?: boolean }) {
   const accountsRouter = useRouter();
   const openAccountDetail = useCallback((domain: string) => {
     accountsRouter.push(`/client/${projectId}/accounts/${encodeURIComponent(domain)}`);
   }, [accountsRouter, projectId]);
-  const { data, loading, error, refresh: fetchData, setData } = useAccountsPaged(projectId, actorEmail);
+  const { data, loading, error, refresh: fetchData, setData } = useAccountsPaged(projectId, actorEmail, verifiedOnly);
   const [search, setSearch] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -2173,6 +2187,40 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
     }
   }, [actorEmail, projectId]);
 
+  const verifyAccounts = useCallback(async (domains: string[], verified: boolean) => {
+    const targets = Array.from(new Set(domains.filter(Boolean)));
+    if (targets.length === 0) return;
+    try {
+      const res = await fetch("/api/accounts/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, domains: targets, verified }),
+      });
+      const json = await res.json();
+      if (!res.ok) { alert(json.error || "Failed to update verification"); return; }
+      const targetSet = new Set(targets);
+      if (verifiedOnly && !verified) {
+        // In the Verified-only view, un-verified accounts drop out of the list.
+        setData((prev) => prev ? { ...prev, groups: prev.groups.map((g) => ({ ...g, domains: g.domains.filter((d) => !targetSet.has(d.domain)) })).filter((g) => g.domains.length > 0) } : prev);
+      } else {
+        setData((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            groups: prev.groups.map((g) => {
+              if (!g.domains.some((d) => targetSet.has(d.domain))) return g;
+              const nextDomains = g.domains.map((d) => targetSet.has(d.domain) ? { ...d, verified } : d);
+              return { ...g, domains: nextDomains, verified: nextDomains.some((d) => d.verified) };
+            }),
+          };
+        });
+      }
+      setSelected(new Set());
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Network error");
+    }
+  }, [actorEmail, projectId, verifiedOnly, setData]);
+
   const openTagModal = useCallback((domains: string[]) => {
     const targets = Array.from(new Set(domains.filter(Boolean)));
     if (targets.length === 0) return;
@@ -2215,10 +2263,12 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
       const leadList: LeadRef[] = [];
       const tags: string[] = [];
       let leadCount = 0;
+      let verified = false;
       for (const d of members) {
         leadCount += d.leadCount ?? 0;
         if (d.leadList) leadList.push(...d.leadList);
         for (const t of (d.tags || [])) if (!tags.includes(t)) tags.push(t);
+        if (d.verified) verified = true;
       }
       rows.push({
         domain: primary,
@@ -2228,6 +2278,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
         leadCount,
         leadList,
         tags,
+        verified,
         variantDomains: members.map((d) => d.domain).filter((d) => d !== primary),
         memberDomains: members.map((d) => d.domain),
       });
@@ -2587,12 +2638,15 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
-              {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import Accounts
-            </button>
+            {!verifiedOnly && (
+              <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
+                {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import Accounts
+              </button>
+            )}
             <button onClick={() => exportAccounts("all")} disabled={stats.total === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
               <Download size={12} /> Export CSV
             </button>
+            {!verifiedOnly && (
             <div className="relative">
               <button onClick={() => setAddAccountsMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
                 <Plus size={12} /> Add Accounts <ChevronDown size={11} />
@@ -2664,6 +2718,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
                 </div>
               )}
             </div>
+            )}
             <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleUpload(f); }} />
           </div>
         </div>
@@ -2918,6 +2973,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
                                   <p className="text-[13px] font-semibold text-slate-900 truncate group-hover/acct:text-[#6800FF]">{r.company || r.domain}</p>
                                   {hasFinal && r.band === "high" && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800"><Sparkles size={8} /> Hot</span>}
                                   {r.inCampaign && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700"><Zap size={8} /> Active</span>}
+                                  {r.verified && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700"><BadgeCheck size={8} /> Verified</span>}
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   <p className="text-[10.5px] text-slate-500 truncate cursor-pointer hover:text-[#6800FF]" onClick={() => openAccountDetail(r.domain)}>{r.domain}</p>
@@ -3038,6 +3094,21 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead }: 
             <button onClick={() => openTagModal(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
               <Tag size={12} /> Add Tag
             </button>
+            {isAdmin && !verifiedOnly && (
+              <>
+                <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">
+                  <BadgeCheck size={12} /> Verify
+                </button>
+                <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), false)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+                  Unverify
+                </button>
+              </>
+            )}
+            {isAdmin && verifiedOnly && (
+              <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), false)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg">
+                <X size={12} /> Remove from Verified
+              </button>
+            )}
             <button onClick={() => exportAccounts("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
               <Download size={12} /> Export CSV
             </button>

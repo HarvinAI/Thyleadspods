@@ -17,6 +17,9 @@ const ProjectAccountSchema = new Schema({
   signalScore: { type: Number, default: null },
   signalsRefreshedAt: { type: Date, default: null },
   addedOn: { type: String, default: "" },
+  verified: { type: Boolean, default: false },
+  verifiedAt: { type: Date, default: null },
+  verifiedBy: { type: String, default: "" },
   syncedAt: { type: Date, default: null },
 }, { timestamps: true });
 
@@ -25,6 +28,7 @@ ProjectAccountSchema.index({ projectId: 1, score: -1 });
 ProjectAccountSchema.index({ projectId: 1, signalScore: -1 });
 ProjectAccountSchema.index({ projectId: 1, company: 1 });
 ProjectAccountSchema.index({ projectId: 1, rootKey: 1 });
+ProjectAccountSchema.index({ projectId: 1, verified: 1 });
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];
 const schemas = mongoose as unknown as { modelSchemas?: Record<string, unknown> };

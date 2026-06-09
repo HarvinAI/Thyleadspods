@@ -86,13 +86,14 @@ export async function GET(req: NextRequest) {
         leadList: d.leadList || [],
         score: null,
         addedOn: "",
+        verified: false,
       })),
     );
     return NextResponse.json({
       items,
       total: items.length,
       nextCursor: null,
-      stats: { total: items.length, high: 0, good: 0, needs: 0, low: 0 },
+      stats: { total: items.length, high: 0, good: 0, needs: 0, low: 0, verified: 0 },
       columns: demo.columns || [],
       googleSheet: demo.googleSheet || null,
       source: demo.source || "upload",
@@ -152,6 +153,7 @@ export async function GET(req: NextRequest) {
     const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     filter.$or = [{ domain: rx }, { company: rx }];
   }
+  if (req.nextUrl.searchParams.get("verified") === "true") filter.verified = true;
 
   const includeMeta = offset === 0;
 
@@ -160,11 +162,11 @@ export async function GET(req: NextRequest) {
       .sort(sortSpec(sort))
       .skip(offset)
       .limit(limit)
-      .select("domain company rootKey dnc extras tags leadCount leadList score signalScore signals signalsRefreshedAt addedOn")
+      .select("domain company rootKey dnc extras tags leadCount leadList score signalScore signals signalsRefreshedAt addedOn verified")
       .lean(),
     ProjectAccount.countDocuments(filter),
     includeMeta
-      ? ProjectAccount.aggregate<{ _id: null; total: number; high: number; good: number; needs: number; low: number }>([
+      ? ProjectAccount.aggregate<{ _id: null; total: number; high: number; good: number; needs: number; low: number; verified: number }>([
           { $match: { projectId, dnc: { $ne: true } } },
           {
             $group: {
@@ -174,6 +176,7 @@ export async function GET(req: NextRequest) {
               good: { $sum: { $cond: [{ $and: [{ $gte: ["$score", 60] }, { $lt: ["$score", 80] }] }, 1, 0] } },
               needs: { $sum: { $cond: [{ $and: [{ $gte: ["$score", 40] }, { $lt: ["$score", 60] }] }, 1, 0] } },
               low: { $sum: { $cond: [{ $lt: ["$score", 40] }, 1, 0] } },
+              verified: { $sum: { $cond: ["$verified", 1, 0] } },
             },
           },
         ])
@@ -189,8 +192,8 @@ export async function GET(req: NextRequest) {
 
   const out: Record<string, unknown> = { items, total, nextCursor };
   if (includeMeta) {
-    const s = (statsAgg && statsAgg[0]) || { total: 0, high: 0, good: 0, needs: 0, low: 0 };
-    out.stats = { total: s.total, high: s.high, good: s.good, needs: s.needs, low: s.low };
+    const s = (statsAgg && statsAgg[0]) || { total: 0, high: 0, good: 0, needs: 0, low: 0, verified: 0 };
+    out.stats = { total: s.total, high: s.high, good: s.good, needs: s.needs, low: s.low, verified: s.verified || 0 };
     out.columns = meta?.columns || [];
     out.googleSheet = meta?.googleSheet?.spreadsheetId ? meta.googleSheet : null;
     out.source = meta?.source || "upload";

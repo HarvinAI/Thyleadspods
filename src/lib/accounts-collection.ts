@@ -47,6 +47,7 @@ export async function rebuildProjectAccounts(projectId: string): Promise<number>
     accountTags?: Record<string, string[]>;
     leadLinks?: Record<string, LeadRef[]>;
     manualDnc?: string[];
+    verifiedDomains?: string[];
   }>();
   if (!snapshot) {
     await ProjectAccount.deleteMany({ projectId });
@@ -59,6 +60,7 @@ export async function rebuildProjectAccounts(projectId: string): Promise<number>
   const linksMap = snapshot.leadLinks || {};
   const manualDnc = new Set((snapshot.manualDnc || []).map((d) => normalizeDomain(d)).filter(Boolean));
   const manualRoots = new Set(Array.from(manualDnc).map(rootKeyFor).filter(Boolean));
+  const verified = new Set((snapshot.verifiedDomains || []).map((d) => normalizeDomain(d)).filter(Boolean));
 
   const keys = detectScoreKeys(columns, rows[0]?.extras || {});
   const demoEnabled = !keys.finalScore && !!(keys.mau || keys.category);
@@ -107,6 +109,7 @@ export async function rebuildProjectAccounts(projectId: string): Promise<number>
             leadCount,
             leadList,
             score,
+            verified: verified.has(r.domain) || verified.has(normalizeDomain(r.domain)),
             addedOn: keys.addedOn ? String(extras[keys.addedOn] || "") : "",
             syncedAt: now,
           },
