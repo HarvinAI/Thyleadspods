@@ -80,7 +80,11 @@ export async function syncFromGoogleSheet(args: {
   }
 
   const headers = Object.keys(rawRows[0] || {});
-  const overrides = args.columnOverrides || {};
+  // Explicit column→header mappings are PERSISTED so a manual map (e.g. the
+  // "Category" column pulling from a "new category" header) survives every
+  // auto re-sync instead of reverting to needle-based auto-detection.
+  const storedOverridesDoc = await AccountsSheet.findOne({ projectId: args.projectId }).select("columnOverrides").lean<{ columnOverrides?: Record<string, string> }>();
+  const overrides: Record<string, string> = { ...(storedOverridesDoc?.columnOverrides || {}), ...(args.columnOverrides || {}) };
   const overrideOf = (key: string, fallback: string | null): string | null => {
     if (Object.prototype.hasOwnProperty.call(overrides, key)) {
       const v = overrides[key];
@@ -111,8 +115,8 @@ export async function syncFromGoogleSheet(args: {
   const userCols = [...existingUserCols, ...autoAttached];
   const colOverrides: Record<string, string> = {};
   for (const c of userCols) {
-    if (Object.prototype.hasOwnProperty.call(args.columnOverrides || {}, c.key)) {
-      colOverrides[c.key] = (args.columnOverrides || {})[c.key] || "";
+    if (Object.prototype.hasOwnProperty.call(overrides, c.key)) {
+      colOverrides[c.key] = overrides[c.key] || "";
     }
   }
   const resolvedUserCols = resolveColumnHeaders(userCols, headers, colOverrides);
@@ -169,6 +173,7 @@ export async function syncFromGoogleSheet(args: {
   const $set: Record<string, unknown> = {
     rows: parsed,
     totals: { uploaded: parsed.length, dnc: 0, net: parsed.length, uniqueDomains },
+    columnOverrides: overrides,
     source: "google-sheet",
     googleSheet: googleSheetDoc,
     originalFileName: `${args.tabTitle} · ${args.spreadsheetId.slice(0, 8)}…`,

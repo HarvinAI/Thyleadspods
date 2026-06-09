@@ -1681,11 +1681,12 @@ type LeadAccountGroup = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean }[];
+  domains: { domain: string; company: string; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean; dnc?: boolean }[];
   extras?: Record<string, string>;
   leads?: number;
   tags?: string[];
   verified?: boolean;
+  dnc?: boolean;
 };
 
 type LeadRef = { id: string; name: string; title: string };
@@ -1736,6 +1737,7 @@ type AccountRow = {
   leadList: LeadRef[];
   tags: string[];
   verified?: boolean;
+  dnc?: boolean;
   variantDomains?: string[];
   memberDomains?: string[];
 };
@@ -2038,6 +2040,7 @@ type PagedAccount = {
   score?: number | null;
   addedOn?: string;
   verified?: boolean;
+  dnc?: boolean;
 };
 
 function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> | null): LeadListResponse {
@@ -2047,22 +2050,24 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
     const entries = [...members]
       .sort((a, b) => a.domain.localeCompare(b.domain))
-      .map((r) => ({ domain: r.domain, company: r.company || "", extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false }));
+      .map((r) => ({ domain: r.domain, company: r.company || "", extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false, dnc: r.dnc || false }));
     const extras: Record<string, string> = {};
     const tags: string[] = [];
     let company = "";
     let leads = 0;
     let verified = false;
+    let dnc = false;
     for (const e of entries) {
       if (!company && e.company) company = e.company;
       for (const [k, v] of Object.entries(e.extras)) if (!extras[k] && v) extras[k] = v;
       for (const t of e.tags) if (!tags.includes(t)) tags.push(t);
       leads += e.leadCount;
       if (e.verified) verified = true;
+      if (e.dnc) dnc = true;
     }
     const displayDomain = pickDisplayDomain(entries.map((e) => e.domain), pinned);
     const rep = members.find((r) => r.domain === displayDomain) || members[0];
-    return { rootKey: rep.rootKey || displayDomain, displayDomain, company, domains: entries, extras, leads, tags, verified };
+    return { rootKey: rep.rootKey || displayDomain, displayDomain, company, domains: entries, extras, leads, tags, verified, dnc };
   });
   return {
     groups,
@@ -2098,7 +2103,7 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
       let cursor: number | null = 0;
       const acc: PagedAccount[] = [];
       let meta: Record<string, unknown> | null = null;
-      const verifiedParam = verifiedOnly ? "&verified=true" : "";
+      const verifiedParam = verifiedOnly ? "&verified=true" : "&withDnc=1";
       while (cursor != null) {
         const res: Response = await fetch(`/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&limit=${PAGE}&cursor=${cursor}&sort=final_score_desc${verifiedParam}`, { cache: "no-store" });
         const json: { items?: PagedAccount[]; nextCursor?: number | null; error?: string } & Record<string, unknown> = await res.json();
@@ -2147,7 +2152,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const [whyNewBand, setWhyNewBand] = useState<ScoreBand>("all");
   const [reachBand, setReachBand] = useState<ScoreBand>("all");
   const [sort, setSort] = useState<string>("final_score_desc");
-  const [statusFilter, setStatusFilter] = useState<"all" | "unverified" | "verified" | "high" | "in_campaign">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "unverified" | "verified" | "high" | "in_campaign" | "dnc">("all");
   const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
   const [campaignPickerOpen, setCampaignPickerOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
@@ -2304,11 +2309,13 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       const tags: string[] = [];
       let leadCount = 0;
       let verified = false;
+      let dnc = false;
       for (const d of members) {
         leadCount += d.leadCount ?? 0;
         if (d.leadList) leadList.push(...d.leadList);
         for (const t of (d.tags || [])) if (!tags.includes(t)) tags.push(t);
         if (d.verified) verified = true;
+        if (d.dnc) dnc = true;
       }
       rows.push({
         domain: primary,
@@ -2319,6 +2326,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         leadList,
         tags,
         verified,
+        dnc,
         variantDomains: members.map((d) => d.domain).filter((d) => d !== primary),
         memberDomains: members.map((d) => d.domain),
       });
@@ -2437,14 +2445,20 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       if (!inBand(r.intentScore, intentBand)) return false;
       if (!inBand(r.whyNewScore, whyNewBand)) return false;
       if (!inBand(r.reachScore, reachBand)) return false;
-      if (statusFilter === "in_campaign") {
-        if (!r.inCampaign) return false;
-      } else if (statusFilter === "verified") {
-        if (!r.verified) return false;
-      } else if (statusFilter === "unverified") {
-        if (r.verified) return false;
-      } else if (statusFilter === "high") {
-        if (r.band !== "high") return false;
+      // DNC accounts only appear under the DNC filter; every other view hides them.
+      if (statusFilter === "dnc") {
+        if (!r.dnc) return false;
+      } else {
+        if (r.dnc) return false;
+        if (statusFilter === "in_campaign") {
+          if (!r.inCampaign) return false;
+        } else if (statusFilter === "verified") {
+          if (!r.verified) return false;
+        } else if (statusFilter === "unverified") {
+          if (r.verified) return false;
+        } else if (statusFilter === "high") {
+          if (r.band !== "high") return false;
+        }
       }
       return true;
     });
@@ -2506,9 +2520,10 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const virtualPadBottom = virtualRows.length > 0 ? virtualTotal - virtualRows[virtualRows.length - 1].end : virtualTotal;
 
   const stats = useMemo(() => {
-    const total = enriched.length;
-    let high = 0, good = 0, needs = 0, low = 0, inCampaign = 0, verified = 0;
+    let total = 0, high = 0, good = 0, needs = 0, low = 0, inCampaign = 0, verified = 0, dnc = 0;
     for (const r of enriched) {
+      if (r.dnc) { dnc++; continue; }
+      total++;
       if (r.band === "high") high++;
       else if (r.band === "good") good++;
       else if (r.band === "needs") needs++;
@@ -2516,7 +2531,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       if (r.inCampaign) inCampaign++;
       if (r.verified) verified++;
     }
-    return { total, high, good, needs, low, inCampaign, verified };
+    return { total, high, good, needs, low, inCampaign, verified, dnc };
   }, [enriched]);
 
   const filteredKeys = useMemo(() => sorted.map((r) => r.domain), [sorted]);
@@ -2785,12 +2800,13 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
           </div>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 mb-4">
-          <StatCard label="Total Accounts" value={stats.total + (data?.dncCount || 0)} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-4">
+          <StatCard label="Total Accounts" value={stats.total + stats.dnc} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
           <StatCard label="Unverified" value={Math.max(0, stats.total - stats.verified)} pct={stats.total ? Math.round(((stats.total - stats.verified) / stats.total) * 100) : 0} accent="amber" icon={AlertTriangle} active={statusFilter === "unverified"} onClick={() => setStatusFilter(statusFilter === "unverified" ? "all" : "unverified")} />
           <StatCard label="Verified" value={stats.verified} pct={stats.total ? Math.round((stats.verified / stats.total) * 100) : 0} accent="emerald" icon={BadgeCheck} active={statusFilter === "verified"} onClick={() => setStatusFilter(statusFilter === "verified" ? "all" : "verified")} />
           <StatCard label="High Priority" value={stats.high} pct={stats.total ? Math.round((stats.high / stats.total) * 100) : 0} accent="sky" icon={Star} active={statusFilter === "high"} onClick={() => setStatusFilter(statusFilter === "high" ? "all" : "high")} />
           <StatCard label="In Campaign" value={stats.inCampaign} pct={stats.total ? Math.round((stats.inCampaign / stats.total) * 100) : 0} accent="indigo" icon={Zap} active={statusFilter === "in_campaign"} onClick={() => setStatusFilter(statusFilter === "in_campaign" ? "all" : "in_campaign")} />
+          <StatCard label="DNC" value={stats.dnc} pct={stats.total + stats.dnc ? Math.round((stats.dnc / (stats.total + stats.dnc)) * 100) : 0} accent="rose" icon={Ban} active={statusFilter === "dnc"} onClick={() => setStatusFilter(statusFilter === "dnc" ? "all" : "dnc")} />
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -3019,6 +3035,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                                   {hasFinal && r.band === "high" && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800"><Sparkles size={8} /> Hot</span>}
                                   {r.inCampaign && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700"><Zap size={8} /> Active</span>}
                                   {r.verified && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700"><BadgeCheck size={8} /> Verified</span>}
+                                  {r.dnc && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700"><Ban size={8} /> DNC</span>}
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   <p className="text-[10.5px] text-slate-500 truncate cursor-pointer hover:text-[#6800FF]" onClick={() => openAccountDetail(r.domain)}>{r.domain}</p>
@@ -3531,7 +3548,7 @@ function NewEntriesList({ series }: { series: DailyGrowthSeries[] }) {
                       <li key={item} className="text-[11.5px] font-mono text-slate-700 truncate flex items-center gap-1.5">
                         <span className="w-1 h-1 rounded-full bg-[#6800FF]/60 shrink-0" />
                         {item}
-                      </li>
+                      </li>/**/
                     ))}
                   </ul>
                 </div>

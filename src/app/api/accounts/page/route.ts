@@ -139,7 +139,10 @@ export async function GET(req: NextRequest) {
   const band = req.nextUrl.searchParams.get("band") || "all";
   const tag = (req.nextUrl.searchParams.get("tag") || "").trim();
 
-  const filter: Record<string, unknown> = { projectId, dnc: { $ne: true } };
+  // withDnc=1 → also load do-not-contact accounts (the UI shows them only under
+  // the DNC filter card and excludes them from every other view client-side).
+  const withDnc = req.nextUrl.searchParams.get("withDnc") === "1";
+  const filter: Record<string, unknown> = withDnc ? { projectId } : { projectId, dnc: { $ne: true } };
   const bf = bandFilter(band);
   if (bf) Object.assign(filter, bf);
   if (tag) filter.tags = tag;

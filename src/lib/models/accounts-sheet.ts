@@ -31,6 +31,7 @@ const SheetSchema = new Schema({
   },
   columns: { type: [ColumnConfigSchema], default: [] },
   hiddenDefaultKeys: { type: [String], default: [] },
+  columnOverrides: { type: Schema.Types.Mixed, default: {} },
   accountTags: { type: Schema.Types.Mixed, default: {} },
   primaryDomains: { type: [String], default: [] },
   accountIds: { type: Schema.Types.Mixed, default: {} },
