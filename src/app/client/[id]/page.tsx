@@ -4,7 +4,7 @@ import { use, useState, useMemo, useRef, useCallback, useEffect, useTransition, 
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck } from "lucide-react";
+import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import { accountDemoScore } from "@/lib/account-score";
 import { groupAccountRows, pickDisplayDomain } from "@/lib/accounts-domain";
@@ -2644,7 +2644,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const visibleDynamicCols = useMemo(() => allDynamicCols.filter((c) => !hiddenCols.has(c.key)), [allDynamicCols, hiddenCols]);
 
   const categoricalFilters: Array<{ label: string; detectedKey: string | undefined }> = visibleDynamicCols
-    .filter((c) => c.type === "text" || c.type === "url")
+    .filter((c) => c.type === "text" && !/linkedin|url|website/i.test(c.key) && !/linkedin/i.test(c.label))
     .map((c) => ({ label: c.label, detectedKey: c.key }));
   const numericFilters: Array<{ label: string; key: string }> = visibleDynamicCols
     .filter((c) => c.type === "number")
@@ -2960,7 +2960,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
               <SheetEmbed sheetUrl={data.googleSheet.sheetUrl} spreadsheetId={data.googleSheet.spreadsheetId} tabSheetId={data.googleSheet.tabSheetId} tabTitle={data.googleSheet.tabTitle} />
             </div>
           ) : (
-            <div ref={accountsScrollRef} className="max-h-[calc(100vh-440px)] overflow-auto">
+            <div ref={accountsScrollRef} className="overflow-auto" style={{ maxHeight: filtersOpen ? "calc(100vh - 440px)" : "calc(100vh - 290px)" }}>
               {loading && flatRows.length === 0 ? (
                 <div className="flex items-center justify-center py-16 text-sm text-slate-400">
                   <Loader2 size={14} className="animate-spin mr-2" /> Loading accounts…
@@ -3783,47 +3783,52 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
                   <span><b>Domain</b> isn&apos;t mapped to any sheet column yet. Pick one below before syncing.</span>
                 </div>
               )}
-              <div className="rounded-lg border border-slate-200 overflow-hidden">
-                <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
-                  <thead className="bg-slate-50 text-slate-600">
-                    <tr>
-                      <th className="text-left px-3 py-2 font-semibold w-[40%]">Account field</th>
-                      <th className="text-left px-3 py-2 font-semibold w-[30%]">Sheet column</th>
-                      <th className="text-left px-3 py-2 font-semibold w-[30%]">Sample value</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {columns.map((c) => {
-                      const sample = c.sourceHeader ? String(samplePreview[c.sourceHeader] ?? "") : "";
-                      const mapped = !!c.sourceHeader;
-                      const isRequired = c.key === "domain";
-                      return (
-                        <tr key={c.key} className={!mapped && isRequired ? "bg-amber-50/60" : !mapped ? "bg-slate-50/40" : ""}>
-                          <td className="px-3 py-2">
-                            <p className="text-[12.5px] font-semibold text-slate-800 flex items-center gap-1">
-                              {c.label}
-                              {isRequired && <span className="text-[9.5px] font-bold uppercase tracking-wider text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded">required</span>}
-                            </p>
-                            <p className="text-[10px] text-slate-400 mt-0.5">{c.type}{c.custom ? " · custom" : c.system ? " · system" : ""}</p>
-                          </td>
-                          <td className="px-3 py-2">
-                            <select
-                              value={c.sourceHeader}
-                              onChange={(e) => setMapping(c.key, e.target.value)}
-                              className={`w-full px-2 py-1.5 text-[12px] bg-white border rounded-md focus:outline-none focus:border-[#6800FF] focus:ring-1 focus:ring-[#6800FF]/20 ${mapped ? "border-slate-200" : isRequired ? "border-rose-300 text-rose-700" : "border-slate-200 text-slate-500"}`}
-                            >
-                              <option value="">— Not mapped —</option>
-                              {headers.map((h) => <option key={h} value={h}>{h}</option>)}
-                            </select>
-                          </td>
-                          <td className="px-3 py-2">
-                            <p className="text-[12px] text-slate-600 truncate" title={sample}>{sample || <span className="text-slate-300">—</span>}</p>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              <div className="space-y-2">
+                <div className="grid grid-cols-[minmax(0,1fr)_18px_minmax(0,1.1fr)] items-center gap-3 px-3.5 pb-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Account field</span>
+                  <span />
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Your sheet column</span>
+                </div>
+                {columns.map((c) => {
+                  const sample = c.sourceHeader ? String(samplePreview[c.sourceHeader] ?? "") : "";
+                  const mapped = !!c.sourceHeader;
+                  const isRequired = c.key === "domain";
+                  return (
+                    <div
+                      key={c.key}
+                      className={`grid grid-cols-[minmax(0,1fr)_18px_minmax(0,1.1fr)] items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
+                        !mapped && isRequired ? "border-rose-200 bg-rose-50/40" : mapped ? "border-slate-200 bg-white hover:border-slate-300" : "border-slate-200 bg-slate-50/50"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[13px] font-bold text-slate-900 truncate">{c.label}</span>
+                          {isRequired && <span className="text-[8.5px] font-bold uppercase tracking-wider text-rose-600 bg-rose-100 px-1.5 py-0.5 rounded-full shrink-0">Required</span>}
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-1">
+                          <span className="text-[9.5px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">{c.type}</span>
+                          {c.system && <span className="text-[10px] text-slate-400">system</span>}
+                          {c.custom && <span className="text-[10px] text-[#6800FF]">custom</span>}
+                          {sample && <span className="text-[10.5px] text-slate-400 truncate" title={sample}>e.g. {sample}</span>}
+                        </div>
+                      </div>
+                      <ChevronRight size={15} className={`shrink-0 ${mapped ? "text-emerald-400" : "text-slate-300"}`} />
+                      <div className="relative min-w-0">
+                        <select
+                          value={c.sourceHeader}
+                          onChange={(e) => setMapping(c.key, e.target.value)}
+                          className={`w-full appearance-none pl-3 pr-8 py-2 text-[12.5px] font-medium bg-white border rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/15 ${
+                            mapped ? "border-slate-200 text-slate-800" : isRequired ? "border-rose-300 text-rose-700" : "border-slate-200 text-slate-400"
+                          }`}
+                        >
+                          <option value="">— Not mapped —</option>
+                          {headers.map((h) => <option key={h} value={h}>{h}</option>)}
+                        </select>
+                        <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
               {headers.length > columns.length && (
                 <p className="text-[11px] text-slate-500">
