@@ -25,6 +25,7 @@ import CampaignDetails from "@/components/client/campaign-details";
 import ClientInbox from "@/components/client/client-inbox";
 import ClientLeads from "@/components/client/client-leads";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
+import AccountsFiltersModal, { type AccountFilterGroup, isAccountGroupApplied } from "@/components/client/accounts-filters-modal";
 import ClientTemplates from "@/components/client/client-templates";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboarding from "@/components/client/client-onboarding";
@@ -2152,6 +2153,8 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const [whyNewBand, setWhyNewBand] = useState<ScoreBand>("all");
   const [reachBand, setReachBand] = useState<ScoreBand>("all");
   const [sort, setSort] = useState<string>("final_score_desc");
+  const [filtersModalOpen, setFiltersModalOpen] = useState(false);
+  const [colSearch, setColSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "unverified" | "verified" | "high" | "in_campaign" | "dnc">("all");
   const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
   const [campaignPickerOpen, setCampaignPickerOpen] = useState(false);
@@ -2673,6 +2676,22 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   if (detected.whyNewScore) row2Filters.push({ label: "Why New Score", type: "score", band: whyNewBand, setBand: setWhyNewBand });
   if (detected.reachScore) row2Filters.push({ label: "Reachability", type: "score", band: reachBand, setBand: setReachBand });
 
+  const SCORE_OPTS = SCORE_BAND_OPTIONS.filter((o) => o.value !== "all").map((o) => ({ value: o.value, label: o.label }));
+  const filterGroups: AccountFilterGroup[] = [];
+  if (hasFinal) filterGroups.push({ key: "score", label: "Score", kind: "score", icon: "score", value: scoreBandFilter, options: SCORE_OPTS, onChange: (v) => setScoreBandFilter(v as ScoreBand) });
+  if (allTags.length > 0) filterGroups.push({ key: "tag", label: "Tag", kind: "select", icon: "tag", value: tagFilter, options: allTags.map((t) => ({ value: t, label: t })), onChange: (v) => setTagFilter(v) });
+  for (const fc of categoricalFilters) {
+    filterGroups.push({ key: `cat:${fc.detectedKey}`, label: fc.label, kind: "select", icon: "text", value: getFilterValue(fc.detectedKey), options: distinctValuesFor(fc.detectedKey).map((v) => ({ value: v, label: v })), onChange: (v) => setFilterValue(fc.detectedKey, v) });
+  }
+  for (const nf of numericFilters) {
+    const range = numFilters[nf.key] || { min: "", max: "" };
+    filterGroups.push({ key: `num:${nf.key}`, label: nf.label, kind: "range", icon: "number", min: range.min, max: range.max, onRange: (p) => setNumFilters((prev) => ({ ...prev, [nf.key]: { min: range.min, max: range.max, ...p } })) });
+  }
+  for (const fc of row2Filters) {
+    if (fc.type === "score") filterGroups.push({ key: `sub:${fc.label}`, label: fc.label, kind: "score", icon: "score", value: fc.band || "all", options: SCORE_OPTS, onChange: (v) => fc.setBand?.(v as ScoreBand) });
+  }
+  const appliedFilterCount = filterGroups.filter(isAccountGroupApplied).length;
+
   return (
     <div className="space-y-4">
       <section>
@@ -2811,8 +2830,9 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
-            <button onClick={() => setFiltersOpen((o) => !o)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold rounded-lg ${filtersOpen ? "text-[#6800FF] bg-violet-50" : "text-slate-700 hover:bg-slate-100"}`}>
-              {filtersOpen ? <ChevronUp size={11} /> : <SlidersHorizontal size={11} />} Filters
+            <button onClick={() => setFiltersModalOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+              <Filter size={12} /> Filters
+              {appliedFilterCount > 0 && <span className="ml-0.5 text-[10px] font-bold text-white bg-[#6800FF] px-1.5 py-0.5 rounded-full leading-none">{appliedFilterCount}</span>}
             </button>
             <span className="text-[11.5px] text-slate-500">Showing <span className="font-semibold text-slate-700">{sorted.length.toLocaleString()}</span> of {stats.total.toLocaleString()}</span>
           </div>
@@ -2914,26 +2934,41 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                   {hiddenCols.size > 0 && <span className="text-[9.5px] font-bold text-[#6800FF] bg-[#6800FF]/10 px-1.5 py-0.5 rounded">{visibleDynamicCols.length}/{allDynamicCols.length}</span>}
                   <ChevronDown size={11} />
                 </button>
-                {colMenuOpen && (
+                {colMenuOpen && (() => {
+                  const q = colSearch.trim().toLowerCase();
+                  const shown = q ? allDynamicCols.filter((c) => c.label.toLowerCase().includes(q)) : allDynamicCols;
+                  const allOn = allDynamicCols.length > 0 && allDynamicCols.every((c) => !hiddenCols.has(c.key));
+                  return (
                   <>
-                    <div className="fixed inset-0 z-30" onClick={() => setColMenuOpen(false)} />
-                    <div className="absolute right-0 top-full mt-1 z-40 bg-white border border-slate-200 rounded-lg shadow-lg w-[240px] py-1">
-                      <div className="px-3 py-1.5 flex items-center justify-between border-b border-slate-100">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Active columns</span>
-                        {hiddenCols.size > 0 && (
-                          <button onClick={() => { setHiddenCols(new Set()); void persistHiddenCols(new Set()); }} className="text-[10.5px] font-semibold text-[#6800FF] hover:underline">Show all</button>
-                        )}
+                    <div className="fixed inset-0 z-30" onClick={() => { setColMenuOpen(false); setColSearch(""); }} />
+                    <div className="absolute right-0 top-full mt-1.5 z-40 bg-white border border-slate-200 rounded-xl shadow-xl w-[280px] overflow-hidden">
+                      <div className="p-2.5 border-b border-slate-100">
+                        <div className="relative">
+                          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
+                          <input autoFocus value={colSearch} onChange={(e) => setColSearch(e.target.value)} placeholder="Search column type" className="w-full pl-8 pr-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
+                        </div>
                       </div>
-                      <div className="max-h-[280px] overflow-y-auto py-1">
-                        {allDynamicCols.length === 0 ? (
-                          <p className="px-3 py-2 text-[11.5px] text-slate-400">No extra columns yet.</p>
-                        ) : allDynamicCols.map((c) => {
+                      <div className="max-h-[320px] overflow-y-auto py-1">
+                        {!q && (
+                          <button
+                            onClick={() => { const next = allOn ? new Set(allDynamicCols.map((c) => c.key)) : new Set<string>(); setHiddenCols(next); void persistHiddenCols(next); }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-[12.5px] font-semibold text-slate-800 hover:bg-slate-50 border-b border-slate-100"
+                          >
+                            <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${allOn ? "bg-[#6800FF] border-[#6800FF]" : "border-slate-300"}`}>
+                              {allOn && <Check size={10} className="text-white" strokeWidth={3} />}
+                            </span>
+                            Select all
+                          </button>
+                        )}
+                        {shown.length === 0 ? (
+                          <p className="px-3 py-3 text-[11.5px] text-slate-400">{allDynamicCols.length === 0 ? "No extra columns yet." : "No columns match your search."}</p>
+                        ) : shown.map((c) => {
                           const on = !hiddenCols.has(c.key);
                           return (
                             <button
                               key={c.key}
                               onClick={() => { const next = new Set(hiddenCols); if (next.has(c.key)) next.delete(c.key); else next.add(c.key); setHiddenCols(next); void persistHiddenCols(next); }}
-                              className="w-full flex items-center gap-2 px-3 py-1.5 text-left text-[12px] text-slate-700 hover:bg-slate-50"
+                              className="w-full flex items-center gap-2.5 px-3 py-1.5 text-left text-[12.5px] text-slate-700 hover:bg-slate-50"
                             >
                               <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[#6800FF] border-[#6800FF]" : "border-slate-300"}`}>
                                 {on && <Check size={10} className="text-white" strokeWidth={3} />}
@@ -2943,14 +2978,15 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                           );
                         })}
                       </div>
-                      <div className="border-t border-slate-100 pt-1">
-                        <button onClick={() => { setColMenuOpen(false); setColumnsModalOpen(true); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
+                      <div className="border-t border-slate-100">
+                        <button onClick={() => { setColMenuOpen(false); setColSearch(""); setColumnsModalOpen(true); }} className="w-full text-left px-3 py-2.5 text-[12px] font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
                           <Settings2 size={12} className="text-slate-500" /> Manage columns…
                         </button>
                       </div>
                     </div>
                   </>
-                )}
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -3236,6 +3272,15 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
           initialHidden={data?.hiddenDefaultKeys || []}
           onClose={() => setColumnsModalOpen(false)}
           onSaved={async () => { setColumnsModalOpen(false); await fetchData(); }}
+        />
+      )}
+      {filtersModalOpen && (
+        <AccountsFiltersModal
+          viewLabel={verifiedOnly ? "Verified accounts" : "All accounts"}
+          groups={filterGroups}
+          resultCount={sorted.length}
+          onClearAll={clearAllFilters}
+          onClose={() => setFiltersModalOpen(false)}
         />
       )}
     </div>
