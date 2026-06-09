@@ -1,5 +1,7 @@
+import { randomUUID } from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import SmartleadCache from "@/lib/models/smartlead-cache";
+import InboxAttachment from "@/lib/models/inbox-attachment";
 
 const BASE_URL = "https://server.smartlead.ai/api/v1";
 
@@ -1011,7 +1013,18 @@ export async function replyToEmailThread(campaignId: string, params: ReplyToThre
     bcc: params.bcc || "",
   };
   if (params.attachments && params.attachments.length) {
-    payload.attachments = params.attachments.map((a) => ({ name: a.name, content: a.content, content_type: a.type }));
+    // Smartlead requires a publicly-fetchable file_url, not inline base64. Persist
+    // each file and hand Smartlead a URL it can pull from.
+    await connectDB();
+    const base = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "https://portal-thyleads.com").replace(/\/+$/, "");
+    const materialized: Array<{ file_name: string; file_url: string }> = [];
+    for (const a of params.attachments) {
+      if (!a.content) continue;
+      const id = `att_${randomUUID()}`;
+      await InboxAttachment.create({ id, name: a.name || "attachment", type: a.type || "application/octet-stream", dataBase64: a.content });
+      materialized.push({ file_name: a.name || "attachment", file_url: `${base}/api/inbox/attachment/${id}` });
+    }
+    if (materialized.length) payload.attachments = materialized;
   }
   return smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/reply-email-thread`, payload);
 }
