@@ -39,7 +39,7 @@ const MONTH_OPTIONS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-const DEFERRED_PANEL_TABS = ["campaigns", "accounts", "verified-accounts", "intelligence", "inbox", "leads", "templates", "reports", "mailboxes", "meetings"] as const;
+const DEFERRED_PANEL_TABS = ["campaigns", "lead-building", "verified-accounts", "intelligence", "inbox", "templates", "reports", "mailboxes", "meetings"] as const;
 
 const MemoLeadAccountsSection = memo(LeadAccountsSection);
 const MemoCampaignDetails = memo(CampaignDetails);
@@ -174,13 +174,16 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const searchParams = useSearchParams();
   const initialTab = (() => {
     const t = searchParams.get("tab");
-    const allowed = ["meetings", "campaigns", "inbox", "accounts", "verified-accounts", "intelligence", "leads", "templates", "reports", "mailboxes", "onboarding"] as const;
-    return (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
+    const allowed = ["meetings", "campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "intelligence", "templates", "reports", "mailboxes", "onboarding"] as const;
+    const resolved = (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
+    return resolved === "accounts" || resolved === "leads" ? "lead-building" as const : resolved;
   })();
-  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "accounts" | "verified-accounts" | "intelligence" | "leads" | "templates" | "reports" | "mailboxes" | "onboarding">(initialTab);
+  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "intelligence" | "templates" | "reports" | "mailboxes" | "onboarding">(initialTab);
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
   const [focusLeadId, setFocusLeadId] = useState<string | null>(null);
+  const [leadBuildingView, setLeadBuildingView] = useState<"accounts" | "leads">(() => searchParams.get("tab") === "leads" ? "leads" : "accounts");
+  const [leadsSubMounted, setLeadsSubMounted] = useState<boolean>(() => searchParams.get("tab") === "leads");
   const [mountedTabs, setMountedTabs] = useState<Set<string>>(() => new Set([initialTab]));
   const [, startTabTransition] = useTransition();
   const markTabMounted = useCallback((tab: string) => {
@@ -190,7 +193,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   }, []);
   const openLeadFromAccounts = useCallback((leadId: string) => {
     setFocusLeadId(leadId);
-    setActiveTab("leads");
+    setLeadsSubMounted(true);
+    setLeadBuildingView("leads");
+    setActiveTab("lead-building");
   }, []);
   const consumeFocusLead = useCallback(() => setFocusLeadId(null), []);
   const consumeEditCampaignId = useCallback(() => {
@@ -583,10 +588,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 { key: "meetings" as const, label: "Meeting Details", icon: Calendar, count: records.length },
                 { key: "campaigns" as const, label: "Campaign Details", icon: Megaphone, count: (project?.smartleadCampaignIds || []).length || undefined },
                 { key: "inbox" as const, label: "Inbox", icon: Inbox },
-                { key: "accounts" as const, label: "Accounts", icon: Building2 },
+                { key: "lead-building" as const, label: "Lead Building", icon: Building2 },
                 ...(isAdmin ? [{ key: "verified-accounts" as const, label: "Verified Accounts", icon: BadgeCheck }] : []),
                 { key: "intelligence" as const, label: "Account Intelligence", icon: Sparkles },
-                { key: "leads" as const, label: "Leads", icon: Users },
                 { key: "templates" as const, label: "Templates", icon: FileText },
                 { key: "reports" as const, label: "Reports", icon: BarChart3 },
                 { key: "mailboxes" as const, label: "Mailboxes", icon: Mail },
@@ -1279,9 +1283,24 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         )}
 
-        {project && mountedTabs.has("accounts") && (
-          <div style={{ display: activeTab === "accounts" ? undefined : "none" }}>
-            <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} />
+        {project && mountedTabs.has("lead-building") && (
+          <div style={{ display: activeTab === "lead-building" ? undefined : "none" }} className="space-y-3">
+            <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
+              <button onClick={() => setLeadBuildingView("accounts")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${leadBuildingView === "accounts" ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+                <Building2 size={14} /> Accounts
+              </button>
+              <button onClick={() => { setLeadsSubMounted(true); setLeadBuildingView("leads"); }} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${leadBuildingView === "leads" ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+                <Users size={14} /> Leads
+              </button>
+            </div>
+            <div style={{ display: leadBuildingView === "accounts" ? undefined : "none" }}>
+              <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} />
+            </div>
+            {leadsSubMounted && (
+              <div style={{ display: leadBuildingView === "leads" ? undefined : "none" }}>
+                <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={focusLeadId} onFocusConsumed={consumeFocusLead} />
+              </div>
+            )}
           </div>
         )}
 
@@ -1304,11 +1323,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         )}
 
-        {project && mountedTabs.has("leads") && (
-          <div style={{ display: activeTab === "leads" ? undefined : "none" }}>
-            <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={focusLeadId} onFocusConsumed={consumeFocusLead} />
-          </div>
-        )}
 
         {project && mountedTabs.has("templates") && (
           <div style={{ display: activeTab === "templates" ? undefined : "none" }}>
@@ -1708,6 +1722,7 @@ type LeadListResponse = {
   syncedNow?: boolean;
   syncError?: string;
   updatedAt: string | null;
+  dncCount?: number;
 };
 
 type AccountRow = {
@@ -2024,7 +2039,7 @@ type PagedAccount = {
 };
 
 function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> | null): LeadListResponse {
-  const m = (meta || {}) as { columns?: LeadAccountColumn[]; googleSheet?: LeadGoogleSheetMeta | null; updatedAt?: string | null; totals?: { uploaded?: number; net?: number; uniqueDomains?: number }; manualDnc?: string[]; primaryDomains?: string[] };
+  const m = (meta || {}) as { columns?: LeadAccountColumn[]; googleSheet?: LeadGoogleSheetMeta | null; updatedAt?: string | null; totals?: { uploaded?: number; net?: number; uniqueDomains?: number }; manualDnc?: string[]; primaryDomains?: string[]; stats?: { dnc?: number } };
   const primaryDomains = (m.primaryDomains || []).map((d) => d.toLowerCase()).filter(Boolean);
   const pinned = new Set(primaryDomains);
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
@@ -2055,6 +2070,7 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
     googleSheet: m.googleSheet || null,
     columns: m.columns || [],
     updatedAt: m.updatedAt ?? null,
+    dncCount: m.stats?.dnc || 0,
     syncError: "",
   };
 }
@@ -2128,7 +2144,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const [whyNewBand, setWhyNewBand] = useState<ScoreBand>("all");
   const [reachBand, setReachBand] = useState<ScoreBand>("all");
   const [sort, setSort] = useState<string>("final_score_desc");
-  const [statusFilter, setStatusFilter] = useState<"all" | "high" | "good" | "needs" | "low" | "in_campaign">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "unverified" | "verified" | "high" | "in_campaign">("all");
   const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
   const [campaignPickerOpen, setCampaignPickerOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
@@ -2405,8 +2421,12 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       if (!inBand(r.reachScore, reachBand)) return false;
       if (statusFilter === "in_campaign") {
         if (!r.inCampaign) return false;
-      } else if (statusFilter !== "all") {
-        if (r.band !== statusFilter) return false;
+      } else if (statusFilter === "verified") {
+        if (!r.verified) return false;
+      } else if (statusFilter === "unverified") {
+        if (r.verified) return false;
+      } else if (statusFilter === "high") {
+        if (r.band !== "high") return false;
       }
       return true;
     });
@@ -2747,12 +2767,11 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
           </div>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-4">
-          <StatCard label="Total Accounts" value={stats.total} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
-          <StatCard label="High Priority" value={stats.high} pct={stats.total ? Math.round((stats.high / stats.total) * 100) : 0} accent="emerald" icon={Star} active={statusFilter === "high"} onClick={() => setStatusFilter(statusFilter === "high" ? "all" : "high")} />
-          <StatCard label="Good Fit" value={stats.good} pct={stats.total ? Math.round((stats.good / stats.total) * 100) : 0} accent="sky" icon={CheckCircle2} active={statusFilter === "good"} onClick={() => setStatusFilter(statusFilter === "good" ? "all" : "good")} />
-          <StatCard label="Needs Attention" value={stats.needs} pct={stats.total ? Math.round((stats.needs / stats.total) * 100) : 0} accent="amber" icon={AlertTriangle} active={statusFilter === "needs"} onClick={() => setStatusFilter(statusFilter === "needs" ? "all" : "needs")} />
-          <StatCard label="Low Priority" value={stats.low} pct={stats.total ? Math.round((stats.low / stats.total) * 100) : 0} accent="rose" icon={ChevronDown} active={statusFilter === "low"} onClick={() => setStatusFilter(statusFilter === "low" ? "all" : "low")} />
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 mb-4">
+          <StatCard label="Total Accounts" value={stats.total + (data?.dncCount || 0)} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
+          <StatCard label="Unverified" value={Math.max(0, stats.total - stats.verified)} pct={stats.total ? Math.round(((stats.total - stats.verified) / stats.total) * 100) : 0} accent="amber" icon={AlertTriangle} active={statusFilter === "unverified"} onClick={() => setStatusFilter(statusFilter === "unverified" ? "all" : "unverified")} />
+          <StatCard label="Verified" value={stats.verified} pct={stats.total ? Math.round((stats.verified / stats.total) * 100) : 0} accent="emerald" icon={BadgeCheck} active={statusFilter === "verified"} onClick={() => setStatusFilter(statusFilter === "verified" ? "all" : "verified")} />
+          <StatCard label="High Priority" value={stats.high} pct={stats.total ? Math.round((stats.high / stats.total) * 100) : 0} accent="sky" icon={Star} active={statusFilter === "high"} onClick={() => setStatusFilter(statusFilter === "high" ? "all" : "high")} />
           <StatCard label="In Campaign" value={stats.inCampaign} pct={stats.total ? Math.round((stats.inCampaign / stats.total) * 100) : 0} accent="indigo" icon={Zap} active={statusFilter === "in_campaign"} onClick={() => setStatusFilter(statusFilter === "in_campaign" ? "all" : "in_campaign")} />
         </div>
 

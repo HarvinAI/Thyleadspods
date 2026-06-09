@@ -157,7 +157,7 @@ export async function GET(req: NextRequest) {
 
   const includeMeta = offset === 0;
 
-  const [items, total, statsAgg, meta] = await Promise.all([
+  const [items, total, statsAgg, meta, dncCount] = await Promise.all([
     ProjectAccount.find(filter)
       .sort(sortSpec(sort))
       .skip(offset)
@@ -186,6 +186,7 @@ export async function GET(req: NextRequest) {
           .select("columns googleSheet source updatedAt totals manualDnc primaryDomains")
           .lean<{ columns?: unknown[]; googleSheet?: { spreadsheetId?: string } & Record<string, unknown>; source?: string; updatedAt?: Date; totals?: Record<string, number>; manualDnc?: string[]; primaryDomains?: string[] }>()
       : Promise.resolve(null),
+    includeMeta ? ProjectAccount.countDocuments({ projectId, dnc: true }) : Promise.resolve(0),
   ]);
 
   const nextCursor = offset + items.length < total ? offset + items.length : null;
@@ -193,7 +194,7 @@ export async function GET(req: NextRequest) {
   const out: Record<string, unknown> = { items, total, nextCursor };
   if (includeMeta) {
     const s = (statsAgg && statsAgg[0]) || { total: 0, high: 0, good: 0, needs: 0, low: 0, verified: 0 };
-    out.stats = { total: s.total, high: s.high, good: s.good, needs: s.needs, low: s.low, verified: s.verified || 0 };
+    out.stats = { total: s.total, high: s.high, good: s.good, needs: s.needs, low: s.low, verified: s.verified || 0, dnc: dncCount || 0 };
     out.columns = meta?.columns || [];
     out.googleSheet = meta?.googleSheet?.spreadsheetId ? meta.googleSheet : null;
     out.source = meta?.source || "upload";
