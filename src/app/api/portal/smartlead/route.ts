@@ -82,8 +82,10 @@ export async function GET(req: NextRequest) {
     const needle = normalize(clientName);
     const matchedIds = needle ? all.filter((c) => normalize(c.name || "").includes(needle)).map((c) => String(c.id)) : [];
     const manualSet = new Set(campaignIds);
-    // Only active/running campaigns are shown — auto-matched or manually pinned.
-    const unionIds = Array.from(new Set([...campaignIds, ...matchedIds])).filter((id) => isActive(byId.get(id)?.status));
+    // Manually-pinned campaigns ALWAYS show (the admin chose them, even if paused
+    // or completed). Auto-matched campaigns are limited to active/running so the
+    // list isn't flooded with every old campaign that happens to match the name.
+    const unionIds = Array.from(new Set([...campaignIds, ...matchedIds])).filter((id) => manualSet.has(id) || isActive(byId.get(id)?.status));
 
     if (unionIds.length === 0) {
       return NextResponse.json({

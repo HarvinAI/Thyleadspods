@@ -15,6 +15,11 @@ const TRACKED_CATEGORIES = new Set([
   "meeting requested",
   "meeting request",
   "meetingrequested",
+  "information request",
+  "information-request",
+  "information requested",
+  "info request",
+  "info-request",
 ]);
 
 const DEFAULT_GEO = "India";
@@ -66,6 +71,8 @@ export function isTrackedPipelineCategory(name: string): boolean {
   if (n === "interested") return true;
   if (n === "follow up" || n === "follow-up" || n === "followup") return true;
   if (n === "meeting requested" || n === "meeting request" || n === "meetingrequested") return true;
+  if (n.includes("information") && n.includes("request")) return true;
+  if (n.includes("info") && n.includes("request")) return true;
   return false;
 }
 
@@ -105,8 +112,13 @@ function buildContactName(firstName?: string, lastName?: string, email?: string)
 }
 
 const projectCacheById = new Map<number, { projectId: string; clientName: string } | null>();
+let projectTokenList: Array<{ projectId: string; clientName: string; token: string }> = [];
 let projectCacheBuiltAt = 0;
 const PROJECT_CACHE_TTL_MS = 5 * 60_000;
+
+function tokenize(s: string): string {
+  return (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
 
 async function buildProjectCache(): Promise<void> {
   if (Date.now() - projectCacheBuiltAt < PROJECT_CACHE_TTL_MS && projectCacheById.size > 0) return;
@@ -117,26 +129,24 @@ async function buildProjectCache(): Promise<void> {
     .lean<{ id: string; clientName?: string; smartleadCampaignIds?: string[] }[]>();
 
   projectCacheById.clear();
+  projectTokenList = [];
   for (const p of projects) {
+    const token = tokenize(p.clientName || "");
+    if (p.clientName && token) projectTokenList.push({ projectId: p.id, clientName: p.clientName, token });
     for (const raw of p.smartleadCampaignIds || []) {
       const n = Number(String(raw).trim());
       if (Number.isFinite(n)) projectCacheById.set(n, { projectId: p.id, clientName: p.clientName || p.id });
     }
   }
-
-  const projectsWithoutIds = projects.filter((p) => !(p.smartleadCampaignIds || []).length && p.clientName);
-  if (projectsWithoutIds.length > 0) {
-    const all = await fetchAllCampaigns().catch(() => []);
-    for (const p of projectsWithoutIds) {
-      const target = (p.clientName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-      if (!target) continue;
-      for (const c of all) {
-        const name = (c.name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-        if (name.includes(target) && !projectCacheById.has(c.id)) {
-          projectCacheById.set(c.id, { projectId: p.id, clientName: p.clientName || p.id });
-        }
-      }
-    }
+  // Name-match EVERY campaign (any status, incl. completed) to a project by client
+  // name, so a finished/unpinned campaign still resolves. Explicit pins win.
+  const all = await fetchAllCampaigns().catch(() => []);
+  for (const c of all) {
+    if (projectCacheById.has(c.id)) continue;
+    const cname = tokenize(c.name || "");
+    if (!cname) continue;
+    const match = projectTokenList.find((p) => p.token && cname.includes(p.token));
+    if (match) projectCacheById.set(c.id, { projectId: match.projectId, clientName: match.clientName });
   }
   projectCacheBuiltAt = Date.now();
 }
@@ -144,6 +154,17 @@ async function buildProjectCache(): Promise<void> {
 export async function resolveProjectForCampaign(campaignId: number): Promise<{ projectId: string; clientName: string } | null> {
   await buildProjectCache();
   return projectCacheById.get(campaignId) || null;
+}
+
+// Fallback when the campaign isn't resolvable by id (e.g. archived/deleted from
+// Smartlead so fetchAllCampaigns no longer returns it): match the campaign NAME
+// (from the inbox thread) against a project's client name.
+export async function resolveProjectByName(campaignName: string): Promise<{ projectId: string; clientName: string } | null> {
+  await buildProjectCache();
+  const cname = tokenize(campaignName || "");
+  if (!cname) return null;
+  const m = projectTokenList.find((p) => p.token && cname.includes(p.token));
+  return m ? { projectId: m.projectId, clientName: m.clientName } : null;
 }
 
 function makePipelineRowId(leadId: number, campaignId: number, yearMonth: string): string {
@@ -165,6 +186,7 @@ export async function recordPipelineLead(args: {
     phone_number?: string;
   } | null | undefined;
   source: "webhook" | "refresh" | "dashboard";
+  campaignName?: string;
 }): Promise<{ recorded: boolean; reason?: string; projectId?: string; rowId?: string }> {
   if (!isTrackedPipelineCategory(args.category)) {
     return { recorded: false, reason: "category-not-tracked" };
@@ -173,7 +195,8 @@ export async function recordPipelineLead(args: {
   const email = (lead.email || "").trim().toLowerCase();
   if (!email) return { recorded: false, reason: "missing-email" };
 
-  const project = await resolveProjectForCampaign(args.campaignId);
+  let project = await resolveProjectForCampaign(args.campaignId);
+  if (!project && args.campaignName) project = await resolveProjectByName(args.campaignName);
   if (!project) return { recorded: false, reason: "no-project-for-campaign" };
 
   const now = new Date();
@@ -273,6 +296,7 @@ export async function syncPipelineForCategory(args: {
   campaignId: number;
   category: string;
   source: "webhook" | "refresh" | "dashboard" | "backfill";
+  campaignName?: string;
   lead?: {
     first_name?: string;
     last_name?: string;
@@ -283,6 +307,12 @@ export async function syncPipelineForCategory(args: {
   } | null;
 }): Promise<{ action: "recorded" | "removed" | "noop"; reason?: string; rowId?: string; removed?: number }> {
   if (isTrackedPipelineCategory(args.category)) {
+    let campaignName = (args.campaignName || "").trim();
+    if (!campaignName) {
+      await connectDB();
+      const t = await InboxThread.findOne({ threadKey: `${args.leadId}:${args.campaignId}` }).select("campaignName").lean<{ campaignName?: string }>();
+      campaignName = (t?.campaignName || "").trim();
+    }
     if (args.lead?.email) {
       const r = await recordPipelineLead({
         leadId: args.leadId,
@@ -290,6 +320,7 @@ export async function syncPipelineForCategory(args: {
         category: args.category,
         source: args.source === "backfill" ? "refresh" : args.source,
         lead: args.lead,
+        campaignName,
       });
       return { action: r.recorded ? "recorded" : "noop", reason: r.reason, rowId: r.rowId };
     }
