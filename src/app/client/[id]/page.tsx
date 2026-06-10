@@ -3003,7 +3003,6 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                                   {r.dnc && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700"><Ban size={8} /> DNC</span>}
                                 </div>
                                 <div className="flex items-center gap-1.5">
-                                  {r.accountCode && <span className="font-mono text-[9.5px] font-bold text-[#6800FF] bg-violet-50 border border-violet-100 px-1.5 py-0.5 rounded whitespace-nowrap" title="Account ID">{r.accountCode}</span>}
                                   <p className="text-[10.5px] text-slate-500 truncate cursor-pointer hover:text-[#6800FF]" onClick={() => openAccountDetail(r.domain)}>{r.domain}</p>
                                   {(r.variantDomains?.length ?? 0) > 0 && (
                                     <button
