@@ -1682,7 +1682,7 @@ type LeadAccountGroup = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean; dnc?: boolean }[];
+  domains: { domain: string; company: string; accountCode?: string; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean; dnc?: boolean }[];
   extras?: Record<string, string>;
   leads?: number;
   tags?: string[];
@@ -1690,7 +1690,7 @@ type LeadAccountGroup = {
   dnc?: boolean;
 };
 
-type LeadRef = { id: string; name: string; title: string };
+type LeadRef = { id: string; name: string; title: string; code?: string };
 
 type LeadGoogleSheetMeta = {
   sheetUrl: string;
@@ -1732,6 +1732,7 @@ type LeadListResponse = {
 type AccountRow = {
   domain: string;
   company: string;
+  accountCode?: string;
   rootKey: string;
   extras: Record<string, string>;
   leadCount: number;
@@ -2005,6 +2006,7 @@ function StatCard({ label, value, pct, accent, icon: Icon, active, onClick }: {
 type PagedAccount = {
   domain: string;
   company?: string;
+  accountCode?: string;
   rootKey?: string;
   extras?: Record<string, string>;
   tags?: string[];
@@ -2023,7 +2025,7 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
     const entries = [...members]
       .sort((a, b) => a.domain.localeCompare(b.domain))
-      .map((r) => ({ domain: r.domain, company: r.company || "", extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false, dnc: r.dnc || false }));
+      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false, dnc: r.dnc || false }));
     const extras: Record<string, string> = {};
     const tags: string[] = [];
     let company = "";
@@ -2294,6 +2296,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       rows.push({
         domain: primary,
         company: rep.company || g.company,
+        accountCode: rep.accountCode || members.find((d) => d.accountCode)?.accountCode || "",
         rootKey: g.rootKey,
         extras: { ...(g.extras || {}), ...(rep.extras || {}) },
         leadCount,
@@ -2981,6 +2984,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                                   {r.dnc && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700"><Ban size={8} /> DNC</span>}
                                 </div>
                                 <div className="flex items-center gap-1.5">
+                                  {r.accountCode && <span className="font-mono text-[9.5px] font-bold text-[#6800FF] bg-violet-50 border border-violet-100 px-1.5 py-0.5 rounded whitespace-nowrap" title="Account ID">{r.accountCode}</span>}
                                   <p className="text-[10.5px] text-slate-500 truncate cursor-pointer hover:text-[#6800FF]" onClick={() => openAccountDetail(r.domain)}>{r.domain}</p>
                                   {(r.variantDomains?.length ?? 0) > 0 && (
                                     <button

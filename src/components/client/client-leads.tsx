@@ -18,7 +18,7 @@ type LeadColumn = {
   sourceHeader?: string;
 };
 
-type LeadRow = { id: string; extras: Record<string, string> };
+type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string };
 
 type LeadGoogleSheetMeta = {
   sheetUrl: string;
@@ -47,6 +47,7 @@ type LeadListResponse = {
 export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void }) {
   const { data, loading, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
   const [search, setSearch] = useState("");
+  const [accountFilter, setAccountFilter] = useState("");
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -143,14 +144,15 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) => {
+    const base = accountFilter ? rows.filter((r) => r.accountCode === accountFilter) : rows;
+    if (!q) return base;
+    return base.filter((r) => {
       for (const v of Object.values(r.extras || {})) {
         if (String(v).toLowerCase().includes(q)) return true;
       }
       return false;
     });
-  }, [rows, search]);
+  }, [rows, search, accountFilter]);
 
   function colLetter(n: number): string {
     let s = "";
@@ -190,8 +192,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   function exportRows(scope: "selected" | "all") {
     const source = scope === "selected" ? filtered.filter((r) => selected.has(r.id)) : filtered;
     if (source.length === 0) return;
-    const headerRow = columns.map((c) => c.label);
-    const dataRows = source.map((r) => columns.map((c) => r.extras?.[c.key] || ""));
+    const headerRow = ["Lead ID", "Account ID", ...columns.map((c) => c.label)];
+    const dataRows = source.map((r) => [r.leadCode || "", r.accountCode || "", ...columns.map((c) => r.extras?.[c.key] || "")]);
     const csv = [headerRow, ...dataRows].map((row) =>
       row.map((cell) => {
         const s = String(cell ?? "");
@@ -249,6 +251,12 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 <SheetIcon size={11} /> Sheet
               </button>
             </div>
+          )}
+          {accountFilter && (
+            <button onClick={() => setAccountFilter("")} title="Clear account filter" className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#6800FF] bg-violet-100 hover:bg-violet-200 rounded-lg">
+              <span className="font-mono">{accountFilter}</span>
+              <X size={12} />
+            </button>
           )}
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
@@ -420,6 +428,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               <tr className="sticky top-0 z-20 bg-[#f1f3f4] text-slate-600">
                 <th className="sticky left-0 z-30 bg-[#f1f3f4] w-8 h-7 px-1 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
                 <th className="sticky left-8 z-30 bg-[#f1f3f4] w-9 h-7 px-1 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
+                <th className="h-7 px-3 border-b border-r border-slate-300 bg-violet-50/50 text-[10.5px] font-semibold text-center min-w-[110px]"></th>
+                <th className="h-7 px-3 border-b border-r border-slate-300 bg-violet-50/50 text-[10.5px] font-semibold text-center min-w-[130px]"></th>
                 {columns.map((_, idx) => (
                   <th key={`letter-${idx}`} className="h-7 px-3 border-b border-r border-slate-300 text-[10.5px] font-semibold text-center min-w-[140px]">
                     {colLetter(idx)}
@@ -438,6 +448,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                   />
                 </th>
                 <th className="sticky left-8 z-30 bg-[#f8f9fa] w-9 h-9 px-1 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">1</th>
+                <th className="h-9 px-3 border-b border-r border-slate-300 bg-violet-50/50 text-left text-[11.5px] font-semibold text-[#6800FF] min-w-[110px] whitespace-nowrap">Lead ID</th>
+                <th className="h-9 px-3 border-b border-r border-slate-300 bg-violet-50/50 text-left text-[11.5px] font-semibold text-[#6800FF] min-w-[130px] whitespace-nowrap">Account ID</th>
                 {columns.map((c, idx) => (
                   <th
                     key={c.key}
@@ -484,6 +496,14 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     />
                   </td>
                   <td className={`sticky left-8 z-10 w-9 h-8 px-1 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>{i + 2}</td>
+                  <td className="h-8 px-3 border-b border-r border-slate-200 bg-violet-50/20 whitespace-nowrap">
+                    {r.leadCode ? <span className="font-mono text-[11px] font-semibold text-slate-700">{r.leadCode}</span> : <span className="text-slate-300">—</span>}
+                  </td>
+                  <td className="h-8 px-3 border-b border-r border-slate-200 bg-violet-50/20 whitespace-nowrap">
+                    {r.accountCode ? (
+                      <button onClick={() => setAccountFilter(accountFilter === r.accountCode ? "" : (r.accountCode || ""))} title={`Show only leads for ${r.accountCode}`} className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded transition-colors ${accountFilter === r.accountCode ? "bg-[#6800FF] text-white" : "text-[#6800FF] bg-violet-100 hover:bg-violet-200"}`}>{r.accountCode}</button>
+                    ) : <span className="text-slate-300">—</span>}
+                  </td>
                   {columns.map((c) => {
                     const v = r.extras?.[c.key] || "";
                     if (!v) return <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-slate-300">—</td>;

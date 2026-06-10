@@ -3,6 +3,8 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import LeadsSheet from "@/lib/models/leads-sheet";
+import AccountLeadLink from "@/lib/models/account-lead-link";
+import { buildAccountLeadLinks } from "@/lib/account-lead-map";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { syncLeadsFromGoogleSheet, recordLeadsSyncError } from "@/lib/leads-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
@@ -107,7 +109,20 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const rows = (snapshot.rows || []).map((r) => ({ id: r.id, extras: r.extras || {} }));
+  const baseRows = (snapshot.rows || []).map((r) => ({ id: r.id, extras: r.extras || {} }));
+
+  // Attach the stable Lead ID (LD-NNN) + parent Account ID (AC-<CLIENT>-NNN) to
+  // each lead by joining the account↔lead links. Build them if missing.
+  const links = await AccountLeadLink.find({ projectId }).select("leadRowId leadId accountId accountDomain").lean<{ leadRowId: string; leadId: string; accountId: string; accountDomain: string }[]>();
+  if (links.length === 0 && baseRows.length > 0) {
+    runOnce(`acct-links:${projectId}`, LEADS_SYNC_TTL_MS, () => buildAccountLeadLinks(projectId));
+  }
+  const linkByRow = new Map(links.map((l) => [l.leadRowId, l]));
+  const rows = baseRows.map((r) => {
+    const l = linkByRow.get(r.id);
+    return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "" };
+  });
+
   const mergedCols = (snapshot.columns && snapshot.columns.length > 0)
     ? mergeWithDefaults(snapshot.columns)
     : defaultLeadColumns();

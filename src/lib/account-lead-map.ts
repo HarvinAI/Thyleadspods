@@ -1,27 +1,39 @@
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import AccountLeadLink from "@/lib/models/account-lead-link";
-import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
+import Project from "@/lib/models/project";
+import { normalizeDomain } from "@/lib/accounts-domain";
 
-export type LeadRef = { id: string; name: string; title: string };
+export type LeadRef = { id: string; code: string; name: string; title: string };
 
-function hash36(input: string): string {
-  let h = 5381;
-  for (let i = 0; i < input.length; i++) h = ((h * 33) ^ input.charCodeAt(i)) >>> 0;
-  return h.toString(36).toUpperCase().padStart(6, "0");
+function pad(n: number): string {
+  return String(n).padStart(3, "0");
 }
 
-export function accountIdFor(rootKey: string): string {
-  return `ACC-${hash36(`acct:${rootKey}`)}`;
-}
-
-export function leadIdFor(uniqueKey: string): string {
-  return `LD-${hash36(`lead:${uniqueKey}`)}`;
+// Short uppercase token derived from the client name, used in account codes:
+// "Blackboard" -> "BL", "CleverTap" -> "CT", "Acme Corp" -> "AC".
+export function clientToken(name: string): string {
+  const words = (name || "").trim().split(/[^A-Za-z0-9]+/).filter(Boolean);
+  if (words.length === 0) return "CL";
+  if (words.length === 1) {
+    const caps = words[0].replace(/[^A-Z0-9]/g, "");
+    if (caps.length >= 2) return caps.slice(0, 3).toUpperCase();
+    return words[0].slice(0, 2).toUpperCase();
+  }
+  return words.map((w) => w[0]).join("").toUpperCase().slice(0, 3);
 }
 
 function pick(extras: Record<string, string>, keys: string[]): string {
   for (const k of keys) { const v = (extras[k] || "").trim(); if (v) return v; }
   return "";
+}
+
+function leadKeyFor(domain: string, extras: Record<string, string>, rowId: string): { key: string; name: string; title: string } {
+  const name = pick(extras, ["full_name", "name"]) || `${pick(extras, ["first_name"])} ${pick(extras, ["last_name"])}`.trim() || domain;
+  const title = pick(extras, ["job_title", "title", "designation"]);
+  const linkedin = pick(extras, ["contact_linkedin", "linkedin", "linkedin_url"]);
+  const key = `${domain}|${(linkedin || `${name}|${rowId}`).toLowerCase()}`;
+  return { key, name, title };
 }
 
 export type BuildResult = {
@@ -32,50 +44,82 @@ export type BuildResult = {
   leadLinksByDomain: Record<string, LeadRef[]>;
 };
 
+// Assigns stable, human-readable IDs:
+//   account -> AC-<CLIENT>-NNN   (sequential per project, persisted)
+//   lead    -> LD-NNN            (globally unique per project, numbered
+//                                 account-by-account so an account owns a
+//                                 contiguous range, e.g. Blackboard = LD-001..003)
+// Codes are persisted in AccountsSheet (accountIds / leadCodes + counters) and
+// REUSED on every rebuild, so adding/removing rows never renumbers existing IDs.
 export async function buildAccountLeadLinks(projectId: string): Promise<BuildResult> {
-  const [acc, ls] = await Promise.all([
-    AccountsSheet.findOne({ projectId }).select("rows").lean<{ rows?: Array<{ domain: string; dnc?: boolean; rootKey?: string }> }>(),
+  const [acc, ls, project] = await Promise.all([
+    AccountsSheet.findOne({ projectId }).select("rows accountIds leadCodes accountSeq leadSeq").lean<{
+      rows?: Array<{ domain: string; dnc?: boolean; rootKey?: string }>;
+      accountIds?: Record<string, string>;
+      leadCodes?: Record<string, string>;
+      accountSeq?: number;
+      leadSeq?: number;
+    }>(),
     LeadsSheet.findOne({ projectId }).select("rows").lean<{ rows?: Array<{ id: string; extras?: Record<string, string> }> }>(),
+    Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string }>(),
   ]);
 
-  const accountIdByDomain = new Map<string, string>();
+  const token = clientToken(project?.clientName || "");
+  const prevAccountIds = (acc?.accountIds || {}) as Record<string, string>;
+  const prevLeadCodes = (acc?.leadCodes || {}) as Record<string, string>;
+  const seqOf = (code: string): number => { const m = /(\d+)\s*$/.exec(code || ""); return m ? Number(m[1]) : 0; };
+  let accountSeq = Number(acc?.accountSeq || 0) || Object.values(prevAccountIds).reduce((mx, c) => Math.max(mx, seqOf(c)), 0);
+  let leadSeq = Number(acc?.leadSeq || 0) || Object.values(prevLeadCodes).reduce((mx, c) => Math.max(mx, seqOf(c)), 0);
+
+  // Number accounts in sheet order, reusing any code we already assigned.
   const accountIds: Record<string, string> = {};
+  const accountIdByDomain = new Map<string, string>();
   for (const r of acc?.rows || []) {
     if (r.dnc) continue;
     const domain = normalizeDomain(r.domain);
     if (!domain || accountIdByDomain.has(domain)) continue;
-    const id = accountIdFor(r.rootKey || rootKeyFor(domain));
-    accountIdByDomain.set(domain, id);
-    accountIds[domain] = id;
+    let code = prevAccountIds[domain];
+    if (!code || !/^AC-/.test(code)) { accountSeq += 1; code = `AC-${token}-${pad(accountSeq)}`; }
+    accountIdByDomain.set(domain, code);
+    accountIds[domain] = code;
   }
 
-  const docs: Array<{ projectId: string; accountId: string; accountDomain: string; leadId: string; leadRowId: string; name: string; title: string }> = [];
-  const leadLinksByDomain: Record<string, LeadRef[]> = {};
-  const seenLead = new Set<string>();
-
+  // Group leads under their account domain.
+  const leadsByDomain = new Map<string, Array<{ rowId: string; key: string; name: string; title: string }>>();
+  const seenKey = new Set<string>();
   for (const lr of ls?.rows || []) {
     const extras = lr.extras || {};
     const domain = normalizeDomain(pick(extras, ["website", "domain", "company_website", "url"]));
-    if (!domain) continue;
-    const accountId = accountIdByDomain.get(domain);
-    if (!accountId) continue;
-    const name = pick(extras, ["full_name", "name"]) || `${pick(extras, ["first_name"])} ${pick(extras, ["last_name"])}`.trim() || domain;
-    const title = pick(extras, ["job_title", "title", "designation"]);
-    const linkedin = pick(extras, ["contact_linkedin", "linkedin", "linkedin_url"]);
-    const leadId = leadIdFor(`${domain}|${(linkedin || `${name}|${lr.id}`).toLowerCase()}`);
-    if (seenLead.has(leadId)) continue;
-    seenLead.add(leadId);
-    docs.push({ projectId, accountId, accountDomain: domain, leadId, leadRowId: lr.id, name, title });
-    (leadLinksByDomain[domain] ||= []).push({ id: lr.id, name, title });
+    if (!domain || !accountIdByDomain.has(domain)) continue;
+    const { key, name, title } = leadKeyFor(domain, extras, lr.id);
+    if (seenKey.has(key)) continue;
+    seenKey.add(key);
+    const arr = leadsByDomain.get(domain) || [];
+    arr.push({ rowId: lr.id, key, name, title });
+    leadsByDomain.set(domain, arr);
+  }
+
+  // Number leads account-by-account (account order = numbering order above).
+  const leadCodes: Record<string, string> = {};
+  const docs: Array<{ projectId: string; accountId: string; accountDomain: string; leadId: string; leadRowId: string; name: string; title: string }> = [];
+  const leadLinksByDomain: Record<string, LeadRef[]> = {};
+  for (const [domain, accountId] of accountIdByDomain) {
+    for (const ld of leadsByDomain.get(domain) || []) {
+      let code = prevLeadCodes[ld.key];
+      if (!code || !/^LD-/.test(code)) { leadSeq += 1; code = `LD-${pad(leadSeq)}`; }
+      leadCodes[ld.key] = code;
+      docs.push({ projectId, accountId, accountDomain: domain, leadId: code, leadRowId: ld.rowId, name: ld.name, title: ld.title });
+      (leadLinksByDomain[domain] ||= []).push({ id: ld.rowId, code, name: ld.name, title: ld.title });
+    }
   }
 
   await AccountLeadLink.deleteMany({ projectId });
   if (docs.length > 0) await AccountLeadLink.insertMany(docs, { ordered: false });
   await AccountsSheet.updateOne(
     { projectId },
-    { $set: { accountIds, leadLinks: leadLinksByDomain, leadsMappedAt: new Date() } },
+    { $set: { accountIds, leadCodes, leadLinks: leadLinksByDomain, accountSeq, leadSeq, leadsMappedAt: new Date() } },
     { upsert: true },
   );
 
-  return { accounts: accountIdByDomain.size, leads: (ls?.rows || []).length, links: docs.length, accountIds, leadLinksByDomain };
+  return { accounts: accountIdByDomain.size, leads: docs.length, links: docs.length, accountIds, leadLinksByDomain };
 }

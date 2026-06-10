@@ -160,7 +160,7 @@ export async function GET(req: NextRequest) {
 
   const includeMeta = offset === 0;
 
-  const [items, total, statsAgg, meta, dncCount] = await Promise.all([
+  const [items, total, statsAgg, meta, dncCount, codesDoc] = await Promise.all([
     ProjectAccount.find(filter)
       .sort(sortSpec(sort))
       .skip(offset)
@@ -190,11 +190,16 @@ export async function GET(req: NextRequest) {
           .lean<{ columns?: unknown[]; googleSheet?: { spreadsheetId?: string } & Record<string, unknown>; source?: string; updatedAt?: Date; totals?: Record<string, number>; manualDnc?: string[]; primaryDomains?: string[]; hiddenDefaultKeys?: string[] }>()
       : Promise.resolve(null),
     includeMeta ? ProjectAccount.countDocuments({ projectId, dnc: true }) : Promise.resolve(0),
+    AccountsSheet.findOne({ projectId }).select("accountIds").lean<{ accountIds?: Record<string, string> }>(),
   ]);
+
+  // Attach the stable, human-readable account code (AC-<CLIENT>-NNN) to each row.
+  const accountIds = (codesDoc?.accountIds || {}) as Record<string, string>;
+  const itemsWithCode = items.map((it) => ({ ...(it as Record<string, unknown>), accountCode: accountIds[(it as { domain?: string }).domain || ""] || "" }));
 
   const nextCursor = offset + items.length < total ? offset + items.length : null;
 
-  const out: Record<string, unknown> = { items, total, nextCursor };
+  const out: Record<string, unknown> = { items: itemsWithCode, total, nextCursor };
   if (includeMeta) {
     const s = (statsAgg && statsAgg[0]) || { total: 0, high: 0, good: 0, needs: 0, low: 0, verified: 0 };
     out.stats = { total: s.total, high: s.high, good: s.good, needs: s.needs, low: s.low, verified: s.verified || 0, dnc: dncCount || 0 };
