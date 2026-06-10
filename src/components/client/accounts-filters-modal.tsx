@@ -1,16 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { X, ChevronRight, Search, ListX, Filter, Tag, Building2, Gauge, Hash } from "lucide-react";
+import { X, ChevronRight, Search, ListX, Filter, Tag, Building2, Gauge, Hash, Check } from "lucide-react";
 
 export type AccountFilterGroup = {
   key: string;
   label: string;
   kind: "score" | "select" | "range";
   icon?: "score" | "tag" | "text" | "number";
-  value?: string;
+  values?: string[];
   options?: Array<{ value: string; label: string }>;
-  onChange?: (v: string) => void;
+  onToggle?: (v: string) => void;
+  onClear?: () => void;
   min?: string;
   max?: string;
   onRange?: (p: { min?: string; max?: string }) => void;
@@ -18,22 +19,16 @@ export type AccountFilterGroup = {
 
 export function isAccountGroupApplied(g: AccountFilterGroup): boolean {
   if (g.kind === "range") return !!((g.min && g.min.trim()) || (g.max && g.max.trim()));
-  return !!(g.value && g.value !== "all" && g.value !== "");
+  return (g.values?.length || 0) > 0;
 }
 
-function chipLabel(g: AccountFilterGroup): string | null {
+function selectedChips(g: AccountFilterGroup): Array<{ value: string; label: string }> {
   if (g.kind === "range") {
-    if (!isAccountGroupApplied(g)) return null;
-    return `${g.min || "0"}–${g.max || "∞"}`;
+    if (!isAccountGroupApplied(g)) return [];
+    return [{ value: "__range", label: `${g.min || "0"}–${g.max || "∞"}` }];
   }
-  if (!isAccountGroupApplied(g)) return null;
-  const opt = (g.options || []).find((o) => o.value === g.value);
-  return opt?.label || g.value || null;
-}
-
-function clearGroup(g: AccountFilterGroup) {
-  if (g.kind === "range") g.onRange?.({ min: "", max: "" });
-  else g.onChange?.(g.kind === "score" ? "all" : "");
+  const opts = g.options || [];
+  return (g.values || []).map((v) => ({ value: v, label: opts.find((o) => o.value === v)?.label || v }));
 }
 
 function GroupIcon({ icon }: { icon?: AccountFilterGroup["icon"] }) {
@@ -70,7 +65,7 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
         <header className="px-6 pt-5 pb-4 border-b border-slate-100 flex items-start justify-between">
           <div>
             <h2 className="text-[18px] font-bold text-slate-900">Filters for: {viewLabel}</h2>
-            <p className="text-[12.5px] text-slate-500 mt-0.5">See results in your view based on the filters you select here.</p>
+            <p className="text-[12.5px] text-slate-500 mt-0.5">Select one or more values in each filter. Results update live.</p>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={18} /></button>
         </header>
@@ -87,7 +82,7 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
             <div className="flex-1 overflow-y-auto px-3 pb-3 space-y-1.5">
               {groups.map((g) => {
                 const isActive = g.key === activeKey;
-                const chip = chipLabel(g);
+                const chips = selectedChips(g);
                 return (
                   <button
                     key={g.key}
@@ -97,14 +92,17 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                     <div className="flex items-center gap-2">
                       <GroupIcon icon={g.icon} />
                       <span className="text-[13px] font-semibold text-slate-800 truncate flex-1">{g.label}</span>
+                      {chips.length > 0 && <span className="text-[10px] font-bold text-[#6800FF] bg-violet-100 px-1.5 py-0.5 rounded-full">{chips.length}</span>}
                       <ChevronRight size={14} className="text-slate-300" />
                     </div>
-                    {chip && (
+                    {chips.length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
-                          {chip}
-                          <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); clearGroup(g); }} className="text-slate-400 hover:text-rose-600"><X size={10} /></span>
-                        </span>
+                        {chips.map((c) => (
+                          <span key={c.value} className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 px-2 py-0.5 rounded-md max-w-[180px]">
+                            <span className="truncate">{c.label}</span>
+                            <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); if (g.kind === "range") g.onRange?.({ min: "", max: "" }); else g.onToggle?.(c.value); }} className="text-slate-400 hover:text-rose-600 shrink-0"><X size={10} /></span>
+                          </span>
+                        ))}
                       </div>
                     )}
                   </button>
@@ -116,11 +114,16 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
           <div className="flex flex-col min-h-0">
             {active ? (
               <>
-                <div className="px-6 pt-4 pb-2">
-                  <h3 className="text-[15px] font-bold text-slate-900">{active.label}</h3>
-                  <p className="text-[12px] text-slate-500 mt-0.5">
-                    {active.kind === "range" ? "Set a minimum and maximum value." : active.kind === "score" ? "Pick a score band to filter by." : "Choose a value to filter by."}
-                  </p>
+                <div className="px-6 pt-4 pb-2 flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-[15px] font-bold text-slate-900">{active.label}</h3>
+                    <p className="text-[12px] text-slate-500 mt-0.5">
+                      {active.kind === "range" ? "Set a minimum and maximum value." : "Tick one or more values to include."}
+                    </p>
+                  </div>
+                  {active.kind !== "range" && isAccountGroupApplied(active) && (
+                    <button onClick={() => active.onClear?.()} className="text-[11.5px] font-semibold text-[#6800FF] hover:underline shrink-0 mt-1">Clear</button>
+                  )}
                 </div>
                 <div className="flex-1 overflow-y-auto px-6 pb-4">
                   {active.kind === "range" ? (
@@ -137,18 +140,15 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                           <input value={optSearch} onChange={(e) => setOptSearch(e.target.value)} placeholder={`Search ${active.label.toLowerCase()}…`} className="w-full pl-8 pr-3 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
                         </div>
                       )}
-                      <button onClick={() => active.onChange?.(active.kind === "score" ? "all" : "")} className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-[13px] font-medium transition-colors ${!isAccountGroupApplied(active) ? "border-[#6800FF] bg-violet-50/50 text-[#6800FF]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
-                        <Radio on={!isAccountGroupApplied(active)} /> All {active.label.toLowerCase()}
-                      </button>
                       {filteredOptions.map((o) => {
-                        const on = active.value === o.value;
+                        const on = (active.values || []).includes(o.value);
                         return (
-                          <button key={o.value} onClick={() => active.onChange?.(o.value)} className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-[13px] font-medium transition-colors ${on ? "border-[#6800FF] bg-violet-50/50 text-[#6800FF]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
-                            <Radio on={on} /> <span className="truncate">{o.label}</span>
+                          <button key={o.value} onClick={() => active.onToggle?.(o.value)} className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-[13px] font-medium transition-colors ${on ? "border-[#6800FF] bg-violet-50/50 text-[#6800FF]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
+                            <Checkbox on={on} /> <span className="truncate">{o.label}</span>
                           </button>
                         );
                       })}
-                      {filteredOptions.length === 0 && active.kind === "select" && (
+                      {filteredOptions.length === 0 && (
                         <p className="text-[12px] text-slate-400 px-1 py-2">No options{optSearch ? " match your search" : " available"}.</p>
                       )}
                     </div>
@@ -174,10 +174,10 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
   );
 }
 
-function Radio({ on }: { on: boolean }) {
+function Checkbox({ on }: { on: boolean }) {
   return (
-    <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${on ? "border-[#6800FF]" : "border-slate-300"}`}>
-      {on && <span className="w-2 h-2 rounded-full bg-[#6800FF]" />}
+    <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[#6800FF] border-[#6800FF]" : "border-slate-300 bg-white"}`}>
+      {on && <Check size={11} className="text-white" strokeWidth={3} />}
     </span>
   );
 }

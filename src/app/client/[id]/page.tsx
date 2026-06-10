@@ -2117,12 +2117,12 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<"table" | "sheet">("table");
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [scoreBandFilter, setScoreBandFilter] = useState<ScoreBand>("all");
-  const [fitBand, setFitBand] = useState<ScoreBand>("all");
-  const [intentBand, setIntentBand] = useState<ScoreBand>("all");
-  const [whyNewBand, setWhyNewBand] = useState<ScoreBand>("all");
-  const [reachBand, setReachBand] = useState<ScoreBand>("all");
+  const [filters, setFilters] = useState<Record<string, string[]>>({});
+  const [scoreBandFilter, setScoreBandFilter] = useState<ScoreBand[]>([]);
+  const [fitBand, setFitBand] = useState<ScoreBand[]>([]);
+  const [intentBand, setIntentBand] = useState<ScoreBand[]>([]);
+  const [whyNewBand, setWhyNewBand] = useState<ScoreBand[]>([]);
+  const [reachBand, setReachBand] = useState<ScoreBand[]>([]);
   const [sort, setSort] = useState<string>("final_score_desc");
   const [filtersModalOpen, setFiltersModalOpen] = useState(false);
   const [colSearch, setColSearch] = useState("");
@@ -2132,7 +2132,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
   const [colMenuOpen, setColMenuOpen] = useState(false);
   const [numFilters, setNumFilters] = useState<Record<string, { min: string; max: string }>>({});
-  const [tagFilter, setTagFilter] = useState<string>("");
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [tagModalOpen, setTagModalOpen] = useState(false);
   const [tagTargets, setTagTargets] = useState<string[]>([]);
 
@@ -2385,15 +2385,26 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
     };
   }), [flatRows, detected, demoEnabled, demoScoreFor]);
 
-  function getFilterValue(key: string | undefined): string {
-    if (!key) return "";
-    return filters[key] || "";
+  function getFilterValues(key: string | undefined): string[] {
+    if (!key) return [];
+    return filters[key] || [];
   }
 
-  function setFilterValue(key: string | undefined, value: string) {
+  function toggleFilterValue(key: string | undefined, value: string) {
     if (!key) return;
-    setFilters((prev) => ({ ...prev, [key]: value }));
+    setFilters((prev) => {
+      const cur = prev[key] || [];
+      return { ...prev, [key]: cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value] };
+    });
   }
+
+  function clearFilterKey(key: string | undefined) {
+    if (!key) return;
+    setFilters((prev) => { const next = { ...prev }; delete next[key]; return next; });
+  }
+
+  const toggleBand = (setter: React.Dispatch<React.SetStateAction<ScoreBand[]>>, v: ScoreBand) =>
+    setter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v]));
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -2402,10 +2413,10 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         const hay = [r.domain, ...(r.variantDomains || []), r.company, r.rootKey, ...(r.tags || []), ...Object.values(r.extras)].join(" ").toLowerCase();
         if (!hay.includes(q)) return false;
       }
-      if (tagFilter && !(r.tags || []).includes(tagFilter)) return false;
-      for (const [k, v] of Object.entries(filters)) {
-        if (!v) continue;
-        if (String(r.extras[k] || "").trim() !== v) return false;
+      if (tagFilter.length && !tagFilter.some((t) => (r.tags || []).includes(t))) return false;
+      for (const [k, vals] of Object.entries(filters)) {
+        if (!vals || !vals.length) continue;
+        if (!vals.includes(String(r.extras[k] || "").trim())) return false;
       }
       for (const [k, range] of Object.entries(numFilters)) {
         if (!range || (!range.min && !range.max)) continue;
@@ -2414,11 +2425,12 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         if (range.min && n < Number(range.min)) return false;
         if (range.max && n > Number(range.max)) return false;
       }
-      if (!inBand(r.finalScore, scoreBandFilter)) return false;
-      if (!inBand(r.fitScore, fitBand)) return false;
-      if (!inBand(r.intentScore, intentBand)) return false;
-      if (!inBand(r.whyNewScore, whyNewBand)) return false;
-      if (!inBand(r.reachScore, reachBand)) return false;
+      const inBands = (score: number | null, bands: ScoreBand[]) => bands.length === 0 || bands.some((b) => inBand(score, b));
+      if (!inBands(r.finalScore, scoreBandFilter)) return false;
+      if (!inBands(r.fitScore, fitBand)) return false;
+      if (!inBands(r.intentScore, intentBand)) return false;
+      if (!inBands(r.whyNewScore, whyNewBand)) return false;
+      if (!inBands(r.reachScore, reachBand)) return false;
       // DNC accounts only appear under the DNC filter; every other view hides them.
       if (statusFilter === "dnc") {
         if (!r.dnc) return false;
@@ -2533,12 +2545,12 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
     setSearch("");
     setFilters({});
     setNumFilters({});
-    setTagFilter("");
-    setScoreBandFilter("all");
-    setFitBand("all");
-    setIntentBand("all");
-    setWhyNewBand("all");
-    setReachBand("all");
+    setTagFilter([]);
+    setScoreBandFilter([]);
+    setFitBand([]);
+    setIntentBand([]);
+    setWhyNewBand([]);
+    setReachBand([]);
     setStatusFilter("all");
   }
 
@@ -2641,25 +2653,25 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   }, [visibleDynamicCols.length, hasLeadCounts, hasSubScores, hasFinal, hasAdded]);
   const tableMinWidth = useMemo(() => colWidths.reduce((a, b) => a + b, 0), [colWidths]);
 
-  const row2Filters: Array<{ label: string; type: "score" | "categorical"; band?: ScoreBand; setBand?: (b: ScoreBand) => void; detectedKey?: string }> = [];
-  if (detected.intentScore) row2Filters.push({ label: "Intent Score", type: "score", band: intentBand, setBand: setIntentBand });
-  if (detected.fitScore) row2Filters.push({ label: "Fit Score", type: "score", band: fitBand, setBand: setFitBand });
-  if (detected.whyNewScore) row2Filters.push({ label: "Why New Score", type: "score", band: whyNewBand, setBand: setWhyNewBand });
-  if (detected.reachScore) row2Filters.push({ label: "Reachability", type: "score", band: reachBand, setBand: setReachBand });
+  const row2Filters: Array<{ label: string; type: "score" | "categorical"; bands?: ScoreBand[]; setBands?: React.Dispatch<React.SetStateAction<ScoreBand[]>>; detectedKey?: string }> = [];
+  if (detected.intentScore) row2Filters.push({ label: "Intent Score", type: "score", bands: intentBand, setBands: setIntentBand });
+  if (detected.fitScore) row2Filters.push({ label: "Fit Score", type: "score", bands: fitBand, setBands: setFitBand });
+  if (detected.whyNewScore) row2Filters.push({ label: "Why New Score", type: "score", bands: whyNewBand, setBands: setWhyNewBand });
+  if (detected.reachScore) row2Filters.push({ label: "Reachability", type: "score", bands: reachBand, setBands: setReachBand });
 
   const SCORE_OPTS = SCORE_BAND_OPTIONS.filter((o) => o.value !== "all").map((o) => ({ value: o.value, label: o.label }));
   const filterGroups: AccountFilterGroup[] = [];
-  if (hasFinal) filterGroups.push({ key: "score", label: "Score", kind: "score", icon: "score", value: scoreBandFilter, options: SCORE_OPTS, onChange: (v) => setScoreBandFilter(v as ScoreBand) });
-  if (allTags.length > 0) filterGroups.push({ key: "tag", label: "Tag", kind: "select", icon: "tag", value: tagFilter, options: allTags.map((t) => ({ value: t, label: t })), onChange: (v) => setTagFilter(v) });
+  if (hasFinal) filterGroups.push({ key: "score", label: "Score", kind: "score", icon: "score", values: scoreBandFilter, options: SCORE_OPTS, onToggle: (v) => toggleBand(setScoreBandFilter, v as ScoreBand), onClear: () => setScoreBandFilter([]) });
+  if (allTags.length > 0) filterGroups.push({ key: "tag", label: "Tag", kind: "select", icon: "tag", values: tagFilter, options: allTags.map((t) => ({ value: t, label: t })), onToggle: (v) => setTagFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setTagFilter([]) });
   for (const fc of categoricalFilters) {
-    filterGroups.push({ key: `cat:${fc.detectedKey}`, label: fc.label, kind: "select", icon: "text", value: getFilterValue(fc.detectedKey), options: distinctValuesFor(fc.detectedKey).map((v) => ({ value: v, label: v })), onChange: (v) => setFilterValue(fc.detectedKey, v) });
+    filterGroups.push({ key: `cat:${fc.detectedKey}`, label: fc.label, kind: "select", icon: "text", values: getFilterValues(fc.detectedKey), options: distinctValuesFor(fc.detectedKey).map((v) => ({ value: v, label: v })), onToggle: (v) => toggleFilterValue(fc.detectedKey, v), onClear: () => clearFilterKey(fc.detectedKey) });
   }
   for (const nf of numericFilters) {
     const range = numFilters[nf.key] || { min: "", max: "" };
     filterGroups.push({ key: `num:${nf.key}`, label: nf.label, kind: "range", icon: "number", min: range.min, max: range.max, onRange: (p) => setNumFilters((prev) => ({ ...prev, [nf.key]: { min: range.min, max: range.max, ...p } })) });
   }
   for (const fc of row2Filters) {
-    if (fc.type === "score") filterGroups.push({ key: `sub:${fc.label}`, label: fc.label, kind: "score", icon: "score", value: fc.band || "all", options: SCORE_OPTS, onChange: (v) => fc.setBand?.(v as ScoreBand) });
+    if (fc.type === "score") filterGroups.push({ key: `sub:${fc.label}`, label: fc.label, kind: "score", icon: "score", values: fc.bands || [], options: SCORE_OPTS, onToggle: (v) => fc.setBands && toggleBand(fc.setBands, v as ScoreBand), onClear: () => fc.setBands?.([]) });
   }
   const appliedFilterCount = filterGroups.filter(isAccountGroupApplied).length;
 
@@ -3112,7 +3124,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         </div>
       )}
 
-      <p className="hidden">{bandLabel(scoreBandFilter)}</p>
+      <p className="hidden">{bandLabel(scoreBandFilter[0] || "all")}</p>
 
       {campaignPickerOpen && (
         <AccountsAddToCampaignModal
