@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import LeadsSheet from "@/lib/models/leads-sheet";
+import ProjectAccount from "@/lib/models/project-account";
+import AccountLeadLink from "@/lib/models/account-lead-link";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { addLeadsToCampaign, type SmartleadLeadInput } from "@/lib/smartlead";
 
@@ -69,6 +71,7 @@ export async function POST(req: NextRequest) {
   const leads: SmartleadLeadInput[] = [];
   const seen = new Set<string>();
   const matchedDomains = new Set<string>();
+  const matchedRowIds: string[] = [];
   for (const r of rows) {
     const extras = (r.extras || {}) as Record<string, unknown>;
     const email = detectEmail(extras);
@@ -78,6 +81,7 @@ export async function POST(req: NextRequest) {
     if (seen.has(email)) continue;
     seen.add(email);
     matchedDomains.add(d);
+    if (r.id) matchedRowIds.push(r.id);
     const first = findFirstByPattern(extras, [/first.?name/i, /^fname$/i, /given/i]);
     const last = findFirstByPattern(extras, [/last.?name/i, /^lname$/i, /surname/i]);
     const company = findFirstByPattern(extras, [/company.?name/i, /^company$/i, /organi[sz]ation/i, /account/i]);
@@ -107,6 +111,25 @@ export async function POST(req: NextRequest) {
 
   try {
     const result = await addLeadsToCampaign(smartleadCampaignId, leads);
+
+    // Mark the matched accounts + leads as in-campaign so the Lead Building tabs
+    // reflect real launches (not just a sheet column). Stored durably so a sheet
+    // re-sync keeps it (account-lead-map preserves the per-lead campaign data).
+    const campaignName = String(body.campaignName || "").trim();
+    const nameSet = campaignName ? { [`campaignNames.${smartleadCampaignId}`]: campaignName } : {};
+    await Promise.all([
+      ProjectAccount.updateMany(
+        { projectId, domain: { $in: Array.from(matchedDomains) } },
+        { $addToSet: { campaignIds: smartleadCampaignId }, $set: { inCampaignAt: new Date(), ...nameSet } },
+      ).catch(() => {}),
+      matchedRowIds.length > 0
+        ? AccountLeadLink.updateMany(
+            { projectId, leadRowId: { $in: matchedRowIds } },
+            { $addToSet: { campaignIds: smartleadCampaignId }, $set: { inCampaignAt: new Date(), ...nameSet } },
+          ).catch(() => {})
+        : Promise.resolve(),
+    ]);
+
     return NextResponse.json({
       ok: true,
       matchedDomains: matchedDomains.size,

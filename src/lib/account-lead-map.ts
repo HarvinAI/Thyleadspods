@@ -99,16 +99,22 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
     leadsByDomain.set(domain, arr);
   }
 
+  // Preserve campaign tracking across the delete+reinsert below, keyed by the
+  // stable lead code (LD-NNN) so launching a campaign survives every re-sync.
+  const prevLinks = await AccountLeadLink.find({ projectId }).select("leadId campaignIds campaignNames inCampaignAt").lean<{ leadId: string; campaignIds?: string[]; campaignNames?: Record<string, string>; inCampaignAt?: Date | null }[]>();
+  const prevCampaignByCode = new Map(prevLinks.map((l) => [l.leadId, { campaignIds: l.campaignIds || [], campaignNames: l.campaignNames || {}, inCampaignAt: l.inCampaignAt || null }]));
+
   // Number leads account-by-account (account order = numbering order above).
   const leadCodes: Record<string, string> = {};
-  const docs: Array<{ projectId: string; accountId: string; accountDomain: string; leadId: string; leadRowId: string; name: string; title: string }> = [];
+  const docs: Array<{ projectId: string; accountId: string; accountDomain: string; leadId: string; leadRowId: string; name: string; title: string; campaignIds: string[]; campaignNames: Record<string, string>; inCampaignAt: Date | null }> = [];
   const leadLinksByDomain: Record<string, LeadRef[]> = {};
   for (const [domain, accountId] of accountIdByDomain) {
     for (const ld of leadsByDomain.get(domain) || []) {
       let code = prevLeadCodes[ld.key];
       if (!code || !/^LD-/.test(code)) { leadSeq += 1; code = `LD-${pad(leadSeq)}`; }
       leadCodes[ld.key] = code;
-      docs.push({ projectId, accountId, accountDomain: domain, leadId: code, leadRowId: ld.rowId, name: ld.name, title: ld.title });
+      const carry = prevCampaignByCode.get(code) || { campaignIds: [], campaignNames: {}, inCampaignAt: null };
+      docs.push({ projectId, accountId, accountDomain: domain, leadId: code, leadRowId: ld.rowId, name: ld.name, title: ld.title, ...carry });
       (leadLinksByDomain[domain] ||= []).push({ id: ld.rowId, code, name: ld.name, title: ld.title });
     }
   }

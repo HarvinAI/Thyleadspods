@@ -165,7 +165,7 @@ export async function GET(req: NextRequest) {
       .sort(sortSpec(sort))
       .skip(offset)
       .limit(limit)
-      .select("domain company rootKey dnc extras tags leadCount leadList score signalScore signals signalsRefreshedAt addedOn verified")
+      .select("domain company rootKey dnc extras tags leadCount leadList score signalScore signals signalsRefreshedAt addedOn verified campaignIds campaignNames inCampaignAt")
       .lean(),
     ProjectAccount.countDocuments(filter),
     includeMeta

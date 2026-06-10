@@ -18,7 +18,7 @@ type LeadColumn = {
   sourceHeader?: string;
 };
 
-type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string };
+type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string };
 
 type LeadGoogleSheetMeta = {
   sheetUrl: string;
@@ -497,7 +497,12 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                   </td>
                   <td className={`sticky left-8 z-10 w-9 h-8 px-1 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>{i + 2}</td>
                   <td className="h-8 px-3 border-b border-r border-slate-200 bg-violet-50/20 whitespace-nowrap">
-                    {r.leadCode ? <span className="font-mono text-[11px] font-semibold text-slate-700">{r.leadCode}</span> : <span className="text-slate-300">—</span>}
+                    {r.leadCode ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="font-mono text-[11px] font-semibold text-slate-700">{r.leadCode}</span>
+                        {r.inCampaign && <span title={r.campaignName ? `In campaign: ${r.campaignName}` : "In a campaign"} className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />}
+                      </span>
+                    ) : <span className="text-slate-300">—</span>}
                   </td>
                   <td className="h-8 px-3 border-b border-r border-slate-200 bg-violet-50/20 whitespace-nowrap">
                     {r.accountCode ? (

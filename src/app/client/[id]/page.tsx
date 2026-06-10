@@ -1682,7 +1682,7 @@ type LeadAccountGroup = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string; accountCode?: string; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean; dnc?: boolean }[];
+  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean; dnc?: boolean }[];
   extras?: Record<string, string>;
   leads?: number;
   tags?: string[];
@@ -1733,6 +1733,7 @@ type AccountRow = {
   domain: string;
   company: string;
   accountCode?: string;
+  campaignName?: string;
   rootKey: string;
   extras: Record<string, string>;
   leadCount: number;
@@ -2007,6 +2008,8 @@ type PagedAccount = {
   domain: string;
   company?: string;
   accountCode?: string;
+  campaignIds?: string[];
+  campaignNames?: Record<string, string>;
   rootKey?: string;
   extras?: Record<string, string>;
   tags?: string[];
@@ -2025,7 +2028,7 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
     const entries = [...members]
       .sort((a, b) => a.domain.localeCompare(b.domain))
-      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false, dnc: r.dnc || false }));
+      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", campaignName: (r.campaignIds && r.campaignIds.length > 0) ? (Object.values(r.campaignNames || {})[0] || "Campaign") : "", extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false, dnc: r.dnc || false }));
     const extras: Record<string, string> = {};
     const tags: string[] = [];
     let company = "";
@@ -2297,6 +2300,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         domain: primary,
         company: rep.company || g.company,
         accountCode: rep.accountCode || members.find((d) => d.accountCode)?.accountCode || "",
+        campaignName: rep.campaignName || members.find((d) => d.campaignName)?.campaignName || "",
         rootKey: g.rootKey,
         extras: { ...(g.extras || {}), ...(rep.extras || {}) },
         leadCount,
@@ -2378,7 +2382,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       whyNewScore: parseScore(detected.whyNewScore ? r.extras[detected.whyNewScore] : undefined),
       reachScore: parseScore(detected.reachScore ? r.extras[detected.reachScore] : undefined),
       band: scoreBand(finalScore).key,
-      inCampaign: detected.inCampaign ? Boolean((r.extras[detected.inCampaign] || "").trim()) : false,
+      inCampaign: (detected.inCampaign ? Boolean((r.extras[detected.inCampaign] || "").trim()) : false) || !!r.campaignName,
       addedOn: detected.addedOn ? r.extras[detected.addedOn] : "",
       industry: detected.industry ? r.extras[detected.industry] : "",
       employees: detected.employees ? r.extras[detected.employees] : "",
@@ -2979,7 +2983,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                                 <div className="flex items-center gap-1.5 flex-wrap cursor-pointer group/acct" onClick={() => openAccountDetail(r.domain)} title="View account detail">
                                   <p className="text-[13px] font-semibold text-slate-900 truncate group-hover/acct:text-[#6800FF]">{r.company || r.domain}</p>
                                   {hasFinal && r.band === "high" && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800"><Sparkles size={8} /> Hot</span>}
-                                  {r.inCampaign && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700"><Zap size={8} /> Active</span>}
+                                  {r.inCampaign && <span title={r.campaignName ? `In campaign: ${r.campaignName}` : "In a campaign"} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700"><Zap size={8} /> {r.campaignName || "Active"}</span>}
                                   {r.verified && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700"><BadgeCheck size={8} /> Verified</span>}
                                   {r.dnc && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700"><Ban size={8} /> DNC</span>}
                                 </div>
@@ -3244,6 +3248,7 @@ function AccountsAddToCampaignModal({
           actor: actorEmail,
           projectId,
           smartleadCampaignId: picked,
+          campaignName: campaigns.find((c) => c.smartleadCampaignId === picked)?.name || "",
           domains: selectedDomains,
         }),
       });

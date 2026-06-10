@@ -20,6 +20,9 @@ const ProjectAccountSchema = new Schema({
   verified: { type: Boolean, default: false },
   verifiedAt: { type: Date, default: null },
   verifiedBy: { type: String, default: "" },
+  campaignIds: { type: [String], default: [] },
+  campaignNames: { type: Schema.Types.Mixed, default: {} },
+  inCampaignAt: { type: Date, default: null },
   syncedAt: { type: Date, default: null },
 }, { timestamps: true });
 
