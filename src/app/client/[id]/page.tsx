@@ -1682,7 +1682,7 @@ type LeadAccountGroup = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean; dnc?: boolean }[];
+  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; replyStatus?: ReplyStatus | null; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean; dnc?: boolean }[];
   extras?: Record<string, string>;
   leads?: number;
   tags?: string[];
@@ -1734,6 +1734,7 @@ type AccountRow = {
   company: string;
   accountCode?: string;
   campaignName?: string;
+  replyStatus?: ReplyStatus | null;
   rootKey: string;
   extras: Record<string, string>;
   leadCount: number;
@@ -2004,12 +2005,24 @@ function StatCard({ label, value, pct, accent, icon: Icon, active, onClick }: {
   );
 }
 
+type ReplyStatus = { key: string; label: string; tone: string; repliedAt?: string | null };
+
+const STATUS_TONE: Record<string, string> = {
+  emerald: "bg-emerald-100 text-emerald-700",
+  violet: "bg-violet-100 text-violet-700",
+  sky: "bg-sky-100 text-sky-700",
+  amber: "bg-amber-100 text-amber-800",
+  slate: "bg-slate-100 text-slate-600",
+  rose: "bg-rose-100 text-rose-700",
+};
+
 type PagedAccount = {
   domain: string;
   company?: string;
   accountCode?: string;
   campaignIds?: string[];
   campaignNames?: Record<string, string>;
+  replyStatus?: ReplyStatus | null;
   rootKey?: string;
   extras?: Record<string, string>;
   tags?: string[];
@@ -2028,7 +2041,7 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
     const entries = [...members]
       .sort((a, b) => a.domain.localeCompare(b.domain))
-      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", campaignName: (r.campaignIds && r.campaignIds.length > 0) ? (Object.values(r.campaignNames || {})[0] || "Campaign") : "", extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false, dnc: r.dnc || false }));
+      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", campaignName: (r.campaignIds && r.campaignIds.length > 0) ? (Object.values(r.campaignNames || {})[0] || "Campaign") : "", replyStatus: r.replyStatus || null, extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false, dnc: r.dnc || false }));
     const extras: Record<string, string> = {};
     const tags: string[] = [];
     let company = "";
@@ -2301,6 +2314,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         company: rep.company || g.company,
         accountCode: rep.accountCode || members.find((d) => d.accountCode)?.accountCode || "",
         campaignName: rep.campaignName || members.find((d) => d.campaignName)?.campaignName || "",
+        replyStatus: rep.replyStatus || members.find((d) => d.replyStatus)?.replyStatus || null,
         rootKey: g.rootKey,
         extras: { ...(g.extras || {}), ...(rep.extras || {}) },
         leadCount,
@@ -2984,6 +2998,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                                   <p className="text-[13px] font-semibold text-slate-900 truncate group-hover/acct:text-[#6800FF]">{r.company || r.domain}</p>
                                   {hasFinal && r.band === "high" && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800"><Sparkles size={8} /> Hot</span>}
                                   {r.inCampaign && <span title={r.campaignName ? `In campaign: ${r.campaignName}` : "In a campaign"} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700"><Zap size={8} /> {r.campaignName || "Active"}</span>}
+                                  {r.replyStatus && <span title={r.replyStatus.repliedAt ? `Replied ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : "Replied"} className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${STATUS_TONE[r.replyStatus.tone] || STATUS_TONE.sky}`}><Mail size={8} /> {r.replyStatus.label}</span>}
                                   {r.verified && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700"><BadgeCheck size={8} /> Verified</span>}
                                   {r.dnc && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700"><Ban size={8} /> DNC</span>}
                                 </div>

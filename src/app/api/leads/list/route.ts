@@ -4,7 +4,9 @@ import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import AccountLeadLink from "@/lib/models/account-lead-link";
+import InboxThread from "@/lib/models/inbox-thread";
 import { buildAccountLeadLinks } from "@/lib/account-lead-map";
+import { normalizeCategory } from "@/lib/lead-status";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { syncLeadsFromGoogleSheet, recordLeadsSyncError } from "@/lib/leads-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
@@ -111,6 +113,27 @@ export async function GET(req: NextRequest) {
 
   const baseRows = (snapshot.rows || []).map((r) => ({ id: r.id, extras: r.extras || {} }));
 
+  // Detect each lead's email so we can join it to its inbox reply (status).
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const emailOf = (extras: Record<string, string>): string => {
+    const keyed = Object.entries(extras).find(([k, v]) => /email/i.test(k) && EMAIL_RE.test(String(v || "").trim()));
+    if (keyed) return String(keyed[1]).trim().toLowerCase();
+    for (const v of Object.values(extras)) { const s = String(v || "").trim(); if (EMAIL_RE.test(s)) return s.toLowerCase(); }
+    return "";
+  };
+  const rowEmail = new Map(baseRows.map((r) => [r.id, emailOf(r.extras)]));
+  const emails = Array.from(new Set([...rowEmail.values()].filter(Boolean)));
+  const statusByEmail = new Map<string, { key: string; label: string; tone: string; repliedAt: string | null }>();
+  if (emails.length > 0) {
+    const threads = await InboxThread.find({ leadEmail: { $in: emails } }).select("leadEmail category lastReplyAt").lean<{ leadEmail?: string; category?: string; lastReplyAt?: Date | null }[]>();
+    for (const t of threads) {
+      const em = (t.leadEmail || "").toLowerCase();
+      if (!em) continue;
+      const s = normalizeCategory(t.category || "");
+      statusByEmail.set(em, { key: s.key, label: s.label, tone: s.tone, repliedAt: t.lastReplyAt ? new Date(t.lastReplyAt).toISOString() : null });
+    }
+  }
+
   // Attach the stable Lead ID (LD-NNN) + parent Account ID (AC-<CLIENT>-NNN) to
   // each lead by joining the account↔lead links. Build them if missing.
   const links = await AccountLeadLink.find({ projectId }).select("leadRowId leadId accountId accountDomain campaignIds campaignNames").lean<{ leadRowId: string; leadId: string; accountId: string; accountDomain: string; campaignIds?: string[]; campaignNames?: Record<string, string> }[]>();
@@ -121,7 +144,8 @@ export async function GET(req: NextRequest) {
   const rows = baseRows.map((r) => {
     const l = linkByRow.get(r.id);
     const inCampaign = (l?.campaignIds?.length ?? 0) > 0;
-    return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (Object.values(l?.campaignNames || {})[0] || "Campaign") : "" };
+    const status = statusByEmail.get(rowEmail.get(r.id) || "") || null;
+    return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (Object.values(l?.campaignNames || {})[0] || "Campaign") : "", replyStatus: status };
   });
 
   const mergedCols = (snapshot.columns && snapshot.columns.length > 0)

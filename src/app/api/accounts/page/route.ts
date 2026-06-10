@@ -4,6 +4,8 @@ import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import ProjectAccount from "@/lib/models/project-account";
+import InboxThread from "@/lib/models/inbox-thread";
+import { bestStatus } from "@/lib/lead-status";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { ensureProjectAccounts } from "@/lib/accounts-collection";
 import { isDemoProject, demoAccountsList } from "@/lib/demo-data";
@@ -104,7 +106,7 @@ export async function GET(req: NextRequest) {
   }
 
   await connectDB();
-  const project = await Project.findOne({ id: projectId }).select("id").lean<{ id: string }>();
+  const project = await Project.findOne({ id: projectId }).select("id smartleadCampaignIds").lean<{ id: string; smartleadCampaignIds?: Array<string | number> }>();
   if (!project) return NextResponse.json({ error: "project not found" }, { status: 404 });
 
   const limit = Math.min(5000, Math.max(1, Number(req.nextUrl.searchParams.get("limit") || 50)));
@@ -195,7 +197,30 @@ export async function GET(req: NextRequest) {
 
   // Attach the stable, human-readable account code (AC-<CLIENT>-NNN) to each row.
   const accountIds = (codesDoc?.accountIds || {}) as Record<string, string>;
-  const itemsWithCode = items.map((it) => ({ ...(it as Record<string, unknown>), accountCode: accountIds[(it as { domain?: string }).domain || ""] || "" }));
+
+  // Roll up the best reply/meeting status per account domain from the project's
+  // inbox threads (a domain is "Meeting"/"Interested"/… if any of its leads replied).
+  const campaignIds = (project.smartleadCampaignIds || []).map((c) => Number(c)).filter((n) => Number.isFinite(n));
+  const domainStatus = new Map<string, ReturnType<typeof bestStatus>>();
+  if (campaignIds.length > 0) {
+    const threads = await InboxThread.find({ campaignId: { $in: campaignIds } }).select("leadEmail category").lean<{ leadEmail?: string; category?: string }[]>();
+    const catsByDomain = new Map<string, string[]>();
+    for (const t of threads) {
+      const em = (t.leadEmail || "").toLowerCase();
+      const at = em.indexOf("@");
+      if (at < 0) continue;
+      const dom = em.slice(at + 1).replace(/^www\./, "");
+      const arr = catsByDomain.get(dom) || [];
+      arr.push(t.category || "");
+      catsByDomain.set(dom, arr);
+    }
+    for (const [dom, cats] of catsByDomain) domainStatus.set(dom, bestStatus(cats));
+  }
+
+  const itemsWithCode = items.map((it) => {
+    const domain = (it as { domain?: string }).domain || "";
+    return { ...(it as Record<string, unknown>), accountCode: accountIds[domain] || "", replyStatus: domainStatus.get(domain.replace(/^www\./, "")) || null };
+  });
 
   const nextCursor = offset + items.length < total ? offset + items.length : null;
 

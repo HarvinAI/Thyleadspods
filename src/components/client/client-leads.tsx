@@ -18,7 +18,17 @@ type LeadColumn = {
   sourceHeader?: string;
 };
 
-type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string };
+type LeadReplyStatus = { key: string; label: string; tone: string; repliedAt?: string | null };
+type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null };
+
+const STATUS_TONE: Record<string, string> = {
+  emerald: "bg-emerald-100 text-emerald-700",
+  violet: "bg-violet-100 text-violet-700",
+  sky: "bg-sky-100 text-sky-700",
+  amber: "bg-amber-100 text-amber-800",
+  slate: "bg-slate-100 text-slate-600",
+  rose: "bg-rose-100 text-rose-700",
+};
 
 type LeadGoogleSheetMeta = {
   sheetUrl: string;
@@ -501,6 +511,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       <span className="inline-flex items-center gap-1.5">
                         <span className="font-mono text-[11px] font-semibold text-slate-700">{r.leadCode}</span>
                         {r.inCampaign && <span title={r.campaignName ? `In campaign: ${r.campaignName}` : "In a campaign"} className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />}
+                        {r.replyStatus && <span title={r.replyStatus.repliedAt ? `Replied ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : "Replied"} className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${STATUS_TONE[r.replyStatus.tone] || STATUS_TONE.sky}`}>{r.replyStatus.label}</span>}
                       </span>
                     ) : <span className="text-slate-300">—</span>}
                   </td>
