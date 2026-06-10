@@ -27,6 +27,7 @@ export async function POST(req: NextRequest) {
     tabTitle?: string;
     tabSheetId?: number;
     columnOverrides?: Record<string, string>;
+    userColumns?: Array<{ key: string; label: string; type: "text" | "number" | "url"; sourceHeader?: string }>;
   };
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
@@ -68,6 +69,7 @@ export async function POST(req: NextRequest) {
       sheetUrl: String(body.sheetUrl || ""),
       actor,
       columnOverrides,
+      userColumns: Array.isArray(body.userColumns) ? body.userColumns : undefined,
     });
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {

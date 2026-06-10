@@ -565,6 +565,14 @@ type PreviewColumn = {
   custom?: boolean;
 };
 
+// One entry per column in the user's sheet — the user picks which to import,
+// their label/type, and optionally which is the Email / Website (account link).
+type LeadSheetField = { header: string; include: boolean; label: string; type: "text" | "url"; role: "email" | "website" | "none" };
+
+function guessLeadType(h: string): "text" | "url" {
+  return /linkedin|url|website|link|http/i.test(h) ? "url" : "text";
+}
+
 function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnected }: {
   actor: string;
   projectId: string;
@@ -611,8 +619,8 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
 
   const [previewLoading, setPreviewLoading] = useState(false);
   const [headers, setHeaders] = useState<string[]>([]);
-  const [columns, setColumns] = useState<PreviewColumn[]>([]);
   const [samplePreview, setSamplePreview] = useState<Record<string, unknown>>({});
+  const [fields, setFields] = useState<LeadSheetField[]>([]);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -668,17 +676,34 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
         if (json.hint) setErrorHint(json.hint);
         return;
       }
-      setHeaders(json.headers || []);
-      setColumns(json.columns || []);
+      const hdrs: string[] = json.headers || [];
+      const cat: PreviewColumn[] = json.columns || [];
+      const emailHeader = cat.find((c) => c.key === "email")?.sourceHeader || hdrs.find((h) => /e-?mail/i.test(h)) || "";
+      const websiteHeader = cat.find((c) => ["website", "domain", "company_website"].includes(c.key))?.sourceHeader || hdrs.find((h) => /website|domain/i.test(h)) || "";
+      setHeaders(hdrs);
       setSamplePreview(json.samplePreview || {});
+      setFields(hdrs.map((h) => ({
+        header: h,
+        include: true,
+        label: h,
+        type: guessLeadType(h),
+        role: h === emailHeader ? "email" : h === websiteHeader ? "website" : "none",
+      })));
       setStep("map");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error");
     } finally { setPreviewLoading(false); }
   }
 
-  function setMapping(key: string, header: string) {
-    setColumns((prev) => prev.map((c) => c.key === key ? { ...c, sourceHeader: header } : c));
+  function patchField(header: string, patch: Partial<LeadSheetField>) {
+    setFields((prev) => prev.map((f) => (f.header === header ? { ...f, ...patch } : f)));
+  }
+  function setFieldRole(header: string, role: LeadSheetField["role"]) {
+    setFields((prev) => prev.map((f) => {
+      if (f.header === header) return { ...f, role, include: true };
+      if (role !== "none" && f.role === role) return { ...f, role: "none" };
+      return f;
+    }));
   }
 
   async function connect() {
@@ -686,12 +711,23 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
     setSaving(true); setError(""); setErrorHint(""); setSuccess("");
     try {
       const tabMeta = tabs?.find((t) => t.title === selectedTab);
+      const included = fields.filter((f) => f.include);
+      const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "field";
+      const used = new Set<string>();
+      const userColumns: Array<{ key: string; label: string; type: "text" | "url"; sourceHeader: string }> = [];
       const columnOverrides: Record<string, string> = {};
-      for (const c of columns) columnOverrides[c.key] = c.sourceHeader || "";
+      for (const f of included) {
+        let key = f.role === "email" ? "email" : f.role === "website" ? "website" : slug(f.label);
+        let k = key; let i = 2;
+        while (used.has(k)) { k = `${key}_${i++}`; }
+        used.add(k);
+        userColumns.push({ key: k, label: f.label.trim() || f.header, type: f.type, sourceHeader: f.header });
+        columnOverrides[k] = f.header;
+      }
       const res = await fetch("/api/leads/save-tab", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor, projectId, sheetUrl, spreadsheetId, tabTitle: selectedTab, tabSheetId: tabMeta?.sheetId, columnOverrides }),
+        body: JSON.stringify({ actor, projectId, sheetUrl, spreadsheetId, tabTitle: selectedTab, tabSheetId: tabMeta?.sheetId, columnOverrides, userColumns }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -699,8 +735,7 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
         setSaving(false);
         return;
       }
-      const mapped = columns.filter((c) => c.sourceHeader).length;
-      setSuccess(`Synced ${json.uploaded ?? 0} leads from "${selectedTab}". Mapped ${mapped} of ${columns.length} columns.`);
+      setSuccess(`Synced ${json.uploaded ?? 0} leads from "${selectedTab}". Imported ${fields.filter((f) => f.include).length} of ${fields.length} columns.`);
       await onConnected();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error");
@@ -846,46 +881,41 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
           {step === "map" && (
             <>
               <div className="rounded-lg border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-[11.5px] text-slate-600 leading-relaxed">
-                <p className="font-semibold text-slate-800 mb-1">Confirm how your sheet&apos;s columns map to lead fields</p>
-                <p>We&apos;ve auto-matched headers by name. Re-assign or set to <i>Not mapped</i> for anything you don&apos;t want imported. <b>{columns.filter((c) => c.sourceHeader).length}</b> of <b>{columns.length}</b> currently mapped.</p>
+                <p className="font-semibold text-slate-800 mb-1">Choose which columns to import</p>
+                <p>These are <b>your sheet&apos;s own columns</b> — tick the ones you want and rename them if you like. Mark the <b>Email</b> column (used for outreach) and the <b>Website</b> column (links each lead to its account).</p>
               </div>
-              <div className="rounded-lg border border-slate-200 overflow-hidden">
-                <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
-                  <thead className="bg-slate-50 text-slate-600">
-                    <tr>
-                      <th className="text-left px-3 py-2 font-semibold w-[42%]">Lead field</th>
-                      <th className="text-left px-3 py-2 font-semibold w-[28%]">Sheet column</th>
-                      <th className="text-left px-3 py-2 font-semibold w-[30%]">Sample value</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {columns.map((c) => {
-                      const sample = c.sourceHeader ? String(samplePreview[c.sourceHeader] ?? "") : "";
-                      const mapped = !!c.sourceHeader;
-                      return (
-                        <tr key={c.key} className={mapped ? "" : "bg-amber-50/40"}>
-                          <td className="px-3 py-2">
-                            <p className="text-[12.5px] font-semibold text-slate-800">{c.label}</p>
-                            <p className="text-[10px] text-slate-400 mt-0.5">{c.type === "url" ? "url" : "text"}{c.custom ? " · custom" : ""}</p>
-                          </td>
-                          <td className="px-3 py-2">
-                            <select
-                              value={c.sourceHeader}
-                              onChange={(e) => setMapping(c.key, e.target.value)}
-                              className={`w-full px-2 py-1.5 text-[12px] bg-white border rounded-md focus:outline-none focus:border-[#6800FF] focus:ring-1 focus:ring-[#6800FF]/20 ${mapped ? "border-slate-200" : "border-amber-300 text-amber-700"}`}
-                            >
-                              <option value="">— Not mapped —</option>
-                              {headers.map((h) => <option key={h} value={h}>{h}</option>)}
-                            </select>
-                          </td>
-                          <td className="px-3 py-2">
-                            <p className="text-[12px] text-slate-600 truncate" title={sample}>{sample || <span className="text-slate-300">—</span>}</p>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{fields.filter((f) => f.include).length} of {fields.length} columns selected</span>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => setFields((prev) => prev.map((f) => ({ ...f, include: true })))} className="text-[10.5px] font-semibold text-[#6800FF] hover:underline">Select all</button>
+                  <button onClick={() => setFields((prev) => prev.map((f) => (f.role !== "none" ? f : { ...f, include: false })))} className="text-[10.5px] font-semibold text-slate-500 hover:underline">Clear</button>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                {fields.map((f) => {
+                  const sample = String(samplePreview[f.header] ?? "");
+                  return (
+                    <div key={f.header} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors ${f.include ? (f.role !== "none" ? "border-[#6800FF]/50 bg-violet-50/40" : "border-slate-200 bg-white") : "border-slate-200 bg-slate-50/60 opacity-60"}`}>
+                      <button type="button" onClick={() => patchField(f.header, { include: !f.include })} className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${f.include ? "bg-[#6800FF] border-[#6800FF]" : "border-slate-300 bg-white"}`} aria-label={f.include ? "Exclude column" : "Include column"}>
+                        {f.include && <Check size={10} className="text-white" strokeWidth={3} />}
+                      </button>
+                      <div className="min-w-0 w-[30%]">
+                        <p className="text-[12.5px] font-semibold text-slate-800 truncate" title={f.header}>{f.header}</p>
+                        {sample && <p className="text-[10px] text-slate-400 truncate" title={sample}>e.g. {sample}</p>}
+                      </div>
+                      <input value={f.label} onChange={(e) => patchField(f.header, { label: e.target.value })} disabled={!f.include} placeholder="Field label" className="flex-1 min-w-0 px-2.5 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] disabled:bg-slate-100 disabled:text-slate-400" />
+                      <select value={f.type} onChange={(e) => patchField(f.header, { type: e.target.value as LeadSheetField["type"] })} disabled={!f.include} className="px-2 py-1.5 text-[11.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] disabled:bg-slate-100 shrink-0">
+                        <option value="text">Text</option>
+                        <option value="url">URL</option>
+                      </select>
+                      <select value={f.role} onChange={(e) => setFieldRole(f.header, e.target.value as LeadSheetField["role"])} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg border focus:outline-none focus:border-[#6800FF] shrink-0 ${f.role !== "none" ? "border-[#6800FF] text-[#6800FF] bg-violet-50" : "border-slate-200 bg-white text-slate-500"}`}>
+                        <option value="none">Field</option>
+                        <option value="email">Email ✉</option>
+                        <option value="website">Website</option>
+                      </select>
+                    </div>
+                  );
+                })}
               </div>
             </>
           )}

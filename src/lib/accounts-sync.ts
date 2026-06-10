@@ -73,6 +73,10 @@ export async function syncFromGoogleSheet(args: {
   sheetUrl?: string;
   actor?: string;
   columnOverrides?: Record<string, string>;
+  // When provided, these ARE the account fields (free-form, driven by the user's
+  // own sheet columns) — bypassing the hardcoded catalog. Each field's source
+  // header comes from columnOverrides[key]. Domain stays the only required key.
+  userColumns?: Array<{ key: string; label: string; type: "text" | "number" | "url"; sourceHeader?: string; needles?: string[] }>;
 }): Promise<SyncResult> {
   const rawRows = await fetchTabRows(args.spreadsheetId, args.tabTitle);
   if (rawRows.length === 0) {
@@ -101,18 +105,26 @@ export async function syncFromGoogleSheet(args: {
   }
   const companyCol = overrideOf("company", detectColumn(headers, COMPANY_NEEDLES) || detectColumn(headers, COMPANY_NAME_ONLY_NEEDLES));
 
-  const existingConfig = await AccountsSheet.findOne({ projectId: args.projectId }).select("columns").lean<{ columns?: AccountColumn[] }>();
-  const existingUserCols = (existingConfig?.columns || []).filter((c) => !c.system);
-  const existingKeys = new Set(existingUserCols.map((c) => c.key));
-  const autoAttached: AccountColumn[] = [];
-  for (const cat of CATALOG_COLUMNS) {
-    if (existingKeys.has(cat.key)) continue;
-    const overrideHeader = Object.prototype.hasOwnProperty.call(overrides, cat.key) ? overrides[cat.key] : "";
-    const detected = overrideHeader || detectHeader(headers, cat.needles || []) || "";
-    if (!detected) continue;
-    autoAttached.push({ ...cat });
+  let userCols: AccountColumn[];
+  if (args.userColumns && args.userColumns.length > 0) {
+    // Free-form mode: the user's chosen sheet columns are the account fields.
+    userCols = args.userColumns
+      .filter((c) => c.key !== "domain" && c.key !== "company")
+      .map((c) => ({ key: c.key, label: c.label, type: c.type, needles: c.needles && c.needles.length ? c.needles : [c.label.toLowerCase()], custom: true, system: false }));
+  } else {
+    const existingConfig = await AccountsSheet.findOne({ projectId: args.projectId }).select("columns").lean<{ columns?: AccountColumn[] }>();
+    const existingUserCols = (existingConfig?.columns || []).filter((c) => !c.system);
+    const existingKeys = new Set(existingUserCols.map((c) => c.key));
+    const autoAttached: AccountColumn[] = [];
+    for (const cat of CATALOG_COLUMNS) {
+      if (existingKeys.has(cat.key)) continue;
+      const overrideHeader = Object.prototype.hasOwnProperty.call(overrides, cat.key) ? overrides[cat.key] : "";
+      const detected = overrideHeader || detectHeader(headers, cat.needles || []) || "";
+      if (!detected) continue;
+      autoAttached.push({ ...cat });
+    }
+    userCols = [...existingUserCols, ...autoAttached];
   }
-  const userCols = [...existingUserCols, ...autoAttached];
   const colOverrides: Record<string, string> = {};
   for (const c of userCols) {
     if (Object.prototype.hasOwnProperty.call(overrides, c.key)) {

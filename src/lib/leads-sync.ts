@@ -46,6 +46,8 @@ export async function syncLeadsFromGoogleSheet(args: {
   sheetUrl?: string;
   actor?: string;
   columnOverrides?: Record<string, string>;
+  // Free-form mode: the user's own sheet columns are the lead fields.
+  userColumns?: Array<{ key: string; label: string; type: "text" | "url"; sourceHeader?: string }>;
 }): Promise<LeadsSyncResult> {
   const rawRows = await fetchTabRows(args.spreadsheetId, args.tabTitle);
   if (rawRows.length === 0) {
@@ -61,22 +63,30 @@ export async function syncLeadsFromGoogleSheet(args: {
     googleSheet?: { connectedAt?: Date | null; sheetUrl?: string };
   }>();
 
-  const baseCols: LeadColumn[] = (existing?.columns && existing.columns.length > 0)
-    ? mergeWithDefaults(existing.columns)
-    : defaultLeadColumns();
-  const autoResolved = resolveLeadColumnHeaders(headers, baseCols);
   const headerSet = new Set(headers);
   const overrides = args.columnOverrides || {};
-  const hidden = new Set(existing?.hiddenDefaultKeys || []);
-  const resolved = autoResolved.map((c) => {
-    if (hidden.has(c.key)) return { ...c, sourceHeader: "" };
-    if (Object.prototype.hasOwnProperty.call(overrides, c.key)) {
-      const v = overrides[c.key];
-      if (v === "" || v === null) return { ...c, sourceHeader: "" };
-      if (typeof v === "string" && headerSet.has(v)) return { ...c, sourceHeader: v };
-    }
-    return c;
-  });
+  let resolved: LeadColumn[];
+  if (args.userColumns && args.userColumns.length > 0) {
+    // Free-form: the user's chosen sheet columns are the lead fields.
+    resolved = args.userColumns
+      .filter((c) => c.sourceHeader && headerSet.has(c.sourceHeader))
+      .map((c) => ({ key: c.key, label: c.label, type: c.type, needles: [c.label.toLowerCase()], custom: true, system: false, sourceHeader: c.sourceHeader || "" }));
+  } else {
+    const baseCols: LeadColumn[] = (existing?.columns && existing.columns.length > 0)
+      ? mergeWithDefaults(existing.columns)
+      : defaultLeadColumns();
+    const autoResolved = resolveLeadColumnHeaders(headers, baseCols);
+    const hidden = new Set(existing?.hiddenDefaultKeys || []);
+    resolved = autoResolved.map((c) => {
+      if (hidden.has(c.key)) return { ...c, sourceHeader: "" };
+      if (Object.prototype.hasOwnProperty.call(overrides, c.key)) {
+        const v = overrides[c.key];
+        if (v === "" || v === null) return { ...c, sourceHeader: "" };
+        if (typeof v === "string" && headerSet.has(v)) return { ...c, sourceHeader: v };
+      }
+      return c;
+    });
+  }
 
   const parsed = rowsFromTabular(rawRows, resolved);
 

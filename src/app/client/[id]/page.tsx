@@ -3560,6 +3560,16 @@ type AccountsPreviewColumn = {
   custom?: boolean;
 };
 
+// One entry per column in the user's sheet — the user decides whether to import
+// it, its label/type, and (for accounts) which one is the required Domain.
+type SheetField = { header: string; include: boolean; label: string; type: "text" | "number" | "url"; role: "domain" | "company" | "none" };
+
+function guessFieldType(h: string): "text" | "number" | "url" {
+  if (/linkedin|url|website|link|http/i.test(h)) return "url";
+  if (/count|size|mau|revenue|employees|number|amount|score|funding|valuation/i.test(h)) return "number";
+  return "text";
+}
+
 function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected }: {
   actor: string;
   projectId: string;
@@ -3576,8 +3586,8 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
 
   const [previewLoading, setPreviewLoading] = useState(false);
   const [headers, setHeaders] = useState<string[]>([]);
-  const [columns, setColumns] = useState<AccountsPreviewColumn[]>([]);
   const [samplePreview, setSamplePreview] = useState<Record<string, unknown>>({});
+  const [fields, setFields] = useState<SheetField[]>([]);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -3622,31 +3632,63 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
         if (json.hint) setErrorHint(json.hint);
         return;
       }
-      setHeaders(json.headers || []);
-      setColumns(json.columns || []);
+      const hdrs: string[] = json.headers || [];
+      const cat: AccountsPreviewColumn[] = json.columns || [];
+      const domainHeader = cat.find((c) => c.key === "domain")?.sourceHeader || "";
+      const companyHeader = cat.find((c) => c.key === "company")?.sourceHeader || "";
+      setHeaders(hdrs);
       setSamplePreview(json.samplePreview || {});
+      setFields(hdrs.map((h) => ({
+        header: h,
+        include: true,
+        label: h,
+        type: guessFieldType(h),
+        role: h === domainHeader ? "domain" : h === companyHeader ? "company" : "none",
+      })));
       setStep("map");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error");
     } finally { setPreviewLoading(false); }
   }
 
-  function setMapping(key: string, header: string) {
-    setColumns((prev) => prev.map((c) => c.key === key ? { ...c, sourceHeader: header } : c));
+  function patchField(header: string, patch: Partial<SheetField>) {
+    setFields((prev) => prev.map((f) => (f.header === header ? { ...f, ...patch } : f)));
+  }
+  // Domain/Company are single-assignment roles — picking a new one clears the old.
+  function setFieldRole(header: string, role: SheetField["role"]) {
+    setFields((prev) => prev.map((f) => {
+      if (f.header === header) return { ...f, role, include: true };
+      if (role !== "none" && f.role === role) return { ...f, role: "none" };
+      return f;
+    }));
   }
 
   async function connect() {
     setError(""); setErrorHint(""); setSuccess(""); setSaving(true);
     try {
       const tabMeta = tabs?.find((t) => t.title === selectedTab);
+      const included = fields.filter((f) => f.include);
+      const domainField = included.find((f) => f.role === "domain");
+      const companyField = included.find((f) => f.role === "company");
+      const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "field";
       const columnOverrides: Record<string, string> = {};
-      for (const c of columns) columnOverrides[c.key] = c.sourceHeader || "";
+      if (domainField) columnOverrides["domain"] = domainField.header;
+      if (companyField) columnOverrides["company"] = companyField.header;
+      const used = new Set<string>(["domain", "company"]);
+      const userColumns: Array<{ key: string; label: string; type: "text" | "number" | "url"; sourceHeader: string }> = [];
+      for (const f of included.filter((f) => f.role === "none")) {
+        let key = slug(f.label); let k = key; let i = 2;
+        while (used.has(k)) { k = `${key}_${i++}`; }
+        used.add(k);
+        userColumns.push({ key: k, label: f.label.trim() || f.header, type: f.type, sourceHeader: f.header });
+        columnOverrides[k] = f.header;
+      }
       const res = await fetch("/api/accounts/save-tab", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor, projectId, sheetUrl, spreadsheetId, tabTitle: selectedTab, tabSheetId: tabMeta?.sheetId, columnOverrides }),
+        body: JSON.stringify({ actor, projectId, sheetUrl, spreadsheetId, tabTitle: selectedTab, tabSheetId: tabMeta?.sheetId, columnOverrides, userColumns }),
       });
-      let json: { error?: string; detectedHeaders?: string[]; uploaded?: number; domainColumn?: string; companyColumn?: string } = {};
+      let json: { error?: string; detectedHeaders?: string[]; uploaded?: number } = {};
       try { json = await res.json(); } catch {}
       if (!res.ok) {
         const hdrs = Array.isArray(json.detectedHeaders) ? ` Headers seen: ${json.detectedHeaders.join(", ")}` : "";
@@ -3654,8 +3696,7 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
         setSaving(false);
         return;
       }
-      const mapped = columns.filter((c) => c.sourceHeader).length;
-      setSuccess(`Synced ${json.uploaded ?? 0} rows from "${selectedTab}". Mapped ${mapped} of ${columns.length} columns.`);
+      setSuccess(`Synced ${json.uploaded ?? 0} rows from "${selectedTab}". Imported ${included.length} of ${fields.length} columns.`);
       await onConnected();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error");
@@ -3663,8 +3704,8 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
     }
   }
 
-  const domainMapped = columns.find((c) => c.key === "domain")?.sourceHeader;
-  const canSync = !!selectedTab && !!domainMapped;
+  const domainMapped = fields.some((f) => f.role === "domain" && f.include);
+  const canSync = !!selectedTab && domainMapped;
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
@@ -3749,68 +3790,49 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
           {step === "map" && (
             <>
               <div className="rounded-lg border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-[11.5px] text-slate-600 leading-relaxed">
-                <p className="font-semibold text-slate-800 mb-1">Confirm how your sheet&apos;s columns map to account fields</p>
-                <p>We&apos;ve auto-matched headers by name. Re-assign or set to <i>Not mapped</i> for anything you don&apos;t want imported. <b>Domain is required</b> — every row needs a domain to be saved.</p>
+                <p className="font-semibold text-slate-800 mb-1">Choose which columns to import</p>
+                <p>These are <b>your sheet&apos;s own columns</b> — tick the ones you want, rename them if you like, and mark exactly one as the <b>Domain</b>. <b>Domain is required</b> — every row needs a domain to be saved.</p>
               </div>
               {!domainMapped && (
                 <div className="text-[12px] px-3 py-2 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 flex items-start gap-2">
                   <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-                  <span><b>Domain</b> isn&apos;t mapped to any sheet column yet. Pick one below before syncing.</span>
+                  <span>Mark one column as <b>Domain</b> (in the role dropdown) before syncing.</span>
                 </div>
               )}
-              <div className="space-y-2">
-                <div className="grid grid-cols-[minmax(0,1fr)_18px_minmax(0,1.1fr)] items-center gap-3 px-3.5 pb-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Account field</span>
-                  <span />
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Your sheet column</span>
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{fields.filter((f) => f.include).length} of {fields.length} columns selected</span>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => setFields((prev) => prev.map((f) => ({ ...f, include: true })))} className="text-[10.5px] font-semibold text-[#6800FF] hover:underline">Select all</button>
+                  <button onClick={() => setFields((prev) => prev.map((f) => (f.role === "domain" ? f : { ...f, include: false })))} className="text-[10.5px] font-semibold text-slate-500 hover:underline">Clear</button>
                 </div>
-                {columns.map((c) => {
-                  const sample = c.sourceHeader ? String(samplePreview[c.sourceHeader] ?? "") : "";
-                  const mapped = !!c.sourceHeader;
-                  const isRequired = c.key === "domain";
+              </div>
+              <div className="space-y-1.5">
+                {fields.map((f) => {
+                  const sample = String(samplePreview[f.header] ?? "");
                   return (
-                    <div
-                      key={c.key}
-                      className={`grid grid-cols-[minmax(0,1fr)_18px_minmax(0,1.1fr)] items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
-                        !mapped && isRequired ? "border-rose-200 bg-rose-50/40" : mapped ? "border-slate-200 bg-white hover:border-slate-300" : "border-slate-200 bg-slate-50/50"
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[13px] font-bold text-slate-900 truncate">{c.label}</span>
-                          {isRequired && <span className="text-[8.5px] font-bold uppercase tracking-wider text-rose-600 bg-rose-100 px-1.5 py-0.5 rounded-full shrink-0">Required</span>}
-                        </div>
-                        <div className="flex items-center gap-1.5 mt-1">
-                          <span className="text-[9.5px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">{c.type}</span>
-                          {c.system && <span className="text-[10px] text-slate-400">system</span>}
-                          {c.custom && <span className="text-[10px] text-[#6800FF]">custom</span>}
-                          {sample && <span className="text-[10.5px] text-slate-400 truncate" title={sample}>e.g. {sample}</span>}
-                        </div>
+                    <div key={f.header} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors ${f.include ? (f.role === "domain" ? "border-[#6800FF]/50 bg-violet-50/40" : "border-slate-200 bg-white") : "border-slate-200 bg-slate-50/60 opacity-60"}`}>
+                      <button type="button" onClick={() => patchField(f.header, { include: !f.include })} className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${f.include ? "bg-[#6800FF] border-[#6800FF]" : "border-slate-300 bg-white"}`} aria-label={f.include ? "Exclude column" : "Include column"}>
+                        {f.include && <Check size={10} className="text-white" strokeWidth={3} />}
+                      </button>
+                      <div className="min-w-0 w-[30%]">
+                        <p className="text-[12.5px] font-semibold text-slate-800 truncate" title={f.header}>{f.header}</p>
+                        {sample && <p className="text-[10px] text-slate-400 truncate" title={sample}>e.g. {sample}</p>}
                       </div>
-                      <ChevronRight size={15} className={`shrink-0 ${mapped ? "text-emerald-400" : "text-slate-300"}`} />
-                      <div className="relative min-w-0">
-                        <select
-                          value={c.sourceHeader}
-                          onChange={(e) => setMapping(c.key, e.target.value)}
-                          className={`w-full appearance-none pl-3 pr-8 py-2 text-[12.5px] font-medium bg-white border rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/15 ${
-                            mapped ? "border-slate-200 text-slate-800" : isRequired ? "border-rose-300 text-rose-700" : "border-slate-200 text-slate-400"
-                          }`}
-                        >
-                          <option value="">— Not mapped —</option>
-                          {headers.map((h) => <option key={h} value={h}>{h}</option>)}
-                        </select>
-                        <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                      </div>
+                      <input value={f.label} onChange={(e) => patchField(f.header, { label: e.target.value })} disabled={!f.include} placeholder="Field label" className="flex-1 min-w-0 px-2.5 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] disabled:bg-slate-100 disabled:text-slate-400" />
+                      <select value={f.type} onChange={(e) => patchField(f.header, { type: e.target.value as SheetField["type"] })} disabled={!f.include} className="px-2 py-1.5 text-[11.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] disabled:bg-slate-100 shrink-0">
+                        <option value="text">Text</option>
+                        <option value="number">Number</option>
+                        <option value="url">URL</option>
+                      </select>
+                      <select value={f.role} onChange={(e) => setFieldRole(f.header, e.target.value as SheetField["role"])} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg border focus:outline-none focus:border-[#6800FF] shrink-0 ${f.role === "domain" ? "border-[#6800FF] text-[#6800FF] bg-violet-50" : f.role === "company" ? "border-slate-300 text-slate-700 bg-slate-50" : "border-slate-200 bg-white text-slate-500"}`}>
+                        <option value="none">Field</option>
+                        <option value="domain">Domain ★</option>
+                        <option value="company">Company</option>
+                      </select>
                     </div>
                   );
                 })}
               </div>
-              {headers.length > columns.length && (
-                <p className="text-[11px] text-slate-500">
-                  <b>{headers.length - columns.filter((c) => c.sourceHeader).length}</b> sheet column{headers.length - columns.filter((c) => c.sourceHeader).length === 1 ? "" : "s"} not yet mapped to an account field.
-                  To bring extra columns in, open the <b>Columns</b> manager after syncing to add custom fields.
-                </p>
-              )}
             </>
           )}
 
