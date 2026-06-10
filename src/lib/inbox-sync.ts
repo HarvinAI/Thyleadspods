@@ -400,7 +400,9 @@ export async function syncMasterInbox(opts?: { refreshExisting?: boolean }): Pro
       const refreshWorkers = Array.from({ length: Math.min(4, toRefresh.length) }, async () => {
         while (rcursor < toRefresh.length) {
           if (await isCancelled()) return;
-          const { leadId, campaignId } = toRefresh[rcursor++];
+          const item = toRefresh[rcursor++];
+          if (!item) continue;
+          const { leadId, campaignId } = item;
           if (!Number.isFinite(leadId) || !Number.isFinite(campaignId)) continue;
           try {
             await syncThreadMessages(Number(leadId), Number(campaignId), { force: true });

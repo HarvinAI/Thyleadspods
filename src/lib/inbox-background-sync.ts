@@ -41,7 +41,9 @@ async function refreshActiveThreads(): Promise<void> {
     const workers = Array.from({ length: Math.min(ACTIVE_CONCURRENCY, batch.length) }, async () => {
       while (cursor < batch.length) {
         if (rateLimited()) return;
-        const { leadId, campaignId } = batch[cursor++];
+        const item = batch[cursor++];
+        if (!item) continue;
+        const { leadId, campaignId } = item;
         if (!Number.isFinite(leadId) || !Number.isFinite(campaignId)) continue;
         try {
           await syncThreadMessages(Number(leadId), Number(campaignId), { force: true });
