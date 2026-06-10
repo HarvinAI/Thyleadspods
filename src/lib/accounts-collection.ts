@@ -43,6 +43,7 @@ function parseScore(raw: string | undefined): number | null {
 export async function rebuildProjectAccounts(projectId: string): Promise<number> {
   const snapshot = await AccountsSheet.findOne({ projectId }).lean<{
     rows?: StoredRow[];
+    leadDerivedRows?: StoredRow[];
     columns?: ColumnConfig[];
     accountTags?: Record<string, string[]>;
     leadLinks?: Record<string, LeadRef[]>;
@@ -54,7 +55,12 @@ export async function rebuildProjectAccounts(projectId: string): Promise<number>
     return 0;
   }
 
-  const rows = snapshot.rows || [];
+  // Accounts come from the sheet PLUS any created from leads that had no matching
+  // account (de-duped by acctKey so a sheet row always wins over a lead-derived one).
+  const sheetRows = snapshot.rows || [];
+  const sheetKeys = new Set(sheetRows.map((r) => accountKeyFor(r.domain, r.company)));
+  const derived = (snapshot.leadDerivedRows || []).filter((r) => !sheetKeys.has(accountKeyFor(r.domain, r.company)));
+  const rows = [...sheetRows, ...derived];
   const columns = snapshot.columns || [];
   const tagsMap = snapshot.accountTags || {};
   const linksMap = snapshot.leadLinks || {};

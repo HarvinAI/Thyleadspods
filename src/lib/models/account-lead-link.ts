@@ -10,6 +10,7 @@ const AccountLeadLinkSchema = new Schema({
   leadRowId: { type: String, default: "" },
   name: { type: String, default: "" },
   title: { type: String, default: "" },
+  email: { type: String, default: "" },
   campaignIds: { type: [String], default: [] },
   campaignNames: { type: Schema.Types.Mixed, default: {} },
   inCampaignAt: { type: Date, default: null },

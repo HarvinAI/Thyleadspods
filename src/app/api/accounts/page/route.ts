@@ -231,7 +231,7 @@ export async function GET(req: NextRequest) {
   if (includeMeta) {
     const s = (statsAgg && statsAgg[0]) || { total: 0, high: 0, good: 0, needs: 0, low: 0, verified: 0 };
     out.stats = { total: s.total, high: s.high, good: s.good, needs: s.needs, low: s.low, verified: s.verified || 0, dnc: dncCount || 0 };
-    out.columns = meta?.columns || [];
+    out.columns = (meta?.columns || []).map((c) => { const col = c as { custom?: boolean; sourceHeader?: string }; return { ...col, custom: !!col.custom && !col.sourceHeader }; });
     out.googleSheet = meta?.googleSheet?.spreadsheetId ? meta.googleSheet : null;
     out.source = meta?.source || "upload";
     out.updatedAt = meta?.updatedAt ? new Date(meta.updatedAt).toISOString() : null;

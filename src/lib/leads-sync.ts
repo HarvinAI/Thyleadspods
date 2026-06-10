@@ -70,7 +70,7 @@ export async function syncLeadsFromGoogleSheet(args: {
     // Free-form: the user's chosen sheet columns are the lead fields.
     resolved = args.userColumns
       .filter((c) => c.sourceHeader && headerSet.has(c.sourceHeader))
-      .map((c) => ({ key: c.key, label: c.label, type: c.type, needles: [c.label.toLowerCase()], custom: true, system: false, sourceHeader: c.sourceHeader || "" }));
+      .map((c) => ({ key: c.key, label: c.label, type: c.type, needles: [c.label.toLowerCase()], custom: false, system: false, sourceHeader: c.sourceHeader || "" }));
   } else {
     const baseCols: LeadColumn[] = (existing?.columns && existing.columns.length > 0)
       ? mergeWithDefaults(existing.columns)

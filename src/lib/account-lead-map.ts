@@ -2,9 +2,9 @@ import AccountsSheet from "@/lib/models/accounts-sheet";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import AccountLeadLink from "@/lib/models/account-lead-link";
 import Project from "@/lib/models/project";
-import { normalizeDomain, normalizeCompanyName, accountKeyFor } from "@/lib/accounts-domain";
+import { normalizeDomain, normalizeCompanyName, accountKeyFor, rootKeyFor } from "@/lib/accounts-domain";
 
-export type LeadRef = { id: string; code: string; name: string; title: string };
+export type LeadRef = { id: string; code: string; name: string; title: string; email: string };
 
 function pad(n: number): string {
   return String(n).padStart(3, "0");
@@ -28,12 +28,13 @@ function pick(extras: Record<string, string>, keys: string[]): string {
   return "";
 }
 
-function leadKeyFor(domain: string, extras: Record<string, string>, rowId: string): { key: string; name: string; title: string } {
+function leadKeyFor(domain: string, extras: Record<string, string>, rowId: string): { key: string; name: string; title: string; email: string } {
   const name = pick(extras, ["full_name", "name"]) || `${pick(extras, ["first_name"])} ${pick(extras, ["last_name"])}`.trim() || domain;
   const title = pick(extras, ["job_title", "title", "designation"]);
+  const email = pick(extras, ["email", "email_address", "work_email", "business_email", "personal_email"]).toLowerCase();
   const linkedin = pick(extras, ["contact_linkedin", "linkedin", "linkedin_url"]);
-  const key = `${domain}|${(linkedin || `${name}|${rowId}`).toLowerCase()}`;
-  return { key, name, title };
+  const key = `${domain}|${(email || linkedin || `${name}|${rowId}`).toLowerCase()}`;
+  return { key, name, title, email };
 }
 
 export type BuildResult = {
@@ -93,7 +94,8 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
 
   // Group leads under their account, matched by domain and disambiguated by company
   // only when a domain has more than one account (e.g. abb.com ABB vs ABB India).
-  const leadsByAcctKey = new Map<string, Array<{ rowId: string; key: string; name: string; title: string }>>();
+  const leadsByAcctKey = new Map<string, Array<{ rowId: string; key: string; name: string; title: string; email: string }>>();
+  const leadDerived = new Map<string, { domain: string; company: string }>();   // acctKey -> account created from a lead
   const seenKey = new Set<string>();
   for (const lr of ls?.rows || []) {
     const extras = lr.extras || {};
@@ -101,26 +103,36 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
     // a lead with only an email still maps to its account.
     let domain = normalizeDomain(pick(extras, ["website", "domain", "company_website", "company_domain", "url", "site"]));
     if (!domain) {
-      const email = pick(extras, ["email", "email_address", "work_email", "business_email"]);
-      const at = email.indexOf("@");
-      if (at >= 0) domain = normalizeDomain(email.slice(at + 1));
+      const em = pick(extras, ["email", "email_address", "work_email", "business_email"]);
+      const at = em.indexOf("@");
+      if (at >= 0) domain = normalizeDomain(em.slice(at + 1));
     }
     if (!domain) continue;
-    const candidates = accountsByDomain.get(domain);
-    if (!candidates || candidates.length === 0) continue;
+    const leadCompany = pick(extras, ["company", "company_name", "account", "organization", "organisation", "account_name"]);
+    const leadCompanyKey = normalizeCompanyName(leadCompany);
+    const candidates = accountsByDomain.get(domain) || [];
     let acctKey: string | undefined;
-    if (candidates.length === 1) {
-      acctKey = candidates[0].acctKey;
-    } else {
-      const leadCompanyKey = normalizeCompanyName(pick(extras, ["company", "company_name", "account", "organization", "organisation", "account_name"]));
-      acctKey = candidates.find((c) => c.companyKey && c.companyKey === leadCompanyKey)?.acctKey;
+    if (candidates.length === 1) acctKey = candidates[0].acctKey;
+    else if (candidates.length > 1) acctKey = candidates.find((c) => c.companyKey && c.companyKey === leadCompanyKey)?.acctKey;
+    // No account matches this lead's (domain + company) — create one from the lead.
+    if (!acctKey) {
+      acctKey = accountKeyFor(domain, leadCompany);
+      if (!accountByKey.has(acctKey)) {
+        let code = prevAccountIds[acctKey];
+        if (!code || !/^AC-/.test(code)) { accountSeq += 1; code = `AC-${token}-${pad(accountSeq)}`; }
+        accountByKey.set(acctKey, { code, domain, companyKey: leadCompanyKey });
+        accountIds[acctKey] = code;
+        const c = accountsByDomain.get(domain) || [];
+        c.push({ acctKey, companyKey: leadCompanyKey });
+        accountsByDomain.set(domain, c);
+        leadDerived.set(acctKey, { domain, company: leadCompany });
+      }
     }
-    if (!acctKey) continue;
-    const { key, name, title } = leadKeyFor(domain, extras, lr.id);
+    const { key, name, title, email } = leadKeyFor(domain, extras, lr.id);
     if (seenKey.has(key)) continue;
     seenKey.add(key);
     const arr = leadsByAcctKey.get(acctKey) || [];
-    arr.push({ rowId: lr.id, key, name, title });
+    arr.push({ rowId: lr.id, key, name, title, email });
     leadsByAcctKey.set(acctKey, arr);
   }
 
@@ -131,7 +143,7 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
 
   // Number leads account-by-account (account order = numbering order above).
   const leadCodes: Record<string, string> = {};
-  const docs: Array<{ projectId: string; accountId: string; accountDomain: string; leadId: string; leadRowId: string; name: string; title: string; campaignIds: string[]; campaignNames: Record<string, string>; inCampaignAt: Date | null }> = [];
+  const docs: Array<{ projectId: string; accountId: string; accountDomain: string; leadId: string; leadRowId: string; name: string; title: string; email: string; campaignIds: string[]; campaignNames: Record<string, string>; inCampaignAt: Date | null }> = [];
   // leadLinks is keyed by acctKey (rebuildProjectAccounts reads it by acctKey).
   const leadLinksByDomain: Record<string, LeadRef[]> = {};
   for (const [acctKey, acct] of accountByKey) {
@@ -140,16 +152,20 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
       if (!code || !/^LD-/.test(code)) { leadSeq += 1; code = `LD-${pad(leadSeq)}`; }
       leadCodes[ld.key] = code;
       const carry = prevCampaignByCode.get(code) || { campaignIds: [], campaignNames: {}, inCampaignAt: null };
-      docs.push({ projectId, accountId: acct.code, accountDomain: acct.domain, leadId: code, leadRowId: ld.rowId, name: ld.name, title: ld.title, ...carry });
-      (leadLinksByDomain[acctKey] ||= []).push({ id: ld.rowId, code, name: ld.name, title: ld.title });
+      docs.push({ projectId, accountId: acct.code, accountDomain: acct.domain, leadId: code, leadRowId: ld.rowId, name: ld.name, title: ld.title, email: ld.email, ...carry });
+      (leadLinksByDomain[acctKey] ||= []).push({ id: ld.rowId, code, name: ld.name, title: ld.title, email: ld.email });
     }
   }
 
   await AccountLeadLink.deleteMany({ projectId });
   if (docs.length > 0) await AccountLeadLink.insertMany(docs, { ordered: false });
+  // Accounts created from leads (no matching account row) — persisted separately so
+  // rebuildProjectAccounts can materialize them and an accounts-sheet re-sync (which
+  // overwrites `rows`) doesn't wipe them.
+  const leadDerivedRows = [...leadDerived.values()].map((d) => ({ domain: d.domain, company: d.company, rootKey: rootKeyFor(d.domain), dnc: false }));
   await AccountsSheet.updateOne(
     { projectId },
-    { $set: { accountIds, leadCodes, leadLinks: leadLinksByDomain, accountSeq, leadSeq, leadsMappedAt: new Date() } },
+    { $set: { accountIds, leadCodes, leadLinks: leadLinksByDomain, leadDerivedRows, accountSeq, leadSeq, leadsMappedAt: new Date() } },
     { upsert: true },
   );
 

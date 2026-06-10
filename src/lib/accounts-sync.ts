@@ -110,7 +110,7 @@ export async function syncFromGoogleSheet(args: {
     // Free-form mode: the user's chosen sheet columns are the account fields.
     userCols = args.userColumns
       .filter((c) => c.key !== "domain" && c.key !== "company")
-      .map((c) => ({ key: c.key, label: c.label, type: c.type, needles: c.needles && c.needles.length ? c.needles : [c.label.toLowerCase()], custom: true, system: false }));
+      .map((c) => ({ key: c.key, label: c.label, type: c.type, needles: c.needles && c.needles.length ? c.needles : [c.label.toLowerCase()], custom: false, system: false }));
   } else {
     const existingConfig = await AccountsSheet.findOne({ projectId: args.projectId }).select("columns").lean<{ columns?: AccountColumn[] }>();
     const existingUserCols = (existingConfig?.columns || []).filter((c) => !c.system);

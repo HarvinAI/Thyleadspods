@@ -25,7 +25,7 @@ async function actorRole(email: string): Promise<string> {
 }
 
 type ColumnConfig = { key: string; label: string };
-type LeadRef = { id: string; name: string; title: string };
+type LeadRef = { id: string; name: string; title: string; email?: string };
 type AccountLead = { id: string; name: string; email: string; title: string; status: string; campaigns: string[] };
 type AccountCampaign = { id: string; name: string; status: string; leadCount: number };
 type NewsItem = { title: string; url: string; source: string; snippet: string; publishedAt: string; category: string; score: number };
@@ -219,14 +219,22 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const accountLeadsByKey = new Map<string, AccountLead>();
-  for (const cl of campaignLeads) accountLeadsByKey.set(cl.name.toLowerCase(), cl);
-  for (const sl of leads) {
-    const k = (sl.name || "").toLowerCase();
-    if (!k || accountLeadsByKey.has(k)) continue;
-    accountLeadsByKey.set(k, { id: sl.id, name: sl.name, email: "", title: sl.title, status: "", campaigns: [] });
+  // The account's leads ARE the leads mapped from the sheet (account.leadList) —
+  // each enriched with campaign status by matching its email (preferred) or name.
+  // We do NOT add every Smartlead lead that merely shares the domain (that's what
+  // made the count balloon to 13 when the sheet only has 3).
+  const campaignByEmail = new Map(campaignLeads.filter((c) => c.email).map((c) => [c.email.toLowerCase(), c]));
+  const campaignByName = new Map(campaignLeads.map((c) => [c.name.toLowerCase(), c]));
+  let accountLeads: AccountLead[];
+  if (leads.length > 0) {
+    accountLeads = leads.map((sl) => {
+      const email = (sl.email || "").toLowerCase();
+      const cl = (email && campaignByEmail.get(email)) || campaignByName.get((sl.name || "").toLowerCase());
+      return { id: sl.id, name: sl.name, email: sl.email || cl?.email || "", title: sl.title || cl?.title || "", status: cl?.status || "", campaigns: cl?.campaigns || [] };
+    });
+  } else {
+    accountLeads = campaignLeads;
   }
-  const accountLeads = Array.from(accountLeadsByKey.values());
 
   if (accountCampaigns.length === 0) {
     accountCampaigns = (clientCampaigns || []).map((c) => ({ id: c.id, name: c.name, status: (c.status || "").toLowerCase(), leadCount: 0 }));
