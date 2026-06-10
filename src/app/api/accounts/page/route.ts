@@ -6,6 +6,7 @@ import AccountsSheet from "@/lib/models/accounts-sheet";
 import ProjectAccount from "@/lib/models/project-account";
 import InboxThread from "@/lib/models/inbox-thread";
 import { bestStatus } from "@/lib/lead-status";
+import { accountKeyFor } from "@/lib/accounts-domain";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { ensureProjectAccounts } from "@/lib/accounts-collection";
 import { isDemoProject, demoAccountsList } from "@/lib/demo-data";
@@ -218,8 +219,10 @@ export async function GET(req: NextRequest) {
   }
 
   const itemsWithCode = items.map((it) => {
-    const domain = (it as { domain?: string }).domain || "";
-    return { ...(it as Record<string, unknown>), accountCode: accountIds[domain] || "", replyStatus: domainStatus.get(domain.replace(/^www\./, "")) || null };
+    const o = it as { domain?: string; company?: string };
+    const domain = o.domain || "";
+    const acctKey = accountKeyFor(domain, o.company || "");
+    return { ...(it as Record<string, unknown>), accountCode: accountIds[acctKey] || accountIds[domain] || "", replyStatus: domainStatus.get(domain.replace(/^www\./, "")) || null };
   });
 
   const nextCursor = offset + items.length < total ? offset + items.length : null;

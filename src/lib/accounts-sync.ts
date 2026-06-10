@@ -1,7 +1,7 @@
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import AccountsDailySnapshot from "@/lib/models/accounts-daily-snapshot";
 import { fetchTabRows } from "@/lib/google-sheets";
-import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
+import { normalizeDomain, rootKeyFor, accountKeyFor } from "@/lib/accounts-domain";
 import { CATALOG_COLUMNS, detectHeader, type AccountColumn } from "@/lib/accounts-columns";
 import { buildRawExtras, extractExtras, resolveColumnHeaders } from "@/lib/accounts-extract";
 import { rebuildProjectAccounts } from "@/lib/accounts-collection";
@@ -141,9 +141,12 @@ export async function syncFromGoogleSheet(args: {
     const rawDomain = String(r[domainCol] ?? "").trim();
     const domain = normalizeDomain(rawDomain);
     if (!domain) { skippedNoDomain++; continue; }
-    if (seen.has(domain)) continue;
-    seen.add(domain);
     const company = companyCol ? String(r[companyCol] ?? "").trim() : "";
+    // De-dupe by domain AND company, so abb.com "ABB India" and abb.com "ABB"
+    // both survive as separate accounts.
+    const dedupeKey = accountKeyFor(domain, company);
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
     const extras = extractExtras(r, resolvedUserCols);
     const rawExtras = buildRawExtras(r, headers);
     parsed.push({ domain, company, dnc: false, rootKey: rootKeyFor(domain), extras, rawExtras });

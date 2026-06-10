@@ -2,7 +2,7 @@ import AccountsSheet from "@/lib/models/accounts-sheet";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import AccountLeadLink from "@/lib/models/account-lead-link";
 import Project from "@/lib/models/project";
-import { normalizeDomain } from "@/lib/accounts-domain";
+import { normalizeDomain, normalizeCompanyName, accountKeyFor } from "@/lib/accounts-domain";
 
 export type LeadRef = { id: string; code: string; name: string; title: string };
 
@@ -54,7 +54,7 @@ export type BuildResult = {
 export async function buildAccountLeadLinks(projectId: string): Promise<BuildResult> {
   const [acc, ls, project] = await Promise.all([
     AccountsSheet.findOne({ projectId }).select("rows accountIds leadCodes accountSeq leadSeq").lean<{
-      rows?: Array<{ domain: string; dnc?: boolean; rootKey?: string }>;
+      rows?: Array<{ domain: string; company?: string; dnc?: boolean; rootKey?: string }>;
       accountIds?: Record<string, string>;
       leadCodes?: Record<string, string>;
       accountSeq?: number;
@@ -71,21 +71,29 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
   let accountSeq = Number(acc?.accountSeq || 0) || Object.values(prevAccountIds).reduce((mx, c) => Math.max(mx, seqOf(c)), 0);
   let leadSeq = Number(acc?.leadSeq || 0) || Object.values(prevLeadCodes).reduce((mx, c) => Math.max(mx, seqOf(c)), 0);
 
-  // Number accounts in sheet order, reusing any code we already assigned.
-  const accountIds: Record<string, string> = {};
-  const accountIdByDomain = new Map<string, string>();
+  // Number accounts by their identity (domain + company) in sheet order.
+  const accountIds: Record<string, string> = {};                       // acctKey -> code
+  const accountByKey = new Map<string, { code: string; domain: string; companyKey: string }>();
+  const accountsByDomain = new Map<string, Array<{ acctKey: string; companyKey: string }>>();
   for (const r of acc?.rows || []) {
     if (r.dnc) continue;
     const domain = normalizeDomain(r.domain);
-    if (!domain || accountIdByDomain.has(domain)) continue;
-    let code = prevAccountIds[domain];
+    if (!domain) continue;
+    const acctKey = accountKeyFor(domain, r.company || "");
+    if (accountByKey.has(acctKey)) continue;
+    let code = prevAccountIds[acctKey] || prevAccountIds[domain];
     if (!code || !/^AC-/.test(code)) { accountSeq += 1; code = `AC-${token}-${pad(accountSeq)}`; }
-    accountIdByDomain.set(domain, code);
-    accountIds[domain] = code;
+    const companyKey = normalizeCompanyName(r.company || "");
+    accountByKey.set(acctKey, { code, domain, companyKey });
+    accountIds[acctKey] = code;
+    const arr = accountsByDomain.get(domain) || [];
+    arr.push({ acctKey, companyKey });
+    accountsByDomain.set(domain, arr);
   }
 
-  // Group leads under their account domain.
-  const leadsByDomain = new Map<string, Array<{ rowId: string; key: string; name: string; title: string }>>();
+  // Group leads under their account, matched by domain and disambiguated by company
+  // only when a domain has more than one account (e.g. abb.com ABB vs ABB India).
+  const leadsByAcctKey = new Map<string, Array<{ rowId: string; key: string; name: string; title: string }>>();
   const seenKey = new Set<string>();
   for (const lr of ls?.rows || []) {
     const extras = lr.extras || {};
@@ -97,13 +105,23 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
       const at = email.indexOf("@");
       if (at >= 0) domain = normalizeDomain(email.slice(at + 1));
     }
-    if (!domain || !accountIdByDomain.has(domain)) continue;
+    if (!domain) continue;
+    const candidates = accountsByDomain.get(domain);
+    if (!candidates || candidates.length === 0) continue;
+    let acctKey: string | undefined;
+    if (candidates.length === 1) {
+      acctKey = candidates[0].acctKey;
+    } else {
+      const leadCompanyKey = normalizeCompanyName(pick(extras, ["company", "company_name", "account", "organization", "organisation", "account_name"]));
+      acctKey = candidates.find((c) => c.companyKey && c.companyKey === leadCompanyKey)?.acctKey;
+    }
+    if (!acctKey) continue;
     const { key, name, title } = leadKeyFor(domain, extras, lr.id);
     if (seenKey.has(key)) continue;
     seenKey.add(key);
-    const arr = leadsByDomain.get(domain) || [];
+    const arr = leadsByAcctKey.get(acctKey) || [];
     arr.push({ rowId: lr.id, key, name, title });
-    leadsByDomain.set(domain, arr);
+    leadsByAcctKey.set(acctKey, arr);
   }
 
   // Preserve campaign tracking across the delete+reinsert below, keyed by the
@@ -114,15 +132,16 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
   // Number leads account-by-account (account order = numbering order above).
   const leadCodes: Record<string, string> = {};
   const docs: Array<{ projectId: string; accountId: string; accountDomain: string; leadId: string; leadRowId: string; name: string; title: string; campaignIds: string[]; campaignNames: Record<string, string>; inCampaignAt: Date | null }> = [];
+  // leadLinks is keyed by acctKey (rebuildProjectAccounts reads it by acctKey).
   const leadLinksByDomain: Record<string, LeadRef[]> = {};
-  for (const [domain, accountId] of accountIdByDomain) {
-    for (const ld of leadsByDomain.get(domain) || []) {
+  for (const [acctKey, acct] of accountByKey) {
+    for (const ld of leadsByAcctKey.get(acctKey) || []) {
       let code = prevLeadCodes[ld.key];
       if (!code || !/^LD-/.test(code)) { leadSeq += 1; code = `LD-${pad(leadSeq)}`; }
       leadCodes[ld.key] = code;
       const carry = prevCampaignByCode.get(code) || { campaignIds: [], campaignNames: {}, inCampaignAt: null };
-      docs.push({ projectId, accountId, accountDomain: domain, leadId: code, leadRowId: ld.rowId, name: ld.name, title: ld.title, ...carry });
-      (leadLinksByDomain[domain] ||= []).push({ id: ld.rowId, code, name: ld.name, title: ld.title });
+      docs.push({ projectId, accountId: acct.code, accountDomain: acct.domain, leadId: code, leadRowId: ld.rowId, name: ld.name, title: ld.title, ...carry });
+      (leadLinksByDomain[acctKey] ||= []).push({ id: ld.rowId, code, name: ld.name, title: ld.title });
     }
   }
 
@@ -134,5 +153,5 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
     { upsert: true },
   );
 
-  return { accounts: accountIdByDomain.size, leads: docs.length, links: docs.length, accountIds, leadLinksByDomain };
+  return { accounts: accountByKey.size, leads: docs.length, links: docs.length, accountIds, leadLinksByDomain };
 }

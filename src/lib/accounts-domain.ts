@@ -30,6 +30,16 @@ export function normalizeCompanyName(name: string): string {
   return (kept.length > 0 ? kept : base.split(" ")).join("");
 }
 
+// The identity of an account = its domain AND its company. Two rows at the same
+// domain but different company are DIFFERENT accounts (e.g. abb.com "ABB India" vs
+// abb.com "ABB"). Used everywhere an account is keyed (sync dedup, ProjectAccount
+// identity, lead↔account links).
+export function accountKeyFor(domain: string, company?: string): string {
+  const d = normalizeDomain(domain);
+  const c = normalizeCompanyName(company || "");
+  return c ? `${d}#${c}` : d;
+}
+
 type Groupable = { domain: string; company?: string; rootKey?: string };
 
 function coreToken(item: Groupable): string {
@@ -37,15 +47,19 @@ function coreToken(item: Groupable): string {
   return stored || rootKeyFor(item.domain) || normalizeDomain(item.domain);
 }
 
-// Group accounts ONLY by their exact second-level label (the brand name minus the
-// TLD): adani.com + adani.ae + adani.au all share the label "adani" → one account.
-// adani.com vs adanidefence.com vs adanipower.com have DIFFERENT labels → separate
-// accounts. We deliberately do NOT merge by shared prefix or by company name —
-// that wrongly collapsed distinct companies (e.g. all "Adani Group" rows) into one.
+// Group accounts by BOTH the second-level domain label AND the company name — two
+// accounts merge only when both match:
+//   adani.com + adani.ae + adani.au, all company "Adani" → one account (same brand,
+//     different TLD).
+//   adani.com vs adanidefence.com vs adanipower.com → different labels → separate.
+//   abb.com "ABB India" vs abb.com "ABB" → same label but different company → SEPARATE.
+// We deliberately do NOT merge by shared prefix (that collapsed distinct brands).
 export function groupAccountRows<T extends Groupable>(items: T[]): T[][] {
   const buckets = new Map<string, T[]>();
   for (let i = 0; i < items.length; i++) {
-    const key = coreToken(items[i]) || `__row_${i}`;
+    const sld = coreToken(items[i]);
+    const company = normalizeCompanyName(items[i].company || "");
+    const key = sld && company ? `${sld}|${company}` : sld || company || `__row_${i}`;
     const arr = buckets.get(key);
     if (arr) arr.push(items[i]);
     else buckets.set(key, [items[i]]);

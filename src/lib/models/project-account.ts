@@ -5,6 +5,7 @@ const modelName = "ProjectAccount";
 const ProjectAccountSchema = new Schema({
   projectId: { type: String, required: true, index: true },
   domain: { type: String, required: true },
+  acctKey: { type: String, default: "", index: true },
   company: { type: String, default: "" },
   rootKey: { type: String, default: "" },
   dnc: { type: Boolean, default: false },
@@ -26,7 +27,8 @@ const ProjectAccountSchema = new Schema({
   syncedAt: { type: Date, default: null },
 }, { timestamps: true });
 
-ProjectAccountSchema.index({ projectId: 1, domain: 1 }, { unique: true });
+ProjectAccountSchema.index({ projectId: 1, acctKey: 1 }, { unique: true });
+ProjectAccountSchema.index({ projectId: 1, domain: 1 });
 ProjectAccountSchema.index({ projectId: 1, score: -1 });
 ProjectAccountSchema.index({ projectId: 1, signalScore: -1 });
 ProjectAccountSchema.index({ projectId: 1, company: 1 });

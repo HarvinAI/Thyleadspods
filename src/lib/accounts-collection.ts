@@ -1,7 +1,7 @@
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import ProjectAccount from "@/lib/models/project-account";
 import { accountDemoScore } from "@/lib/account-score";
-import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
+import { normalizeDomain, rootKeyFor, accountKeyFor } from "@/lib/accounts-domain";
 
 type StoredRow = { domain: string; company: string; dnc: boolean; rootKey: string; extras?: Record<string, string> };
 type LeadRef = { id: string; name: string; title: string };
@@ -65,8 +65,8 @@ export async function rebuildProjectAccounts(projectId: string): Promise<number>
   const keys = detectScoreKeys(columns, rows[0]?.extras || {});
   const demoEnabled = !keys.finalScore && !!(keys.mau || keys.category);
 
-  const leadsFor = (domain: string): LeadRef[] => {
-    const refs = linksMap[domain] || linksMap[normalizeDomain(domain)];
+  const leadsFor = (acctKey: string, domain: string): LeadRef[] => {
+    const refs = linksMap[acctKey] || linksMap[domain] || linksMap[normalizeDomain(domain)];
     return Array.isArray(refs) ? refs : [];
   };
   const tagsFor = (domain: string): string[] => {
@@ -77,7 +77,8 @@ export async function rebuildProjectAccounts(projectId: string): Promise<number>
   const now = new Date();
   const ops = rows.map((r) => {
     const extras = r.extras || {};
-    const leadList = leadsFor(r.domain);
+    const acctKey = accountKeyFor(r.domain, r.company);
+    const leadList = leadsFor(acctKey, r.domain);
     const leadCount = leadList.length;
     const realFinal = parseScore(keys.finalScore ? extras[keys.finalScore] : undefined);
     const score = realFinal != null
@@ -96,11 +97,12 @@ export async function rebuildProjectAccounts(projectId: string): Promise<number>
       || manualRoots.has(r.rootKey || rootKeyFor(r.domain));
     return {
       updateOne: {
-        filter: { projectId, domain: r.domain },
+        filter: { projectId, acctKey },
         update: {
           $set: {
             projectId,
             domain: r.domain,
+            acctKey,
             company: r.company || "",
             rootKey: r.rootKey || rootKeyFor(r.domain) || r.domain,
             dnc,
