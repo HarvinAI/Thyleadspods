@@ -89,7 +89,14 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
   const seenKey = new Set<string>();
   for (const lr of ls?.rows || []) {
     const extras = lr.extras || {};
-    const domain = normalizeDomain(pick(extras, ["website", "domain", "company_website", "url"]));
+    // Prefer an explicit website/domain column; fall back to the email's domain so
+    // a lead with only an email still maps to its account.
+    let domain = normalizeDomain(pick(extras, ["website", "domain", "company_website", "company_domain", "url", "site"]));
+    if (!domain) {
+      const email = pick(extras, ["email", "email_address", "work_email", "business_email"]);
+      const at = email.indexOf("@");
+      if (at >= 0) domain = normalizeDomain(email.slice(at + 1));
+    }
     if (!domain || !accountIdByDomain.has(domain)) continue;
     const { key, name, title } = leadKeyFor(domain, extras, lr.id);
     if (seenKey.has(key)) continue;

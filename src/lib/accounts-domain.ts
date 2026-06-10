@@ -30,8 +30,6 @@ export function normalizeCompanyName(name: string): string {
   return (kept.length > 0 ? kept : base.split(" ")).join("");
 }
 
-const MIN_PREFIX_LEN = 5;
-
 type Groupable = { domain: string; company?: string; rootKey?: string };
 
 function coreToken(item: Groupable): string {
@@ -39,53 +37,18 @@ function coreToken(item: Groupable): string {
   return stored || rootKeyFor(item.domain) || normalizeDomain(item.domain);
 }
 
+// Group accounts ONLY by their exact second-level label (the brand name minus the
+// TLD): adani.com + adani.ae + adani.au all share the label "adani" → one account.
+// adani.com vs adanidefence.com vs adanipower.com have DIFFERENT labels → separate
+// accounts. We deliberately do NOT merge by shared prefix or by company name —
+// that wrongly collapsed distinct companies (e.g. all "Adani Group" rows) into one.
 export function groupAccountRows<T extends Groupable>(items: T[]): T[][] {
-  const n = items.length;
-  const parent = Array.from({ length: n }, (_, i) => i);
-  const find = (x: number): number => {
-    let r = x;
-    while (parent[r] !== r) r = parent[r];
-    while (parent[x] !== r) { const nx = parent[x]; parent[x] = r; x = nx; }
-    return r;
-  };
-  const union = (a: number, b: number) => {
-    const ra = find(a), rb = find(b);
-    if (ra !== rb) parent[ra] = rb;
-  };
-
-  const byCompany = new Map<string, number>();
-  for (let i = 0; i < n; i++) {
-    const c = normalizeCompanyName(items[i].company || "");
-    if (!c) continue;
-    const first = byCompany.get(c);
-    if (first === undefined) byCompany.set(c, i);
-    else union(i, first);
-  }
-
-  const byCore = new Map<string, number>();
-  for (let i = 0; i < n; i++) {
-    const c = coreToken(items[i]);
-    if (!c) continue;
-    const first = byCore.get(c);
-    if (first === undefined) byCore.set(c, i);
-    else union(i, first);
-  }
-
-  const sortedCores = [...byCore.keys()].sort();
-  const stack: string[] = [];
-  for (const core of sortedCores) {
-    while (stack.length && !core.startsWith(stack[stack.length - 1])) stack.pop();
-    const top = stack[stack.length - 1];
-    if (top && top.length >= MIN_PREFIX_LEN) union(byCore.get(top)!, byCore.get(core)!);
-    stack.push(core);
-  }
-
-  const buckets = new Map<number, T[]>();
-  for (let i = 0; i < n; i++) {
-    const root = find(i);
-    const arr = buckets.get(root);
+  const buckets = new Map<string, T[]>();
+  for (let i = 0; i < items.length; i++) {
+    const key = coreToken(items[i]) || `__row_${i}`;
+    const arr = buckets.get(key);
     if (arr) arr.push(items[i]);
-    else buckets.set(root, [items[i]]);
+    else buckets.set(key, [items[i]]);
   }
   return [...buckets.values()];
 }

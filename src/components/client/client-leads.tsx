@@ -30,6 +30,15 @@ const STATUS_TONE: Record<string, string> = {
   rose: "bg-rose-100 text-rose-700",
 };
 
+const STATUS_DOT: Record<string, string> = {
+  emerald: "bg-emerald-500",
+  violet: "bg-violet-500",
+  sky: "bg-sky-500",
+  amber: "bg-amber-500",
+  slate: "bg-slate-400",
+  rose: "bg-rose-500",
+};
+
 type LeadGoogleSheetMeta = {
   sheetUrl: string;
   spreadsheetId: string;
@@ -57,6 +66,7 @@ type LeadListResponse = {
 export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void }) {
   const { data, loading, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -153,14 +163,29 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) => {
+    const matchesStatus = (r: LeadRow): boolean => {
+      if (statusFilter === "all") return true;
+      if (statusFilter === "in_campaign") return !!r.inCampaign;
+      if (statusFilter === "none") return !r.replyStatus && !r.inCampaign;
+      return r.replyStatus?.key === statusFilter;
+    };
+    const base = rows.filter(matchesStatus);
+    if (!q) return base;
+    return base.filter((r) => {
       for (const v of Object.values(r.extras || {})) {
         if (String(v).toLowerCase().includes(q)) return true;
       }
       return false;
     });
-  }, [rows, search]);
+  }, [rows, search, statusFilter]);
+
+  // Distinct reply statuses present, for the filter chips.
+  const statusOptions = useMemo(() => {
+    const seen = new Map<string, { key: string; label: string; tone: string }>();
+    for (const r of rows) if (r.replyStatus) seen.set(r.replyStatus.key, { key: r.replyStatus.key, label: r.replyStatus.label, tone: r.replyStatus.tone });
+    return [...seen.values()];
+  }, [rows]);
+  const anyInCampaign = useMemo(() => rows.some((r) => r.inCampaign), [rows]);
 
   function colLetter(n: number): string {
     let s = "";
@@ -407,7 +432,25 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           />
         </div>
       ) : (
-      <div className="min-h-[calc(100vh-200px)] max-h-[calc(100vh-110px)] overflow-auto">
+      <>
+      {(statusOptions.length > 0 || anyInCampaign) && (
+        <div className="flex items-center gap-1.5 px-2 py-2 flex-wrap border-b border-slate-100">
+          <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 mr-1">Status</span>
+          <button onClick={() => setStatusFilter("all")} className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === "all" ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>All</button>
+          {statusOptions.map((s) => (
+            <button key={s.key} onClick={() => setStatusFilter(statusFilter === s.key ? "all" : s.key)} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === s.key ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[s.tone] || "bg-sky-500"}`} /> {s.label}
+            </button>
+          ))}
+          {anyInCampaign && (
+            <button onClick={() => setStatusFilter(statusFilter === "in_campaign" ? "all" : "in_campaign")} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === "in_campaign" ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" /> In Campaign
+            </button>
+          )}
+          <button onClick={() => setStatusFilter(statusFilter === "none" ? "all" : "none")} className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === "none" ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>No reply</button>
+        </div>
+      )}
+      <div className="min-h-[calc(100vh-240px)] max-h-[calc(100vh-150px)] overflow-auto">
         {loading && rows.length === 0 ? (
           <div className="flex items-center justify-center py-16 text-sm text-slate-400">
             <Loader2 size={14} className="animate-spin mr-2" /> Loading leads…
@@ -430,7 +473,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               <tr className="sticky top-0 z-20 bg-[#f1f3f4] text-slate-600">
                 <th className="sticky left-0 z-30 bg-[#f1f3f4] w-8 h-7 px-1 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
                 <th className="sticky left-8 z-30 bg-[#f1f3f4] w-9 h-7 px-1 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
-                <th className="h-7 px-3 border-b border-r border-slate-300 bg-violet-50/50 text-[10.5px] font-semibold text-center min-w-[130px]"></th>
                 {columns.map((_, idx) => (
                   <th key={`letter-${idx}`} className="h-7 px-3 border-b border-r border-slate-300 text-[10.5px] font-semibold text-center min-w-[140px]">
                     {colLetter(idx)}
@@ -449,7 +491,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                   />
                 </th>
                 <th className="sticky left-8 z-30 bg-[#f8f9fa] w-9 h-9 px-1 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">1</th>
-                <th className="h-9 px-3 border-b border-r border-slate-300 bg-violet-50/50 text-left text-[11.5px] font-semibold text-slate-700 min-w-[130px] whitespace-nowrap">Status</th>
                 {columns.map((c, idx) => (
                   <th
                     key={c.key}
@@ -495,16 +536,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
                     />
                   </td>
-                  <td className={`sticky left-8 z-10 w-9 h-8 px-1 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>{i + 2}</td>
-                  <td className="h-8 px-3 border-b border-r border-slate-200 bg-violet-50/20 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1.5">
-                      {r.replyStatus ? (
-                        <span title={r.replyStatus.repliedAt ? `Replied ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : "Replied"} className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${STATUS_TONE[r.replyStatus.tone] || STATUS_TONE.sky}`}>{r.replyStatus.label}</span>
-                      ) : r.inCampaign ? (
-                        <span title={r.campaignName ? `In campaign: ${r.campaignName}` : "In a campaign"} className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700">In Campaign</span>
-                      ) : <span className="text-slate-300">—</span>}
-                      {r.replyStatus && r.inCampaign && <span title={r.campaignName ? `In campaign: ${r.campaignName}` : "In a campaign"} className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />}
-                    </span>
+                  <td title={r.replyStatus ? r.replyStatus.label + (r.replyStatus.repliedAt ? ` · ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : "") : r.inCampaign ? (r.campaignName ? `In campaign: ${r.campaignName}` : "In a campaign") : ""} className={`sticky left-8 z-10 w-9 h-8 px-1 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums relative ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>
+                    {i + 2}
+                    {(r.replyStatus || r.inCampaign) && <span className={`absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${r.replyStatus ? (STATUS_DOT[r.replyStatus.tone] || "bg-sky-500") : "bg-indigo-500"}`} />}
                   </td>
                   {columns.map((c) => {
                     const v = r.extras?.[c.key] || "";
@@ -528,6 +562,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           </table>
         )}
       </div>
+      </>
       )}
 
       {sheetModalOpen && (
