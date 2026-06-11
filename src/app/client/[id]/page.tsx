@@ -4667,7 +4667,21 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
         })}
       </div>
 
-      {step === 1 && (
+      {step === 1 && (selected ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-3 min-w-0">
+              <button onClick={() => setSelectedId("")} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg shrink-0"><ArrowLeft size={14} /> Watchlists</button>
+              <div className="min-w-0">
+                <h1 className="text-[18px] font-bold text-slate-900 truncate inline-flex items-center gap-2"><Star size={17} className="text-amber-500 shrink-0" /> {selected.name}</h1>
+                <p className="text-[11.5px] text-slate-500">{selected.count} account{selected.count === 1 ? "" : "s"} shortlisted</p>
+              </div>
+            </div>
+            <button onClick={goToIcp} disabled={selected.count === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50 shrink-0">Continue to ICP Setup <ChevronRight size={14} /></button>
+          </div>
+          <LeadAccountsSection key={selectedId} projectId={projectId} clientName={clientName} actorEmail={actorEmail} onOpenLead={onOpenLead} isAdmin={isAdmin} watchlistId={selectedId} onWatchlistMutated={load} hideStats />
+        </div>
+      ) : (
         <div>
           <div className="flex items-start justify-between gap-3 mb-4">
             <div>
@@ -4697,43 +4711,29 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
               </div>
             </section>
           ) : (
-            <>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                {lists.map((w) => {
-                  const active = selectedId === w.id;
-                  return (
-                    <div key={w.id} onClick={() => setSelectedId(w.id)} className={`group relative bg-white border rounded-xl p-4 cursor-pointer transition-all ${active ? "border-[#6800FF] ring-2 ring-[#6800FF]/15" : "border-slate-200 hover:border-slate-300 hover:shadow-sm"}`}>
-                      <div className="flex items-start justify-between">
-                        <span className="w-9 h-9 rounded-lg bg-amber-50 text-amber-500 inline-flex items-center justify-center"><Star size={17} /></span>
-                        <span className="hidden group-hover:inline-flex items-center gap-0.5">
-                          <button onClick={(e) => { e.stopPropagation(); setRenamingId(w.id); setRenameValue(w.name); }} className="inline-flex items-center justify-center w-6 h-6 text-slate-400 hover:text-[#6800FF] hover:bg-slate-50 rounded-md" title="Rename"><Pencil size={12} /></button>
-                          <button onClick={(e) => { e.stopPropagation(); void deleteList(w.id, w.name); }} className="inline-flex items-center justify-center w-6 h-6 text-slate-400 hover:text-rose-500 hover:bg-slate-50 rounded-md" title="Delete"><Trash2 size={12} /></button>
-                        </span>
-                      </div>
-                      {renamingId === w.id ? (
-                        <input autoFocus value={renameValue} onChange={(e) => setRenameValue(e.target.value)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Enter") void renameList(w.id); if (e.key === "Escape") setRenamingId(""); }} onBlur={() => void renameList(w.id)} className="w-full mt-3 px-2 py-1 text-[14px] font-bold bg-white border border-[#6800FF] rounded focus:outline-none" />
-                      ) : (
-                        <h3 className={`text-[14px] font-bold mt-3 truncate ${active ? "text-[#6800FF]" : "text-slate-900"}`} title={w.name}>{w.name}</h3>
-                      )}
-                      <p className="text-[11.5px] text-slate-400 mt-0.5">{w.count} account{w.count === 1 ? "" : "s"}</p>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {selected && (
-                <div className="mt-4 space-y-3">
-                  <div className="flex items-center justify-between gap-3 bg-violet-50 border border-[#6800FF]/20 rounded-xl px-4 py-3 flex-wrap">
-                    <p className="text-[13px] text-slate-700"><b className="text-[#6800FF]">{selected.name}</b> · {selected.count} account{selected.count === 1 ? "" : "s"} shortlisted</p>
-                    <button onClick={goToIcp} disabled={selected.count === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50">Continue to ICP Setup <ChevronRight size={14} /></button>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+              {lists.map((w) => (
+                <div key={w.id} onClick={() => setSelectedId(w.id)} className="group relative bg-white border border-slate-200 rounded-xl p-4 cursor-pointer transition-all hover:border-[#6800FF] hover:shadow-sm">
+                  <div className="flex items-start justify-between">
+                    <span className="w-9 h-9 rounded-lg bg-amber-50 text-amber-500 inline-flex items-center justify-center"><Star size={17} /></span>
+                    <span className="hidden group-hover:inline-flex items-center gap-0.5">
+                      <button onClick={(e) => { e.stopPropagation(); setRenamingId(w.id); setRenameValue(w.name); }} className="inline-flex items-center justify-center w-6 h-6 text-slate-400 hover:text-[#6800FF] hover:bg-slate-50 rounded-md" title="Rename"><Pencil size={12} /></button>
+                      <button onClick={(e) => { e.stopPropagation(); void deleteList(w.id, w.name); }} className="inline-flex items-center justify-center w-6 h-6 text-slate-400 hover:text-rose-500 hover:bg-slate-50 rounded-md" title="Delete"><Trash2 size={12} /></button>
+                    </span>
                   </div>
-                  <LeadAccountsSection key={selectedId} projectId={projectId} clientName={clientName} actorEmail={actorEmail} onOpenLead={onOpenLead} isAdmin={isAdmin} watchlistId={selectedId} onWatchlistMutated={load} />
+                  {renamingId === w.id ? (
+                    <input autoFocus value={renameValue} onChange={(e) => setRenameValue(e.target.value)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Enter") void renameList(w.id); if (e.key === "Escape") setRenamingId(""); }} onBlur={() => void renameList(w.id)} className="w-full mt-3 px-2 py-1 text-[14px] font-bold bg-white border border-[#6800FF] rounded focus:outline-none" />
+                  ) : (
+                    <h3 className="text-[14px] font-bold mt-3 truncate text-slate-900 group-hover:text-[#6800FF]" title={w.name}>{w.name}</h3>
+                  )}
+                  <p className="text-[11.5px] text-slate-400 mt-0.5">{w.count} account{w.count === 1 ? "" : "s"}</p>
+                  <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#6800FF] opacity-0 group-hover:opacity-100 transition-opacity">Open <ChevronRight size={12} /></span>
                 </div>
-              )}
-            </>
+              ))}
+            </div>
           )}
         </div>
-      )}
+      ))}
 
       {step === 2 && (
         <section className="bg-white border border-slate-200 rounded-xl p-5">
