@@ -157,7 +157,7 @@ export async function GET(req: NextRequest) {
     ? mergeWithDefaults(snapshot.columns)
     : defaultLeadColumns();
   const columns = applyColumnOrder(sortForDisplay(mergedCols), snapshot.columnOrder)
-    .map((c) => ({ ...c, custom: !!c.custom && !c.sourceHeader }));
+    .map((c) => ({ ...c, system: false, custom: !!c.custom && !c.sourceHeader }));
 
   const gsOut = snapshot.googleSheet?.spreadsheetId
     ? {

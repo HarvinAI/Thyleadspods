@@ -227,6 +227,11 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   }
 
   const filteredIds = useMemo(() => filtered.map((r) => r.id), [filtered]);
+  // Cap rendered DOM rows so switching to a 10k+ lead list stays snappy. Selection,
+  // export and counts still operate on the full filtered set, not just what's shown.
+  const RENDER_CAP = 600;
+  const visibleRows = useMemo(() => filtered.slice(0, RENDER_CAP), [filtered]);
+  const capped = filtered.length > RENDER_CAP;
   const selectedVisible = useMemo(() => filteredIds.filter((id) => selected.has(id)), [filteredIds, selected]);
   const allVisibleSelected = filteredIds.length > 0 && selectedVisible.length === filteredIds.length;
   const someVisibleSelected = selectedVisible.length > 0 && !allVisibleSelected;
@@ -527,7 +532,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             <thead>
               <tr className="sticky top-0 z-20 bg-[#f1f3f4] text-slate-600">
                 <th className="sticky left-0 z-30 bg-[#f1f3f4] w-8 h-7 px-1 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
-                <th className="sticky left-8 z-30 bg-[#f1f3f4] w-9 h-7 px-1 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
+                <th className="sticky left-8 z-30 bg-[#f1f3f4] w-[120px] min-w-[120px] h-7 px-1 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
                 {columns.map((_, idx) => (
                   <th key={`letter-${idx}`} className="h-7 px-3 border-b border-r border-slate-300 text-[10.5px] font-semibold text-center min-w-[140px]">
                     {colLetter(idx)}
@@ -545,7 +550,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
                   />
                 </th>
-                <th className="sticky left-8 z-30 bg-[#f8f9fa] w-9 h-9 px-1 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">1</th>
+                <th className="sticky left-8 z-30 bg-[#f8f9fa] w-[120px] min-w-[120px] h-9 px-2 border-b border-r border-slate-300 text-[10.5px] font-bold text-left text-slate-500">Status</th>
                 {columns.map((c, idx) => (
                   <th
                     key={c.key}
@@ -573,7 +578,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               </tr>
             </thead>
             <tbody>
-              {filtered.map((r, i) => {
+              {visibleRows.map((r, i) => {
                 const isSelected = selected.has(r.id);
                 const isFocused = highlightId === r.id;
                 return (
@@ -591,9 +596,15 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
                     />
                   </td>
-                  <td title={r.replyStatus ? r.replyStatus.label + (r.replyStatus.repliedAt ? ` · ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : "") : r.inCampaign ? (r.campaignName ? `In campaign: ${r.campaignName}` : "In a campaign") : ""} className={`sticky left-8 z-10 w-9 h-8 px-1 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums relative ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>
-                    {i + 2}
-                    {(r.replyStatus || r.inCampaign) && <span className={`absolute top-1 right-1 w-1.5 h-1.5 rounded-full ${r.replyStatus ? (STATUS_DOT[r.replyStatus.tone] || "bg-sky-500") : "bg-indigo-500"}`} />}
+                  <td title={r.replyStatus ? r.replyStatus.label + (r.replyStatus.repliedAt ? ` · ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : "") : r.inCampaign ? (r.campaignName ? `In campaign: ${r.campaignName}` : "In a campaign") : ""} className={`sticky left-8 z-10 w-[120px] min-w-[120px] h-8 px-2 border-b border-r border-slate-200 ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>
+                    <span className="inline-flex items-center gap-1.5 w-full">
+                      <span className="text-[10px] font-semibold text-slate-400 tabular-nums shrink-0">{i + 2}</span>
+                      {r.replyStatus ? (
+                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide truncate ${STATUS_TONE[r.replyStatus.tone] || STATUS_TONE.sky}`}>{r.replyStatus.label}</span>
+                      ) : r.inCampaign ? (
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-indigo-100 text-indigo-700">In Camp</span>
+                      ) : <span className="text-slate-300 text-[10px]">—</span>}
+                    </span>
                   </td>
                   {columns.map((c) => {
                     const v = r.extras?.[c.key] || "";
@@ -616,6 +627,11 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             </tbody>
           </table>
         )}
+        {capped && (
+          <p className="text-center text-[11.5px] text-slate-500 py-3 border-t border-slate-100">
+            Showing the first <b>{RENDER_CAP.toLocaleString()}</b> of <b>{filtered.length.toLocaleString()}</b> leads — use search or a stage filter to narrow. Export, select-all and counts still cover all {filtered.length.toLocaleString()}.
+          </p>
+        )}
       </div>
       </>
       )}
@@ -634,9 +650,10 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         <SharedManageColumnsModal
           apiPath="/api/leads/columns"
           scopeLabel="Leads"
+          persistAllColumns
           actor={actorEmail}
           projectId={projectId}
-          current={(data?.columns || []) as ManageColumn[]}
+          current={(data?.columns || []).filter((c) => !c.system) as ManageColumn[]}
           initialHidden={data?.hiddenDefaultKeys || []}
           onClose={() => setColumnsModalOpen(false)}
           onSaved={async () => { setColumnsModalOpen(false); await fetchData(); }}
