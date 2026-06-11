@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
-import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical } from "lucide-react";
+import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
 import { LEAD_STAGES, stageLabel } from "@/lib/lead-stages";
@@ -15,6 +15,11 @@ const STAGE_ACCENT: Record<string, string> = {
   emerald: "bg-emerald-100 text-emerald-700 ring-emerald-200",
   rose: "bg-rose-100 text-rose-700 ring-rose-200",
 };
+
+function LeadAvatar({ name }: { name: string }) {
+  const initials = (name || "?").trim().split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "?";
+  return <span className="w-7 h-7 rounded-full bg-violet-100 text-[#6800FF] text-[10px] font-bold flex items-center justify-center shrink-0">{initials}</span>;
+}
 
 type SheetTab = { title: string; sheetId: number; rowCount: number; columnCount: number };
 
@@ -48,6 +53,25 @@ const STATUS_DOT: Record<string, string> = {
   slate: "bg-slate-400",
   rose: "bg-rose-500",
 };
+
+const CARD_TONE: Record<string, { chip: string; bar: string }> = {
+  emerald: { chip: "bg-emerald-100 text-emerald-700", bar: "bg-emerald-500" },
+  amber: { chip: "bg-amber-100 text-amber-700", bar: "bg-amber-500" },
+  slate: { chip: "bg-slate-100 text-slate-600", bar: "bg-slate-400" },
+  sky: { chip: "bg-sky-100 text-sky-700", bar: "bg-sky-500" },
+  violet: { chip: "bg-violet-100 text-violet-700", bar: "bg-violet-500" },
+  rose: { chip: "bg-rose-100 text-rose-700", bar: "bg-rose-500" },
+};
+
+const LEAD_CARDS: Array<{ key: string; label: string; tone: string; icon: ComponentType<{ size?: number; className?: string }>; clickable: boolean }> = [
+  { key: "verified_accounts", label: "Verified Accounts", tone: "emerald", icon: BadgeCheck, clickable: false },
+  { key: "icp_in_progress", label: "ICP Enrichment in progress", tone: "amber", icon: Sparkles, clickable: true },
+  { key: "unverified_icp", label: "Unverified ICP", tone: "slate", icon: AlertTriangle, clickable: true },
+  { key: "email_enrichment", label: "Email Enrichment", tone: "sky", icon: Mail, clickable: true },
+  { key: "email_verified", label: "Email Verified", tone: "violet", icon: CheckCircle2, clickable: true },
+  { key: "final", label: "Final Lead List", tone: "emerald", icon: ListChecks, clickable: true },
+  { key: "junk", label: "Junk Leads", tone: "rose", icon: Trash2, clickable: true },
+];
 
 type LeadGoogleSheetMeta = {
   sheetUrl: string;
@@ -409,23 +433,30 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         </div>
       )}
 
-      <div className="px-4 pt-3">
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 px-3 py-2" title="Verified accounts (source for ICP enrichment)">
-            <p className="text-[9.5px] font-bold uppercase tracking-wider text-emerald-700/70 leading-tight">Verified Accounts</p>
-            <p className="text-[18px] font-bold text-emerald-700 mt-0.5">{(data?.verifiedAccounts ?? 0).toLocaleString()}</p>
-          </div>
-          {LEAD_STAGES.map((s) => {
-            const count = data?.stageCounts?.[s.key] ?? 0;
-            const on = stageFilter === s.key;
-            return (
-              <button key={s.key} onClick={() => setStageFilter(on ? "all" : s.key)} className={`text-left rounded-xl border px-3 py-2 transition-colors ${on ? "border-[#6800FF] ring-2 ring-[#6800FF]/15 bg-violet-50/40" : "border-slate-200 bg-white hover:border-slate-300"}`}>
-                <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 leading-tight truncate" title={s.label}>{s.label}</p>
-                <p className={`text-[18px] font-bold mt-0.5 ${STAGE_ACCENT[s.tone]?.split(" ")[1] || "text-slate-700"}`}>{count.toLocaleString()}</p>
-              </button>
-            );
-          })}
-        </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 mb-4">
+        {LEAD_CARDS.map((card) => {
+          const value = card.key === "verified_accounts" ? (data?.verifiedAccounts ?? 0) : (data?.stageCounts?.[card.key] ?? 0);
+          const pct = rows.length ? Math.round((value / rows.length) * 100) : 0;
+          const t = CARD_TONE[card.tone] || CARD_TONE.slate;
+          const Icon = card.icon;
+          const on = card.clickable && stageFilter === card.key;
+          const content = (
+            <>
+              <div className="flex items-start justify-between">
+                <span className={`w-8 h-8 rounded-md flex items-center justify-center ${t.chip}`}><Icon size={15} /></span>
+                <span className="text-[11px] font-semibold text-slate-400">{card.key === "verified_accounts" ? "" : `${pct}%`}</span>
+              </div>
+              <p className="text-[26px] font-bold text-slate-900 mt-2 tabular-nums leading-none">{value.toLocaleString()}</p>
+              <p className="text-[11.5px] font-semibold text-slate-500 mt-1 truncate" title={card.label}>{card.label}</p>
+              <div className="mt-2.5 h-1 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${t.bar}`} style={{ width: `${Math.min(100, card.key === "verified_accounts" ? 100 : pct)}%` }} /></div>
+            </>
+          );
+          return card.clickable ? (
+            <button key={card.key} onClick={() => setStageFilter(on ? "all" : card.key)} className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-all ${on ? "border-[#6800FF] ring-2 ring-[#6800FF]/15" : "border-slate-200 hover:border-slate-300"}`}>{content}</button>
+          ) : (
+            <div key={card.key} className="rounded-2xl border border-slate-200 bg-white px-4 py-3.5">{content}</div>
+          );
+        })}
       </div>
 
       {selected.size > 0 && (
@@ -528,19 +559,10 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             )}
           </div>
         ) : (
-          <table className="border-collapse text-[12.5px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0" style={{ minWidth: "100%" }}>
+          <table className="w-full border-collapse text-[12.5px]" style={{ minWidth: "100%" }}>
             <thead>
-              <tr className="sticky top-0 z-20 bg-[#f1f3f4] text-slate-600">
-                <th className="sticky left-0 z-30 bg-[#f1f3f4] w-8 h-7 px-1 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
-                <th className="sticky left-8 z-30 bg-[#f1f3f4] w-[120px] min-w-[120px] h-7 px-1 border-b border-r border-slate-300 text-[10.5px] font-semibold"></th>
-                {columns.map((_, idx) => (
-                  <th key={`letter-${idx}`} className="h-7 px-3 border-b border-r border-slate-300 text-[10.5px] font-semibold text-center min-w-[140px]">
-                    {colLetter(idx)}
-                  </th>
-                ))}
-              </tr>
-              <tr className="sticky top-7 z-20 bg-white text-slate-700">
-                <th className="sticky left-0 z-30 bg-[#f8f9fa] w-8 h-9 px-1 border-b border-r border-slate-300 text-center">
+              <tr className="sticky top-0 z-20 bg-white">
+                <th className="sticky left-0 z-30 bg-white w-10 px-3 py-2.5 text-center border-b border-slate-200">
                   <input
                     type="checkbox"
                     aria-label="Select all visible leads"
@@ -550,7 +572,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
                   />
                 </th>
-                <th className="sticky left-8 z-30 bg-[#f8f9fa] w-[120px] min-w-[120px] h-9 px-2 border-b border-r border-slate-300 text-[10.5px] font-bold text-left text-slate-500">Status</th>
+                <th className="sticky left-10 z-30 bg-white w-[120px] min-w-[120px] px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">Status</th>
                 {columns.map((c, idx) => (
                   <th
                     key={c.key}
@@ -561,16 +583,13 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     onDrop={() => { const from = dragColIdx.current; dragColIdx.current = null; setDragOverIdx(null); if (from !== null) reorderColumns(from, idx); }}
                     onDragEnd={() => { dragColIdx.current = null; setDragOverIdx(null); }}
                     title="Drag to reorder column"
-                    className={`h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-[160px] cursor-move select-none ${dragOverIdx === idx ? "bg-[#6800FF]/10 border-l-2 border-l-[#6800FF]" : ""}`}
+                    className={`px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 min-w-[160px] cursor-move select-none whitespace-nowrap ${dragOverIdx === idx ? "bg-violet-50 border-l-2 border-l-[#6800FF]" : ""}`}
                   >
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1.5">
                       <GripVertical size={11} className="text-slate-300 shrink-0" />
                       <span>{c.label}</span>
-                      {c.sourceHeader && c.sourceHeader !== c.label && (
-                        <span className="ml-0.5 text-[10px] font-normal text-slate-400" title={`mapped from "${c.sourceHeader}"`}>· {c.sourceHeader}</span>
-                      )}
                       {!c.sourceHeader && (
-                        <span className="ml-0.5 text-[10px] font-normal text-amber-600" title="No matching column found in your sheet. Rename the sheet header to match this label.">· unmapped</span>
+                        <span className="ml-0.5 text-[9px] font-normal text-amber-600 normal-case" title="No matching column found in your sheet. Rename the sheet header to match this label.">· unmapped</span>
                       )}
                     </span>
                   </th>
@@ -585,9 +604,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 <tr
                   key={r.id || i}
                   ref={(el) => { if (el && r.id) rowRefs.current.set(r.id, el); }}
-                  className={isFocused ? "bg-[#6800FF]/10 ring-2 ring-inset ring-[#6800FF] transition-colors" : isSelected ? "bg-emerald-50/40" : "hover:bg-[#f0fbff]"}
+                  className={`group transition-colors ${isFocused ? "bg-violet-50 ring-2 ring-inset ring-[#6800FF]" : isSelected ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}
                 >
-                  <td className={`sticky left-0 z-10 w-8 h-8 px-1 border-b border-r border-slate-200 text-center ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>
+                  <td className={`sticky left-0 z-10 w-10 px-3 py-2.5 text-center border-b border-slate-100 ${isSelected ? "bg-violet-50/40" : "bg-white group-hover:bg-slate-50/70"}`}>
                     <input
                       type="checkbox"
                       aria-label={`Select lead ${i + 1}`}
@@ -596,29 +615,36 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
                     />
                   </td>
-                  <td title={r.replyStatus ? r.replyStatus.label + (r.replyStatus.repliedAt ? ` · ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : "") : r.inCampaign ? (r.campaignName ? `In campaign: ${r.campaignName}` : "In a campaign") : ""} className={`sticky left-8 z-10 w-[120px] min-w-[120px] h-8 px-2 border-b border-r border-slate-200 ${isSelected ? "bg-emerald-50" : "bg-[#f8f9fa]"}`}>
-                    <span className="inline-flex items-center gap-1.5 w-full">
-                      <span className="text-[10px] font-semibold text-slate-400 tabular-nums shrink-0">{i + 2}</span>
-                      {r.replyStatus ? (
-                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide truncate ${STATUS_TONE[r.replyStatus.tone] || STATUS_TONE.sky}`}>{r.replyStatus.label}</span>
-                      ) : r.inCampaign ? (
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-indigo-100 text-indigo-700">In Camp</span>
-                      ) : <span className="text-slate-300 text-[10px]">—</span>}
-                    </span>
+                  <td title={r.replyStatus ? r.replyStatus.label + (r.replyStatus.repliedAt ? ` · ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : "") : r.inCampaign ? (r.campaignName ? `In campaign: ${r.campaignName}` : "In a campaign") : ""} className={`sticky left-10 z-10 w-[120px] min-w-[120px] px-3 py-2 border-b border-slate-100 ${isSelected ? "bg-violet-50/40" : "bg-white group-hover:bg-slate-50/70"}`}>
+                    {r.replyStatus ? (
+                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide truncate inline-block ${STATUS_TONE[r.replyStatus.tone] || STATUS_TONE.sky}`}>{r.replyStatus.label}</span>
+                    ) : r.inCampaign ? (
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-indigo-100 text-indigo-700">In Camp</span>
+                    ) : <span className="text-slate-300 text-[11px]">—</span>}
                   </td>
-                  {columns.map((c) => {
+                  {columns.map((c, ci) => {
                     const v = r.extras?.[c.key] || "";
-                    if (!v) return <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-slate-300">—</td>;
+                    if (ci === 0) {
+                      return (
+                        <td key={c.key} className="px-3 py-2 border-b border-slate-100 max-w-[280px]">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <LeadAvatar name={v} />
+                            <span className="text-[13px] font-semibold text-slate-800 truncate">{v || "—"}</span>
+                          </div>
+                        </td>
+                      );
+                    }
+                    if (!v) return <td key={c.key} className="px-3 py-2 border-b border-slate-100 text-slate-300">—</td>;
                     if (c.type === "url") {
                       const href = v.startsWith("http") ? v : `https://${v}`;
                       return (
-                        <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-[#6800FF] truncate max-w-[280px]">
+                        <td key={c.key} className="px-3 py-2 border-b border-slate-100 text-[#6800FF] truncate max-w-[280px]">
                           <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">{v}</a>
                         </td>
                       );
                     }
                     return (
-                      <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-slate-700 truncate max-w-[280px]">{v}</td>
+                      <td key={c.key} className="px-3 py-2 border-b border-slate-100 text-slate-700 truncate max-w-[280px]">{v}</td>
                     );
                   })}
                 </tr>
