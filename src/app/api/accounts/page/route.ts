@@ -163,17 +163,17 @@ export async function GET(req: NextRequest) {
 
   const includeMeta = offset === 0;
 
-  const [items, total, statsAgg, meta, dncCount, codesDoc] = await Promise.all([
+  const [items, total, statsAgg, meta, dncCount, codesDoc, junkCount] = await Promise.all([
     ProjectAccount.find(filter)
       .sort(sortSpec(sort))
       .skip(offset)
       .limit(limit)
-      .select("domain company rootKey dnc extras tags leadCount leadList score signalScore signals signalsRefreshedAt addedOn verified campaignIds campaignNames inCampaignAt")
+      .select("domain company rootKey dnc junk extras tags leadCount leadList score signalScore signals signalsRefreshedAt addedOn verified campaignIds campaignNames inCampaignAt")
       .lean(),
     ProjectAccount.countDocuments(filter),
     includeMeta
       ? ProjectAccount.aggregate<{ _id: null; total: number; high: number; good: number; needs: number; low: number; verified: number }>([
-          { $match: { projectId, dnc: { $ne: true } } },
+          { $match: { projectId, dnc: { $ne: true }, junk: { $ne: true } } },
           {
             $group: {
               _id: null,
@@ -194,6 +194,7 @@ export async function GET(req: NextRequest) {
       : Promise.resolve(null),
     includeMeta ? ProjectAccount.countDocuments({ projectId, dnc: true }) : Promise.resolve(0),
     AccountsSheet.findOne({ projectId }).select("accountIds").lean<{ accountIds?: Record<string, string> }>(),
+    includeMeta ? ProjectAccount.countDocuments({ projectId, junk: true, dnc: { $ne: true } }) : Promise.resolve(0),
   ]);
 
   // Attach the stable, human-readable account code (AC-<CLIENT>-NNN) to each row.
@@ -230,7 +231,7 @@ export async function GET(req: NextRequest) {
   const out: Record<string, unknown> = { items: itemsWithCode, total, nextCursor };
   if (includeMeta) {
     const s = (statsAgg && statsAgg[0]) || { total: 0, high: 0, good: 0, needs: 0, low: 0, verified: 0 };
-    out.stats = { total: s.total, high: s.high, good: s.good, needs: s.needs, low: s.low, verified: s.verified || 0, dnc: dncCount || 0 };
+    out.stats = { total: s.total, high: s.high, good: s.good, needs: s.needs, low: s.low, verified: s.verified || 0, dnc: dncCount || 0, junk: junkCount || 0 };
     out.columns = (meta?.columns || []).map((c) => { const col = c as { custom?: boolean; sourceHeader?: string }; return { ...col, custom: !!col.custom && !col.sourceHeader }; });
     out.googleSheet = meta?.googleSheet?.spreadsheetId ? meta.googleSheet : null;
     out.source = meta?.source || "upload";

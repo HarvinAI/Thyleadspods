@@ -1682,7 +1682,7 @@ type LeadAccountGroup = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; replyStatus?: ReplyStatus | null; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean; dnc?: boolean }[];
+  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; replyStatus?: ReplyStatus | null; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean; dnc?: boolean; junk?: boolean }[];
   extras?: Record<string, string>;
   leads?: number;
   tags?: string[];
@@ -1744,6 +1744,7 @@ type AccountRow = {
   dnc?: boolean;
   variantDomains?: string[];
   memberDomains?: string[];
+  junk?: boolean;
 };
 
 type DetectedKeys = {
@@ -1970,7 +1971,7 @@ function StatCard({ label, value, pct, accent, icon: Icon, active, onClick }: {
   label: string;
   value: number | string;
   pct?: number;
-  accent: "violet" | "emerald" | "sky" | "amber" | "rose" | "indigo";
+  accent: "violet" | "emerald" | "sky" | "amber" | "rose" | "indigo" | "slate";
   icon: React.ComponentType<{ size?: number; className?: string }>;
   active?: boolean;
   onClick?: () => void;
@@ -1982,6 +1983,7 @@ function StatCard({ label, value, pct, accent, icon: Icon, active, onClick }: {
     amber: { chip: "bg-amber-100 text-amber-700", bar: "bg-amber-500" },
     rose: { chip: "bg-rose-100 text-rose-700", bar: "bg-rose-500" },
     indigo: { chip: "bg-indigo-100 text-indigo-700", bar: "bg-indigo-500" },
+    slate: { chip: "bg-slate-200 text-slate-700", bar: "bg-slate-500" },
   };
   const a = accentMap[accent];
   return (
@@ -2032,6 +2034,7 @@ type PagedAccount = {
   addedOn?: string;
   verified?: boolean;
   dnc?: boolean;
+  junk?: boolean;
 };
 
 function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> | null): LeadListResponse {
@@ -2041,7 +2044,7 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
     const entries = [...members]
       .sort((a, b) => a.domain.localeCompare(b.domain))
-      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", campaignName: (r.campaignIds && r.campaignIds.length > 0) ? (Object.values(r.campaignNames || {})[0] || "Campaign") : "", replyStatus: r.replyStatus || null, extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false, dnc: r.dnc || false }));
+      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", campaignName: (r.campaignIds && r.campaignIds.length > 0) ? (Object.values(r.campaignNames || {})[0] || "Campaign") : "", replyStatus: r.replyStatus || null, extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false, dnc: r.dnc || false, junk: r.junk || false }));
     const extras: Record<string, string> = {};
     const tags: string[] = [];
     let company = "";
@@ -2144,7 +2147,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const [sort, setSort] = useState<string>("final_score_desc");
   const [filtersModalOpen, setFiltersModalOpen] = useState(false);
   const [colSearch, setColSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "unverified" | "verified" | "high" | "in_campaign" | "dnc">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "unverified" | "verified" | "high" | "in_campaign" | "dnc" | "junk">("all");
   const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
   const [campaignPickerOpen, setCampaignPickerOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
@@ -2243,6 +2246,32 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
     }
   }, [actorEmail, projectId, verifiedOnly, setData]);
 
+  const junkAccounts = useCallback(async (domains: string[], junk: boolean) => {
+    const targets = Array.from(new Set(domains.filter(Boolean)));
+    if (targets.length === 0) return;
+    try {
+      const res = await fetch("/api/accounts/junk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, domains: targets, junk }),
+      });
+      const json = await res.json();
+      if (!res.ok) { alert(json.error || "Failed to update junk"); return; }
+      const targetSet = new Set(targets);
+      setData((prev) => prev ? {
+        ...prev,
+        groups: prev.groups.map((g) => {
+          if (!g.domains.some((d) => targetSet.has(d.domain))) return g;
+          const nextDomains = g.domains.map((d) => targetSet.has(d.domain) ? { ...d, junk } : d);
+          return { ...g, domains: nextDomains };
+        }),
+      } : prev);
+      setSelected(new Set());
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Network error");
+    }
+  }, [actorEmail, projectId, setData]);
+
   const hiddenKeysSig = (data?.hiddenDefaultKeys || []).join(",");
   useEffect(() => {
     setHiddenCols(new Set(hiddenKeysSig ? hiddenKeysSig.split(",") : []));
@@ -2302,12 +2331,14 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       let leadCount = 0;
       let verified = false;
       let dnc = false;
+      let junk = false;
       for (const d of members) {
         leadCount += d.leadCount ?? 0;
         if (d.leadList) leadList.push(...d.leadList);
         for (const t of (d.tags || [])) if (!tags.includes(t)) tags.push(t);
         if (d.verified) verified = true;
         if (d.dnc) dnc = true;
+        if (d.junk) junk = true;
       }
       rows.push({
         domain: primary,
@@ -2322,6 +2353,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         tags,
         verified,
         dnc,
+        junk,
         variantDomains: members.map((d) => d.domain).filter((d) => d !== primary),
         memberDomains: members.map((d) => d.domain),
       });
@@ -2452,11 +2484,13 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       if (!inBands(r.intentScore, intentBand)) return false;
       if (!inBands(r.whyNewScore, whyNewBand)) return false;
       if (!inBands(r.reachScore, reachBand)) return false;
-      // DNC accounts only appear under the DNC filter; every other view hides them.
+      // DNC and Junk accounts only appear under their own filter; every other view hides them.
       if (statusFilter === "dnc") {
         if (!r.dnc) return false;
+      } else if (statusFilter === "junk") {
+        if (!r.junk) return false;
       } else {
-        if (r.dnc) return false;
+        if (r.dnc || r.junk) return false;
         if (statusFilter === "in_campaign") {
           if (!r.inCampaign) return false;
         } else if (statusFilter === "verified") {
@@ -2527,9 +2561,10 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const virtualPadBottom = virtualRows.length > 0 ? virtualTotal - virtualRows[virtualRows.length - 1].end : virtualTotal;
 
   const stats = useMemo(() => {
-    let total = 0, high = 0, good = 0, needs = 0, low = 0, inCampaign = 0, verified = 0, dnc = 0;
+    let total = 0, high = 0, good = 0, needs = 0, low = 0, inCampaign = 0, verified = 0, dnc = 0, junk = 0;
     for (const r of enriched) {
       if (r.dnc) { dnc++; continue; }
+      if (r.junk) { junk++; continue; }
       total++;
       if (r.band === "high") high++;
       else if (r.band === "good") good++;
@@ -2538,7 +2573,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       if (r.inCampaign) inCampaign++;
       if (r.verified) verified++;
     }
-    return { total, high, good, needs, low, inCampaign, verified, dnc };
+    return { total, high, good, needs, low, inCampaign, verified, dnc, junk };
   }, [enriched]);
 
   const filteredKeys = useMemo(() => sorted.map((r) => r.domain), [sorted]);
@@ -2823,13 +2858,12 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
           </div>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-4">
-          <StatCard label="Total Accounts" value={stats.total + stats.dnc} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 mb-4">
+          <StatCard label="Total Accounts" value={stats.total + stats.dnc + stats.junk} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
           <StatCard label="Unverified" value={Math.max(0, stats.total - stats.verified)} pct={stats.total ? Math.round(((stats.total - stats.verified) / stats.total) * 100) : 0} accent="amber" icon={AlertTriangle} active={statusFilter === "unverified"} onClick={() => setStatusFilter(statusFilter === "unverified" ? "all" : "unverified")} />
           <StatCard label="Verified" value={stats.verified} pct={stats.total ? Math.round((stats.verified / stats.total) * 100) : 0} accent="emerald" icon={BadgeCheck} active={statusFilter === "verified"} onClick={() => setStatusFilter(statusFilter === "verified" ? "all" : "verified")} />
-          <StatCard label="High Priority" value={stats.high} pct={stats.total ? Math.round((stats.high / stats.total) * 100) : 0} accent="sky" icon={Star} active={statusFilter === "high"} onClick={() => setStatusFilter(statusFilter === "high" ? "all" : "high")} />
-          <StatCard label="In Campaign" value={stats.inCampaign} pct={stats.total ? Math.round((stats.inCampaign / stats.total) * 100) : 0} accent="indigo" icon={Zap} active={statusFilter === "in_campaign"} onClick={() => setStatusFilter(statusFilter === "in_campaign" ? "all" : "in_campaign")} />
-          <StatCard label="DNC" value={stats.dnc} pct={stats.total + stats.dnc ? Math.round((stats.dnc / (stats.total + stats.dnc)) * 100) : 0} accent="rose" icon={Ban} active={statusFilter === "dnc"} onClick={() => setStatusFilter(statusFilter === "dnc" ? "all" : "dnc")} />
+          <StatCard label="DNC" value={stats.dnc} pct={stats.total + stats.dnc + stats.junk ? Math.round((stats.dnc / (stats.total + stats.dnc + stats.junk)) * 100) : 0} accent="rose" icon={Ban} active={statusFilter === "dnc"} onClick={() => setStatusFilter(statusFilter === "dnc" ? "all" : "dnc")} />
+          <StatCard label="Junk" value={stats.junk} pct={stats.total + stats.dnc + stats.junk ? Math.round((stats.junk / (stats.total + stats.dnc + stats.junk)) * 100) : 0} accent="slate" icon={Trash2} active={statusFilter === "junk"} onClick={() => setStatusFilter(statusFilter === "junk" ? "all" : "junk")} />
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -3135,6 +3169,17 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
               <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), false)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg">
                 <X size={12} /> Remove from Verified
               </button>
+            )}
+            {!verifiedOnly && (
+              statusFilter === "junk" ? (
+                <button onClick={() => junkAccounts(expandToMembers(Array.from(selected)), false)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+                  <X size={12} /> Remove from Junk
+                </button>
+              ) : (
+                <button onClick={() => junkAccounts(expandToMembers(Array.from(selected)), true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+                  <Trash2 size={12} /> Send to Junk
+                </button>
+              )
             )}
             <button onClick={() => exportAccounts("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
               <Download size={12} /> Export CSV
