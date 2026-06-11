@@ -16,6 +16,7 @@ const AccountLeadLinkSchema = new Schema({
   inCampaignAt: { type: Date, default: null },
   stage: { type: String, default: "icp_in_progress" },
   addedAt: { type: Date, default: null },
+  verified: { type: Boolean, default: false },
 }, { timestamps: true });
 
 AccountLeadLinkSchema.index({ projectId: 1, accountDomain: 1 });

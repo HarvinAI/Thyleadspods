@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
-import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase } from "lucide-react";
+import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
 import FlipStats from "@/components/flip-stats";
@@ -35,7 +35,7 @@ type LeadColumn = {
 };
 
 type LeadReplyStatus = { key: string; label: string; tone: string; repliedAt?: string | null };
-type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null; stage?: string; inboxDnc?: boolean; accountDnc?: boolean; accountVerified?: boolean };
+type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null; stage?: string; inboxDnc?: boolean; accountDnc?: boolean; accountVerified?: boolean; leadVerified?: boolean };
 
 const STATUS_TONE: Record<string, string> = {
   emerald: "bg-emerald-100 text-emerald-700",
@@ -117,7 +117,7 @@ type LeadListResponse = {
   verifiedAccounts?: number;
 };
 
-export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void }) {
+export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean }) {
   const { data, loading, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -126,6 +126,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [titleMenuOpen, setTitleMenuOpen] = useState(false);
   const [titleSearch, setTitleSearch] = useState("");
   const [movingStage, setMovingStage] = useState(false);
+  const [campaignOpen, setCampaignOpen] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -246,7 +247,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       return s === stageFilter;
     };
     const matchesTitle = (r: LeadRow): boolean => titleFilter.size === 0 || titleFilter.has(String(r.extras?.["job_title"] || "").trim());
-    const base = rows.filter((r) => matchesStatus(r) && matchesStage(r) && matchesTitle(r));
+    const base = rows.filter((r) => (!verifiedOnly || r.leadVerified) && matchesStatus(r) && matchesStage(r) && matchesTitle(r));
     if (!q) return base;
     return base.filter((r) => {
       for (const v of Object.values(r.extras || {})) {
@@ -254,7 +255,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       }
       return false;
     });
-  }, [rows, search, statusFilter, stageFilter, titleFilter]);
+  }, [rows, search, statusFilter, stageFilter, titleFilter, verifiedOnly]);
 
   async function moveToStage(stage: string) {
     const ids = filteredIds.filter((id) => selected.has(id));
@@ -269,6 +270,29 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       if (res.ok) { setSelected(new Set()); await fetchData(); }
     } catch { /* ignore */ } finally { setMovingStage(false); }
   }
+
+  async function verifyLeads(verified: boolean) {
+    const ids = filteredIds.filter((id) => selected.has(id));
+    if (ids.length === 0) return;
+    setMovingStage(true);
+    try {
+      const res = await fetch("/api/leads/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, verified }),
+      });
+      if (res.ok) { setSelected(new Set()); await fetchData(); }
+    } catch { /* ignore */ } finally { setMovingStage(false); }
+  }
+
+  const emailOfRow = (r: LeadRow): string => {
+    const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const keyed = Object.entries(r.extras || {}).find(([k, v]) => /email/i.test(k) && EMAIL_RE.test(String(v || "").trim()));
+    if (keyed) return String(keyed[1]).trim().toLowerCase();
+    for (const v of Object.values(r.extras || {})) { const s = String(v || "").trim(); if (EMAIL_RE.test(s)) return s.toLowerCase(); }
+    return "";
+  };
+  const selectedEmails = useMemo(() => Array.from(new Set(filtered.filter((r) => selected.has(r.id)).map(emailOfRow).filter(Boolean))), [filtered, selected]);
 
   // Distinct reply statuses present, for the filter chips. "dnc" is handled by the
   // dedicated Inbox DNC / DNC chips below, so it is excluded from the auto list.
@@ -364,6 +388,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
 
   return (
     <div>
+      {!hideStats && (
       <FlipStats kind="leads" projectId={projectId} actor={actorEmail}>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
           {LEAD_CARDS.map((card) => {
@@ -391,6 +416,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           })}
         </div>
       </FlipStats>
+      )}
     <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
         <div className="min-w-0">
@@ -400,12 +426,12 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             title="Show all leads"
             className="flex items-center gap-2 rounded-lg -mx-1 px-1 hover:bg-slate-50 transition-colors"
           >
-            <Users size={18} className="text-[#6800FF]" />
-            <h2 className="text-[18px] font-bold text-slate-900">Leads</h2>
-            <span className="text-[13px] font-semibold text-slate-400">{rows.length.toLocaleString()}</span>
+            {verifiedOnly ? <BadgeCheck size={18} className="text-emerald-600" /> : <Users size={18} className="text-[#6800FF]" />}
+            <h2 className="text-[18px] font-bold text-slate-900">{verifiedOnly ? "Verified Leads" : "Leads"}</h2>
+            <span className="text-[13px] font-semibold text-slate-400">{(verifiedOnly ? rows.filter((r) => r.leadVerified).length : rows.length).toLocaleString()}</span>
           </button>
           <p className="text-[11.5px] text-slate-500 mt-0.5">
-            {clientName ? `Leads for ${clientName}` : "All leads in this project"}
+            {verifiedOnly ? "Verified leads — campaigns run from here" : clientName ? `Leads for ${clientName}` : "All leads in this project"}
             {data?.googleSheet && (
               <span className="ml-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#6800FF]">
                 <Link2 size={9} /> {data.googleSheet.tabTitle}
@@ -536,18 +562,45 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             </p>
             <button onClick={clearSelection} className="text-[11.5px] font-semibold text-slate-500 hover:text-slate-700">Clear</button>
             <span className="w-px h-5 bg-slate-200" />
-            <span className="text-[11px] font-semibold text-slate-400">Move to</span>
-            {LEAD_STAGES.map((s) => (
-              <button key={s.key} disabled={movingStage} onClick={() => moveToStage(s.key)} className="px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50" title={`Move to ${s.label}`}>
-                {s.key === "junk" ? "Junk" : s.label.replace(" Enrichment in progress", "").replace(" Lead List", "")}
-              </button>
-            ))}
+            {verifiedOnly ? (
+              <>
+                <button onClick={() => setCampaignOpen(true)} disabled={selectedEmails.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50" title={selectedEmails.length === 0 ? "Selected leads have no email" : "Push to a campaign"}>
+                  <Zap size={12} /> Run Campaign{selectedEmails.length > 0 ? ` (${selectedEmails.length})` : ""}
+                </button>
+                <button onClick={() => verifyLeads(false)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg disabled:opacity-50">
+                  <X size={12} /> Remove from Verified DB
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="text-[11px] font-semibold text-slate-400">Move to</span>
+                {LEAD_STAGES.map((s) => (
+                  <button key={s.key} disabled={movingStage} onClick={() => moveToStage(s.key)} className="px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50" title={`Move to ${s.label}`}>
+                    {s.key === "junk" ? "Junk" : s.label.replace(" Enrichment in progress", "").replace(" Lead List", "")}
+                  </button>
+                ))}
+                <span className="w-px h-5 bg-slate-200" />
+                <button onClick={() => verifyLeads(true)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-50" title="Push selected leads to the Verified Database">
+                  <BadgeCheck size={12} /> Push to Verified DB
+                </button>
+              </>
+            )}
             <span className="w-px h-5 bg-slate-200" />
             <button onClick={() => exportRows("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
               <Download size={12} /> Export CSV
             </button>
           </div>
         </div>
+      )}
+
+      {campaignOpen && (
+        <LeadsCampaignModal
+          actor={actorEmail}
+          projectId={projectId}
+          emails={selectedEmails}
+          onClose={() => setCampaignOpen(false)}
+          onDone={() => { setCampaignOpen(false); setSelected(new Set()); }}
+        />
       )}
 
       {(() => {
@@ -1429,6 +1482,85 @@ function LeadsColumnsModal({ actor, projectId, current, initialHidden, onClose, 
           <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg transition-colors">
             {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save & re-sync
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type LeadCampaignLite = { smartleadCampaignId?: number | null; name?: string; status?: string };
+
+function LeadsCampaignModal({ actor, projectId, emails, onClose, onDone }: {
+  actor: string;
+  projectId: string;
+  emails: string[];
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [campaigns, setCampaigns] = useState<LeadCampaignLite[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [pushing, setPushing] = useState(false);
+  const [result, setResult] = useState("");
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch(`/api/client-campaigns?projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
+        const j = await res.json();
+        const list: LeadCampaignLite[] = (Array.isArray(j.campaigns) ? j.campaigns : []).filter((c: LeadCampaignLite) => c.smartleadCampaignId);
+        setCampaigns(list);
+      } catch { /* noop */ } finally { setLoading(false); }
+    })();
+  }, [projectId]);
+
+  const push = async () => {
+    if (!picked || pushing || emails.length === 0) return;
+    setPushing(true); setResult("");
+    try {
+      const res = await fetch("/api/accounts/add-to-campaign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor, projectId, smartleadCampaignId: picked, campaignName: campaigns.find((c) => c.smartleadCampaignId === picked)?.name || "", emails }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setResult(data.error || "Push failed"); return; }
+      setResult(`Pushed ${data.pushed ?? emails.length} lead${(data.pushed ?? emails.length) === 1 ? "" : "s"} to the campaign.`);
+      setTimeout(onDone, 900);
+    } catch (e) { setResult(e instanceof Error ? e.message : "Network error"); }
+    finally { setPushing(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <h3 className="text-[15px] font-semibold text-slate-900 inline-flex items-center gap-1.5"><Zap size={15} className="text-[#6800FF]" /> Run Campaign</h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">Pushing {emails.length} verified lead{emails.length === 1 ? "" : "s"} to a campaign.</p>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700"><X size={18} /></button>
+        </div>
+        <div className="px-5 py-4 space-y-2">
+          {loading ? (
+            <p className="text-[12px] text-slate-400 py-3 text-center">Loading campaigns…</p>
+          ) : campaigns.length === 0 ? (
+            <p className="text-[12px] text-slate-400 py-3 text-center">No launched campaigns found for this client. Create a campaign first.</p>
+          ) : (
+            <div className="space-y-1 max-h-[300px] overflow-y-auto">
+              {campaigns.map((c) => (
+                <button key={c.smartleadCampaignId} onClick={() => setPicked(c.smartleadCampaignId ?? null)} className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-left ${picked === c.smartleadCampaignId ? "border-[#6800FF] bg-violet-50/50" : "border-slate-200 hover:border-slate-300"}`}>
+                  <span className="text-[13px] font-semibold text-slate-800 truncate">{c.name || "Untitled campaign"}</span>
+                  {picked === c.smartleadCampaignId && <Check size={14} className="text-[#6800FF] shrink-0" />}
+                </button>
+              ))}
+            </div>
+          )}
+          {result && <p className="text-[12px] font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">{result}</p>}
+        </div>
+        <div className="px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
+          <button onClick={onClose} className="px-3 py-2 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-50 rounded-lg">Cancel</button>
+          <button onClick={push} disabled={!picked || pushing || emails.length === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50">{pushing ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />} Push to Campaign</button>
         </div>
       </div>
     </div>

@@ -187,6 +187,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [focusLeadId, setFocusLeadId] = useState<string | null>(null);
   const [leadBuildingView, setLeadBuildingView] = useState<"accounts" | "leads">(() => searchParams.get("tab") === "leads" ? "leads" : "accounts");
   const [leadsSubMounted, setLeadsSubMounted] = useState<boolean>(() => searchParams.get("tab") === "leads");
+  const [verifiedDbView, setVerifiedDbView] = useState<"accounts" | "leads">("accounts");
   const [mountedTabs, setMountedTabs] = useState<Set<string>>(() => new Set([initialTab]));
   const [, startTabTransition] = useTransition();
   const markTabMounted = useCallback((tab: string) => {
@@ -592,7 +593,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 { key: "campaigns" as const, label: "Campaign Details", icon: Megaphone, count: (project?.smartleadCampaignIds || []).length || undefined },
                 { key: "inbox" as const, label: "Inbox", icon: Inbox },
                 { key: "lead-building" as const, label: "Data Building", icon: Building2 },
-                ...(isAdmin ? [{ key: "verified-accounts" as const, label: "Verified Accounts", icon: BadgeCheck }] : []),
+                ...(isAdmin ? [{ key: "verified-accounts" as const, label: "Verified Database", icon: BadgeCheck }] : []),
                 { key: "watchlist" as const, label: "Watchlist", icon: Star },
                 { key: "intelligence" as const, label: "Account Intelligence", icon: Sparkles },
                 { key: "templates" as const, label: "Templates", icon: FileText },
@@ -1309,8 +1310,21 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         )}
 
         {project && isAdmin && mountedTabs.has("verified-accounts") && (
-          <div style={{ display: activeTab === "verified-accounts" ? undefined : "none" }}>
-            <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} verifiedOnly />
+          <div style={{ display: activeTab === "verified-accounts" ? undefined : "none" }} className="space-y-3">
+            <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
+              <button onClick={() => setVerifiedDbView("accounts")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${verifiedDbView === "accounts" ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+                <Building2 size={14} /> Verified Accounts
+              </button>
+              <button onClick={() => setVerifiedDbView("leads")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${verifiedDbView === "leads" ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+                <Users size={14} /> Verified Leads
+              </button>
+            </div>
+            <div style={{ display: verifiedDbView === "accounts" ? undefined : "none" }}>
+              <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} verifiedOnly hideStats />
+            </div>
+            <div style={{ display: verifiedDbView === "leads" ? undefined : "none" }}>
+              <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={null} onFocusConsumed={consumeFocusLead} verifiedOnly hideStats />
+            </div>
           </div>
         )}
 
@@ -2129,7 +2143,7 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
   return { data, loading, error, refresh: load, setData };
 }
 
-function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, isAdmin = false, verifiedOnly = false, watchlistId = "", onWatchlistMutated }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void; isAdmin?: boolean; verifiedOnly?: boolean; watchlistId?: string; onWatchlistMutated?: () => void }) {
+function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, isAdmin = false, verifiedOnly = false, watchlistId = "", onWatchlistMutated, hideStats = false }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void; isAdmin?: boolean; verifiedOnly?: boolean; watchlistId?: string; onWatchlistMutated?: () => void; hideStats?: boolean }) {
   const scoped = verifiedOnly || !!watchlistId;
   const accountsRouter = useRouter();
   const openAccountDetail = useCallback((domain: string) => {
@@ -2159,7 +2173,6 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const [colSearch, setColSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "unverified" | "verified" | "high" | "in_campaign" | "dnc" | "junk">("all");
   const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
-  const [campaignPickerOpen, setCampaignPickerOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
   const [colMenuOpen, setColMenuOpen] = useState(false);
   const [accountColOrder, setAccountColOrder] = useState<string[]>(() => {
@@ -2913,6 +2926,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
           </div>
         )}
 
+        {!hideStats && (
         <FlipStats kind="accounts" projectId={projectId} actor={actorEmail}>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
             <StatCard label="Total Accounts" value={stats.total + stats.dnc + stats.junk} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
@@ -2922,6 +2936,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
             <StatCard label="Junk" value={stats.junk} pct={stats.total + stats.dnc + stats.junk ? Math.round((stats.junk / (stats.total + stats.dnc + stats.junk)) * 100) : 0} accent="slate" icon={Trash2} active={statusFilter === "junk"} onClick={() => setStatusFilter(statusFilter === "junk" ? "all" : "junk")} />
           </div>
         </FlipStats>
+        )}
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
@@ -3235,9 +3250,6 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
             <span className="w-px h-5 bg-slate-200" />
             {!watchlistId && (
               <>
-                <button onClick={() => setCampaignPickerOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
-                  <Zap size={12} /> Add to Campaign
-                </button>
                 <button onClick={() => openTagModal(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
                   <Tag size={12} /> Add Tag
                 </button>
@@ -3286,15 +3298,6 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
 
       <p className="hidden">{bandLabel(scoreBandFilter[0] || "all")}</p>
 
-      {campaignPickerOpen && (
-        <AccountsAddToCampaignModal
-          projectId={projectId}
-          actorEmail={actorEmail}
-          selectedDomains={expandToMembers(Array.from(selected))}
-          onClose={() => setCampaignPickerOpen(false)}
-          onSuccess={() => { clearAccountSelection(); }}
-        />
-      )}
 
       {tagModalOpen && (
         <AccountTagModal
