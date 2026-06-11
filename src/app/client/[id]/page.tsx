@@ -4493,6 +4493,29 @@ const WIZARD_STEPS = [
 
 type WLContact = { leadId: string; name: string; title: string; email: string; accountDomain: string; company: string };
 
+// Predefined decision-maker ICP personas, so the ICP step always has roles to pick even
+// when the imported leads have no job-title data. Each maps to keywords matched against a
+// contact's title when titles ARE present.
+const ICP_CATALOG: { label: string; keywords: string[] }[] = [
+  { label: "Founder / CEO / MD", keywords: ["ceo", "founder", "co-founder", "chief executive", "managing director", "proprietor", "md", "chairman"] },
+  { label: "CTO / Engineering", keywords: ["cto", "chief technology", "vp engineering", "head of engineering", "engineering", "r&d", "r & d"] },
+  { label: "CFO / Finance", keywords: ["cfo", "finance", "controller", "treasury"] },
+  { label: "Procurement / Sourcing", keywords: ["procurement", "sourcing", "purchase", "purchasing", "supply chain", "vendor"] },
+  { label: "Operations / Plant", keywords: ["operations", "coo", "plant", "manufacturing", "production"] },
+  { label: "Sales / Revenue", keywords: ["sales", "revenue", "cro", "business development", "account executive"] },
+  { label: "Marketing", keywords: ["marketing", "cmo", "growth", "brand", "demand gen"] },
+  { label: "IT / Digital", keywords: ["information technology", "cio", "ciso", "digital", "it head", "it manager", "infrastructure"] },
+  { label: "HR / People", keywords: ["human resource", "people", "talent", "recruit", "chro"] },
+  { label: "Product", keywords: ["product", "cpo"] },
+  { label: "Quality / EHS", keywords: ["quality", "ehs", "safety", "compliance"] },
+];
+
+function roleRegex(keywords: string[]): RegExp | null {
+  if (keywords.length === 0) return null;
+  const esc = keywords.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(`\\b(${esc.join("|")})\\b`, "i");
+}
+
 function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdmin }: {
   projectId: string;
   clientName: string;
@@ -4512,6 +4535,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
   const [contacts, setContacts] = useState<WLContact[] | null>(null);
   const [contactsLoading, setContactsLoading] = useState(false);
   const [icpTitles, setIcpTitles] = useState<Set<string>>(new Set());
+  const [icpRoles, setIcpRoles] = useState<Set<string>>(new Set());
   const [icpSearch, setIcpSearch] = useState("");
   const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set());
   const [campaignOpen, setCampaignOpen] = useState(false);
@@ -4579,12 +4603,36 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
     return [...m.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
   }, [contacts]);
   const filteredTitleOptions = useMemo(() => { const q = icpSearch.trim().toLowerCase(); return q ? titleOptions.filter((t) => t.value.toLowerCase().includes(q)) : titleOptions; }, [titleOptions, icpSearch]);
-  const matched = useMemo(() => (contacts || []).filter((c) => icpTitles.has((c.title || "").trim())), [contacts, icpTitles]);
+  const hasAnyTitle = useMemo(() => (contacts || []).some((c) => (c.title || "").trim()), [contacts]);
+  const roleCount = useMemo(() => {
+    const out: Record<string, number> = {};
+    if (!hasAnyTitle) return out;
+    for (const cat of ICP_CATALOG) {
+      const re = roleRegex(cat.keywords);
+      out[cat.label] = re ? (contacts || []).filter((c) => { const t = (c.title || "").trim(); return t && re.test(t); }).length : 0;
+    }
+    return out;
+  }, [contacts, hasAnyTitle]);
+  const anyIcp = icpRoles.size > 0 || icpTitles.size > 0;
+  const matched = useMemo(() => {
+    const cs = contacts || [];
+    if (!anyIcp) return [];
+    if (!hasAnyTitle) return cs; // no job-title data on these contacts -> can't filter, surface all of them
+    const kws = [...icpRoles].flatMap((r) => ICP_CATALOG.find((x) => x.label === r)?.keywords || []);
+    const re = roleRegex(kws);
+    return cs.filter((c) => {
+      const t = (c.title || "").trim();
+      if (icpTitles.has(t)) return true;
+      if (re && t && re.test(t)) return true;
+      return false;
+    });
+  }, [contacts, icpRoles, icpTitles, hasAnyTitle, anyIcp]);
   const matchedWithEmail = useMemo(() => matched.filter((c) => c.email), [matched]);
 
-  const goToIcp = () => { if (!selectedId) return; void loadContacts(selectedId); setIcpTitles(new Set()); setStep(2); };
+  const goToIcp = () => { if (!selectedId) return; void loadContacts(selectedId); setIcpTitles(new Set()); setIcpRoles(new Set()); setStep(2); };
   const toggleIcp = (v: string) => setIcpTitles((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; });
-  const stepReachable = (n: number) => n === 1 ? true : !selectedId ? false : n === 2 ? true : icpTitles.size > 0;
+  const toggleRole = (v: string) => setIcpRoles((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; });
+  const stepReachable = (n: number) => n === 1 ? true : !selectedId ? false : n === 2 ? true : anyIcp;
   const goToLeads = () => { setSelectedLeads(new Set()); setStep(3); };
   const toggleLead = (email: string) => setSelectedLeads((prev) => { const n = new Set(prev); if (n.has(email)) n.delete(email); else n.add(email); return n; });
   const allLeadsSelected = matchedWithEmail.length > 0 && selectedLeads.size === matchedWithEmail.length;
@@ -4687,33 +4735,57 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
       {step === 2 && (
         <section className="bg-white border border-slate-200 rounded-xl p-5">
           <h2 className="text-[17px] font-bold text-slate-900">Decision-Maker ICP Setup</h2>
-          <p className="text-[12.5px] text-slate-500 mt-1">Pick the decision-maker roles to target across <b>{selected?.name}</b>&apos;s {selected?.count} accounts — we&apos;ll pull the matching contacts next.</p>
+          <p className="text-[12.5px] text-slate-500 mt-1">Pick the decision-maker roles to target across <b>{selected?.name}</b>&apos;s {selected?.count} accounts — we&apos;ll show the matching contacts next.</p>
           {contactsLoading ? (
             <p className="py-10 text-center text-[12.5px] text-slate-400">Loading contacts…</p>
           ) : (contacts && contacts.length === 0) ? (
             <p className="py-10 text-center text-[12.5px] text-slate-400">No contacts found for these accounts yet. Add leads in the Leads tab, then come back.</p>
           ) : (
-            <div className="mt-4">
-              <div className="relative mb-2.5 max-w-sm">
-                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input value={icpSearch} onChange={(e) => setIcpSearch(e.target.value)} placeholder="Search job titles…" className="w-full pl-7 pr-2 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
+            <div className="mt-4 space-y-4">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Decision-maker roles</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {ICP_CATALOG.map((cat) => {
+                    const on = icpRoles.has(cat.label);
+                    const cnt = roleCount[cat.label];
+                    return (
+                      <button key={cat.label} onClick={() => toggleRole(cat.label)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold border ${on ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                        {on && <Check size={12} />} {cat.label}{hasAnyTitle && cnt != null ? <span className="text-[10.5px] text-slate-400">{cnt}</span> : null}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="flex flex-wrap gap-1.5 max-h-[42vh] overflow-y-auto">
-                {filteredTitleOptions.map((t) => {
-                  const on = icpTitles.has(t.value);
-                  return (
-                    <button key={t.value} onClick={() => toggleIcp(t.value)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold border ${on ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
-                      {on && <Check size={12} />} {t.value} <span className="text-[10.5px] text-slate-400">{t.count}</span>
-                    </button>
-                  );
-                })}
-                {filteredTitleOptions.length === 0 && <p className="text-[12px] text-slate-400 py-6">No matching titles.</p>}
-              </div>
+
+              {!hasAnyTitle && (
+                <p className="text-[11.5px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 inline-flex items-start gap-1.5"><AlertTriangle size={13} className="mt-0.5 shrink-0" /> These accounts&apos; leads don&apos;t have job titles in the data — pick the roles you&apos;re targeting and we&apos;ll show all their contacts to select from.</p>
+              )}
+
+              {titleOptions.length > 0 && (
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Exact titles in your data</p>
+                  <div className="relative mb-2.5 max-w-sm">
+                    <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input value={icpSearch} onChange={(e) => setIcpSearch(e.target.value)} placeholder="Search job titles…" className="w-full pl-7 pr-2 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 max-h-[34vh] overflow-y-auto">
+                    {filteredTitleOptions.map((t) => {
+                      const on = icpTitles.has(t.value);
+                      return (
+                        <button key={t.value} onClick={() => toggleIcp(t.value)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold border ${on ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                          {on && <Check size={12} />} {t.value} <span className="text-[10.5px] text-slate-400">{t.count}</span>
+                        </button>
+                      );
+                    })}
+                    {filteredTitleOptions.length === 0 && <p className="text-[12px] text-slate-400 py-4">No titles match your search.</p>}
+                  </div>
+                </div>
+              )}
             </div>
           )}
           <div className="flex items-center justify-between mt-5 pt-4 border-t border-slate-100">
             <button onClick={() => setStep(1)} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-50 rounded-lg"><ArrowLeft size={14} /> Back</button>
-            <button onClick={goToLeads} disabled={icpTitles.size === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50">Show decision makers <ChevronRight size={14} /></button>
+            <button onClick={goToLeads} disabled={!anyIcp} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50">Show decision makers <ChevronRight size={14} /></button>
           </div>
         </section>
       )}
@@ -4723,7 +4795,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
           <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
             <div>
               <h2 className="text-[16px] font-bold text-slate-900">Decision Makers</h2>
-              <p className="text-[12px] text-slate-500 mt-0.5">{matched.length} contact{matched.length === 1 ? "" : "s"} in {selected?.name} matching {icpTitles.size} role{icpTitles.size === 1 ? "" : "s"} · select and push to a campaign</p>
+              <p className="text-[12px] text-slate-500 mt-0.5">{matched.length} contact{matched.length === 1 ? "" : "s"} in {selected?.name} matching {icpRoles.size + icpTitles.size} ICP{icpRoles.size + icpTitles.size === 1 ? "" : "s"}{!hasAnyTitle ? " (no title data — showing all)" : ""} · select and push to a campaign</p>
             </div>
             <div className="flex items-center gap-2">
               <button onClick={() => setStep(2)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><ArrowLeft size={12} /> Edit ICP</button>
