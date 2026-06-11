@@ -187,7 +187,15 @@ export async function GET(req: NextRequest) {
     if (s === "icp_in_progress" && !r.accountVerified) continue;
     stageCounts[s] = (stageCounts[s] || 0) + 1;
   }
-  const verifiedAccounts = await ProjectAccount.countDocuments({ projectId, verified: true }).catch(() => 0);
+  // Count verified accounts the same way the Accounts tab displays them: grouped by
+  // rootKey (SLD root), so domains sharing a root collapse into one account — otherwise
+  // this card over-counts vs the Accounts tab (e.g. 3382 domains = 3227 grouped accounts).
+  const verifiedAgg = await ProjectAccount.aggregate<{ _id: string }>([
+    { $match: { projectId, verified: true, dnc: { $ne: true }, junk: { $ne: true } } },
+    { $group: { _id: { $ifNull: ["$rootKey", "$domain"] } } },
+    { $count: "n" },
+  ]).then((r) => (r as unknown as { n: number }[])[0]?.n || 0).catch(() => 0);
+  const verifiedAccounts = verifiedAgg;
 
   const mergedCols = (snapshot.columns && snapshot.columns.length > 0)
     ? mergeWithDefaults(snapshot.columns)
