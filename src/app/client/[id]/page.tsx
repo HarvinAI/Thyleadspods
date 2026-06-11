@@ -4482,6 +4482,16 @@ function WatchlistPickerModal({ actor, projectId, targetDomains, onClose, onAdde
   );
 }
 
+const WIZARD_STEPS = [
+  { n: 1, label: "Watchlist Dashboard" },
+  { n: 2, label: "Decision-Maker ICP Setup" },
+  { n: 3, label: "Enrichment Confirmation" },
+  { n: 4, label: "Processing" },
+  { n: 5, label: "Enriched Contacts" },
+];
+
+type WLContact = { leadId: string; name: string; title: string; email: string; accountDomain: string; company: string };
+
 function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdmin }: {
   projectId: string;
   clientName: string;
@@ -4492,10 +4502,16 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
   const [lists, setLists] = useState<WatchlistMeta[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState("");
+  const [step, setStep] = useState(1);
+  const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
   const [busy, setBusy] = useState(false);
   const [renamingId, setRenamingId] = useState("");
   const [renameValue, setRenameValue] = useState("");
+  const [contacts, setContacts] = useState<WLContact[] | null>(null);
+  const [contactsLoading, setContactsLoading] = useState(false);
+  const [icpTitles, setIcpTitles] = useState<Set<string>>(new Set());
+  const [icpSearch, setIcpSearch] = useState("");
 
   const load = useCallback(async () => {
     if (!actorEmail) return;
@@ -4504,10 +4520,12 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
       const j = await res.json();
       const ws: WatchlistMeta[] = Array.isArray(j.watchlists) ? j.watchlists : [];
       setLists(ws);
-      setSelectedId((cur) => cur && ws.some((w) => w.id === cur) ? cur : (ws[0]?.id || ""));
+      setSelectedId((cur) => cur && ws.some((w) => w.id === cur) ? cur : cur);
     } catch { /* noop */ } finally { setLoading(false); }
   }, [projectId, actorEmail]);
   useEffect(() => { void load(); }, [load]);
+
+  const selected = lists.find((w) => w.id === selectedId) || null;
 
   const createList = async () => {
     const name = newName.trim();
@@ -4517,7 +4535,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
       const res = await fetch("/api/watchlists", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, name }) });
       const j = await res.json();
       if (!res.ok) { alert(j.error || "Failed to create"); return; }
-      setNewName("");
+      setNewName(""); setCreating(false);
       await load();
       setSelectedId(j.id);
     } catch (e) { alert(e instanceof Error ? e.message : "Network error"); }
@@ -4538,68 +4556,229 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
     if (!window.confirm(`Delete watchlist "${name}"? This removes the shortlist (accounts themselves are not deleted).`)) return;
     try {
       await fetch(`/api/watchlists/${id}?actor=${encodeURIComponent(actorEmail)}`, { method: "DELETE" });
+      if (selectedId === id) { setSelectedId(""); setStep(1); }
       await load();
     } catch (e) { alert(e instanceof Error ? e.message : "Network error"); }
   };
 
+  const loadContacts = useCallback(async (wid: string) => {
+    setContactsLoading(true); setContacts(null);
+    try {
+      const r = await fetch(`/api/watchlists/${wid}/leads?actor=${encodeURIComponent(actorEmail)}`);
+      const j = await r.json();
+      setContacts(Array.isArray(j.contacts) ? j.contacts : []);
+    } catch { setContacts([]); } finally { setContactsLoading(false); }
+  }, [actorEmail]);
+
+  const titleOptions = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of contacts || []) { const t = (c.title || "").trim(); if (t) m.set(t, (m.get(t) || 0) + 1); }
+    return [...m.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+  }, [contacts]);
+  const filteredTitleOptions = useMemo(() => { const q = icpSearch.trim().toLowerCase(); return q ? titleOptions.filter((t) => t.value.toLowerCase().includes(q)) : titleOptions; }, [titleOptions, icpSearch]);
+  const matched = useMemo(() => (contacts || []).filter((c) => icpTitles.has((c.title || "").trim())), [contacts, icpTitles]);
+
+  useEffect(() => { if (step === 4) { const t = setTimeout(() => setStep(5), 1400); return () => clearTimeout(t); } }, [step]);
+
+  const goToIcp = () => { if (!selectedId) return; void loadContacts(selectedId); setIcpTitles(new Set()); setStep(2); };
+  const toggleIcp = (v: string) => setIcpTitles((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; });
+  const stepReachable = (n: number) => n === 1 ? true : !selectedId ? false : n === 2 ? true : icpTitles.size > 0;
+
+  const exportContacts = () => {
+    const head = ["Name", "Title", "Company", "Email", "Domain"];
+    const esc = (s: string) => /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    const csv = [head.join(","), ...matched.map((c) => [c.name, c.title, c.company, c.email, c.accountDomain].map((v) => esc(String(v ?? ""))).join(","))].join("\r\n");
+    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `${(selected?.name || "watchlist").replace(/\s+/g, "_")}_contacts_${matched.length}.csv`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  };
+
   return (
-    <div className="flex gap-4 items-start">
-      <aside className="w-64 shrink-0 bg-white border border-slate-200 rounded-xl overflow-hidden self-start">
-        <div className="px-4 py-3.5 flex items-center gap-2.5">
-          <span className="w-8 h-8 rounded-lg bg-amber-50 text-amber-500 inline-flex items-center justify-center shrink-0"><Star size={16} /></span>
-          <div className="min-w-0">
-            <h2 className="text-[14px] font-bold text-slate-900 leading-tight">Watchlists</h2>
-            <p className="text-[11px] text-slate-400 truncate">Shared · {clientName || "this project"}</p>
-          </div>
-        </div>
-        <div className="px-2.5 pb-2.5">
-          <div className="relative">
-            <input value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void createList(); }} placeholder="New watchlist…" className="w-full pl-3 pr-9 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:bg-white placeholder:text-slate-400" />
-            <button onClick={() => void createList()} disabled={!newName.trim() || busy} className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-7 h-7 text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-md disabled:opacity-30 disabled:bg-slate-300 transition-colors" title="Create watchlist">{busy ? <Loader2 size={12} className="animate-spin" /> : <Plus size={13} />}</button>
-          </div>
-        </div>
-        <div className="px-1.5 pb-2 max-h-[62vh] overflow-y-auto space-y-0.5">
-          {loading ? (
-            <p className="px-3 py-6 text-center text-[12px] text-slate-400">Loading…</p>
-          ) : lists.length === 0 ? (
-            <div className="px-4 py-8 text-center">
-              <p className="text-[12px] font-semibold text-slate-500">No watchlists yet</p>
-              <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">Create one above, then shortlist accounts from the Accounts tab.</p>
-            </div>
-          ) : lists.map((w) => {
-            const active = selectedId === w.id;
-            return (
-              <div key={w.id} className={`group relative flex items-center gap-2 pl-3 pr-2 py-2 rounded-lg cursor-pointer transition-colors ${active ? "bg-violet-50" : "hover:bg-slate-50"}`} onClick={() => setSelectedId(w.id)}>
-                {active && <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-[#6800FF]" />}
-                <Star size={13} className={`shrink-0 ${active ? "text-amber-500" : "text-slate-300 group-hover:text-amber-400"}`} />
-                {renamingId === w.id ? (
-                  <input autoFocus value={renameValue} onChange={(e) => setRenameValue(e.target.value)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Enter") void renameList(w.id); if (e.key === "Escape") setRenamingId(""); }} onBlur={() => void renameList(w.id)} className="flex-1 min-w-0 px-1.5 py-0.5 text-[12.5px] bg-white border border-[#6800FF] rounded focus:outline-none" />
-                ) : (
-                  <span className={`flex-1 min-w-0 text-[12.5px] font-semibold truncate ${active ? "text-[#6800FF]" : "text-slate-700"}`} title={w.name}>{w.name}</span>
-                )}
-                <span className={`text-[10.5px] font-bold tabular-nums px-1.5 py-0.5 rounded-full shrink-0 group-hover:hidden ${active ? "bg-white text-[#6800FF]" : "bg-slate-100 text-slate-500"}`}>{w.count}</span>
-                <span className="hidden group-hover:inline-flex items-center gap-0.5 shrink-0">
-                  <button onClick={(e) => { e.stopPropagation(); setRenamingId(w.id); setRenameValue(w.name); }} className="inline-flex items-center justify-center w-6 h-6 text-slate-400 hover:text-[#6800FF] hover:bg-white rounded-md" title="Rename"><Pencil size={11} /></button>
-                  <button onClick={(e) => { e.stopPropagation(); void deleteList(w.id, w.name); }} className="inline-flex items-center justify-center w-6 h-6 text-slate-400 hover:text-rose-500 hover:bg-white rounded-md" title="Delete"><Trash2 size={11} /></button>
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </aside>
-      <div className="flex-1 min-w-0">
-        {selectedId ? (
-          <LeadAccountsSection key={selectedId} projectId={projectId} clientName={clientName} actorEmail={actorEmail} onOpenLead={onOpenLead} isAdmin={isAdmin} watchlistId={selectedId} onWatchlistMutated={load} />
-        ) : (
-          <section className="bg-white border border-slate-200 rounded-xl p-10">
-            <div className="flex flex-col items-center text-center max-w-md mx-auto">
-              <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center mb-4"><Star size={22} /></div>
-              <h2 className="text-base font-semibold text-slate-800">Build a watchlist</h2>
-              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">Create a watchlist, then go to the Accounts tab, select the accounts you want to shortlist (filter by category, MAU, signals…) and click <b>Add to Watchlist</b>. They&apos;ll appear here with their associated leads.</p>
-            </div>
-          </section>
-        )}
+    <div className="space-y-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-1.5 flex items-center gap-1 overflow-x-auto">
+        {WIZARD_STEPS.map((s) => {
+          const active = step === s.n; const done = step > s.n; const reachable = stepReachable(s.n);
+          return (
+            <button key={s.n} disabled={!reachable} onClick={() => reachable && setStep(s.n)} className={`flex-1 min-w-[148px] inline-flex items-center gap-2 px-3 py-2 rounded-lg text-[12.5px] font-semibold transition-colors ${active ? "bg-[#6800FF] text-white" : done ? "text-[#6800FF] hover:bg-violet-50" : reachable ? "text-slate-600 hover:bg-slate-50" : "text-slate-300 cursor-not-allowed"}`}>
+              <span className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-bold shrink-0 ${active ? "bg-white text-[#6800FF]" : done ? "bg-[#6800FF] text-white" : "bg-slate-100 text-slate-400"}`}>{done ? <Check size={12} /> : s.n}</span>
+              <span className="truncate">{s.label}</span>
+            </button>
+          );
+        })}
       </div>
+
+      {step === 1 && (
+        <div>
+          <div className="flex items-start justify-between gap-3 mb-4">
+            <div>
+              <h1 className="text-[22px] font-bold text-slate-900">Watchlists</h1>
+              <p className="text-[12.5px] text-slate-500 mt-0.5">{lists.length} watchlist{lists.length === 1 ? "" : "s"} · Track leads and discover decision makers</p>
+            </div>
+            {creating ? (
+              <div className="flex items-center gap-1.5">
+                <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void createList(); if (e.key === "Escape") { setCreating(false); setNewName(""); } }} placeholder="Watchlist name…" className="px-3 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
+                <button onClick={() => void createList()} disabled={!newName.trim() || busy} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50">{busy ? <Loader2 size={13} className="animate-spin" /> : <Check size={14} />} Create</button>
+                <button onClick={() => { setCreating(false); setNewName(""); }} className="p-2 text-slate-400 hover:text-slate-700"><X size={16} /></button>
+              </div>
+            ) : (
+              <button onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg shrink-0"><Plus size={15} /> New Watchlist</button>
+            )}
+          </div>
+
+          {loading ? (
+            <section className="bg-white border border-slate-200 rounded-xl py-16 text-center text-[13px] text-slate-400">Loading…</section>
+          ) : lists.length === 0 ? (
+            <section className="bg-white border border-slate-200 rounded-xl py-16">
+              <div className="flex flex-col items-center text-center max-w-sm mx-auto px-4">
+                <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-400 flex items-center justify-center mb-5"><Star size={30} /></div>
+                <h2 className="text-[17px] font-bold text-slate-800">No watchlists yet</h2>
+                <p className="text-[12.5px] text-slate-500 mt-2 leading-relaxed">Create watchlists to track brands, discover decision makers, and export contacts for outbound sales.</p>
+                <button onClick={() => setCreating(true)} className="mt-5 inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"><Plus size={15} /> Create your first watchlist</button>
+              </div>
+            </section>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                {lists.map((w) => {
+                  const active = selectedId === w.id;
+                  return (
+                    <div key={w.id} onClick={() => setSelectedId(w.id)} className={`group relative bg-white border rounded-xl p-4 cursor-pointer transition-all ${active ? "border-[#6800FF] ring-2 ring-[#6800FF]/15" : "border-slate-200 hover:border-slate-300 hover:shadow-sm"}`}>
+                      <div className="flex items-start justify-between">
+                        <span className="w-9 h-9 rounded-lg bg-amber-50 text-amber-500 inline-flex items-center justify-center"><Star size={17} /></span>
+                        <span className="hidden group-hover:inline-flex items-center gap-0.5">
+                          <button onClick={(e) => { e.stopPropagation(); setRenamingId(w.id); setRenameValue(w.name); }} className="inline-flex items-center justify-center w-6 h-6 text-slate-400 hover:text-[#6800FF] hover:bg-slate-50 rounded-md" title="Rename"><Pencil size={12} /></button>
+                          <button onClick={(e) => { e.stopPropagation(); void deleteList(w.id, w.name); }} className="inline-flex items-center justify-center w-6 h-6 text-slate-400 hover:text-rose-500 hover:bg-slate-50 rounded-md" title="Delete"><Trash2 size={12} /></button>
+                        </span>
+                      </div>
+                      {renamingId === w.id ? (
+                        <input autoFocus value={renameValue} onChange={(e) => setRenameValue(e.target.value)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Enter") void renameList(w.id); if (e.key === "Escape") setRenamingId(""); }} onBlur={() => void renameList(w.id)} className="w-full mt-3 px-2 py-1 text-[14px] font-bold bg-white border border-[#6800FF] rounded focus:outline-none" />
+                      ) : (
+                        <h3 className={`text-[14px] font-bold mt-3 truncate ${active ? "text-[#6800FF]" : "text-slate-900"}`} title={w.name}>{w.name}</h3>
+                      )}
+                      <p className="text-[11.5px] text-slate-400 mt-0.5">{w.count} account{w.count === 1 ? "" : "s"}</p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {selected && (
+                <div className="mt-4 space-y-3">
+                  <div className="flex items-center justify-between gap-3 bg-violet-50 border border-[#6800FF]/20 rounded-xl px-4 py-3 flex-wrap">
+                    <p className="text-[13px] text-slate-700"><b className="text-[#6800FF]">{selected.name}</b> · {selected.count} account{selected.count === 1 ? "" : "s"} shortlisted</p>
+                    <button onClick={goToIcp} disabled={selected.count === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50">Continue to ICP Setup <ChevronRight size={14} /></button>
+                  </div>
+                  <LeadAccountsSection key={selectedId} projectId={projectId} clientName={clientName} actorEmail={actorEmail} onOpenLead={onOpenLead} isAdmin={isAdmin} watchlistId={selectedId} onWatchlistMutated={load} />
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {step === 2 && (
+        <section className="bg-white border border-slate-200 rounded-xl p-5">
+          <h2 className="text-[17px] font-bold text-slate-900">Decision-Maker ICP Setup</h2>
+          <p className="text-[12.5px] text-slate-500 mt-1">Pick the decision-maker roles to target across <b>{selected?.name}</b>&apos;s {selected?.count} accounts — we&apos;ll pull the matching contacts next.</p>
+          {contactsLoading ? (
+            <p className="py-10 text-center text-[12.5px] text-slate-400">Loading contacts…</p>
+          ) : (contacts && contacts.length === 0) ? (
+            <p className="py-10 text-center text-[12.5px] text-slate-400">No contacts found for these accounts yet. Add leads in the Leads tab, then come back.</p>
+          ) : (
+            <div className="mt-4">
+              <div className="relative mb-2.5 max-w-sm">
+                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input value={icpSearch} onChange={(e) => setIcpSearch(e.target.value)} placeholder="Search job titles…" className="w-full pl-7 pr-2 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
+              </div>
+              <div className="flex flex-wrap gap-1.5 max-h-[42vh] overflow-y-auto">
+                {filteredTitleOptions.map((t) => {
+                  const on = icpTitles.has(t.value);
+                  return (
+                    <button key={t.value} onClick={() => toggleIcp(t.value)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold border ${on ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                      {on && <Check size={12} />} {t.value} <span className="text-[10.5px] text-slate-400">{t.count}</span>
+                    </button>
+                  );
+                })}
+                {filteredTitleOptions.length === 0 && <p className="text-[12px] text-slate-400 py-6">No matching titles.</p>}
+              </div>
+            </div>
+          )}
+          <div className="flex items-center justify-between mt-5 pt-4 border-t border-slate-100">
+            <button onClick={() => setStep(1)} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-50 rounded-lg"><ArrowLeft size={14} /> Back</button>
+            <button onClick={() => setStep(3)} disabled={icpTitles.size === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50">Next: Confirm <ChevronRight size={14} /></button>
+          </div>
+        </section>
+      )}
+
+      {step === 3 && (
+        <section className="bg-white border border-slate-200 rounded-xl p-5">
+          <h2 className="text-[17px] font-bold text-slate-900">Enrichment Confirmation</h2>
+          <p className="text-[12.5px] text-slate-500 mt-1">Review before we pull the decision-maker contacts.</p>
+          <div className="grid sm:grid-cols-3 gap-3 mt-4">
+            {[{ label: "Accounts", value: selected?.count || 0 }, { label: "ICP roles", value: icpTitles.size }, { label: "Matching contacts", value: matched.length }].map((m) => (
+              <div key={m.label} className="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3.5">
+                <p className="text-[26px] font-bold text-slate-900 tabular-nums leading-none">{m.value.toLocaleString()}</p>
+                <p className="text-[11.5px] font-semibold text-slate-500 mt-1.5">{m.label}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Selected roles</p>
+            <div className="flex flex-wrap gap-1.5">{[...icpTitles].map((t) => <span key={t} className="px-2.5 py-1 rounded-full text-[11.5px] font-semibold bg-violet-50 text-[#6800FF]">{t}</span>)}</div>
+          </div>
+          <div className="flex items-center justify-between mt-5 pt-4 border-t border-slate-100">
+            <button onClick={() => setStep(2)} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-50 rounded-lg"><ArrowLeft size={14} /> Back</button>
+            <button onClick={() => setStep(4)} disabled={matched.length === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50">Start enrichment <ChevronRight size={14} /></button>
+          </div>
+        </section>
+      )}
+
+      {step === 4 && (
+        <section className="bg-white border border-slate-200 rounded-xl py-20">
+          <div className="flex flex-col items-center text-center">
+            <Loader2 size={36} className="animate-spin text-[#6800FF]" />
+            <h2 className="text-[16px] font-bold text-slate-800 mt-4">Processing…</h2>
+            <p className="text-[12.5px] text-slate-500 mt-1">Pulling decision-maker contacts for {selected?.name}.</p>
+          </div>
+        </section>
+      )}
+
+      {step === 5 && (
+        <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h2 className="text-[16px] font-bold text-slate-900">Enriched Contacts</h2>
+              <p className="text-[12px] text-slate-500 mt-0.5">{matched.length} contact{matched.length === 1 ? "" : "s"} · {selected?.name}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setStep(2)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><ArrowLeft size={12} /> Edit ICP</button>
+              <button onClick={exportContacts} disabled={matched.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50"><Download size={12} /> Export CSV</button>
+            </div>
+          </div>
+          {matched.length === 0 ? (
+            <p className="py-12 text-center text-[12.5px] text-slate-400">No contacts matched the selected roles.</p>
+          ) : (
+            <div className="overflow-x-auto max-h-[60vh]">
+              <table className="w-full border-collapse text-[12.5px]">
+                <thead><tr className="sticky top-0 bg-white">
+                  {["Contact", "Title", "Company", "Email"].map((h) => <th key={h} className="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 whitespace-nowrap">{h}</th>)}
+                </tr></thead>
+                <tbody>
+                  {matched.map((c, i) => (
+                    <tr key={c.leadId || i} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-2 border-b border-slate-100"><span className="font-semibold text-slate-800">{c.name || "—"}</span></td>
+                      <td className="px-4 py-2 border-b border-slate-100 text-slate-600">{c.title || "—"}</td>
+                      <td className="px-4 py-2 border-b border-slate-100 text-slate-600">{c.company || c.accountDomain || "—"}</td>
+                      <td className="px-4 py-2 border-b border-slate-100 text-[#6800FF]">{c.email || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

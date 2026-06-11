@@ -156,7 +156,20 @@ export async function syncFromGoogleSheet(args: {
   const uniqueDomains = uniqueDomainsList.length;
   const allRowsList = parsed.map((p) => p.domain);
 
-  const existing = await AccountsSheet.findOne({ projectId: args.projectId }).select("_id googleSheet.connectedAt googleSheet.sheetUrl columns").lean<{ _id: unknown; googleSheet?: { connectedAt?: Date | null; sheetUrl?: string }; columns?: AccountColumn[] }>();
+  const existing = await AccountsSheet.findOne({ projectId: args.projectId }).select("_id googleSheet.connectedAt googleSheet.sheetUrl columns totals").lean<{ _id: unknown; googleSheet?: { connectedAt?: Date | null; sheetUrl?: string }; columns?: AccountColumn[]; totals?: { uploaded?: number } }>();
+
+  // Shrink guard: a Google Sheets read should return ALL rows regardless of any
+  // basic filter (values.get is filter-agnostic), but a sheet-side filter that hides
+  // rows, a partial API response, or a racing sync can still make a read come back
+  // short — and overwriting with it would silently shrink the dashboard's account
+  // list. If a read returns far fewer rows than the last good sync, abort WITHOUT
+  // touching the stored data so nothing is lost; the next full read recovers.
+  const prevUploaded = existing?.totals?.uploaded || 0;
+  if (prevUploaded >= 50 && parsed.length < prevUploaded * 0.6) {
+    const msg = `Sheet read returned ${parsed.length} accounts, far fewer than the ${prevUploaded} previously synced — skipped to avoid wiping accounts. Remove any filter/hidden rows on the sheet (or check sharing) and re-sync.`;
+    await recordSyncError(args.projectId, msg).catch(() => {});
+    throw new Error(msg);
+  }
 
   const googleSheetDoc = {
     sheetUrl: args.sheetUrl || existing?.googleSheet?.sheetUrl || "",
