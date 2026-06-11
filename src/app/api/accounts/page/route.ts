@@ -5,6 +5,7 @@ import Project from "@/lib/models/project";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import ProjectAccount from "@/lib/models/project-account";
 import InboxThread from "@/lib/models/inbox-thread";
+import Watchlist from "@/lib/models/watchlist";
 import { bestStatus } from "@/lib/lead-status";
 import { accountKeyFor } from "@/lib/accounts-domain";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
@@ -160,6 +161,13 @@ export async function GET(req: NextRequest) {
     filter.$or = [{ domain: rx }, { company: rx }];
   }
   if (req.nextUrl.searchParams.get("verified") === "true") filter.verified = true;
+
+  // Scope to a watchlist (shared per-project shortlist of accounts) when requested.
+  const watchlistId = (req.nextUrl.searchParams.get("watchlist") || "").trim();
+  if (watchlistId) {
+    const wl = await Watchlist.findOne({ _id: watchlistId, projectId }).select("acctKeys").lean<{ acctKeys?: string[] }>().catch(() => null);
+    filter.acctKey = { $in: wl?.acctKeys || [] };
+  }
 
   const includeMeta = offset === 0;
 

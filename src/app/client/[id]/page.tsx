@@ -42,7 +42,7 @@ const MONTH_OPTIONS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-const DEFERRED_PANEL_TABS = ["campaigns", "lead-building", "verified-accounts", "intelligence", "inbox", "templates", "reports", "mailboxes", "meetings"] as const;
+const DEFERRED_PANEL_TABS = ["campaigns", "lead-building", "verified-accounts", "watchlist", "intelligence", "inbox", "templates", "reports", "mailboxes", "meetings"] as const;
 
 const MemoLeadAccountsSection = memo(LeadAccountsSection);
 const MemoCampaignDetails = memo(CampaignDetails);
@@ -177,11 +177,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const searchParams = useSearchParams();
   const initialTab = (() => {
     const t = searchParams.get("tab");
-    const allowed = ["meetings", "campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "intelligence", "templates", "reports", "mailboxes", "onboarding"] as const;
+    const allowed = ["meetings", "campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "watchlist", "intelligence", "templates", "reports", "mailboxes", "onboarding"] as const;
     const resolved = (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
     return resolved === "accounts" || resolved === "leads" ? "lead-building" as const : resolved;
   })();
-  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "intelligence" | "templates" | "reports" | "mailboxes" | "onboarding">(initialTab);
+  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "intelligence" | "templates" | "reports" | "mailboxes" | "onboarding">(initialTab);
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
   const [focusLeadId, setFocusLeadId] = useState<string | null>(null);
@@ -593,6 +593,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 { key: "inbox" as const, label: "Inbox", icon: Inbox },
                 { key: "lead-building" as const, label: "Data Building", icon: Building2 },
                 ...(isAdmin ? [{ key: "verified-accounts" as const, label: "Verified Accounts", icon: BadgeCheck }] : []),
+                { key: "watchlist" as const, label: "Watchlist", icon: Star },
                 { key: "intelligence" as const, label: "Account Intelligence", icon: Sparkles },
                 { key: "templates" as const, label: "Templates", icon: FileText },
                 { key: "reports" as const, label: "Reports", icon: BarChart3 },
@@ -1310,6 +1311,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         {project && isAdmin && mountedTabs.has("verified-accounts") && (
           <div style={{ display: activeTab === "verified-accounts" ? undefined : "none" }}>
             <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} verifiedOnly />
+          </div>
+        )}
+
+        {project && mountedTabs.has("watchlist") && (
+          <div style={{ display: activeTab === "watchlist" ? undefined : "none" }}>
+            <WatchlistSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} />
           </div>
         )}
 
@@ -2080,8 +2087,8 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
 
 const ACCOUNTS_CACHE = new Map<string, LeadListResponse>();
 
-function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = false) {
-  const cacheKey = verifiedOnly ? `${projectId}:verified` : projectId;
+function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = false, watchlistId = "") {
+  const cacheKey = watchlistId ? `${projectId}:wl:${watchlistId}` : verifiedOnly ? `${projectId}:verified` : projectId;
   const [data, setData] = useState<LeadListResponse | null>(() => ACCOUNTS_CACHE.get(cacheKey) ?? null);
   const [loading, setLoading] = useState<boolean>(() => !ACCOUNTS_CACHE.has(cacheKey));
   const [error, setError] = useState("");
@@ -2098,7 +2105,7 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
       let cursor: number | null = 0;
       const acc: PagedAccount[] = [];
       let meta: Record<string, unknown> | null = null;
-      const verifiedParam = verifiedOnly ? "&verified=true" : "&withDnc=1";
+      const verifiedParam = watchlistId ? `&watchlist=${encodeURIComponent(watchlistId)}&withDnc=1` : verifiedOnly ? "&verified=true" : "&withDnc=1";
       while (cursor != null) {
         const res: Response = await fetch(`/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&limit=${PAGE}&cursor=${cursor}&sort=final_score_desc${verifiedParam}`, { cache: "no-store" });
         const json: { items?: PagedAccount[]; nextCursor?: number | null; error?: string } & Record<string, unknown> = await res.json();
@@ -2117,17 +2124,19 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
     } finally {
       if (my === reqId.current) setLoading(false);
     }
-  }, [projectId, actorEmail, cacheKey, verifiedOnly]);
+  }, [projectId, actorEmail, cacheKey, verifiedOnly, watchlistId]);
   useEffect(() => { void load(); }, [load]);
   return { data, loading, error, refresh: load, setData };
 }
 
-function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, isAdmin = false, verifiedOnly = false }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void; isAdmin?: boolean; verifiedOnly?: boolean }) {
+function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, isAdmin = false, verifiedOnly = false, watchlistId = "", onWatchlistMutated }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void; isAdmin?: boolean; verifiedOnly?: boolean; watchlistId?: string; onWatchlistMutated?: () => void }) {
+  const scoped = verifiedOnly || !!watchlistId;
   const accountsRouter = useRouter();
   const openAccountDetail = useCallback((domain: string) => {
     accountsRouter.push(`/client/${projectId}/accounts/${encodeURIComponent(domain)}`);
   }, [accountsRouter, projectId]);
-  const { data, loading, error, refresh: fetchData, setData } = useAccountsPaged(projectId, actorEmail, verifiedOnly);
+  const { data, loading, error, refresh: fetchData, setData } = useAccountsPaged(projectId, actorEmail, verifiedOnly, watchlistId);
+  const [watchlistPickerOpen, setWatchlistPickerOpen] = useState(false);
   const [search, setSearch] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -2281,6 +2290,25 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       alert(e instanceof Error ? e.message : "Network error");
     }
   }, [actorEmail, projectId, setData]);
+
+  const removeFromWatchlist = useCallback(async (domains: string[]) => {
+    if (!watchlistId) return;
+    const targets = Array.from(new Set(domains.filter(Boolean)));
+    if (targets.length === 0) return;
+    try {
+      const res = await fetch("/api/watchlists/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, watchlistId, domains: targets, action: "remove" }),
+      });
+      if (!res.ok) { const j = await res.json().catch(() => ({})); alert(j.error || "Failed to remove from watchlist"); return; }
+      setSelected(new Set());
+      void fetchData();
+      onWatchlistMutated?.();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Network error");
+    }
+  }, [actorEmail, projectId, watchlistId, fetchData, onWatchlistMutated]);
 
   const hiddenKeysSig = (data?.hiddenDefaultKeys || []).join(",");
   useEffect(() => {
@@ -2794,7 +2822,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
             <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Refresh">
               <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
             </button>
-            {!verifiedOnly && (
+            {!scoped && (
               <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
                 {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import
               </button>
@@ -2802,7 +2830,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
             <button onClick={() => exportAccounts("all")} disabled={stats.total === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
               <Download size={12} /> Export
             </button>
-            {!verifiedOnly && (
+            {!scoped && (
             <div className="relative">
               <button onClick={() => setAddAccountsMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
                 <Plus size={12} /> Add Accounts <ChevronDown size={11} />
@@ -3237,6 +3265,15 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                 </button>
               )
             )}
+            {watchlistId ? (
+              <button onClick={() => removeFromWatchlist(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg">
+                <X size={12} /> Remove from Watchlist
+              </button>
+            ) : (
+              <button onClick={() => setWatchlistPickerOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-amber-700 bg-white border border-amber-200 hover:bg-amber-50 rounded-lg">
+                <Star size={12} /> Add to Watchlist
+              </button>
+            )}
             <button onClick={() => exportAccounts("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
               <Download size={12} /> Export CSV
             </button>
@@ -3262,6 +3299,16 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
           suggestions={allTags}
           onApply={async (tag) => { await applyTags(tagTargets, [tag], []); }}
           onClose={() => setTagModalOpen(false)}
+        />
+      )}
+
+      {watchlistPickerOpen && (
+        <WatchlistPickerModal
+          actor={actorEmail}
+          projectId={projectId}
+          targetDomains={expandToMembers(Array.from(selected))}
+          onClose={() => setWatchlistPickerOpen(false)}
+          onAdded={() => { setWatchlistPickerOpen(false); clearAccountSelection(); onWatchlistMutated?.(); }}
         />
       )}
 
@@ -4338,6 +4385,203 @@ function AccountTagModal({ targetCount, suggestions, onApply, onClose }: {
             </div>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+type WatchlistMeta = { id: string; name: string; count: number; createdBy: string; createdAt: string | null };
+
+function WatchlistPickerModal({ actor, projectId, targetDomains, onClose, onAdded }: {
+  actor: string;
+  projectId: string;
+  targetDomains: string[];
+  onClose: () => void;
+  onAdded: () => void;
+}) {
+  const [lists, setLists] = useState<WatchlistMeta[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [newName, setNewName] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/watchlists?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actor)}`);
+      const j = await res.json();
+      setLists(Array.isArray(j.watchlists) ? j.watchlists : []);
+    } catch { /* noop */ } finally { setLoading(false); }
+  }, [projectId, actor]);
+  useEffect(() => { void load(); }, [load]);
+
+  const addTo = async (watchlistId: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/watchlists/items", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, projectId, watchlistId, domains: targetDomains, action: "add" }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { alert(j.error || "Failed to add to watchlist"); return; }
+      onAdded();
+    } catch (e) { alert(e instanceof Error ? e.message : "Network error"); }
+    finally { setBusy(false); }
+  };
+
+  const createAndAdd = async () => {
+    const name = newName.trim();
+    if (!name || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/watchlists", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, projectId, name }) });
+      const j = await res.json();
+      if (!res.ok) { alert(j.error || "Failed to create watchlist"); return; }
+      const res2 = await fetch("/api/watchlists/items", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, projectId, watchlistId: j.id, domains: targetDomains, action: "add" }) });
+      if (!res2.ok) { const e2 = await res2.json().catch(() => ({})); alert(e2.error || "Created, but failed to add"); return; }
+      onAdded();
+    } catch (e) { alert(e instanceof Error ? e.message : "Network error"); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <h3 className="text-[15px] font-semibold text-slate-900 inline-flex items-center gap-1.5"><Star size={15} className="text-amber-500" /> Add to Watchlist</h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">Shortlisting {targetDomains.length} account{targetDomains.length === 1 ? "" : "s"} to a shared watchlist.</p>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700"><X size={18} /></button>
+        </div>
+        <div className="px-5 py-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void createAndAdd(); }} placeholder="New watchlist name…" className="flex-1 px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
+            <button onClick={() => void createAndAdd()} disabled={!newName.trim() || busy} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50">{busy ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}Create</button>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Existing watchlists</p>
+            {loading ? (
+              <p className="text-[12px] text-slate-400 py-3 text-center">Loading…</p>
+            ) : lists.length === 0 ? (
+              <p className="text-[12px] text-slate-400 py-3 text-center">No watchlists yet — create one above.</p>
+            ) : (
+              <div className="space-y-1 max-h-[240px] overflow-y-auto">
+                {lists.map((w) => (
+                  <button key={w.id} onClick={() => void addTo(w.id)} disabled={busy} className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 hover:border-[#6800FF] hover:bg-violet-50/40 text-left disabled:opacity-50">
+                    <span className="inline-flex items-center gap-2 min-w-0"><Star size={12} className="text-amber-400 shrink-0" /><span className="text-[13px] font-semibold text-slate-800 truncate">{w.name}</span></span>
+                    <span className="text-[11px] font-semibold text-slate-400 tabular-nums shrink-0">{w.count}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdmin }: {
+  projectId: string;
+  clientName: string;
+  actorEmail: string;
+  onOpenLead: (leadId: string) => void;
+  isAdmin: boolean;
+}) {
+  const [lists, setLists] = useState<WatchlistMeta[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedId, setSelectedId] = useState("");
+  const [newName, setNewName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [renamingId, setRenamingId] = useState("");
+  const [renameValue, setRenameValue] = useState("");
+
+  const load = useCallback(async () => {
+    if (!actorEmail) return;
+    try {
+      const res = await fetch(`/api/watchlists?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`);
+      const j = await res.json();
+      const ws: WatchlistMeta[] = Array.isArray(j.watchlists) ? j.watchlists : [];
+      setLists(ws);
+      setSelectedId((cur) => cur && ws.some((w) => w.id === cur) ? cur : (ws[0]?.id || ""));
+    } catch { /* noop */ } finally { setLoading(false); }
+  }, [projectId, actorEmail]);
+  useEffect(() => { void load(); }, [load]);
+
+  const createList = async () => {
+    const name = newName.trim();
+    if (!name || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/watchlists", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, name }) });
+      const j = await res.json();
+      if (!res.ok) { alert(j.error || "Failed to create"); return; }
+      setNewName("");
+      await load();
+      setSelectedId(j.id);
+    } catch (e) { alert(e instanceof Error ? e.message : "Network error"); }
+    finally { setBusy(false); }
+  };
+
+  const renameList = async (id: string) => {
+    const name = renameValue.trim();
+    if (!name) { setRenamingId(""); return; }
+    try {
+      await fetch(`/api/watchlists/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, name }) });
+      setRenamingId("");
+      await load();
+    } catch (e) { alert(e instanceof Error ? e.message : "Network error"); }
+  };
+
+  const deleteList = async (id: string, name: string) => {
+    if (!window.confirm(`Delete watchlist "${name}"? This removes the shortlist (accounts themselves are not deleted).`)) return;
+    try {
+      await fetch(`/api/watchlists/${id}?actor=${encodeURIComponent(actorEmail)}`, { method: "DELETE" });
+      await load();
+    } catch (e) { alert(e instanceof Error ? e.message : "Network error"); }
+  };
+
+  return (
+    <div className="flex gap-4 items-start">
+      <aside className="w-60 shrink-0 bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-3.5 py-3 border-b border-slate-200">
+          <h2 className="text-[14px] font-bold text-slate-900 inline-flex items-center gap-1.5"><Star size={15} className="text-amber-500" /> Watchlists</h2>
+          <p className="text-[11px] text-slate-500 mt-0.5">Shared shortlists for {clientName || "this project"}</p>
+        </div>
+        <div className="p-2 border-b border-slate-100 flex items-center gap-1.5">
+          <input value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void createList(); }} placeholder="New watchlist…" className="flex-1 min-w-0 px-2.5 py-1.5 text-[12px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
+          <button onClick={() => void createList()} disabled={!newName.trim() || busy} className="inline-flex items-center justify-center w-8 h-8 text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50 shrink-0" title="Create watchlist">{busy ? <Loader2 size={13} className="animate-spin" /> : <Plus size={14} />}</button>
+        </div>
+        <div className="py-1 max-h-[60vh] overflow-y-auto">
+          {loading ? (
+            <p className="px-3 py-4 text-center text-[12px] text-slate-400">Loading…</p>
+          ) : lists.length === 0 ? (
+            <p className="px-3 py-6 text-center text-[12px] text-slate-400">No watchlists yet.<br />Create one above, then add accounts from the Accounts tab.</p>
+          ) : lists.map((w) => (
+            <div key={w.id} className={`group flex items-center gap-1.5 px-2.5 py-2 mx-1 rounded-lg cursor-pointer ${selectedId === w.id ? "bg-violet-50 border border-[#6800FF]/30" : "hover:bg-slate-50 border border-transparent"}`} onClick={() => setSelectedId(w.id)}>
+              <Star size={12} className={selectedId === w.id ? "text-amber-500 shrink-0" : "text-amber-300 shrink-0"} />
+              {renamingId === w.id ? (
+                <input autoFocus value={renameValue} onChange={(e) => setRenameValue(e.target.value)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Enter") void renameList(w.id); if (e.key === "Escape") setRenamingId(""); }} onBlur={() => void renameList(w.id)} className="flex-1 min-w-0 px-1.5 py-0.5 text-[12.5px] border border-[#6800FF] rounded focus:outline-none" />
+              ) : (
+                <span className="flex-1 min-w-0 text-[12.5px] font-semibold text-slate-800 truncate" title={w.name}>{w.name}</span>
+              )}
+              <span className="text-[10.5px] font-semibold text-slate-400 tabular-nums shrink-0">{w.count}</span>
+              <button onClick={(e) => { e.stopPropagation(); setRenamingId(w.id); setRenameValue(w.name); }} className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-[#6800FF] shrink-0" title="Rename"><Pencil size={11} /></button>
+              <button onClick={(e) => { e.stopPropagation(); void deleteList(w.id, w.name); }} className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-rose-500 shrink-0" title="Delete"><Trash2 size={11} /></button>
+            </div>
+          ))}
+        </div>
+      </aside>
+      <div className="flex-1 min-w-0">
+        {selectedId ? (
+          <LeadAccountsSection key={selectedId} projectId={projectId} clientName={clientName} actorEmail={actorEmail} onOpenLead={onOpenLead} isAdmin={isAdmin} watchlistId={selectedId} onWatchlistMutated={load} />
+        ) : (
+          <section className="bg-white border border-slate-200 rounded-xl p-10">
+            <div className="flex flex-col items-center text-center max-w-md mx-auto">
+              <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center mb-4"><Star size={22} /></div>
+              <h2 className="text-base font-semibold text-slate-800">Build a watchlist</h2>
+              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">Create a watchlist, then go to the Accounts tab, select the accounts you want to shortlist (filter by category, MAU, signals…) and click <b>Add to Watchlist</b>. They&apos;ll appear here with their associated leads.</p>
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );
