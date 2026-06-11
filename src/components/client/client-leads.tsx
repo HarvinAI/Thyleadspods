@@ -5,6 +5,16 @@ import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
+import { LEAD_STAGES, stageLabel } from "@/lib/lead-stages";
+
+const STAGE_ACCENT: Record<string, string> = {
+  amber: "bg-amber-100 text-amber-700 ring-amber-200",
+  slate: "bg-slate-100 text-slate-600 ring-slate-200",
+  sky: "bg-sky-100 text-sky-700 ring-sky-200",
+  violet: "bg-violet-100 text-violet-700 ring-violet-200",
+  emerald: "bg-emerald-100 text-emerald-700 ring-emerald-200",
+  rose: "bg-rose-100 text-rose-700 ring-rose-200",
+};
 
 type SheetTab = { title: string; sheetId: number; rowCount: number; columnCount: number };
 
@@ -19,7 +29,7 @@ type LeadColumn = {
 };
 
 type LeadReplyStatus = { key: string; label: string; tone: string; repliedAt?: string | null };
-type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null };
+type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null; stage?: string };
 
 const STATUS_TONE: Record<string, string> = {
   emerald: "bg-emerald-100 text-emerald-700",
@@ -61,12 +71,16 @@ type LeadListResponse = {
   syncedNow?: boolean;
   syncError?: string;
   updatedAt: string | null;
+  stageCounts?: Record<string, number>;
+  verifiedAccounts?: number;
 };
 
 export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void }) {
   const { data, loading, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [stageFilter, setStageFilter] = useState("all");
+  const [movingStage, setMovingStage] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -169,7 +183,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       if (statusFilter === "none") return !r.replyStatus && !r.inCampaign;
       return r.replyStatus?.key === statusFilter;
     };
-    const base = rows.filter(matchesStatus);
+    const matchesStage = (r: LeadRow): boolean => stageFilter === "all" || (r.stage || "icp_in_progress") === stageFilter;
+    const base = rows.filter((r) => matchesStatus(r) && matchesStage(r));
     if (!q) return base;
     return base.filter((r) => {
       for (const v of Object.values(r.extras || {})) {
@@ -177,7 +192,21 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       }
       return false;
     });
-  }, [rows, search, statusFilter]);
+  }, [rows, search, statusFilter, stageFilter]);
+
+  async function moveToStage(stage: string) {
+    const ids = filteredIds.filter((id) => selected.has(id));
+    if (ids.length === 0) return;
+    setMovingStage(true);
+    try {
+      const res = await fetch("/api/leads/stage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, stage }),
+      });
+      if (res.ok) { setSelected(new Set()); await fetchData(); }
+    } catch { /* ignore */ } finally { setMovingStage(false); }
+  }
 
   // Distinct reply statuses present, for the filter chips.
   const statusOptions = useMemo(() => {
@@ -375,14 +404,40 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         </div>
       )}
 
+      <div className="px-4 pt-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 px-3 py-2" title="Verified accounts (source for ICP enrichment)">
+            <p className="text-[9.5px] font-bold uppercase tracking-wider text-emerald-700/70 leading-tight">Verified Accounts</p>
+            <p className="text-[18px] font-bold text-emerald-700 mt-0.5">{(data?.verifiedAccounts ?? 0).toLocaleString()}</p>
+          </div>
+          {LEAD_STAGES.map((s) => {
+            const count = data?.stageCounts?.[s.key] ?? 0;
+            const on = stageFilter === s.key;
+            return (
+              <button key={s.key} onClick={() => setStageFilter(on ? "all" : s.key)} className={`text-left rounded-xl border px-3 py-2 transition-colors ${on ? "border-[#6800FF] ring-2 ring-[#6800FF]/15 bg-violet-50/40" : "border-slate-200 bg-white hover:border-slate-300"}`}>
+                <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 leading-tight truncate" title={s.label}>{s.label}</p>
+                <p className={`text-[18px] font-bold mt-0.5 ${STAGE_ACCENT[s.tone]?.split(" ")[1] || "text-slate-700"}`}>{count.toLocaleString()}</p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {selected.size > 0 && (
         <div className="mx-4 mt-3 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 flex-wrap">
           <p className="text-[12px] font-semibold text-emerald-800 flex items-center gap-1.5">
             <Check size={12} /> {selected.size} lead{selected.size === 1 ? "" : "s"} selected
           </p>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[11px] font-semibold text-emerald-800/70">Move to:</span>
+            {LEAD_STAGES.map((s) => (
+              <button key={s.key} disabled={movingStage} onClick={() => moveToStage(s.key)} className="px-2 py-1 text-[10.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md disabled:opacity-50" title={`Move to ${s.label}`}>
+                {s.key === "junk" ? "Junk" : s.label.replace(" Enrichment in progress", "").replace(" Lead List", "")}
+              </button>
+            ))}
+            <span className="w-px h-4 bg-emerald-200" />
             <button onClick={() => exportRows("selected")} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md">
-              <Download size={11} /> Export selected
+              <Download size={11} /> Export
             </button>
             <button onClick={clearSelection} className="px-2.5 py-1 text-[11.5px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-md">Clear</button>
           </div>

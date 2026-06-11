@@ -1,0 +1,41 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB } from "@/lib/mongodb";
+import UserModel from "@/lib/models/user";
+import AccountLeadLink from "@/lib/models/account-lead-link";
+import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { isValidStage } from "@/lib/lead-stages";
+
+async function actorRole(email: string): Promise<string> {
+  const e = (email || "").toLowerCase().trim();
+  if (!e) return "";
+  if (e === SUPERADMIN_EMAIL) return "superadmin";
+  await connectDB();
+  const u = await UserModel.findOne({ email: e }).select("role").lean<{ role?: string }>();
+  return u?.role || "";
+}
+
+export async function POST(req: NextRequest) {
+  let body: { actor?: string; projectId?: string; rowIds?: string[]; stage?: string };
+  try { body = await req.json(); }
+  catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
+
+  const actor = String(body.actor || "");
+  const role = await actorRole(actor);
+  if (!["superadmin", "admin", "pod"].includes(role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const projectId = String(body.projectId || "").trim();
+  const stage = String(body.stage || "").trim();
+  const rowIds = Array.from(new Set((Array.isArray(body.rowIds) ? body.rowIds : []).map((r) => String(r)).filter(Boolean)));
+  if (!projectId || !isValidStage(stage) || rowIds.length === 0) {
+    return NextResponse.json({ error: "projectId, a valid stage, and rowIds are required" }, { status: 400 });
+  }
+
+  await connectDB();
+  const res = await AccountLeadLink.updateMany(
+    { projectId, leadRowId: { $in: rowIds } },
+    { $set: { stage } },
+  );
+  return NextResponse.json({ ok: true, stage, matched: res.matchedCount, modified: res.modifiedCount });
+}

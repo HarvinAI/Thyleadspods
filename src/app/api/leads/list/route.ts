@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import AccountLeadLink from "@/lib/models/account-lead-link";
+import ProjectAccount from "@/lib/models/project-account";
 import InboxThread from "@/lib/models/inbox-thread";
 import { buildAccountLeadLinks } from "@/lib/account-lead-map";
 import { normalizeCategory } from "@/lib/lead-status";
@@ -136,17 +137,21 @@ export async function GET(req: NextRequest) {
 
   // Attach the stable Lead ID (LD-NNN) + parent Account ID (AC-<CLIENT>-NNN) to
   // each lead by joining the account↔lead links. Build them if missing.
-  const links = await AccountLeadLink.find({ projectId }).select("leadRowId leadId accountId accountDomain campaignIds campaignNames").lean<{ leadRowId: string; leadId: string; accountId: string; accountDomain: string; campaignIds?: string[]; campaignNames?: Record<string, string> }[]>();
+  const links = await AccountLeadLink.find({ projectId }).select("leadRowId leadId accountId accountDomain campaignIds campaignNames stage").lean<{ leadRowId: string; leadId: string; accountId: string; accountDomain: string; campaignIds?: string[]; campaignNames?: Record<string, string>; stage?: string }[]>();
   if (links.length === 0 && baseRows.length > 0) {
     runOnce(`acct-links:${projectId}`, LEADS_SYNC_TTL_MS, () => buildAccountLeadLinks(projectId));
   }
   const linkByRow = new Map(links.map((l) => [l.leadRowId, l]));
+  const stageCounts: Record<string, number> = {};
   const rows = baseRows.map((r) => {
     const l = linkByRow.get(r.id);
     const inCampaign = (l?.campaignIds?.length ?? 0) > 0;
     const status = statusByEmail.get(rowEmail.get(r.id) || "") || null;
-    return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (Object.values(l?.campaignNames || {})[0] || "Campaign") : "", replyStatus: status };
+    const stage = l?.stage || "icp_in_progress";
+    stageCounts[stage] = (stageCounts[stage] || 0) + 1;
+    return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (Object.values(l?.campaignNames || {})[0] || "Campaign") : "", replyStatus: status, stage };
   });
+  const verifiedAccounts = await ProjectAccount.countDocuments({ projectId, verified: true }).catch(() => 0);
 
   const mergedCols = (snapshot.columns && snapshot.columns.length > 0)
     ? mergeWithDefaults(snapshot.columns)
@@ -182,6 +187,8 @@ export async function GET(req: NextRequest) {
     columns,
     hiddenDefaultKeys: snapshot.hiddenDefaultKeys || [],
     columnOrder: snapshot.columnOrder || [],
+    stageCounts,
+    verifiedAccounts,
     syncedNow,
     syncError,
   });
