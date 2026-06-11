@@ -138,12 +138,13 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
 
   // Preserve campaign tracking across the delete+reinsert below, keyed by the
   // stable lead code (LD-NNN) so launching a campaign survives every re-sync.
-  const prevLinks = await AccountLeadLink.find({ projectId }).select("leadId campaignIds campaignNames inCampaignAt stage").lean<{ leadId: string; campaignIds?: string[]; campaignNames?: Record<string, string>; inCampaignAt?: Date | null; stage?: string }[]>();
-  const prevCampaignByCode = new Map(prevLinks.map((l) => [l.leadId, { campaignIds: l.campaignIds || [], campaignNames: l.campaignNames || {}, inCampaignAt: l.inCampaignAt || null, stage: l.stage || "icp_in_progress" }]));
+  const prevLinks = await AccountLeadLink.find({ projectId }).select("leadId campaignIds campaignNames inCampaignAt stage addedAt").lean<{ leadId: string; campaignIds?: string[]; campaignNames?: Record<string, string>; inCampaignAt?: Date | null; stage?: string; addedAt?: Date | null }[]>();
+  const prevCampaignByCode = new Map(prevLinks.map((l) => [l.leadId, { campaignIds: l.campaignIds || [], campaignNames: l.campaignNames || {}, inCampaignAt: l.inCampaignAt || null, stage: l.stage || "icp_in_progress", addedAt: l.addedAt || null }]));
+  const buildNow = new Date();
 
   // Number leads account-by-account (account order = numbering order above).
   const leadCodes: Record<string, string> = {};
-  const docs: Array<{ projectId: string; accountId: string; accountDomain: string; leadId: string; leadRowId: string; name: string; title: string; email: string; campaignIds: string[]; campaignNames: Record<string, string>; inCampaignAt: Date | null; stage: string }> = [];
+  const docs: Array<{ projectId: string; accountId: string; accountDomain: string; leadId: string; leadRowId: string; name: string; title: string; email: string; campaignIds: string[]; campaignNames: Record<string, string>; inCampaignAt: Date | null; stage: string; addedAt: Date }> = [];
   // leadLinks is keyed by acctKey (rebuildProjectAccounts reads it by acctKey).
   const leadLinksByDomain: Record<string, LeadRef[]> = {};
   for (const [acctKey, acct] of accountByKey) {
@@ -151,8 +152,8 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
       let code = prevLeadCodes[ld.key];
       if (!code || !/^LD-/.test(code)) { leadSeq += 1; code = `LD-${pad(leadSeq)}`; }
       leadCodes[ld.key] = code;
-      const carry = prevCampaignByCode.get(code) || { campaignIds: [], campaignNames: {}, inCampaignAt: null, stage: "icp_in_progress" };
-      docs.push({ projectId, accountId: acct.code, accountDomain: acct.domain, leadId: code, leadRowId: ld.rowId, name: ld.name, title: ld.title, email: ld.email, ...carry });
+      const carry = prevCampaignByCode.get(code) || { campaignIds: [], campaignNames: {}, inCampaignAt: null, stage: "icp_in_progress", addedAt: null };
+      docs.push({ projectId, accountId: acct.code, accountDomain: acct.domain, leadId: code, leadRowId: ld.rowId, name: ld.name, title: ld.title, email: ld.email, ...carry, addedAt: carry.addedAt || buildNow });
       (leadLinksByDomain[acctKey] ||= []).push({ id: ld.rowId, code, name: ld.name, title: ld.title, email: ld.email });
     }
   }

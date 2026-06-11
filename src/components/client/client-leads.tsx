@@ -5,6 +5,7 @@ import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
+import FlipStats from "@/components/flip-stats";
 import { LEAD_STAGES, stageLabel } from "@/lib/lead-stages";
 
 const STAGE_ACCENT: Record<string, string> = {
@@ -305,8 +306,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   }
 
   return (
-    <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <div className="px-4 pt-4">
+    <div>
+      <FlipStats kind="leads" projectId={projectId} actor={actorEmail}>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
           {LEAD_CARDS.map((card) => {
             const value = card.key === "verified_accounts" ? (data?.verifiedAccounts ?? 0) : (data?.stageCounts?.[card.key] ?? 0);
@@ -332,7 +333,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             );
           })}
         </div>
-      </div>
+      </FlipStats>
+    <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -465,22 +467,23 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       )}
 
       {selected.size > 0 && (
-        <div className="mx-4 mt-3 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 flex-wrap">
-          <p className="text-[12px] font-semibold text-emerald-800 flex items-center gap-1.5">
-            <Check size={12} /> {selected.size} lead{selected.size === 1 ? "" : "s"} selected
-          </p>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-semibold text-emerald-800/70">Move to:</span>
+        <div className="sticky bottom-4 z-30">
+          <div className="mx-auto max-w-fit bg-white border border-slate-200 rounded-xl shadow-2xl px-4 py-2.5 flex items-center gap-3 flex-wrap">
+            <p className="text-[12px] font-semibold text-slate-700 inline-flex items-center gap-1.5">
+              <Check size={12} className="text-emerald-600" /> {selected.size} lead{selected.size === 1 ? "" : "s"} selected
+            </p>
+            <button onClick={clearSelection} className="text-[11.5px] font-semibold text-slate-500 hover:text-slate-700">Clear</button>
+            <span className="w-px h-5 bg-slate-200" />
+            <span className="text-[11px] font-semibold text-slate-400">Move to</span>
             {LEAD_STAGES.map((s) => (
-              <button key={s.key} disabled={movingStage} onClick={() => moveToStage(s.key)} className="px-2 py-1 text-[10.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md disabled:opacity-50" title={`Move to ${s.label}`}>
+              <button key={s.key} disabled={movingStage} onClick={() => moveToStage(s.key)} className="px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50" title={`Move to ${s.label}`}>
                 {s.key === "junk" ? "Junk" : s.label.replace(" Enrichment in progress", "").replace(" Lead List", "")}
               </button>
             ))}
-            <span className="w-px h-4 bg-emerald-200" />
-            <button onClick={() => exportRows("selected")} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md">
-              <Download size={11} /> Export
+            <span className="w-px h-5 bg-slate-200" />
+            <button onClick={() => exportRows("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+              <Download size={12} /> Export CSV
             </button>
-            <button onClick={clearSelection} className="px-2.5 py-1 text-[11.5px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-md">Clear</button>
           </div>
         </div>
       )}
@@ -690,6 +693,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         />
       )}
     </section>
+    </div>
   );
 }
 

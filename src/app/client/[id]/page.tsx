@@ -24,6 +24,7 @@ import ConfirmDelete from "@/components/confirm-delete";
 import CampaignDetails from "@/components/client/campaign-details";
 import ClientInbox from "@/components/client/client-inbox";
 import ClientLeads from "@/components/client/client-leads";
+import FlipStats from "@/components/flip-stats";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
 import AccountsFiltersModal, { type AccountFilterGroup, isAccountGroupApplied } from "@/components/client/accounts-filters-modal";
 import ClientTemplates from "@/components/client/client-templates";
@@ -2882,13 +2883,15 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
           </div>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 mb-4">
-          <StatCard label="Total Accounts" value={stats.total + stats.dnc + stats.junk} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
-          <StatCard label="Unverified" value={Math.max(0, stats.total - stats.verified)} pct={stats.total ? Math.round(((stats.total - stats.verified) / stats.total) * 100) : 0} accent="amber" icon={AlertTriangle} active={statusFilter === "unverified"} onClick={() => setStatusFilter(statusFilter === "unverified" ? "all" : "unverified")} />
-          <StatCard label="Verified" value={stats.verified} pct={stats.total ? Math.round((stats.verified / stats.total) * 100) : 0} accent="emerald" icon={BadgeCheck} active={statusFilter === "verified"} onClick={() => setStatusFilter(statusFilter === "verified" ? "all" : "verified")} />
-          <StatCard label="DNC" value={stats.dnc} pct={stats.total + stats.dnc + stats.junk ? Math.round((stats.dnc / (stats.total + stats.dnc + stats.junk)) * 100) : 0} accent="rose" icon={Ban} active={statusFilter === "dnc"} onClick={() => setStatusFilter(statusFilter === "dnc" ? "all" : "dnc")} />
-          <StatCard label="Junk" value={stats.junk} pct={stats.total + stats.dnc + stats.junk ? Math.round((stats.junk / (stats.total + stats.dnc + stats.junk)) * 100) : 0} accent="slate" icon={Trash2} active={statusFilter === "junk"} onClick={() => setStatusFilter(statusFilter === "junk" ? "all" : "junk")} />
-        </div>
+        <FlipStats kind="accounts" projectId={projectId} actor={actorEmail}>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            <StatCard label="Total Accounts" value={stats.total + stats.dnc + stats.junk} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
+            <StatCard label="Unverified" value={Math.max(0, stats.total - stats.verified)} pct={stats.total ? Math.round(((stats.total - stats.verified) / stats.total) * 100) : 0} accent="amber" icon={AlertTriangle} active={statusFilter === "unverified"} onClick={() => setStatusFilter(statusFilter === "unverified" ? "all" : "unverified")} />
+            <StatCard label="Verified" value={stats.verified} pct={stats.total ? Math.round((stats.verified / stats.total) * 100) : 0} accent="emerald" icon={BadgeCheck} active={statusFilter === "verified"} onClick={() => setStatusFilter(statusFilter === "verified" ? "all" : "verified")} />
+            <StatCard label="DNC" value={stats.dnc} pct={stats.total + stats.dnc + stats.junk ? Math.round((stats.dnc / (stats.total + stats.dnc + stats.junk)) * 100) : 0} accent="rose" icon={Ban} active={statusFilter === "dnc"} onClick={() => setStatusFilter(statusFilter === "dnc" ? "all" : "dnc")} />
+            <StatCard label="Junk" value={stats.junk} pct={stats.total + stats.dnc + stats.junk ? Math.round((stats.junk / (stats.total + stats.dnc + stats.junk)) * 100) : 0} accent="slate" icon={Trash2} active={statusFilter === "junk"} onClick={() => setStatusFilter(statusFilter === "junk" ? "all" : "junk")} />
+          </div>
+        </FlipStats>
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
