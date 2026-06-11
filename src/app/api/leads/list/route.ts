@@ -143,7 +143,7 @@ export async function GET(req: NextRequest) {
   }
   const linkByRow = new Map(links.map((l) => [l.leadRowId, l]));
   const stageCounts: Record<string, number> = {};
-  const rows = baseRows.map((r) => {
+  const baseStatus = baseRows.map((r) => {
     const l = linkByRow.get(r.id);
     const inCampaign = (l?.campaignIds?.length ?? 0) > 0;
     const status = statusByEmail.get(rowEmail.get(r.id) || "") || null;
@@ -151,6 +151,32 @@ export async function GET(req: NextRequest) {
     stageCounts[stage] = (stageCounts[stage] || 0) + 1;
     return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (Object.values(l?.campaignNames || {})[0] || "Campaign") : "", replyStatus: status, stage };
   });
+
+  // Lead status is linked to the inbox: a lead becomes "Inbox DNC" when it personally
+  // unsubscribed/asked not to contact, OR when its account is burned (>50% of that
+  // account's leads replied Not Interested or unsubscribed). This is kept distinct from
+  // the manual/sheet account DNC so the two are differentiable in the UI.
+  const acctDocs = await ProjectAccount.find({ projectId }).select("acctKey domain dnc").lean<{ acctKey?: string; domain?: string; dnc?: boolean }[]>();
+  const dncByDomain = new Map<string, boolean>();
+  for (const a of acctDocs) {
+    if (a.acctKey) dncByDomain.set(a.acctKey, !!a.dnc);
+    if (a.domain) dncByDomain.set(a.domain, !!a.dnc);
+  }
+  const acctTotal: Record<string, number> = {};
+  const acctNeg: Record<string, number> = {};
+  for (const r of baseStatus) {
+    const dom = r.accountDomain || "";
+    if (!dom) continue;
+    acctTotal[dom] = (acctTotal[dom] || 0) + 1;
+    const k = r.replyStatus?.key;
+    if (k === "not_interested" || k === "dnc") acctNeg[dom] = (acctNeg[dom] || 0) + 1;
+  }
+  const inboxDncDomains = new Set(Object.keys(acctTotal).filter((d) => acctTotal[d] > 0 && (acctNeg[d] || 0) / acctTotal[d] > 0.5));
+  const rows = baseStatus.map((r) => ({
+    ...r,
+    accountDnc: dncByDomain.get(r.accountDomain || "") || false,
+    inboxDnc: r.replyStatus?.key === "dnc" || inboxDncDomains.has(r.accountDomain || ""),
+  }));
   const verifiedAccounts = await ProjectAccount.countDocuments({ projectId, verified: true }).catch(() => 0);
 
   const mergedCols = (snapshot.columns && snapshot.columns.length > 0)
