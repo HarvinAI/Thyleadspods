@@ -306,6 +306,33 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
 
   return (
     <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="px-4 pt-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+          {LEAD_CARDS.map((card) => {
+            const value = card.key === "verified_accounts" ? (data?.verifiedAccounts ?? 0) : (data?.stageCounts?.[card.key] ?? 0);
+            const pct = rows.length ? Math.round((value / rows.length) * 100) : 0;
+            const t = CARD_TONE[card.tone] || CARD_TONE.slate;
+            const Icon = card.icon;
+            const on = card.clickable && stageFilter === card.key;
+            const content = (
+              <>
+                <div className="flex items-start justify-between">
+                  <span className={`w-8 h-8 rounded-md flex items-center justify-center ${t.chip}`}><Icon size={15} /></span>
+                  <span className="text-[11px] font-semibold text-slate-400">{card.key === "verified_accounts" ? "" : `${pct}%`}</span>
+                </div>
+                <p className="text-[26px] font-bold text-slate-900 mt-2 tabular-nums leading-none">{value.toLocaleString()}</p>
+                <p className="text-[11.5px] font-semibold text-slate-500 mt-1 truncate" title={card.label}>{card.label}</p>
+                <div className="mt-2.5 h-1 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${t.bar}`} style={{ width: `${Math.min(100, card.key === "verified_accounts" ? 100 : pct)}%` }} /></div>
+              </>
+            );
+            return card.clickable ? (
+              <button key={card.key} onClick={() => setStageFilter(on ? "all" : card.key)} className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-all ${on ? "border-[#6800FF] ring-2 ring-[#6800FF]/15" : "border-slate-200 hover:border-slate-300"}`}>{content}</button>
+            ) : (
+              <div key={card.key} className="rounded-2xl border border-slate-200 bg-white px-4 py-3.5">{content}</div>
+            );
+          })}
+        </div>
+      </div>
       <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -436,32 +463,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           {uploadError || uploadFlash}
         </div>
       )}
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 mb-4">
-        {LEAD_CARDS.map((card) => {
-          const value = card.key === "verified_accounts" ? (data?.verifiedAccounts ?? 0) : (data?.stageCounts?.[card.key] ?? 0);
-          const pct = rows.length ? Math.round((value / rows.length) * 100) : 0;
-          const t = CARD_TONE[card.tone] || CARD_TONE.slate;
-          const Icon = card.icon;
-          const on = card.clickable && stageFilter === card.key;
-          const content = (
-            <>
-              <div className="flex items-start justify-between">
-                <span className={`w-8 h-8 rounded-md flex items-center justify-center ${t.chip}`}><Icon size={15} /></span>
-                <span className="text-[11px] font-semibold text-slate-400">{card.key === "verified_accounts" ? "" : `${pct}%`}</span>
-              </div>
-              <p className="text-[26px] font-bold text-slate-900 mt-2 tabular-nums leading-none">{value.toLocaleString()}</p>
-              <p className="text-[11.5px] font-semibold text-slate-500 mt-1 truncate" title={card.label}>{card.label}</p>
-              <div className="mt-2.5 h-1 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${t.bar}`} style={{ width: `${Math.min(100, card.key === "verified_accounts" ? 100 : pct)}%` }} /></div>
-            </>
-          );
-          return card.clickable ? (
-            <button key={card.key} onClick={() => setStageFilter(on ? "all" : card.key)} className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-all ${on ? "border-[#6800FF] ring-2 ring-[#6800FF]/15" : "border-slate-200 hover:border-slate-300"}`}>{content}</button>
-          ) : (
-            <div key={card.key} className="rounded-2xl border border-slate-200 bg-white px-4 py-3.5">{content}</div>
-          );
-        })}
-      </div>
 
       {selected.size > 0 && (
         <div className="mx-4 mt-3 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 flex-wrap">
@@ -609,7 +610,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                   ref={(el) => { if (el && r.id) rowRefs.current.set(r.id, el); }}
                   className={`group transition-colors ${isFocused ? "bg-violet-50 ring-2 ring-inset ring-[#6800FF]" : isSelected ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}
                 >
-                  <td className={`sticky left-0 z-10 w-10 px-3 py-2.5 text-center border-b border-r border-slate-100 ${isSelected ? "bg-violet-50/40" : "bg-white group-hover:bg-slate-50/70"}`}>
+                  <td className={`sticky left-0 z-10 w-10 px-3 py-2.5 text-center border-b border-r border-slate-100 border-r-slate-200 ${isSelected ? "bg-violet-50/40" : "bg-white group-hover:bg-slate-50/70"}`}>
                     <input
                       type="checkbox"
                       aria-label={`Select lead ${i + 1}`}
@@ -622,7 +623,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     const v = r.extras?.[c.key] || "";
                     if (ci === 0) {
                       return (
-                        <td key={c.key} title={r.replyStatus ? r.replyStatus.label + (r.replyStatus.repliedAt ? ` · ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : "") : ""} className={`sticky left-10 z-10 px-3 py-2 border-b border-r border-slate-100 min-w-[220px] max-w-[260px] ${isSelected ? "bg-violet-50/40" : "bg-white group-hover:bg-slate-50/70"}`}>
+                        <td key={c.key} title={r.replyStatus ? r.replyStatus.label + (r.replyStatus.repliedAt ? ` · ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : "") : ""} className={`sticky left-10 z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 min-w-[220px] max-w-[260px] ${isSelected ? "bg-violet-50/40" : "bg-white group-hover:bg-slate-50/70"}`}>
                           <div className="flex items-center gap-2.5 min-w-0">
                             <LeadAvatar name={v} />
                             <div className="min-w-0">
@@ -637,17 +638,17 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                         </td>
                       );
                     }
-                    if (!v) return <td key={c.key} className="px-3 py-2 border-b border-r border-slate-100 text-slate-300">—</td>;
+                    if (!v) return <td key={c.key} className="px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 text-slate-300">—</td>;
                     if (c.type === "url") {
                       const href = v.startsWith("http") ? v : `https://${v}`;
                       return (
-                        <td key={c.key} className="px-3 py-2 border-b border-r border-slate-100 text-[#6800FF] truncate max-w-[280px]">
+                        <td key={c.key} className="px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 text-[#6800FF] truncate max-w-[280px]">
                           <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">{v}</a>
                         </td>
                       );
                     }
                     return (
-                      <td key={c.key} className="px-3 py-2 border-b border-r border-slate-100 text-slate-700 truncate max-w-[280px]">{v}</td>
+                      <td key={c.key} className="px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 text-slate-700 truncate max-w-[280px]">{v}</td>
                     );
                   })}
                 </tr>

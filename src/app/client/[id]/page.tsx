@@ -2158,6 +2158,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   });
   const acctDragColIdx = useRef<number | null>(null);
   const [acctDragOverIdx, setAcctDragOverIdx] = useState<number | null>(null);
+  const [rowMenuDomain, setRowMenuDomain] = useState<string | null>(null);
   const [numFilters, setNumFilters] = useState<Record<string, { min: string; max: string }>>({});
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [tagModalOpen, setTagModalOpen] = useState(false);
@@ -3158,10 +3159,24 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                               ) : <span className="text-slate-300">—</span>}
                             </td>
                           )}
-                          <td className="px-2 py-3 text-center border-b border-slate-100">
-                            <button className="p-1.5 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-violet-50 transition-colors" title="More actions">
+                          <td className="px-2 py-3 text-center border-b border-slate-100 relative">
+                            <button onClick={(e) => { e.stopPropagation(); setRowMenuDomain(rowMenuDomain === r.domain ? null : r.domain); }} className="p-1.5 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-violet-50 transition-colors" title="Row actions">
                               <MoreVertical size={14} />
                             </button>
+                            {rowMenuDomain === r.domain && (
+                              <>
+                                <div className="fixed inset-0 z-40" onClick={() => setRowMenuDomain(null)} />
+                                <div className="absolute right-2 top-9 z-50 w-44 bg-white border border-slate-200 rounded-lg shadow-xl py-1 text-left">
+                                  <button onClick={() => { setRowMenuDomain(null); openAccountDetail(r.domain); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"><Eye size={12} className="text-slate-400" /> View detail</button>
+                                  {isAdmin && !verifiedOnly && (
+                                    <button onClick={() => { setRowMenuDomain(null); verifyAccounts(expandToMembers([r.domain]), !r.verified); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"><BadgeCheck size={12} className="text-emerald-500" /> {r.verified ? "Unverify" : "Verify"}</button>
+                                  )}
+                                  {!verifiedOnly && (
+                                    <button onClick={() => { setRowMenuDomain(null); junkAccounts(expandToMembers([r.domain]), !r.junk); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"><Trash2 size={12} className="text-slate-400" /> {r.junk ? "Remove from Junk" : "Send to Junk"}</button>
+                                  )}
+                                </div>
+                              </>
+                            )}
                           </td>
                         </tr>
                       );
@@ -3219,9 +3234,6 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
             )}
             <button onClick={() => exportAccounts("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
               <Download size={12} /> Export CSV
-            </button>
-            <button onClick={() => exportAccounts("all")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
-              <MoreVertical size={12} /> More Actions
             </button>
           </div>
         </div>
