@@ -2249,6 +2249,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         });
       }
       setSelected(new Set());
+      window.dispatchEvent(new CustomEvent("thyleads:accounts-changed", { detail: { projectId } }));
     } catch (e) {
       alert(e instanceof Error ? e.message : "Network error");
     }
@@ -2275,6 +2276,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         }),
       } : prev);
       setSelected(new Set());
+      window.dispatchEvent(new CustomEvent("thyleads:accounts-changed", { detail: { projectId } }));
     } catch (e) {
       alert(e instanceof Error ? e.message : "Network error");
     }
@@ -4003,6 +4005,7 @@ function LeadDncModal({ actor, projectId, initial, totalsOnList, totalsMatched, 
       if (!res.ok) { setError(json.error || "Save failed"); return; }
       setFlash(`Saved ${json.count} domains`);
       await onSaved();
+      window.dispatchEvent(new CustomEvent("thyleads:accounts-changed", { detail: { projectId } }));
     } catch (e) { setError(e instanceof Error ? e.message : "Network error"); }
     finally { setSaving(false); }
   }

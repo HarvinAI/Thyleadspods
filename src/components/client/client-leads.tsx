@@ -158,6 +158,17 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusLeadId, loading]);
 
+  // Refresh when accounts change in the Accounts tab (verify/junk/DNC) so the lead
+  // statuses and the verification-gated "ICP Enrichment in progress" count stay in sync.
+  useEffect(() => {
+    const onAccountsChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ projectId?: string }>).detail;
+      if (!detail || detail.projectId === projectId) void fetchData();
+    };
+    window.addEventListener("thyleads:accounts-changed", onAccountsChanged);
+    return () => window.removeEventListener("thyleads:accounts-changed", onAccountsChanged);
+  }, [projectId, fetchData]);
+
   const handleUpload = useCallback(async (file: File) => {
     if (!actorEmail) return;
     setUploading(true);
