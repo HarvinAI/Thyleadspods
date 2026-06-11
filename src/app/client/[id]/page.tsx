@@ -3233,45 +3233,48 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
             </p>
             <button onClick={clearAccountSelection} className="text-[11.5px] font-semibold text-slate-500 hover:text-slate-700">Clear</button>
             <span className="w-px h-5 bg-slate-200" />
-            <button onClick={() => setCampaignPickerOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
-              <Zap size={12} /> Add to Campaign
-            </button>
-            <button onClick={() => openTagModal(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
-              <Tag size={12} /> Add Tag
-            </button>
-            {isAdmin && !verifiedOnly && (
+            {!watchlistId && (
               <>
-                <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">
-                  <BadgeCheck size={12} /> Verify
+                <button onClick={() => setCampaignPickerOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
+                  <Zap size={12} /> Add to Campaign
                 </button>
-                <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), false)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
-                  Unverify
+                <button onClick={() => openTagModal(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+                  <Tag size={12} /> Add Tag
+                </button>
+                {isAdmin && !verifiedOnly && (
+                  <>
+                    <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">
+                      <BadgeCheck size={12} /> Verify
+                    </button>
+                    <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), false)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+                      Unverify
+                    </button>
+                  </>
+                )}
+                {isAdmin && verifiedOnly && (
+                  <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), false)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg">
+                    <X size={12} /> Remove from Verified
+                  </button>
+                )}
+                {!verifiedOnly && (
+                  statusFilter === "junk" ? (
+                    <button onClick={() => junkAccounts(expandToMembers(Array.from(selected)), false)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+                      <X size={12} /> Remove from Junk
+                    </button>
+                  ) : (
+                    <button onClick={() => junkAccounts(expandToMembers(Array.from(selected)), true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+                      <Trash2 size={12} /> Send to Junk
+                    </button>
+                  )
+                )}
+                <button onClick={() => setWatchlistPickerOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-amber-700 bg-white border border-amber-200 hover:bg-amber-50 rounded-lg">
+                  <Star size={12} /> Add to Watchlist
                 </button>
               </>
             )}
-            {isAdmin && verifiedOnly && (
-              <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), false)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg">
-                <X size={12} /> Remove from Verified
-              </button>
-            )}
-            {!verifiedOnly && (
-              statusFilter === "junk" ? (
-                <button onClick={() => junkAccounts(expandToMembers(Array.from(selected)), false)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
-                  <X size={12} /> Remove from Junk
-                </button>
-              ) : (
-                <button onClick={() => junkAccounts(expandToMembers(Array.from(selected)), true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
-                  <Trash2 size={12} /> Send to Junk
-                </button>
-              )
-            )}
-            {watchlistId ? (
+            {watchlistId && (
               <button onClick={() => removeFromWatchlist(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg">
                 <X size={12} /> Remove from Watchlist
-              </button>
-            ) : (
-              <button onClick={() => setWatchlistPickerOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-amber-700 bg-white border border-amber-200 hover:bg-amber-50 rounded-lg">
-                <Star size={12} /> Add to Watchlist
               </button>
             )}
             <button onClick={() => exportAccounts("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
@@ -4541,33 +4544,47 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
 
   return (
     <div className="flex gap-4 items-start">
-      <aside className="w-60 shrink-0 bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-3.5 py-3 border-b border-slate-200">
-          <h2 className="text-[14px] font-bold text-slate-900 inline-flex items-center gap-1.5"><Star size={15} className="text-amber-500" /> Watchlists</h2>
-          <p className="text-[11px] text-slate-500 mt-0.5">Shared shortlists for {clientName || "this project"}</p>
+      <aside className="w-64 shrink-0 bg-white border border-slate-200 rounded-xl overflow-hidden self-start">
+        <div className="px-4 py-3.5 flex items-center gap-2.5">
+          <span className="w-8 h-8 rounded-lg bg-amber-50 text-amber-500 inline-flex items-center justify-center shrink-0"><Star size={16} /></span>
+          <div className="min-w-0">
+            <h2 className="text-[14px] font-bold text-slate-900 leading-tight">Watchlists</h2>
+            <p className="text-[11px] text-slate-400 truncate">Shared · {clientName || "this project"}</p>
+          </div>
         </div>
-        <div className="p-2 border-b border-slate-100 flex items-center gap-1.5">
-          <input value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void createList(); }} placeholder="New watchlist…" className="flex-1 min-w-0 px-2.5 py-1.5 text-[12px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
-          <button onClick={() => void createList()} disabled={!newName.trim() || busy} className="inline-flex items-center justify-center w-8 h-8 text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50 shrink-0" title="Create watchlist">{busy ? <Loader2 size={13} className="animate-spin" /> : <Plus size={14} />}</button>
+        <div className="px-2.5 pb-2.5">
+          <div className="relative">
+            <input value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void createList(); }} placeholder="New watchlist…" className="w-full pl-3 pr-9 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:bg-white placeholder:text-slate-400" />
+            <button onClick={() => void createList()} disabled={!newName.trim() || busy} className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-7 h-7 text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-md disabled:opacity-30 disabled:bg-slate-300 transition-colors" title="Create watchlist">{busy ? <Loader2 size={12} className="animate-spin" /> : <Plus size={13} />}</button>
+          </div>
         </div>
-        <div className="py-1 max-h-[60vh] overflow-y-auto">
+        <div className="px-1.5 pb-2 max-h-[62vh] overflow-y-auto space-y-0.5">
           {loading ? (
-            <p className="px-3 py-4 text-center text-[12px] text-slate-400">Loading…</p>
+            <p className="px-3 py-6 text-center text-[12px] text-slate-400">Loading…</p>
           ) : lists.length === 0 ? (
-            <p className="px-3 py-6 text-center text-[12px] text-slate-400">No watchlists yet.<br />Create one above, then add accounts from the Accounts tab.</p>
-          ) : lists.map((w) => (
-            <div key={w.id} className={`group flex items-center gap-1.5 px-2.5 py-2 mx-1 rounded-lg cursor-pointer ${selectedId === w.id ? "bg-violet-50 border border-[#6800FF]/30" : "hover:bg-slate-50 border border-transparent"}`} onClick={() => setSelectedId(w.id)}>
-              <Star size={12} className={selectedId === w.id ? "text-amber-500 shrink-0" : "text-amber-300 shrink-0"} />
-              {renamingId === w.id ? (
-                <input autoFocus value={renameValue} onChange={(e) => setRenameValue(e.target.value)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Enter") void renameList(w.id); if (e.key === "Escape") setRenamingId(""); }} onBlur={() => void renameList(w.id)} className="flex-1 min-w-0 px-1.5 py-0.5 text-[12.5px] border border-[#6800FF] rounded focus:outline-none" />
-              ) : (
-                <span className="flex-1 min-w-0 text-[12.5px] font-semibold text-slate-800 truncate" title={w.name}>{w.name}</span>
-              )}
-              <span className="text-[10.5px] font-semibold text-slate-400 tabular-nums shrink-0">{w.count}</span>
-              <button onClick={(e) => { e.stopPropagation(); setRenamingId(w.id); setRenameValue(w.name); }} className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-[#6800FF] shrink-0" title="Rename"><Pencil size={11} /></button>
-              <button onClick={(e) => { e.stopPropagation(); void deleteList(w.id, w.name); }} className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-rose-500 shrink-0" title="Delete"><Trash2 size={11} /></button>
+            <div className="px-4 py-8 text-center">
+              <p className="text-[12px] font-semibold text-slate-500">No watchlists yet</p>
+              <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">Create one above, then shortlist accounts from the Accounts tab.</p>
             </div>
-          ))}
+          ) : lists.map((w) => {
+            const active = selectedId === w.id;
+            return (
+              <div key={w.id} className={`group relative flex items-center gap-2 pl-3 pr-2 py-2 rounded-lg cursor-pointer transition-colors ${active ? "bg-violet-50" : "hover:bg-slate-50"}`} onClick={() => setSelectedId(w.id)}>
+                {active && <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-[#6800FF]" />}
+                <Star size={13} className={`shrink-0 ${active ? "text-amber-500" : "text-slate-300 group-hover:text-amber-400"}`} />
+                {renamingId === w.id ? (
+                  <input autoFocus value={renameValue} onChange={(e) => setRenameValue(e.target.value)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Enter") void renameList(w.id); if (e.key === "Escape") setRenamingId(""); }} onBlur={() => void renameList(w.id)} className="flex-1 min-w-0 px-1.5 py-0.5 text-[12.5px] bg-white border border-[#6800FF] rounded focus:outline-none" />
+                ) : (
+                  <span className={`flex-1 min-w-0 text-[12.5px] font-semibold truncate ${active ? "text-[#6800FF]" : "text-slate-700"}`} title={w.name}>{w.name}</span>
+                )}
+                <span className={`text-[10.5px] font-bold tabular-nums px-1.5 py-0.5 rounded-full shrink-0 group-hover:hidden ${active ? "bg-white text-[#6800FF]" : "bg-slate-100 text-slate-500"}`}>{w.count}</span>
+                <span className="hidden group-hover:inline-flex items-center gap-0.5 shrink-0">
+                  <button onClick={(e) => { e.stopPropagation(); setRenamingId(w.id); setRenameValue(w.name); }} className="inline-flex items-center justify-center w-6 h-6 text-slate-400 hover:text-[#6800FF] hover:bg-white rounded-md" title="Rename"><Pencil size={11} /></button>
+                  <button onClick={(e) => { e.stopPropagation(); void deleteList(w.id, w.name); }} className="inline-flex items-center justify-center w-6 h-6 text-slate-400 hover:text-rose-500 hover:bg-white rounded-md" title="Delete"><Trash2 size={11} /></button>
+                </span>
+              </div>
+            );
+          })}
         </div>
       </aside>
       <div className="flex-1 min-w-0">
