@@ -142,13 +142,11 @@ export async function GET(req: NextRequest) {
     runOnce(`acct-links:${projectId}`, LEADS_SYNC_TTL_MS, () => buildAccountLeadLinks(projectId));
   }
   const linkByRow = new Map(links.map((l) => [l.leadRowId, l]));
-  const stageCounts: Record<string, number> = {};
   const baseStatus = baseRows.map((r) => {
     const l = linkByRow.get(r.id);
     const inCampaign = (l?.campaignIds?.length ?? 0) > 0;
     const status = statusByEmail.get(rowEmail.get(r.id) || "") || null;
     const stage = l?.stage || "icp_in_progress";
-    stageCounts[stage] = (stageCounts[stage] || 0) + 1;
     return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (Object.values(l?.campaignNames || {})[0] || "Campaign") : "", replyStatus: status, stage };
   });
 
@@ -156,11 +154,12 @@ export async function GET(req: NextRequest) {
   // unsubscribed/asked not to contact, OR when its account is burned (>50% of that
   // account's leads replied Not Interested or unsubscribed). This is kept distinct from
   // the manual/sheet account DNC so the two are differentiable in the UI.
-  const acctDocs = await ProjectAccount.find({ projectId }).select("acctKey domain dnc").lean<{ acctKey?: string; domain?: string; dnc?: boolean }[]>();
+  const acctDocs = await ProjectAccount.find({ projectId }).select("acctKey domain dnc verified").lean<{ acctKey?: string; domain?: string; dnc?: boolean; verified?: boolean }[]>();
   const dncByDomain = new Map<string, boolean>();
+  const verifiedByDomain = new Map<string, boolean>();
   for (const a of acctDocs) {
-    if (a.acctKey) dncByDomain.set(a.acctKey, !!a.dnc);
-    if (a.domain) dncByDomain.set(a.domain, !!a.dnc);
+    if (a.acctKey) { dncByDomain.set(a.acctKey, !!a.dnc); verifiedByDomain.set(a.acctKey, !!a.verified); }
+    if (a.domain) { dncByDomain.set(a.domain, !!a.dnc); verifiedByDomain.set(a.domain, !!a.verified); }
   }
   const acctTotal: Record<string, number> = {};
   const acctNeg: Record<string, number> = {};
@@ -175,8 +174,19 @@ export async function GET(req: NextRequest) {
   const rows = baseStatus.map((r) => ({
     ...r,
     accountDnc: dncByDomain.get(r.accountDomain || "") || false,
+    accountVerified: verifiedByDomain.get(r.accountDomain || "") || false,
     inboxDnc: r.replyStatus?.key === "dnc" || inboxDncDomains.has(r.accountDomain || ""),
   }));
+
+  // The pipeline starts once an account is verified: "ICP Enrichment in progress" counts
+  // ONLY leads of verified accounts still at the default stage (not all leads). Leads of
+  // unverified accounts are pre-pipeline and excluded from that bucket.
+  const stageCounts: Record<string, number> = {};
+  for (const r of rows) {
+    const s = r.stage || "icp_in_progress";
+    if (s === "icp_in_progress" && !r.accountVerified) continue;
+    stageCounts[s] = (stageCounts[s] || 0) + 1;
+  }
   const verifiedAccounts = await ProjectAccount.countDocuments({ projectId, verified: true }).catch(() => 0);
 
   const mergedCols = (snapshot.columns && snapshot.columns.length > 0)

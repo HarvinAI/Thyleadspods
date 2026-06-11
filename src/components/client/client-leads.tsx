@@ -35,7 +35,7 @@ type LeadColumn = {
 };
 
 type LeadReplyStatus = { key: string; label: string; tone: string; repliedAt?: string | null };
-type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null; stage?: string; inboxDnc?: boolean; accountDnc?: boolean };
+type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null; stage?: string; inboxDnc?: boolean; accountDnc?: boolean; accountVerified?: boolean };
 
 const STATUS_TONE: Record<string, string> = {
   emerald: "bg-emerald-100 text-emerald-700",
@@ -228,7 +228,12 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       if (statusFilter === "none") return !r.replyStatus && !r.inCampaign && !r.inboxDnc && !r.accountDnc;
       return effectiveLeadStatus(r).key === statusFilter;
     };
-    const matchesStage = (r: LeadRow): boolean => stageFilter === "all" || (r.stage || "icp_in_progress") === stageFilter;
+    const matchesStage = (r: LeadRow): boolean => {
+      if (stageFilter === "all") return true;
+      const s = r.stage || "icp_in_progress";
+      if (stageFilter === "icp_in_progress") return s === "icp_in_progress" && !!r.accountVerified;
+      return s === stageFilter;
+    };
     const matchesTitle = (r: LeadRow): boolean => titleFilter.size === 0 || titleFilter.has(String(r.extras?.["job_title"] || "").trim());
     const base = rows.filter((r) => matchesStatus(r) && matchesStage(r) && matchesTitle(r));
     if (!q) return base;
