@@ -394,11 +394,16 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => { setStatusFilter("all"); setStageFilter("all"); setTitleFilter(new Set()); setSearch(""); }}
+            title="Show all leads"
+            className="flex items-center gap-2 rounded-lg -mx-1 px-1 hover:bg-slate-50 transition-colors"
+          >
             <Users size={18} className="text-[#6800FF]" />
             <h2 className="text-[18px] font-bold text-slate-900">Leads</h2>
             <span className="text-[13px] font-semibold text-slate-400">{rows.length.toLocaleString()}</span>
-          </div>
+          </button>
           <p className="text-[11.5px] text-slate-500 mt-0.5">
             {clientName ? `Leads for ${clientName}` : "All leads in this project"}
             {data?.googleSheet && (
