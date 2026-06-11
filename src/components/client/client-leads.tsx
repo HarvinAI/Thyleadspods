@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
-import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown } from "lucide-react";
+import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
 import FlipStats from "@/components/flip-stats";
@@ -122,6 +122,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [stageFilter, setStageFilter] = useState("all");
+  const [titleFilter, setTitleFilter] = useState<Set<string>>(new Set());
+  const [titleMenuOpen, setTitleMenuOpen] = useState(false);
+  const [titleSearch, setTitleSearch] = useState("");
   const [movingStage, setMovingStage] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
@@ -226,7 +229,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       return effectiveLeadStatus(r).key === statusFilter;
     };
     const matchesStage = (r: LeadRow): boolean => stageFilter === "all" || (r.stage || "icp_in_progress") === stageFilter;
-    const base = rows.filter((r) => matchesStatus(r) && matchesStage(r));
+    const matchesTitle = (r: LeadRow): boolean => titleFilter.size === 0 || titleFilter.has(String(r.extras?.["job_title"] || "").trim());
+    const base = rows.filter((r) => matchesStatus(r) && matchesStage(r) && matchesTitle(r));
     if (!q) return base;
     return base.filter((r) => {
       for (const v of Object.values(r.extras || {})) {
@@ -234,7 +238,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       }
       return false;
     });
-  }, [rows, search, statusFilter, stageFilter]);
+  }, [rows, search, statusFilter, stageFilter, titleFilter]);
 
   async function moveToStage(stage: string) {
     const ids = filteredIds.filter((id) => selected.has(id));
@@ -260,6 +264,23 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const anyInCampaign = useMemo(() => rows.some((r) => r.inCampaign), [rows]);
   const anyInboxDnc = useMemo(() => rows.some((r) => r.inboxDnc || r.replyStatus?.key === "dnc"), [rows]);
   const anyAccountDnc = useMemo(() => rows.some((r) => effectiveLeadStatus(r).key === "dnc"), [rows]);
+
+  // Distinct job titles present, for the Job Title filter dropdown.
+  const titleOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of rows) {
+      const t = String(r.extras?.["job_title"] || "").trim();
+      if (t) counts.set(t, (counts.get(t) || 0) + 1);
+    }
+    return [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+  }, [rows]);
+  const filteredTitleOptions = useMemo(() => {
+    const q = titleSearch.trim().toLowerCase();
+    return q ? titleOptions.filter((t) => t.value.toLowerCase().includes(q)) : titleOptions;
+  }, [titleOptions, titleSearch]);
+  const toggleTitle = useCallback((v: string) => {
+    setTitleFilter((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; });
+  }, []);
 
   function colLetter(n: number): string {
     let s = "";
@@ -552,9 +573,42 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         </div>
       ) : (
       <>
-      {(statusOptions.length > 0 || anyInCampaign) && (
+      {(statusOptions.length > 0 || anyInCampaign || titleOptions.length > 0) && (
         <div className="flex items-center gap-1.5 px-2 py-2 flex-wrap border-b border-slate-100">
-          <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 mr-1">Status</span>
+          {titleOptions.length > 0 && (
+            <div className="relative mr-1">
+              <button onClick={() => setTitleMenuOpen((o) => !o)} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${titleFilter.size > 0 ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                <Briefcase size={11} /> Job Title
+                {titleFilter.size > 0 && <span className="text-[9px] font-bold text-white bg-[#6800FF] px-1.5 py-0.5 rounded-full leading-none">{titleFilter.size}</span>}
+                <ChevronDown size={11} className={titleMenuOpen ? "rotate-180 transition-transform" : "transition-transform"} />
+              </button>
+              {titleMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setTitleMenuOpen(false)} />
+                  <div className="absolute left-0 top-9 z-50 w-72 bg-white border border-slate-200 rounded-xl shadow-xl p-2">
+                    <div className="relative mb-1.5">
+                      <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input value={titleSearch} onChange={(e) => setTitleSearch(e.target.value)} placeholder="Search job titles…" className="w-full pl-7 pr-2 py-1.5 text-[12px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
+                    </div>
+                    <div className="max-h-60 overflow-y-auto">
+                      {filteredTitleOptions.map((t) => (
+                        <label key={t.value} className="flex items-center gap-2 px-2 py-1.5 hover:bg-slate-50 rounded-lg cursor-pointer">
+                          <input type="checkbox" checked={titleFilter.has(t.value)} onChange={() => toggleTitle(t.value)} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />
+                          <span className="flex-1 truncate text-[12px] text-slate-700" title={t.value}>{t.value}</span>
+                          <span className="text-[10.5px] font-semibold text-slate-400 tabular-nums">{t.count}</span>
+                        </label>
+                      ))}
+                      {filteredTitleOptions.length === 0 && <p className="px-2 py-4 text-center text-[11px] text-slate-400">No matching titles</p>}
+                    </div>
+                    {titleFilter.size > 0 && (
+                      <button onClick={() => setTitleFilter(new Set())} className="w-full mt-1.5 px-2 py-1.5 text-[11px] font-semibold text-slate-600 bg-slate-50 hover:bg-slate-100 rounded-lg">Clear {titleFilter.size} selected</button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          {(statusOptions.length > 0 || anyInCampaign) && <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 mr-1">Status</span>}
           <button onClick={() => setStatusFilter("all")} className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === "all" ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>All</button>
           {statusOptions.map((s) => (
             <button key={s.key} onClick={() => setStatusFilter(statusFilter === s.key ? "all" : s.key)} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === s.key ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
