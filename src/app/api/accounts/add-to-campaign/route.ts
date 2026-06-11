@@ -58,8 +58,10 @@ export async function POST(req: NextRequest) {
   const smartleadCampaignId = String(body.smartleadCampaignId || "").trim();
   const rawDomains: string[] = Array.isArray(body.domains) ? body.domains : [];
   const domains = new Set(rawDomains.map((d) => normalizeDomain(String(d))).filter(Boolean));
-  if (!projectId || !smartleadCampaignId || domains.size === 0) {
-    return NextResponse.json({ error: "projectId, smartleadCampaignId, and at least one domain are required" }, { status: 400 });
+  const rawEmails: string[] = Array.isArray(body.emails) ? body.emails : [];
+  const emailFilter = new Set(rawEmails.map((e) => String(e).toLowerCase().trim()).filter(Boolean));
+  if (!projectId || !smartleadCampaignId || (domains.size === 0 && emailFilter.size === 0)) {
+    return NextResponse.json({ error: "projectId, smartleadCampaignId, and at least one domain or email are required" }, { status: 400 });
   }
 
   await connectDB();
@@ -77,7 +79,8 @@ export async function POST(req: NextRequest) {
     const email = detectEmail(extras);
     if (!email) continue;
     const d = domainOf(email);
-    if (!domains.has(d)) continue;
+    if (domains.size > 0 && !domains.has(d)) continue;
+    if (emailFilter.size > 0 && !emailFilter.has(email)) continue;
     if (seen.has(email)) continue;
     seen.add(email);
     matchedDomains.add(d);

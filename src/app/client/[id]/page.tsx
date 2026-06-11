@@ -3368,12 +3368,14 @@ function AccountsAddToCampaignModal({
   projectId,
   actorEmail,
   selectedDomains,
+  selectedEmails,
   onClose,
   onSuccess,
 }: {
   projectId: string;
   actorEmail: string;
   selectedDomains: string[];
+  selectedEmails?: string[];
   onClose: () => void;
   onSuccess: () => void;
 }) {
@@ -3412,6 +3414,7 @@ function AccountsAddToCampaignModal({
           smartleadCampaignId: picked,
           campaignName: campaigns.find((c) => c.smartleadCampaignId === picked)?.name || "",
           domains: selectedDomains,
+          ...(selectedEmails && selectedEmails.length > 0 ? { emails: selectedEmails } : {}),
         }),
       });
       const data = await res.json();
@@ -4485,9 +4488,7 @@ function WatchlistPickerModal({ actor, projectId, targetDomains, onClose, onAdde
 const WIZARD_STEPS = [
   { n: 1, label: "Watchlist Dashboard" },
   { n: 2, label: "Decision-Maker ICP Setup" },
-  { n: 3, label: "Enrichment Confirmation" },
-  { n: 4, label: "Processing" },
-  { n: 5, label: "Enriched Contacts" },
+  { n: 3, label: "Decision Makers" },
 ];
 
 type WLContact = { leadId: string; name: string; title: string; email: string; accountDomain: string; company: string };
@@ -4512,6 +4513,8 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
   const [contactsLoading, setContactsLoading] = useState(false);
   const [icpTitles, setIcpTitles] = useState<Set<string>>(new Set());
   const [icpSearch, setIcpSearch] = useState("");
+  const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set());
+  const [campaignOpen, setCampaignOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!actorEmail) return;
@@ -4577,12 +4580,16 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
   }, [contacts]);
   const filteredTitleOptions = useMemo(() => { const q = icpSearch.trim().toLowerCase(); return q ? titleOptions.filter((t) => t.value.toLowerCase().includes(q)) : titleOptions; }, [titleOptions, icpSearch]);
   const matched = useMemo(() => (contacts || []).filter((c) => icpTitles.has((c.title || "").trim())), [contacts, icpTitles]);
-
-  useEffect(() => { if (step === 4) { const t = setTimeout(() => setStep(5), 1400); return () => clearTimeout(t); } }, [step]);
+  const matchedWithEmail = useMemo(() => matched.filter((c) => c.email), [matched]);
 
   const goToIcp = () => { if (!selectedId) return; void loadContacts(selectedId); setIcpTitles(new Set()); setStep(2); };
   const toggleIcp = (v: string) => setIcpTitles((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; });
   const stepReachable = (n: number) => n === 1 ? true : !selectedId ? false : n === 2 ? true : icpTitles.size > 0;
+  const goToLeads = () => { setSelectedLeads(new Set()); setStep(3); };
+  const toggleLead = (email: string) => setSelectedLeads((prev) => { const n = new Set(prev); if (n.has(email)) n.delete(email); else n.add(email); return n; });
+  const allLeadsSelected = matchedWithEmail.length > 0 && selectedLeads.size === matchedWithEmail.length;
+  const toggleAllLeads = () => setSelectedLeads(allLeadsSelected ? new Set() : new Set(matchedWithEmail.map((c) => c.email)));
+  const selectedDomainsForPush = Array.from(new Set(matched.filter((c) => selectedLeads.has(c.email)).map((c) => c.accountDomain).filter(Boolean)));
 
   const exportContacts = () => {
     const head = ["Name", "Title", "Company", "Email", "Domain"];
@@ -4706,78 +4713,66 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
           )}
           <div className="flex items-center justify-between mt-5 pt-4 border-t border-slate-100">
             <button onClick={() => setStep(1)} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-50 rounded-lg"><ArrowLeft size={14} /> Back</button>
-            <button onClick={() => setStep(3)} disabled={icpTitles.size === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50">Next: Confirm <ChevronRight size={14} /></button>
+            <button onClick={goToLeads} disabled={icpTitles.size === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50">Show decision makers <ChevronRight size={14} /></button>
           </div>
         </section>
       )}
 
       {step === 3 && (
-        <section className="bg-white border border-slate-200 rounded-xl p-5">
-          <h2 className="text-[17px] font-bold text-slate-900">Enrichment Confirmation</h2>
-          <p className="text-[12.5px] text-slate-500 mt-1">Review before we pull the decision-maker contacts.</p>
-          <div className="grid sm:grid-cols-3 gap-3 mt-4">
-            {[{ label: "Accounts", value: selected?.count || 0 }, { label: "ICP roles", value: icpTitles.size }, { label: "Matching contacts", value: matched.length }].map((m) => (
-              <div key={m.label} className="rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3.5">
-                <p className="text-[26px] font-bold text-slate-900 tabular-nums leading-none">{m.value.toLocaleString()}</p>
-                <p className="text-[11.5px] font-semibold text-slate-500 mt-1.5">{m.label}</p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Selected roles</p>
-            <div className="flex flex-wrap gap-1.5">{[...icpTitles].map((t) => <span key={t} className="px-2.5 py-1 rounded-full text-[11.5px] font-semibold bg-violet-50 text-[#6800FF]">{t}</span>)}</div>
-          </div>
-          <div className="flex items-center justify-between mt-5 pt-4 border-t border-slate-100">
-            <button onClick={() => setStep(2)} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-50 rounded-lg"><ArrowLeft size={14} /> Back</button>
-            <button onClick={() => setStep(4)} disabled={matched.length === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50">Start enrichment <ChevronRight size={14} /></button>
-          </div>
-        </section>
-      )}
-
-      {step === 4 && (
-        <section className="bg-white border border-slate-200 rounded-xl py-20">
-          <div className="flex flex-col items-center text-center">
-            <Loader2 size={36} className="animate-spin text-[#6800FF]" />
-            <h2 className="text-[16px] font-bold text-slate-800 mt-4">Processing…</h2>
-            <p className="text-[12.5px] text-slate-500 mt-1">Pulling decision-maker contacts for {selected?.name}.</p>
-          </div>
-        </section>
-      )}
-
-      {step === 5 && (
         <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
             <div>
-              <h2 className="text-[16px] font-bold text-slate-900">Enriched Contacts</h2>
-              <p className="text-[12px] text-slate-500 mt-0.5">{matched.length} contact{matched.length === 1 ? "" : "s"} · {selected?.name}</p>
+              <h2 className="text-[16px] font-bold text-slate-900">Decision Makers</h2>
+              <p className="text-[12px] text-slate-500 mt-0.5">{matched.length} contact{matched.length === 1 ? "" : "s"} in {selected?.name} matching {icpTitles.size} role{icpTitles.size === 1 ? "" : "s"} · select and push to a campaign</p>
             </div>
             <div className="flex items-center gap-2">
               <button onClick={() => setStep(2)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><ArrowLeft size={12} /> Edit ICP</button>
-              <button onClick={exportContacts} disabled={matched.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50"><Download size={12} /> Export CSV</button>
+              <button onClick={exportContacts} disabled={matched.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50"><Download size={12} /> Export</button>
+              <button onClick={() => setCampaignOpen(true)} disabled={selectedLeads.size === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50"><Zap size={12} /> Push to Campaign{selectedLeads.size > 0 ? ` (${selectedLeads.size})` : ""}</button>
             </div>
           </div>
           {matched.length === 0 ? (
-            <p className="py-12 text-center text-[12.5px] text-slate-400">No contacts matched the selected roles.</p>
+            <p className="py-12 text-center text-[12.5px] text-slate-400">No contacts matched the selected roles. Go back and adjust the ICP.</p>
           ) : (
-            <div className="overflow-x-auto max-h-[60vh]">
+            <div className="overflow-x-auto max-h-[62vh]">
               <table className="w-full border-collapse text-[12.5px]">
-                <thead><tr className="sticky top-0 bg-white">
+                <thead><tr className="sticky top-0 bg-white z-10">
+                  <th className="w-10 px-3 py-2.5 text-center border-b border-slate-200">
+                    <input type="checkbox" checked={allLeadsSelected} ref={(el) => { if (el) el.indeterminate = selectedLeads.size > 0 && !allLeadsSelected; }} onChange={toggleAllLeads} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />
+                  </th>
                   {["Contact", "Title", "Company", "Email"].map((h) => <th key={h} className="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 whitespace-nowrap">{h}</th>)}
                 </tr></thead>
                 <tbody>
-                  {matched.map((c, i) => (
-                    <tr key={c.leadId || i} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-2 border-b border-slate-100"><span className="font-semibold text-slate-800">{c.name || "—"}</span></td>
-                      <td className="px-4 py-2 border-b border-slate-100 text-slate-600">{c.title || "—"}</td>
-                      <td className="px-4 py-2 border-b border-slate-100 text-slate-600">{c.company || c.accountDomain || "—"}</td>
-                      <td className="px-4 py-2 border-b border-slate-100 text-[#6800FF]">{c.email || "—"}</td>
-                    </tr>
-                  ))}
+                  {matched.map((c, i) => {
+                    const sel = !!c.email && selectedLeads.has(c.email);
+                    return (
+                      <tr key={c.leadId || i} className={`${sel ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}>
+                        <td className="w-10 px-3 py-2 text-center border-b border-slate-100">
+                          <input type="checkbox" disabled={!c.email} checked={sel} onChange={() => c.email && toggleLead(c.email)} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF] disabled:opacity-30" />
+                        </td>
+                        <td className="px-4 py-2 border-b border-slate-100"><span className="font-semibold text-slate-800">{c.name || "—"}</span></td>
+                        <td className="px-4 py-2 border-b border-slate-100 text-slate-600">{c.title || "—"}</td>
+                        <td className="px-4 py-2 border-b border-slate-100 text-slate-600">{c.company || c.accountDomain || "—"}</td>
+                        <td className="px-4 py-2 border-b border-slate-100 text-[#6800FF]">{c.email || <span className="text-slate-300">no email</span>}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
         </section>
+      )}
+
+      {campaignOpen && (
+        <AccountsAddToCampaignModal
+          projectId={projectId}
+          actorEmail={actorEmail}
+          selectedDomains={selectedDomainsForPush}
+          selectedEmails={Array.from(selectedLeads)}
+          onClose={() => setCampaignOpen(false)}
+          onSuccess={() => { setCampaignOpen(false); setSelectedLeads(new Set()); }}
+        />
       )}
     </div>
   );
