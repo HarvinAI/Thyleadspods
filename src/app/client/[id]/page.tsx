@@ -4,7 +4,7 @@ import { use, useState, useMemo, useRef, useCallback, useEffect, useTransition, 
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight } from "lucide-react";
+import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight, GripVertical } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import { accountDemoScore } from "@/lib/account-score";
 import { groupAccountRows, pickDisplayDomain } from "@/lib/accounts-domain";
@@ -2152,6 +2152,12 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const [campaignPickerOpen, setCampaignPickerOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
   const [colMenuOpen, setColMenuOpen] = useState(false);
+  const [accountColOrder, setAccountColOrder] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try { return JSON.parse(window.localStorage.getItem(`acctcolorder:${projectId}`) || "[]"); } catch { return []; }
+  });
+  const acctDragColIdx = useRef<number | null>(null);
+  const [acctDragOverIdx, setAcctDragOverIdx] = useState<number | null>(null);
   const [numFilters, setNumFilters] = useState<Record<string, { min: string; max: string }>>({});
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [tagModalOpen, setTagModalOpen] = useState(false);
@@ -2683,7 +2689,24 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data?.columns, flatRows]);
 
-  const visibleDynamicCols = useMemo(() => allDynamicCols.filter((c) => !hiddenCols.has(c.key)), [allDynamicCols, hiddenCols]);
+  const orderedDynamicCols = useMemo(() => {
+    if (accountColOrder.length === 0) return allDynamicCols;
+    const idx = new Map(accountColOrder.map((k, i) => [k, i]));
+    return [...allDynamicCols].sort((a, b) => (idx.get(a.key) ?? 9999) - (idx.get(b.key) ?? 9999));
+  }, [allDynamicCols, accountColOrder]);
+  const visibleDynamicCols = useMemo(() => orderedDynamicCols.filter((c) => !hiddenCols.has(c.key)), [orderedDynamicCols, hiddenCols]);
+
+  const reorderAccountCols = useCallback((from: number, to: number) => {
+    if (from === to) return;
+    const visible = orderedDynamicCols.filter((c) => !hiddenCols.has(c.key)).map((c) => c.key);
+    const moved = visible.splice(from, 1)[0];
+    if (moved === undefined) return;
+    visible.splice(to, 0, moved);
+    const hidden = orderedDynamicCols.filter((c) => hiddenCols.has(c.key)).map((c) => c.key);
+    const next = [...visible, ...hidden];
+    setAccountColOrder(next);
+    try { window.localStorage.setItem(`acctcolorder:${projectId}`, JSON.stringify(next)); } catch { /* ignore */ }
+  }, [orderedDynamicCols, hiddenCols, projectId]);
 
   const categoricalFilters: Array<{ label: string; detectedKey: string | undefined }> = visibleDynamicCols
     .filter((c) => c.type === "text" && !/linkedin|url|website/i.test(c.key) && !/linkedin/i.test(c.label))
@@ -2982,8 +3005,21 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                       </th>
                       <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200 w-[240px] min-w-[200px] max-w-[240px]">Account</th>
                       <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200 whitespace-nowrap min-w-[150px]">Tags</th>
-                      {visibleDynamicCols.map((c) => (
-                        <th key={c.key} rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200 whitespace-nowrap min-w-[140px]">{c.label}</th>
+                      {visibleDynamicCols.map((c, idx) => (
+                        <th
+                          key={c.key}
+                          rowSpan={hasSubScores ? 2 : 1}
+                          draggable
+                          onDragStart={(e) => { acctDragColIdx.current = idx; e.dataTransfer.effectAllowed = "move"; }}
+                          onDragOver={(e) => { e.preventDefault(); if (acctDragOverIdx !== idx) setAcctDragOverIdx(idx); }}
+                          onDragLeave={() => setAcctDragOverIdx((v) => (v === idx ? null : v))}
+                          onDrop={() => { const from = acctDragColIdx.current; acctDragColIdx.current = null; setAcctDragOverIdx(null); if (from !== null) reorderAccountCols(from, idx); }}
+                          onDragEnd={() => { acctDragColIdx.current = null; setAcctDragOverIdx(null); }}
+                          title="Drag to reorder column"
+                          className={`px-3 py-2.5 text-left align-bottom border-b border-slate-200 whitespace-nowrap min-w-[140px] cursor-move select-none ${acctDragOverIdx === idx ? "bg-violet-50 border-l-2 border-l-[#6800FF]" : ""}`}
+                        >
+                          <span className="inline-flex items-center gap-1"><GripVertical size={11} className="text-slate-300 shrink-0" />{c.label}</span>
+                        </th>
                       ))}
                       {hasLeadCounts && (
                         <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-right align-bottom border-b border-slate-200 whitespace-nowrap min-w-[100px]">Total Leads</th>

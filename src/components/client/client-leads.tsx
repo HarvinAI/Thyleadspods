@@ -306,14 +306,18 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
 
   return (
     <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3 flex-wrap">
+      <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
         <div className="min-w-0">
-          <h2 className="text-[14px] font-semibold text-slate-800">Leads</h2>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            {rows.length.toLocaleString()} leads for {clientName}
+          <div className="flex items-center gap-2">
+            <Users size={18} className="text-[#6800FF]" />
+            <h2 className="text-[18px] font-bold text-slate-900">Leads</h2>
+            <span className="text-[13px] font-semibold text-slate-400">{rows.length.toLocaleString()}</span>
+          </div>
+          <p className="text-[11.5px] text-slate-500 mt-0.5">
+            {clientName ? `Leads for ${clientName}` : "All leads in this project"}
             {data?.googleSheet && (
-              <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#6800FF]">
-                <Link2 size={9} /> {data.googleSheet.tabTitle}{data.syncedNow ? " · synced" : ""}
+              <span className="ml-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#6800FF]">
+                <Link2 size={9} /> {data.googleSheet.tabTitle}
               </span>
             )}
             {data?.syncError && (
@@ -321,7 +325,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 <AlertTriangle size={9} /> {data.syncError}
               </span>
             )}
-            {updatedAt && <span className="ml-2 text-slate-400">· last synced {new Date(updatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>}
+            {updatedAt && <span className="ml-1.5 text-slate-400">· synced {new Date(updatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -562,7 +566,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           <table className="w-full border-collapse text-[12.5px]" style={{ minWidth: "100%" }}>
             <thead>
               <tr className="sticky top-0 z-20 bg-white">
-                <th className="sticky left-0 z-30 bg-white w-10 px-3 py-2.5 text-center border-b border-slate-200">
+                <th className="sticky left-0 z-30 bg-white w-10 px-3 py-2.5 text-center border-b border-r border-slate-200">
                   <input
                     type="checkbox"
                     aria-label="Select all visible leads"
@@ -572,7 +576,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
                   />
                 </th>
-                <th className="sticky left-10 z-30 bg-white w-[120px] min-w-[120px] px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">Status</th>
                 {columns.map((c, idx) => (
                   <th
                     key={c.key}
@@ -583,7 +586,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     onDrop={() => { const from = dragColIdx.current; dragColIdx.current = null; setDragOverIdx(null); if (from !== null) reorderColumns(from, idx); }}
                     onDragEnd={() => { dragColIdx.current = null; setDragOverIdx(null); }}
                     title="Drag to reorder column"
-                    className={`px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 min-w-[160px] cursor-move select-none whitespace-nowrap ${dragOverIdx === idx ? "bg-violet-50 border-l-2 border-l-[#6800FF]" : ""}`}
+                    className={`px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-r border-slate-200 min-w-[160px] cursor-move select-none whitespace-nowrap ${idx === 0 ? "sticky left-10 z-30 bg-white min-w-[220px]" : ""} ${dragOverIdx === idx ? "bg-violet-50 border-l-2 border-l-[#6800FF]" : ""}`}
                   >
                     <span className="inline-flex items-center gap-1.5">
                       <GripVertical size={11} className="text-slate-300 shrink-0" />
@@ -606,7 +609,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                   ref={(el) => { if (el && r.id) rowRefs.current.set(r.id, el); }}
                   className={`group transition-colors ${isFocused ? "bg-violet-50 ring-2 ring-inset ring-[#6800FF]" : isSelected ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}
                 >
-                  <td className={`sticky left-0 z-10 w-10 px-3 py-2.5 text-center border-b border-slate-100 ${isSelected ? "bg-violet-50/40" : "bg-white group-hover:bg-slate-50/70"}`}>
+                  <td className={`sticky left-0 z-10 w-10 px-3 py-2.5 text-center border-b border-r border-slate-100 ${isSelected ? "bg-violet-50/40" : "bg-white group-hover:bg-slate-50/70"}`}>
                     <input
                       type="checkbox"
                       aria-label={`Select lead ${i + 1}`}
@@ -615,36 +618,36 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
                     />
                   </td>
-                  <td title={r.replyStatus ? r.replyStatus.label + (r.replyStatus.repliedAt ? ` · ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : "") : r.inCampaign ? (r.campaignName ? `In campaign: ${r.campaignName}` : "In a campaign") : ""} className={`sticky left-10 z-10 w-[120px] min-w-[120px] px-3 py-2 border-b border-slate-100 ${isSelected ? "bg-violet-50/40" : "bg-white group-hover:bg-slate-50/70"}`}>
-                    {r.replyStatus ? (
-                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide truncate inline-block ${STATUS_TONE[r.replyStatus.tone] || STATUS_TONE.sky}`}>{r.replyStatus.label}</span>
-                    ) : r.inCampaign ? (
-                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-indigo-100 text-indigo-700">In Camp</span>
-                    ) : <span className="text-slate-300 text-[11px]">—</span>}
-                  </td>
                   {columns.map((c, ci) => {
                     const v = r.extras?.[c.key] || "";
                     if (ci === 0) {
                       return (
-                        <td key={c.key} className="px-3 py-2 border-b border-slate-100 max-w-[280px]">
+                        <td key={c.key} title={r.replyStatus ? r.replyStatus.label + (r.replyStatus.repliedAt ? ` · ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : "") : ""} className={`sticky left-10 z-10 px-3 py-2 border-b border-r border-slate-100 min-w-[220px] max-w-[260px] ${isSelected ? "bg-violet-50/40" : "bg-white group-hover:bg-slate-50/70"}`}>
                           <div className="flex items-center gap-2.5 min-w-0">
                             <LeadAvatar name={v} />
-                            <span className="text-[13px] font-semibold text-slate-800 truncate">{v || "—"}</span>
+                            <div className="min-w-0">
+                              <span className="text-[13px] font-semibold text-slate-800 truncate block">{v || "—"}</span>
+                              {r.replyStatus ? (
+                                <span className={`mt-0.5 px-1.5 py-0.5 rounded text-[8.5px] font-bold uppercase tracking-wide inline-block ${STATUS_TONE[r.replyStatus.tone] || STATUS_TONE.sky}`}>{r.replyStatus.label}</span>
+                              ) : r.inCampaign ? (
+                                <span className="mt-0.5 px-1.5 py-0.5 rounded text-[8.5px] font-bold uppercase tracking-wide bg-indigo-100 text-indigo-700 inline-block">In Camp</span>
+                              ) : null}
+                            </div>
                           </div>
                         </td>
                       );
                     }
-                    if (!v) return <td key={c.key} className="px-3 py-2 border-b border-slate-100 text-slate-300">—</td>;
+                    if (!v) return <td key={c.key} className="px-3 py-2 border-b border-r border-slate-100 text-slate-300">—</td>;
                     if (c.type === "url") {
                       const href = v.startsWith("http") ? v : `https://${v}`;
                       return (
-                        <td key={c.key} className="px-3 py-2 border-b border-slate-100 text-[#6800FF] truncate max-w-[280px]">
+                        <td key={c.key} className="px-3 py-2 border-b border-r border-slate-100 text-[#6800FF] truncate max-w-[280px]">
                           <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">{v}</a>
                         </td>
                       );
                     }
                     return (
-                      <td key={c.key} className="px-3 py-2 border-b border-slate-100 text-slate-700 truncate max-w-[280px]">{v}</td>
+                      <td key={c.key} className="px-3 py-2 border-b border-r border-slate-100 text-slate-700 truncate max-w-[280px]">{v}</td>
                     );
                   })}
                 </tr>
