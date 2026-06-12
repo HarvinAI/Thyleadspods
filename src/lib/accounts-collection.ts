@@ -40,7 +40,7 @@ function parseScore(raw: string | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-export async function rebuildProjectAccounts(projectId: string): Promise<number> {
+async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
   const snapshot = await AccountsSheet.findOne({ projectId }).lean<{
     rows?: StoredRow[];
     leadDerivedRows?: StoredRow[];
@@ -136,8 +136,23 @@ export async function rebuildProjectAccounts(projectId: string): Promise<number>
       await ProjectAccount.bulkWrite(ops.slice(i, i + BATCH), { ordered: false });
     }
   }
-  await ProjectAccount.deleteMany({ projectId, syncedAt: { $ne: now } });
+  const currentKeys = new Set<string>(rows.map((r) => accountKeyFor(r.domain, r.company)));
+  const existing = await ProjectAccount.find({ projectId }).select("acctKey").lean<{ acctKey?: string }[]>();
+  const stale = existing.map((e) => e.acctKey || "").filter((k) => k && !currentKeys.has(k));
+  if (stale.length > 0) {
+    await ProjectAccount.deleteMany({ projectId, acctKey: { $in: stale } });
+  }
   return ops.length;
+}
+
+const rebuildLocks = new Map<string, Promise<number>>();
+
+export function rebuildProjectAccounts(projectId: string): Promise<number> {
+  const prev = rebuildLocks.get(projectId) || Promise.resolve(0);
+  const next = prev.catch(() => 0).then(() => rebuildProjectAccountsInner(projectId));
+  rebuildLocks.set(projectId, next);
+  void next.catch(() => {}).finally(() => { if (rebuildLocks.get(projectId) === next) rebuildLocks.delete(projectId); });
+  return next;
 }
 
 export async function ensureProjectAccounts(projectId: string): Promise<void> {

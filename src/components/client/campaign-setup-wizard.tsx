@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
+import dynamic from "next/dynamic";
+
+const ClientLeadsPicker = dynamic(() => import("@/components/client/client-leads"), { ssr: false });
 
 type EmailAccount = {
   id: number;
@@ -381,10 +384,23 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
             })}
           </nav>
 
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 min-h-[360px]">
-            {source === "existing" && <ExistingLeadsPanel projectId={projectId} actorEmail={actorEmail} onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />}
-            {source === "previous" && <PreviousCampaignPanel projectId={projectId} currentSmartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />}
-          </div>
+          {source === "existing" ? (
+            <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white min-h-[360px]">
+              <ClientLeadsPicker
+                projectId={projectId}
+                clientName=""
+                actorEmail={actorEmail}
+                verifiedOnly
+                hideStats
+                isAdmin
+                pickMode={{ onStage: (rows) => setStagedLeads((prev) => dedupe([...prev, ...rows])), label: "Add to campaign" }}
+              />
+            </div>
+          ) : (
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 min-h-[360px]">
+              <PreviousCampaignPanel projectId={projectId} currentSmartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />
+            </div>
+          )}
         </div>
 
         {stagedCount > 0 && (

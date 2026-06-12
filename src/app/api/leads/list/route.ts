@@ -5,6 +5,7 @@ import Project from "@/lib/models/project";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import AccountLeadLink from "@/lib/models/account-lead-link";
 import ProjectAccount from "@/lib/models/project-account";
+import AccountsSheet from "@/lib/models/accounts-sheet";
 import InboxThread from "@/lib/models/inbox-thread";
 import { buildAccountLeadLinks } from "@/lib/account-lead-map";
 import { normalizeCategory } from "@/lib/lead-status";
@@ -154,12 +155,17 @@ export async function GET(req: NextRequest) {
   // unsubscribed/asked not to contact, OR when its account is burned (>50% of that
   // account's leads replied Not Interested or unsubscribed). This is kept distinct from
   // the manual/sheet account DNC so the two are differentiable in the UI.
-  const acctDocs = await ProjectAccount.find({ projectId }).select("acctKey domain dnc verified").lean<{ acctKey?: string; domain?: string; dnc?: boolean; verified?: boolean }[]>();
+  const acctDocs = await ProjectAccount.find({ projectId }).select("acctKey domain dnc verified extras").lean<{ acctKey?: string; domain?: string; dnc?: boolean; verified?: boolean; extras?: Record<string, string> }[]>();
+  const acctSheetCols = await AccountsSheet.findOne({ projectId }).select("columns").lean<{ columns?: Array<{ key: string; label: string; type?: string; system?: boolean }> }>();
+  const accountColumns = (acctSheetCols?.columns || [])
+    .filter((c) => !c.system && c.key !== "domain" && c.key !== "company")
+    .map((c) => ({ key: c.key, label: c.label, type: c.type === "number" ? "number" : "text" }));
   const dncByDomain = new Map<string, boolean>();
   const verifiedByDomain = new Map<string, boolean>();
+  const extrasByDomain = new Map<string, Record<string, string>>();
   for (const a of acctDocs) {
-    if (a.acctKey) { dncByDomain.set(a.acctKey, !!a.dnc); verifiedByDomain.set(a.acctKey, !!a.verified); }
-    if (a.domain) { dncByDomain.set(a.domain, !!a.dnc); verifiedByDomain.set(a.domain, !!a.verified); }
+    if (a.acctKey) { dncByDomain.set(a.acctKey, !!a.dnc); verifiedByDomain.set(a.acctKey, !!a.verified); extrasByDomain.set(a.acctKey, a.extras || {}); }
+    if (a.domain) { dncByDomain.set(a.domain, !!a.dnc); verifiedByDomain.set(a.domain, !!a.verified); extrasByDomain.set(a.domain, a.extras || {}); }
   }
   const acctTotal: Record<string, number> = {};
   const acctNeg: Record<string, number> = {};
@@ -176,6 +182,7 @@ export async function GET(req: NextRequest) {
     accountDnc: dncByDomain.get(r.accountDomain || "") || false,
     accountVerified: verifiedByDomain.get(r.accountDomain || "") || false,
     inboxDnc: r.replyStatus?.key === "dnc" || inboxDncDomains.has(r.accountDomain || ""),
+    accountExtras: extrasByDomain.get(r.accountDomain || "") || {},
   }));
 
   // The pipeline starts once an account is verified: "ICP Enrichment in progress" counts
@@ -229,6 +236,7 @@ export async function GET(req: NextRequest) {
     source: snapshot.source || "upload",
     googleSheet: gsOut,
     columns,
+    accountColumns,
     hiddenDefaultKeys: snapshot.hiddenDefaultKeys || [],
     columnOrder: snapshot.columnOrder || [],
     stageCounts,

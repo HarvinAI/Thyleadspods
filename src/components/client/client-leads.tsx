@@ -37,7 +37,7 @@ type LeadColumn = {
 };
 
 type LeadReplyStatus = { key: string; label: string; tone: string; repliedAt?: string | null };
-type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null; stage?: string; inboxDnc?: boolean; accountDnc?: boolean; accountVerified?: boolean; leadVerified?: boolean; leadDnc?: boolean };
+type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null; stage?: string; inboxDnc?: boolean; accountDnc?: boolean; accountVerified?: boolean; leadVerified?: boolean; leadDnc?: boolean; accountExtras?: Record<string, string> };
 
 const STATUS_TONE: Record<string, string> = {
   emerald: "bg-emerald-100 text-emerald-700",
@@ -111,6 +111,7 @@ type LeadListResponse = {
   totals: { uploaded: number };
   googleSheet?: LeadGoogleSheetMeta | null;
   columns: LeadColumn[];
+  accountColumns?: Array<{ key: string; label: string; type: string }>;
   hiddenDefaultKeys?: string[];
   columnOrder?: string[];
   syncedNow?: boolean;
@@ -120,7 +121,7 @@ type LeadListResponse = {
   verifiedAccounts?: number;
 };
 
-export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false, isAdmin = false }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean; isAdmin?: boolean }) {
+export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false, isAdmin = false, pickMode }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean; isAdmin?: boolean; pickMode?: { onStage: (leads: LeadInput[]) => void; label?: string } }) {
   const { data, loading, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -129,6 +130,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [titleMenuOpen, setTitleMenuOpen] = useState(false);
   const [titleSearch, setTitleSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [acctFilters, setAcctFilters] = useState<Record<string, Set<string>>>({});
+  const [acctNumFilters, setAcctNumFilters] = useState<Record<string, { min: string; max: string }>>({});
   const [movingStage, setMovingStage] = useState(false);
   const [campaignOpen, setCampaignOpen] = useState(false);
   const [creatingCampaign, setCreatingCampaign] = useState(false);
@@ -253,7 +256,23 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       return s === stageFilter;
     };
     const matchesTitle = (r: LeadRow): boolean => titleFilter.size === 0 || titleFilter.has(String(r.extras?.["job_title"] || "").trim());
-    const base = rows.filter((r) => (!verifiedOnly || r.leadVerified) && matchesStatus(r) && matchesStage(r) && matchesTitle(r));
+    const acctSelEntries = Object.entries(acctFilters).filter(([, set]) => set.size > 0);
+    const acctNumEntries = Object.entries(acctNumFilters).filter(([, r]) => (r.min && r.min.trim()) || (r.max && r.max.trim()));
+    const matchesAccount = (r: LeadRow): boolean => {
+      const ex = r.accountExtras || {};
+      for (const [key, set] of acctSelEntries) {
+        if (!set.has(String(ex[key] ?? "").trim())) return false;
+      }
+      for (const [key, range] of acctNumEntries) {
+        const raw = String(ex[key] ?? "").replace(/[,_\s]/g, "");
+        const n = Number(raw);
+        if (!Number.isFinite(n)) return false;
+        if (range.min && range.min.trim() && n < Number(range.min)) return false;
+        if (range.max && range.max.trim() && n > Number(range.max)) return false;
+      }
+      return true;
+    };
+    const base = rows.filter((r) => (!verifiedOnly || r.leadVerified) && matchesStatus(r) && matchesStage(r) && matchesTitle(r) && matchesAccount(r));
     if (!q) return base;
     return base.filter((r) => {
       for (const v of Object.values(r.extras || {})) {
@@ -261,7 +280,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       }
       return false;
     });
-  }, [rows, search, statusFilter, stageFilter, titleFilter, verifiedOnly]);
+  }, [rows, search, statusFilter, stageFilter, titleFilter, verifiedOnly, acctFilters, acctNumFilters]);
 
   async function moveToStage(stage: string) {
     const ids = filteredIds.filter((id) => selected.has(id));
@@ -341,6 +360,13 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     () => filtered.filter((r) => selected.has(r.id) && !r.leadDnc && !r.inboxDnc && !r.accountDnc).map(buildLeadInput).filter((x): x is LeadInput => !!x),
     [filtered, selected, buildLeadInput],
   );
+
+  const stageForPick = useCallback(() => {
+    if (!pickMode) return;
+    if (selectedLeadInputs.length === 0) { alert("Select at least one lead that has an email and isn't on DNC."); return; }
+    pickMode.onStage(selectedLeadInputs);
+    setSelected(new Set());
+  }, [pickMode, selectedLeadInputs]);
 
   async function createCampaignFromSelection() {
     const staged = selectedLeadInputs;
@@ -422,6 +448,50 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     return opts;
   }, [statusOptions, anyInCampaign, anyInboxDnc, anyAccountDnc, anyLeadDnc]);
 
+  const accountColumns = useMemo(() => data?.accountColumns || [], [data?.accountColumns]);
+  const acctDistinct = useMemo(() => {
+    const m: Record<string, Map<string, number>> = {};
+    for (const c of accountColumns) if (c.type !== "number") m[c.key] = new Map();
+    for (const r of rows) {
+      const ex = r.accountExtras || {};
+      for (const c of accountColumns) {
+        if (c.type === "number") continue;
+        const v = String(ex[c.key] ?? "").trim();
+        if (!v) continue;
+        const mp = m[c.key];
+        mp.set(v, (mp.get(v) || 0) + 1);
+      }
+    }
+    return m;
+  }, [accountColumns, rows]);
+  const toggleAcct = useCallback((key: string, v: string) => {
+    setAcctFilters((prev) => {
+      const set = new Set(prev[key] || []);
+      if (set.has(v)) set.delete(v); else set.add(v);
+      return { ...prev, [key]: set };
+    });
+  }, []);
+
+  const accountFilterGroups = useMemo<AccountFilterGroup[]>(() => accountColumns.map((c) => {
+    if (c.type === "number") {
+      const range = acctNumFilters[c.key] || { min: "", max: "" };
+      return {
+        key: `acctnum:${c.key}`, label: c.label, kind: "range", icon: "number",
+        min: range.min, max: range.max,
+        onRange: (p: { min?: string; max?: string }) => setAcctNumFilters((prev) => ({ ...prev, [c.key]: { min: range.min, max: range.max, ...p } })),
+      } as AccountFilterGroup;
+    }
+    const opts = [...(acctDistinct[c.key] || new Map<string, number>()).entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([value, count]) => ({ value, label: `${value} (${count})` }));
+    return {
+      key: `acct:${c.key}`, label: c.label, kind: "select", icon: "text",
+      options: opts, values: Array.from(acctFilters[c.key] || []),
+      onToggle: (v: string) => toggleAcct(c.key, v),
+      onClear: () => setAcctFilters((prev) => ({ ...prev, [c.key]: new Set() })),
+    } as AccountFilterGroup;
+  }), [accountColumns, acctDistinct, acctFilters, acctNumFilters, toggleAcct]);
+
   const leadFilterGroups = useMemo<AccountFilterGroup[]>(() => [
     {
       key: "job_role",
@@ -443,10 +513,15 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       onToggle: (v) => setStatusFilter((cur) => (cur === v ? "all" : v)),
       onClear: () => setStatusFilter("all"),
     },
-  ], [titleOptions, titleFilter, toggleTitle, statusFilterOptions, statusFilter]);
+    ...accountFilterGroups,
+  ], [titleOptions, titleFilter, toggleTitle, statusFilterOptions, statusFilter, accountFilterGroups]);
 
-  const appliedFilterCount = (titleFilter.size > 0 ? 1 : 0) + (statusFilter !== "all" ? 1 : 0);
-  const clearAllLeadFilters = useCallback(() => { setTitleFilter(new Set()); setStatusFilter("all"); }, []);
+  const acctAppliedCount = useMemo(
+    () => Object.values(acctFilters).filter((s) => s.size > 0).length + Object.values(acctNumFilters).filter((r) => (r.min && r.min.trim()) || (r.max && r.max.trim())).length,
+    [acctFilters, acctNumFilters],
+  );
+  const appliedFilterCount = (titleFilter.size > 0 ? 1 : 0) + (statusFilter !== "all" ? 1 : 0) + acctAppliedCount;
+  const clearAllLeadFilters = useCallback(() => { setTitleFilter(new Set()); setStatusFilter("all"); setAcctFilters({}); setAcctNumFilters({}); }, []);
 
   function colLetter(n: number): string {
     let s = "";
@@ -572,7 +647,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          {data?.googleSheet && (
+          {!pickMode && data?.googleSheet && (
             <div className="inline-flex items-center bg-slate-100 rounded-lg p-0.5">
               <button
                 onClick={() => setViewMode("table")}
@@ -612,6 +687,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           >
             <Settings2 size={12} /> Columns ({columns.length})
           </button>
+          {!pickMode && (
           <button
             onClick={() => fileRef.current?.click()}
             disabled={uploading}
@@ -619,12 +695,15 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           >
             {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Upload XLSX
           </button>
+          )}
+          {!pickMode && (
           <button
             onClick={() => setSheetModalOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors"
           >
             <Link2 size={12} /> {data?.googleSheet ? "Change Sheet" : "Connect Sheet"}
           </button>
+          )}
           <button
             onClick={() => exportRows(selected.size > 0 ? "selected" : "all")}
             disabled={filtered.length === 0}
@@ -641,7 +720,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
           </button>
-          {isAdmin && (
+          {isAdmin && !pickMode && (
           <button
             onClick={async () => {
               const total = data?.totals?.uploaded ?? 0;
@@ -697,7 +776,11 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             </p>
             <button onClick={clearSelection} className="text-[11.5px] font-semibold text-slate-500 hover:text-slate-700">Clear</button>
             <span className="w-px h-5 bg-slate-200" />
-            {verifiedOnly ? (
+            {pickMode ? (
+              <button onClick={stageForPick} disabled={selectedLeadInputs.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50" title={selectedLeadInputs.length === 0 ? "Select leads with an email" : "Add the selected leads to the campaign"}>
+                <Plus size={12} /> {pickMode.label || "Add to campaign"}{selectedLeadInputs.length > 0 ? ` (${selectedLeadInputs.length})` : ""}
+              </button>
+            ) : verifiedOnly ? (
               <>
                 <button onClick={createCampaignFromSelection} disabled={creatingCampaign || selectedLeadInputs.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50" title={selectedLeadInputs.length === 0 ? "Select leads with an email" : "Create a new campaign from the selected leads"}>
                   {creatingCampaign ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Create Campaign{selectedLeadInputs.length > 0 ? ` (${selectedLeadInputs.length})` : ""}
@@ -723,7 +806,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 </button>
               </>
             )}
-            {isAdmin && (
+            {isAdmin && !pickMode && (
               selectedDncCount > 0 && selectedDncCount === selected.size ? (
                 <button onClick={() => setLeadDnc(false)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">
                   <X size={12} /> Remove from DNC
@@ -764,7 +847,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         />
       )}
 
-      {wizard && (
+      {!pickMode && wizard && (
         <CampaignSetupWizard
           smartleadCampaignId={wizard.smartleadCampaignId}
           campaignName={wizard.campaignName}
@@ -886,7 +969,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           <button onClick={() => setStatusFilter(statusFilter === "none" ? "all" : "none")} className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === "none" ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>No reply</button>
         </div>
       )}
-      <div className="min-h-[calc(100vh-240px)] max-h-[calc(100vh-150px)] overflow-auto">
+      <div className={pickMode ? "min-h-[320px] max-h-[58vh] overflow-auto" : "min-h-[calc(100vh-240px)] max-h-[calc(100vh-150px)] overflow-auto"}>
         {loading && rows.length === 0 ? (
           <div className="flex items-center justify-center py-16 text-sm text-slate-400">
             <Loader2 size={14} className="animate-spin mr-2" /> Loading leads…
