@@ -1070,6 +1070,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     <Fragment key={c.key}>
                       {th}
                       <th className="sticky left-[270px] z-30 bg-white px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-r border-slate-200 w-[124px] min-w-[124px] max-w-[124px] whitespace-nowrap">Status</th>
+                      <th className="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-r border-slate-200 min-w-[170px] whitespace-nowrap">Campaign</th>
                     </Fragment>
                   );
                 })}
@@ -1113,6 +1114,17 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                           <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${st.cls}`} title={r.replyStatus?.repliedAt ? `${st.label} · ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : st.label}>
                             <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} /> {st.label}
                           </span>
+                        </td>
+                        <td className="px-3 py-2 border-b border-r border-slate-100 border-r-slate-200">
+                          {(r.campaigns && r.campaigns.length > 0) ? (
+                            <div className="flex flex-wrap gap-1">
+                              {r.campaigns.map((c, ci2) => (
+                                <span key={ci2} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 whitespace-nowrap max-w-[200px] truncate" title={c}>
+                                  <Zap size={9} className="shrink-0" /> {c}
+                                </span>
+                              ))}
+                            </div>
+                          ) : <span className="text-slate-300">—</span>}
                         </td>
                         </Fragment>
                       );

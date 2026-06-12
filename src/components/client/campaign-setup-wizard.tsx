@@ -307,7 +307,6 @@ function GhostBtn({ onClick, children }: { onClick: () => void; children: React.
 }
 
 function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedLeads, initialStagedLeads, onImported, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; importedLeads: ReviewLead[]; initialStagedLeads?: LeadInput[]; onImported: (rows: ReviewLead[]) => void; onNext: () => void }) {
-  const [source, setSource] = useState<LeadSource>("existing");
   const [stagedLeads, setStagedLeads] = useState<LeadInput[]>(() => dedupe(initialStagedLeads || []));
   const [pushing, setPushing] = useState(false);
   const [result, setResult] = useState<string>("");
@@ -371,39 +370,16 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
           </details>
         )}
 
-        <div className="grid grid-cols-[200px_1fr] gap-5">
-          <nav className="space-y-1">
-            {([
-              { key: "existing" as LeadSource, label: "Client leads", icon: Database },
-              { key: "previous" as LeadSource, label: "From a campaign", icon: Layers },
-            ]).map((t) => {
-              const Icon = t.icon;
-              const active = source === t.key;
-              return (
-                <button key={t.key} onClick={() => setSource(t.key)} className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[13px] rounded-xl transition-colors ${active ? "bg-[#6800FF] text-white font-semibold" : "text-slate-700 hover:bg-slate-100"}`}>
-                  <Icon size={14} /> {t.label}
-                </button>
-              );
-            })}
-          </nav>
-
-          {source === "existing" ? (
-            <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white min-h-[360px]">
-              <ClientLeadsPicker
-                projectId={projectId}
-                clientName=""
-                actorEmail={actorEmail}
-                verifiedOnly
-                hideStats
-                isAdmin
-                pickMode={{ onStage: onPick, selectedEmails: stagedEmails, label: "Add to campaign" }}
-              />
-            </div>
-          ) : (
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 min-h-[360px]">
-              <PreviousCampaignPanel projectId={projectId} currentSmartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />
-            </div>
-          )}
+        <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white min-h-[360px]">
+          <ClientLeadsPicker
+            projectId={projectId}
+            clientName=""
+            actorEmail={actorEmail}
+            verifiedOnly
+            hideStats
+            isAdmin
+            pickMode={{ onStage: onPick, selectedEmails: stagedEmails, label: "Add to campaign" }}
+          />
         </div>
       </div>
 
