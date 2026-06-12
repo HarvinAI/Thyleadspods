@@ -13,6 +13,7 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { syncLeadsFromGoogleSheet, recordLeadsSyncError } from "@/lib/leads-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
 import { runOnce } from "@/lib/background-sync";
+import { loadMasterLeadsCache, masterLeadsSyncKey, syncMasterLeads } from "@/lib/master-leads-sync";
 
 const LEADS_SYNC_TTL_MS = 60_000;
 import { defaultLeadColumns, mergeWithDefaults, sortForDisplay, applyColumnOrder, type LeadColumn } from "@/lib/leads-columns";
@@ -136,6 +137,21 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  const campaignsByEmail = new Map<string, string[]>();
+  if (process.env.SMARTLEAD_API_KEY) {
+    const ml = await loadMasterLeadsCache(projectId);
+    runOnce(masterLeadsSyncKey(projectId), 10 * 60_000, () => syncMasterLeads(projectId));
+    if (ml) {
+      const nameById = new Map(ml.campaigns.map((c) => [c.id, c.name || `Campaign ${c.id}`]));
+      for (const l of (ml.leads || [])) {
+        const em = (l.email || "").toLowerCase();
+        if (!em) continue;
+        const names = Array.from(new Set((l.campaignIds || []).map((cid) => nameById.get(cid) || `Campaign ${cid}`)));
+        if (names.length) campaignsByEmail.set(em, names);
+      }
+    }
+  }
+
   // Attach the stable Lead ID (LD-NNN) + parent Account ID (AC-<CLIENT>-NNN) to
   // each lead by joining the account↔lead links. Build them if missing.
   const links = await AccountLeadLink.find({ projectId }).select("leadRowId leadId accountId accountDomain campaignIds campaignNames stage verified dnc").lean<{ leadRowId: string; leadId: string; accountId: string; accountDomain: string; campaignIds?: string[]; campaignNames?: Record<string, string>; stage?: string; verified?: boolean; dnc?: boolean }[]>();
@@ -145,10 +161,13 @@ export async function GET(req: NextRequest) {
   const linkByRow = new Map(links.map((l) => [l.leadRowId, l]));
   const baseStatus = baseRows.map((r) => {
     const l = linkByRow.get(r.id);
-    const inCampaign = (l?.campaignIds?.length ?? 0) > 0;
-    const status = statusByEmail.get(rowEmail.get(r.id) || "") || null;
+    const email = rowEmail.get(r.id) || "";
+    const status = statusByEmail.get(email) || null;
     const stage = l?.stage || "icp_in_progress";
-    const campaigns = (Object.values(l?.campaignNames || {}) as string[]).map((c) => String(c || "").trim()).filter(Boolean);
+    const linkCampaigns = (Object.values(l?.campaignNames || {}) as string[]).map((c) => String(c || "").trim()).filter(Boolean);
+    const liveCampaigns = campaignsByEmail.get(email) || [];
+    const campaigns = Array.from(new Set([...linkCampaigns, ...liveCampaigns]));
+    const inCampaign = (l?.campaignIds?.length ?? 0) > 0 || campaigns.length > 0;
     return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (campaigns[0] || "Campaign") : "", campaigns, replyStatus: status, stage, leadVerified: !!l?.verified, leadDnc: !!l?.dnc };
   });
 
