@@ -1704,7 +1704,7 @@ type LeadAccountGroup = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; replyStatus?: ReplyStatus | null; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean; dnc?: boolean; junk?: boolean; leadStatuses?: string[]; leadTitles?: string[] }[];
+  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; replyStatus?: ReplyStatus | null; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean; dnc?: boolean; junk?: boolean; leadStatuses?: string[]; leadTitles?: string[]; campaigns?: string[] }[];
   extras?: Record<string, string>;
   leads?: number;
   tags?: string[];
@@ -1769,6 +1769,7 @@ type AccountRow = {
   junk?: boolean;
   leadStatuses?: string[];
   leadTitles?: string[];
+  campaigns?: string[];
 };
 
 type DetectedKeys = {
@@ -2070,7 +2071,7 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
     const entries = [...members]
       .sort((a, b) => a.domain.localeCompare(b.domain))
-      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", campaignName: (r.campaignIds && r.campaignIds.length > 0) ? (Object.values(r.campaignNames || {})[0] || "Campaign") : "", replyStatus: r.replyStatus || null, extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false, dnc: r.dnc || false, junk: r.junk || false, leadStatuses: r.leadStatuses || [], leadTitles: r.leadTitles || [] }));
+      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", campaignName: (r.campaignIds && r.campaignIds.length > 0) ? (Object.values(r.campaignNames || {})[0] || "Campaign") : "", replyStatus: r.replyStatus || null, extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false, dnc: r.dnc || false, junk: r.junk || false, leadStatuses: r.leadStatuses || [], leadTitles: r.leadTitles || [], campaigns: (Object.values(r.campaignNames || {}) as string[]).map((c) => String(c || "").trim()).filter(Boolean) }));
     const extras: Record<string, string> = {};
     const tags: string[] = [];
     let company = "";
@@ -2178,6 +2179,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const [statusFilter, setStatusFilter] = useState<"all" | "unverified" | "verified" | "high" | "in_campaign" | "dnc" | "junk">("all");
   const [jobRoleFilter, setJobRoleFilter] = useState<string[]>([]);
   const [leadStatusFilter, setLeadStatusFilter] = useState<string[]>([]);
+  const [campaignFilter, setCampaignFilter] = useState<string[]>([]);
   const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
   const [colMenuOpen, setColMenuOpen] = useState(false);
@@ -2408,6 +2410,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       const tags: string[] = [];
       const leadStatusesSet = new Set<string>();
       const leadTitlesSet = new Set<string>();
+      const campaignsSet = new Set<string>();
       let leadCount = 0;
       let verified = false;
       let dnc = false;
@@ -2418,6 +2421,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         for (const t of (d.tags || [])) if (!tags.includes(t)) tags.push(t);
         for (const s of (d.leadStatuses || [])) leadStatusesSet.add(s);
         for (const t of (d.leadTitles || [])) leadTitlesSet.add(t);
+        for (const c of (d.campaigns || [])) campaignsSet.add(c);
         if (d.verified) verified = true;
         if (d.dnc) dnc = true;
         if (d.junk) junk = true;
@@ -2441,6 +2445,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         memberDomains: members.map((d) => d.domain),
         leadStatuses: Array.from(leadStatusesSet),
         leadTitles: Array.from(leadTitlesSet),
+        campaigns: Array.from(campaignsSet),
       });
     }
     return rows;
@@ -2484,6 +2489,11 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
     const set = new Set<string>();
     for (const r of flatRows) for (const k of (r.leadStatuses || [])) set.add(k);
     return Array.from(set);
+  }, [flatRows]);
+  const allCampaigns = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of flatRows) for (const c of (r.campaigns || [])) set.add(c);
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [flatRows]);
   const humanizeStatus = (k: string): string => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -2570,6 +2580,11 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         const matchesNone = leadStatusFilter.includes("none") && ls.length === 0;
         if (!matchesNone && !ls.some((s) => leadStatusFilter.includes(s))) return false;
       }
+      if (campaignFilter.length) {
+        const cs = r.campaigns || [];
+        const matchesNone = campaignFilter.includes("__none") && cs.length === 0;
+        if (!matchesNone && !cs.some((c) => campaignFilter.includes(c))) return false;
+      }
       for (const [k, vals] of Object.entries(filters)) {
         if (!vals || !vals.length) continue;
         if (!vals.includes(String(r.extras[k] || "").trim())) return false;
@@ -2606,7 +2621,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       }
       return true;
     });
-  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter]);
+  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, campaignFilter]);
 
   const sorted = useMemo(() => {
     const out = [...filtered];
@@ -2713,6 +2728,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
     setStatusFilter("all");
     setJobRoleFilter([]);
     setLeadStatusFilter([]);
+    setCampaignFilter([]);
   }
 
   function exportAccounts(scope: "selected" | "all") {
@@ -2843,6 +2859,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   if (allTags.length > 0) filterGroups.push({ key: "tag", label: "Tag", kind: "select", icon: "tag", values: tagFilter, options: allTags.map((t) => ({ value: t, label: t })), onToggle: (v) => setTagFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setTagFilter([]) });
   if (allLeadTitles.length > 0) filterGroups.push({ key: "leadrole", label: "Job Role", kind: "select", icon: "text", values: jobRoleFilter, options: allLeadTitles.map((t) => ({ value: t, label: t })), onToggle: (v) => setJobRoleFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setJobRoleFilter([]) });
   if (allLeadStatuses.length > 0) filterGroups.push({ key: "leadstatus", label: "Status", kind: "select", icon: "tag", values: leadStatusFilter, options: [...allLeadStatuses.map((k) => ({ value: k, label: humanizeStatus(k) })), { value: "none", label: "No reply" }], onToggle: (v) => setLeadStatusFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setLeadStatusFilter([]) });
+  if (allCampaigns.length > 0) filterGroups.push({ key: "campaign", label: "Campaign", kind: "select", icon: "tag", values: campaignFilter, options: [...allCampaigns.map((c) => ({ value: c, label: c })), { value: "__none", label: "Not in a campaign" }], onToggle: (v) => setCampaignFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setCampaignFilter([]) });
   for (const fc of categoricalFilters) {
     filterGroups.push({ key: `cat:${fc.detectedKey}`, label: fc.label, kind: "select", icon: "text", values: getFilterValues(fc.detectedKey), options: distinctValuesFor(fc.detectedKey).map((v) => ({ value: v, label: v })), onToggle: (v) => toggleFilterValue(fc.detectedKey, v), onClear: () => clearFilterKey(fc.detectedKey) });
   }

@@ -148,7 +148,8 @@ export async function GET(req: NextRequest) {
     const inCampaign = (l?.campaignIds?.length ?? 0) > 0;
     const status = statusByEmail.get(rowEmail.get(r.id) || "") || null;
     const stage = l?.stage || "icp_in_progress";
-    return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (Object.values(l?.campaignNames || {})[0] || "Campaign") : "", replyStatus: status, stage, leadVerified: !!l?.verified, leadDnc: !!l?.dnc };
+    const campaigns = (Object.values(l?.campaignNames || {}) as string[]).map((c) => String(c || "").trim()).filter(Boolean);
+    return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (campaigns[0] || "Campaign") : "", campaigns, replyStatus: status, stage, leadVerified: !!l?.verified, leadDnc: !!l?.dnc };
   });
 
   // Lead status is linked to the inbox: a lead becomes "Inbox DNC" when it personally

@@ -37,7 +37,7 @@ type LeadColumn = {
 };
 
 type LeadReplyStatus = { key: string; label: string; tone: string; repliedAt?: string | null };
-type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null; stage?: string; inboxDnc?: boolean; accountDnc?: boolean; accountVerified?: boolean; leadVerified?: boolean; leadDnc?: boolean; accountExtras?: Record<string, string> };
+type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null; stage?: string; inboxDnc?: boolean; accountDnc?: boolean; accountVerified?: boolean; leadVerified?: boolean; leadDnc?: boolean; accountExtras?: Record<string, string>; campaigns?: string[] };
 
 const STATUS_TONE: Record<string, string> = {
   emerald: "bg-emerald-100 text-emerald-700",
@@ -132,6 +132,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [acctFilters, setAcctFilters] = useState<Record<string, Set<string>>>({});
   const [acctNumFilters, setAcctNumFilters] = useState<Record<string, { min: string; max: string }>>({});
+  const [campaignFilter, setCampaignFilter] = useState<Set<string>>(new Set());
   const [movingStage, setMovingStage] = useState(false);
   const [campaignOpen, setCampaignOpen] = useState(false);
   const [creatingCampaign, setCreatingCampaign] = useState(false);
@@ -256,6 +257,12 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       return s === stageFilter;
     };
     const matchesTitle = (r: LeadRow): boolean => titleFilter.size === 0 || titleFilter.has(String(r.extras?.["job_title"] || "").trim());
+    const matchesCampaign = (r: LeadRow): boolean => {
+      if (campaignFilter.size === 0) return true;
+      const cs = r.campaigns || [];
+      if (campaignFilter.has("__none") && cs.length === 0) return true;
+      return cs.some((c) => campaignFilter.has(c));
+    };
     const acctSelEntries = Object.entries(acctFilters).filter(([, set]) => set.size > 0);
     const acctNumEntries = Object.entries(acctNumFilters).filter(([, r]) => (r.min && r.min.trim()) || (r.max && r.max.trim()));
     const matchesAccount = (r: LeadRow): boolean => {
@@ -272,7 +279,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       }
       return true;
     };
-    const base = rows.filter((r) => (!verifiedOnly || r.leadVerified) && matchesStatus(r) && matchesStage(r) && matchesTitle(r) && matchesAccount(r));
+    const base = rows.filter((r) => (!verifiedOnly || r.leadVerified) && matchesStatus(r) && matchesStage(r) && matchesTitle(r) && matchesCampaign(r) && matchesAccount(r));
     if (!q) return base;
     return base.filter((r) => {
       for (const v of Object.values(r.extras || {})) {
@@ -280,7 +287,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       }
       return false;
     });
-  }, [rows, search, statusFilter, stageFilter, titleFilter, verifiedOnly, acctFilters, acctNumFilters]);
+  }, [rows, search, statusFilter, stageFilter, titleFilter, verifiedOnly, acctFilters, acctNumFilters, campaignFilter]);
 
   async function moveToStage(stage: string) {
     const ids = filteredIds.filter((id) => selected.has(id));
@@ -450,6 +457,15 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     setTitleFilter((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; });
   }, []);
 
+  const campaignOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of rows) for (const c of (r.campaigns || [])) counts.set(c, (counts.get(c) || 0) + 1);
+    return [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+  }, [rows]);
+  const toggleCampaign = useCallback((v: string) => {
+    setCampaignFilter((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; });
+  }, []);
+
   const statusFilterOptions = useMemo<Array<{ value: string; label: string }>>(() => {
     const opts: Array<{ value: string; label: string }> = statusOptions.map((s) => ({ value: s.key, label: s.label }));
     if (anyInCampaign) opts.push({ value: "in_campaign", label: "In Campaign" });
@@ -525,15 +541,25 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       onToggle: (v) => setStatusFilter((cur) => (cur === v ? "all" : v)),
       onClear: () => setStatusFilter("all"),
     },
+    ...(campaignOptions.length > 0 ? [{
+      key: "campaign",
+      label: "Campaign",
+      kind: "select" as const,
+      icon: "tag" as const,
+      options: [...campaignOptions.map((c) => ({ value: c.value, label: `${c.value} (${c.count})` })), { value: "__none", label: "Not in a campaign" }],
+      values: Array.from(campaignFilter),
+      onToggle: (v: string) => toggleCampaign(v),
+      onClear: () => setCampaignFilter(new Set()),
+    }] : []),
     ...accountFilterGroups,
-  ], [titleOptions, titleFilter, toggleTitle, statusFilterOptions, statusFilter, accountFilterGroups]);
+  ], [titleOptions, titleFilter, toggleTitle, statusFilterOptions, statusFilter, campaignOptions, campaignFilter, toggleCampaign, accountFilterGroups]);
 
   const acctAppliedCount = useMemo(
     () => Object.values(acctFilters).filter((s) => s.size > 0).length + Object.values(acctNumFilters).filter((r) => (r.min && r.min.trim()) || (r.max && r.max.trim())).length,
     [acctFilters, acctNumFilters],
   );
-  const appliedFilterCount = (titleFilter.size > 0 ? 1 : 0) + (statusFilter !== "all" ? 1 : 0) + acctAppliedCount;
-  const clearAllLeadFilters = useCallback(() => { setTitleFilter(new Set()); setStatusFilter("all"); setAcctFilters({}); setAcctNumFilters({}); }, []);
+  const appliedFilterCount = (titleFilter.size > 0 ? 1 : 0) + (statusFilter !== "all" ? 1 : 0) + (campaignFilter.size > 0 ? 1 : 0) + acctAppliedCount;
+  const clearAllLeadFilters = useCallback(() => { setTitleFilter(new Set()); setStatusFilter("all"); setCampaignFilter(new Set()); setAcctFilters({}); setAcctNumFilters({}); }, []);
 
   function colLetter(n: number): string {
     let s = "";
