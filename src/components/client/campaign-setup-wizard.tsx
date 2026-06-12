@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Upload, ClipboardPaste, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play } from "lucide-react";
+import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 
 type EmailAccount = {
@@ -15,13 +15,14 @@ type EmailAccount = {
   type?: string;
 };
 
-type LeadInput = {
+export type LeadInput = {
   email: string;
   first_name?: string;
   last_name?: string;
   company_name?: string;
   phone_number?: string;
   website?: string;
+  job_title?: string;
   custom_fields?: Record<string, string>;
 };
 
@@ -36,7 +37,7 @@ type LocalCampaignSummary = {
 type StoredLeadRow = { id: string; extras?: Record<string, string> };
 
 type StepKey = "leads" | "sequences" | "setup" | "review";
-type LeadSource = "existing" | "paste" | "upload" | "previous";
+type LeadSource = "existing" | "previous";
 type StopCondition = "REPLY" | "CLICK" | "OPEN";
 type Distribution = "PATTERN" | "RANDOM";
 
@@ -66,61 +67,6 @@ const inputCls = "w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm 
 
 function isEmail(s: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
-}
-
-function parseCsvText(text: string): LeadInput[] {
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines.length === 0) return [];
-  const headerLine = lines[0];
-  const looksLikeHeader = /email/i.test(headerLine) && headerLine.includes(",") && !isEmail(splitCsvLine(headerLine)[0]?.trim() || "");
-  if (!looksLikeHeader) {
-    const out: LeadInput[] = [];
-    for (const line of lines) {
-      const cells = splitCsvLine(line);
-      const e = (cells[0] || "").trim();
-      if (!isEmail(e)) continue;
-      out.push({
-        email: e.toLowerCase(),
-        first_name: (cells[1] || "").trim() || undefined,
-        last_name: (cells[2] || "").trim() || undefined,
-        company_name: (cells[3] || "").trim() || undefined,
-      });
-    }
-    return out;
-  }
-  const headers = splitCsvLine(headerLine).map((h) => h.toLowerCase().trim());
-  const rows: LeadInput[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    const cells = splitCsvLine(lines[i]);
-    const obj: Record<string, string> = {};
-    headers.forEach((h, idx) => { obj[h] = (cells[idx] || "").trim(); });
-    const email = (obj.email || obj["email address"] || "").toLowerCase();
-    if (!isEmail(email)) continue;
-    rows.push({
-      email,
-      first_name: obj["first name"] || obj.first_name || obj.firstname,
-      last_name: obj["last name"] || obj.last_name || obj.lastname,
-      company_name: obj["company name"] || obj.company || obj.company_name || obj.organization,
-      phone_number: obj.phone || obj["phone number"] || obj.phone_number,
-      website: obj.website || obj.url,
-    });
-  }
-  return rows;
-}
-
-function splitCsvLine(line: string): string[] {
-  const out: string[] = [];
-  let cur = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"' && line[i + 1] === '"' && inQuotes) { cur += '"'; i++; continue; }
-    if (ch === '"') { inQuotes = !inQuotes; continue; }
-    if (ch === "," && !inQuotes) { out.push(cur); cur = ""; continue; }
-    cur += ch;
-  }
-  out.push(cur);
-  return out;
 }
 
 function dedupe(rows: LeadInput[]): LeadInput[] {
@@ -225,6 +171,7 @@ export default function CampaignSetupWizard({
   actorEmail,
   initialSequences,
   initialLeads,
+  initialStagedLeads,
   onClose,
   onDone,
 }: {
@@ -235,6 +182,7 @@ export default function CampaignSetupWizard({
   actorEmail: string;
   initialSequences?: SeqStep[];
   initialLeads?: ReviewLead[];
+  initialStagedLeads?: LeadInput[];
   onClose: () => void;
   onDone?: () => void;
 }) {
@@ -286,7 +234,7 @@ export default function CampaignSetupWizard({
 
       <div className="flex-1 overflow-y-auto">
         {step === "leads" && (
-          <ImportLeadsStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} importedLeads={importedLeads} onImported={addImported} onNext={goNext} />
+          <ImportLeadsStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} importedLeads={importedLeads} initialStagedLeads={initialStagedLeads} onImported={addImported} onNext={goNext} />
         )}
         {step === "sequences" && (
           <SequencesStep smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} value={seqSteps} importedLeads={importedLeads} onChange={setSeqSteps} onBack={goBack} onNext={goNext} />
@@ -355,9 +303,9 @@ function GhostBtn({ onClick, children }: { onClick: () => void; children: React.
   );
 }
 
-function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedLeads, onImported, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; importedLeads: ReviewLead[]; onImported: (rows: ReviewLead[]) => void; onNext: () => void }) {
+function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedLeads, initialStagedLeads, onImported, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; importedLeads: ReviewLead[]; initialStagedLeads?: LeadInput[]; onImported: (rows: ReviewLead[]) => void; onNext: () => void }) {
   const [source, setSource] = useState<LeadSource>("existing");
-  const [stagedLeads, setStagedLeads] = useState<LeadInput[]>([]);
+  const [stagedLeads, setStagedLeads] = useState<LeadInput[]>(() => dedupe(initialStagedLeads || []));
   const [pushing, setPushing] = useState(false);
   const [result, setResult] = useState<string>("");
   const stagedCount = stagedLeads.length;
@@ -421,8 +369,6 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
           <nav className="space-y-1">
             {([
               { key: "existing" as LeadSource, label: "Client leads", icon: Database },
-              { key: "paste" as LeadSource, label: "Paste emails", icon: ClipboardPaste },
-              { key: "upload" as LeadSource, label: "Upload CSV", icon: Upload },
               { key: "previous" as LeadSource, label: "From a campaign", icon: Layers },
             ]).map((t) => {
               const Icon = t.icon;
@@ -433,18 +379,49 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
                 </button>
               );
             })}
-            {stagedCount > 0 && (
-              <button onClick={() => setStagedLeads([])} className="w-full mt-2 px-3.5 py-2 text-[12px] font-semibold text-slate-500 hover:bg-slate-100 rounded-xl">Clear staged ({stagedCount})</button>
-            )}
           </nav>
 
           <div className="bg-white border border-slate-200 rounded-2xl p-5 min-h-[360px]">
             {source === "existing" && <ExistingLeadsPanel projectId={projectId} actorEmail={actorEmail} onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />}
-            {source === "paste" && <PasteLeadsPanel onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />}
-            {source === "upload" && <UploadCsvPanel onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />}
             {source === "previous" && <PreviousCampaignPanel projectId={projectId} currentSmartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} onStage={(rows) => setStagedLeads(dedupe([...stagedLeads, ...rows]))} />}
           </div>
         </div>
+
+        {stagedCount > 0 && (
+          <div className="border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <p className="text-[12.5px] font-bold text-slate-800 inline-flex items-center gap-1.5"><CheckCircle2 size={14} className="text-[#6800FF]" /> {stagedCount} lead{stagedCount === 1 ? "" : "s"} staged — review before importing</p>
+              <button onClick={() => setStagedLeads([])} className="text-[11.5px] font-semibold text-rose-500 hover:text-rose-600">Clear all</button>
+            </div>
+            <div className="max-h-[320px] overflow-y-auto">
+              <table className="w-full text-[12px]">
+                <thead className="bg-white sticky top-0 z-10">
+                  <tr className="text-left text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                    <th className="px-4 py-2">Name</th>
+                    <th className="px-4 py-2">Email</th>
+                    <th className="px-4 py-2">Company</th>
+                    <th className="px-4 py-2">Job title</th>
+                    <th className="px-4 py-2">Website</th>
+                    <th className="px-2 py-2" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {stagedLeads.slice(0, 500).map((l, i) => (
+                    <tr key={l.email + i} className="hover:bg-slate-50/60">
+                      <td className="px-4 py-2 font-medium text-slate-800 whitespace-nowrap">{[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}</td>
+                      <td className="px-4 py-2 text-slate-600 font-mono whitespace-nowrap">{l.email}</td>
+                      <td className="px-4 py-2 text-slate-600 whitespace-nowrap"><span className="inline-flex items-center gap-1"><Building2 size={11} className="text-slate-300 shrink-0" />{l.company_name || "—"}</span></td>
+                      <td className="px-4 py-2 text-slate-600 whitespace-nowrap"><span className="inline-flex items-center gap-1"><Briefcase size={11} className="text-slate-300 shrink-0" />{l.job_title || l.custom_fields?.title || "—"}</span></td>
+                      <td className="px-4 py-2 text-slate-500 whitespace-nowrap max-w-[180px] truncate">{l.website || "—"}</td>
+                      <td className="px-2 py-2 text-right"><button onClick={() => setStagedLeads((prev) => prev.filter((x) => x.email !== l.email))} className="text-slate-300 hover:text-rose-500" title="Remove from staged"><X size={13} /></button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {stagedLeads.length > 500 && <div className="px-4 py-1.5 text-[11px] text-slate-400">…and {stagedLeads.length - 500} more staged</div>}
+            </div>
+          </div>
+        )}
       </div>
 
       <BottomBar>
@@ -1384,6 +1361,17 @@ function ExistingLeadsPanel({ projectId, actorEmail, onStage }: { projectId: str
     return rows.filter((r) => Object.values(r.extras || {}).some((v) => String(v).toLowerCase().includes(q)));
   }, [rows, search]);
 
+  const dk = useMemo(() => {
+    const find = (re: RegExp) => columns.find((c) => re.test(c.key) || re.test(c.label))?.key || "";
+    return {
+      first: find(/first.*name/i),
+      last: find(/last.*name/i),
+      full: find(/full.*name|^name$/i),
+      company: find(/company|organization/i),
+      title: find(/job_title|title|designation|position/i),
+    };
+  }, [columns]);
+
   function toggle(id: string) {
     setPicked((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   }
@@ -1397,17 +1385,23 @@ function ExistingLeadsPanel({ projectId, actorEmail, onStage }: { projectId: str
     const lastKey = columns.find((c) => /last.*name/i.test(c.key) || /last.*name/i.test(c.label))?.key;
     const coKey = columns.find((c) => /company|organization/i.test(c.key) || /company|organization/i.test(c.label))?.key;
     const phoneKey = columns.find((c) => /phone/i.test(c.key))?.key;
+    const titleKey = columns.find((c) => /job_title|title|designation|position/i.test(c.key) || /job title|title|designation|position/i.test(c.label))?.key;
+    const siteKey = columns.find((c) => /website|^url$|domain/i.test(c.key) || /website|url/i.test(c.label))?.key;
     const out: LeadInput[] = [];
     for (const r of rows) {
       if (!picked.has(r.id)) continue;
       const email = String(r.extras?.[emailKey] || "").trim().toLowerCase();
       if (!isEmail(email)) continue;
+      const title = titleKey ? r.extras?.[titleKey] : undefined;
       out.push({
         email,
         first_name: firstKey ? r.extras?.[firstKey] : undefined,
         last_name: lastKey ? r.extras?.[lastKey] : undefined,
         company_name: coKey ? r.extras?.[coKey] : undefined,
         phone_number: phoneKey ? r.extras?.[phoneKey] : undefined,
+        website: siteKey ? r.extras?.[siteKey] : undefined,
+        job_title: title,
+        custom_fields: title ? { title } : undefined,
       });
     }
     if (out.length === 0) { alert("No valid emails in the selected rows."); return; }
@@ -1417,7 +1411,7 @@ function ExistingLeadsPanel({ projectId, actorEmail, onStage }: { projectId: str
 
   if (loading) return <div className="py-12 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading client leads…</div>;
   if (error) return <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-[12px] text-amber-700"><AlertTriangle size={11} className="inline mr-1" /> {error}</div>;
-  if (rows.length === 0) return <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-[12px] text-slate-500">No leads yet for this client. Use Paste, Upload, or From-campaign instead.</div>;
+  if (rows.length === 0) return <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-[12px] text-slate-500">No leads yet for this client. Use &ldquo;From a campaign&rdquo; instead, or add leads in the Leads tab.</div>;
 
   return (
     <div className="space-y-3">
@@ -1437,72 +1431,29 @@ function ExistingLeadsPanel({ projectId, actorEmail, onStage }: { projectId: str
         <div className="max-h-[280px] overflow-y-auto divide-y divide-slate-100">
           {filtered.slice(0, 500).map((r) => {
             const checked = picked.has(r.id);
-            const email = emailKey ? r.extras?.[emailKey] : Object.values(r.extras || {}).find((v) => /^[^\s@]+@[^\s@]+/.test(String(v)));
+            const ex = r.extras || {};
+            const email = emailKey ? ex[emailKey] : Object.values(ex).find((v) => /^[^\s@]+@[^\s@]+/.test(String(v)));
+            const name = [dk.first && ex[dk.first], dk.last && ex[dk.last]].filter(Boolean).join(" ") || (dk.full ? ex[dk.full] : "") || "";
+            const company = dk.company ? ex[dk.company] : "";
+            const title = dk.title ? ex[dk.title] : "";
             return (
               <label key={r.id} className={`flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-slate-50 ${checked ? "bg-violet-50/30" : ""}`}>
-                <input type="checkbox" checked={checked} onChange={() => toggle(r.id)} className="h-3.5 w-3.5 accent-[#6800FF]" />
-                <span className="text-[12px] text-slate-700 truncate">{String(email || "—")}</span>
+                <input type="checkbox" checked={checked} onChange={() => toggle(r.id)} className="h-3.5 w-3.5 accent-[#6800FF] shrink-0" />
+                <div className="min-w-0 flex-1 grid grid-cols-[1.3fr_1.4fr_1fr] gap-3 items-center">
+                  <span className="text-[12px] font-medium text-slate-800 truncate">{name || <span className="text-slate-400 font-normal">{String(email || "—")}</span>}</span>
+                  <span className="text-[11.5px] text-slate-500 font-mono truncate">{String(email || "—")}</span>
+                  <span className="text-[11.5px] text-slate-500 truncate inline-flex items-center gap-1">
+                    {company && <span className="inline-flex items-center gap-1 truncate"><Building2 size={10} className="text-slate-300 shrink-0" />{company}</span>}
+                    {title && <span className="inline-flex items-center gap-1 truncate text-slate-400"><Briefcase size={10} className="shrink-0" />{title}</span>}
+                    {!company && !title && "—"}
+                  </span>
+                </div>
               </label>
             );
           })}
           {filtered.length > 500 && <div className="px-3 py-1.5 text-[11px] text-slate-400">…showing first 500. Use search to narrow down.</div>}
         </div>
       </div>
-    </div>
-  );
-}
-
-function PasteLeadsPanel({ onStage }: { onStage: (rows: LeadInput[]) => void }) {
-  const [text, setText] = useState("");
-  const parsed = useMemo(() => parseCsvText(text), [text]);
-  return (
-    <div className="space-y-3">
-      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={11} className={`${inputCls} resize-none font-mono text-[12px]`}
-        placeholder={"One lead per line as: email, first name, last name, company\n\nalice@acme.com, Alice, Lee, Acme\nbob@beta.io, Bob, Singh, Beta\n\n(Just emails also work — first name will be blank.)"} />
-      <div className="flex items-center justify-between">
-        <p className="text-[11.5px] text-slate-500">{parsed.length} valid leads detected</p>
-        <button onClick={() => { onStage(parsed); setText(""); }} disabled={parsed.length === 0} className="px-4 py-2 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 rounded-lg">
-          Stage {parsed.length > 0 ? `(${parsed.length})` : ""}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function UploadCsvPanel({ onStage }: { onStage: (rows: LeadInput[]) => void }) {
-  const [parsed, setParsed] = useState<LeadInput[]>([]);
-  const [filename, setFilename] = useState("");
-  const [error, setError] = useState("");
-
-  function onFile(file: File) {
-    setError("");
-    setFilename(file.name);
-    const reader = new FileReader();
-    reader.onload = () => {
-      const text = String(reader.result || "");
-      const rows = parseCsvText(text);
-      if (rows.length === 0) setError("No valid email rows found in this file.");
-      setParsed(rows);
-    };
-    reader.onerror = () => setError("Failed to read file.");
-    reader.readAsText(file);
-  }
-
-  return (
-    <div className="space-y-3">
-      <label className="block border-2 border-dashed border-slate-200 rounded-xl px-6 py-12 text-center cursor-pointer hover:bg-slate-50 transition-colors">
-        <Upload size={22} className="mx-auto text-slate-400 mb-2" />
-        <p className="text-[12.5px] text-slate-600 font-semibold">{filename || "Click to choose a CSV file"}</p>
-        <p className="text-[10.5px] text-slate-400 mt-0.5">Expected header: email (required), first name, last name, company name</p>
-        <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }} />
-      </label>
-      {error && <div className="bg-rose-50 border border-rose-200 rounded-lg p-2 text-[12px] text-rose-700">{error}</div>}
-      {parsed.length > 0 && (
-        <div className="flex items-center justify-between">
-          <p className="text-[11.5px] text-slate-500">{parsed.length} valid leads parsed from <code>{filename}</code></p>
-          <button onClick={() => { onStage(parsed); setParsed([]); setFilename(""); }} className="px-4 py-2 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">Stage ({parsed.length})</button>
-        </div>
-      )}
     </div>
   );
 }

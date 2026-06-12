@@ -6,6 +6,7 @@ import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Setti
 import SheetEmbed from "@/components/client/sheet-embed";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
 import AccountsFiltersModal, { type AccountFilterGroup } from "@/components/client/accounts-filters-modal";
+import CampaignSetupWizard, { type LeadInput } from "@/components/client/campaign-setup-wizard";
 import FlipStats from "@/components/flip-stats";
 import { LEAD_STAGES, stageLabel } from "@/lib/lead-stages";
 
@@ -130,6 +131,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [movingStage, setMovingStage] = useState(false);
   const [campaignOpen, setCampaignOpen] = useState(false);
+  const [creatingCampaign, setCreatingCampaign] = useState(false);
+  const [wizard, setWizard] = useState<{ smartleadCampaignId: number; campaignName: string; localCampaignId?: string; staged: LeadInput[] } | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -312,6 +315,73 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   };
   const selectedEmails = useMemo(() => Array.from(new Set(filtered.filter((r) => selected.has(r.id) && !r.leadDnc && !r.inboxDnc && !r.accountDnc).map(emailOfRow).filter(Boolean))), [filtered, selected]);
   const selectedDncCount = useMemo(() => filtered.filter((r) => selected.has(r.id) && r.leadDnc).length, [filtered, selected]);
+
+  const buildLeadInput = useCallback((r: LeadRow): LeadInput | null => {
+    const email = emailOfRow(r);
+    if (!email) return null;
+    const ex = r.extras || {};
+    const full = String(ex["full_name"] || "").trim();
+    const first = String(ex["first_name"] || "").trim() || (full ? full.split(/\s+/)[0] : "");
+    const last = String(ex["last_name"] || "").trim() || (full ? full.split(/\s+/).slice(1).join(" ") : "");
+    const title = String(ex["job_title"] || "").trim();
+    const company = String(ex["company_name"] || "").trim();
+    const website = String(ex["website"] || "").trim();
+    return {
+      email,
+      first_name: first || undefined,
+      last_name: last || undefined,
+      company_name: company || undefined,
+      website: website || undefined,
+      job_title: title || undefined,
+      custom_fields: title ? { title } : undefined,
+    };
+  }, []);
+
+  const selectedLeadInputs = useMemo(
+    () => filtered.filter((r) => selected.has(r.id) && !r.leadDnc && !r.inboxDnc && !r.accountDnc).map(buildLeadInput).filter((x): x is LeadInput => !!x),
+    [filtered, selected, buildLeadInput],
+  );
+
+  async function createCampaignFromSelection() {
+    const staged = selectedLeadInputs;
+    if (staged.length === 0) { alert("Select at least one lead that has an email and isn't on DNC."); return; }
+    setCreatingCampaign(true);
+    try {
+      const now = new Date();
+      const month = now.toLocaleString("en-US", { month: "long" });
+      const res = await fetch("/api/client-campaigns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: `${clientName || "New"} campaign — ${now.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`,
+          month,
+          year: now.getFullYear(),
+          status: "planning",
+          owner: actorEmail,
+          pushToSmartlead: true,
+          projectId,
+          clientName: clientName || "",
+          createdBy: actorEmail,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.smartleadPushError || !data.campaign?.smartleadCampaignId) {
+        alert(data.smartleadPushError || data.error || "Couldn't create the campaign.");
+        return;
+      }
+      setCampaignOpen(false);
+      setWizard({
+        smartleadCampaignId: Number(data.campaign.smartleadCampaignId),
+        campaignName: data.campaign.name || "New campaign",
+        localCampaignId: data.campaign.id,
+        staged,
+      });
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setCreatingCampaign(false);
+    }
+  }
 
   // Distinct reply statuses present, for the filter chips. "dnc" is handled by the
   // dedicated Inbox DNC / DNC chips below, so it is excluded from the auto list.
@@ -629,8 +699,11 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             <span className="w-px h-5 bg-slate-200" />
             {verifiedOnly ? (
               <>
-                <button onClick={() => setCampaignOpen(true)} disabled={selectedEmails.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50" title={selectedEmails.length === 0 ? "Selected leads have no email" : "Push to a campaign"}>
-                  <Zap size={12} /> Run Campaign{selectedEmails.length > 0 ? ` (${selectedEmails.length})` : ""}
+                <button onClick={createCampaignFromSelection} disabled={creatingCampaign || selectedLeadInputs.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50" title={selectedLeadInputs.length === 0 ? "Select leads with an email" : "Create a new campaign from the selected leads"}>
+                  {creatingCampaign ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Create Campaign{selectedLeadInputs.length > 0 ? ` (${selectedLeadInputs.length})` : ""}
+                </button>
+                <button onClick={() => setCampaignOpen(true)} disabled={selectedEmails.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#6800FF] bg-white border border-[#6800FF]/40 hover:bg-violet-50 rounded-lg disabled:opacity-50" title={selectedEmails.length === 0 ? "Selected leads have no email" : "Add to an existing campaign"}>
+                  <Zap size={12} /> Add to Campaign{selectedEmails.length > 0 ? ` (${selectedEmails.length})` : ""}
                 </button>
                 <button onClick={() => verifyLeads(false)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg disabled:opacity-50">
                   <X size={12} /> Remove from Verified DB
@@ -674,6 +747,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           actor={actorEmail}
           projectId={projectId}
           emails={selectedEmails}
+          creating={creatingCampaign}
+          onCreateNew={() => { void createCampaignFromSelection(); }}
           onClose={() => setCampaignOpen(false)}
           onDone={() => { setCampaignOpen(false); setSelected(new Set()); }}
         />
@@ -686,6 +761,19 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           resultCount={filtered.length}
           onClearAll={clearAllLeadFilters}
           onClose={() => setFiltersOpen(false)}
+        />
+      )}
+
+      {wizard && (
+        <CampaignSetupWizard
+          smartleadCampaignId={wizard.smartleadCampaignId}
+          campaignName={wizard.campaignName}
+          localCampaignId={wizard.localCampaignId}
+          initialStagedLeads={wizard.staged}
+          projectId={projectId}
+          actorEmail={actorEmail}
+          onClose={() => setWizard(null)}
+          onDone={() => { setWizard(null); setSelected(new Set()); void fetchData(); }}
         />
       )}
 
@@ -1581,10 +1669,12 @@ function LeadsColumnsModal({ actor, projectId, current, initialHidden, onClose, 
 
 type LeadCampaignLite = { smartleadCampaignId?: number | null; name?: string; status?: string };
 
-function LeadsCampaignModal({ actor, projectId, emails, onClose, onDone }: {
+function LeadsCampaignModal({ actor, projectId, emails, creating, onCreateNew, onClose, onDone }: {
   actor: string;
   projectId: string;
   emails: string[];
+  creating?: boolean;
+  onCreateNew?: () => void;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -1627,16 +1717,21 @@ function LeadsCampaignModal({ actor, projectId, emails, onClose, onDone }: {
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-md" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
           <div>
-            <h3 className="text-[15px] font-semibold text-slate-900 inline-flex items-center gap-1.5"><Zap size={15} className="text-[#6800FF]" /> Run Campaign</h3>
+            <h3 className="text-[15px] font-semibold text-slate-900 inline-flex items-center gap-1.5"><Zap size={15} className="text-[#6800FF]" /> Add to Campaign</h3>
             <p className="text-[11px] text-slate-500 mt-0.5">Pushing {emails.length} verified lead{emails.length === 1 ? "" : "s"} to a campaign.</p>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700"><X size={18} /></button>
         </div>
         <div className="px-5 py-4 space-y-2">
+          {onCreateNew && (
+            <button onClick={onCreateNew} disabled={creating} className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[#6800FF]/50 text-[#6800FF] hover:bg-violet-50 text-[12.5px] font-semibold disabled:opacity-50">
+              {creating ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Create a new campaign from these leads
+            </button>
+          )}
           {loading ? (
             <p className="text-[12px] text-slate-400 py-3 text-center">Loading campaigns…</p>
           ) : campaigns.length === 0 ? (
-            <p className="text-[12px] text-slate-400 py-3 text-center">No launched campaigns found for this client. Create a campaign first.</p>
+            <p className="text-[12px] text-slate-400 py-3 text-center">No launched campaigns yet — use “Create a new campaign” above.</p>
           ) : (
             <div className="space-y-1 max-h-[300px] overflow-y-auto">
               {campaigns.map((c) => (
