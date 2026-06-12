@@ -121,7 +121,7 @@ type LeadListResponse = {
   verifiedAccounts?: number;
 };
 
-export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false, isAdmin = false, pickMode }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean; isAdmin?: boolean; pickMode?: { onStage: (leads: LeadInput[]) => void; label?: string } }) {
+export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false, isAdmin = false, pickMode }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean; isAdmin?: boolean; pickMode?: { onStage: (leads: LeadInput[]) => void; selectedEmails?: string[]; label?: string } }) {
   const { data, loading, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -361,12 +361,24 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     [filtered, selected, buildLeadInput],
   );
 
-  const stageForPick = useCallback(() => {
-    if (!pickMode) return;
-    if (selectedLeadInputs.length === 0) { alert("Select at least one lead that has an email and isn't on DNC."); return; }
-    pickMode.onStage(selectedLeadInputs);
-    setSelected(new Set());
-  }, [pickMode, selectedLeadInputs]);
+  const pickOnStage = pickMode?.onStage;
+  const [pickReady, setPickReady] = useState(false);
+  useEffect(() => {
+    if (!pickMode || pickReady) return;
+    const want = pickMode.selectedEmails || [];
+    if (want.length > 0 && rows.length === 0) return;
+    if (want.length > 0) {
+      const wantSet = new Set(want.map((e) => e.toLowerCase()));
+      const ids = rows.filter((r) => wantSet.has(emailOfRow(r))).map((r) => r.id);
+      if (ids.length > 0) setSelected(new Set(ids));
+    }
+    setPickReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, pickMode, pickReady]);
+  useEffect(() => {
+    if (!pickOnStage || !pickReady) return;
+    pickOnStage(selectedLeadInputs);
+  }, [pickOnStage, selectedLeadInputs, pickReady]);
 
   async function createCampaignFromSelection() {
     const staged = selectedLeadInputs;
@@ -537,7 +549,14 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   // Cap rendered DOM rows so switching to a 10k+ lead list stays snappy. Selection,
   // export and counts still operate on the full filtered set, not just what's shown.
   const RENDER_CAP = 600;
-  const visibleRows = useMemo(() => filtered.slice(0, RENDER_CAP), [filtered]);
+  const orderedFiltered = useMemo(() => {
+    if (!pickMode) return filtered;
+    const sel: LeadRow[] = [];
+    const rest: LeadRow[] = [];
+    for (const r of filtered) (selected.has(r.id) ? sel : rest).push(r);
+    return [...sel, ...rest];
+  }, [filtered, pickMode, selected]);
+  const visibleRows = useMemo(() => orderedFiltered.slice(0, RENDER_CAP), [orderedFiltered]);
   const capped = filtered.length > RENDER_CAP;
   const selectedVisible = useMemo(() => filteredIds.filter((id) => selected.has(id)), [filteredIds, selected]);
   const allVisibleSelected = filteredIds.length > 0 && selectedVisible.length === filteredIds.length;
@@ -777,9 +796,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             <button onClick={clearSelection} className="text-[11.5px] font-semibold text-slate-500 hover:text-slate-700">Clear</button>
             <span className="w-px h-5 bg-slate-200" />
             {pickMode ? (
-              <button onClick={stageForPick} disabled={selectedLeadInputs.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50" title={selectedLeadInputs.length === 0 ? "Select leads with an email" : "Add the selected leads to the campaign"}>
-                <Plus size={12} /> {pickMode.label || "Add to campaign"}{selectedLeadInputs.length > 0 ? ` (${selectedLeadInputs.length})` : ""}
-              </button>
+              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#6800FF]"><Check size={12} /> {selectedLeadInputs.length} staged for this campaign</span>
             ) : verifiedOnly ? (
               <>
                 <button onClick={createCampaignFromSelection} disabled={creatingCampaign || selectedLeadInputs.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50" title={selectedLeadInputs.length === 0 ? "Select leads with an email" : "Create a new campaign from the selected leads"}>

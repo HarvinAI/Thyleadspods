@@ -340,6 +340,9 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
     }
   }
 
+  const onPick = useCallback((rows: LeadInput[]) => setStagedLeads(dedupe(rows)), []);
+  const stagedEmails = useMemo(() => stagedLeads.map((l) => l.email), [stagedLeads]);
+
   return (
     <div className="flex flex-col h-full">
       <div className="flex-1 w-full px-8 py-6 space-y-4">
@@ -393,7 +396,7 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
                 verifiedOnly
                 hideStats
                 isAdmin
-                pickMode={{ onStage: (rows) => setStagedLeads((prev) => dedupe([...prev, ...rows])), label: "Add to campaign" }}
+                pickMode={{ onStage: onPick, selectedEmails: stagedEmails, label: "Add to campaign" }}
               />
             </div>
           ) : (
@@ -402,42 +405,6 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
             </div>
           )}
         </div>
-
-        {stagedCount > 0 && (
-          <div className="border border-slate-200 rounded-2xl overflow-hidden">
-            <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <p className="text-[12.5px] font-bold text-slate-800 inline-flex items-center gap-1.5"><CheckCircle2 size={14} className="text-[#6800FF]" /> {stagedCount} lead{stagedCount === 1 ? "" : "s"} staged — review before importing</p>
-              <button onClick={() => setStagedLeads([])} className="text-[11.5px] font-semibold text-rose-500 hover:text-rose-600">Clear all</button>
-            </div>
-            <div className="max-h-[320px] overflow-y-auto">
-              <table className="w-full text-[12px]">
-                <thead className="bg-white sticky top-0 z-10">
-                  <tr className="text-left text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100">
-                    <th className="px-4 py-2">Name</th>
-                    <th className="px-4 py-2">Email</th>
-                    <th className="px-4 py-2">Company</th>
-                    <th className="px-4 py-2">Job title</th>
-                    <th className="px-4 py-2">Website</th>
-                    <th className="px-2 py-2" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {stagedLeads.slice(0, 500).map((l, i) => (
-                    <tr key={l.email + i} className="hover:bg-slate-50/60">
-                      <td className="px-4 py-2 font-medium text-slate-800 whitespace-nowrap">{[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}</td>
-                      <td className="px-4 py-2 text-slate-600 font-mono whitespace-nowrap">{l.email}</td>
-                      <td className="px-4 py-2 text-slate-600 whitespace-nowrap"><span className="inline-flex items-center gap-1"><Building2 size={11} className="text-slate-300 shrink-0" />{l.company_name || "—"}</span></td>
-                      <td className="px-4 py-2 text-slate-600 whitespace-nowrap"><span className="inline-flex items-center gap-1"><Briefcase size={11} className="text-slate-300 shrink-0" />{l.job_title || l.custom_fields?.title || "—"}</span></td>
-                      <td className="px-4 py-2 text-slate-500 whitespace-nowrap max-w-[180px] truncate">{l.website || "—"}</td>
-                      <td className="px-2 py-2 text-right"><button onClick={() => setStagedLeads((prev) => prev.filter((x) => x.email !== l.email))} className="text-slate-300 hover:text-rose-500" title="Remove from staged"><X size={13} /></button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {stagedLeads.length > 500 && <div className="px-4 py-1.5 text-[11px] text-slate-400">…and {stagedLeads.length - 500} more staged</div>}
-            </div>
-          </div>
-        )}
       </div>
 
       <BottomBar>

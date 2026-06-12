@@ -6,7 +6,7 @@ import AccountsSheet from "@/lib/models/accounts-sheet";
 import ProjectAccount from "@/lib/models/project-account";
 import InboxThread from "@/lib/models/inbox-thread";
 import Watchlist from "@/lib/models/watchlist";
-import { bestStatus } from "@/lib/lead-status";
+import { bestStatus, normalizeCategory } from "@/lib/lead-status";
 import { accountKeyFor } from "@/lib/accounts-domain";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { ensureProjectAccounts } from "@/lib/accounts-collection";
@@ -212,6 +212,7 @@ export async function GET(req: NextRequest) {
   // inbox threads (a domain is "Meeting"/"Interested"/… if any of its leads replied).
   const campaignIds = (project.smartleadCampaignIds || []).map((c) => Number(c)).filter((n) => Number.isFinite(n));
   const domainStatus = new Map<string, ReturnType<typeof bestStatus>>();
+  const leadStatusesByDomain = new Map<string, string[]>();
   if (campaignIds.length > 0) {
     const threads = await InboxThread.find({ campaignId: { $in: campaignIds } }).select("leadEmail category").lean<{ leadEmail?: string; category?: string }[]>();
     const catsByDomain = new Map<string, string[]>();
@@ -224,14 +225,20 @@ export async function GET(req: NextRequest) {
       arr.push(t.category || "");
       catsByDomain.set(dom, arr);
     }
-    for (const [dom, cats] of catsByDomain) domainStatus.set(dom, bestStatus(cats));
+    for (const [dom, cats] of catsByDomain) {
+      domainStatus.set(dom, bestStatus(cats));
+      const keys = Array.from(new Set(cats.map((c) => normalizeCategory(c).key).filter(Boolean)));
+      leadStatusesByDomain.set(dom, keys);
+    }
   }
 
   const itemsWithCode = items.map((it) => {
-    const o = it as { domain?: string; company?: string };
+    const o = it as { domain?: string; company?: string; leadList?: Array<{ title?: string }> };
     const domain = o.domain || "";
     const acctKey = accountKeyFor(domain, o.company || "");
-    return { ...(it as Record<string, unknown>), accountCode: accountIds[acctKey] || accountIds[domain] || "", replyStatus: domainStatus.get(domain.replace(/^www\./, "")) || null };
+    const bareDom = domain.replace(/^www\./, "");
+    const leadTitles = Array.from(new Set((o.leadList || []).map((l) => String(l.title || "").trim()).filter(Boolean)));
+    return { ...(it as Record<string, unknown>), accountCode: accountIds[acctKey] || accountIds[domain] || "", replyStatus: domainStatus.get(bareDom) || null, leadStatuses: leadStatusesByDomain.get(bareDom) || [], leadTitles };
   });
 
   const nextCursor = offset + items.length < total ? offset + items.length : null;

@@ -1704,7 +1704,7 @@ type LeadAccountGroup = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; replyStatus?: ReplyStatus | null; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean; dnc?: boolean; junk?: boolean }[];
+  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; replyStatus?: ReplyStatus | null; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean; dnc?: boolean; junk?: boolean; leadStatuses?: string[]; leadTitles?: string[] }[];
   extras?: Record<string, string>;
   leads?: number;
   tags?: string[];
@@ -1767,6 +1767,8 @@ type AccountRow = {
   variantDomains?: string[];
   memberDomains?: string[];
   junk?: boolean;
+  leadStatuses?: string[];
+  leadTitles?: string[];
 };
 
 type DetectedKeys = {
@@ -2057,6 +2059,8 @@ type PagedAccount = {
   verified?: boolean;
   dnc?: boolean;
   junk?: boolean;
+  leadStatuses?: string[];
+  leadTitles?: string[];
 };
 
 function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> | null): LeadListResponse {
@@ -2066,7 +2070,7 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
     const entries = [...members]
       .sort((a, b) => a.domain.localeCompare(b.domain))
-      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", campaignName: (r.campaignIds && r.campaignIds.length > 0) ? (Object.values(r.campaignNames || {})[0] || "Campaign") : "", replyStatus: r.replyStatus || null, extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false, dnc: r.dnc || false, junk: r.junk || false }));
+      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", campaignName: (r.campaignIds && r.campaignIds.length > 0) ? (Object.values(r.campaignNames || {})[0] || "Campaign") : "", replyStatus: r.replyStatus || null, extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false, dnc: r.dnc || false, junk: r.junk || false, leadStatuses: r.leadStatuses || [], leadTitles: r.leadTitles || [] }));
     const extras: Record<string, string> = {};
     const tags: string[] = [];
     let company = "";
@@ -2172,6 +2176,8 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const [filtersModalOpen, setFiltersModalOpen] = useState(false);
   const [colSearch, setColSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "unverified" | "verified" | "high" | "in_campaign" | "dnc" | "junk">("all");
+  const [jobRoleFilter, setJobRoleFilter] = useState<string[]>([]);
+  const [leadStatusFilter, setLeadStatusFilter] = useState<string[]>([]);
   const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
   const [colMenuOpen, setColMenuOpen] = useState(false);
@@ -2400,6 +2406,8 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       const rep = members.find((d) => d.domain === primary) || members[0];
       const leadList: LeadRef[] = [];
       const tags: string[] = [];
+      const leadStatusesSet = new Set<string>();
+      const leadTitlesSet = new Set<string>();
       let leadCount = 0;
       let verified = false;
       let dnc = false;
@@ -2408,10 +2416,13 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         leadCount += d.leadCount ?? 0;
         if (d.leadList) leadList.push(...d.leadList);
         for (const t of (d.tags || [])) if (!tags.includes(t)) tags.push(t);
+        for (const s of (d.leadStatuses || [])) leadStatusesSet.add(s);
+        for (const t of (d.leadTitles || [])) leadTitlesSet.add(t);
         if (d.verified) verified = true;
         if (d.dnc) dnc = true;
         if (d.junk) junk = true;
       }
+      for (const l of leadList) { const t = String(l.title || "").trim(); if (t) leadTitlesSet.add(t); }
       rows.push({
         domain: primary,
         company: rep.company || g.company,
@@ -2428,6 +2439,8 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         junk,
         variantDomains: members.map((d) => d.domain).filter((d) => d !== primary),
         memberDomains: members.map((d) => d.domain),
+        leadStatuses: Array.from(leadStatusesSet),
+        leadTitles: Array.from(leadTitlesSet),
       });
     }
     return rows;
@@ -2461,6 +2474,18 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
     for (const r of flatRows) for (const t of r.tags || []) set.add(t);
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [flatRows]);
+
+  const allLeadTitles = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of flatRows) for (const t of (r.leadTitles || [])) set.add(t);
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [flatRows]);
+  const allLeadStatuses = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of flatRows) for (const k of (r.leadStatuses || [])) set.add(k);
+    return Array.from(set);
+  }, [flatRows]);
+  const humanizeStatus = (k: string): string => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
   const demoKeys = useMemo(() => {
     const candidates = new Set<string>(columns.map((c) => c.key));
@@ -2539,6 +2564,12 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         if (!hay.includes(q)) return false;
       }
       if (tagFilter.length && !tagFilter.some((t) => (r.tags || []).includes(t))) return false;
+      if (jobRoleFilter.length && !(r.leadTitles || []).some((t) => jobRoleFilter.includes(t))) return false;
+      if (leadStatusFilter.length) {
+        const ls = r.leadStatuses || [];
+        const matchesNone = leadStatusFilter.includes("none") && ls.length === 0;
+        if (!matchesNone && !ls.some((s) => leadStatusFilter.includes(s))) return false;
+      }
       for (const [k, vals] of Object.entries(filters)) {
         if (!vals || !vals.length) continue;
         if (!vals.includes(String(r.extras[k] || "").trim())) return false;
@@ -2575,7 +2606,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
       }
       return true;
     });
-  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter]);
+  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter]);
 
   const sorted = useMemo(() => {
     const out = [...filtered];
@@ -2680,6 +2711,8 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
     setWhyNewBand([]);
     setReachBand([]);
     setStatusFilter("all");
+    setJobRoleFilter([]);
+    setLeadStatusFilter([]);
   }
 
   function exportAccounts(scope: "selected" | "all") {
@@ -2808,6 +2841,8 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const filterGroups: AccountFilterGroup[] = [];
   if (hasFinal) filterGroups.push({ key: "score", label: "Score", kind: "score", icon: "score", values: scoreBandFilter, options: SCORE_OPTS, onToggle: (v) => toggleBand(setScoreBandFilter, v as ScoreBand), onClear: () => setScoreBandFilter([]) });
   if (allTags.length > 0) filterGroups.push({ key: "tag", label: "Tag", kind: "select", icon: "tag", values: tagFilter, options: allTags.map((t) => ({ value: t, label: t })), onToggle: (v) => setTagFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setTagFilter([]) });
+  if (allLeadTitles.length > 0) filterGroups.push({ key: "leadrole", label: "Job Role", kind: "select", icon: "text", values: jobRoleFilter, options: allLeadTitles.map((t) => ({ value: t, label: t })), onToggle: (v) => setJobRoleFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setJobRoleFilter([]) });
+  if (allLeadStatuses.length > 0) filterGroups.push({ key: "leadstatus", label: "Status", kind: "select", icon: "tag", values: leadStatusFilter, options: [...allLeadStatuses.map((k) => ({ value: k, label: humanizeStatus(k) })), { value: "none", label: "No reply" }], onToggle: (v) => setLeadStatusFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setLeadStatusFilter([]) });
   for (const fc of categoricalFilters) {
     filterGroups.push({ key: `cat:${fc.detectedKey}`, label: fc.label, kind: "select", icon: "text", values: getFilterValues(fc.detectedKey), options: distinctValuesFor(fc.detectedKey).map((v) => ({ value: v, label: v })), onToggle: (v) => toggleFilterValue(fc.detectedKey, v), onClear: () => clearFilterKey(fc.detectedKey) });
   }
