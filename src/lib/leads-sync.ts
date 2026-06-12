@@ -64,15 +64,6 @@ export async function syncLeadsFromGoogleSheet(args: {
     googleSheet?: { connectedAt?: Date | null; sheetUrl?: string };
   }>();
 
-  // Shrink guard (see accounts-sync): never overwrite with a read that returns far
-  // fewer leads than the last good sync — a filtered/partial read must not wipe leads.
-  const prevUploaded = existing?.totals?.uploaded || 0;
-  if (prevUploaded >= 50 && rawRows.length - 1 < prevUploaded * 0.6) {
-    const msg = `Sheet read returned ${Math.max(0, rawRows.length - 1)} leads, far fewer than the ${prevUploaded} previously synced — skipped to avoid wiping leads. Remove any filter/hidden rows on the sheet and re-sync.`;
-    await recordLeadsSyncError(args.projectId, msg).catch(() => {});
-    throw new Error(msg);
-  }
-
   const headerSet = new Set(headers);
   const overrides = args.columnOverrides || {};
   let resolved: LeadColumn[];
@@ -99,6 +90,13 @@ export async function syncLeadsFromGoogleSheet(args: {
   }
 
   const parsed = rowsFromTabular(rawRows, resolved);
+
+  const prevUploaded = existing?.totals?.uploaded || 0;
+  if (prevUploaded >= 50 && parsed.length < prevUploaded * 0.6) {
+    const msg = `Sheet read returned ${parsed.length} leads, far fewer than the ${prevUploaded} previously synced — skipped to avoid wiping leads. Remove any filter/hidden rows on the sheet and re-sync.`;
+    await recordLeadsSyncError(args.projectId, msg).catch(() => {});
+    throw new Error(msg);
+  }
 
   const googleSheetDoc = {
     sheetUrl: args.sheetUrl || existing?.googleSheet?.sheetUrl || "",

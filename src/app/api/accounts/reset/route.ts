@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
   const projectId = String(body.projectId || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
   const role = await actorRole(actor);
-  if (!["superadmin", "admin", "pod"].includes(role)) {
+  if (!["superadmin", "admin"].includes(role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

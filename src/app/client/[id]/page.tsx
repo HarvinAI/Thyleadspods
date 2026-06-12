@@ -1303,7 +1303,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             </div>
             {leadsSubMounted && (
               <div style={{ display: leadBuildingView === "leads" ? undefined : "none" }}>
-                <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={focusLeadId} onFocusConsumed={consumeFocusLead} />
+                <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={focusLeadId} onFocusConsumed={consumeFocusLead} isAdmin={isAdmin} />
               </div>
             )}
           </div>
@@ -1323,7 +1323,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} verifiedOnly hideStats />
             </div>
             <div style={{ display: verifiedDbView === "leads" ? undefined : "none" }}>
-              <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={null} onFocusConsumed={consumeFocusLead} verifiedOnly hideStats />
+              <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={null} onFocusConsumed={consumeFocusLead} verifiedOnly hideStats isAdmin={isAdmin} />
             </div>
           </div>
         )}
@@ -2304,6 +2304,27 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
     }
   }, [actorEmail, projectId, setData]);
 
+  const addToDnc = useCallback(async (domains: string[]) => {
+    const targets = Array.from(new Set(domains.filter(Boolean)));
+    if (targets.length === 0) return;
+    if (!confirm(`Add ${targets.length} account${targets.length === 1 ? "" : "s"} to the Do-Not-Contact list? They will be removed from the active accounts list.`)) return;
+    try {
+      const res = await fetch("/api/accounts/dnc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, add: targets }),
+      });
+      const json = await res.json();
+      if (!res.ok) { alert(json.error || "Failed to add to DNC"); return; }
+      setSelected(new Set());
+      setRowMenuDomain(null);
+      await fetchData();
+      window.dispatchEvent(new CustomEvent("thyleads:accounts-changed", { detail: { projectId } }));
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Network error");
+    }
+  }, [actorEmail, projectId, fetchData]);
+
   const removeFromWatchlist = useCallback(async (domains: string[]) => {
     if (!watchlistId) return;
     const targets = Array.from(new Set(domains.filter(Boolean)));
@@ -2878,9 +2899,11 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                   <button onClick={() => { setColumnsModalOpen(true); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
                     <Settings2 size={12} className="text-slate-500" /> Manage columns ({columns.length})
                   </button>
+                  {isAdmin && (
                   <button onClick={() => { setDncModalOpen(true); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-rose-700 hover:bg-rose-50 inline-flex items-center gap-2">
                     <Ban size={12} /> Do-not-contact ({data?.totals?.manualDnc ?? 0})
                   </button>
+                  )}
                   {data?.googleSheet && (
                     <>
                       <div className="border-t border-slate-100 my-1" />
@@ -2890,6 +2913,8 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                       </button>
                     </>
                   )}
+                  {isAdmin && (
+                  <>
                   <div className="border-t border-slate-100 my-1" />
                   <button
                     onClick={async () => {
@@ -2912,6 +2937,8 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                   >
                     <Trash2 size={12} /> Remove all data…
                   </button>
+                  </>
+                  )}
                 </div>
               )}
             </div>
@@ -3222,6 +3249,9 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                                   {!verifiedOnly && (
                                     <button onClick={() => { setRowMenuDomain(null); junkAccounts(expandToMembers([r.domain]), !r.junk); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"><Trash2 size={12} className="text-slate-400" /> {r.junk ? "Remove from Junk" : "Send to Junk"}</button>
                                   )}
+                                  {isAdmin && !watchlistId && (
+                                    <button onClick={() => { setRowMenuDomain(null); addToDnc(expandToMembers([r.domain])); }} className="w-full text-left px-3 py-2 text-[12px] text-rose-700 hover:bg-rose-50 inline-flex items-center gap-2"><Ban size={12} className="text-rose-400" /> Add to DNC</button>
+                                  )}
                                 </div>
                               </>
                             )}
@@ -3278,6 +3308,11 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                       <Trash2 size={12} /> Send to Junk
                     </button>
                   )
+                )}
+                {isAdmin && (
+                  <button onClick={() => addToDnc(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg">
+                    <Ban size={12} /> Add to DNC
+                  </button>
                 )}
                 <button onClick={() => setWatchlistPickerOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-amber-700 bg-white border border-amber-200 hover:bg-amber-50 rounded-lg">
                   <Star size={12} /> Add to Watchlist

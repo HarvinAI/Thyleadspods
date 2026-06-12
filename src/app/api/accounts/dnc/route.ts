@@ -26,13 +26,13 @@ function parseRawList(raw: string): string[] {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string; raw?: string; entries?: string[] };
+  let body: { actor?: string; projectId?: string; raw?: string; entries?: string[]; add?: string[] };
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
   const actor = String(body.actor || "");
   const role = await actorRole(actor);
-  if (role !== "superadmin" && role !== "admin" && role !== "pod") {
+  if (role !== "superadmin" && role !== "admin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -47,6 +47,28 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "project not found" }, { status: 404 });
   }
   await migrateLegacyGlobalSheet();
+
+  if (Array.isArray(body.add)) {
+    const additions = parseRawList(body.add.join("\n"));
+    if (additions.length === 0) {
+      return NextResponse.json({ error: "no valid domains to add" }, { status: 400 });
+    }
+    const existingDoc = await AccountsSheet.findOne({ projectId }).select("manualDnc").lean<{ manualDnc?: string[] }>();
+    const merged = Array.from(new Set([
+      ...(existingDoc?.manualDnc || []).map((d) => normalizeDomain(d)).filter(Boolean),
+      ...additions,
+    ])).sort();
+    await AccountsSheet.updateOne(
+      { projectId },
+      {
+        $set: { manualDnc: merged, manualDncUpdatedAt: new Date(), manualDncUpdatedBy: actor.toLowerCase() },
+        $setOnInsert: { projectId, rows: [] },
+      },
+      { upsert: true },
+    );
+    void rebuildProjectAccounts(projectId).catch(() => {});
+    return NextResponse.json({ ok: true, count: merged.length, added: additions.length, manualDnc: merged });
+  }
 
   const source = typeof body.raw === "string"
     ? body.raw

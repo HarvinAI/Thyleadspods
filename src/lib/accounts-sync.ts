@@ -164,9 +164,15 @@ export async function syncFromGoogleSheet(args: {
   // short — and overwriting with it would silently shrink the dashboard's account
   // list. If a read returns far fewer rows than the last good sync, abort WITHOUT
   // touching the stored data so nothing is lost; the next full read recovers.
-  const prevUploaded = existing?.totals?.uploaded || 0;
-  if (prevUploaded >= 50 && parsed.length < prevUploaded * 0.6) {
-    const msg = `Sheet read returned ${parsed.length} accounts, far fewer than the ${prevUploaded} previously synced — skipped to avoid wiping accounts. Remove any filter/hidden rows on the sheet (or check sharing) and re-sync.`;
+  const recentSnapshots = await AccountsDailySnapshot.find({ projectId: args.projectId })
+    .sort({ date: -1 })
+    .limit(30)
+    .select("totalRows")
+    .lean<{ totalRows?: number }[]>();
+  const snapshotMax = recentSnapshots.reduce((m, s) => Math.max(m, s.totalRows || 0), 0);
+  const baseline = Math.max(existing?.totals?.uploaded || 0, snapshotMax);
+  if (baseline >= 50 && parsed.length < baseline * 0.6) {
+    const msg = `Sheet read returned ${parsed.length} accounts, far fewer than the ${baseline} previously synced — skipped to avoid wiping accounts. Remove any filter/hidden rows on the sheet (or check sharing) and re-sync.`;
     await recordSyncError(args.projectId, msg).catch(() => {});
     throw new Error(msg);
   }

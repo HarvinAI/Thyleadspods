@@ -2,9 +2,10 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
-import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap } from "lucide-react";
+import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap, Ban, Filter } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
+import AccountsFiltersModal, { type AccountFilterGroup } from "@/components/client/accounts-filters-modal";
 import FlipStats from "@/components/flip-stats";
 import { LEAD_STAGES, stageLabel } from "@/lib/lead-stages";
 
@@ -35,7 +36,7 @@ type LeadColumn = {
 };
 
 type LeadReplyStatus = { key: string; label: string; tone: string; repliedAt?: string | null };
-type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null; stage?: string; inboxDnc?: boolean; accountDnc?: boolean; accountVerified?: boolean; leadVerified?: boolean };
+type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null; stage?: string; inboxDnc?: boolean; accountDnc?: boolean; accountVerified?: boolean; leadVerified?: boolean; leadDnc?: boolean };
 
 const STATUS_TONE: Record<string, string> = {
   emerald: "bg-emerald-100 text-emerald-700",
@@ -52,6 +53,7 @@ type LeadStatusView = { key: string; label: string; cls: string; dot: string };
 // reply wins; account-level "Inbox DNC" (a burned account) and manual account DNC are
 // shown distinctly so they're differentiable from a personal reply.
 function effectiveLeadStatus(r: LeadRow): LeadStatusView {
+  if (r.leadDnc) return { key: "lead_dnc", label: "DNC", cls: "bg-rose-100 text-rose-700", dot: "bg-rose-500" };
   if (r.replyStatus?.key === "dnc") return { key: "inbox_dnc", label: "Inbox DNC", cls: "bg-rose-600 text-white", dot: "bg-white" };
   if (r.replyStatus) {
     const tone = r.replyStatus.tone;
@@ -117,7 +119,7 @@ type LeadListResponse = {
   verifiedAccounts?: number;
 };
 
-export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean }) {
+export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false, isAdmin = false }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean; isAdmin?: boolean }) {
   const { data, loading, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -125,6 +127,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [titleFilter, setTitleFilter] = useState<Set<string>>(new Set());
   const [titleMenuOpen, setTitleMenuOpen] = useState(false);
   const [titleSearch, setTitleSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [movingStage, setMovingStage] = useState(false);
   const [campaignOpen, setCampaignOpen] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
@@ -285,6 +288,21 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     } catch { /* ignore */ } finally { setMovingStage(false); }
   }
 
+  async function setLeadDnc(dnc: boolean) {
+    const ids = filteredIds.filter((id) => selected.has(id));
+    if (ids.length === 0) return;
+    if (dnc && !confirm(`Add ${ids.length} lead${ids.length === 1 ? "" : "s"} to Do-Not-Contact? They will be excluded from new campaigns.`)) return;
+    setMovingStage(true);
+    try {
+      const res = await fetch("/api/leads/dnc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, dnc }),
+      });
+      if (res.ok) { setSelected(new Set()); await fetchData(); }
+    } catch { /* ignore */ } finally { setMovingStage(false); }
+  }
+
   const emailOfRow = (r: LeadRow): string => {
     const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     const keyed = Object.entries(r.extras || {}).find(([k, v]) => /email/i.test(k) && EMAIL_RE.test(String(v || "").trim()));
@@ -292,7 +310,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     for (const v of Object.values(r.extras || {})) { const s = String(v || "").trim(); if (EMAIL_RE.test(s)) return s.toLowerCase(); }
     return "";
   };
-  const selectedEmails = useMemo(() => Array.from(new Set(filtered.filter((r) => selected.has(r.id)).map(emailOfRow).filter(Boolean))), [filtered, selected]);
+  const selectedEmails = useMemo(() => Array.from(new Set(filtered.filter((r) => selected.has(r.id) && !r.leadDnc && !r.inboxDnc && !r.accountDnc).map(emailOfRow).filter(Boolean))), [filtered, selected]);
+  const selectedDncCount = useMemo(() => filtered.filter((r) => selected.has(r.id) && r.leadDnc).length, [filtered, selected]);
 
   // Distinct reply statuses present, for the filter chips. "dnc" is handled by the
   // dedicated Inbox DNC / DNC chips below, so it is excluded from the auto list.
@@ -303,7 +322,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   }, [rows]);
   const anyInCampaign = useMemo(() => rows.some((r) => r.inCampaign), [rows]);
   const anyInboxDnc = useMemo(() => rows.some((r) => r.inboxDnc || r.replyStatus?.key === "dnc"), [rows]);
-  const anyAccountDnc = useMemo(() => rows.some((r) => effectiveLeadStatus(r).key === "dnc"), [rows]);
+  const anyAccountDnc = useMemo(() => rows.some((r) => r.accountDnc && !r.leadDnc && !r.inboxDnc && !r.replyStatus), [rows]);
+  const anyLeadDnc = useMemo(() => rows.some((r) => r.leadDnc), [rows]);
 
   // Distinct job titles present, for the Job Title filter dropdown.
   const titleOptions = useMemo(() => {
@@ -321,6 +341,42 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const toggleTitle = useCallback((v: string) => {
     setTitleFilter((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; });
   }, []);
+
+  const statusFilterOptions = useMemo<Array<{ value: string; label: string }>>(() => {
+    const opts: Array<{ value: string; label: string }> = statusOptions.map((s) => ({ value: s.key, label: s.label }));
+    if (anyInCampaign) opts.push({ value: "in_campaign", label: "In Campaign" });
+    if (anyInboxDnc) opts.push({ value: "inbox_dnc", label: "Inbox DNC" });
+    if (anyAccountDnc) opts.push({ value: "dnc", label: "Account DNC" });
+    if (anyLeadDnc) opts.push({ value: "lead_dnc", label: "DNC (manual)" });
+    opts.push({ value: "none", label: "No reply" });
+    return opts;
+  }, [statusOptions, anyInCampaign, anyInboxDnc, anyAccountDnc, anyLeadDnc]);
+
+  const leadFilterGroups = useMemo<AccountFilterGroup[]>(() => [
+    {
+      key: "job_role",
+      label: "Job Role",
+      kind: "select",
+      icon: "text",
+      options: titleOptions.map((t) => ({ value: t.value, label: `${t.value} (${t.count})` })),
+      values: Array.from(titleFilter),
+      onToggle: (v) => toggleTitle(v),
+      onClear: () => setTitleFilter(new Set()),
+    },
+    {
+      key: "status",
+      label: "Status",
+      kind: "select",
+      icon: "tag",
+      options: statusFilterOptions,
+      values: statusFilter === "all" ? [] : [statusFilter],
+      onToggle: (v) => setStatusFilter((cur) => (cur === v ? "all" : v)),
+      onClear: () => setStatusFilter("all"),
+    },
+  ], [titleOptions, titleFilter, toggleTitle, statusFilterOptions, statusFilter]);
+
+  const appliedFilterCount = (titleFilter.size > 0 ? 1 : 0) + (statusFilter !== "all" ? 1 : 0);
+  const clearAllLeadFilters = useCallback(() => { setTitleFilter(new Set()); setStatusFilter("all"); }, []);
 
   function colLetter(n: number): string {
     let s = "";
@@ -474,6 +530,13 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             />
           </div>
           <button
+            onClick={() => setFiltersOpen(true)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${appliedFilterCount > 0 ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
+            title="Filter by status and job role"
+          >
+            <Filter size={12} /> Filter{appliedFilterCount > 0 ? ` (${appliedFilterCount})` : ""}
+          </button>
+          <button
             onClick={() => setColumnsModalOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"
           >
@@ -508,6 +571,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
           </button>
+          {isAdmin && (
           <button
             onClick={async () => {
               const total = data?.totals?.uploaded ?? 0;
@@ -535,6 +599,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           >
             <Trash2 size={13} />
           </button>
+          )}
           <input
             ref={fileRef}
             type="file"
@@ -585,6 +650,17 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 </button>
               </>
             )}
+            {isAdmin && (
+              selectedDncCount > 0 && selectedDncCount === selected.size ? (
+                <button onClick={() => setLeadDnc(false)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">
+                  <X size={12} /> Remove from DNC
+                </button>
+              ) : (
+                <button onClick={() => setLeadDnc(true)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg disabled:opacity-50" title="Add selected leads to Do-Not-Contact">
+                  <Ban size={12} /> Add to DNC
+                </button>
+              )
+            )}
             <span className="w-px h-5 bg-slate-200" />
             <button onClick={() => exportRows("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
               <Download size={12} /> Export CSV
@@ -600,6 +676,16 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           emails={selectedEmails}
           onClose={() => setCampaignOpen(false)}
           onDone={() => { setCampaignOpen(false); setSelected(new Set()); }}
+        />
+      )}
+
+      {filtersOpen && (
+        <AccountsFiltersModal
+          viewLabel={verifiedOnly ? "Verified Leads" : "Leads"}
+          groups={leadFilterGroups}
+          resultCount={filtered.length}
+          onClearAll={clearAllLeadFilters}
+          onClose={() => setFiltersOpen(false)}
         />
       )}
 
@@ -701,7 +787,12 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           )}
           {anyAccountDnc && (
             <button onClick={() => setStatusFilter(statusFilter === "dnc" ? "all" : "dnc")} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === "dnc" ? "border-rose-400 bg-rose-50 text-rose-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-400" /> DNC
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-400" /> Account DNC
+            </button>
+          )}
+          {anyLeadDnc && (
+            <button onClick={() => setStatusFilter(statusFilter === "lead_dnc" ? "all" : "lead_dnc")} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === "lead_dnc" ? "border-rose-400 bg-rose-50 text-rose-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" /> DNC
             </button>
           )}
           <button onClick={() => setStatusFilter(statusFilter === "none" ? "all" : "none")} className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === "none" ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>No reply</button>
