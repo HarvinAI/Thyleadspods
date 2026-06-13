@@ -46,6 +46,7 @@ export const LOCATE365_PIPELINE_STATUSES: MeetingStatus[] = [
   "interested",
   "notInterested",
   "scheduled",
+  "done",
 ];
 
 export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {

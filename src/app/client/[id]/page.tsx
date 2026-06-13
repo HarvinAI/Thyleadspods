@@ -960,6 +960,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     { status: "interested", label: "Interested / Follow-up", short: "Interested", value: monthCounts.interested },
                     { status: "notInterested", label: "Not Interested", short: "Not Int.", value: monthCounts.notInterested },
                     { status: "scheduled", label: "Meeting Scheduled", short: "Mtg Set", value: monthCounts.scheduled },
+                    { status: "done", label: "Meeting Happened", short: "Mtg Done", value: monthCounts.done },
                   ]}
                   activeStatus={statusFilter}
                   onSelect={(s) => setStatusFilter(s)}
