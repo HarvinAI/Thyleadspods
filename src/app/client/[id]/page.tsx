@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight, GripVertical } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import { accountDemoScore } from "@/lib/account-score";
-import { groupAccountRows, pickDisplayDomain } from "@/lib/accounts-domain";
+import { groupAccountRows, pickDisplayDomain, normalizeDomain } from "@/lib/accounts-domain";
 import { useCachedFetch, prefetch } from "@/lib/use-cached-fetch";
 import { meetingsKey, tabPrefetchKeys } from "@/lib/tab-endpoints";
 import { ALL_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs, type PortalTab } from "@/lib/data-types";
@@ -1127,7 +1127,19 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.month}</td>
                     <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingDate}</td>
                     <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingTime}</td>
-                    <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.companyName}</td>
+                    <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">
+                      {(() => {
+                        const acctDomain = normalizeDomain((r.contactEmail || "").split("@")[1] || "");
+                        if (acctDomain && r.accountId) {
+                          return (
+                            <button onClick={() => router.push(`/client/${id}/accounts/${encodeURIComponent(acctDomain)}`)} className="text-[#6800FF] hover:text-indigo-800 hover:underline font-medium transition-colors text-left truncate max-w-full" title={`Open ${r.companyName || acctDomain} account`}>
+                              {r.companyName || acctDomain}
+                            </button>
+                          );
+                        }
+                        return r.companyName || "—";
+                      })()}
+                    </td>
                     <td className="px-4 py-3 overflow-hidden"><span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 truncate">{r.geo}</span></td>
                     <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.salesRep}</td>
                     {isPazo && <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.accountManager || "—"}</td>}
@@ -3110,7 +3122,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
               <SheetEmbed sheetUrl={data.googleSheet.sheetUrl} spreadsheetId={data.googleSheet.spreadsheetId} tabSheetId={data.googleSheet.tabSheetId} tabTitle={data.googleSheet.tabTitle} />
             </div>
           ) : (
-            <div ref={accountsScrollRef} className="overflow-auto" style={{ maxHeight: "calc(100vh - 300px)" }}>
+            <div ref={accountsScrollRef} className="overflow-auto" style={{ maxHeight: hideStats ? "calc(100vh - 210px)" : "calc(100vh - 300px)" }}>
               {loading && flatRows.length === 0 ? (
                 <div className="flex items-center justify-center py-16 text-sm text-slate-400">
                   <Loader2 size={14} className="animate-spin mr-2" /> Loading accounts…
