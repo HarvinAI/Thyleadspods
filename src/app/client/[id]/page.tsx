@@ -2123,6 +2123,7 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
   const cacheKey = watchlistId ? `${projectId}:wl:${watchlistId}` : verifiedOnly ? `${projectId}:verified` : projectId;
   const [data, setData] = useState<LeadListResponse | null>(() => ACCOUNTS_CACHE.get(cacheKey) ?? null);
   const [loading, setLoading] = useState<boolean>(() => !ACCOUNTS_CACHE.has(cacheKey));
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const reqId = useRef(0);
   const load = useCallback(async () => {
@@ -2131,6 +2132,7 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
     const cached = ACCOUNTS_CACHE.get(cacheKey);
     if (cached) setData(cached);
     if (!cached) setLoading(true);
+    setRefreshing(true);
     setError("");
     try {
       const PAGE = 5000;
@@ -2154,11 +2156,20 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
     } catch (e) {
       if (my === reqId.current && !cached) setError(e instanceof Error ? e.message : "Network error");
     } finally {
-      if (my === reqId.current) setLoading(false);
+      if (my === reqId.current) { setLoading(false); setRefreshing(false); }
     }
   }, [projectId, actorEmail, cacheKey, verifiedOnly, watchlistId]);
   useEffect(() => { void load(); }, [load]);
-  return { data, loading, error, refresh: load, setData };
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === "visible") void load(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [load]);
+  return { data, loading, refreshing, error, refresh: load, setData };
 }
 
 function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, isAdmin = false, verifiedOnly = false, watchlistId = "", onWatchlistMutated, hideStats = false }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void; isAdmin?: boolean; verifiedOnly?: boolean; watchlistId?: string; onWatchlistMutated?: () => void; hideStats?: boolean }) {
@@ -2167,7 +2178,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
   const openAccountDetail = useCallback((domain: string) => {
     accountsRouter.push(`/client/${projectId}/accounts/${encodeURIComponent(domain)}`);
   }, [accountsRouter, projectId]);
-  const { data, loading, error, refresh: fetchData, setData } = useAccountsPaged(projectId, actorEmail, verifiedOnly, watchlistId);
+  const { data, loading, refreshing, error, refresh: fetchData, setData } = useAccountsPaged(projectId, actorEmail, verifiedOnly, watchlistId);
   const [watchlistPickerOpen, setWatchlistPickerOpen] = useState(false);
   const [search, setSearch] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -2918,8 +2929,8 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search account, domain, industry…" className="w-60 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
             </div>
-            <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Refresh">
-              <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+            <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Refresh">
+              <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
             </button>
             {!scoped && (
               <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">

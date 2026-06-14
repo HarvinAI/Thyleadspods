@@ -91,6 +91,7 @@ export function useCachedFetch<T = unknown>(key: string | null, opts?: { enabled
   const enabled = (opts?.enabled ?? true) && !!key;
   const [data, setData] = useState<T | null>(() => (key && CACHE.has(key) ? (CACHE.get(key) as T) : null));
   const [loading, setLoading] = useState<boolean>(() => enabled && !(key && CACHE.has(key)));
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const activeKey = useRef<string | null>(key);
   activeKey.current = key;
@@ -100,6 +101,7 @@ export function useCachedFetch<T = unknown>(key: string | null, opts?: { enabled
     const hasCache = CACHE.has(key);
     if (hasCache) { setData(CACHE.get(key) as T); setLoading(false); }
     else setLoading(true);
+    setRefreshing(true);
     setError("");
     try {
       const json = await fetchAndStore<T>(key, force);
@@ -107,13 +109,24 @@ export function useCachedFetch<T = unknown>(key: string | null, opts?: { enabled
     } catch (e) {
       if (activeKey.current === key && !CACHE.has(key)) setError(e instanceof Error ? e.message : "Network error");
     } finally {
-      if (activeKey.current === key) setLoading(false);
+      if (activeKey.current === key) { setLoading(false); setRefreshing(false); }
     }
   }, [key]);
 
   useEffect(() => {
     if (!enabled) return;
     void run(false);
+  }, [enabled, run]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const onVisible = () => { if (document.visibilityState === "visible") void run(true); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
   }, [enabled, run]);
 
   const refresh = useCallback(() => run(true), [run]);
@@ -126,5 +139,5 @@ export function useCachedFetch<T = unknown>(key: string | null, opts?: { enabled
     });
   }, [key]);
 
-  return { data, loading, error, refresh, mutate, setData };
+  return { data, loading, refreshing, error, refresh, mutate, setData };
 }

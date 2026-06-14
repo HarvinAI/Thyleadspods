@@ -122,7 +122,7 @@ type LeadListResponse = {
 };
 
 export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false, isAdmin = false, pickMode }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean; isAdmin?: boolean; pickMode?: { onStage: (leads: LeadInput[]) => void; selectedEmails?: string[]; label?: string } }) {
-  const { data, loading, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
+  const { data, loading, refreshing, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [stageFilter, setStageFilter] = useState("all");
@@ -762,8 +762,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             <Download size={12} />
             {selected.size > 0 ? `Export ${selected.size}` : "Export CSV"}
           </button>
-          <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
-            <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+          <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
+            <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
           </button>
           {isAdmin && !pickMode && (
           <button

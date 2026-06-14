@@ -138,16 +138,20 @@ export async function GET(req: NextRequest) {
   }
 
   const campaignsByEmail = new Map<string, string[]>();
+  const campaignsByDomainName = new Map<string, string[]>();
   if (process.env.SMARTLEAD_API_KEY) {
     const ml = await loadMasterLeadsCache(projectId);
     runOnce(masterLeadsSyncKey(projectId), 10 * 60_000, () => syncMasterLeads(projectId));
     if (ml) {
       const nameById = new Map(ml.campaigns.map((c) => [c.id, c.name || `Campaign ${c.id}`]));
       for (const l of (ml.leads || [])) {
-        const em = (l.email || "").toLowerCase();
-        if (!em) continue;
+        const em = (l.email || "").trim().toLowerCase();
         const names = Array.from(new Set((l.campaignIds || []).map((cid) => nameById.get(cid) || `Campaign ${cid}`)));
-        if (names.length) campaignsByEmail.set(em, names);
+        if (names.length === 0) continue;
+        if (em) campaignsByEmail.set(em, names);
+        const dom = em.includes("@") ? em.split("@")[1].replace(/^www\./, "") : "";
+        const nm = `${l.firstName || ""} ${l.lastName || ""}`.trim().toLowerCase();
+        if (dom && nm) campaignsByDomainName.set(`${dom}|${nm}`, names);
       }
     }
   }
@@ -165,7 +169,10 @@ export async function GET(req: NextRequest) {
     const status = statusByEmail.get(email) || null;
     const stage = l?.stage || "icp_in_progress";
     const linkCampaigns = (Object.values(l?.campaignNames || {}) as string[]).map((c) => String(c || "").trim()).filter(Boolean);
-    const liveCampaigns = campaignsByEmail.get(email) || [];
+    const ex = r.extras || {};
+    const leadName = (String(ex["full_name"] || "").trim() || `${ex["first_name"] || ""} ${ex["last_name"] || ""}`.trim()).toLowerCase();
+    const emDom = email.includes("@") ? email.split("@")[1].replace(/^www\./, "") : "";
+    const liveCampaigns = campaignsByEmail.get(email) || (emDom && leadName ? campaignsByDomainName.get(`${emDom}|${leadName}`) : undefined) || [];
     const campaigns = Array.from(new Set([...linkCampaigns, ...liveCampaigns]));
     const inCampaign = (l?.campaignIds?.length ?? 0) > 0 || campaigns.length > 0;
     return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (campaigns[0] || "Campaign") : "", campaigns, replyStatus: status, stage, leadVerified: !!l?.verified, leadDnc: !!l?.dnc };
