@@ -145,6 +145,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [uploadError, setUploadError] = useState("");
   const [sheetModalOpen, setSheetModalOpen] = useState(false);
   const [columnsModalOpen, setColumnsModalOpen] = useState(false);
+  const [addLeadsMenuOpen, setAddLeadsMenuOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<"table" | "sheet">("table");
   const [orderOverride, setOrderOverride] = useState<string[] | null>(null);
@@ -692,107 +693,87 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          {!pickMode && data?.googleSheet && (
-            <div className="inline-flex items-center bg-slate-100 rounded-lg p-0.5">
-              <button
-                onClick={() => setViewMode("table")}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${viewMode === "table" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
-                title="App table view (sortable, exportable)"
-              >
-                <TableIcon size={11} /> Table
-              </button>
-              <button
-                onClick={() => setViewMode("sheet")}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${viewMode === "sheet" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
-                title="Live Google Sheets view (full editing)"
-              >
-                <SheetIcon size={11} /> Sheet
-              </button>
-            </div>
-          )}
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search…"
-              className="w-44 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+              placeholder="Search lead, name, email…"
+              className="w-60 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
             />
           </div>
           <button
             onClick={() => setFiltersOpen(true)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${appliedFilterCount > 0 ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
-            title="Filter by status and job role"
+            title="Filter leads"
           >
             <Filter size={12} /> Filter{appliedFilterCount > 0 ? ` (${appliedFilterCount})` : ""}
-          </button>
-          <button
-            onClick={() => setColumnsModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"
-          >
-            <Settings2 size={12} /> Columns ({columns.length})
-          </button>
-          {!pickMode && (
-          <button
-            onClick={() => fileRef.current?.click()}
-            disabled={uploading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-60"
-          >
-            {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Upload XLSX
-          </button>
-          )}
-          {!pickMode && (
-          <button
-            onClick={() => setSheetModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors"
-          >
-            <Link2 size={12} /> {data?.googleSheet ? "Change Sheet" : "Connect Sheet"}
-          </button>
-          )}
-          <button
-            onClick={() => exportRows(selected.size > 0 ? "selected" : "all")}
-            disabled={filtered.length === 0}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors disabled:opacity-50 ${
-              selected.size > 0
-                ? "text-white bg-emerald-600 hover:bg-emerald-700"
-                : "text-slate-700 bg-white border border-slate-200 hover:bg-slate-50"
-            }`}
-            title={selected.size > 0 ? `Export ${selected.size} selected lead${selected.size === 1 ? "" : "s"} as CSV` : "Export all visible leads as CSV"}
-          >
-            <Download size={12} />
-            {selected.size > 0 ? `Export ${selected.size}` : "Export CSV"}
           </button>
           <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
           </button>
-          {isAdmin && !pickMode && (
-          <button
-            onClick={async () => {
-              const total = data?.totals?.uploaded ?? 0;
-              const typed = window.prompt(`This will permanently remove all ${total.toLocaleString()} leads for this client, disconnect any linked Google Sheet, clear all column mappings, and unlink leads from accounts. Smartlead campaign data is NOT affected.\n\nType DELETE to confirm:`);
-              if (typed !== "DELETE") return;
-              setUploadError("");
-              setUploadFlash("");
-              try {
-                const res = await fetch("/api/leads/reset", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ actor: actorEmail, projectId }),
-                });
-                const j = await res.json().catch(() => ({}));
-                if (!res.ok) { setUploadError(j.error || "Reset failed"); return; }
-                setUploadFlash(`Removed all leads for this client${j.sheetDeleted ? " (Google Sheet disconnected)" : ""}. Connect a sheet or upload a file to start over.`);
-                await fetchData();
-              } catch (e) {
-                setUploadError(e instanceof Error ? e.message : "Network error");
-              }
-            }}
-            disabled={loading}
-            className="inline-flex items-center justify-center w-8 h-8 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors disabled:opacity-60"
-            title="Remove all leads data"
-          >
-            <Trash2 size={13} />
+          {!pickMode && (
+            <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
+              {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import
+            </button>
+          )}
+          <button onClick={() => exportRows(selected.size > 0 ? "selected" : "all")} disabled={filtered.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60" title={selected.size > 0 ? `Export ${selected.size} selected` : "Export all visible leads as CSV"}>
+            <Download size={12} /> {selected.size > 0 ? `Export ${selected.size}` : "Export"}
           </button>
+          {!pickMode && (
+            <div className="relative">
+              <button onClick={() => setAddLeadsMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
+                <Plus size={12} /> Add Leads <ChevronDown size={11} />
+              </button>
+              {addLeadsMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setAddLeadsMenuOpen(false)} />
+                  <div className="absolute right-0 top-full mt-1 z-40 bg-white border border-slate-200 rounded-lg shadow-lg min-w-[240px] py-1">
+                    <button onClick={() => { fileRef.current?.click(); setAddLeadsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
+                      <UploadCloud size={12} className="text-slate-500" /> Upload XLSX / CSV
+                    </button>
+                    <button onClick={() => { setSheetModalOpen(true); setAddLeadsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
+                      <Link2 size={12} className="text-slate-500" /> {data?.googleSheet ? "Change Google Sheet" : "Connect Google Sheet"}
+                    </button>
+                    <button onClick={() => { setColumnsModalOpen(true); setAddLeadsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
+                      <Settings2 size={12} className="text-slate-500" /> Manage columns ({columns.length})
+                    </button>
+                    {data?.googleSheet && (
+                      <button onClick={() => { setViewMode(viewMode === "table" ? "sheet" : "table"); setAddLeadsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
+                        {viewMode === "table" ? <SheetIcon size={12} className="text-slate-500" /> : <TableIcon size={12} className="text-slate-500" />} Switch to {viewMode === "table" ? "Sheet" : "Table"} view
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <>
+                        <div className="border-t border-slate-100 my-1" />
+                        <button
+                          onClick={async () => {
+                            setAddLeadsMenuOpen(false);
+                            const total = data?.totals?.uploaded ?? 0;
+                            const typed = window.prompt(`This will permanently remove all ${total.toLocaleString()} leads for this client, disconnect any linked Google Sheet, clear all column mappings, and unlink leads from accounts. Smartlead campaign data is NOT affected.\n\nType DELETE to confirm:`);
+                            if (typed !== "DELETE") return;
+                            setUploadError("");
+                            setUploadFlash("");
+                            try {
+                              const res = await fetch("/api/leads/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId }) });
+                              const j = await res.json().catch(() => ({}));
+                              if (!res.ok) { setUploadError(j.error || "Reset failed"); return; }
+                              setUploadFlash(`Removed all leads for this client${j.sheetDeleted ? " (Google Sheet disconnected)" : ""}. Connect a sheet or upload a file to start over.`);
+                              await fetchData();
+                            } catch (e) {
+                              setUploadError(e instanceof Error ? e.message : "Network error");
+                            }
+                          }}
+                          className="w-full text-left px-3 py-2 text-[12px] text-rose-700 hover:bg-rose-50 inline-flex items-center gap-2 font-semibold"
+                        >
+                          <Trash2 size={12} /> Remove all data…
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           )}
           <input
             ref={fileRef}
