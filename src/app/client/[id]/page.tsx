@@ -24,6 +24,7 @@ import ConfirmDelete from "@/components/confirm-delete";
 import CampaignDetails from "@/components/client/campaign-details";
 import ClientInbox from "@/components/client/client-inbox";
 import ClientLeads from "@/components/client/client-leads";
+import LookalikeSection from "@/components/client/lookalike-section";
 import FlipStats from "@/components/flip-stats";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
 import AccountsFiltersModal, { type AccountFilterGroup, isAccountGroupApplied } from "@/components/client/accounts-filters-modal";
@@ -42,7 +43,7 @@ const MONTH_OPTIONS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-const DEFERRED_PANEL_TABS = ["campaigns", "lead-building", "verified-accounts", "watchlist", "intelligence", "inbox", "templates", "reports", "mailboxes", "meetings"] as const;
+const DEFERRED_PANEL_TABS = ["campaigns", "lead-building", "verified-accounts", "watchlist", "look-a-like", "intelligence", "inbox", "templates", "reports", "mailboxes", "meetings"] as const;
 
 const MemoLeadAccountsSection = memo(LeadAccountsSection);
 const MemoCampaignDetails = memo(CampaignDetails);
@@ -177,11 +178,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const searchParams = useSearchParams();
   const initialTab = (() => {
     const t = searchParams.get("tab");
-    const allowed = ["meetings", "campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "watchlist", "intelligence", "templates", "reports", "mailboxes", "onboarding"] as const;
+    const allowed = ["meetings", "campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "watchlist", "look-a-like", "intelligence", "templates", "reports", "mailboxes", "onboarding"] as const;
     const resolved = (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
     return resolved === "accounts" || resolved === "leads" ? "lead-building" as const : resolved;
   })();
-  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "intelligence" | "templates" | "reports" | "mailboxes" | "onboarding">(initialTab);
+  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "look-a-like" | "intelligence" | "templates" | "reports" | "mailboxes" | "onboarding">(initialTab);
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
   const [focusLeadId, setFocusLeadId] = useState<string | null>(null);
@@ -595,6 +596,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 { key: "lead-building" as const, label: "Data Building", icon: Building2 },
                 ...(isAdmin ? [{ key: "verified-accounts" as const, label: "Verified Database", icon: BadgeCheck }] : []),
                 { key: "watchlist" as const, label: "Watchlist", icon: Star },
+                { key: "look-a-like" as const, label: "Look-a-like", icon: Target },
                 { key: "intelligence" as const, label: "Account Intelligence", icon: Sparkles },
                 { key: "templates" as const, label: "Templates", icon: FileText },
                 { key: "reports" as const, label: "Reports", icon: BarChart3 },
@@ -1344,6 +1346,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         {project && mountedTabs.has("watchlist") && (
           <div style={{ display: activeTab === "watchlist" ? undefined : "none" }}>
             <WatchlistSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} />
+          </div>
+        )}
+
+        {project && mountedTabs.has("look-a-like") && (
+          <div style={{ display: activeTab === "look-a-like" ? undefined : "none" }}>
+            <LookalikeSection projectId={project.id} actorEmail={user?.email || ""} />
           </div>
         )}
 

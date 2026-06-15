@@ -13,6 +13,8 @@ const ProjectSchema = new Schema({
   targetsAchieved: { type: Number, default: 0 },
   meetingCompleted: { type: Number, default: 0 },
   meetingBooked: { type: Number, default: 0 },
+  archived: { type: Boolean, default: false },
+  archivedAt: { type: String, default: "" },
   // Per-client buyer-signal weights (editable any time). Empty = use defaults.
   signalWeights: { type: Schema.Types.Mixed, default: {} },
 }, { strict: false, timestamps: true });

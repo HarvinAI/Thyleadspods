@@ -13,6 +13,8 @@ import {
   X,
   Download,
   Pencil,
+  Archive,
+  ArchiveRestore,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { usePods } from "@/lib/pod-context";
@@ -422,7 +424,14 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
   const { addNotification } = useNotifications();
   const [searchTerm, setSearchTerm] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [projectRemarkCounts, setProjectRemarkCounts] = useState<Record<string, number>>({});
+  const archivedCount = useMemo(() => projects.filter((p) => p.archived).length, [projects]);
+
+  function handleArchive(project: ClientProject, archived: boolean) {
+    if (archived && !confirm(`Archive "${project.clientName}"? It will move to Archived and be hidden from the active list. You can restore it anytime.`)) return;
+    updateProject(project.id, { archived, archivedAt: archived ? new Date().toISOString() : "" });
+  }
 
   const projectStats = useMemo(() => {
     if (selectedMonth === "all") return null;
@@ -546,6 +555,7 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
   }
 
   const filteredProjects = projects
+    .filter((p) => (showArchived ? p.archived : !p.archived))
     .filter((p) => p.clientName.toLowerCase().includes(searchTerm.toLowerCase()))
     .slice()
     .sort((a, b) => {
@@ -651,6 +661,12 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
             >
               {showAddForm ? <X size={15} /> : <Plus size={15} />}
               {showAddForm ? "Cancel" : "Add Client"}
+            </button>
+          )}
+          {(isAdmin || archivedCount > 0) && (
+            <button onClick={() => setShowArchived((v) => !v)} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all shadow-sm border ${showArchived ? "bg-[#6800FF] text-white border-[#6800FF]" : "bg-white border-slate-200/80 text-slate-600 hover:bg-slate-50 hover:border-slate-300"}`} title={showArchived ? "Show active clients" : "Show archived clients"}>
+              {showArchived ? <ArchiveRestore size={15} /> : <Archive size={15} />}
+              {showArchived ? "Active clients" : `Archived${archivedCount > 0 ? ` (${archivedCount})` : ""}`}
             </button>
           )}
           <button onClick={exportProjects} className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200/80 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-50 hover:border-slate-300 transition-all shadow-sm">
@@ -864,7 +880,7 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
                       </td>
 
                       <td className="px-3 py-4 overflow-hidden">
-                        <div className="flex justify-center">
+                        <div className="flex justify-center items-center gap-1.5">
                           <span
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border whitespace-nowrap ${hc.bg} ${hc.text} ${hc.border}`}
                             title={expectedToDate === 0 ? "No monthly target set" : `${completed} of ${expectedToDate} expected by today (${healthPct}%)`}
@@ -872,6 +888,15 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
                             <StatusIcon size={14} className={`shrink-0 ${hc.iconColor}`} />
                             <span className="truncate">{hc.label} · {completed}/{expectedToDate || "?"} <span className="opacity-60">today</span></span>
                           </span>
+                          {isAdmin && (
+                            <button
+                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleArchive(project, !project.archived); }}
+                              className="shrink-0 p-1 rounded text-slate-400 hover:text-[#6800FF] hover:bg-slate-100 opacity-0 group-hover:opacity-100 transition-opacity"
+                              title={project.archived ? "Restore client" : "Archive client"}
+                            >
+                              {project.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
