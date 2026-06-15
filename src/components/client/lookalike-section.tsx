@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Layers, Loader2, Search, Code2, Smartphone, Store, Briefcase, Globe, Filter, Check } from "lucide-react";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 
@@ -21,6 +22,7 @@ function distinctValues(accounts: Acct[], colKey: string | undefined): string[] 
 type Dim = { key: string; label: string; icon: typeof Layers; match: RegExp };
 const DIMS: Dim[] = [
   { key: "category", label: "Category", icon: Layers, match: /^category$|new.?category|^cat$/i },
+  { key: "subcategory", label: "Sub Category", icon: Layers, match: /sub.?category/i },
   { key: "tech", label: "Tech Stack", icon: Code2, match: /tech.?stack|technolog/i },
   { key: "app", label: "App Presence", icon: Smartphone, match: /app.?presence|^app$|app.?store|play.?store/i },
   { key: "stores", label: "Stores", icon: Store, match: /store|outlet/i },
@@ -29,6 +31,7 @@ const DIMS: Dim[] = [
 ];
 
 export default function LookalikeSection({ projectId, actorEmail }: { projectId: string; actorEmail: string }) {
+  const router = useRouter();
   const key = actorEmail ? `/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&limit=5000&cursor=0&sort=final_score_desc` : null;
   const { data, loading } = useCachedFetch<Resp>(key);
 
@@ -46,6 +49,7 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
   const [notFound, setNotFound] = useState(false);
   const [similarBy, setSimilarBy] = useState<Set<string>>(new Set(["category"]));
   const [catFilter, setCatFilter] = useState("");
+  const [subCatFilter, setSubCatFilter] = useState("");
   const [regionFilter, setRegionFilter] = useState("");
   const [modelFilter, setModelFilter] = useState("");
   const [appFilter, setAppFilter] = useState("");
@@ -60,6 +64,7 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
 
   const seed = seedDomain ? byDomain.get(seedDomain) : undefined;
 
+  const subcats = useMemo(() => distinctValues(accounts, dimCol.subcategory), [accounts, dimCol.subcategory]);
   const regions = useMemo(() => distinctValues(accounts, dimCol.region), [accounts, dimCol.region]);
   const models = useMemo(() => distinctValues(accounts, dimCol.model), [accounts, dimCol.model]);
   const apps = useMemo(() => distinctValues(accounts, dimCol.app), [accounts, dimCol.app]);
@@ -72,9 +77,8 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
     setSelected(new Set());
     const s = byDomain.get(d);
     setNotFound(!s);
-    const catKey = dimCol.category;
-    setCatFilter(s && catKey ? String(s.extras?.[catKey] ?? "").trim() : "");
-    setRegionFilter(""); setModelFilter(""); setAppFilter(""); setStoreFilter("");
+    setCatFilter(s && dimCol.category ? String(s.extras?.[dimCol.category] ?? "").trim() : "");
+    setSubCatFilter(""); setRegionFilter(""); setModelFilter(""); setAppFilter(""); setStoreFilter("");
   }
 
   const results = useMemo(() => {
@@ -92,6 +96,7 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
         if (String(a.extras?.[colKey] ?? "").trim().toLowerCase() !== seedVal.toLowerCase()) return false;
       }
       if (catFilter && dimCol.category && !eq(dimCol.category, catFilter)(a)) return false;
+      if (subCatFilter && dimCol.subcategory && !eq(dimCol.subcategory, subCatFilter)(a)) return false;
       if (regionFilter && dimCol.region && !eq(dimCol.region, regionFilter)(a)) return false;
       if (modelFilter && dimCol.model && !eq(dimCol.model, modelFilter)(a)) return false;
       if (appFilter && dimCol.app && !eq(dimCol.app, appFilter)(a)) return false;
@@ -100,7 +105,7 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
     });
     out.sort((x, y) => (y.score ?? -1) - (x.score ?? -1));
     return out;
-  }, [seed, seedDomain, accounts, similarBy, dimCol, catFilter, regionFilter, modelFilter, appFilter, storeFilter]);
+  }, [seed, seedDomain, accounts, similarBy, dimCol, catFilter, subCatFilter, regionFilter, modelFilter, appFilter, storeFilter]);
 
   const seedName = seed ? (seed.company || titleCase(seedDomain.split(".")[0])) : titleCase(seedDomain.split(".")[0] || "");
   const seedCat = seed && dimCol.category ? String(seed.extras?.[dimCol.category] ?? "").trim() : "";
@@ -110,53 +115,61 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
   const allSel = results.length > 0 && results.every((a) => selected.has(a.domain));
   const toggleAll = () => setSelected(allSel ? new Set() : new Set(results.map((a) => a.domain)));
   const toggleOne = (d: string) => setSelected((prev) => { const n = new Set(prev); if (n.has(d)) n.delete(d); else n.add(d); return n; });
+  const openAccount = (domain: string) => router.push(`/client/${projectId}/accounts/${encodeURIComponent(norm(domain))}`);
 
-  const inputCls = "w-full bg-[#161616] border border-white/10 rounded-lg px-3 py-2 text-[13px] text-slate-200 focus:outline-none focus:border-orange-500/60";
+  const inputCls = "w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-[13px] text-slate-700 focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10";
   const fieldLabel = "text-[10.5px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 block";
 
   return (
-    <div className="bg-[#0a0a0a] rounded-2xl p-5 min-h-[calc(100vh-170px)] text-slate-200 border border-white/10">
+    <div className="space-y-5">
       {/* Search bar */}
-      <div className="rounded-2xl border border-white/10 bg-[#111] p-4 mb-5">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") runSearch(); }}
               placeholder="Enter domain (e.g. nykaa.com)"
-              className="w-full bg-[#181818] border border-white/10 rounded-xl px-4 py-3 text-[15px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-orange-500/60"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-3 text-[15px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
             />
           </div>
-          <button onClick={runSearch} className="shrink-0 px-6 py-3 rounded-xl text-[14px] font-bold text-white bg-gradient-to-b from-orange-500 to-orange-700 hover:from-orange-500 hover:to-orange-600 shadow-lg shadow-orange-900/30">
+          <button onClick={runSearch} className="shrink-0 px-6 py-3 rounded-xl text-[14px] font-bold text-white bg-[#6800FF] hover:bg-[#5800DD] shadow-sm">
             Find LookAlikes
           </button>
         </div>
       </div>
 
       {!seedDomain ? (
-        <div className="rounded-2xl border border-white/10 bg-[#0d0d0d] py-20 px-6 text-center">
-          <Layers size={40} className="mx-auto text-slate-600 mb-4" />
-          <h3 className="text-[18px] font-bold text-slate-200">Discover LookALike Brands</h3>
-          <p className="text-[13px] text-slate-500 mt-2 max-w-md mx-auto leading-relaxed">Enter any brand domain above to find similar accounts based on category, tech stack, business model, app presence, store count, or region.</p>
+        <div className="rounded-2xl border border-slate-200 bg-white py-20 px-6 text-center shadow-sm">
+          <Layers size={40} className="mx-auto text-slate-300 mb-4" />
+          <h3 className="text-[18px] font-bold text-slate-800">Discover Look-a-like Brands</h3>
+          <p className="text-[13px] text-slate-500 mt-2 max-w-md mx-auto leading-relaxed">Enter any brand domain above to find similar accounts based on category, sub-category, tech stack, business model, app presence, store count, or region.</p>
         </div>
       ) : loading ? (
-        <div className="rounded-2xl border border-white/10 bg-[#0d0d0d] py-20 text-center text-slate-500"><Loader2 size={16} className="animate-spin inline mr-2" /> Loading accounts…</div>
+        <div className="rounded-2xl border border-slate-200 bg-white py-20 text-center text-slate-400 shadow-sm"><Loader2 size={16} className="animate-spin inline mr-2" /> Loading accounts…</div>
       ) : notFound ? (
-        <div className="rounded-2xl border border-white/10 bg-[#0d0d0d] py-20 px-6 text-center">
-          <Search size={32} className="mx-auto text-slate-600 mb-3" />
-          <h3 className="text-[15px] font-bold text-slate-200">{seedDomain} isn&apos;t in this project&apos;s accounts</h3>
+        <div className="rounded-2xl border border-slate-200 bg-white py-20 px-6 text-center shadow-sm">
+          <Search size={32} className="mx-auto text-slate-300 mb-3" />
+          <h3 className="text-[15px] font-bold text-slate-800">{seedDomain} isn&apos;t in this project&apos;s accounts</h3>
           <p className="text-[13px] text-slate-500 mt-2 max-w-md mx-auto">Look-a-like ranks the accounts you already have. Add {seedDomain} to this project, or try a domain that exists in your accounts.</p>
         </div>
       ) : (
         <div className="grid grid-cols-[260px_1fr] gap-5 items-start">
           {/* Filters sidebar */}
-          <div className="rounded-2xl border border-white/10 bg-[#0d0d0d] p-4">
-            <p className="text-[14px] font-bold text-slate-200 mb-4">Filters</p>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="text-[14px] font-bold text-slate-800 mb-4">Filters</p>
             {dimCol.category && (
               <div className="mb-4">
                 <label className={fieldLabel}>Category</label>
                 <input value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className={inputCls} placeholder="Any category" />
+              </div>
+            )}
+            {dimCol.subcategory && (
+              <div className="mb-4">
+                <label className={fieldLabel}>Sub Category</label>
+                <select value={subCatFilter} onChange={(e) => setSubCatFilter(e.target.value)} className={inputCls}><option value="">All sub-categories</option>{subcats.map((r) => <option key={r} value={r}>{r}</option>)}</select>
               </div>
             )}
             {dimCol.region && (
@@ -183,7 +196,7 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
                 <select value={storeFilter} onChange={(e) => setStoreFilter(e.target.value)} className={inputCls}><option value="">All</option>{stores.map((r) => <option key={r} value={r}>{r}</option>)}</select>
               </div>
             )}
-            <div className="mt-5 pt-4 border-t border-white/10">
+            <div className="mt-5 pt-4 border-t border-slate-100">
               <label className={fieldLabel}>Similar By</label>
               <div className="space-y-1">
                 {DIMS.map((d) => {
@@ -191,8 +204,8 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
                   const disabled = !dimCol[d.key];
                   const Icon = d.icon;
                   return (
-                    <button key={d.key} onClick={() => !disabled && toggleDim(d.key)} disabled={disabled} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${on ? "bg-orange-500/15 text-orange-400" : "text-slate-400 hover:bg-white/5"} ${disabled ? "opacity-30 cursor-not-allowed" : ""}`}>
-                      <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? "bg-orange-500 border-orange-500" : "border-white/20"}`}>{on && <Check size={10} className="text-white" strokeWidth={3} />}</span>
+                    <button key={d.key} onClick={() => !disabled && toggleDim(d.key)} disabled={disabled} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${on ? "bg-violet-50 text-[#6800FF]" : "text-slate-600 hover:bg-slate-50"} ${disabled ? "opacity-40 cursor-not-allowed" : ""}`}>
+                      <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[#6800FF] border-[#6800FF]" : "border-slate-300"}`}>{on && <Check size={10} className="text-white" strokeWidth={3} />}</span>
                       <Icon size={13} /> {d.label}
                     </button>
                   );
@@ -202,60 +215,62 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
           </div>
 
           {/* Results */}
-          <div className="rounded-2xl border border-white/10 bg-[#0d0d0d] overflow-hidden">
+          <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm">
             <div className="px-5 pt-5 pb-3 flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-[18px] font-bold text-slate-100">Similar to {seedName}</h2>
+                <h2 className="text-[18px] font-bold text-slate-900">Similar to {seedName}</h2>
                 <p className="text-[12.5px] text-slate-500 mt-0.5">{[seedCat, seedRegion].filter(Boolean).join(" · ") || "—"}</p>
               </div>
-              <span className="text-[12px] text-slate-500 shrink-0">{results.length} of {results.length} results</span>
+              <span className="text-[12px] text-slate-400 shrink-0">{results.length} results</span>
             </div>
 
-            <div className="px-5 pb-3 flex items-center gap-2 flex-wrap border-b border-white/10">
-              <Filter size={14} className="text-slate-500" />
+            <div className="px-5 pb-3 flex items-center gap-2 flex-wrap border-b border-slate-100">
+              <Filter size={14} className="text-slate-400" />
               {DIMS.map((d) => {
                 const on = similarBy.has(d.key);
                 const disabled = !dimCol[d.key];
                 const Icon = d.icon;
                 return (
-                  <button key={d.key} onClick={() => !disabled && toggleDim(d.key)} disabled={disabled} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors ${on ? "bg-orange-600 text-white" : "bg-[#181818] text-slate-300 hover:bg-[#222]"} ${disabled ? "opacity-30 cursor-not-allowed" : ""}`}>
+                  <button key={d.key} onClick={() => !disabled && toggleDim(d.key)} disabled={disabled} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors border ${on ? "bg-[#6800FF] text-white border-[#6800FF]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"} ${disabled ? "opacity-40 cursor-not-allowed" : ""}`}>
                     {on && <Check size={12} />} <Icon size={12} /> {d.label}
                   </button>
                 );
               })}
             </div>
 
-            <div className="px-5 py-2.5 border-b border-white/10">
-              <label className="inline-flex items-center gap-2.5 text-[12.5px] font-semibold text-slate-300 cursor-pointer">
-                <input type="checkbox" checked={allSel} onChange={toggleAll} className="w-4 h-4 accent-orange-600" />
+            <div className="px-5 py-2.5 border-b border-slate-100">
+              <label className="inline-flex items-center gap-2.5 text-[12.5px] font-semibold text-slate-600 cursor-pointer">
+                <input type="checkbox" checked={allSel} onChange={toggleAll} className="w-4 h-4 accent-[#6800FF]" />
                 Select all ({results.length})
               </label>
             </div>
 
-            <div className="max-h-[calc(100vh-330px)] overflow-y-auto divide-y divide-white/5">
+            <div className="max-h-[calc(100vh-340px)] overflow-y-auto divide-y divide-slate-100">
               {results.length === 0 ? (
-                <div className="py-16 text-center text-[13px] text-slate-500">No look-a-likes match these filters. Loosen the criteria or change &ldquo;Similar by&rdquo;.</div>
+                <div className="py-16 text-center text-[13px] text-slate-400">No look-a-likes match these filters. Loosen the criteria or change &ldquo;Similar by&rdquo;.</div>
               ) : results.slice(0, 500).map((a) => {
                 const sel = selected.has(a.domain);
                 const cat = dimCol.category ? String(a.extras?.[dimCol.category] ?? "").trim() : "";
                 const reg = dimCol.region ? String(a.extras?.[dimCol.region] ?? "").trim() : "";
                 const name = a.company || titleCase(norm(a.domain).split(".")[0]);
                 return (
-                  <label key={a.domain} className={`flex items-center gap-3 px-5 py-3 cursor-pointer hover:bg-white/[0.03] ${sel ? "bg-orange-500/5" : ""}`}>
-                    <input type="checkbox" checked={sel} onChange={() => toggleOne(a.domain)} className="w-4 h-4 accent-orange-600 shrink-0" />
-                    <img src={`https://logo.clearbit.com/${norm(a.domain)}`} alt="" className="w-9 h-9 rounded-lg object-contain bg-white/5 shrink-0" onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className={`font-bold truncate ${sel ? "text-orange-400" : "text-slate-100"}`}>{name}</span>
-                        <span className="text-[12px] text-slate-500 truncate">{norm(a.domain)}</span>
+                  <div key={a.domain} className={`flex items-center gap-3 px-5 py-3 ${sel ? "bg-violet-50/40" : "hover:bg-slate-50"}`}>
+                    <input type="checkbox" checked={sel} onChange={() => toggleOne(a.domain)} className="w-4 h-4 accent-[#6800FF] shrink-0" />
+                    <button onClick={() => openAccount(a.domain)} className="flex items-center gap-3 min-w-0 flex-1 text-left group">
+                      <img src={`https://logo.clearbit.com/${norm(a.domain)}`} alt="" className="w-9 h-9 rounded-lg object-contain bg-slate-100 shrink-0" onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }} />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-bold text-slate-800 truncate group-hover:text-[#6800FF] group-hover:underline">{name}</span>
+                          <span className="text-[12px] text-slate-400 truncate">{norm(a.domain)}</span>
+                        </div>
+                        <div className="text-[12px] text-slate-500 truncate mt-0.5">{[cat, reg].filter(Boolean).join(" · ") || "—"}</div>
                       </div>
-                      <div className="text-[12px] text-slate-500 truncate mt-0.5">{[cat, reg].filter(Boolean).join(" · ") || "—"}</div>
-                    </div>
-                    {cat && <span className="shrink-0 px-2.5 py-1 rounded-md text-[11px] font-semibold text-orange-400 border border-orange-500/30 bg-orange-500/5 whitespace-nowrap">{cat}</span>}
-                  </label>
+                    </button>
+                    {cat && <span className="shrink-0 px-2.5 py-1 rounded-md text-[11px] font-semibold text-[#6800FF] border border-[#6800FF]/30 bg-violet-50 whitespace-nowrap">{cat}</span>}
+                  </div>
                 );
               })}
-              {results.length > 500 && <div className="px-5 py-2 text-[11px] text-slate-500">Showing top 500 of {results.length}.</div>}
+              {results.length > 500 && <div className="px-5 py-2 text-[11px] text-slate-400">Showing top 500 of {results.length}.</div>}
             </div>
           </div>
         </div>
