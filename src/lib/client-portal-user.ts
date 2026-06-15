@@ -1,8 +1,15 @@
 import bcrypt from "bcryptjs";
 import UserModel from "@/lib/models/user";
+import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import type { Types } from "mongoose";
 
 const DEFAULT_PORTAL_PASSWORD = "client123";
+
+async function isTombstoned(email: string): Promise<boolean> {
+  const e = (email || "").toLowerCase().trim();
+  if (!e) return false;
+  return !!(await DeletedSeedEmail.exists({ email: e }));
+}
 
 function slug(s: string): string {
   return (s || "")
@@ -38,10 +45,19 @@ export async function ensureClientPortalUser(project: {
   id: string;
   clientName?: string;
   clientId?: string;
-}): Promise<{ created: boolean; email: string } | null> {
+}, opts: { reviveTombstoned?: boolean } = {}): Promise<{ created: boolean; email: string } | null> {
   if (!project?.id || !project.clientName) return null;
 
   const desired = desiredEmail(project);
+
+  // A superadmin-deleted client must stay deleted: never auto-reprovision a
+  // login whose email was tombstoned. Deliberate re-creation (project POST/PATCH)
+  // passes reviveTombstoned to clear the tombstone first so re-adding works.
+  if (opts.reviveTombstoned) {
+    await DeletedSeedEmail.deleteOne({ email: desired.toLowerCase() });
+  } else if (await isTombstoned(desired)) {
+    return null;
+  }
 
   const linked = await UserModel.find({ projectId: project.id, role: "client" })
     .select("_id email role projectId")
@@ -51,7 +67,7 @@ export async function ensureClientPortalUser(project: {
     return await createPortalUser(project, desired);
   }
 
-  let keep: PortalUserRow = linked.find((u) => u.email === desired) || linked[0];
+  const keep: PortalUserRow = linked.find((u) => u.email === desired) || linked[0];
   if (linked.length > 1) {
     const dupes = linked.filter((u) => u._id.toString() !== keep._id.toString()).map((u) => u._id);
     if (dupes.length > 0) await UserModel.deleteMany({ _id: { $in: dupes } });
@@ -79,13 +95,14 @@ export async function ensureClientPortalUser(project: {
   return { created: false, email: keep.email };
 }
 
-async function createPortalUser(project: { id: string; clientName?: string; clientId?: string }, desired: string): Promise<{ created: true; email: string }> {
+async function createPortalUser(project: { id: string; clientName?: string; clientId?: string }, desired: string): Promise<{ created: true; email: string } | null> {
   let email = desired;
   const cleared = await tryClearCollision(desired, project.id, null);
   if (!cleared) {
     const suffix = slug(project.clientId || "") || slug(project.id) || Date.now().toString(36);
     email = desired.replace("@thyleads.com", `-${suffix}@thyleads.com`);
   }
+  if (await isTombstoned(email)) return null;
   const password = await bcrypt.hash(DEFAULT_PORTAL_PASSWORD, 10);
   await UserModel.create({
     name: project.clientName,

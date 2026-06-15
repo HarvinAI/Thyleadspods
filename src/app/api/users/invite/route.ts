@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
+import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { sendMail } from "@/lib/mailer";
 
@@ -85,6 +86,8 @@ export async function POST(req: NextRequest) {
     status: "approved" as const,
     verified: false,
   };
+
+  await DeletedSeedEmail.deleteOne({ email });
 
   if (existing) {
     await UserModel.updateOne({ _id: existing._id }, { $set: update });

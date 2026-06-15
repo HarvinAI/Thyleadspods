@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import OtpModel from "@/lib/models/otp";
 import bcrypt from "bcryptjs";
+import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { sendOtpEmail } from "@/lib/mailer";
 import { expectedStatusForEmail, notifySuperadminOfPendingUser } from "@/lib/user-approval";
 
@@ -21,6 +22,10 @@ export async function POST(req: NextRequest) {
   const allowed = email.toLowerCase().endsWith("@thyleads.com") || email.toLowerCase() === "akash21052000singh@gmail.com";
   if (!allowed) {
     return NextResponse.json({ error: "Only @thyleads.com email addresses are allowed" }, { status: 403 });
+  }
+
+  if (await DeletedSeedEmail.exists({ email: email.toLowerCase() })) {
+    return NextResponse.json({ error: "This account has been removed. Contact an administrator to be re-invited." }, { status: 403 });
   }
 
   const existing = await UserModel.findOne({ email: email.toLowerCase() });

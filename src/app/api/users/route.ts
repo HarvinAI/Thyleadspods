@@ -3,7 +3,8 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { SEED_USERS, REMOVED_SEED_EMAILS, getSeedUser } from "@/lib/seed-users";
+import { REMOVED_SEED_EMAILS, getSeedUser } from "@/lib/seed-users";
+import { purgeProject } from "@/lib/purge-project";
 
 const REMOVED_EMAIL_SET = new Set(REMOVED_SEED_EMAILS.map((e) => e.toLowerCase()));
 
@@ -67,19 +68,24 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
-  const target = await UserModel.findById(id).lean<{ email?: string }>();
+  const target = await UserModel.findById(id).lean<{ email?: string; role?: string; projectId?: string }>();
   if (!target) return NextResponse.json({ error: "User not found" }, { status: 404 });
-  if ((target.email || "").toLowerCase() === SUPERADMIN_EMAIL) {
+  const targetEmail = (target.email || "").toLowerCase();
+  if (targetEmail === SUPERADMIN_EMAIL) {
     return NextResponse.json({ error: "Cannot delete the primary superadmin account" }, { status: 403 });
   }
-  const targetEmail = (target.email || "").toLowerCase();
-  const isSeedUser = SEED_USERS.some((u) => u.email.toLowerCase() === targetEmail);
-  if (isSeedUser && targetEmail) {
+
+  if (targetEmail) {
     await DeletedSeedEmail.updateOne(
       { email: targetEmail },
       { $set: { email: targetEmail, deletedAt: new Date(), deletedBy: actor.toLowerCase() } },
       { upsert: true },
     );
+  }
+
+  if (target.role === "client" && (target.projectId || "").trim()) {
+    const purge = await purgeProject(String(target.projectId).trim(), actor);
+    return NextResponse.json({ ok: true, deletedEmail: target.email || "", purgedProject: purge.projectId, purge: purge.deleted });
   }
 
   await UserModel.findByIdAndDelete(id);

@@ -1,13 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
+import UserModel from "@/lib/models/user";
 import { ensureClientPortalUser } from "@/lib/client-portal-user";
+import { purgeProject } from "@/lib/purge-project";
+import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
 type ProjectDoc = {
   id: string;
   clientName?: string;
   clientId?: string;
 };
+
+async function actorRole(email: string): Promise<string> {
+  const e = (email || "").toLowerCase().trim();
+  if (!e) return "";
+  if (e === SUPERADMIN_EMAIL) return "superadmin";
+  const u = await UserModel.findOne({ email: e }).select("role").lean<{ role?: string }>();
+  return u?.role || "";
+}
 
 export async function GET() {
   await connectDB();
@@ -32,7 +43,7 @@ export async function POST(req: NextRequest) {
     { upsert: true, new: true, setDefaultsOnInsert: true }
   ).lean<ProjectDoc>();
   const portal = project
-    ? await ensureClientPortalUser({ id: project.id, clientName: project.clientName, clientId: project.clientId }).catch(() => null)
+    ? await ensureClientPortalUser({ id: project.id, clientName: project.clientName, clientId: project.clientId }, { reviveTombstoned: true }).catch(() => null)
     : null;
   return NextResponse.json({ project, portalUser: portal });
 }
@@ -45,4 +56,18 @@ export async function PATCH(req: NextRequest) {
   if (!project) return NextResponse.json({ error: "not found" }, { status: 404 });
   const portal = await ensureClientPortalUser({ id: project.id, clientName: project.clientName, clientId: project.clientId }).catch(() => null);
   return NextResponse.json({ project, portalUser: portal });
+}
+
+export async function DELETE(req: NextRequest) {
+  await connectDB();
+  const actor = req.nextUrl.searchParams.get("actor") || "";
+  const id = req.nextUrl.searchParams.get("id") || "";
+  const role = await actorRole(actor);
+  if (role !== "superadmin") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+  const purge = await purgeProject(id, actor);
+  if (!purge.ok) return NextResponse.json({ error: "purge failed" }, { status: 500 });
+  return NextResponse.json({ ok: true, purgedProject: purge.projectId, purge: purge.deleted });
 }

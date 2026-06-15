@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
+import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { getSeedUser, reconcileRoleFromSeed } from "@/lib/seed-users";
 import { expectedStatusForEmail, notifySuperadminOfPendingUser } from "@/lib/user-approval";
 
@@ -43,6 +44,10 @@ export async function POST(req: NextRequest) {
   }
 
   let user = await UserModel.findOne({ email: payload.email.toLowerCase() });
+
+  if (!user && (await DeletedSeedEmail.exists({ email: payload.email.toLowerCase() }))) {
+    return NextResponse.json({ error: "This account has been removed. Contact an administrator to be re-invited." }, { status: 403 });
+  }
 
   if (user) {
     if (!user.googleId) user.googleId = payload.sub;
