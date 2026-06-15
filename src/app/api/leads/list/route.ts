@@ -158,7 +158,7 @@ export async function GET(req: NextRequest) {
 
   // Attach the stable Lead ID (LD-NNN) + parent Account ID (AC-<CLIENT>-NNN) to
   // each lead by joining the account↔lead links. Build them if missing.
-  const links = await AccountLeadLink.find({ projectId }).select("leadRowId leadId accountId accountDomain campaignIds campaignNames stage verified dnc").lean<{ leadRowId: string; leadId: string; accountId: string; accountDomain: string; campaignIds?: string[]; campaignNames?: Record<string, string>; stage?: string; verified?: boolean; dnc?: boolean }[]>();
+  const links = await AccountLeadLink.find({ projectId }).select("leadRowId leadId accountId accountDomain name campaignIds campaignNames stage verified dnc").lean<{ leadRowId: string; leadId: string; accountId: string; accountDomain: string; name?: string; campaignIds?: string[]; campaignNames?: Record<string, string>; stage?: string; verified?: boolean; dnc?: boolean }[]>();
   if (links.length === 0 && baseRows.length > 0) {
     runOnce(`acct-links:${projectId}`, LEADS_SYNC_TTL_MS, () => buildAccountLeadLinks(projectId));
   }
@@ -170,9 +170,13 @@ export async function GET(req: NextRequest) {
     const stage = l?.stage || "icp_in_progress";
     const linkCampaigns = (Object.values(l?.campaignNames || {}) as string[]).map((c) => String(c || "").trim()).filter(Boolean);
     const ex = r.extras || {};
-    const leadName = (String(ex["full_name"] || "").trim() || `${ex["first_name"] || ""} ${ex["last_name"] || ""}`.trim()).toLowerCase();
+    const leadName = (String(l?.name || "").trim() || String(ex["full_name"] || "").trim() || `${ex["first_name"] || ""} ${ex["last_name"] || ""}`.trim()).toLowerCase();
     const emDom = email.includes("@") ? email.split("@")[1].replace(/^www\./, "") : "";
-    const liveCampaigns = campaignsByEmail.get(email) || (emDom && leadName ? campaignsByDomainName.get(`${emDom}|${leadName}`) : undefined) || [];
+    const acctDom = String(l?.accountDomain || "").replace(/^www\./, "").toLowerCase();
+    const liveCampaigns = campaignsByEmail.get(email)
+      || (emDom && leadName ? campaignsByDomainName.get(`${emDom}|${leadName}`) : undefined)
+      || (acctDom && leadName ? campaignsByDomainName.get(`${acctDom}|${leadName}`) : undefined)
+      || [];
     const campaigns = Array.from(new Set([...linkCampaigns, ...liveCampaigns]));
     const inCampaign = (l?.campaignIds?.length ?? 0) > 0 || campaigns.length > 0;
     return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (campaigns[0] || "Campaign") : "", campaigns, replyStatus: status, stage, leadVerified: !!l?.verified, leadDnc: !!l?.dnc };
