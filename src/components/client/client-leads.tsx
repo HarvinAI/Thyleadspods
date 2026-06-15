@@ -127,8 +127,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [statusFilter, setStatusFilter] = useState("all");
   const [stageFilter, setStageFilter] = useState("all");
   const [titleFilter, setTitleFilter] = useState<Set<string>>(new Set());
-  const [titleMenuOpen, setTitleMenuOpen] = useState(false);
-  const [titleSearch, setTitleSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [acctFilters, setAcctFilters] = useState<Record<string, Set<string>>>({});
   const [acctNumFilters, setAcctNumFilters] = useState<Record<string, { min: string; max: string }>>({});
@@ -450,10 +448,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     }
     return [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
   }, [rows]);
-  const filteredTitleOptions = useMemo(() => {
-    const q = titleSearch.trim().toLowerCase();
-    return q ? titleOptions.filter((t) => t.value.toLowerCase().includes(q)) : titleOptions;
-  }, [titleOptions, titleSearch]);
   const toggleTitle = useCallback((v: string) => {
     setTitleFilter((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; });
   }, []);
@@ -635,37 +629,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
 
   return (
     <div>
-      {!hideStats && (
-      <FlipStats kind="leads" projectId={projectId} actor={actorEmail}>
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
-          {LEAD_CARDS.map((card) => {
-            const value = card.key === "verified_accounts" ? (data?.verifiedAccounts ?? 0) : (data?.stageCounts?.[card.key] ?? 0);
-            const pct = rows.length ? Math.round((value / rows.length) * 100) : 0;
-            const t = CARD_TONE[card.tone] || CARD_TONE.slate;
-            const Icon = card.icon;
-            const on = card.clickable && stageFilter === card.key;
-            const content = (
-              <>
-                <div className="flex items-start justify-between">
-                  <span className={`w-8 h-8 rounded-md flex items-center justify-center ${t.chip}`}><Icon size={15} /></span>
-                  <span className="text-[11px] font-semibold text-slate-400">{card.key === "verified_accounts" ? "" : `${pct}%`}</span>
-                </div>
-                <p className="text-[26px] font-bold text-slate-900 mt-2 tabular-nums leading-none">{value.toLocaleString()}</p>
-                <p className="text-[11.5px] font-semibold text-slate-500 mt-1 truncate" title={card.label}>{card.label}</p>
-                <div className="mt-2.5 h-1 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${t.bar}`} style={{ width: `${Math.min(100, card.key === "verified_accounts" ? 100 : pct)}%` }} /></div>
-              </>
-            );
-            return card.clickable ? (
-              <button key={card.key} onClick={() => setStageFilter(on ? "all" : card.key)} className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-all ${on ? "border-[#6800FF] ring-2 ring-[#6800FF]/15" : "border-slate-200 hover:border-slate-300"}`}>{content}</button>
-            ) : (
-              <div key={card.key} className="rounded-2xl border border-slate-200 bg-white px-4 py-3.5">{content}</div>
-            );
-          })}
-        </div>
-      </FlipStats>
-      )}
-    <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
+      {/* Header (above cards) — mirrors the Accounts toolbar layout */}
+      <div className="flex items-end justify-between gap-3 flex-wrap mb-3">
         <div className="min-w-0">
           <button
             type="button"
@@ -702,13 +667,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               className="w-60 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
             />
           </div>
-          <button
-            onClick={() => setFiltersOpen(true)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${appliedFilterCount > 0 ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
-            title="Filter leads"
-          >
-            <Filter size={12} /> Filter{appliedFilterCount > 0 ? ` (${appliedFilterCount})` : ""}
-          </button>
           <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
           </button>
@@ -789,10 +747,54 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       </div>
 
       {(uploadError || uploadFlash) && (
-        <div className={`mx-4 mt-3 text-xs px-3 py-2 rounded-lg border ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
+        <div className={`mb-3 text-xs px-3 py-2 rounded-lg border ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
           {uploadError || uploadFlash}
         </div>
       )}
+
+      {!hideStats && (
+      <FlipStats kind="leads" projectId={projectId} actor={actorEmail}>
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+          {LEAD_CARDS.map((card) => {
+            const value = card.key === "verified_accounts" ? (data?.verifiedAccounts ?? 0) : (data?.stageCounts?.[card.key] ?? 0);
+            const pct = rows.length ? Math.round((value / rows.length) * 100) : 0;
+            const t = CARD_TONE[card.tone] || CARD_TONE.slate;
+            const Icon = card.icon;
+            const on = card.clickable && stageFilter === card.key;
+            const content = (
+              <>
+                <div className="flex items-start justify-between">
+                  <span className={`w-8 h-8 rounded-md flex items-center justify-center ${t.chip}`}><Icon size={15} /></span>
+                  <span className="text-[11px] font-semibold text-slate-400">{card.key === "verified_accounts" ? "" : `${pct}%`}</span>
+                </div>
+                <p className="text-[26px] font-bold text-slate-900 mt-2 tabular-nums leading-none">{value.toLocaleString()}</p>
+                <p className="text-[11.5px] font-semibold text-slate-500 mt-1 truncate" title={card.label}>{card.label}</p>
+                <div className="mt-2.5 h-1 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${t.bar}`} style={{ width: `${Math.min(100, card.key === "verified_accounts" ? 100 : pct)}%` }} /></div>
+              </>
+            );
+            return card.clickable ? (
+              <button key={card.key} onClick={() => setStageFilter(on ? "all" : card.key)} className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-all ${on ? "border-[#6800FF] ring-2 ring-[#6800FF]/15" : "border-slate-200 hover:border-slate-300"}`}>{content}</button>
+            ) : (
+              <div key={card.key} className="rounded-2xl border border-slate-200 bg-white px-4 py-3.5">{content}</div>
+            );
+          })}
+        </div>
+      </FlipStats>
+      )}
+
+    <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+        <button onClick={() => setFiltersOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+          <Filter size={12} /> Filters
+          {appliedFilterCount > 0 && <span className="ml-0.5 text-[10px] font-bold text-white bg-[#6800FF] px-1.5 py-0.5 rounded-full leading-none">{appliedFilterCount}</span>}
+        </button>
+        <div className="flex items-center gap-2">
+          <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline">Showing <span className="font-semibold text-slate-700">{filtered.length.toLocaleString()}</span> of {(verifiedOnly ? rows.filter((r) => r.leadVerified).length : rows.length).toLocaleString()}</span>
+          <button onClick={() => setColumnsModalOpen(true)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+            <TableIcon size={12} /> Columns ({columns.length})
+          </button>
+        </div>
+      </div>
 
       {selected.size > 0 && (
         <div className="sticky bottom-4 z-30">
@@ -928,71 +930,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         </div>
       ) : (
       <>
-      {(statusOptions.length > 0 || anyInCampaign || titleOptions.length > 0) && (
-        <div className="flex items-center gap-1.5 px-2 py-2 flex-wrap border-b border-slate-100">
-          {titleOptions.length > 0 && (
-            <div className="relative mr-1">
-              <button onClick={() => setTitleMenuOpen((o) => !o)} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${titleFilter.size > 0 ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
-                <Briefcase size={11} /> Job Title
-                {titleFilter.size > 0 && <span className="text-[9px] font-bold text-white bg-[#6800FF] px-1.5 py-0.5 rounded-full leading-none">{titleFilter.size}</span>}
-                <ChevronDown size={11} className={titleMenuOpen ? "rotate-180 transition-transform" : "transition-transform"} />
-              </button>
-              {titleMenuOpen && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setTitleMenuOpen(false)} />
-                  <div className="absolute left-0 top-9 z-50 w-72 bg-white border border-slate-200 rounded-xl shadow-xl p-2">
-                    <div className="relative mb-1.5">
-                      <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input value={titleSearch} onChange={(e) => setTitleSearch(e.target.value)} placeholder="Search job titles…" className="w-full pl-7 pr-2 py-1.5 text-[12px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
-                    </div>
-                    <div className="max-h-60 overflow-y-auto">
-                      {filteredTitleOptions.map((t) => (
-                        <label key={t.value} className="flex items-center gap-2 px-2 py-1.5 hover:bg-slate-50 rounded-lg cursor-pointer">
-                          <input type="checkbox" checked={titleFilter.has(t.value)} onChange={() => toggleTitle(t.value)} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />
-                          <span className="flex-1 truncate text-[12px] text-slate-700" title={t.value}>{t.value}</span>
-                          <span className="text-[10.5px] font-semibold text-slate-400 tabular-nums">{t.count}</span>
-                        </label>
-                      ))}
-                      {filteredTitleOptions.length === 0 && <p className="px-2 py-4 text-center text-[11px] text-slate-400">No matching titles</p>}
-                    </div>
-                    {titleFilter.size > 0 && (
-                      <button onClick={() => setTitleFilter(new Set())} className="w-full mt-1.5 px-2 py-1.5 text-[11px] font-semibold text-slate-600 bg-slate-50 hover:bg-slate-100 rounded-lg">Clear {titleFilter.size} selected</button>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-          {(statusOptions.length > 0 || anyInCampaign) && <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 mr-1">Status</span>}
-          <button onClick={() => setStatusFilter("all")} className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === "all" ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>All</button>
-          {statusOptions.map((s) => (
-            <button key={s.key} onClick={() => setStatusFilter(statusFilter === s.key ? "all" : s.key)} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === s.key ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[s.tone] || "bg-sky-500"}`} /> {s.label}
-            </button>
-          ))}
-          {anyInCampaign && (
-            <button onClick={() => setStatusFilter(statusFilter === "in_campaign" ? "all" : "in_campaign")} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === "in_campaign" ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" /> In Campaign
-            </button>
-          )}
-          {anyInboxDnc && (
-            <button onClick={() => setStatusFilter(statusFilter === "inbox_dnc" ? "all" : "inbox_dnc")} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === "inbox_dnc" ? "border-rose-500 bg-rose-50 text-rose-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-600" /> Inbox DNC
-            </button>
-          )}
-          {anyAccountDnc && (
-            <button onClick={() => setStatusFilter(statusFilter === "dnc" ? "all" : "dnc")} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === "dnc" ? "border-rose-400 bg-rose-50 text-rose-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-400" /> Account DNC
-            </button>
-          )}
-          {anyLeadDnc && (
-            <button onClick={() => setStatusFilter(statusFilter === "lead_dnc" ? "all" : "lead_dnc")} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === "lead_dnc" ? "border-rose-400 bg-rose-50 text-rose-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" /> DNC
-            </button>
-          )}
-          <button onClick={() => setStatusFilter(statusFilter === "none" ? "all" : "none")} className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusFilter === "none" ? "border-[#6800FF] bg-violet-50 text-[#6800FF]" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>No reply</button>
-        </div>
-      )}
       <div className={pickMode ? "min-h-[320px] max-h-[58vh] overflow-auto" : "min-h-[calc(100vh-240px)] max-h-[calc(100vh-150px)] overflow-auto"}>
         {loading && rows.length === 0 ? (
           <div className="flex items-center justify-center py-16 text-sm text-slate-400">
