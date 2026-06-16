@@ -13,6 +13,7 @@ import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 import LookalikeSection from "@/components/client/lookalike-section";
 import AccountIntelligence from "@/components/client/account-intelligence";
+import ReportsOverview from "@/components/reports/reports-overview";
 import ClientLeadsPortal from "@/components/client/client-leads-portal";
 import ClientTemplatesPortal from "@/components/client/client-templates-portal";
 import IntakeForm, { emptyAnswers, type IntakeAnswers } from "@/components/onboarding/intake-form";
@@ -622,12 +623,13 @@ export default function ClientPortal() {
           <AccountIntelligence projectId={projectId} actorEmail={user.email} readOnly />
         )}
 
-        {activeTab === "reports" && (
-          <ReportsView
-            clientName={project?.clientName || user.name}
-            meetings={meetings}
-            smartlead={smartlead}
-            loading={smartleadLoading}
+        {activeTab === "reports" && projectId && (
+          <ReportsOverview
+            projectId={projectId}
+            actorEmail={user.email}
+            title={`${project?.clientName || user.name} Report`}
+            subtitle="Performance and insights for this client"
+            embedded
           />
         )}
       </div>
@@ -2225,99 +2227,6 @@ function AccountsSection({ groups, columns, loading, error }: { groups: ClientAc
         </div>
       </div>
     </section>
-  );
-}
-
-type ReportSmartlead = {
-  campaigns: Array<{ campaign_id: number; name: string; status: string; total_count?: number; sent_count?: number; reply_count?: number; positive_reply_count?: number; bounce_count?: number }>;
-  totals: { sent: number; replies: number; positiveReplies: number; bounces: number; replyRate: number; positiveReplyRate: number; bounceRate: number };
-  configured: boolean;
-} | null;
-
-function pct(n: number): string {
-  return `${(n || 0).toFixed(1)}%`;
-}
-
-function ReportsView({ clientName, meetings, smartlead, loading }: { clientName: string; meetings: ClientDetail[]; smartlead: ReportSmartlead; loading: boolean }) {
-  const meetingCounts = useMemo(() => {
-    const c: Record<string, number> = {};
-    for (const m of meetings) c[m.meetingStatus] = (c[m.meetingStatus] || 0) + 1;
-    return c;
-  }, [meetings]);
-  const booked = (meetingCounts.scheduled || 0) + (meetingCounts.done || 0) + (meetingCounts.pipeline || 0) + (meetingCounts.signupInitiated || 0) + (meetingCounts.signupCompleted || 0) + (meetingCounts.firstTransactionDone || 0);
-  const totals = smartlead?.totals;
-  const campaigns = smartlead?.campaigns || [];
-
-  if (loading && !smartlead) {
-    return <div className="bg-white border border-slate-200 rounded-xl py-20 text-center text-slate-400"><Loader2 size={16} className="animate-spin inline mr-2" /> Building your report…</div>;
-  }
-
-  const cards = [
-    { label: "Emails sent", value: (totals?.sent || 0).toLocaleString(), sub: `${campaigns.length} campaign${campaigns.length === 1 ? "" : "s"}` },
-    { label: "Replies", value: (totals?.replies || 0).toLocaleString(), sub: pct(totals?.replyRate || 0) },
-    { label: "Positive replies", value: (totals?.positiveReplies || 0).toLocaleString(), sub: pct(totals?.positiveReplyRate || 0) },
-    { label: "Meetings booked", value: booked.toLocaleString(), sub: `${meetingCounts.done || 0} completed` },
-  ];
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Reports</h1>
-        <p className="text-sm text-slate-500 mt-1">Performance summary across {clientName}&apos;s outbound campaigns</p>
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {cards.map((c) => (
-          <div key={c.label} className="bg-white border border-slate-200 rounded-xl p-5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{c.label}</p>
-            <p className="text-2xl font-bold text-slate-900 mt-1.5 tabular-nums">{c.value}</p>
-            <p className="text-[12px] text-slate-500 mt-0.5">{c.sub}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-2">
-          <BarChart3 size={16} className="text-[#6800FF]" />
-          <h2 className="text-[15px] font-bold text-slate-800">Per-campaign performance</h2>
-        </div>
-        {campaigns.length === 0 ? (
-          <div className="py-16 text-center text-[13px] text-slate-400">No campaign data yet. Reports populate as your campaigns send.</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[13px]">
-              <thead>
-                <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-100">
-                  <th className="px-5 py-2.5">Campaign</th>
-                  <th className="px-3 py-2.5 text-right">Sent</th>
-                  <th className="px-3 py-2.5 text-right">Replies</th>
-                  <th className="px-3 py-2.5 text-right">Reply rate</th>
-                  <th className="px-3 py-2.5 text-right">Positive</th>
-                  <th className="px-5 py-2.5 text-right">Bounced</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-50">
-                {campaigns.map((c) => {
-                  const sent = c.sent_count || 0;
-                  const replies = c.reply_count || 0;
-                  const rate = sent > 0 ? (replies / sent) * 100 : 0;
-                  return (
-                    <tr key={c.campaign_id} className="hover:bg-slate-50">
-                      <td className="px-5 py-3 font-medium text-slate-800 max-w-[320px] truncate">{c.name}</td>
-                      <td className="px-3 py-3 text-right tabular-nums text-slate-700">{sent.toLocaleString()}</td>
-                      <td className="px-3 py-3 text-right tabular-nums text-slate-700">{replies.toLocaleString()}</td>
-                      <td className="px-3 py-3 text-right tabular-nums text-slate-700">{pct(rate)}</td>
-                      <td className="px-3 py-3 text-right tabular-nums text-emerald-700 font-semibold">{(c.positive_reply_count || 0).toLocaleString()}</td>
-                      <td className="px-5 py-3 text-right tabular-nums text-slate-500">{(c.bounce_count || 0).toLocaleString()}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </div>
   );
 }
 

@@ -13,6 +13,9 @@ import {
   getCampaignReplyMetrics,
 } from "@/lib/smartlead";
 import { wrap } from "@/lib/server-cache";
+import UserModel from "@/lib/models/user";
+import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { clientOwnsProject } from "@/lib/portal-access";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -125,6 +128,19 @@ export async function GET(req: NextRequest) {
   const projectId = req.nextUrl.searchParams.get("projectId");
   const clientNameFilter = req.nextUrl.searchParams.get("clientName")?.trim() || "";
   const range = parseRange(req.nextUrl.searchParams.get("range"));
+
+  // A client may only pull their OWN project's report (never the master report
+  // or another client's). Admin/pod callers are unaffected.
+  const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
+  if (actor && actor !== SUPERADMIN_EMAIL) {
+    await connectDB();
+    const u = await UserModel.findOne({ email: actor }).select("role").lean<{ role?: string }>();
+    if ((u?.role || "") === "client") {
+      if (!projectId || !(await clientOwnsProject(actor, projectId))) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
+  }
   const cacheKey = `reports-overview:${projectId || "all"}:${clientNameFilter}:${range}`;
   const payload = await wrap(cacheKey, REPORTS_TTL_MS, async () => {
   const days = daysFor(range);

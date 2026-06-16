@@ -164,7 +164,7 @@ function fmtPct(n: number): string {
   return `${n.toFixed(n < 10 ? 1 : 1)}%`;
 }
 
-export default function ReportsOverview({ projectId, title, subtitle }: { projectId?: string; title?: string; subtitle?: string }) {
+export default function ReportsOverview({ projectId, title, subtitle, actorEmail, embedded = false }: { projectId?: string; title?: string; subtitle?: string; actorEmail?: string; embedded?: boolean }) {
   const router = useRouter();
   const [range, setRange] = useState<RangePreset>("30d");
   const [tab, setTab] = useState<Tab>("summary");
@@ -182,6 +182,7 @@ export default function ReportsOverview({ projectId, title, subtitle }: { projec
       const params = new URLSearchParams();
       if (projectId) params.set("projectId", projectId);
       params.set("range", range);
+      if (actorEmail) params.set("actor", actorEmail);
       if (!projectId && clientFilter) params.set("clientName", clientFilter);
       const res = await fetch(`/api/reports/overview?${params.toString()}`, { cache: "no-store" });
       const json = await res.json();
@@ -295,14 +296,16 @@ export default function ReportsOverview({ projectId, title, subtitle }: { projec
         <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">{error}</div>
       ) : !data ? null : tab === "summary" ? (
         <SummaryTab data={data} onOpenCampaign={(projectId, localId) => {
+          if (embedded) return;
           if (localId && projectId) router.push(`/client/${projectId}/campaigns/${localId}`);
         }} />
       ) : tab === "campaigns" ? (
         <CampaignsTab data={data} onOpenCampaign={(projectId, localId) => {
+          if (embedded) return;
           if (localId && projectId) router.push(`/client/${projectId}/campaigns/${localId}`);
         }} />
       ) : tab === "accounts" ? (
-        <AccountsTab data={data} onOpen={(pid) => router.push(`/client/${pid}?tab=accounts`)} />
+        <AccountsTab data={data} onOpen={(pid) => { if (!embedded) router.push(`/client/${pid}?tab=accounts`); }} />
       ) : tab === "leads" ? (
         <LeadsTab data={data} />
       ) : tab === "personas" ? (
@@ -312,7 +315,7 @@ export default function ReportsOverview({ projectId, title, subtitle }: { projec
       ) : tab === "stories" ? (
         <StoriesTab data={data} />
       ) : tab === "meetings" ? (
-        <MeetingsTab data={data} onOpenClient={(pid) => router.push(`/client/${pid}`)} />
+        <MeetingsTab data={data} onOpenClient={(pid) => { if (!embedded) router.push(`/client/${pid}`); }} />
       ) : tab === "trends" ? (
         <TrendsTab data={data} />
       ) : null}
