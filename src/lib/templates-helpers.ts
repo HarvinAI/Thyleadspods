@@ -106,6 +106,45 @@ export function templateBodyToHtml(body: string, mode: "chips" | "sample" = "chi
   return html;
 }
 
+// HTML body (Smartlead's <div>…</div><br> format) -> plain, readable text with
+// real line breaks. Variables ({{x}}, %x%) and spintax ({a|b}) are kept verbatim
+// so the user edits normal text and we can round-trip it back to HTML on save.
+export function htmlToReadableText(html: string): string {
+  if (!html) return "";
+  if (!/<[a-z][\s\S]*>/i.test(html)) return html.trim();
+  let s = html
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(div|p|h[1-6]|li|tr)>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "• ")
+    .replace(/<\/?[a-z][^>]*>/gi, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+  s = s.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
+  return s.trim();
+}
+
+// Plain readable text -> Smartlead's <div>-wrapped HTML. Each line becomes a
+// <div>; blank lines become <div><br></div>. Variables/spintax pass through.
+export function readableTextToHtml(text: string): string {
+  if (!text) return "";
+  return text
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((ln) => {
+      const t = ln.replace(/\s+$/, "");
+      if (t.trim() === "") return "<div><br></div>";
+      const esc = t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return `<div>${esc}</div>`;
+    })
+    .join("");
+}
+
 export function htmlToPlainPreview(html: string, maxChars = 180): string {
   const stripped = html
     .replace(/<style[\s\S]*?<\/style>/gi, "")

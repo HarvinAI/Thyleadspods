@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, Flame, Snowflake, Thermometer, CircleDot, ExternalLink, RefreshCw, Save } from "lucide-react";
-import { htmlToPlainPreview, parseEmailFile, expandSpintax, templateBodyToHtml, type Temperature } from "@/lib/templates-helpers";
+import { htmlToPlainPreview, parseEmailFile, templateBodyToHtml, htmlToReadableText, readableTextToHtml, type Temperature } from "@/lib/templates-helpers";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { templatesKey } from "@/lib/tab-endpoints";
 
@@ -252,7 +252,7 @@ function TemplateCard({ t, onEdit, onDelete }: { t: TemplateRow; onEdit: () => v
   const tempStyle = temperatureStyle(t.temperature);
   const statusStyle = statusBadgeStyle(t.status);
   const lifecycleSty = lifecycleStyle(t.lifecycle);
-  const preview = htmlToPlainPreview(expandSpintax(t.body), 200) || (t.subject ? "" : "(empty body)");
+  const preview = htmlToPlainPreview(templateBodyToHtml(t.body, "sample"), 220) || (t.subject ? "" : "(empty body)");
   const isFromSmartlead = t.source === "smartlead-import";
 
   return (
@@ -387,7 +387,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
   const [mode, setMode] = useState<"paste" | "upload" | "smartlead">("paste");
   const [name, setName] = useState(editing?.name || "");
   const [subject, setSubject] = useState(editing?.subject || "");
-  const [body, setBody] = useState(editing?.body || "");
+  const [body, setBody] = useState(htmlToReadableText(editing?.body || ""));
   const [description, setDescription] = useState(editing?.description || "");
   const [tagsInput, setTagsInput] = useState((editing?.tags || []).join(", "));
   const [status, setStatus] = useState<Status>(editing?.status || "draft");
@@ -409,7 +409,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
       const parsed = parseEmailFile(text, ext);
       if (!name) setName(file.name.replace(/\.[^.]+$/, ""));
       if (parsed.subject && !subject) setSubject(parsed.subject);
-      setBody(parsed.body);
+      setBody(htmlToReadableText(parsed.body));
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Failed to read file");
     } finally {
@@ -439,7 +439,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
       setName(`${camp?.name || "Campaign"} · Step ${step.seq_number ?? 1}`);
     }
     if (step.subject) setSubject(step.subject);
-    if (step.email_body) setBody(step.email_body);
+    if (step.email_body) setBody(htmlToReadableText(step.email_body));
     if (smartleadPickerCampaign && !linkedIds.includes(smartleadPickerCampaign)) {
       setLinkedIds([...linkedIds, smartleadPickerCampaign]);
     }
@@ -457,7 +457,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
         id: editing?.id,
         name: name.trim(),
         subject,
-        body,
+        body: readableTextToHtml(body),
         description,
         tags,
         status,
@@ -613,12 +613,12 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
               </div>
               <div className="grid grid-cols-2 gap-4 items-stretch" style={{ minHeight: "440px" }}>
                 <div className="flex flex-col">
-                  <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Source</span>
+                  <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Write your email</span>
                   <textarea
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
-                    placeholder="Email body (HTML or plain text)"
-                    className="flex-1 w-full px-3 py-2 text-[12.5px] font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 resize-none"
+                    placeholder={"Type your email normally.\n\nHi {{first_name}},\n\nUse {{variables}} for personalization, and { option A | option B } for spintax."}
+                    className="flex-1 w-full px-3.5 py-3 text-[13.5px] leading-relaxed bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 resize-none"
                   />
                 </div>
                 <div className="flex flex-col">
@@ -631,7 +631,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                             Subject: <span className="text-slate-900 font-semibold" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(subject, previewMode === "readable" ? "chips" : "sample") }} />
                           </div>
                         )}
-                        <div className="tpl-email-preview [&_div]:min-h-[0.5em]" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(body, previewMode === "readable" ? "chips" : "sample") }} />
+                        <div className="tpl-email-preview [&_div]:min-h-[0.5em]" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(readableTextToHtml(body), previewMode === "readable" ? "chips" : "sample") }} />
                       </>
                     ) : (
                       <p className="text-[13px] text-slate-400 italic">Your email preview will appear here as you type.</p>
@@ -641,7 +641,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
               </div>
               <p className="text-[10.5px] text-slate-400 mt-1.5">
                 {previewMode === "readable"
-                  ? "Left = raw source · right = how the email reads. Variables show as chips; multi-option spintax is collapsed to its first option."
+                  ? "Type normally — line breaks become paragraphs on save. {{variables}} show as chips; { A | B } spintax is collapsed to its first option in the preview."
                   : "Right pane rendered with sample contact values. Actual sends use each lead's real data."}
               </p>
             </div>

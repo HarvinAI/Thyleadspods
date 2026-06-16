@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FileText, Search, Loader2, RefreshCw, Flame, Snowflake, Thermometer, CircleDot, Megaphone, ExternalLink } from "lucide-react";
-import { htmlToPlainPreview, expandSpintax, type Temperature } from "@/lib/templates-helpers";
+import { FileText, Search, Loader2, RefreshCw, Flame, Snowflake, Thermometer, CircleDot, Megaphone, ExternalLink, X } from "lucide-react";
+import { htmlToPlainPreview, templateBodyToHtml, type Temperature } from "@/lib/templates-helpers";
 
 type Lifecycle = "running" | "past" | "managed";
 
@@ -29,6 +29,8 @@ export default function ClientTemplatesPortal({ projectId, clientName }: { proje
   const [search, setSearch] = useState("");
   const [tempFilter, setTempFilter] = useState<"all" | Temperature>("all");
   const [lifecycleFilter, setLifecycleFilter] = useState<"all" | Lifecycle>("all");
+  const [viewing, setViewing] = useState<TemplateRow | null>(null);
+  const [viewMode, setViewMode] = useState<"readable" | "example">("readable");
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -70,6 +72,7 @@ export default function ClientTemplatesPortal({ projectId, clientName }: { proje
   }), [templates]);
 
   return (
+    <>
     <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3 flex-wrap">
         <div className="min-w-0">
@@ -142,9 +145,9 @@ export default function ClientTemplatesPortal({ projectId, clientName }: { proje
             {filtered.map((t) => {
               const ts = tempStyle(t.temperature);
               const ls = lifeStyle(t.lifecycle);
-              const preview = htmlToPlainPreview(expandSpintax(t.body), 200);
+              const preview = htmlToPlainPreview(templateBodyToHtml(t.body, "sample"), 220);
               return (
-                <li key={t.id} className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col gap-3">
+                <li key={t.id} onClick={() => { setViewMode("readable"); setViewing(t); }} className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col gap-3 cursor-pointer hover:border-[#6800FF]/40 hover:shadow-sm transition-colors">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <h3 className="text-[14px] font-semibold text-slate-900 truncate" title={t.name}>{t.name}</h3>
@@ -155,6 +158,7 @@ export default function ClientTemplatesPortal({ projectId, clientName }: { proje
                     {t.subject && <p className="text-[12px] text-slate-700 mt-1 truncate font-medium">Subject: {t.subject}</p>}
                   </div>
                   {preview && <p className="text-[11.5px] text-slate-500 leading-relaxed line-clamp-3">{preview}</p>}
+                  <span className="text-[10.5px] font-semibold text-[#6800FF]">Click to read full email →</span>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className={`inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${ts.cls}`}>
                       {ts.icon}{t.temperature}
@@ -190,6 +194,55 @@ export default function ClientTemplatesPortal({ projectId, clientName }: { proje
         )}
       </div>
     </section>
+
+    {viewing && (
+      <div className="fixed inset-0 z-50 bg-white flex flex-col">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-[16px] font-bold text-slate-900 truncate">{viewing.name}</h2>
+            {viewing.subject && <p className="text-[12px] text-slate-500 mt-0.5 truncate">Subject: {viewing.subject}</p>}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="inline-flex items-center gap-1 bg-slate-100 rounded-md p-0.5">
+              <button onClick={() => setViewMode("readable")} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded ${viewMode === "readable" ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500"}`}>Readable</button>
+              <button onClick={() => setViewMode("example")} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded ${viewMode === "example" ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500"}`}>Example contact</button>
+            </div>
+            <button onClick={() => setViewing(null)} className="p-2 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={18} /></button>
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto">
+          <div className="max-w-3xl mx-auto w-full px-6 py-8">
+            <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+              {viewing.subject && (
+                <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Subject</p>
+                  <p className="text-[15px] font-semibold text-slate-900 mt-0.5" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(viewing.subject, viewMode === "readable" ? "chips" : "sample") }} />
+                </div>
+              )}
+              <div className="px-6 py-6 text-[15px] leading-relaxed text-slate-800 [&_div]:min-h-[0.5em]" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(viewing.body, viewMode === "readable" ? "chips" : "sample") }} />
+            </div>
+            {viewing.linkedCampaigns.length > 0 && (
+              <div className="mt-5">
+                <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 mb-2">Used in {viewing.linkedCampaigns.length} campaign{viewing.linkedCampaigns.length === 1 ? "" : "s"}</p>
+                <ul className="space-y-1.5">
+                  {viewing.linkedCampaigns.map((c) => (
+                    <li key={c.id} className="flex items-center gap-2 text-[12.5px] text-slate-700">
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${c.status === "active" ? "bg-emerald-500" : c.status === "paused" ? "bg-amber-500" : "bg-slate-300"}`} />
+                      <span className="truncate flex-1">{c.name}</span>
+                      <span className="text-slate-400 tabular-nums text-[11.5px]">{c.positive}/{c.sent.toLocaleString()}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <p className="text-[11px] text-slate-400 mt-4">
+              {viewMode === "readable" ? "Variables like {{first_name}} are filled with each recipient's real details when sent." : "Shown with sample values for an example contact."}
+            </p>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }
 
