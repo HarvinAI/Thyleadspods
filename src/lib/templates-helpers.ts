@@ -40,6 +40,45 @@ export function parseEmailFile(content: string, ext: string): { subject: string;
   return { subject: "", body: content };
 }
 
+// Smartlead bodies embed "spintax": { option A | option B | option C }. Shown raw
+// it's unreadable, so we collapse each block to its first option. Double-brace
+// {{variables}} are protected first so they're never mistaken for spintax, using a
+// control-char sentinel so real digits in the surrounding text are never touched.
+const SENT = String.fromCharCode(1);
+const RESTORE_RE = new RegExp(SENT + "(\\d+)" + SENT, "g");
+
+export function expandSpintax(text: string): string {
+  if (!text) return text;
+  const vars: string[] = [];
+  let s = text.replace(/\{\{[^{}]*\}\}/g, (m) => { vars.push(m); return SENT + (vars.length - 1) + SENT; });
+  let prev = "";
+  let guard = 0;
+  while (prev !== s && guard < 60) {
+    prev = s;
+    s = s.replace(/\{([^{}]*)\}/g, (full, inner: string) => (inner.includes("|") ? inner.split("|")[0].trim() : full));
+    guard++;
+  }
+  s = s.replace(RESTORE_RE, (_, i: string) => vars[Number(i)] || "");
+  return s;
+}
+
+const SAMPLE_VALUES: Record<string, string> = {
+  first_name: "Alex", last_name: "Morgan", name: "Alex Morgan",
+  company_name: "Acme Corp", company: "Acme Corp", organization: "Acme Corp",
+  email_address: "alex@acme.com", email: "alex@acme.com",
+  title: "Head of Growth", job_title: "Head of Growth",
+  product_name: "your product", recent_topic: "your recent launch",
+  sl_time_of_day: "morning", sender_name: "the team", website: "acme.com", location: "New York",
+};
+
+// Replace {{variables}} with realistic sample values for a "preview" rendering.
+export function fillSampleVariables(text: string, overrides: Record<string, string> = {}): string {
+  return expandSpintax(text).replace(/\{\{\s*([^{}|]+?)\s*\}\}/g, (full, raw: string) => {
+    const key = raw.trim().toLowerCase().replace(/\s+/g, "_");
+    return overrides[key] ?? SAMPLE_VALUES[key] ?? raw.trim().replace(/_/g, " ");
+  });
+}
+
 export function htmlToPlainPreview(html: string, maxChars = 180): string {
   const stripped = html
     .replace(/<style[\s\S]*?<\/style>/gi, "")

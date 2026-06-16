@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, Flame, Snowflake, Thermometer, CircleDot, ExternalLink, RefreshCw, Save } from "lucide-react";
-import { htmlToPlainPreview, parseEmailFile, type Temperature } from "@/lib/templates-helpers";
+import { htmlToPlainPreview, parseEmailFile, expandSpintax, fillSampleVariables, type Temperature } from "@/lib/templates-helpers";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { templatesKey } from "@/lib/tab-endpoints";
 
@@ -248,11 +248,32 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
   );
 }
 
+function RenderWithVars({ text }: { text: string }) {
+  const expanded = expandSpintax(text || "");
+  const parts = expanded.split(/(\{\{[^{}]+\}\}|\n)/g);
+  return (
+    <>
+      {parts.map((p, i) => {
+        if (p === "\n") return <br key={i} />;
+        const m = p.match(/^\{\{\s*([^{}]+?)\s*\}\}$/);
+        if (m) {
+          return (
+            <span key={i} className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded bg-[#f0e6ff] text-[#6800FF] text-[11.5px] font-medium align-baseline">
+              {m[1].trim()}
+            </span>
+          );
+        }
+        return <span key={i}>{p}</span>;
+      })}
+    </>
+  );
+}
+
 function TemplateCard({ t, onEdit, onDelete }: { t: TemplateRow; onEdit: () => void; onDelete: () => void }) {
   const tempStyle = temperatureStyle(t.temperature);
   const statusStyle = statusBadgeStyle(t.status);
   const lifecycleSty = lifecycleStyle(t.lifecycle);
-  const preview = htmlToPlainPreview(t.body, 200) || (t.subject ? "" : "(empty body)");
+  const preview = htmlToPlainPreview(expandSpintax(t.body), 200) || (t.subject ? "" : "(empty body)");
   const isFromSmartlead = t.source === "smartlead-import";
 
   return (
@@ -392,6 +413,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
   const [tagsInput, setTagsInput] = useState((editing?.tags || []).join(", "));
   const [status, setStatus] = useState<Status>(editing?.status || "draft");
   const [linkedIds, setLinkedIds] = useState<number[]>(editing?.linkedCampaignIds || []);
+  const [previewMode, setPreviewMode] = useState<"readable" | "example">("readable");
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -480,7 +502,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-white w-full max-w-5xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><FileText size={15} /></span>
@@ -603,14 +625,43 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
               />
             </div>
             <div className="col-span-2">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Body</label>
-              <textarea
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                rows={10}
-                placeholder="Email body (HTML or plain text)"
-                className="mt-1 w-full px-3 py-2 text-[12.5px] font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 resize-y"
-              />
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Body</label>
+                <div className="inline-flex items-center gap-1 bg-slate-100 rounded-md p-0.5">
+                  <button type="button" onClick={() => setPreviewMode("readable")} className={`px-2 py-0.5 text-[10.5px] font-semibold rounded ${previewMode === "readable" ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500"}`}>Readable</button>
+                  <button type="button" onClick={() => setPreviewMode("example")} className={`px-2 py-0.5 text-[10.5px] font-semibold rounded ${previewMode === "example" ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500"}`}>Example contact</button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <textarea
+                  value={body}
+                  onChange={(e) => setBody(e.target.value)}
+                  rows={14}
+                  placeholder="Email body (HTML or plain text)"
+                  className="w-full px-3 py-2 text-[12.5px] font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 resize-y"
+                />
+                <div className="rounded-lg border border-slate-200 bg-white p-3.5 overflow-y-auto text-[13px] leading-relaxed text-slate-700" style={{ maxHeight: "360px" }}>
+                  {(subject || body) ? (
+                    <>
+                      {subject && (
+                        <div className="pb-2 mb-3 border-b border-slate-100 text-[12px] text-slate-500">
+                          Subject: <span className="text-slate-800 font-semibold">{previewMode === "readable" ? <RenderWithVars text={subject} /> : fillSampleVariables(subject)}</span>
+                        </div>
+                      )}
+                      {previewMode === "readable"
+                        ? <div className="whitespace-pre-wrap"><RenderWithVars text={body} /></div>
+                        : <div className="whitespace-pre-wrap">{fillSampleVariables(body)}</div>}
+                    </>
+                  ) : (
+                    <p className="text-[12px] text-slate-400 italic">Your email preview will appear here as you type.</p>
+                  )}
+                </div>
+              </div>
+              <p className="text-[10.5px] text-slate-400 mt-1">
+                {previewMode === "readable"
+                  ? "Variables like {{first_name}} are shown as chips; multi-option spintax is collapsed to its first option."
+                  : "Preview rendered with sample contact values. Actual sends use each lead's real data."}
+              </p>
             </div>
             <div>
               <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Status</label>

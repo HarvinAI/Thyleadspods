@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileText, Search, Loader2, RefreshCw, Flame, Snowflake, Thermometer, CircleDot, Megaphone, ExternalLink } from "lucide-react";
-import { htmlToPlainPreview, type Temperature } from "@/lib/templates-helpers";
+import { htmlToPlainPreview, expandSpintax, type Temperature } from "@/lib/templates-helpers";
 
 type Lifecycle = "running" | "past" | "managed";
 
@@ -142,7 +142,7 @@ export default function ClientTemplatesPortal({ projectId, clientName }: { proje
             {filtered.map((t) => {
               const ts = tempStyle(t.temperature);
               const ls = lifeStyle(t.lifecycle);
-              const preview = htmlToPlainPreview(t.body, 200);
+              const preview = htmlToPlainPreview(expandSpintax(t.body), 200);
               return (
                 <li key={t.id} className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col gap-3">
                   <div className="min-w-0">
