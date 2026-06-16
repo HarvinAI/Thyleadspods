@@ -97,11 +97,13 @@ export default function CampaignDetails({
   clientName,
   editCampaignId,
   onConsumedEditId,
+  surfacedIds,
 }: {
   projectId: string;
   clientName?: string;
   editCampaignId?: string | null;
   onConsumedEditId?: () => void;
+  surfacedIds?: Array<string | number>;
 }) {
   const router = useRouter();
   const { user } = useAuth();
@@ -197,12 +199,19 @@ export default function CampaignDetails({
       });
     }
 
-    return rows.sort((a, b) => {
+    const sorted = rows.sort((a, b) => {
       const aDate = a.local?.createdAt || a.smartlead?.created_at || "";
       const bDate = b.local?.createdAt || b.smartlead?.created_at || "";
       return bDate.localeCompare(aDate);
     });
-  }, [campaigns, smartleadCampaigns]);
+
+    // Only surface the campaigns the admin explicitly picked for this client.
+    // When no selection exists yet, show everything (unchanged behaviour).
+    // Unlinked drafts (no Smartlead id) always stay so new campaigns are visible.
+    const surfaced = new Set((surfacedIds || []).map((v) => String(v).trim()).filter(Boolean));
+    if (surfaced.size === 0) return sorted;
+    return sorted.filter((r) => r.smartleadCampaignId == null || surfaced.has(String(r.smartleadCampaignId)));
+  }, [campaigns, smartleadCampaigns, surfacedIds]);
 
   async function editInWizard(c: LocalCampaign) {
     if (!c.smartleadCampaignId) { setEditing(c); setShowForm(true); return; }

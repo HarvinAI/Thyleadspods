@@ -1299,6 +1299,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             clientName={clientName}
             editCampaignId={pendingEditCampaignId}
             onConsumedEditId={consumeEditCampaignId}
+            surfacedIds={project?.smartleadCampaignIds || []}
           />
           </div>
         )}
