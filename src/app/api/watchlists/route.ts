@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Watchlist from "@/lib/models/watchlist";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { clientOwnsProject } from "@/lib/portal-access";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -18,9 +19,11 @@ const ALLOWED = ["superadmin", "admin", "pod"];
 export async function GET(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
   const role = await actorRole(actor);
-  if (!ALLOWED.includes(role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  if (!ALLOWED.includes(role) && !(await clientOwnsProject(actor, projectId))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   await connectDB();
   const lists = await Watchlist.find({ projectId }).sort({ createdAt: -1 }).select("name createdBy acctKeys createdAt").lean<{ _id: unknown; name?: string; createdBy?: string; acctKeys?: string[]; createdAt?: Date }[]>();

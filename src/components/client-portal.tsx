@@ -4,16 +4,19 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
-import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw } from "lucide-react";
+import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target } from "lucide-react";
 import { isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
 import ClientInbox from "@/components/client/client-inbox";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
+import LookalikeSection from "@/components/client/lookalike-section";
+import AccountIntelligence from "@/components/client/account-intelligence";
 import ClientLeadsPortal from "@/components/client/client-leads-portal";
 import ClientTemplatesPortal from "@/components/client/client-templates-portal";
 import IntakeForm, { emptyAnswers, type IntakeAnswers } from "@/components/onboarding/intake-form";
+import { useCachedFetch } from "@/lib/use-cached-fetch";
 
 interface RemarkData {
   remark: string;
@@ -44,25 +47,32 @@ const CLIENT_LOGO_DOMAINS: Record<string, string> = {
   infeedo: "infeedo.ai",
 };
 
-function clientLogoDomain(name: string): string | null {
+function normalizeDomain(raw: string): string {
+  return (raw || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+}
+
+function clientLogoDomain(name: string, websiteUrl?: string): string | null {
+  const fromSite = normalizeDomain(websiteUrl || "");
+  if (fromSite) return fromSite;
   if (!name) return null;
   const key = name.toLowerCase().replace(/[^a-z0-9]/g, "");
   return CLIENT_LOGO_DOMAINS[key] || `${key}.com`;
 }
 
-function ClientLogo({ name, size = 56 }: { name: string; size?: number }) {
-  const domain = clientLogoDomain(name);
-  // Try multiple logo providers in order. Clearbit sometimes 404s after its
-  // HubSpot acquisition; Google's s2/favicons endpoint always resolves because
-  // it can fall back to a rendered letter icon from the live site. If everything
-  // fails we render a gradient initial avatar.
-  const sources = domain
-    ? [
-        `https://logo.clearbit.com/${domain}`,
-        `https://icons.duckduckgo.com/ip3/${domain}.ico`,
-        `https://www.google.com/s2/favicons?domain=${domain}&sz=128`,
-      ]
-    : [];
+function ClientLogo({ name, size = 56, websiteUrl, logoUrl }: { name: string; size?: number; websiteUrl?: string; logoUrl?: string }) {
+  const domain = clientLogoDomain(name, websiteUrl);
+  // Prefer an admin-set logoUrl, then Clearbit (best quality), then Google's
+  // high-res favicon. If every source fails we render a gradient initial avatar
+  // (never a generic globe).
+  const sources = [
+    ...(logoUrl ? [logoUrl] : []),
+    ...(domain
+      ? [
+          `https://logo.clearbit.com/${domain}`,
+          `https://www.google.com/s2/favicons?domain=${domain}&sz=128`,
+        ]
+      : []),
+  ];
   const [srcIdx, setSrcIdx] = useState(0);
   const [failed, setFailed] = useState(false);
   const initial = (name || "?").trim().charAt(0).toUpperCase() || "?";
@@ -357,6 +367,9 @@ export default function ClientPortal() {
     inbox: Inbox,
     accounts: Building2,
     leads: Users,
+    watchlist: Star,
+    lookalike: Target,
+    intelligence: Sparkles,
     templates: FileText,
     reports: BarChart3,
     mailboxes: Mail,
@@ -437,7 +450,7 @@ export default function ClientPortal() {
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex">
       <aside className="w-60 shrink-0 bg-white border-r border-slate-200 flex flex-col sticky top-0 h-screen">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-3">
-          <ClientLogo name={user.name} size={36} />
+          <ClientLogo name={project?.clientName || user.name} size={36} websiteUrl={project?.websiteUrl} logoUrl={project?.logoUrl} />
           <div className="min-w-0">
             <p className="text-[14px] font-bold text-slate-900 leading-tight truncate">{user.name}</p>
             <p className="text-[10px] font-medium text-slate-500 leading-tight mt-0.5">by Thyleads</p>
@@ -480,7 +493,7 @@ export default function ClientPortal() {
       </aside>
 
       <div className={`flex-1 min-w-0 w-full ${activeTab === "inbox" ? "h-screen overflow-hidden" : "px-6 lg:px-10 py-6"}`}>
-        {activeTab !== "meetings" && activeTab !== "onboarding" && activeTab !== "inbox" && (
+        {activeTab !== "meetings" && activeTab !== "onboarding" && activeTab !== "inbox" && activeTab !== "lookalike" && activeTab !== "intelligence" && activeTab !== "reports" && (
           <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
             <div>
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
@@ -493,11 +506,13 @@ export default function ClientPortal() {
                     ? `${accounts?.total || 0} target accounts in your TAL`
                     : activeTab === "leads"
                       ? "Lead list managed by your Thyleads team"
-                      : activeTab === "templates"
-                        ? "Email templates used across your campaigns"
-                        : activeTab === "mailboxes"
-                          ? "Sending mailboxes, domains, and servers"
-                          : "Periodic performance reports"}
+                      : activeTab === "watchlist"
+                        ? "Curated account shortlists from your Thyleads team"
+                        : activeTab === "templates"
+                          ? "Email templates used across your campaigns"
+                          : activeTab === "mailboxes"
+                            ? "Sending mailboxes, domains, and servers"
+                            : "Periodic performance reports"}
               </p>
             </div>
           </div>
@@ -595,19 +610,25 @@ export default function ClientPortal() {
           />
         )}
 
+        {activeTab === "watchlist" && projectId && (
+          <PortalWatchlistView projectId={projectId} actorEmail={user.email} />
+        )}
+
+        {activeTab === "lookalike" && projectId && (
+          <LookalikeSection projectId={projectId} actorEmail={user.email} />
+        )}
+
+        {activeTab === "intelligence" && projectId && (
+          <AccountIntelligence projectId={projectId} actorEmail={user.email} readOnly />
+        )}
+
         {activeTab === "reports" && (
-          <section className="bg-white border border-slate-200 rounded-xl p-10">
-            <div className="flex flex-col items-center text-center max-w-md mx-auto">
-              <div className="w-12 h-12 rounded-xl bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center mb-4">
-                <BarChart3 size={22} />
-              </div>
-              <h2 className="text-base font-semibold text-slate-800">Reports</h2>
-              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-                Weekly and monthly performance reports for your campaigns will land here.
-              </p>
-              <span className="mt-4 inline-flex items-center px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[10px] font-semibold uppercase tracking-wider">Coming soon</span>
-            </div>
-          </section>
+          <ReportsView
+            clientName={project?.clientName || user.name}
+            meetings={meetings}
+            smartlead={smartlead}
+            loading={smartleadLoading}
+          />
         )}
       </div>
 
@@ -2204,5 +2225,182 @@ function AccountsSection({ groups, columns, loading, error }: { groups: ClientAc
         </div>
       </div>
     </section>
+  );
+}
+
+type ReportSmartlead = {
+  campaigns: Array<{ campaign_id: number; name: string; status: string; total_count?: number; sent_count?: number; reply_count?: number; positive_reply_count?: number; bounce_count?: number }>;
+  totals: { sent: number; replies: number; positiveReplies: number; bounces: number; replyRate: number; positiveReplyRate: number; bounceRate: number };
+  configured: boolean;
+} | null;
+
+function pct(n: number): string {
+  return `${(n || 0).toFixed(1)}%`;
+}
+
+function ReportsView({ clientName, meetings, smartlead, loading }: { clientName: string; meetings: ClientDetail[]; smartlead: ReportSmartlead; loading: boolean }) {
+  const meetingCounts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const m of meetings) c[m.meetingStatus] = (c[m.meetingStatus] || 0) + 1;
+    return c;
+  }, [meetings]);
+  const booked = (meetingCounts.scheduled || 0) + (meetingCounts.done || 0) + (meetingCounts.pipeline || 0) + (meetingCounts.signupInitiated || 0) + (meetingCounts.signupCompleted || 0) + (meetingCounts.firstTransactionDone || 0);
+  const totals = smartlead?.totals;
+  const campaigns = smartlead?.campaigns || [];
+
+  if (loading && !smartlead) {
+    return <div className="bg-white border border-slate-200 rounded-xl py-20 text-center text-slate-400"><Loader2 size={16} className="animate-spin inline mr-2" /> Building your report…</div>;
+  }
+
+  const cards = [
+    { label: "Emails sent", value: (totals?.sent || 0).toLocaleString(), sub: `${campaigns.length} campaign${campaigns.length === 1 ? "" : "s"}` },
+    { label: "Replies", value: (totals?.replies || 0).toLocaleString(), sub: pct(totals?.replyRate || 0) },
+    { label: "Positive replies", value: (totals?.positiveReplies || 0).toLocaleString(), sub: pct(totals?.positiveReplyRate || 0) },
+    { label: "Meetings booked", value: booked.toLocaleString(), sub: `${meetingCounts.done || 0} completed` },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Reports</h1>
+        <p className="text-sm text-slate-500 mt-1">Performance summary across {clientName}&apos;s outbound campaigns</p>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {cards.map((c) => (
+          <div key={c.label} className="bg-white border border-slate-200 rounded-xl p-5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{c.label}</p>
+            <p className="text-2xl font-bold text-slate-900 mt-1.5 tabular-nums">{c.value}</p>
+            <p className="text-[12px] text-slate-500 mt-0.5">{c.sub}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-2">
+          <BarChart3 size={16} className="text-[#6800FF]" />
+          <h2 className="text-[15px] font-bold text-slate-800">Per-campaign performance</h2>
+        </div>
+        {campaigns.length === 0 ? (
+          <div className="py-16 text-center text-[13px] text-slate-400">No campaign data yet. Reports populate as your campaigns send.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-[13px]">
+              <thead>
+                <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-100">
+                  <th className="px-5 py-2.5">Campaign</th>
+                  <th className="px-3 py-2.5 text-right">Sent</th>
+                  <th className="px-3 py-2.5 text-right">Replies</th>
+                  <th className="px-3 py-2.5 text-right">Reply rate</th>
+                  <th className="px-3 py-2.5 text-right">Positive</th>
+                  <th className="px-5 py-2.5 text-right">Bounced</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {campaigns.map((c) => {
+                  const sent = c.sent_count || 0;
+                  const replies = c.reply_count || 0;
+                  const rate = sent > 0 ? (replies / sent) * 100 : 0;
+                  return (
+                    <tr key={c.campaign_id} className="hover:bg-slate-50">
+                      <td className="px-5 py-3 font-medium text-slate-800 max-w-[320px] truncate">{c.name}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-slate-700">{sent.toLocaleString()}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-slate-700">{replies.toLocaleString()}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-slate-700">{pct(rate)}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-emerald-700 font-semibold">{(c.positive_reply_count || 0).toLocaleString()}</td>
+                      <td className="px-5 py-3 text-right tabular-nums text-slate-500">{(c.bounce_count || 0).toLocaleString()}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type WatchlistRow = { id: string; name: string; count: number; createdAt: string | null };
+type PortalAcct = { domain: string; company?: string; extras?: Record<string, string>; score?: number | null };
+
+function PortalWatchlistView({ projectId, actorEmail }: { projectId: string; actorEmail: string }) {
+  const listKey = actorEmail ? `/api/watchlists?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null;
+  const { data: listData, loading: listLoading } = useCachedFetch<{ watchlists?: WatchlistRow[] }>(listKey);
+  const watchlists = useMemo(() => listData?.watchlists || [], [listData?.watchlists]);
+  const [activeId, setActiveId] = useState("");
+  const selectedId = activeId || watchlists[0]?.id || "";
+
+  const acctKey = selectedId && actorEmail
+    ? `/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&watchlist=${encodeURIComponent(selectedId)}&withDnc=1&limit=500&cursor=0&sort=final_score_desc`
+    : null;
+  const { data: acctData, loading: acctLoading } = useCachedFetch<{ items?: PortalAcct[]; total?: number }>(acctKey);
+  const accounts = useMemo(() => acctData?.items || [], [acctData?.items]);
+
+  if (listLoading && watchlists.length === 0) {
+    return <div className="bg-white border border-slate-200 rounded-xl py-20 text-center text-slate-400"><Loader2 size={16} className="animate-spin inline mr-2" /> Loading watchlists…</div>;
+  }
+  if (watchlists.length === 0) {
+    return (
+      <section className="bg-white border border-slate-200 rounded-xl p-10">
+        <div className="flex flex-col items-center text-center max-w-md mx-auto">
+          <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-4"><Star size={22} /></div>
+          <h2 className="text-base font-semibold text-slate-800">No watchlists yet</h2>
+          <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">Your Thyleads team will share curated account shortlists here.</p>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-[240px_1fr] gap-5 items-start">
+      <div className="bg-white border border-slate-200 rounded-xl p-2 space-y-1">
+        {watchlists.map((w) => {
+          const on = w.id === selectedId;
+          return (
+            <button key={w.id} onClick={() => setActiveId(w.id)} className={`w-full text-left px-3 py-2.5 rounded-lg flex items-center justify-between gap-2 transition-colors ${on ? "bg-amber-50 text-amber-800" : "text-slate-700 hover:bg-slate-50"}`}>
+              <span className="inline-flex items-center gap-2 min-w-0"><Star size={13} className={on ? "text-amber-500" : "text-slate-400"} /> <span className="truncate text-[13px] font-medium">{w.name}</span></span>
+              <span className={`text-[10px] tabular-nums rounded px-1.5 py-0.5 ${on ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-500"}`}>{w.count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        {acctLoading && accounts.length === 0 ? (
+          <div className="py-16 text-center text-[13px] text-slate-400"><Loader2 size={14} className="animate-spin inline mr-2" /> Loading accounts…</div>
+        ) : accounts.length === 0 ? (
+          <div className="py-16 text-center text-[13px] text-slate-400">No accounts in this watchlist yet.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-[13px]">
+              <thead>
+                <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-100">
+                  <th className="px-5 py-2.5">Account</th>
+                  <th className="px-3 py-2.5">Category</th>
+                  <th className="px-5 py-2.5 text-right">Score</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {accounts.map((a) => {
+                  const name = a.company || a.domain;
+                  const cat = a.extras?.["category"] || a.extras?.["Category"] || a.extras?.["new_category"] || "";
+                  return (
+                    <tr key={a.domain} className="hover:bg-slate-50">
+                      <td className="px-5 py-3">
+                        <div className="font-semibold text-slate-800 truncate max-w-[360px]">{name}</div>
+                        <div className="text-[12px] text-slate-400 truncate">{a.domain}</div>
+                      </td>
+                      <td className="px-3 py-3 text-slate-600 truncate max-w-[200px]">{cat || "—"}</td>
+                      <td className="px-5 py-3 text-right tabular-nums font-semibold text-slate-700">{typeof a.score === "number" ? Math.round(a.score) : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

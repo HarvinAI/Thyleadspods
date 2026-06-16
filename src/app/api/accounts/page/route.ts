@@ -14,6 +14,7 @@ import { isDemoProject, demoAccountsList } from "@/lib/demo-data";
 import { syncFromGoogleSheet, recordSyncError } from "@/lib/accounts-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
 import { runOnceAwait } from "@/lib/background-sync";
+import { clientOwnsProject } from "@/lib/portal-access";
 
 const ACCT_SYNC_TTL_MS = 60_000;
 
@@ -63,11 +64,13 @@ function bandFilter(band: string): Record<string, unknown> | null {
 export async function GET(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
   const role = await actorRole(actor);
-  if (role !== "superadmin" && role !== "admin" && role !== "pod") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  if (role !== "superadmin" && role !== "admin" && role !== "pod") {
+    if (!(await clientOwnsProject(actor, projectId))) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+  }
 
   if (isDemoProject(projectId)) {
     const demo = demoAccountsList() as {

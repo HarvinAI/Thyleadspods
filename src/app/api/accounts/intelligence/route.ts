@@ -7,6 +7,7 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { isDemoProject, demoIntelligence } from "@/lib/demo-data";
 import { configuredProviders, isNewsConfigured, normalizeWindowDays, searchCompanyNews, type NewsItem } from "@/lib/news-search";
 import { extractProjectSignals } from "@/lib/account-signals-store";
+import { clientOwnsProject } from "@/lib/portal-access";
 
 export const maxDuration = 120;
 export const dynamic = "force-dynamic";
@@ -33,11 +34,13 @@ const BATCH_SIZE = 40;
 export async function GET(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
   const role = await actorRole(actor);
-  if (!["superadmin", "admin", "pod"].includes(role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  if (!["superadmin", "admin", "pod"].includes(role)) {
+    if (!(await clientOwnsProject(actor, projectId))) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+  }
   if (isDemoProject(projectId)) return NextResponse.json(demoIntelligence());
 
   await connectDB();

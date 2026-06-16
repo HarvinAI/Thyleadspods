@@ -1551,8 +1551,11 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
     inbox: "All replies received across campaigns, with categories",
     accounts: "The target-accounts sheet you maintain for this client",
     leads: "The leads sheet with full name, title, LinkedIn, etc",
+    watchlist: "Curated account shortlists shared with this client",
+    lookalike: "Find look-a-like accounts similar to a seed domain",
+    intelligence: "Latest news & buying-signal intelligence per account",
     templates: "Templates used across the client's campaigns, with hot/cold",
-    reports: "Periodic performance reports (not yet built)",
+    reports: "Periodic performance reports for the client's campaigns",
     mailboxes: "Sending mailboxes, domains, and SMTP servers",
     onboarding: "Onboarding form + project document uploads",
   };

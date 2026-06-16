@@ -99,6 +99,9 @@ export async function GET(req: NextRequest) {
   await connectDB();
   const now = new Date();
   const scheduledKeys = await ScheduledSend.distinct("threadKey", { status: "pending", campaignId: { $in: ids } }) as string[];
+  // The client inbox only shows threads that actually received a reply — threads
+  // with no reply ("No replies in this thread yet") just confuse the client.
+  filter.replyCount = { $gt: 0 };
   switch (folder) {
     case "unread": filter.locallyReadAt = null; filter.archivedAt = null; break;
     case "important": filter.starred = true; break;
@@ -106,12 +109,12 @@ export async function GET(req: NextRequest) {
     case "reminders": filter.reminderAt = { $ne: null }; break;
     case "archived": filter.archivedAt = { $ne: null }; break;
     case "sent": filter.hasSentReply = true; filter.archivedAt = null; break;
-    case "scheduled": filter.threadKey = scheduledKeys.length > 0 ? { $in: scheduledKeys } : "__none__"; break;
-    case "drafts": case "untracked": filter.threadKey = "__none__"; break;
+    case "scheduled": delete filter.replyCount; filter.threadKey = scheduledKeys.length > 0 ? { $in: scheduledKeys } : "__none__"; break;
+    case "drafts": case "untracked": delete filter.replyCount; filter.threadKey = "__none__"; break;
     case "inbox": default: filter.archivedAt = null; break;
   }
 
-  const scope = { campaignId: { $in: ids } };
+  const scope = { campaignId: { $in: ids }, replyCount: { $gt: 0 } };
   const [threads, total, campaignsAgg, unreadCount, availableCategories, folderCounts] = await Promise.all([
     InboxThread.find(filter)
       .sort({ lastReplyAt: -1 })

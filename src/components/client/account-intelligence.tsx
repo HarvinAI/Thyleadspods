@@ -94,7 +94,7 @@ function fmtDate(iso: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
 }
 
-export default function AccountIntelligence({ projectId, actorEmail }: { projectId: string; actorEmail: string }) {
+export default function AccountIntelligence({ projectId, actorEmail, readOnly = false }: { projectId: string; actorEmail: string; readOnly?: boolean }) {
   const { data, loading, error, refresh: load } = useCachedFetch<Payload>(actorEmail ? `/api/accounts/intelligence?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}` : null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMsg, setRefreshMsg] = useState("");
@@ -266,7 +266,7 @@ export default function AccountIntelligence({ projectId, actorEmail }: { project
                 <option value={60}>Last 60 days</option>
               </select>
             </div>
-            {batch ? (
+            {readOnly ? null : batch ? (
               <button onClick={() => { cancelRef.current = true; }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg">
                 <X size={12} /> Stop batch
               </button>
@@ -392,7 +392,7 @@ export default function AccountIntelligence({ projectId, actorEmail }: { project
               categoryFilter={categoryFilter}
               expanded={expanded.has(a.domain)}
               onToggle={() => setExpanded((prev) => { const n = new Set(prev); if (n.has(a.domain)) n.delete(a.domain); else n.add(a.domain); return n; })}
-              onRefresh={() => refresh({ domains: [a.domain] })}
+              onRefresh={readOnly ? undefined : () => refresh({ domains: [a.domain] })}
             />
           ))}
         </div>
@@ -468,7 +468,7 @@ function AccountCard({ account, categoryFilter, expanded, onToggle, onRefresh }:
   categoryFilter: NewsCategory | "all";
   expanded: boolean;
   onToggle: () => void;
-  onRefresh: () => void;
+  onRefresh?: () => void;
 }) {
   const visibleItems = useMemo(() => {
     if (categoryFilter === "all") return account.items;
@@ -520,9 +520,11 @@ function AccountCard({ account, categoryFilter, expanded, onToggle, onRefresh }:
           {visibleItems.length === 0 ? (
             <div className="flex items-center justify-between gap-2 flex-wrap text-[11.5px] text-slate-500 py-3">
               <span>{account.items.length === 0 ? "No news fetched for this account yet." : `No items in the "${CATEGORY_META[categoryFilter as NewsCategory]?.label || categoryFilter}" category.`}</span>
-              <button onClick={onRefresh} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-[#6800FF] bg-[#6800FF]/10 hover:bg-[#6800FF]/15 rounded-lg">
-                <Sparkles size={11} /> Fetch now
-              </button>
+              {onRefresh && (
+                <button onClick={onRefresh} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-[#6800FF] bg-[#6800FF]/10 hover:bg-[#6800FF]/15 rounded-lg">
+                  <Sparkles size={11} /> Fetch now
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 pt-3">
