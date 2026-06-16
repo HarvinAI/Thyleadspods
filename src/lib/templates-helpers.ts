@@ -79,6 +79,33 @@ export function fillSampleVariables(text: string, overrides: Record<string, stri
   });
 }
 
+function sampleFor(rawKey: string): string {
+  const key = rawKey.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return SAMPLE_VALUES[key] ?? rawKey.trim().replace(/[_-]/g, " ");
+}
+
+const VAR_CHIP = (label: string) =>
+  `<span style="display:inline-block;padding:0 6px;border-radius:5px;background:#f0e6ff;color:#6800ff;font-size:0.82em;font-weight:600;line-height:1.7;white-space:nowrap">${label}</span>`;
+
+// Turn a raw template body (HTML + spintax + {{vars}}/%vars%) into safe, READABLE
+// HTML. mode "chips" shows variables as pills; mode "sample" fills example values.
+// The body's own HTML (<div>, <br>, <b>…) is preserved so it renders as an email,
+// not as visible angle-bracket markup. Script/style/event handlers are stripped.
+export function templateBodyToHtml(body: string, mode: "chips" | "sample" = "chips"): string {
+  if (!body) return "";
+  let html = expandSpintax(body);
+  html = html
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/\son\w+\s*=\s*"[^"]*"/gi, "")
+    .replace(/\son\w+\s*=\s*'[^']*'/gi, "")
+    .replace(/javascript:/gi, "");
+  const replace = (key: string) => (mode === "sample" ? sampleFor(key) : VAR_CHIP(key.trim()));
+  html = html.replace(/\{\{\s*([^{}|]+?)\s*\}\}/g, (_, k: string) => replace(k));
+  html = html.replace(/%([a-zA-Z][a-zA-Z0-9_-]*)%/g, (_, k: string) => replace(k));
+  return html;
+}
+
 export function htmlToPlainPreview(html: string, maxChars = 180): string {
   const stripped = html
     .replace(/<style[\s\S]*?<\/style>/gi, "")

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, Flame, Snowflake, Thermometer, CircleDot, ExternalLink, RefreshCw, Save } from "lucide-react";
-import { htmlToPlainPreview, parseEmailFile, expandSpintax, fillSampleVariables, type Temperature } from "@/lib/templates-helpers";
+import { htmlToPlainPreview, parseEmailFile, expandSpintax, templateBodyToHtml, type Temperature } from "@/lib/templates-helpers";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { templatesKey } from "@/lib/tab-endpoints";
 
@@ -248,27 +248,6 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
   );
 }
 
-function RenderWithVars({ text }: { text: string }) {
-  const expanded = expandSpintax(text || "");
-  const parts = expanded.split(/(\{\{[^{}]+\}\}|\n)/g);
-  return (
-    <>
-      {parts.map((p, i) => {
-        if (p === "\n") return <br key={i} />;
-        const m = p.match(/^\{\{\s*([^{}]+?)\s*\}\}$/);
-        if (m) {
-          return (
-            <span key={i} className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded bg-[#f0e6ff] text-[#6800FF] text-[11.5px] font-medium align-baseline">
-              {m[1].trim()}
-            </span>
-          );
-        }
-        return <span key={i}>{p}</span>;
-      })}
-    </>
-  );
-}
-
 function TemplateCard({ t, onEdit, onDelete }: { t: TemplateRow; onEdit: () => void; onDelete: () => void }) {
   const tempStyle = temperatureStyle(t.temperature);
   const statusStyle = statusBadgeStyle(t.status);
@@ -501,17 +480,17 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white w-full max-w-5xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 bg-white flex flex-col">
+      <div className="bg-white w-full flex-1 min-h-0 overflow-hidden flex flex-col">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><FileText size={15} /></span>
+            <span className="w-9 h-9 rounded-lg bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><FileText size={17} /></span>
             <div>
-              <h2 className="text-[14px] font-bold text-slate-900">{isEdit ? "Edit template" : "New template"}</h2>
-              <p className="text-[11px] text-slate-500">{isEdit ? "Update the template details" : "Paste, upload, or import from a campaign"}</p>
+              <h2 className="text-[16px] font-bold text-slate-900">{isEdit ? "Edit template" : "New template"}</h2>
+              <p className="text-[12px] text-slate-500">{isEdit ? "Update the template details" : "Paste, upload, or import from a campaign"}</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={15} /></button>
+          <button onClick={onClose} className="p-2 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={18} /></button>
         </div>
 
         {!isEdit && (
@@ -538,7 +517,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4 max-w-6xl mx-auto w-full">
           {!isEdit && mode === "upload" && (
             <div className="border-2 border-dashed border-slate-200 rounded-xl p-6 text-center">
               <UploadCloud size={28} className="text-slate-400 mx-auto mb-2" />
@@ -632,35 +611,38 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                   <button type="button" onClick={() => setPreviewMode("example")} className={`px-2 py-0.5 text-[10.5px] font-semibold rounded ${previewMode === "example" ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500"}`}>Example contact</button>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <textarea
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  rows={14}
-                  placeholder="Email body (HTML or plain text)"
-                  className="w-full px-3 py-2 text-[12.5px] font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 resize-y"
-                />
-                <div className="rounded-lg border border-slate-200 bg-white p-3.5 overflow-y-auto text-[13px] leading-relaxed text-slate-700" style={{ maxHeight: "360px" }}>
-                  {(subject || body) ? (
-                    <>
-                      {subject && (
-                        <div className="pb-2 mb-3 border-b border-slate-100 text-[12px] text-slate-500">
-                          Subject: <span className="text-slate-800 font-semibold">{previewMode === "readable" ? <RenderWithVars text={subject} /> : fillSampleVariables(subject)}</span>
-                        </div>
-                      )}
-                      {previewMode === "readable"
-                        ? <div className="whitespace-pre-wrap"><RenderWithVars text={body} /></div>
-                        : <div className="whitespace-pre-wrap">{fillSampleVariables(body)}</div>}
-                    </>
-                  ) : (
-                    <p className="text-[12px] text-slate-400 italic">Your email preview will appear here as you type.</p>
-                  )}
+              <div className="grid grid-cols-2 gap-4 items-stretch" style={{ minHeight: "440px" }}>
+                <div className="flex flex-col">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Source</span>
+                  <textarea
+                    value={body}
+                    onChange={(e) => setBody(e.target.value)}
+                    placeholder="Email body (HTML or plain text)"
+                    className="flex-1 w-full px-3 py-2 text-[12.5px] font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 resize-none"
+                  />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 mb-1">{previewMode === "readable" ? "Preview" : "Preview · example contact"}</span>
+                  <div className="flex-1 rounded-lg border border-slate-200 bg-white p-5 overflow-y-auto text-[14px] leading-relaxed text-slate-800">
+                    {(subject || body) ? (
+                      <>
+                        {subject && (
+                          <div className="pb-3 mb-4 border-b border-slate-100 text-[13px] text-slate-500">
+                            Subject: <span className="text-slate-900 font-semibold" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(subject, previewMode === "readable" ? "chips" : "sample") }} />
+                          </div>
+                        )}
+                        <div className="tpl-email-preview [&_div]:min-h-[0.5em]" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(body, previewMode === "readable" ? "chips" : "sample") }} />
+                      </>
+                    ) : (
+                      <p className="text-[13px] text-slate-400 italic">Your email preview will appear here as you type.</p>
+                    )}
+                  </div>
                 </div>
               </div>
-              <p className="text-[10.5px] text-slate-400 mt-1">
+              <p className="text-[10.5px] text-slate-400 mt-1.5">
                 {previewMode === "readable"
-                  ? "Variables like {{first_name}} are shown as chips; multi-option spintax is collapsed to its first option."
-                  : "Preview rendered with sample contact values. Actual sends use each lead's real data."}
+                  ? "Left = raw source · right = how the email reads. Variables show as chips; multi-option spintax is collapsed to its first option."
+                  : "Right pane rendered with sample contact values. Actual sends use each lead's real data."}
               </p>
             </div>
             <div>
@@ -723,12 +705,14 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
           {err && <div className="text-[12px] px-3 py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700">{err}</div>}
         </div>
 
-        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center justify-end gap-2">
-          <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg">Cancel</button>
-          <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg">
-            {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
-            {isEdit ? "Save changes" : "Create template"}
-          </button>
+        <div className="px-6 py-3 border-t border-slate-200 bg-slate-50/50 shrink-0">
+          <div className="max-w-6xl mx-auto w-full flex items-center justify-end gap-2">
+            <button onClick={onClose} className="px-3.5 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg">Cancel</button>
+            <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg">
+              {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+              {isEdit ? "Save changes" : "Create template"}
+            </button>
+          </div>
         </div>
       </div>
     </div>
