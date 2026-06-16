@@ -606,6 +606,8 @@ function StatusBadgeMini({ status }: { status: string }) {
     planning: "bg-slate-100 text-slate-600",
     paused: "bg-amber-50 text-amber-700",
     completed: "bg-sky-50 text-sky-700",
+    stopped: "bg-rose-50 text-rose-700",
+    drafted: "bg-slate-100 text-slate-600",
     archived: "bg-slate-100 text-slate-500",
   };
   const cls = map[status] || map.planning;

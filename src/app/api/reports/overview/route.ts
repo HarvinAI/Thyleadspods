@@ -167,7 +167,7 @@ export async function GET(req: NextRequest) {
 
   const apiKeyConfigured = !!process.env.SMARTLEAD_API_KEY;
   const totals = emptyTotals();
-  const perCampaignTotals = new Map<string, TotalsAcc & { name: string; projectId: string; localId: string | null; angles: string[] }>();
+  const perCampaignTotals = new Map<string, TotalsAcc & { name: string; projectId: string; localId: string | null; angles: string[]; status: string }>();
   const localCampByPair = new Map<string, { id: string; name: string; angles: string[]; projectId: string }>();
   for (const s of scope) {
     for (const lc of s.localCampaigns) {
@@ -212,6 +212,7 @@ export async function GET(req: NextRequest) {
         projectId: local?.projectId || (projectId || ""),
         localId: local?.id || null,
         angles: local?.angles || [],
+        status: String(a.campaign_status || "").toLowerCase(),
       });
     }));
   }
@@ -280,7 +281,10 @@ export async function GET(req: NextRequest) {
   ]).then((rows) => (rows[0]?.total as number) || 0);
 
   const allCampaigns = await ClientCampaign.find(detailFilter).lean<Array<{ status?: string; archived?: boolean }>>();
-  const activeCampaigns = allCampaigns.filter((c) => !c.archived && (c.status === "active" || c.status === "planning")).length;
+  const liveActiveCampaigns = Array.from(perCampaignTotals.values()).filter((c) => c.status === "active").length;
+  const activeCampaigns = perCampaignTotals.size > 0
+    ? liveActiveCampaigns
+    : allCampaigns.filter((c) => !c.archived && (c.status === "active" || c.status === "planning")).length;
 
   const kpis = {
     emailsSent: totals.sent,
@@ -359,7 +363,7 @@ export async function GET(req: NextRequest) {
       smartleadId: Array.from(perCampaignTotals.entries()).find(([, v]) => v === c)?.[0] || "",
       name: c.name,
       projectId: c.projectId,
-      status: local?.status || "active",
+      status: c.status || (local?.status || "").toLowerCase() || "active",
       sent: c.sent,
       opens: c.uniqueOpens,
       replies: c.uniqueReplies,
