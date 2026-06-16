@@ -143,6 +143,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
     return NextResponse.json({ error: "Forbidden — campaign not in this project" }, { status: 403 });
   }
 
+  // The client portal is read-only: only benign read-state actions are allowed.
+  // Replying, categorizing, archiving, scheduling, etc. are blocked.
+  const READ_ONLY_ACTIONS = new Set(["mark-read", "mark-unread"]);
+  if (!READ_ONLY_ACTIONS.has(String(body.action || ""))) {
+    return NextResponse.json({ error: "The client portal is read-only." }, { status: 403 });
+  }
+
   await connectDB();
 
   if (body.action === "reply") {

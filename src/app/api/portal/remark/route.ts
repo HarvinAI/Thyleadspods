@@ -1,24 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/mongodb";
-import Remark from "@/lib/models/remark";
+import { NextResponse } from "next/server";
 
-export async function POST(req: NextRequest) {
-  await connectDB();
-  const { projectId, meetingId, remark, updatedBy } = await req.json();
-
-  if (!projectId || !meetingId) {
-    return NextResponse.json({ error: "Missing fields" }, { status: 400 });
-  }
-
-  const record = await Remark.findOneAndUpdate(
-    { projectId, meetingId },
-    { remark: remark || "", updatedAt: new Date(), updatedBy: updatedBy || "" },
-    { upsert: true, new: true }
-  );
-
-  return NextResponse.json({
-    remark: record.remark,
-    updatedAt: record.updatedAt,
-    updatedBy: record.updatedBy,
-  });
+export async function POST() {
+  // The client portal is read-only — clients can no longer edit meeting remarks.
+  return NextResponse.json({ error: "The client portal is read-only." }, { status: 403 });
 }

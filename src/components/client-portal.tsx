@@ -145,8 +145,6 @@ export default function ClientPortal() {
   const [remarks, setRemarks] = useState<Record<string, RemarkData>>({});
   const [, setLoading] = useState(true);
   const [selected, setSelected] = useState<ClientDetail | null>(null);
-  const [editingRemark, setEditingRemark] = useState("");
-  const [savingRemark, setSavingRemark] = useState(false);
 
   const projectId = user?.projectId || "";
   const meetings: ClientDetail[] = details[projectId] ?? [];
@@ -322,32 +320,8 @@ export default function ClientPortal() {
     }
   }
 
-  async function saveRemark() {
-    if (!selected || !user) return;
-    setSavingRemark(true);
-    try {
-      const res = await fetch("/api/portal/remark", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          projectId,
-          meetingId: selected.meetingId,
-          remark: editingRemark,
-          updatedBy: user.name,
-        }),
-      });
-      const data = await res.json();
-      setRemarks((prev) => ({
-        ...prev,
-        [selected.meetingId]: { remark: data.remark, updatedAt: data.updatedAt, updatedBy: data.updatedBy },
-      }));
-    } catch {}
-    setSavingRemark(false);
-  }
-
   function openMeeting(m: ClientDetail) {
     setSelected(m);
-    setEditingRemark(remarks[m.meetingId]?.remark || "");
   }
 
   if (!user) return null;
@@ -585,7 +559,7 @@ export default function ClientPortal() {
         )}
 
         {activeTab === "inbox" && projectId && (
-          <ClientInbox projectId={projectId} />
+          <ClientInbox projectId={projectId} readOnly />
         )}
 
         {activeTab === "leads" && projectId && (
@@ -729,25 +703,11 @@ export default function ClientPortal() {
                     </p>
                   )}
                 </div>
-                <textarea
-                  value={editingRemark}
-                  onChange={(e) => setEditingRemark(e.target.value)}
-                  placeholder="Add your remarks about this meeting..."
-                  rows={4}
-                  className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-lg text-sm text-slate-700 leading-relaxed focus:outline-none focus:border-[#6800FF] focus:ring-1 focus:ring-[#6800FF]/20 resize-none"
-                />
-                <div className="flex items-center justify-between mt-2">
-                  <p className="text-[10px] text-slate-400">
-                    {editingRemark !== (remarks[selected.meetingId]?.remark || "") ? "Unsaved changes" : ""}
-                  </p>
-                  <button
-                    onClick={saveRemark}
-                    disabled={savingRemark || editingRemark === (remarks[selected.meetingId]?.remark || "")}
-                    className="px-4 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5"
-                  >
-                    {savingRemark ? <><Loader2 size={12} className="animate-spin" /> Saving...</> : "Save Remark"}
-                  </button>
-                </div>
+                {remarks[selected.meetingId]?.remark ? (
+                  <p className="text-sm text-slate-700 whitespace-pre-line leading-relaxed bg-white border border-slate-200 rounded-lg px-3 py-2.5">{remarks[selected.meetingId].remark}</p>
+                ) : (
+                  <p className="text-sm text-slate-400 italic">No remarks added by your Thyleads team yet.</p>
+                )}
               </div>
             </div>
           </div>

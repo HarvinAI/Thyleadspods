@@ -127,6 +127,7 @@ export function InboxConversation({
   onSchedule,
   campaignTimezone,
   repliesOnly,
+  readOnly = false,
 }: {
   thread: Thread | null;
   messages: Message[];
@@ -146,6 +147,7 @@ export function InboxConversation({
   onSchedule: (htmlBody: string, whenISO: string, timezone: string, cc: string, bcc: string, attachments: ReplyAttachment[], messageId?: string) => Promise<void>;
   campaignTimezone?: string;
   repliesOnly?: boolean;
+  readOnly?: boolean;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
@@ -248,6 +250,7 @@ export function InboxConversation({
           >
             <RefreshCw size={15} className={forceRefreshing ? "animate-spin" : ""} />
           </button>
+          {!readOnly && (
           <button
             onClick={() => onToggleArchive(!isArchived)}
             className={`p-1.5 rounded-lg shrink-0 ${isArchived ? "text-[#6800FF] bg-[#f0e6ff] hover:bg-[#e6d4ff]" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"}`}
@@ -255,7 +258,9 @@ export function InboxConversation({
           >
             {isArchived ? <ArchiveRestore size={15} /> : <Archive size={15} />}
           </button>
-          <span className="w-px h-5 bg-slate-200 mx-1 shrink-0" />
+          )}
+          {!readOnly && <span className="w-px h-5 bg-slate-200 mx-1 shrink-0" />}
+          {!readOnly && (
           <div className="relative shrink-0">
             <button
               onClick={() => setAssignOpen((v) => !v)}
@@ -299,6 +304,7 @@ export function InboxConversation({
               </>
             )}
           </div>
+          )}
         </div>
 
         <div className="px-5 pt-2.5 pb-2 flex items-center gap-3 border-b border-slate-100">
@@ -317,6 +323,10 @@ export function InboxConversation({
               <Flag size={13} className="text-slate-400" /> All Activities <ChevronDown size={12} className="text-slate-400" />
             </span>
           </div>
+          {readOnly && thread.category && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12.5px] font-medium text-slate-700 bg-slate-100 shrink-0">{thread.category}</span>
+          )}
+          {!readOnly && (
           <div className="relative shrink-0">
             <button
               onClick={() => setPickerOpen((v) => !v)}
@@ -366,6 +376,7 @@ export function InboxConversation({
               </>
             )}
           </div>
+          )}
         </div>
 
         <div className="px-5 pt-3 pb-3 flex items-start gap-3">
@@ -378,6 +389,7 @@ export function InboxConversation({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <h2 className="text-[16px] font-bold text-slate-900 truncate leading-tight">{name}</h2>
+              {!readOnly && (
               <button
                 onClick={() => onToggleStar(!thread.starred)}
                 className={`shrink-0 ${thread.starred ? "text-amber-400" : "text-slate-300 hover:text-amber-400"}`}
@@ -385,6 +397,7 @@ export function InboxConversation({
               >
                 <Star size={15} className={thread.starred ? "fill-amber-400" : ""} />
               </button>
+              )}
               <Info size={14} className="text-slate-300 shrink-0" />
               <button
                 onClick={() => { navigator.clipboard?.writeText(thread.leadEmail).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }}
@@ -433,8 +446,8 @@ export function InboxConversation({
                     campaignName={thread.campaignName}
                     seq={seqMap.get(m.messageId) || 0}
                     defaultExpanded={idx === 0}
-                    onReplyClick={() => openReply(m)}
-                    onForwardClick={() => openForward(m)}
+                    onReplyClick={readOnly ? undefined : () => openReply(m)}
+                    onForwardClick={readOnly ? undefined : () => openForward(m)}
                   />
                 ))}
               </div>
@@ -443,7 +456,7 @@ export function InboxConversation({
         </div>
       </div>
 
-      {composer && (
+      {composer && !readOnly && (
         <>
           <div className="fixed inset-0 bg-slate-900/30 z-40" onClick={() => setComposer(null)} />
           <div className="fixed inset-y-0 right-0 z-50 w-[58%] min-w-[560px] max-w-[920px] bg-white shadow-2xl border-l border-slate-200 flex flex-col animate-[slideIn_0.18s_ease-out]">
@@ -524,9 +537,6 @@ function TimelineMessage({ message, campaignName, seq, defaultExpanded, onReplyC
             <><span className="font-semibold text-slate-700">{campaignName || "campaign"}</span>{seqLabel} email has sent on {fmtFull(message.time)}</>
           )}
         </p>
-        {isReply && (
-          <button className="text-[11px] font-semibold text-slate-400 hover:text-rose-600 shrink-0">Ignore Reply</button>
-        )}
       </div>
       <div className="rounded-xl bg-white border border-slate-200 shadow-[0_1px_2px_rgba(0,0,0,0.04)] overflow-hidden">
         <div className="px-5 pt-4 pb-2 flex items-start justify-between gap-2">
@@ -536,8 +546,8 @@ function TimelineMessage({ message, campaignName, seq, defaultExpanded, onReplyC
             <span className="text-[12px] text-slate-400 min-w-0 truncate">{isReply ? "Reply" : "Sent"}</span>
           )}
           <div className="flex items-center gap-0.5 shrink-0 text-slate-400">
-            <button onClick={onReplyClick} className="p-1.5 rounded-md hover:bg-slate-100 hover:text-[#6800FF]" title="Reply to this email"><Reply size={14} /></button>
-            <button onClick={onForwardClick} className="p-1.5 rounded-md hover:bg-slate-100 hover:text-[#6800FF]" title="Forward this email"><Forward size={14} /></button>
+            {onReplyClick && <button onClick={onReplyClick} className="p-1.5 rounded-md hover:bg-slate-100 hover:text-[#6800FF]" title="Reply to this email"><Reply size={14} /></button>}
+            {onForwardClick && <button onClick={onForwardClick} className="p-1.5 rounded-md hover:bg-slate-100 hover:text-[#6800FF]" title="Forward this email"><Forward size={14} /></button>}
             <button className="p-1.5 rounded-md hover:bg-slate-100 hover:text-slate-700" title="More"><MoreHorizontal size={14} /></button>
           </div>
         </div>

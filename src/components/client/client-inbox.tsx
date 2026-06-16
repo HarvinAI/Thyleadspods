@@ -139,7 +139,7 @@ function portalInboxKey(projectId: string, campaign: "all" | number, folder: str
   return `${projectId}|${campaign}|${folder}|${q}`;
 }
 
-export default function ClientInbox({ projectId, actorEmail }: { projectId: string; actorEmail?: string }) {
+export default function ClientInbox({ projectId, actorEmail, readOnly = false }: { projectId: string; actorEmail?: string; readOnly?: boolean }) {
   const [members, setMembers] = useState<Member[]>([]);
   useEffect(() => {
     if (!actorEmail) return;
@@ -732,8 +732,9 @@ export default function ClientInbox({ projectId, actorEmail }: { projectId: stri
                           <p className={`text-[12px] mt-1.5 truncate ${unread ? "font-medium text-slate-700" : "text-slate-600"}`}>{t.lastReplySubject || "Got reply from the lead"}</p>
                           <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                             {t.category && (
-                              <span className={`inline-flex items-center gap-0.5 text-[10.5px] font-semibold rounded-md pl-1.5 pr-0.5 py-0.5 border ${cat.bg} ${cat.text} ${cat.border}`}>
+                              <span className={`inline-flex items-center gap-0.5 text-[10.5px] font-semibold rounded-md px-1.5 py-0.5 border ${cat.bg} ${cat.text} ${cat.border}`}>
                                 {t.category}
+                                {!readOnly && (
                                 <span
                                   role="button"
                                   tabIndex={0}
@@ -753,6 +754,7 @@ export default function ClientInbox({ projectId, actorEmail }: { projectId: stri
                                 >
                                   ×
                                 </span>
+                                )}
                               </span>
                             )}
                             {campaignFilter === "all" && t.campaignName && (
@@ -781,6 +783,7 @@ export default function ClientInbox({ projectId, actorEmail }: { projectId: stri
           {selectedThread ? (
             <InboxConversation
               repliesOnly
+              readOnly={readOnly}
               thread={{ ...selectedThread, campaignStatus: selectedThread.campaignStatus || "", lastReplyAt: selectedThread.lastReplyAt || "" }}
               messages={threadMessages.map((m, i) => ({
                 messageId: m.messageId || `${selectedThread.threadKey}-${i}`,
