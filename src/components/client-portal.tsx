@@ -177,7 +177,11 @@ export default function ClientPortal() {
   const [intakeSubmitting, setIntakeSubmitting] = useState(false);
   const [intakeFlash, setIntakeFlash] = useState("");
   const project = useMemo(() => projects.find((p) => p.id === user?.projectId) || null, [projects, user?.projectId]);
+  const projectLoaded = projects.length > 0;
   const visibleTabs = useMemo(() => effectivePortalTabs(project), [project]);
+  // Derive the active tab synchronously so a tab the client can't see (e.g. the
+  // default "meetings") never flashes on hard refresh before the effect runs.
+  const safeTab = useMemo<PortalTab>(() => (visibleTabs.includes(activeTab) ? activeTab : (visibleTabs[0] || activeTab)), [visibleTabs, activeTab]);
   useEffect(() => {
     if (!visibleTabs.includes(activeTab) && visibleTabs.length > 0) setActiveTab(visibleTabs[0]);
   }, [visibleTabs, activeTab]);
@@ -464,6 +468,14 @@ export default function ClientPortal() {
     );
   }
 
+  if (!projectLoaded) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-400">
+        <Loader2 size={18} className="animate-spin mr-2" /> Loading your portal…
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex">
       <aside className="w-60 shrink-0 bg-white border-r border-slate-200 flex flex-col sticky top-0 h-screen">
@@ -476,7 +488,7 @@ export default function ClientPortal() {
         </div>
         <nav className="flex-1 px-3 py-3 space-y-1">
           {navItems.map((item) => {
-            const active = activeTab === item.key;
+            const active = safeTab === item.key;
             const Icon = item.icon;
             return (
               <button
@@ -510,25 +522,25 @@ export default function ClientPortal() {
         </div>
       </aside>
 
-      <div className={`flex-1 min-w-0 w-full ${activeTab === "inbox" ? "h-screen overflow-hidden" : "px-6 lg:px-10 py-6"}`}>
-        {activeTab !== "meetings" && activeTab !== "onboarding" && activeTab !== "inbox" && activeTab !== "lookalike" && activeTab !== "intelligence" && activeTab !== "reports" && (
+      <div className={`flex-1 min-w-0 w-full ${safeTab === "inbox" ? "h-screen overflow-hidden" : "px-6 lg:px-10 py-6"}`}>
+        {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && (
           <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
             <div>
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-                {PORTAL_TAB_LABELS[activeTab] || "Dashboard"}
+                {PORTAL_TAB_LABELS[safeTab] || "Dashboard"}
               </h1>
               <p className="text-sm text-slate-500 mt-1">
-                {activeTab === "campaigns"
+                {safeTab === "campaigns"
                   ? "Live performance across your outbound campaigns"
-                  : activeTab === "accounts"
+                  : safeTab === "accounts"
                     ? `${accounts?.total || 0} target accounts in your TAL`
-                    : activeTab === "leads"
+                    : safeTab === "leads"
                       ? "Lead list managed by your Thyleads team"
-                      : activeTab === "watchlist"
+                      : safeTab === "watchlist"
                         ? "Curated account shortlists from your Thyleads team"
-                        : activeTab === "templates"
+                        : safeTab === "templates"
                           ? "Email templates used across your campaigns"
-                          : activeTab === "mailboxes"
+                          : safeTab === "mailboxes"
                             ? "Sending mailboxes, domains, and servers"
                             : "Periodic performance reports"}
               </p>
@@ -536,7 +548,7 @@ export default function ClientPortal() {
           </div>
         )}
 
-        {intake && !intakeLoading && intake.status !== "submitted" && activeTab !== "onboarding" && activeTab !== "inbox" && (
+        {intake && !intakeLoading && intake.status !== "submitted" && safeTab !== "onboarding" && safeTab !== "inbox" && (
           <div className="mb-6 rounded-xl border border-[#6800FF]/30 bg-gradient-to-r from-[#f0e6ff] to-white p-4 flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#6800FF] text-white flex items-center justify-center shrink-0">
               <ClipboardCheck size={18} />
@@ -557,7 +569,7 @@ export default function ClientPortal() {
             </button>
           </div>
         )}
-        {intake && intake.status === "submitted" && activeTab !== "onboarding" && activeTab !== "inbox" && (
+        {intake && intake.status === "submitted" && safeTab !== "onboarding" && safeTab !== "inbox" && (
           <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-3 flex items-center gap-2 text-[12.5px] text-emerald-800">
             <CheckCircle2 size={14} />
             <span className="font-semibold">Onboarding form submitted.</span>
@@ -568,11 +580,11 @@ export default function ClientPortal() {
           </div>
         )}
 
-        {activeTab === "campaigns" && (
+        {safeTab === "campaigns" && (
           <CampaignsSection smartlead={smartlead} loading={smartleadLoading} error={smartleadError} projectId={projectId} />
         )}
 
-        {activeTab === "meetings" && (
+        {safeTab === "meetings" && (
           <div className="flex gap-6">
             <div className="flex-1 min-w-0">
               <DashboardView
@@ -592,7 +604,7 @@ export default function ClientPortal() {
           </div>
         )}
 
-        {activeTab === "accounts" && (
+        {safeTab === "accounts" && (
           <AccountsSection
             groups={accounts?.groups || []}
             columns={accounts?.columns || []}
@@ -601,23 +613,23 @@ export default function ClientPortal() {
           />
         )}
 
-        {activeTab === "inbox" && projectId && (
+        {safeTab === "inbox" && projectId && (
           <ClientInbox projectId={projectId} readOnly />
         )}
 
-        {activeTab === "leads" && projectId && (
+        {safeTab === "leads" && projectId && (
           <ClientLeadsPortal projectId={projectId} clientName={user.name} />
         )}
 
-        {activeTab === "templates" && projectId && (
+        {safeTab === "templates" && projectId && (
           <ClientTemplatesPortal projectId={projectId} clientName={user.name} />
         )}
 
-        {activeTab === "mailboxes" && projectId && (
+        {safeTab === "mailboxes" && projectId && (
           <ClientMailboxes projectId={projectId} clientName={user.name} actorEmail="" />
         )}
 
-        {activeTab === "onboarding" && projectId && (
+        {safeTab === "onboarding" && projectId && (
           <ClientOnboardingTab
             projectId={projectId}
             clientName={project?.clientName || user.name}
@@ -628,19 +640,19 @@ export default function ClientPortal() {
           />
         )}
 
-        {activeTab === "watchlist" && projectId && (
+        {safeTab === "watchlist" && projectId && (
           <PortalWatchlistView projectId={projectId} actorEmail={user.email} />
         )}
 
-        {activeTab === "lookalike" && projectId && (
+        {safeTab === "lookalike" && projectId && (
           <LookalikeSection projectId={projectId} actorEmail={user.email} />
         )}
 
-        {activeTab === "intelligence" && projectId && (
+        {safeTab === "intelligence" && projectId && (
           <AccountIntelligence projectId={projectId} actorEmail={user.email} readOnly />
         )}
 
-        {activeTab === "reports" && projectId && (
+        {safeTab === "reports" && projectId && (
           <ReportsOverview
             projectId={projectId}
             actorEmail={user.email}
