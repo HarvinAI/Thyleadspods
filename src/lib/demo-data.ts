@@ -806,25 +806,129 @@ function demoSidFromLocalId(id: string): number {
   return 9000 + (Number(id.replace(/^dc-/, "")) || 0);
 }
 
-function demoLeadsForSid(sid: number) {
+// ── Rich pools so every campaign tab fills the screen (no blank space) ──
+const DM_FIRST = ["Maya", "Daniel", "Priya", "Lena", "Tomas", "Samir", "Erin", "Carlos", "Dana", "Robert", "Aisha", "Igor", "Nina", "Greg", "Janet", "Owen", "Sophia", "Bertram", "Monica", "Helen", "Veruca", "Charlie", "Augustus", "Noah", "Olivia", "Liam", "Emma", "Ethan", "Ava", "Mason", "Isabella", "Lucas", "Mia", "Henry", "Amelia", "Leo", "Harper", "Jack", "Ella", "Ryan"];
+const DM_LAST = ["Chen", "Okoro", "Raman", "Muller", "Novak", "Patel", "Walsh", "Mendez", "Kim", "Hayes", "Bello", "Petrov", "Alvarez", "Tan", "Cole", "Drake", "Russo", "Gilfoyle", "Hall", "Frost", "Salt", "Bucket", "Gloop", "Reyes", "Park", "Singh", "Costa", "Nguyen", "Brooks", "Ward", "Hughes", "Foster", "Bennett", "Murphy", "Diaz", "Stone", "Hart", "Wells", "Lowe", "Cruz"];
+const DM_TITLE = ["VP Marketing", "Head of Growth", "Director of Demand Gen", "VP Sales", "Chief Revenue Officer", "Head of Partnerships", "Growth Lead", "VP Product", "Director of Operations", "Head of Marketing", "VP Engineering", "Brand Director", "Ecommerce Lead", "Senior Director, Demand", "Head of Lifecycle", "VP Business Dev", "Founder & CEO", "COO", "CMO", "Head of RevOps"];
+
+type PoolCompany = { domain: string; company: string; category: string; geo: string };
+const COMPANY_POOL: PoolCompany[] = [
+  ...ACCOUNTS.map((a) => ({ domain: a.domain, company: a.company, category: a.category, geo: a.geo })),
+  { domain: "acmecorp.io", company: "Acme Corp", category: "SaaS & B2B", geo: "North America" },
+  { domain: "cyberdyne.ai", company: "Cyberdyne Systems", category: "Robotics", geo: "North America" },
+  { domain: "massivedynamic.com", company: "Massive Dynamic", category: "Consumer Tech", geo: "Global" },
+  { domain: "tyrell.co", company: "Tyrell Corp", category: "Developer Tools", geo: "Europe" },
+  { domain: "aperture.io", company: "Aperture Labs", category: "SaaS & B2B", geo: "North America" },
+  { domain: "blackmesa.com", company: "Black Mesa", category: "HealthTech", geo: "North America" },
+  { domain: "nakatomi.co", company: "Nakatomi Trading", category: "FinTech", geo: "APAC" },
+  { domain: "wayneenterprises.com", company: "Wayne Enterprises", category: "CPG", geo: "Global" },
+  { domain: "oscorp.io", company: "Oscorp Industries", category: "Robotics", geo: "North America" },
+  { domain: "lexcorp.com", company: "LexCorp", category: "Consumer Tech", geo: "North America" },
+  { domain: "gringotts.co", company: "Gringotts Capital", category: "FinTech", geo: "Europe" },
+  { domain: "duff.com", company: "Duff Beverages", category: "Food & Beverage", geo: "North America" },
+  { domain: "prestige.io", company: "Prestige Worldwide", category: "SaaS & B2B", geo: "North America" },
+  { domain: "monarch.co", company: "Monarch Logistics", category: "Logistics", geo: "Europe" },
+  { domain: "zorin.com", company: "Zorin Industries", category: "Robotics", geo: "Global" },
+  { domain: "abstergo.io", company: "Abstergo Health", category: "HealthTech", geo: "North America" },
+  { domain: "veridian.com", company: "Veridian Dynamics", category: "CPG", geo: "Global" },
+  { domain: "cyberlife.ai", company: "CyberLife", category: "Consumer Tech", geo: "APAC" },
+  { domain: "encom.io", company: "ENCOM", category: "Developer Tools", geo: "North America" },
+  { domain: "rekall.co", company: "Rekall", category: "Consumer Tech", geo: "North America" },
+  { domain: "weyland.com", company: "Weyland Corp", category: "Robotics", geo: "Global" },
+  { domain: "spectre.io", company: "Spectre Analytics", category: "SaaS & B2B", geo: "Europe" },
+];
+
+const SIGNAL_ALL = ["funding", "hiring", "bulkHiring", "expansion", "firing"] as const;
+const SIGNAL_EVIDENCE: Record<string, string[]> = {
+  funding: ["Raised $42M Series B led by Sequoia", "Closed an $18M growth round", "Announced $120M Series C", "Secured $9M seed extension"],
+  hiring: ["Posted 14 new GTM roles this month", "Hiring across sales & marketing", "Opened 9 revenue-team roles", "Actively recruiting a new VP Sales"],
+  bulkHiring: ["Scaling the SDR team by 30+", "Bulk-hiring for a new region launch", "Onboarding 50+ reps this quarter", "Doubling the field team headcount"],
+  expansion: ["Opening a new EMEA headquarters", "Expanding into APAC markets", "Launched in 3 new regions", "Announced a US East-coast office"],
+  firing: ["Restructured the operations team", "Reduced support headcount", "Consolidated two business units", "Streamlined middle management"],
+};
+
+function demoSignalsFor(domain: string): Record<string, { detected: boolean; strength: number; recencyDays: number | null; count: number; evidence: string[] }> {
+  const h = strHash(domain);
+  const signals: Record<string, { detected: boolean; strength: number; recencyDays: number | null; count: number; evidence: string[] }> = {
+    funding: { detected: false, strength: 0, recencyDays: null, count: 0, evidence: [] },
+    hiring: { detected: false, strength: 0, recencyDays: null, count: 0, evidence: [] },
+    bulkHiring: { detected: false, strength: 0, recencyDays: null, count: 0, evidence: [] },
+    expansion: { detected: false, strength: 0, recencyDays: null, count: 0, evidence: [] },
+    firing: { detected: false, strength: 0, recencyDays: null, count: 0, evidence: [] },
+  };
+  const count = 1 + (h % 3);
+  for (let i = 0; i < count; i++) {
+    const k = SIGNAL_ALL[(h + i * 2) % SIGNAL_ALL.length];
+    const ev = SIGNAL_EVIDENCE[k];
+    signals[k] = {
+      detected: true, strength: 55 + ((h + i * 7) % 40), recencyDays: 2 + ((h + i * 3) % 20),
+      count: 1 + ((h + i) % 2), evidence: [ev[(h + i) % ev.length]],
+    };
+  }
+  return signals;
+}
+
+function demoCampaignAccountsRich(sid: number) {
   const offset = sid - 9001;
-  const all = demoAccountItems();
-  const items = all.filter((_, ai) => ai % 6 === offset || (ai + 2) % 6 === offset);
-  const domains = new Set(items.map((a) => a.domain));
-  const statusCycle = ["Positive Reply", "Replied", "In sequence", "Opened", "Meeting Booked", "In sequence"];
-  const leads = LEADS.map((l, i) => ({ l, i })).filter(({ l }) => domains.has(l.dom)).map(({ l, i }) => {
-    const acc = ACCOUNTS.find((a) => a.domain === l.dom);
-    const h = strHash(leadEmail(l) + sid);
-    const status = statusCycle[h % statusCycle.length];
-    const replied = /repl|positiv|meet/i.test(status);
+  const per = 12;
+  const start = (offset * 5) % COMPANY_POOL.length;
+  return Array.from({ length: per }, (_, i) => {
+    const c = COMPANY_POOL[(start + i) % COMPANY_POOL.length];
+    const h = strHash(c.domain + sid);
+    const signals = demoSignalsFor(c.domain);
+    const detectedCount = Object.values(signals).filter((s) => s.detected).length;
+    const signalScore = Math.min(98, 34 + detectedCount * 16 + (h % 14));
     return {
-      email: leadEmail(l), firstName: l.first, lastName: l.last,
-      company: acc?.company || l.dom, title: l.title, status,
-      lastRepliedAt: replied ? new Date(Date.parse("2026-05-28T10:00:00.000Z") - (h % 6) * 86_400_000).toISOString() : null,
-      repliedCount: replied ? 1 + (h % 2) : 0, domain: l.dom,
+      domain: c.domain, company: c.company, category: c.category, geo: c.geo,
+      signalScore, signals, leadCount: 3 + (h % 4),
     };
   });
+}
+
+function demoLeadsForSid(sid: number) {
+  const items = demoCampaignAccountsRich(sid);
+  const statusCycle = ["Positive Reply", "Replied", "In sequence", "Opened", "Meeting Booked", "In sequence", "Replied", "In sequence"];
+  const leads: Array<{ email: string; firstName: string; lastName: string; company: string; title: string; status: string; lastRepliedAt: string | null; repliedCount: number; domain: string }> = [];
+  items.forEach((acc) => {
+    const n = acc.leadCount;
+    for (let li = 0; li < n; li++) {
+      const h = strHash(acc.domain + sid + ":" + li);
+      const first = DM_FIRST[h % DM_FIRST.length];
+      const last = DM_LAST[(Math.floor(h / 7)) % DM_LAST.length];
+      const title = DM_TITLE[(Math.floor(h / 31)) % DM_TITLE.length];
+      const status = statusCycle[(Math.floor(h / 3)) % statusCycle.length];
+      const replied = /repl|positiv|meet/i.test(status);
+      leads.push({
+        email: `${first}.${last}`.toLowerCase() + "@" + acc.domain,
+        firstName: first, lastName: last, company: acc.company, title, status,
+        lastRepliedAt: replied ? new Date(Date.parse("2026-05-28T10:00:00.000Z") - (h % 9) * 86_400_000).toISOString() : null,
+        repliedCount: replied ? 1 + (h % 3) : 0, domain: acc.domain,
+      });
+    }
+  });
   return { items, leads };
+}
+
+function demoSendersForSid(sid: number) {
+  const offset = sid - 9001;
+  const sendDomains = ["outreach-acme.com", "mail-acme.com", "send-acme.com", "go-acme.com", "reach-acme.com"];
+  const count = 10;
+  return Array.from({ length: count }, (_, i) => {
+    const h = strHash("sender" + sid + i);
+    const first = DM_FIRST[(h + offset) % DM_FIRST.length];
+    const last = DM_LAST[(Math.floor(h / 5) + offset) % DM_LAST.length];
+    const dom = sendDomains[i % sendDomains.length];
+    const complete = h % 3 === 0;
+    const dailyLimit = 40;
+    const dailySent = complete ? 38 + (h % 3) : 18 + (h % 20);
+    const rep = h % 5 === 0 ? "Good" : "Excellent";
+    return {
+      fromName: `${first} ${last}`, fromEmail: `${first}.${last}`.toLowerCase() + "@" + dom,
+      dailyLimit, dailySent: Math.min(dailyLimit, dailySent), minTimeGap: 6 + (h % 6),
+      smtpOk: true, imapOk: true, warmupStatus: complete ? "completed" : "active",
+      warmupReputation: rep, blocked: false, issue: "",
+    };
+  });
 }
 
 export function demoCampaignIntel(id: string, rangeDays: number) {
@@ -855,8 +959,8 @@ export function demoCampaignIntel(id: string, rangeDays: number) {
   const trend = { rangeDays, labels, isoDates, sent, opens, replies, meetings };
 
   const { leads } = demoLeadsForSid(sid);
-  const mStatuses = ["done", "scheduled", "done", "pipeline", "scheduled"];
-  const recentMeetings = leads.slice(0, 5).map((l, i) => ({
+  const mStatuses = ["done", "scheduled", "done", "pipeline", "scheduled", "done", "pipeline", "scheduled"];
+  const recentMeetings = leads.slice(0, 8).map((l, i) => ({
     id: `dm-${id}-${i}`, meetingId: `MTG-${1000 + strHash(l.email) % 9000}`,
     companyName: l.company, contactName: `${l.firstName} ${l.lastName}`,
     meetingStatus: mStatuses[i % mStatuses.length],
@@ -867,7 +971,7 @@ export function demoCampaignIntel(id: string, rangeDays: number) {
   return {
     campaign: cc,
     smartleadAnalytics: { ...a, campaign_status: detail.campaign.status },
-    smartleadSequences: [],
+    smartleadSequences: demoSequencesForSid(sid),
     syncing: false,
     derived: { meetingsBooked, signups, noShow, notInterested, recentMeetings, trend },
   };
@@ -876,21 +980,26 @@ export function demoCampaignIntel(id: string, rangeDays: number) {
 export function demoCampaignSmartleadDetail(id: string) {
   const sid = demoSidFromLocalId(id);
   const detail = demoCampaignDetail(sid);
-  const mbx = demoMailboxes().mailboxes.filter((m) => m.campaigns.some((c) => c.id === sid));
-  const pool = mbx.length ? mbx : demoMailboxes().mailboxes.slice(0, 2);
-  const emailAccounts = pool.map((m) => ({
-    fromName: m.fromName, fromEmail: m.fromEmail, dailyLimit: m.dailyLimit, dailySent: m.dailySent,
-    minTimeGap: 8, smtpOk: m.smtpOk, imapOk: m.imapOk, warmupStatus: m.warmupStatus,
-    warmupReputation: m.warmup?.reputation ?? null, blocked: false, issue: "",
-  }));
-  return { configured: true, syncing: false, analytics: detail.analytics, emailAccounts, schedule: null };
+  return { configured: true, syncing: false, analytics: detail.analytics, emailAccounts: demoSendersForSid(sid), schedule: null };
+}
+
+const DEMO_SEQ_TEMPLATES = [
+  { delayDays: 0, subject: "Quick idea for {{company}}'s pipeline", body: "Hi {{first_name}},\n\nNoticed {{company}} is scaling fast — we help teams like yours add meaningful pipeline without extra headcount.\n\nWorth a quick 15 minutes this week?\n\nBest,\nAlex" },
+  { delayDays: 3, subject: "Re: Quick idea for {{company}}", body: "Hi {{first_name}},\n\nFollowing up in case this slipped — happy to send a one-pager on how peers in your space are running this.\n\nOpen to a short call?" },
+  { delayDays: 4, subject: "How {{company}}'s peers are doing it", body: "Hi {{first_name}},\n\nSharing a quick case study: a similar team lifted reply rates 38% in one quarter using this exact motion.\n\nWant me to walk you through it?" },
+  { delayDays: 5, subject: "One more thought for {{company}}", body: "Hi {{first_name}},\n\nLast note from me for now — if timing's off, just say the word and I'll circle back next quarter.\n\nEither way, here's the playbook teams are using right now." },
+  { delayDays: 6, subject: "Closing the loop", body: "Hi {{first_name}},\n\nClosing the loop here. If pipeline efficiency is on your radar for next quarter, I'd love to help.\n\nReply 'later' and I'll reach back at a better time." },
+];
+
+function demoSequencesForSid(sid: number) {
+  return DEMO_SEQ_TEMPLATES.map((t, i) => ({ step: i + 1, delayDays: t.delayDays, subject: t.subject, body: t.body }));
 }
 
 export function demoCampaignSeqBreakup(id: string) {
   const sid = demoSidFromLocalId(id);
   const detail = demoCampaignDetail(sid);
   const a = detail.analytics;
-  const stepCount = Math.max(1, detail.sequences.length || 3);
+  const stepCount = DEMO_SEQ_TEMPLATES.length;
   const sequenceBreakup = Array.from({ length: stepCount }, (_, i) => {
     const decay = 1 - i * 0.22;
     const s = Math.max(0, Math.round((a.sent_count / stepCount) * decay));
