@@ -26,6 +26,7 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { usePods } from "@/lib/pod-context";
 import { SEED_USERS } from "@/lib/seed-users";
+import WorkLogPanel from "@/components/work-log-panel";
 
 function getUserId(name: string): string {
   return name.toLowerCase().replace(/\s/g, "").split(/\s/)[0];
@@ -1663,9 +1664,10 @@ export default function AttendancePage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 flex-1">
             <div className="md:col-span-2 flex flex-col">
               <h2 className="text-lg font-bold text-slate-900 mb-3 px-1">Quick status</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 sm:grid-rows-2 gap-4 flex-1">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 content-start">
                 {[
-                  { icon: ArrowRight, title: "Holiday", desc: null, span: true, extra: <><p className="text-sm font-semibold text-[#6800FF] mb-0.5">{nextHoliday.date.split("-")[2]} {nextHoliday.name}</p><p className="text-sm font-semibold text-slate-900">{nextHoliday.day}</p></>, onClick: () => setShowHolidays(true) },
+                  { icon: ArrowRight, title: "Holiday", desc: null, span: false, extra: <><p className="text-sm font-semibold text-[#6800FF] mb-0.5">{nextHoliday.date.split("-")[2]} {nextHoliday.name}</p><p className="text-sm font-semibold text-slate-900">{nextHoliday.day}</p></>, onClick: () => setShowHolidays(true) },
                   { icon: ArrowUpRight, title: "Leave", desc: null, span: false, extra: (() => {
                     const latest = myLeaveRequests[0];
                     if (!latest) return <p className="text-sm text-slate-400">No leave requests</p>;
@@ -1715,6 +1717,8 @@ export default function AttendancePage() {
                     </div>
                   );
                 })}
+                </div>
+                <WorkLogPanel viewerEmail={user?.email || ""} viewerName={user?.name || ""} viewerRole={user?.role || ""} />
               </div>
             </div>
 

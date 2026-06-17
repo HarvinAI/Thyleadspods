@@ -8,6 +8,13 @@ import { usePods } from "@/lib/pod-context";
 
 const PRIMARY_SUPERADMIN_EMAIL = "akash@thyleads.com";
 
+const ROLE_LABEL: Record<string, string> = {
+  superadmin: "Super Admin",
+  admin: "Admin",
+  pod: "Member",
+  client: "Client",
+};
+
 interface MemberRow {
   id: string;
   name: string;
@@ -45,6 +52,12 @@ export default function MembersPage() {
   const [inviteRole, setInviteRole] = useState<"admin" | "pod" | "client">("pod");
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteResult, setInviteResult] = useState<{ kind: "ok" | "err"; text: string; url?: string } | null>(null);
+  const [toast, setToast] = useState<{ msg: string; kind: "ok" | "err" } | null>(null);
+
+  function showToast(msg: string, kind: "ok" | "err" = "ok") {
+    setToast({ msg, kind });
+    window.setTimeout(() => setToast(null), 3500);
+  }
 
   const isSuperadmin = user?.role === "superadmin";
 
@@ -181,11 +194,13 @@ export default function MembersPage() {
         method: "DELETE",
       });
       const data = await res.json();
-      if (!res.ok) { setErr(data.error || "Failed to delete user"); setBusyId(""); setConfirmDeleteId(""); return; }
+      if (!res.ok) { setErr(data.error || "Failed to delete user"); showToast(data.error || "Failed to delete user", "err"); setBusyId(""); setConfirmDeleteId(""); return; }
       stripFromPodLocal(member);
       setMembers((prev) => prev.filter((m) => m.id !== member.id));
+      showToast(`${member.name || member.email} has been removed`, "ok");
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Network error");
+      showToast("Network error — could not delete", "err");
     }
     setBusyId("");
     setConfirmDeleteId("");
@@ -204,10 +219,12 @@ export default function MembersPage() {
         body: JSON.stringify(body),
       });
       const data = await res.json();
-      if (!res.ok) { setErr(data.error || "Failed to change role"); setBusyId(""); return; }
+      if (!res.ok) { setErr(data.error || "Failed to change role"); showToast(data.error || "Failed to change role", "err"); setBusyId(""); return; }
       setMembers((prev) => prev.map((m) => m.id === member.id ? { ...m, role: newRole, podId: newRole === "pod" ? m.podId : "" } : m));
+      showToast(`${member.name || member.email} is now ${ROLE_LABEL[newRole] || newRole}`, "ok");
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Network error");
+      showToast("Network error — role not changed", "err");
     }
     setBusyId("");
   }
@@ -297,9 +314,9 @@ export default function MembersPage() {
             <div className="sm:col-span-1">
               <label className="text-[11px] font-medium text-slate-600">Role</label>
               <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as "admin" | "pod" | "client")} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#6800FF]">
-                <option value="pod">pod</option>
-                <option value="admin">admin</option>
-                <option value="client">client</option>
+                <option value="pod">Member</option>
+                <option value="admin">Admin</option>
+                <option value="client">Client</option>
               </select>
             </div>
           </div>
@@ -423,7 +440,7 @@ export default function MembersPage() {
                         m.role === "admin" ? "bg-amber-50 text-amber-700" :
                         m.role === "client" ? "bg-sky-50 text-sky-700" :
                         "bg-slate-100 text-slate-600"
-                      }`}>{m.role}</span>
+                      }`}>{ROLE_LABEL[m.role] || m.role}</span>
                     ) : (
                       <select
                         value={m.role}
@@ -436,10 +453,10 @@ export default function MembersPage() {
                           "bg-slate-100 text-slate-600"
                         }`}
                       >
-                        <option value="superadmin">superadmin</option>
-                        <option value="admin">admin</option>
-                        <option value="pod">pod</option>
-                        <option value="client">client</option>
+                        <option value="superadmin">Super Admin</option>
+                        <option value="admin">Admin</option>
+                        <option value="pod">Member</option>
+                        <option value="client">Client</option>
                       </select>
                     )}
                   </td>
@@ -525,6 +542,17 @@ export default function MembersPage() {
             router.push("/");
           }}
         />
+      )}
+
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-[100] animate-[fadeIn_0.15s_ease-out]">
+          <div className={`flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-[13px] font-semibold ${toast.kind === "ok" ? "bg-white border-emerald-200 text-emerald-800" : "bg-white border-rose-200 text-rose-700"}`}>
+            <span className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${toast.kind === "ok" ? "bg-emerald-100 text-emerald-600" : "bg-rose-100 text-rose-600"}`}>
+              {toast.kind === "ok" ? <Check size={14} strokeWidth={3} /> : <X size={14} strokeWidth={3} />}
+            </span>
+            <span>{toast.msg}</span>
+          </div>
+        </div>
       )}
     </div>
   );

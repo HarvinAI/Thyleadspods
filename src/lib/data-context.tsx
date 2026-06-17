@@ -44,10 +44,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const isPod = user?.role === "pod";
   const actor = user?.name || "A pod member";
   const podLabel = (user?.podId && podMap[user.podId]?.name) || "";
-  const notifyAdmins = useCallback((message: string) => {
+  const notifyAdmins = (message: string) => {
     if (!isPod) return;
     addNotification(message, "admin");
-  }, [isPod, addNotification]);
+    // Record the member's action in their work log (members only).
+    if (user?.email) {
+      void fetch("/api/activity", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actorEmail: user.email, actorName: user.name || "", message }),
+      }).catch(() => undefined);
+    }
+  };
   const projectName = useCallback((projectId: string) => {
     return projects.find((p) => p.id === projectId)?.clientName || projectId;
   }, [projects]);
