@@ -320,6 +320,31 @@ export default function ClientPortal() {
     }
   }
 
+  async function openIntake() {
+    setOnboardingTab("intake");
+    if (intake || !projectId) return;
+    setIntakeLoading(true);
+    try {
+      const res = await fetch(`/api/portal/onboarding-intake`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId }),
+      });
+      const json = await res.json();
+      if (res.ok && json.intake) {
+        setIntake({
+          id: json.intake.id,
+          clientName: json.intake.clientName,
+          status: json.intake.status,
+          answers: { ...emptyAnswers(), ...(json.intake.answers || {}) },
+        });
+      }
+    } catch { /* surfaced via the loading→empty state */ }
+    finally {
+      setIntakeLoading(false);
+    }
+  }
+
   function openMeeting(m: ClientDetail) {
     setSelected(m);
   }
@@ -361,6 +386,24 @@ export default function ClientPortal() {
     icon: ICON_FOR_TAB[key],
     count: COUNT_FOR_TAB[key],
   }));
+
+  if (onboardingTab === "intake" && !intake) {
+    return (
+      <div className="min-h-screen bg-slate-50">
+        <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
+          <div className="max-w-6xl mx-auto px-6 py-3.5 flex items-center gap-2.5">
+            <button onClick={() => setOnboardingTab("none")} className="p-1.5 rounded text-slate-400 hover:bg-slate-100 shrink-0" title="Back to portal">
+              <ChevronLeft size={16} />
+            </button>
+            <h1 className="text-[16px] font-bold text-slate-900">Onboarding form</h1>
+          </div>
+        </header>
+        <main className="max-w-6xl mx-auto px-6 py-20 text-center text-slate-500">
+          <Loader2 size={18} className="animate-spin inline mr-2" /> Opening your onboarding form…
+        </main>
+      </div>
+    );
+  }
 
   if (onboardingTab === "intake" && intake) {
     const isSubmitted = intake.status === "submitted";
@@ -580,7 +623,7 @@ export default function ClientPortal() {
             clientName={project?.clientName || user.name}
             actorEmail={user.email}
             intakeStatus={intake?.status || null}
-            onOpenIntake={() => setOnboardingTab("intake")}
+            onOpenIntake={() => { void openIntake(); }}
             intakeFlash={intakeFlash}
           />
         )}
