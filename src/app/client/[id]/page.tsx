@@ -2859,11 +2859,23 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
     try { window.localStorage.setItem(`acctcolorder:${projectId}`, JSON.stringify(next)); } catch { /* ignore */ }
   }, [orderedDynamicCols, hiddenCols, projectId]);
 
+  // Decide each column's filter style by NAME (not just stored type) so place /
+  // category style columns always get a value picker and count / size style
+  // columns always get a numeric range — regardless of how the sheet typed them.
+  const CATEGORICAL_NAME = /country|state|province|city|region|geo|location|market|category|industry|sector|vertical|platform|segment|tier|model|stage|status|\btype\b|currency|language|owner|source/i;
+  const NUMERIC_NAME = /employee|headcount|head ?count|\bcount\b|\bsize\b|\bmau\b|users|revenue|funding|amount|store|outlet|\bage\b|score|salary|budget|\bcr\b|\barr\b|\bmrr\b/i;
+  const colFilterKind = (c: { key: string; label: string; type: string }): "cat" | "num" | "skip" => {
+    const s = `${c.label} ${c.key}`;
+    if (/linkedin|url|website|domain/i.test(s)) return "skip";
+    if (CATEGORICAL_NAME.test(s)) return "cat";
+    if (c.type === "number" || NUMERIC_NAME.test(s)) return "num";
+    return "cat";
+  };
   const categoricalFilters: Array<{ label: string; detectedKey: string | undefined }> = visibleDynamicCols
-    .filter((c) => c.type === "text" && !/linkedin|url|website/i.test(c.key) && !/linkedin/i.test(c.label))
+    .filter((c) => colFilterKind(c) === "cat")
     .map((c) => ({ label: c.label, detectedKey: c.key }));
   const numericFilters: Array<{ label: string; key: string }> = visibleDynamicCols
-    .filter((c) => c.type === "number")
+    .filter((c) => colFilterKind(c) === "num")
     .map((c) => ({ label: c.label, key: c.key }));
   const hasSubScores = !!(detected.fitScore || detected.intentScore || detected.whyNewScore || detected.reachScore);
   const hasFinal = !!detected.finalScore || demoEnabled;
