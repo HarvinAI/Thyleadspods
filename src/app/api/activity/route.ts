@@ -64,8 +64,10 @@ export async function GET(req: NextRequest) {
   let from: Date;
   let to: Date;
   if (date) {
-    from = new Date(`${date}T00:00:00.000Z`);
-    to = new Date(`${date}T23:59:59.999Z`);
+    // Interpret the date as an IST (UTC+5:30) calendar day so it matches what
+    // members see in their timezone.
+    from = new Date(`${date}T00:00:00.000+05:30`);
+    to = new Date(`${date}T23:59:59.999+05:30`);
   } else {
     to = new Date();
     from = new Date(to.getTime() - days * 24 * 60 * 60 * 1000);

@@ -22,11 +22,12 @@ import {
   Users,
   Loader2,
   LinkIcon,
+  Activity,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { usePods } from "@/lib/pod-context";
 import { SEED_USERS } from "@/lib/seed-users";
-import WorkLogPanel from "@/components/work-log-panel";
+import WorkLogModal from "@/components/work-log-panel";
 
 function getUserId(name: string): string {
   return name.toLowerCase().replace(/\s/g, "").split(/\s/)[0];
@@ -190,6 +191,7 @@ export default function AttendancePage() {
   const [monthRecords, setMonthRecords] = useState<AttendanceRecord[]>([]);
   const [tick, setTick] = useState(0);
   const [showHolidays, setShowHolidays] = useState(false);
+  const [showWorkLog, setShowWorkLog] = useState(false);
   const [flipped, setFlipped] = useState(false);
   const [attendanceFlipped, setAttendanceFlipped] = useState(false);
   const [calExpanded, setCalExpanded] = useState(false);
@@ -1664,11 +1666,10 @@ export default function AttendancePage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 flex-1">
             <div className="md:col-span-2 flex flex-col">
               <h2 className="text-lg font-bold text-slate-900 mb-3 px-1">Quick status</h2>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 content-start">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1 auto-rows-fr">
                 {[
-                  { icon: ArrowRight, title: "Holiday", desc: null, span: false, extra: <><p className="text-sm font-semibold text-[#6800FF] mb-0.5">{nextHoliday.date.split("-")[2]} {nextHoliday.name}</p><p className="text-sm font-semibold text-slate-900">{nextHoliday.day}</p></>, onClick: () => setShowHolidays(true) },
-                  { icon: ArrowUpRight, title: "Leave", desc: null, span: false, extra: (() => {
+                  { icon: ArrowRight, title: "Holiday", extra: <><p className="text-sm font-semibold text-[#6800FF] mb-0.5">{nextHoliday.date.split("-")[2]} {nextHoliday.name}</p><p className="text-sm font-semibold text-slate-900">{nextHoliday.day}</p></>, onClick: () => setShowHolidays(true) },
+                  { icon: ArrowUpRight, title: "Leave", extra: (() => {
                     const latest = myLeaveRequests[0];
                     if (!latest) return <p className="text-sm text-slate-400">No leave requests</p>;
                     return (
@@ -1680,7 +1681,8 @@ export default function AttendancePage() {
                       </div>
                     );
                   })(), onClick: () => { setShowLeavePopup(true); setLeaveStep("select"); setLeaveType(""); setCustomReason(""); setLeaveBody(""); } },
-                  { icon: Video, title: "Meeting", desc: null, span: false, extra: (() => {
+                  { icon: Activity, title: "Work Log", extra: <p className="text-sm text-slate-500 font-medium">{isAdmin ? "View member work logs" : "View your daily activity"}</p>, onClick: () => setShowWorkLog(true) },
+                  { icon: Video, title: "Meeting", extra: (() => {
                     if (calendarConnected === false) return <p className="text-sm text-slate-400">Connect calendar</p>;
                     if (!nextMeeting) return <p className="text-sm text-slate-400">No meetings today</p>;
                     const live = isMeetingNow(nextMeeting.start, nextMeeting.end);
@@ -1695,10 +1697,9 @@ export default function AttendancePage() {
                   })(), onClick: () => setShowMeetingsPopup(true) },
                 ].map((card) => {
                   const Icon = card.icon;
-                  const onClick = "onClick" in card ? (card as { onClick: () => void }).onClick : undefined;
-                  const spanClass = card.span ? "sm:row-span-2 h-full" : "";
+                  const onClick = card.onClick;
                   return (
-                    <div key={card.title} onClick={onClick} className={`bg-white rounded-2xl p-6 shadow-sm relative overflow-hidden flex flex-col justify-center ${spanClass} ${onClick ? "cursor-pointer hover:shadow-md transition-shadow" : ""}`}>
+                    <div key={card.title} onClick={onClick} className="bg-white rounded-2xl p-6 shadow-sm relative overflow-hidden flex flex-col justify-center min-h-[150px] cursor-pointer hover:shadow-md transition-shadow">
                       <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/3 flex items-center justify-center opacity-30 pointer-events-none">
                         <div className="w-32 h-32 rounded-full border-16 border-orange-100 flex items-center justify-center">
                           <div className="w-16 h-16 rounded-full border-16 border-orange-200 flex items-center justify-center">
@@ -1711,14 +1712,11 @@ export default function AttendancePage() {
                           <Icon size={18} className="text-slate-900" />
                           <h4 className="text-lg font-bold text-slate-900">{card.title}</h4>
                         </div>
-                        {card.desc && <p className="text-sm text-slate-600 font-medium max-w-45 leading-relaxed">{card.desc}</p>}
                         {card.extra}
                       </div>
                     </div>
                   );
                 })}
-                </div>
-                <WorkLogPanel viewerEmail={user?.email || ""} viewerName={user?.name || ""} viewerRole={user?.role || ""} />
               </div>
             </div>
 
@@ -2262,6 +2260,8 @@ export default function AttendancePage() {
           </div>
         </>
       )}
+
+      <WorkLogModal open={showWorkLog} onClose={() => setShowWorkLog(false)} viewerEmail={user?.email || ""} viewerName={user?.name || ""} viewerRole={user?.role || ""} />
 
       {showHolidays && (
         <>
