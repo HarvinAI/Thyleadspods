@@ -979,7 +979,7 @@ export default function AttendancePage() {
                     <div className="px-5 py-12 text-center text-sm text-slate-400">No attendance records for this month.</div>
                   ) : (
                     <div className="overflow-x-auto max-h-96">
-                      <table className="w-full text-sm [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
+                      <table className="w-full text-sm">
                         <thead className="sticky top-0 bg-slate-50 border-b border-slate-200">
                           <tr>
                             <th className="text-left px-5 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Date</th>
@@ -2275,7 +2275,7 @@ export default function AttendancePage() {
               <button onClick={() => setShowHolidays(false)} className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors text-xl leading-none">&times;</button>
             </div>
             <div className="flex-1 overflow-y-auto p-6">
-              <table className="w-full text-sm [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
+              <table className="w-full text-sm">
                 <thead>
                   <tr className="text-xs text-slate-400 uppercase tracking-wider border-b border-slate-100">
                     <th className="text-left py-2 font-semibold">#</th>
