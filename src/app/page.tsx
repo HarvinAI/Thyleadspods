@@ -51,8 +51,11 @@ export default function Dashboard() {
 
   if (!user) return null;
 
-  if (user.role === "pod" && user.podId) {
-    return <PodDashboard podId={user.podId} userName={user.name} />;
+  // Every member (pod role) gets the member dashboard — only their assigned
+  // projects, with an empty state if none — never the admin Project Overview.
+  // Members without a pod assignment still land here (not the admin view).
+  if (user.role === "pod") {
+    return <PodDashboard podId={user.podId || ""} userName={user.name} />;
   }
 
   function impersonate(firstName: string | null) {
