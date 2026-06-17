@@ -797,3 +797,120 @@ export function demoCampaignDetail(id: number) {
     accounts,
   };
 }
+
+export function isDemoCampaignLocalId(id: string | null | undefined): boolean {
+  return /^dc-\d+$/.test((id || "").trim());
+}
+
+function demoSidFromLocalId(id: string): number {
+  return 9000 + (Number(id.replace(/^dc-/, "")) || 0);
+}
+
+function demoLeadsForSid(sid: number) {
+  const items = demoAccountItems().filter((a) => a.campaignIds.includes(sid));
+  const domains = new Set(items.map((a) => a.domain));
+  const statusCycle = ["Positive Reply", "Replied", "In sequence", "Opened", "Meeting Booked", "In sequence"];
+  const leads = LEADS.map((l, i) => ({ l, i })).filter(({ l }) => domains.has(l.dom)).map(({ l, i }) => {
+    const acc = ACCOUNTS.find((a) => a.domain === l.dom);
+    const h = strHash(leadEmail(l) + sid);
+    const status = statusCycle[h % statusCycle.length];
+    const replied = /repl|positiv|meet/i.test(status);
+    return {
+      email: leadEmail(l), firstName: l.first, lastName: l.last,
+      company: acc?.company || l.dom, title: l.title, status,
+      lastRepliedAt: replied ? new Date(Date.parse("2026-05-28T10:00:00.000Z") - (h % 6) * 86_400_000).toISOString() : null,
+      repliedCount: replied ? 1 + (h % 2) : 0, domain: l.dom,
+    };
+  });
+  return { items, leads };
+}
+
+export function demoCampaignIntel(id: string, rangeDays: number) {
+  const sid = demoSidFromLocalId(id);
+  const cc = demoClientCampaigns().campaigns.find((c) => c.id === id) || demoClientCampaigns().campaigns[0];
+  const detail = demoCampaignDetail(sid);
+  const a = detail.analytics;
+  const meetingsBooked = Math.round(a.positive_reply_count * 0.55);
+  const signups = Math.round(meetingsBooked * 0.3);
+  const noShow = Math.max(1, Math.round(meetingsBooked * 0.12));
+  const notInterested = Math.max(1, Math.round(a.unique_reply_count * 0.18));
+
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const labels: string[] = [], isoDates: string[] = [], sent: number[] = [], opens: number[] = [], replies: number[] = [], meetings: number[] = [];
+  const perDay = Math.max(1, Math.round(a.sent_count / 30));
+  for (let i = rangeDays - 1; i >= 0; i--) {
+    const d = new Date(now.getTime() - i * 86_400_000);
+    isoDates.push(isoDay(d));
+    labels.push(`${d.getMonth() + 1}/${d.getDate()}`);
+    const dow = d.getDay();
+    const wk = dow === 0 || dow === 6 ? 0.25 : 1;
+    const s = Math.round(perDay * wk * (0.8 + (strHash(isoDay(d) + id) % 40) / 100));
+    sent.push(s);
+    opens.push(Math.round(s * 0.42));
+    replies.push(Math.round(s * 0.06));
+    meetings.push(strHash(isoDay(d) + id) % 6 === 0 ? 1 : 0);
+  }
+  const trend = { rangeDays, labels, isoDates, sent, opens, replies, meetings };
+
+  const { leads } = demoLeadsForSid(sid);
+  const mStatuses = ["done", "scheduled", "done", "pipeline", "scheduled"];
+  const recentMeetings = leads.slice(0, 5).map((l, i) => ({
+    id: `dm-${id}-${i}`, meetingId: `MTG-${1000 + strHash(l.email) % 9000}`,
+    companyName: l.company, contactName: `${l.firstName} ${l.lastName}`,
+    meetingStatus: mStatuses[i % mStatuses.length],
+    meetingDate: isoDay(new Date(now.getTime() - i * 2 * 86_400_000)),
+    meetingTime: `${10 + i}:00`,
+  }));
+
+  return {
+    campaign: cc,
+    smartleadAnalytics: { ...a, campaign_status: detail.campaign.status },
+    smartleadSequences: [],
+    syncing: false,
+    derived: { meetingsBooked, signups, noShow, notInterested, recentMeetings, trend },
+  };
+}
+
+export function demoCampaignSmartleadDetail(id: string) {
+  const sid = demoSidFromLocalId(id);
+  const detail = demoCampaignDetail(sid);
+  const mbx = demoMailboxes().mailboxes.filter((m) => m.campaigns.some((c) => c.id === sid));
+  const pool = mbx.length ? mbx : demoMailboxes().mailboxes.slice(0, 2);
+  const emailAccounts = pool.map((m) => ({
+    fromName: m.fromName, fromEmail: m.fromEmail, dailyLimit: m.dailyLimit, dailySent: m.dailySent,
+    minTimeGap: 8, smtpOk: m.smtpOk, imapOk: m.imapOk, warmupStatus: m.warmupStatus,
+    warmupReputation: m.warmup?.reputation ?? null, blocked: false, issue: "",
+  }));
+  return { configured: true, syncing: false, analytics: detail.analytics, emailAccounts, schedule: null };
+}
+
+export function demoCampaignSeqBreakup(id: string) {
+  const sid = demoSidFromLocalId(id);
+  const detail = demoCampaignDetail(sid);
+  const a = detail.analytics;
+  const stepCount = Math.max(1, detail.sequences.length || 3);
+  const sequenceBreakup = Array.from({ length: stepCount }, (_, i) => {
+    const decay = 1 - i * 0.22;
+    const s = Math.max(0, Math.round((a.sent_count / stepCount) * decay));
+    return {
+      step: i + 1, sent: s, opened: Math.round(s * 0.42), clicked: Math.round(s * 0.11),
+      replied: Math.round(s * 0.06), bounced: Math.round((a.bounce_count / stepCount) * decay),
+      unsubscribed: Math.round((a.unsubscribed_count / stepCount) * decay),
+    };
+  });
+  return { configured: true, syncing: false, sequenceBreakup, statsSampled: false };
+}
+
+export function demoCampaignAudience(id: string) {
+  const sid = demoSidFromLocalId(id);
+  const { items, leads } = demoLeadsForSid(sid);
+  const accounts = items.map((a) => ({
+    domain: a.domain, company: a.company, signalScore: a.signalScore, signals: a.signals, leadCount: a.leadCount,
+  }));
+  const withSignals = accounts.filter((a) => (a.signalScore || 0) > 0).length;
+  return {
+    configured: true, syncing: false,
+    totalLeads: leads.length, leadsShown: leads.length, leads, accounts,
+    coverage: { accountsInCampaign: accounts.length, accountsMatched: accounts.length, accountsWithSignals: withSignals, leadsTotal: leads.length },
+  };
+}

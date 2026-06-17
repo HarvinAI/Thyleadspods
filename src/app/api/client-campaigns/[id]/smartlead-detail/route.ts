@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
+import { isDemoCampaignLocalId, demoCampaignSmartleadDetail } from "@/lib/demo-data";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
@@ -9,8 +10,9 @@ export const maxDuration = 15;
 // Reads ONLY the DB snapshot — never calls Smartlead. The worker keeps the
 // snapshot fresh (src/lib/campaign-sync.ts), so traffic never touches Smartlead.
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  await connectDB();
   const { id } = await params;
+  if (isDemoCampaignLocalId(id)) return NextResponse.json(demoCampaignSmartleadDetail(id));
+  await connectDB();
   const snap = await CampaignSnapshot.findOne({ localId: id }).select("analytics emailAccounts schedule syncedAt").lean<{ analytics?: unknown; emailAccounts?: unknown[]; schedule?: unknown; syncedAt?: Date } | null>();
   if (snap?.syncedAt) {
     return NextResponse.json({ configured: true, syncing: false, analytics: snap.analytics ?? null, emailAccounts: snap.emailAccounts || [], schedule: snap.schedule ?? null });

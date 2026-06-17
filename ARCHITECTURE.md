@@ -1,141 +1,266 @@
-# ThyLeads Portal — Design & Architecture
+# ThyLeads Portal — Complete Architecture
 
-> **Status (2026-06-05): LIVE on a horizontally-scaled, self-hosted GCP stack.**
-> Production runs behind a **GCP External HTTPS Load Balancer** in front of an **autoscaling group of web instances**, a **single background worker**, a **shared Redis cache**, and a **3-member MongoDB replica set** — all in the user's own GCP project `thyleads-dashboard` (region `asia-south1`).
->
-> History: was on Vercel serverless → migrated to a single GCP VM → then scaled horizontally (LB + MIG + Redis + replica set). The earlier single-VM phases are kept only as context in git history; this document describes the **current** topology.
+A multi-tenant B2B lead-gen / SDR operations platform. Internal **pods** (teams) run
+outbound email campaigns for **client** companies, manage accounts & leads, move
+meetings through a pipeline, and operate a unified inbox — backed by Smartlead, Google
+Sheets, Google Calendar, and enrichment providers.
 
-> Domain: **portal-thyleads.com** + **www.portal-thyleads.com** · Stack: **Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 · MongoDB (Mongoose) · Redis (ioredis)** · Runtime: long-running Node (Docker) on Container-Optimized OS / Ubuntu VMs.
-
-This document traces a request from the URL the user types all the way to the rendered page, then describes the runtime topology, the web/worker split, caching, the data layer, cross-cutting flows, and the deploy pipeline.
-
----
-
-## 1. Request lifecycle (URL → pixels)
-
-1. **DNS** — `portal-thyleads.com` (apex) and `www` both resolve to the load balancer's anycast IP **`8.233.86.209`** (Hostinger A-record on the apex; `www` is a CNAME → apex). This is the only public IP; servers are added/removed *behind* it without DNS changes.
-2. **GCP External HTTPS Load Balancer** terminates TLS with a **Google-managed certificate** (auto-renewing) and routes by URL:
-   - `/api/inbox/webhook/*` → **worker backend** (so all Smartlead webhook traffic lands on the one worker).
-   - everything else → **web backend** (the autoscaling group).
-   - HTTP `:80` → 301 redirect to HTTPS.
-3. **Web instance** (one of N in the Managed Instance Group) receives the request on `:3000`, runs the Next.js Node server, reads from **Redis** (shared cache) and **MongoDB** (replica set), and returns HTML/JSON.
-4. **Browser** renders; client-side React (`src/app`, `src/components`) hydrates and drives subsequent `fetch` calls to the same `/api/*` routes through the LB.
-
-```
-                      ┌──────────────────────── GCP project: thyleads-dashboard (asia-south1) ───────────────────────┐
-  user ──HTTPS──►  DNS ──►  LB 8.233.86.209  ──►  ┌─ web backend ─────────────────┐                                    │
-  portal-thyleads.com     (managed cert,          │  Managed Instance Group         │   reads/writes                   │
-                           URL map)               │  "web-mig" (autoscale 2→6)      │ ───────────┐                     │
-                              │                   │  COS VMs, APP_ROLE=web          │            │                     │
-                              │                   │  pull image ← Artifact Registry │            ▼                     │
-                              │                   │  secrets ← Secret Manager       │     ┌──────────────┐  ┌─────────┐│
-                              │                   └─────────────────────────────────┘     │   Redis      │  │ MongoDB  ││
-                              │                                                           │  (shared L2) │  │ replica  ││
-                              │   /api/inbox/webhook/*                                     │ 10.160.0.2   │  │ set rs0  ││
-                              └──────────────►  ┌─ worker backend ──────────────┐  ───────►│  :6379       │  │ PRIM .2  ││
-                                                │  VM "app-thyleads"             │         └──────────────┘  │ SEC  .6  ││
-   Smartlead ──webhook──────────────────────►  │  APP_ROLE=worker               │ ───────────────────────► │ ARB  .3  ││
-                                                │  • background inbox sync       │                           └─────────┘│
-                                                │  • scheduled-send processor    │   (Redis container + the Mongo arbiter │
-                                                │  • Mongo ARBITER (co-located)  │    are co-located on the data/worker   │
-                                                └────────────────────────────────┘    VMs to save cost)                  │
-                                                                                                                         ┘
-```
+- **Repo:** `iamakashsinghrajput/Thyleadspods` · default branch `master`
+- **Live:** `https://portal-thyleads.com` (+ `www`)
+- **Stack:** Next.js 16 (App Router) · React 19 · TypeScript (strict) · Tailwind · MongoDB (Mongoose, replica set) · Redis (ioredis) · long-running Node (Docker) on GCP
 
 ---
 
-## 2. Runtime topology (GCP)
+## 1. All Pages (App Router — `src/app`)
+
+| Route | File | Purpose | Access |
+|-------|------|---------|--------|
+| `/` | `app/page.tsx` | Home dashboard: Client Projects table + pod dashboard, month/year filters | superadmin / admin / pod |
+| `/client/[id]` | `app/client/[id]/page.tsx` | **Core client workspace** — tabs: Meeting Details, Campaign Details, Inbox, Data Building (Accounts/Leads), Verified Database, Watchlist, Look-a-like, Account Intelligence, Templates, Reports, Mailboxes, Onboarding | internal roles |
+| `/client/[id]/accounts/[domain]` | `…/accounts/[domain]/page.tsx` | Account detail: overview, intelligence, leads, campaigns, notes, news | internal roles |
+| `/client/[id]/campaigns/[campaignId]` | `…/campaigns/[campaignId]/page.tsx` | Campaign detail within a client | internal roles |
+| `/campaigns` | `app/campaigns/page.tsx` | Global campaigns list | internal roles |
+| `/campaigns/[id]` | `app/campaigns/[id]/page.tsx` | Global campaign detail | internal roles |
+| `/inbox` | `app/inbox/page.tsx` | Master unified inbox (Smartlead replies, full sent+reply thread) | internal roles |
+| `/mailboxes` | `app/mailboxes/page.tsx` | Sending mailbox health / management | internal roles |
+| `/master-accounts` | `app/master-accounts/page.tsx` | Cross-project master accounts | admin / superadmin |
+| `/members` | `app/members/page.tsx` | Users, invites, roles, pod assignment, impersonation | superadmin |
+| `/pod/[id]` | `app/pod/[id]/page.tsx` | Pod (team) view | internal roles |
+| `/templates` | `app/templates/page.tsx` | Email template library | internal roles |
+| `/signatures` | `app/signatures/page.tsx` | Email signature builder | internal roles |
+| `/signatures/preview-in-gmail` | `…/preview-in-gmail/page.tsx` | Signature preview helper | internal roles |
+| `/reports` | `app/reports/page.tsx` | Reporting | internal roles |
+| `/attendance` | `app/attendance/page.tsx` | Attendance / regularize / leave | internal roles |
+| `/outbound` | `app/outbound/page.tsx` | Outbound pilot engine (discover → score → stakeholders) | admin / superadmin |
+| `/onboarding` | `app/onboarding/page.tsx` | Client onboarding hub | internal roles |
+| `/onboarding/intake` | `app/onboarding/intake/page.tsx` | Intake form (internal) | internal roles |
+| `/onboarding-form/[token]` | `…/[token]/page.tsx` | **Public** client-facing onboarding intake (tokenized) | public |
+| `/invite/[token]` | `app/invite/[token]/page.tsx` | **Public** accept invite / set password (tokenized) | public |
+
+Root `app/layout.tsx` wraps everything in the provider stack + `AppShell` (sidebar +
+header). The **client portal** (the `client` role's experience) is not its own route —
+it renders inside `/client/[id]` via `components/client-portal.tsx` with an
+admin-controlled, restricted tab set (`effectivePortalTabs`). There is **no Next.js
+middleware**; authz is enforced client-side (gates) and per-API-route (actor role).
+
+---
+
+## 2. Roles & Access Model
+
+Four roles (`user.role`): **superadmin**, **admin**, **pod** ("member" / internal SDR),
+**client** (customer).
+
+- **superadmin** — everything incl. `/members` + impersonation (`akash@thyleads.com` primary).
+- **admin** — manage clients, accounts/leads (incl. destructive reset/DNC), verify, campaigns.
+- **pod** — operate assigned clients; **cannot delete account/lead data** (reset & DNC are admin-only, enforced server-side and hidden in UI).
+- **client** — restricted portal, only admin-selected tabs; cannot reach internal-only endpoints (e.g. `/api/accounts/page` is superadmin/admin/pod only).
+
+Every mutating API route resolves the actor's role from the `actor` email
+(`actorRole()` pattern) and rejects unauthorized roles. UI gating is secondary; the API
+is authoritative. Auth = Google sign-in (`@react-oauth/google`, restricted to
+`@thyleads.com`, verified server-side via Google `tokeninfo`) + password (`bcryptjs`);
+OTP for some flows.
+
+---
+
+## 3. Request Lifecycle (URL → pixels)
+
+1. **DNS** — apex `portal-thyleads.com` + `www` resolve to the load-balancer anycast IP `8.233.86.209` (only public IP; servers change behind it without DNS changes).
+2. **GCP External HTTPS LB** terminates TLS (Google-managed cert) and routes by URL:
+   - `/api/inbox/webhook/*` → **worker** backend (all Smartlead webhooks land on the one worker).
+   - everything else → **web** backend (the autoscaling group).
+   - HTTP `:80` → 301 → HTTPS.
+3. **Web instance** (one of N in MIG `web-mig`) runs the Next.js Node server on `:3000`, reads from **Redis** (shared L2) + **MongoDB** (replica set), returns HTML/JSON.
+4. **Browser** hydrates React (`src/app`, `src/components`); subsequent `fetch` to `/api/*` go back through the LB.
+
+```
+user ─HTTPS─► DNS ─► LB 8.233.86.209 ─► web backend (MIG "web-mig", autoscale 2→6, APP_ROLE=web)
+                          │                       └─ reads/writes ─► Redis 10.160.0.2:6379 + Mongo rs0
+                          └─ /api/inbox/webhook/* ─► worker (VM "app-thyleads", APP_ROLE=worker)
+Smartlead ─webhook────────────────────────────────┘  (bg inbox sync, scheduled-send, Mongo arbiter)
+```
+
+---
+
+## 4. Runtime Topology (GCP project `thyleads-dashboard`, `asia-south1`)
 
 | Component | Resource | Detail |
 |---|---|---|
-| **Load balancer** | `thyleads-lb` (url-map) + `thyleads-https-proxy` + global forwarding rules | Static IP `8.233.86.209`. Managed cert `thyleads-cert` (auto-renews). Path matcher: webhook → worker, default → web. HTTP→HTTPS redirect (`thyleads-redirect`). |
-| **Web tier** | Regional MIG **`web-mig`** | Container-Optimized OS, template `web-tmpl-v2`, autoscale **2→6** @ 60% CPU. Each VM runs the prebuilt image as **`APP_ROLE=web`** (stateless). Backend `web-backend`, health check `web-hc` → `/api/health:3000`. |
-| **Worker** | VM **`app-thyleads`** (`10.160.0.3`) | Runs the image as **`APP_ROLE=worker`** — the only instance running background jobs + receiving the Smartlead webhook. Also hosts the Mongo **arbiter** container. Backend `worker-backend`. |
-| **Shared cache** | **Redis** container on `mongo-thyleads` | Internal-only `10.160.0.2:6379` (requirepass, `maxmemory 512mb allkeys-lru`). L2 of the cache; best-effort (app degrades to memory/DB if down). |
-| **Database** | **MongoDB replica set `rs0`** | PRIMARY `mongo-thyleads` `10.160.0.2` (e2-standard-2) · SECONDARY `mongo-thyleads-2` `10.160.0.6` (read replica) · ARBITER `10.160.0.3` (on the worker VM → automatic failover). keyFile internal auth, cluster write concern `{w:1}`. |
-| **Image registry** | Artifact Registry `asia-south1-docker.pkg.dev/thyleads-dashboard/thyleads-app/web` | Web + worker run the same image; role is set by the `APP_ROLE` env. |
-| **Secrets** | Secret Manager `thyleads-app-env` | Runtime env (MONGO_URI, REDIS_URL, SMARTLEAD/ANTHROPIC/SMTP keys, INBOX_WEBHOOK_SECRET…). Web instances fetch it at boot via their SA; the worker keeps it in `~/app/.env.local`. |
-| **Network** | default VPC, subnet `10.160.0.0/20` | `default-allow-internal` lets web↔Redis↔Mongo talk; `allow-lb-health` opens `:3000` to the GCP health-check ranges (`130.211.0.0/22`, `35.191.0.0/16`). |
+| **Load balancer** | `thyleads-lb` url-map + https-proxy | Static IP `8.233.86.209`, managed cert (auto-renew). Path: webhook→worker, default→web; HTTP→HTTPS redirect. |
+| **Web tier** | Regional MIG **`web-mig`** | COS VMs, autoscale **2→6** @ 60% CPU, `APP_ROLE=web` (stateless). Backend `web-backend`, health `web-hc` → `/api/health:3000`. |
+| **Worker** | VM **`app-thyleads`** | Runs same image as `APP_ROLE=worker` — the only place running background jobs + receiving the Smartlead webhook. Co-hosts the Mongo **arbiter**. |
+| **Cache** | **Redis** container on `mongo-thyleads` | `10.160.0.2:6379` (auth, `maxmemory 512mb allkeys-lru`). Shared L2; best-effort (degrades to memory/DB if down). |
+| **Database** | **MongoDB replica set `rs0`** | PRIMARY `mongo-thyleads` `.2` · SECONDARY `mongo-thyleads-2` `.6` · ARBITER `.3` (on worker VM → auto failover). keyFile internal auth, `readPreference=primaryPreferred`. |
+| **Registry** | Artifact Registry `…/thyleads-app/web` | Web + worker run the same image; role set by `APP_ROLE`. |
+| **Secrets** | Secret Manager `thyleads-app-env` | `MONGO_URI`, `REDIS_URL`, Smartlead/SMTP/Anthropic keys, `INBOX_WEBHOOK_SECRET`, … Web fetches at boot via SA; worker keeps `~/app/.env.local`. |
+
+### Web / worker split (`APP_ROLE`) — why horizontal scaling is safe
+`src/instrumentation.ts register()` starts background workers
+(`inbox-background-sync`, `scheduled-send`) **only when `APP_ROLE=worker`**. `/api/inbox`
+skips its per-request Smartlead sweep when `APP_ROLE=web`. So only the worker polls
+Smartlead at volume (no N× rate-limit, no duplicate sends); web instances are stateless
+readers.
 
 ---
 
-## 3. The web / worker split (`APP_ROLE`)
-
-This is what makes horizontal scaling safe for a codebase that assumes **single-process** background work.
-
-- `src/instrumentation.ts` `register()` starts the background workers (`inbox-background-sync`, `scheduled-send`) **only when `APP_ROLE=worker`** (the default when unset). Web instances (`APP_ROLE=web`) skip them.
-- `src/app/api/inbox/route.ts` skips its per-request Smartlead category sweep when `APP_ROLE=web`.
-
-Without this, N web replicas would each run the Smartlead background sync → N× the API calls → instant rate-limit, plus duplicate scheduled-email sends. With it, the worker is the **only** place that polls Smartlead at volume; web instances are stateless and just read Mongo/Redis.
-
----
-
-## 4. Caching & read path (DB-first)
-
-The golden rule: **a browser-facing route must never block on a live external call.** Reads come from Mongo (and Redis); external syncs happen in the background.
-
-- **`src/lib/server-cache.ts` `wrap(key, ttl, loader)`** — two-tier: **L1** short per-instance memory (≤8s) + **L2 shared Redis** (`sc:*`). The expensive inbox aggregations (client/campaign facets, folder counts, category facets) therefore compute ~once per TTL **across the whole fleet**. Best-effort: if `REDIS_URL` is unset or Redis is unreachable, `getRedis()` returns null and it falls back to memory/DB. **Cached values must be plain JSON** (no `Map`/`Set` — those are rebuilt locally from the cached arrays; caching a `Map` once caused every `/api/inbox` to 500).
-- **`src/lib/smartlead.ts`** — DB-backed (`SmartleadCache` model) + in-memory stale-while-revalidate layer. Every Smartlead live call is **fail-fast**: on an active rate-limit cooldown it throws immediately instead of sleeping, so no request can hang on Smartlead. The per-instance rate limiter needs no sharing because only the worker calls Smartlead.
-- **`src/lib/use-cached-fetch.ts`** + the inbox pages' module caches — client-side SWR: paint cached data instantly, revalidate silently.
-- **`src/lib/mongodb.ts`** — tuned pool (`minPoolSize`/`maxPoolSize`, compression); RS-aware connection string.
-
----
-
-## 5. Data layer — MongoDB replica set
-
-- **Topology:** 3 voting members — PRIMARY + SECONDARY (data-bearing) + ARBITER (votes only). This gives **automatic failover** (a 2-member set can't elect a new primary). The SECONDARY is a full read replica.
-- **Connection:** `MONGO_URI=mongodb://app:…@10.160.0.2:27017,10.160.0.6:27017/thytrack?replicaSet=rs0&authSource=thytrack&readPreference=primaryPreferred`. `primaryPreferred` keeps reads on the primary (no read-after-write staleness) while allowing failover. Switch to `secondaryPreferred` for true read fan-out only after auditing read-after-write paths — and note most heavy reads are already served from Redis.
-- **Internal auth:** shared keyFile (`/etc/mongo/keyfile`, mode 400, uid 999) on every member; user auth (`app`/`admin`) unchanged from the standalone era.
-- **Models:** `src/lib/models/*` (InboxThread, InboxMessage, Project, User, ScheduledSend, Notification, SmartleadCache, ProjectAccount, …). `InboxThread` carries compound indexes for the inbox folder/sort queries.
-
----
-
-## 6. Application layers
-
-- **`src/app`** — App Router pages + `/api/*` route handlers (the backend). Master inbox `src/app/inbox`, client portal `src/components/client-portal.tsx` + portal API under `/api/portal/*`, dashboard at `/`, client workspace `/client/[id]`.
-- **`src/lib`** — server libraries: `mongodb.ts`, `redis.ts`, `server-cache.ts`, `smartlead.ts`, `inbox-sync.ts` / `inbox-background-sync.ts`, `scheduled-send.ts`, `category-queue.ts`, `sanitize-email-html.ts`, auth/seed/approval helpers, client/data contexts.
-- **`src/components`** — React UI; heavy panels are `React.memo`'d with stable props; large tables are virtualized.
-- **Auth** — Google sign-in via `@react-oauth/google` (`NEXT_PUBLIC_GOOGLE_CLIENT_ID`, OAuth client in `thyleads-dashboard`); server verifies the credential against Google `tokeninfo` (`/api/auth/google`) and restricts to `@thyleads.com`. Calendar OAuth uses `GOOGLE_CLIENT_SECRET` (Calendar API enabled in the project).
-
----
-
-## 7. Cross-cutting flows
-
-- **Inbox sync (worker only):** `register()` → `inbox-background-sync` polls Smartlead on a timer, writes threads/messages to Mongo. Web instances read those from Mongo; they never poll Smartlead.
-- **Smartlead webhook (→ worker):** the LB routes `/api/inbox/webhook/smartlead` to the worker. On a reply event it persists the inline reply + runs `syncThreadMessages`; on a category event it updates the thread category. This is the **real-time** path (categories + replies arrive without polling). Webhook URL is unchanged through the migrations (same host).
-- **Scheduled send (worker only):** the `scheduled-send` processor (started in `register()`) sends due `ScheduledSend` records; web instances only create the records via the API.
-- **Client portal inbox** shows **replies only** (`InboxConversation repliesOnly`), while the internal master inbox shows the full sent+reply sequence. Inline email images using the `cid:` scheme are stripped (`sanitize-email-html.ts`).
-
----
-
-## 8. Deploy pipeline (no GitHub in the path)
-
-Production deploys via GCP, not GitHub (GitHub is an optional off-site mirror).
+## 5. Directory Layout
 
 ```
-local code ──► Cloud Storage bucket (scripts/gcp-push.sh, git-tracked files only)
-           ──► build image (Cloud Build cloudbuild.yaml, or docker build on a VM)
-           ──► Artifact Registry  web:latest + web:<sha>
-           ──► web:  gcloud compute instance-groups managed recreate-instances web-mig … (one at a time = zero-downtime)
-               worker: re-run the container with APP_ROLE=worker on app-thyleads
+src/
+  app/            Pages (§1) + api/ route handlers (173 routes, §7)
+  instrumentation.ts   Starts worker-only background timers (APP_ROLE gated)
+  components/     Shared UI (app-shell, sidebar, project-table, client-portal, flip-stats, pipeline-*, …)
+    client/       Per-client workspace UI (accounts, leads, campaigns, inbox, look-a-like, filters modal, …)
+    onboarding/ outbound/
+  lib/
+    models/       ~45 Mongoose schemas
+    *.ts          Domain logic, sync engines, caches, contexts, helpers
+    outbound/     Outbound pilot engine (phased agents)
+    onboarding/
+  types/
+Dockerfile  docker-compose.yml  cloudbuild.yaml  next.config.ts
+scripts/  gcp-deploy.sh  gcp-push.sh  vm-web-startup.sh
 ```
 
-- Web instances pull `web:latest` + the latest Secret Manager version **at boot**, so a rolling **recreate** picks up new code *and* new env.
-- `GCP-PUSH-COMMANDS.txt` documents the bucket push commands; `scripts/vm-web-startup.sh` is the MIG startup script (COS: `DOCKER_CONFIG` points at writable `/var/run` since the root fs is read-only).
+---
+
+## 6. Data Layer (MongoDB, ~45 models in `lib/models`)
+
+- **Projects/org:** `project`, `pod`, `user`, `counter`, `deleted-seed-email`, `portal-credential-send`
+- **Accounts:** `accounts-sheet` (raw synced rows + columns + manualDnc), `project-account` (materialized doc the UI reads), `account`, `accounts-daily-snapshot` (count history / shrink-guard baseline), `account-news`, `account-note`, `watchlist`
+- **Leads:** `leads-sheet`, `lead`, `account-lead-link` (lead↔account join: stage, verified, dnc, campaignIds/Names, name/email)
+- **Meetings/pipeline:** `client-detail` (pipeline/meeting rows), `client-metric`, `remark`
+- **Campaigns:** `client-campaign`, `campaign-snapshot`, `campaigns-list-snapshot`, `smartlead-cache` (master-leads cache)
+- **Inbox:** `inbox-thread`, `inbox-message`, `inbox-attachment`, `inbox-sync-state`, `pending-category-update`, `scheduled-send`
+- **Outbound:** `outbound` · **Onboarding:** `onboarding`, `project-document`, `otp`
+- **HR:** `attendance`, `leave-request`, `regularize`
+- **Comms:** `notification`, `signature`, `signature-asset`, `template`
+
+**Account identity = domain only** (`acctKey == domain`; `ProjectAccount` unique on
+`projectId + acctKey`). Company+domain identity was tried and reverted (broke
+subsidiaries sharing a domain). Connection (`lib/mongodb.ts`) is RS-aware,
+`primaryPreferred`, pooled; most heavy reads are served from Redis anyway.
 
 ---
 
-## 9. Scaling characteristics
+## 7. API Surface (`src/app/api`, 173 route handlers)
 
-- **Horizontal:** add web capacity by raising the MIG max (autoscales on CPU) — no DNS or code change. The web/worker split keeps Smartlead load constant regardless of web count.
-- **Shared state:** caches in Redis (shared) + Mongo (replica set). No sticky sessions — web instances are stateless.
-- **Failure modes:** a web instance dies → LB routes around it, MIG replaces it. Redis down → degrades to memory/DB (no outage). Mongo primary down → secondary+arbiter elect a new primary.
-- **Next levers (not yet done):** Memorystore (managed Redis HA) instead of self-hosted; true read fan-out (`secondaryPreferred`) after a read-after-write audit; a 2nd full secondary (PSS) or bigger Mongo nodes if read load grows.
+| Area | # | Notable |
+|------|---|---------|
+| `outbound` | 28 | pilot run / scoring / stakeholders / integrations |
+| `accounts` | 22 | `page` (paginated read), `dnc`, `junk`, `verify`, `reset`, `connect-sheet`, `columns`, `tags`, `detail`, `add-to-campaign` |
+| `onboarding` | 17 | intake, documents, tokens |
+| `portal` | 16 | client-portal-scoped reads (`smartlead`, `inbox`, `leads`, `accounts`, `meetings`) |
+| `admin` | 14 | backfills, portal credentials, maintenance |
+| `leads` | 12 | `list`, `dnc`, `stage`, `verify`, `reset`, `connect-sheet`, `columns`, `upload` |
+| `auth` | 12 | login, google, approvals, OTP, invites |
+| `smartlead` | 10 | `campaigns/[id]/{leads,sequences,schedule,email-accounts,status,test-email}` |
+| `inbox` | 8 | threads, messages, categories, **webhook** (→ worker) |
+| `client-campaigns` | 5 | CRUD + publish-to-Smartlead |
+| `watchlists` 4 · `calendar` 4 | | shortlists; Google Calendar |
+| singletons | | `projects`, `users`, `pods`, `details`, `metrics`, `meetings`, `templates`, `signatures`, `master-leads`, `notifications`, `health`, `attendance`, `leave`, `regularize` |
 
 ---
 
-### Legend
-- ✅ **In the repo:** the Node server, `next.config.ts`, `Dockerfile`, `docker-compose.yml`, `cloudbuild.yaml`, `scripts/`, all `src/app` / `src/lib` / models, caching, background timers, integrations.
-- 🟦 **GCP infra (not in the repo, lives in `thyleads-dashboard`):** the LB + url-map + managed cert, the MIG + instance template, Artifact Registry, Secret Manager, the Redis container, and the MongoDB replica set.
+## 8. Caching & Read Path (DB-first)
 
-> The earlier rendered diagram `docs/architecture.png` reflects the **old single-VM** target and is superseded by the ASCII diagram in §1.
+Golden rule: **a browser-facing route never blocks on a live external call.** Reads come
+from Mongo/Redis; external syncs run in the background.
+
+- **`lib/server-cache.ts` `wrap(key, ttl, loader)`** — two-tier: L1 per-instance memory (≤8s) + L2 shared Redis (`sc:*`). Expensive inbox aggregations compute ~once per TTL across the fleet. **Cached values must be plain JSON** (no `Map`/`Set` — rebuild those locally from cached arrays; caching a `Map` once 500'd every `/api/inbox`).
+- **`lib/smartlead.ts`** — DB-backed (`SmartleadCache`) + in-memory SWR. Every live Smartlead call is **fail-fast**: during a rate-limit cooldown it throws immediately rather than sleeping, so no request hangs. Only the worker calls Smartlead.
+- **`lib/master-leads-sync.ts`** — periodically pulls all campaign leads into `smartlead-cache`; account-detail and leads-list resolve campaign membership from this cache (a cache read on the request path; sync is backgrounded).
+- **`lib/background-sync.ts`** — `runOnce` / `runOnceAwait` TTL-throttled background tasks (accounts/leads sheet sync, account-lead-map rebuild, master-leads).
+- **`lib/use-cached-fetch.ts`** — client SWR: instant cache, dedup, sessionStorage persistence, **revalidate on tab focus/visibility**, exposes `loading` (first paint) + `refreshing` (any in-flight incl. cached). `useAccountsPaged` (in the client page) mirrors this for cursor-paginated accounts.
+
+---
+
+## 9. Domain Modules
+
+- **Accounts** — Google Sheet → `accounts-sync` → `AccountsSheet`; materialized to
+  `ProjectAccount` by `rebuildProjectAccounts` (`accounts-collection`). Read via
+  `/api/accounts/page` (cursor-paginated), grouped by SLD root for display.
+- **Leads** — Sheet → `leads-sync` → `LeadsSheet`; joined to accounts via
+  `account-lead-map` → `AccountLeadLink`. `/api/leads/list` enriches each lead with inbox
+  status, the parent account's column values (`accountExtras`), and campaign membership
+  (master-leads cache, matched by email then domain+name).
+- **Verified Database** — admin-only verified accounts + verified leads; campaigns run from here.
+- **Watchlist** — shared per-project account shortlists (5-step wizard); reuses the Accounts table via `?watchlist=<id>`.
+- **Look-a-like** (`lookalike-section.tsx`) — define an ICP via the shared Filters modal; ranks the project's accounts by how many criteria they match.
+- **Campaigns** — local `client-campaign` linked to Smartlead; 4-step setup wizard
+  (Import Leads → Sequences → Setup → Final Review). Campaign Details reads
+  `CampaignSnapshot` (DB-first); worker syncs Smartlead in the background.
+- **Inbox** — Smartlead replies → `InboxThread`/`InboxMessage`; real-time via **webhook**
+  (only reliable path: 200 req/min cap, no recent-replies API). Setting a category
+  auto-creates a Meeting Details pipeline row. Client portal shows replies-only; master
+  inbox shows the full sequence. `cid:` inline images stripped (`sanitize-email-html`).
+- **Meetings / Pipeline** — `ClientDetail` rows move through per-client stage sets
+  (`client-data.ts`: WISE / THYLEADS / LOCATE365 / default). Cards + status dropdowns are client-specific.
+- **Outbound pilot** (`lib/outbound`) — phased agents (enrich → score → stakeholders) via CoreSignal/Apollo.
+- **Onboarding · Members · Pods · Attendance** — supporting modules.
+
+---
+
+## 10. Integrations
+
+- **Smartlead** — campaigns, sequences, leads, mailboxes, inbox. **Never `await` a live call in a request handler** (can freeze all users 30–60s) — fail-fast + background-only + snapshots. Inbox real-time = webhook (→ worker).
+- **Google Sheets** (`google-sheets.ts`) — account/lead source; **shrink guard** (§11).
+- **Google Calendar** (`google-calendar.ts`) — meeting scheduling (OAuth, `GOOGLE_CLIENT_SECRET`).
+- **Email** — `nodemailer` SMTP (invites/credentials); signatures rendered via `sharp`/`@resvg/resvg-js`/`gifenc`.
+- **Apollo / CoreSignal** — outbound enrichment & discovery.
+
+---
+
+## 11. Cross-Cutting Invariants (applied across the whole project)
+
+- **DB-first reads, background sync.** UI endpoints read Mongo; external syncs run via `background-sync` (TTL-throttled), never blocking responses.
+- **Never await Smartlead live calls on the request path.** Fail-fast; use caches/snapshots.
+- **Web/worker split (`APP_ROLE`)** — only the worker runs background jobs / polls Smartlead / receives the webhook (see §4).
+- **Accounts count stability** — `rebuildProjectAccounts` is serialized per project (in-process lock) + uses a deterministic key-set delete (delete only `acctKey`s absent from the current set), never time-based (`$ne:now`), so concurrent rebuilds can't transiently drop accounts.
+- **Sheet shrink guard** — account/lead sync aborts if a read returns < 60% of the recent high-water mark (daily snapshots); filtered/partial reads can't wipe data; auto-recovers next clean read.
+- **Account identity = domain only.**
+- **Role checks on every mutation**; pod cannot delete account/lead data.
+- **Client-facing UI must never say "Smartlead"** — present sending as in-built.
+- **Cached values must be plain JSON** (Redis L2) — rebuild Map/Set locally.
+- **Demo project** `demo-acme` served synthetic data via `lib/demo-data.ts`.
+- **Lead status** is inbox-linked; "Inbox DNC" = personal unsubscribe OR >50% of an account's leads negative (distinct from manual account DNC).
+- **Consistent UI** — Accounts is the canonical toolbar/layout; Leads mirrors it; filters use the shared `AccountsFiltersModal`.
+
+---
+
+## 12. Deploy Pipeline (GitHub is not in the path)
+
+```
+git push origin master                         (source of truth / mirror)
+  └─ gcloud builds submit --config cloudbuild.yaml
+        --substitutions=_TAG=<sha>,_APP_URL=https://portal-thyleads.com,_GOOGLE_CLIENT_ID=<id>
+     → Artifact Registry  web:latest + web:<sha>
+     → roll web-mig one instance at a time (zero-downtime):
+         gcloud compute instances reset web-mig-<id> --zone asia-south1-c   (or MIG recreate-instances)
+         verify /api/health == 200 between each
+     → worker: re-run the container with APP_ROLE=worker on app-thyleads (if worker code changed)
+```
+
+- Build args `_APP_URL` + `_GOOGLE_CLIENT_ID` bake into the **client bundle** (reuse the previous build's values).
+- VMs pull `web:latest` + the latest Secret Manager version **at boot**, so a rolling reset/recreate picks up new code *and* new env. After deploy, hard-reload the browser tab to drop the old JS bundle.
+- The older `scripts/gcp-push.sh` / `gcp-deploy.sh` (GCS bucket + single VM) path is **superseded** — do not use it.
+
+---
+
+## 13. Scaling & Failure Modes
+
+- **Horizontal:** raise the MIG max (CPU autoscale) — no DNS/code change. The web/worker split keeps Smartlead load constant regardless of web count.
+- **Stateless web** (no sticky sessions); shared state in Redis + Mongo RS.
+- **Failures:** web instance dies → LB routes around it, MIG replaces it. Redis down → degrade to memory/DB (no outage). Mongo primary down → secondary + arbiter elect a new primary.
+
+---
+
+## 14. Contributor Conventions
+
+- **No code comments** in source files.
+- **No "Claude" co-author** trailer on commits (Akash Singh is sole author).
+- Reuse existing components/layers; match surrounding style; brand color `#6800FF`.
+- Prefer the **code-review-graph** MCP tools for exploration before Grep/Read.
+- Typecheck before deploy: `NODE_OPTIONS=--max-old-space-size=8192 npx tsc --noEmit -p tsconfig.json`.
+- Heavy panels are `React.memo`'d with stable props; large tables virtualized (`@tanstack/react-virtual`).
+```

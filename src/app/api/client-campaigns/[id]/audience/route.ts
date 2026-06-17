@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import ProjectAccount from "@/lib/models/project-account";
+import { isDemoCampaignLocalId, demoCampaignAudience } from "@/lib/demo-data";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
@@ -12,8 +13,9 @@ type Lead = { email: string; firstName: string; lastName: string; company: strin
 // DB-only: campaign leads (from the snapshot) + the accounts they cover + each
 // account's buyer signals (from ProjectAccount). No Smartlead on the request path.
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  await connectDB();
   const { id } = await params;
+  if (isDemoCampaignLocalId(id)) return NextResponse.json(demoCampaignAudience(id));
+  await connectDB();
   const snap = await CampaignSnapshot.findOne({ localId: id }).select("projectId leadSample totalLeads coverageDomains syncedAt").lean<{ projectId?: string; leadSample?: Lead[]; totalLeads?: number; coverageDomains?: string[]; syncedAt?: Date } | null>();
 
   if (!snap?.syncedAt) {

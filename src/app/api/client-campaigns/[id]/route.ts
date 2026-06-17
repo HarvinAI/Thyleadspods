@@ -9,6 +9,7 @@ import {
   fetchCampaignSequences,
   getCampaignReplyMetrics,
 } from "@/lib/smartlead";
+import { isDemoCampaignLocalId, demoCampaignIntel } from "@/lib/demo-data";
 
 type LeanCampaign = Record<string, unknown> & {
   id: string;
@@ -131,10 +132,12 @@ async function buildDailyTrend(
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  await connectDB();
   const { id } = await params;
-  const includeMetrics = req.nextUrl.searchParams.get("metrics") !== "0";
   const rangeDays = parseRange(req.nextUrl.searchParams.get("range"));
+  if (isDemoCampaignLocalId(id)) return NextResponse.json(demoCampaignIntel(id, rangeDays));
+
+  await connectDB();
+  const includeMetrics = req.nextUrl.searchParams.get("metrics") !== "0";
 
   const campaign = await ClientCampaign.findOne({ id }).lean<LeanCampaign | null>();
   if (!campaign) return NextResponse.json({ error: "Not found" }, { status: 404 });
