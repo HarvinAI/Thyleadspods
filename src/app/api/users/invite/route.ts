@@ -66,8 +66,8 @@ export async function POST(req: NextRequest) {
   if (!email.includes("@")) return NextResponse.json({ error: "invalid email" }, { status: 400 });
   if (!VALID_ROLES.includes(role)) return NextResponse.json({ error: `role must be one of ${VALID_ROLES.join(", ")}` }, { status: 400 });
 
-  const allowed = email.endsWith("@thyleads.com") || email === "akash21052000singh@gmail.com";
-  if (!allowed) return NextResponse.json({ error: "Only @thyleads.com email addresses are allowed" }, { status: 400 });
+  // The superadmin may invite anyone — including non-@thyleads.com emails.
+  // (This route is already gated to the superadmin above.)
 
   const existing = await UserModel.findOne({ email }).lean<{ _id: { toString(): string }; verified?: boolean }>();
   if (existing && existing.verified) {

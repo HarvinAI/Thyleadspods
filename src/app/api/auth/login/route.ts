@@ -25,11 +25,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Email and password are required" }, { status: 400 });
   }
 
-  const allowed = email.toLowerCase().endsWith("@thyleads.com") || email.toLowerCase() === "akash21052000singh@gmail.com";
-  if (!allowed) {
-    return NextResponse.json({ error: "Only @thyleads.com accounts are allowed" }, { status: 403 });
-  }
-
+  // No domain restriction on sign-in: login only succeeds for an account that
+  // already exists (self-signup or a superadmin invite), so invited external
+  // (non-@thyleads.com) users can log in too.
   const user = await UserModel.findOne({ email: email.toLowerCase() });
   if (!user) {
     return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });

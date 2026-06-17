@@ -40,7 +40,6 @@ export default function LoginPage() {
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
-    if (!email.toLowerCase().endsWith("@thyleads.com") && email.toLowerCase() !== "akash21052000singh@gmail.com") { setError("Only @thyleads.com accounts are allowed"); return; }
     setError(""); setLoading(true);
     const err = await login(email, password);
     setLoading(false);
@@ -83,7 +82,6 @@ export default function LoginPage() {
 
   async function handleForgotPassword(e: React.FormEvent) {
     e.preventDefault();
-    if (!email.toLowerCase().endsWith("@thyleads.com") && email.toLowerCase() !== "akash21052000singh@gmail.com") { setError("Only @thyleads.com accounts are allowed"); return; }
     setError(""); setLoading(true);
     try {
       const res = await fetch("/api/auth/forgot-password", {
@@ -308,7 +306,6 @@ export default function LoginPage() {
                       width="380"
                       text="signin_with"
                       shape="pill"
-                      hosted_domain="thyleads.com"
                     />
                   </div>
                 )}
