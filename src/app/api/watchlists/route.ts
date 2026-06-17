@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import Watchlist from "@/lib/models/watchlist";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { clientOwnsProject } from "@/lib/portal-access";
+import { isDemoProject, demoWatchlists } from "@/lib/demo-data";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -21,6 +22,7 @@ export async function GET(req: NextRequest) {
   const role = await actorRole(actor);
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  if (isDemoProject(projectId)) return NextResponse.json(demoWatchlists());
   if (!ALLOWED.includes(role) && !(await clientOwnsProject(actor, projectId))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

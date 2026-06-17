@@ -10,7 +10,7 @@ import { bestStatus, normalizeCategory } from "@/lib/lead-status";
 import { accountKeyFor } from "@/lib/accounts-domain";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { ensureProjectAccounts } from "@/lib/accounts-collection";
-import { isDemoProject, demoAccountsList } from "@/lib/demo-data";
+import { isDemoProject, demoAccountsList, demoAccountItems, demoWatchlistDomains } from "@/lib/demo-data";
 import { syncFromGoogleSheet, recordSyncError } from "@/lib/accounts-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
 import { runOnceAwait } from "@/lib/background-sync";
@@ -73,34 +73,27 @@ export async function GET(req: NextRequest) {
   }
 
   if (isDemoProject(projectId)) {
-    const demo = demoAccountsList() as {
-      groups?: Array<{ rootKey?: string; company?: string; extras?: Record<string, string>; domains?: Array<{ domain: string; company?: string; extras?: Record<string, string>; leadCount?: number; leadList?: unknown[]; tags?: string[] }> }>;
-      columns?: unknown[];
-      googleSheet?: unknown;
-      source?: string;
-      updatedAt?: string | null;
-      totals?: Record<string, number>;
-      manualDnc?: string[];
-    };
-    const items = (demo.groups || []).flatMap((g) =>
-      (g.domains || []).map((d) => ({
-        domain: d.domain,
-        company: d.company || g.company || "",
-        rootKey: g.rootKey || d.domain,
-        extras: { ...(g.extras || {}), ...(d.extras || {}) },
-        tags: d.tags || [],
-        leadCount: d.leadCount || 0,
-        leadList: d.leadList || [],
-        score: null,
-        addedOn: "",
-        verified: false,
-      })),
-    );
+    const demo = demoAccountsList() as { columns?: unknown[]; googleSheet?: unknown; source?: string; updatedAt?: string | null; totals?: Record<string, number>; manualDnc?: string[] };
+    const sp = req.nextUrl.searchParams;
+    const verifiedOnly = sp.get("verified") === "true";
+    const signal = (sp.get("signal") || "").trim();
+    const watchlist = (sp.get("watchlist") || "").trim();
+    const q = (sp.get("q") || "").trim().toLowerCase();
+    const sort = (sp.get("sort") || "final_score_desc");
+    let items = demoAccountItems();
+    if (verifiedOnly) items = items.filter((i) => i.verified);
+    if (signal && signal !== "any") items = items.filter((i) => (i.signals as Record<string, { detected?: boolean }>)?.[signal]?.detected);
+    else if (signal === "any") items = items.filter((i) => (i.signalScore || 0) > 0);
+    if (watchlist) { const doms = new Set(demoWatchlistDomains(watchlist)); items = items.filter((i) => doms.has(i.domain)); }
+    if (q) items = items.filter((i) => `${i.company} ${i.domain} ${Object.values(i.extras || {}).join(" ")}`.toLowerCase().includes(q));
+    if (sort.startsWith("signal_score")) items.sort((a, b) => (b.signalScore || 0) - (a.signalScore || 0));
+    else items.sort((a, b) => (b.score || 0) - (a.score || 0));
+    const verifiedCount = demoAccountItems().filter((i) => i.verified).length;
     return NextResponse.json({
       items,
       total: items.length,
       nextCursor: null,
-      stats: { total: items.length, high: 0, good: 0, needs: 0, low: 0, verified: 0 },
+      stats: { total: items.length, high: items.filter((i) => (i.score || 0) >= 80).length, good: items.filter((i) => (i.score || 0) >= 60 && (i.score || 0) < 80).length, needs: items.filter((i) => (i.score || 0) >= 40 && (i.score || 0) < 60).length, low: items.filter((i) => (i.score || 0) < 40).length, verified: verifiedCount, withDnc: 0, junk: 0 },
       columns: demo.columns || [],
       googleSheet: demo.googleSheet || null,
       source: demo.source || "upload",

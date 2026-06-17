@@ -5,6 +5,7 @@ import ClientCampaign from "@/lib/models/client-campaign";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import { SYSTEM_COLUMNS, type AccountColumn } from "@/lib/accounts-columns";
+import { ALL_PORTAL_TABS } from "@/lib/data-types";
 
 export const DEMO_PROJECT_ID = "demo-acme";
 export const DEMO_CLIENT_NAME = "Acme Demo";
@@ -124,7 +125,8 @@ export async function seedDemoClient(actorEmail: string): Promise<SeedSummary> {
         targetsAchieved: 12,
         meetingCompleted: 3,
         meetingBooked: 5,
-        smartleadCampaignIds: [],
+        smartleadCampaignIds: ["9001", "9002", "9003"],
+        clientPortalTabs: [...ALL_PORTAL_TABS],
         accountManagerEmail: actorEmail,
         accountManagerName: "Demo AM",
       },

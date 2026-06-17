@@ -456,3 +456,284 @@ export function demoCampaigns() {
     clientName: CLIENT_NAME,
   };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Extended demo data — fully populates every tab for the sales/demo walkthrough.
+// ─────────────────────────────────────────────────────────────────────────────
+
+function isoDay(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+const SIGNAL_FROM_CAT: Record<string, string> = {
+  funding: "funding", acquisition: "funding", hiring: "hiring", scaling: "expansion", layoff: "firing", product: "", other: "",
+};
+
+const VERIFIED_DOMAINS = new Set(["northwind.io", "initech.io", "hooli.com", "umbrellahealth.com", "globex.com", "wonka.com"]);
+
+export function demoAccountItems() {
+  return ACCOUNTS.map((a) => {
+    const news = demoNewsForDomain(a.domain, a.company);
+    const extras = { category: a.category, sub_category: a.sub, geography: a.geo, mau: a.mau, employee_size: a.emp };
+    const leadList = leadsForDomain(a.domain);
+    const h = strHash(a.domain);
+    const score = 42 + (h % 58);
+    const signals: Record<string, { detected: boolean; strength: number; recencyDays: number | null; count: number; evidence: string[] }> = {
+      funding: { detected: false, strength: 0, recencyDays: null, count: 0, evidence: [] },
+      hiring: { detected: false, strength: 0, recencyDays: null, count: 0, evidence: [] },
+      bulkHiring: { detected: false, strength: 0, recencyDays: null, count: 0, evidence: [] },
+      expansion: { detected: false, strength: 0, recencyDays: null, count: 0, evidence: [] },
+      firing: { detected: false, strength: 0, recencyDays: null, count: 0, evidence: [] },
+    };
+    for (const it of news) {
+      const key = SIGNAL_FROM_CAT[it.category];
+      if (!key || !signals[key]) continue;
+      const recency = Math.max(0, Math.round((Date.now() - Date.parse(it.publishedAt)) / 86_400_000));
+      signals[key].detected = true;
+      signals[key].count += 1;
+      signals[key].strength = Math.max(signals[key].strength, it.score);
+      signals[key].recencyDays = signals[key].recencyDays == null ? recency : Math.min(signals[key].recencyDays!, recency);
+      signals[key].evidence.push(it.title);
+    }
+    const detectedCount = Object.values(signals).filter((s) => s.detected).length;
+    const signalScore = Math.min(98, 30 + detectedCount * 14 + (h % 12));
+    const camps = demoAccountCampaigns(a.domain);
+    return {
+      domain: a.domain,
+      company: a.company,
+      rootKey: a.domain.split(".")[0],
+      extras,
+      tags: a.tags || [],
+      leadCount: leadList.length,
+      leadList,
+      score,
+      signalScore,
+      signals,
+      signalsRefreshedAt: new Date().toISOString(),
+      addedOn: "2026-05-18T10:00:00.000Z",
+      verified: VERIFIED_DOMAINS.has(a.domain),
+      dnc: false,
+      junk: false,
+      campaignIds: camps.map((_, i) => DEMO_CAMPAIGN_IDS[i % DEMO_CAMPAIGN_IDS.length]),
+      campaignNames: camps.map((c) => c.name),
+      inCampaignAt: camps.length ? "2026-05-10T10:00:00.000Z" : null,
+    };
+  });
+}
+
+const DEMO_WATCHLISTS = [
+  { id: "demo-wl-1", name: "Hot — Funding signals", domains: ["northwind.io", "initech.io", "globex.com"] },
+  { id: "demo-wl-2", name: "Enterprise targets", domains: ["hooli.com", "wonka.com"] },
+  { id: "demo-wl-3", name: "Q3 expansion shortlist", domains: ["umbrellahealth.com", "starkrobotics.ai", "piedpiper.com"] },
+];
+
+export function demoWatchlists() {
+  return {
+    watchlists: DEMO_WATCHLISTS.map((w) => ({
+      id: w.id, name: w.name, createdBy: "demo@thyleads.com", count: w.domains.length, createdAt: "2026-05-12T10:00:00.000Z",
+    })),
+  };
+}
+
+export function demoWatchlistDomains(id: string): string[] {
+  return DEMO_WATCHLISTS.find((w) => w.id === id)?.domains || [];
+}
+
+export function demoTemplateRows() {
+  const camps = demoCampaigns().campaigns;
+  const defs = [
+    { name: "SaaS Founder — Pipeline idea", subject: "Quick idea for {{company}}'s pipeline", body: "<div>Hi {{first_name}},</div><div><br></div><div>Noticed {{company}} is scaling fast — we help similar teams add 20-30% more pipeline without extra headcount.</div><div><br></div><div>Worth a quick 15 min?</div><div><br></div><div>Best,</div><div>Alex</div>", camp: 0, status: "active", tags: ["founder", "icp-a"], sent: 4820, positive: 96, replies: 286 },
+    { name: "FinTech — Settlement speed", subject: "Cutting settlement time at {{company}}", body: "<div>Hi {{first_name}},</div><div><br></div><div>Teams like {{company}} are cutting settlement from days to seconds. Happy to share how.</div><div><br></div><div>Open to a chat?</div>", camp: 1, status: "active", tags: ["fintech"], sent: 3110, positive: 54, replies: 158 },
+    { name: "Enterprise — Land & expand", subject: "Scaling {{company}} without adding headcount", body: "<div>Hi {{first_name}},</div><div><br></div><div>A quick thought on how {{company}} can expand coverage without growing the team.</div>", camp: 2, status: "paused", tags: ["enterprise"], sent: 1640, positive: 22, replies: 73 },
+    { name: "Re-engage — Lapsed trials", subject: "Still exploring this, {{first_name}}?", body: "<div>Hi {{first_name}},</div><div><br></div><div>Circling back — should I keep you in the loop or close this out?</div>", camp: 0, status: "active", tags: ["nurture"], sent: 980, positive: 31, replies: 88 },
+    { name: "Referral ask", subject: "Quick favour, {{first_name}}", body: "<div>Hi {{first_name}},</div><div><br></div><div>If this isn't for you, who's the right person on your team?</div>", camp: 1, status: "active", tags: ["referral"], sent: 640, positive: 12, replies: 40 },
+    { name: "Case study drop", subject: "How a {{company}} peer grew 25%", body: "<div>Hi {{first_name}},</div><div><br></div><div>Sharing a short case study from a company much like {{company}}.</div>", camp: 2, status: "paused", tags: ["proof"], sent: 1180, positive: 18, replies: 54 },
+  ];
+  return defs.map((d, i) => {
+    const c = camps[d.camp];
+    const sent = d.sent, positive = d.positive, replies = d.replies;
+    const positiveRate = sent ? Math.round((positive / sent) * 1000) / 10 : 0;
+    const replyRate = sent ? Math.round((replies / sent) * 1000) / 10 : 0;
+    const temperature = positiveRate >= 5 ? "hot" : positiveRate >= 2 ? "mild" : "cold";
+    return {
+      id: `demo-tpl-${i + 1}`,
+      name: d.name,
+      subject: d.subject,
+      body: d.body,
+      description: "Used across the demo Acme outbound motion.",
+      tags: d.tags,
+      status: d.status as "active" | "paused" | "draft",
+      linkedCampaignIds: [c.campaign_id],
+      linkedCampaigns: [{ id: c.campaign_id, name: c.name, status: (c.status || "").toLowerCase(), sent, positive }],
+      stats: { sent, positive, replies, positiveRate, replyRate },
+      temperature,
+      anyCampaignActive: d.status === "active",
+      lifecycle: (d.status === "paused" ? "past" : "running") as "running" | "past" | "managed",
+      source: "smartlead-import" as const,
+    };
+  });
+}
+
+export function demoThread(leadId: number, campaignId: number) {
+  const idx = Math.max(0, leadId - 5000);
+  const lead = LEADS[idx % LEADS.length];
+  const acc = ACCOUNTS.find((a) => a.domain === lead.dom);
+  const mailbox = "alex@outreach-acme.com";
+  const le = leadEmail(lead);
+  const subj = `Quick idea for ${acc?.company || lead.dom}'s pipeline`;
+  const t0 = Date.parse("2026-05-26T10:12:00.000Z");
+  const t1 = Date.parse("2026-05-27T15:40:00.000Z");
+  const messages = [
+    {
+      messageId: `demo-msg-${leadId}-1`, leadId, campaignId,
+      time: new Date(t0).toISOString(), createdAt: new Date(t0).toISOString(),
+      type: "SENT", subject: subj, fromEmail: mailbox, toEmail: le,
+      body: `<div>Hi ${lead.first},</div><div><br></div><div>Noticed ${acc?.company || lead.dom} is scaling fast — we help teams like yours add meaningful pipeline without extra headcount. Worth a quick 15 minutes?</div><div><br></div><div>Best,</div><div>Alex</div>`,
+    },
+    {
+      messageId: `demo-msg-${leadId}-2`, leadId, campaignId,
+      time: new Date(t1).toISOString(), createdAt: new Date(t1).toISOString(),
+      type: "REPLY", subject: `Re: ${subj}`, fromEmail: le, toEmail: mailbox,
+      body: `<div>Hi Alex,</div><div><br></div><div>This is timely — we're actively looking at this right now. Could you share a bit more and a couple of relevant case studies?</div><div><br></div><div>Thanks,</div><div>${lead.first}</div>`,
+    },
+  ];
+  return { thread: null, messages };
+}
+
+export function demoReport(range = "30d") {
+  const days = ({ "7d": 7, "14d": 14, "30d": 30, "90d": 90 } as Record<string, number>)[range] || 30;
+  const camps = demoCampaigns();
+  const t = camps.totals;
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const from = new Date(now.getTime() - (days - 1) * 86_400_000);
+
+  const isoDates: string[] = [], labels: string[] = [], sent: number[] = [], opens: number[] = [], replies: number[] = [], meetings: number[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(now.getTime() - i * 86_400_000);
+    isoDates.push(isoDay(d));
+    labels.push(`${d.getMonth() + 1}/${d.getDate()}`);
+    const dow = d.getDay();
+    const wk = dow === 0 || dow === 6 ? 0.25 : 1;
+    const s = Math.round((180 + (strHash(isoDay(d)) % 120)) * wk);
+    sent.push(s);
+    opens.push(Math.round(s * 0.42));
+    replies.push(Math.round(s * 0.058));
+    meetings.push(strHash(isoDay(d)) % 7 === 0 ? 2 : strHash(isoDay(d)) % 3 === 0 ? 1 : 0);
+  }
+  const trend = { labels, isoDates, sent, opens, replies, meetings };
+  // weekly rollup
+  const wLabels: string[] = [], wSent: number[] = [], wOpens: number[] = [], wReplies: number[] = [], wMeet: number[] = [];
+  for (let i = 0; i < isoDates.length; i++) {
+    const w = Math.floor(i / 7);
+    if (!wLabels[w]) { wLabels[w] = `W${w + 1}`; wSent[w] = 0; wOpens[w] = 0; wReplies[w] = 0; wMeet[w] = 0; }
+    wSent[w] += sent[i]; wOpens[w] += opens[i]; wReplies[w] += replies[i]; wMeet[w] += meetings[i];
+  }
+  const weeklyTrend = { labels: wLabels, sent: wSent, opens: wOpens, replies: wReplies, meetings: wMeet };
+
+  const meetingsBooked = 47, completed = 19, scheduled = 14, pipeline = 8, signupInit = 4, signupDone = 2;
+
+  const campaignsFull = camps.campaigns.map((c) => ({
+    id: `dc-${c.campaign_id}`, smartleadId: String(c.campaign_id), name: c.name, projectId: DEMO_PROJECT_ID, status: (c.status || "").toLowerCase(),
+    sent: c.sent_count, opens: c.open_count, replies: c.unique_reply_count, positive: c.positive_reply_count, bounces: c.bounce_count, unsubs: c.unsubscribed_count,
+    openRate: c.sent_count ? Math.round((c.open_count / c.sent_count) * 1000) / 10 : 0,
+    replyRate: c.sent_count ? Math.round((c.unique_reply_count / c.sent_count) * 1000) / 10 : 0,
+    positiveRate: c.sent_count ? Math.round((c.positive_reply_count / c.sent_count) * 1000) / 10 : 0,
+    angles: ["Pipeline efficiency", "Peer social proof"],
+  }));
+  const topCampaigns = campaignsFull.map((c) => ({ id: c.id, name: c.name, projectId: DEMO_PROJECT_ID, sent: c.sent, replies: c.replies, replyRate: c.replyRate, positive: c.positive, positiveRate: c.positiveRate, angles: c.angles })).sort((a, b) => b.replyRate - a.replyRate);
+  const topAngles = [
+    { angle: "Pipeline efficiency", sent: 5200, replies: 312, positive: 104, replyRate: 6.0, positiveRate: 2.0 },
+    { angle: "Peer social proof", sent: 3100, replies: 158, positive: 62, replyRate: 5.1, positiveRate: 2.0 },
+    { angle: "Speed-to-value", sent: 1800, replies: 79, positive: 28, replyRate: 4.4, positiveRate: 1.6 },
+  ];
+
+  const industries = Array.from(new Set(ACCOUNTS.map((a) => a.category)));
+  const locations = Array.from(new Set(ACCOUNTS.map((a) => a.geo)));
+  const accountsBreakdown = {
+    total: ACCOUNTS.length,
+    byBand: { high: 3, good: 4, needs: 2, low: 1, none: 0 },
+    byIndustry: industries.map((label) => ({ label, value: ACCOUNTS.filter((a) => a.category === label).length })),
+    byLocation: locations.map((label) => ({ label, value: ACCOUNTS.filter((a) => a.geo === label).length })),
+    top: ACCOUNTS.slice(0, 6).map((a) => ({ domain: a.domain, company: a.company, industry: a.category, location: a.geo, finalScore: 50 + (strHash(a.domain) % 50), projectId: DEMO_PROJECT_ID })),
+  };
+
+  const personasMap = new Map<string, string[]>();
+  for (const l of LEADS) {
+    const key = l.title.split(" ")[0];
+    if (!personasMap.has(key)) personasMap.set(key, []);
+    personasMap.get(key)!.push(l.title);
+  }
+  const personas = Array.from(personasMap.entries()).map(([key, titles]) => ({ key, label: key, count: titles.length, sampleTitles: Array.from(new Set(titles)).slice(0, 3) })).sort((a, b) => b.count - a.count).slice(0, 8);
+
+  const companyCounts = new Map<string, number>();
+  for (const l of LEADS) { const c = ACCOUNTS.find((a) => a.domain === l.dom)?.company || l.dom; companyCounts.set(c, (companyCounts.get(c) || 0) + 1); }
+  const leadsByCompany = Array.from(companyCounts.entries()).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 12);
+
+  const meetStatuses = ["done", "scheduled", "pipeline", "signupCompleted", "done", "scheduled", "noShow", "done"];
+  const meetingsList = meetStatuses.map((status, i) => ({ projectId: DEMO_PROJECT_ID, company: ACCOUNTS[i % ACCOUNTS.length].company, status, date: isoDay(new Date(now.getTime() - i * 3 * 86_400_000)) }));
+
+  const byHour = Array.from({ length: 24 }, (_, h) => (h >= 9 && h <= 17 ? 4 + ((h * 7) % 9) : (h % 5)));
+  const byDow = [3, 14, 18, 16, 12, 6, 2];
+  const replyTiming = { byHour, byDayOfWeek: byDow, avgLatencyHours: 6.4, totalReplies: t.replies, bestHour: 10, bestDay: 2, sources: { smartleadReplies: t.replies, meetings: meetingsBooked } };
+
+  return {
+    projectId: DEMO_PROJECT_ID,
+    projectName: CLIENT_NAME,
+    range,
+    days,
+    from: isoDay(from),
+    to: isoDay(now),
+    kpis: {
+      emailsSent: t.sent, openRate: 42.0, replyRate: t.replyRate, positiveReplyRate: t.positiveReplyRate, meetingsBooked, pipelineGenerated: pipeline,
+    },
+    trend,
+    weeklyTrend,
+    repliesByOutcome: [
+      { label: "Positive", value: t.positiveReplies, color: "#10b981" },
+      { label: "Other Replies", value: Math.max(0, t.replies - t.positiveReplies), color: "#94a3b8" },
+      { label: "Bounced", value: t.bounces, color: "#ef4444" },
+      { label: "Unsubscribed", value: t.unsubscribes, color: "#f59e0b" },
+    ],
+    meetingsByOutcome: [
+      { label: "Completed", value: completed, color: "#10b981" },
+      { label: "Scheduled", value: scheduled, color: "#0ea5e9" },
+      { label: "Pipeline", value: pipeline, color: "#8b5cf6" },
+      { label: "Signup Completed", value: signupDone, color: "#22c55e" },
+    ],
+    atAGlance: { activeCampaigns: 2, totalAccounts: ACCOUNTS.length, totalLeads: LEADS.length, emailsInPipeline: 1923, bounced: t.bounces, unsubscribed: t.unsubscribes },
+    topCampaigns,
+    topAngles,
+    campaignsFull,
+    accountsBreakdown,
+    leadsFunnel: { totalLeads: LEADS.length, sent: t.sent, opened: Math.round(t.sent * 0.42), replied: t.replies, positive: t.positiveReplies, meetings: meetingsBooked },
+    leadsByCompany,
+    personas,
+    meetingsList,
+    meetingsConversion: { booked: meetingsBooked, completed, signupInitiated: signupInit, signupCompleted: signupDone, firstTransaction: 1 },
+    stories: [
+      { step: 1, campaigns: 3, sentEstimate: t.sent, subjects: [{ subject: "Quick idea for {{company}}'s pipeline", campaign: "Acme · SaaS Founders Q2" }] },
+      { step: 2, campaigns: 3, sentEstimate: Math.round(t.sent * 0.6), subjects: [{ subject: "Re: Quick idea", campaign: "Acme · SaaS Founders Q2" }] },
+      { step: 3, campaigns: 2, sentEstimate: Math.round(t.sent * 0.3), subjects: [{ subject: "One more thought", campaign: "Acme · FinTech Decision Makers" }] },
+    ],
+    members: [
+      { rep: "Alex Rivera", meetings: 26, completed: 11, scheduled: 8, pipeline: 5, signupCompleted: 1, firstTransaction: 1, noShow: 1, notInterested: 4, completionRate: 42, conversionRate: 9 },
+      { rep: "Jordan Lee", meetings: 21, completed: 8, scheduled: 6, pipeline: 3, signupCompleted: 1, firstTransaction: 0, noShow: 2, notInterested: 5, completionRate: 38, conversionRate: 7 },
+    ],
+    replyTiming,
+    topSubjects: [
+      { subject: "Quick idea for {{company}}'s pipeline", sent: 4820, opened: 2024, replied: 286, openRate: 42.0, replyRate: 5.9, campaigns: ["Acme · SaaS Founders Q2"] },
+      { subject: "Cutting settlement time at {{company}}", sent: 3110, opened: 1300, replied: 158, openRate: 41.8, replyRate: 5.1, campaigns: ["Acme · FinTech Decision Makers"] },
+    ],
+    smartleadConfigured: true,
+    campaignsTracked: camps.campaigns.length,
+    campaignsTotal: camps.campaigns.length,
+    truncated: false,
+    clientNameFilter: null,
+    availableClients: [],
+    timingByIndustry: [],
+    timingByPersona: [],
+    winningPlays: [
+      { projectId: DEMO_PROJECT_ID, clientName: CLIENT_NAME, persona: "VP Marketing", responses: 41, bestHour: 10, bestDay: 2, recommendedSubject: "Quick idea for {{company}}'s pipeline", recommendedSubjectCampaign: "Acme · SaaS Founders Q2", recommendedSubjectReplyRate: 5.9, confidence: "high" },
+    ],
+  };
+}

@@ -16,6 +16,7 @@ import { wrap } from "@/lib/server-cache";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { clientOwnsProject } from "@/lib/portal-access";
+import { isDemoProject, demoReport } from "@/lib/demo-data";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -128,6 +129,8 @@ export async function GET(req: NextRequest) {
   const projectId = req.nextUrl.searchParams.get("projectId");
   const clientNameFilter = req.nextUrl.searchParams.get("clientName")?.trim() || "";
   const range = parseRange(req.nextUrl.searchParams.get("range"));
+
+  if (isDemoProject(projectId)) return NextResponse.json(demoReport(range));
 
   // A client may only pull their OWN project's report (never the master report
   // or another client's). Admin/pod callers are unaffected.

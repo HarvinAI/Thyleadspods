@@ -5,6 +5,7 @@ import Template from "@/lib/models/template";
 import { fetchCampaignWithAnalytics, getCampaignReplyMetrics } from "@/lib/smartlead";
 import { classifyTemperature, type Temperature } from "@/lib/templates-helpers";
 import { syncSmartleadTemplates } from "@/lib/templates-sync";
+import { isDemoProject, demoTemplateRows } from "@/lib/demo-data";
 
 export const maxDuration = 60;
 
@@ -56,6 +57,7 @@ type TemplateDoc = {
 export async function GET(req: NextRequest) {
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  if (isDemoProject(projectId)) return NextResponse.json({ templates: demoTemplateRows() });
 
   await connectDB();
   const project = await Project.findOne({ id: projectId }).select("id").lean<{ id: string }>();

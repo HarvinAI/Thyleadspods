@@ -11,6 +11,7 @@ import { llm } from "@/lib/onboarding/llm";
 import ScheduledSend from "@/lib/models/scheduled-send";
 import { zonedTimeToUtc } from "@/lib/scheduled-send";
 import Notification from "@/lib/models/notification";
+import { isDemoProject, demoThread } from "@/lib/demo-data";
 
 async function notifyAssignee(assignee: string, threadKey: string): Promise<void> {
   if (!assignee || !/@/.test(assignee)) return;
@@ -88,6 +89,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ lead
   if (!Number.isFinite(leadId) || !Number.isFinite(campaignId)) {
     return NextResponse.json({ error: "invalid ids" }, { status: 400 });
   }
+
+  if (isDemoProject(projectId)) return NextResponse.json(demoThread(leadId, campaignId));
 
   const allowed = await projectCampaignIds(projectId);
   if (!allowed.includes(campaignId)) {
