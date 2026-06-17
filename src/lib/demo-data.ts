@@ -807,7 +807,9 @@ function demoSidFromLocalId(id: string): number {
 }
 
 function demoLeadsForSid(sid: number) {
-  const items = demoAccountItems().filter((a) => a.campaignIds.includes(sid));
+  const offset = sid - 9001;
+  const all = demoAccountItems();
+  const items = all.filter((_, ai) => ai % 6 === offset || (ai + 2) % 6 === offset);
   const domains = new Set(items.map((a) => a.domain));
   const statusCycle = ["Positive Reply", "Replied", "In sequence", "Opened", "Meeting Booked", "In sequence"];
   const leads = LEADS.map((l, i) => ({ l, i })).filter(({ l }) => domains.has(l.dom)).map(({ l, i }) => {
