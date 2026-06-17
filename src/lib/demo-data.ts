@@ -269,7 +269,16 @@ export function demoIntelligence() {
   };
 }
 
-const DEMO_CAMPAIGN_IDS = [9001, 9002, 9003];
+const DEMO_CAMPAIGN_IDS = [9001, 9002, 9003, 9004, 9005, 9006];
+
+const DEMO_CAMPAIGN_NAMES: Record<number, string> = {
+  9001: "Acme · SaaS Founders Q2",
+  9002: "Acme · FinTech Decision Makers",
+  9003: "Acme · Enterprise Expansion",
+  9004: "Acme · HealthTech Outreach",
+  9005: "Acme · D2C Growth Leaders",
+  9006: "Acme · Robotics & Automation",
+};
 
 export function demoInbox(campaignParam: string, q: string) {
   const cats = ["Interested", "Meeting Request", "Not Interested", "Follow-up", "Referral"];
@@ -284,15 +293,18 @@ export function demoInbox(campaignParam: string, q: string) {
     { lead: LEADS[12], cat: "Interested", subj: "Re: D2C growth for Soylent", preview: "Yes — send over a one-pager and some case studies.", days: 5, read: true },
     { lead: LEADS[21], cat: "Follow-up", subj: "Re: Brand partnership idea", preview: "Saw your note, will review with the team and revert.", days: 6, read: true },
   ];
-  const campaignNameFor = (i: number) => ["Acme · SaaS Founders Q2", "Acme · FinTech Decision Makers", "Acme · Enterprise Expansion"][i % 3];
+  const N = DEMO_CAMPAIGN_IDS.length;
   let threads = base.map((t, i) => {
     const idx = LEADS.indexOf(t.lead);
     const acc = ACCOUNTS.find((a) => a.domain === t.lead.dom);
+    const campaignId = DEMO_CAMPAIGN_IDS[i % N];
     return {
-      threadKey: `demo-thread-${i + 1}`,
+      // threadKey MUST be `${leadId}:${campaignId}` — the inbox splits on ":" to
+      // open the thread, so a non-standard key breaks message loading.
+      threadKey: `${5000 + idx}:${campaignId}`,
       leadId: 5000 + idx,
-      campaignId: DEMO_CAMPAIGN_IDS[i % 3],
-      campaignName: campaignNameFor(i),
+      campaignId,
+      campaignName: DEMO_CAMPAIGN_NAMES[campaignId],
       leadFirstName: t.lead.first,
       leadLastName: t.lead.last,
       leadEmail: leadEmail(t.lead),
@@ -314,7 +326,7 @@ export function demoInbox(campaignParam: string, q: string) {
     const needle = q.toLowerCase();
     threads = threads.filter((t) => `${t.leadFirstName} ${t.leadLastName} ${t.leadEmail} ${t.leadCompany} ${t.campaignName} ${t.lastReplySubject}`.toLowerCase().includes(needle));
   }
-  const campaignsAgg = DEMO_CAMPAIGN_IDS.map((id, i) => ({ id, name: campaignNameFor(i), count: base.filter((_, bi) => DEMO_CAMPAIGN_IDS[bi % 3] === id).length }));
+  const campaignsAgg = DEMO_CAMPAIGN_IDS.map((id, i) => ({ id, name: DEMO_CAMPAIGN_NAMES[id], count: base.filter((_, bi) => DEMO_CAMPAIGN_IDS[bi % N] === id).length }));
   return {
     threads,
     total: threads.length,
@@ -337,7 +349,10 @@ function warmup(status: string, dailySent: number, totalSent: number, pct: numbe
 const DEMO_CAMPAIGNS_META = [
   { id: 9001, name: "Acme · SaaS Founders Q2", status: "ACTIVE" },
   { id: 9002, name: "Acme · FinTech Decision Makers", status: "ACTIVE" },
-  { id: 9003, name: "Acme · Enterprise Expansion", status: "PAUSED" },
+  { id: 9003, name: "Acme · Enterprise Expansion", status: "ACTIVE" },
+  { id: 9004, name: "Acme · HealthTech Outreach", status: "ACTIVE" },
+  { id: 9005, name: "Acme · D2C Growth Leaders", status: "ACTIVE" },
+  { id: 9006, name: "Acme · Robotics & Automation", status: "PAUSED" },
 ];
 
 export function demoMailboxes() {
@@ -346,9 +361,9 @@ export function demoMailboxes() {
     { fromName: "Alex Rivera", email: "alex@outreach-acme.com", host: "smtp.google.com", sent: 38, limit: 40, wu: warmup("active", 38, 1240, 96, false), assigned: [9001] },
     { fromName: "Jordan Lee", email: "jordan@outreach-acme.com", host: "smtp.google.com", sent: 40, limit: 40, wu: warmup("completed", 0, 2100, 100, true), assigned: [9001, 9002] },
     { fromName: "Sam Carter", email: "sam@mail-acme.com", host: "smtp.office365.com", sent: 35, limit: 40, wu: warmup("active", 35, 980, 88, false), assigned: [9002] },
-    { fromName: "Riley Brooks", email: "riley@mail-acme.com", host: "smtp.office365.com", sent: 40, limit: 40, wu: warmup("completed", 0, 1860, 100, true), assigned: [9003] },
-    { fromName: "Casey Morgan", email: "casey@send-acme.com", host: "smtp.google.com", sent: 22, limit: 40, wu: warmup("active", 22, 410, 64, false), assigned: [9003] },
-    { fromName: "Taylor Quinn", email: "taylor@send-acme.com", host: "smtp.google.com", sent: 40, limit: 40, wu: warmup("completed", 0, 2240, 100, true), assigned: [9001] },
+    { fromName: "Riley Brooks", email: "riley@mail-acme.com", host: "smtp.office365.com", sent: 40, limit: 40, wu: warmup("completed", 0, 1860, 100, true), assigned: [9003, 9004] },
+    { fromName: "Casey Morgan", email: "casey@send-acme.com", host: "smtp.google.com", sent: 22, limit: 40, wu: warmup("active", 22, 410, 64, false), assigned: [9005] },
+    { fromName: "Taylor Quinn", email: "taylor@send-acme.com", host: "smtp.google.com", sent: 40, limit: 40, wu: warmup("completed", 0, 2240, 100, true), assigned: [9006, 9001] },
   ];
   const mailboxes = defs.map((d, i) => {
     const domain = d.email.split("@")[1];
@@ -425,7 +440,10 @@ export function demoClientCampaigns() {
   return { campaigns: [
     mk("dc-1", "Acme · SaaS Founders Q2", "active", 9001, 1200, 40, "Pipeline efficiency", "Quick idea for {{company}}'s pipeline"),
     mk("dc-2", "Acme · FinTech Decision Makers", "active", 9002, 820, 28, "Compliance + speed", "Cutting settlement time at {{company}}"),
-    mk("dc-3", "Acme · Enterprise Expansion", "paused", 9003, 460, 15, "Land and expand", "Scaling {{company}} without adding headcount"),
+    mk("dc-3", "Acme · Enterprise Expansion", "active", 9003, 460, 15, "Land and expand", "Scaling {{company}} without adding headcount"),
+    mk("dc-4", "Acme · HealthTech Outreach", "active", 9004, 540, 18, "Patient outcomes", "A faster onboarding idea for {{company}}"),
+    mk("dc-5", "Acme · D2C Growth Leaders", "active", 9005, 690, 22, "Repeat purchase", "Lifting repeat rate at {{company}}"),
+    mk("dc-6", "Acme · Robotics & Automation", "paused", 9006, 280, 9, "Throughput gains", "Cutting cycle time at {{company}}"),
   ] };
 }
 
@@ -433,7 +451,10 @@ export function demoCampaigns() {
   const rows = [
     { id: 9001, name: "Acme · SaaS Founders Q2", status: "ACTIVE", sent: 4820, replies: 286, unique: 241, positive: 96, bounces: 71, unsub: 18, leads: 1200 },
     { id: 9002, name: "Acme · FinTech Decision Makers", status: "ACTIVE", sent: 3110, replies: 158, unique: 142, positive: 54, bounces: 44, unsub: 11, leads: 820 },
-    { id: 9003, name: "Acme · Enterprise Expansion", status: "PAUSED", sent: 1640, replies: 73, unique: 67, positive: 22, bounces: 19, unsub: 6, leads: 460 },
+    { id: 9003, name: "Acme · Enterprise Expansion", status: "ACTIVE", sent: 1640, replies: 73, unique: 67, positive: 22, bounces: 19, unsub: 6, leads: 460 },
+    { id: 9004, name: "Acme · HealthTech Outreach", status: "ACTIVE", sent: 2240, replies: 121, unique: 110, positive: 38, bounces: 28, unsub: 9, leads: 540 },
+    { id: 9005, name: "Acme · D2C Growth Leaders", status: "ACTIVE", sent: 2980, replies: 174, unique: 158, positive: 61, bounces: 33, unsub: 12, leads: 690 },
+    { id: 9006, name: "Acme · Robotics & Automation", status: "PAUSED", sent: 980, replies: 41, unique: 38, positive: 13, bounces: 12, unsub: 4, leads: 280 },
   ];
   const campaigns = rows.map((r) => ({
     campaign_id: r.id, id: r.id, name: r.name, status: r.status,
@@ -735,5 +756,44 @@ export function demoReport(range = "30d") {
     winningPlays: [
       { projectId: DEMO_PROJECT_ID, clientName: CLIENT_NAME, persona: "VP Marketing", responses: 41, bestHour: 10, bestDay: 2, recommendedSubject: "Quick idea for {{company}}'s pipeline", recommendedSubjectCampaign: "Acme · SaaS Founders Q2", recommendedSubjectReplyRate: 5.9, confidence: "high" },
     ],
+  };
+}
+
+export function demoCampaignDetail(id: number) {
+  const row = demoCampaigns().campaigns.find((c) => c.campaign_id === id);
+  const cc = demoClientCampaigns().campaigns.find((c) => c.smartleadCampaignId === id);
+  const name = DEMO_CAMPAIGN_NAMES[id] || row?.name || `Campaign ${id}`;
+  const status = (DEMO_CAMPAIGNS_META.find((m) => m.id === id)?.status || "ACTIVE");
+  const sent = row?.sent_count || 0;
+  const analytics = {
+    sent_count: sent,
+    open_count: Math.round(sent * 0.46),
+    unique_open_count: Math.round(sent * 0.42),
+    click_count: Math.round(sent * 0.12),
+    unique_click_count: Math.round(sent * 0.1),
+    reply_count: row?.reply_count || 0,
+    unique_reply_count: row?.unique_reply_count || 0,
+    positive_reply_count: row?.positive_reply_count || 0,
+    bounce_count: row?.bounce_count || 0,
+    unsubscribed_count: row?.unsubscribed_count || 0,
+    total_count: row?.lead_count || 0,
+  };
+  const sequences = (cc?.sequenceSteps || []).map((s, i) => ({
+    id: id * 10 + i,
+    seq_number: s.step,
+    seq_delay_details: { delay_in_days: s.delayDays },
+    seq_variants: [{ variant_label: "A", subject: s.subject, email_body: `<div>${(s.body || "").replace(/\n/g, "</div><div>")}</div>` }],
+    subject: s.subject,
+    email_body: `<div>${(s.body || "").replace(/\n/g, "</div><div>")}</div>`,
+  }));
+  const mbx = demoMailboxes().mailboxes.filter((m) => m.campaigns.some((c) => c.id === id));
+  const accounts = (mbx.length ? mbx : demoMailboxes().mailboxes.slice(0, 2)).map((m) => ({
+    id: m.id, from_name: m.fromName, from_email: m.fromEmail, daily_sent_count: m.dailySent, message_per_day: m.dailyLimit,
+  }));
+  return {
+    campaign: { id, name, status, created_at: "2026-04-02T10:00:00.000Z", start_date: "2026-04-03T00:00:00.000Z" },
+    analytics,
+    sequences,
+    accounts,
   };
 }

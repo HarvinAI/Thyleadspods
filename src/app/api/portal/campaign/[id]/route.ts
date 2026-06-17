@@ -9,6 +9,7 @@ import {
   fetchAllCampaigns,
   getCampaignReplyMetrics,
 } from "@/lib/smartlead";
+import { isDemoProject, demoCampaignDetail } from "@/lib/demo-data";
 
 function normalize(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -22,6 +23,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const projectId = req.nextUrl.searchParams.get("projectId") || "";
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  if (isDemoProject(projectId)) return NextResponse.json(demoCampaignDetail(Number(id)));
   if (!process.env.SMARTLEAD_API_KEY) {
     return NextResponse.json({ error: "Smartlead not configured" }, { status: 503 });
   }

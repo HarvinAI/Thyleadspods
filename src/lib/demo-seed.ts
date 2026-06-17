@@ -125,7 +125,7 @@ export async function seedDemoClient(actorEmail: string): Promise<SeedSummary> {
         targetsAchieved: 12,
         meetingCompleted: 3,
         meetingBooked: 5,
-        smartleadCampaignIds: ["9001", "9002", "9003"],
+        smartleadCampaignIds: ["9001", "9002", "9003", "9004", "9005", "9006"],
         clientPortalTabs: [...ALL_PORTAL_TABS],
         accountManagerEmail: actorEmail,
         accountManagerName: "Demo AM",
