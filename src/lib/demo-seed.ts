@@ -51,20 +51,56 @@ const ACCOUNT_SEED: AccountSeed[] = [
   { domain: "myntra.com", company: "Myntra", industry: "E-commerce", employee_size: "1,000-5,000", location: "Bangalore, India", business_motion: "User Growth & Expansion", fit_score: 81, intent_score: 79, why_new_score: 76, reach_score: 69, final_score: 76, added_on: "2026-04-29", in_campaign: "", tags: "ICP Match", technologies: "Azure, Databricks" },
 ];
 
-const MEETING_SEED = [
-  { meetingId: "MTG-0001", companyName: "Razorpay", contactName: "Priya Singh", contactTitle: "Head of Growth", contactEmail: "priya@razorpay.com", contactNumber: "+91-9876543210", meetingDate: "2026-05-20", meetingTime: "10:30", meetingStatus: "done", geo: "India", salesRep: "Akash Singh", accountManager: "Demo AM" },
-  { meetingId: "MTG-0002", companyName: "Chargebee", contactName: "Rahul Mehta", contactTitle: "VP RevOps", contactEmail: "rahul@chargebee.com", contactNumber: "+91-9876543211", meetingDate: "2026-05-21", meetingTime: "14:00", meetingStatus: "done", geo: "India", salesRep: "Akash Singh", accountManager: "Demo AM" },
-  { meetingId: "MTG-0003", companyName: "Postman", contactName: "Anjali Rao", contactTitle: "Director of Product", contactEmail: "anjali@postman.com", contactNumber: "+91-9876543212", meetingDate: "2026-05-23", meetingTime: "11:00", meetingStatus: "scheduled", geo: "India", salesRep: "Akash Singh", accountManager: "Demo AM" },
-  { meetingId: "MTG-0004", companyName: "Groww", contactName: "Vikram Joshi", contactTitle: "Head of CX", contactEmail: "vikram@groww.in", contactNumber: "+91-9876543213", meetingDate: "2026-05-25", meetingTime: "16:30", meetingStatus: "scheduled", geo: "India", salesRep: "Akash Singh", accountManager: "Demo AM" },
-  { meetingId: "MTG-0005", companyName: "Upstox", contactName: "Neha Sharma", contactTitle: "Head of Marketing", contactEmail: "neha@upstox.com", contactNumber: "+91-9876543214", meetingDate: "2026-05-22", meetingTime: "09:30", meetingStatus: "pipeline", geo: "India", salesRep: "Akash Singh", accountManager: "Demo AM" },
-  { meetingId: "MTG-0006", companyName: "BrowserStack", contactName: "Arjun Patel", contactTitle: "VP Engineering", contactEmail: "arjun@browserstack.com", contactNumber: "+91-9876543215", meetingDate: "2026-05-18", meetingTime: "15:00", meetingStatus: "done", geo: "India", salesRep: "Akash Singh", accountManager: "Demo AM" },
-  { meetingId: "MTG-0007", companyName: "CRED", contactName: "Sneha Kapoor", contactTitle: "Head of Lifecycle", contactEmail: "sneha@cred.club", contactNumber: "+91-9876543216", meetingDate: "2026-05-19", meetingTime: "13:30", meetingStatus: "signupCompleted", geo: "India", salesRep: "Akash Singh", accountManager: "Demo AM" },
-  { meetingId: "MTG-0008", companyName: "Zerodha", contactName: "Karan Bhatia", contactTitle: "Director of Sales", contactEmail: "karan@zerodha.com", contactNumber: "+91-9876543217", meetingDate: "2026-05-24", meetingTime: "12:00", meetingStatus: "scheduled", geo: "India", salesRep: "Akash Singh", accountManager: "Demo AM" },
-  { meetingId: "MTG-0009", companyName: "Meesho", contactName: "Riya Bansal", contactTitle: "Head of Strategy", contactEmail: "riya@meesho.com", contactNumber: "+91-9876543218", meetingDate: "2026-05-15", meetingTime: "10:00", meetingStatus: "noShow", geo: "India", salesRep: "Akash Singh", accountManager: "Demo AM" },
-  { meetingId: "MTG-0010", companyName: "Nykaa", contactName: "Aditya Verma", contactTitle: "VP Customer Success", contactEmail: "aditya@nykaa.com", contactNumber: "+91-9876543219", meetingDate: "2026-05-26", meetingTime: "11:30", meetingStatus: "scheduled", geo: "India", salesRep: "Akash Singh", accountManager: "Demo AM" },
-  { meetingId: "MTG-0011", companyName: "Myntra", contactName: "Pooja Iyer", contactTitle: "Head of Performance", contactEmail: "pooja@myntra.com", contactNumber: "+91-9876543220", meetingDate: "2026-05-12", meetingTime: "14:30", meetingStatus: "signupInitiated", geo: "India", salesRep: "Akash Singh", accountManager: "Demo AM" },
-  { meetingId: "MTG-0012", companyName: "Raincup", contactName: "Dev Khanna", contactTitle: "CEO", contactEmail: "dev@raincup.com", contactNumber: "+91-9876543221", meetingDate: "2026-05-27", meetingTime: "09:00", meetingStatus: "scheduled", geo: "India", salesRep: "Akash Singh", accountManager: "Demo AM" },
-];
+function buildMeetingSeed() {
+  const companies = ["Razorpay", "Chargebee", "Postman", "Groww", "Upstox", "BrowserStack", "CRED", "Zerodha", "Meesho", "Nykaa", "Myntra", "Raincup", "Swiggy", "Zomato", "Freshworks", "BigBasket", "Clearfax", "Rapido", "PhonePe", "Slice", "Jupiter", "Khatabook", "Dunzo", "Urban Company"];
+  const firstNames = ["Priya", "Rahul", "Anjali", "Vikram", "Neha", "Arjun", "Sneha", "Karan", "Riya", "Aditya", "Pooja", "Dev", "Ananya", "Rohan", "Isha", "Sahil", "Meera", "Nikhil", "Tara", "Aman", "Divya", "Kabir", "Sara", "Varun"];
+  const lastNames = ["Singh", "Mehta", "Rao", "Joshi", "Sharma", "Patel", "Kapoor", "Bhatia", "Bansal", "Verma", "Iyer", "Khanna", "Nair", "Reddy", "Gupta", "Malhotra", "Desai", "Chopra", "Sethi", "Pillai", "Agarwal", "Menon", "Khan", "Bose"];
+  const titles = ["Head of Growth", "VP RevOps", "Director of Product", "Head of CX", "Head of Marketing", "VP Engineering", "Head of Lifecycle", "Director of Sales", "Head of Strategy", "VP Customer Success", "Head of Performance", "CEO", "COO", "CMO", "Head of RevOps", "VP Product"];
+  const reps = ["Akash Singh", "Riya Nair", "Karan Bhatia", "Sara Khan"];
+  const plan = [
+    { status: "done", count: 19, dayStart: 1, dayEnd: 17 },
+    { status: "scheduled", count: 9, dayStart: 19, dayEnd: 30 },
+    { status: "pipeline", count: 4, dayStart: 10, dayEnd: 30 },
+    { status: "signupCompleted", count: 2, dayStart: 3, dayEnd: 15 },
+    { status: "signupInitiated", count: 2, dayStart: 8, dayEnd: 16 },
+    { status: "noShow", count: 2, dayStart: 4, dayEnd: 14 },
+    { status: "notInterested", count: 2, dayStart: 5, dayEnd: 16 },
+  ];
+  const out: Array<{ meetingId: string; companyName: string; contactName: string; contactTitle: string; contactEmail: string; contactNumber: string; meetingDate: string; meetingTime: string; meetingStatus: string; geo: string; salesRep: string; accountManager: string }> = [];
+  let n = 0;
+  for (const p of plan) {
+    for (let i = 0; i < p.count; i++) {
+      const idx = n; n++;
+      const span = p.dayEnd - p.dayStart + 1;
+      const day = p.dayStart + ((idx * 7 + i * 3) % span);
+      const company = companies[idx % companies.length];
+      const first = firstNames[idx % firstNames.length];
+      const last = lastNames[(idx * 3) % lastNames.length];
+      const title = titles[idx % titles.length];
+      const slug = company.toLowerCase().replace(/[^a-z]/g, "");
+      const hh = 9 + (idx % 9);
+      const mm = idx % 2 ? "30" : "00";
+      out.push({
+        meetingId: `MTG-${String(idx + 1).padStart(4, "0")}`,
+        companyName: company,
+        contactName: `${first} ${last}`,
+        contactTitle: title,
+        contactEmail: `${first}.${last}`.toLowerCase() + "@" + slug + ".com",
+        contactNumber: `+91-9${800000000 + idx}`,
+        meetingDate: `2026-06-${String(day).padStart(2, "0")}`,
+        meetingTime: `${String(hh).padStart(2, "0")}:${mm}`,
+        meetingStatus: p.status,
+        geo: "India",
+        salesRep: reps[idx % reps.length],
+        accountManager: "Demo AM",
+      });
+    }
+  }
+  return out;
+}
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MEETING_SEED = buildMeetingSeed();
 
 const CAMPAIGN_SEED = [
   { id: "demo-camp-q2-push", name: "Q2 Expansion Push", month: "May", year: 2026, status: "active" as const, owner: "Akash Singh", description: "Targeting Series B+ Fintech expansion buyers in India.", targetLeads: 500, targetMeetings: 25, targetSignups: 8, angles: ["Compliance", "Cost Savings", "Operational Efficiency"], workingNotes: "Compliance angle has highest reply rate (4.2%).", notWorkingNotes: "Subject lines longer than 50 chars underperform.", smartleadCampaignId: null },
@@ -122,9 +158,9 @@ export async function seedDemoClient(actorEmail: string): Promise<SeedSummary> {
         monthlyTargetExternal: 30,
         weeklyTargetExternal: 8,
         monthlyTargetInternal: 25,
-        targetsAchieved: 12,
-        meetingCompleted: 3,
-        meetingBooked: 5,
+        targetsAchieved: 19,
+        meetingCompleted: 19,
+        meetingBooked: 40,
         smartleadCampaignIds: ["9001", "9002", "9003", "9004", "9005", "9006"],
         clientPortalTabs: [...ALL_PORTAL_TABS],
         accountManagerEmail: actorEmail,
@@ -204,8 +240,8 @@ export async function seedDemoClient(actorEmail: string): Promise<SeedSummary> {
     meetingId: m.meetingId,
     accountId: "",
     leadId: "",
-    month: "May",
-    year: 2026,
+    month: MONTH_NAMES[Number(m.meetingDate.slice(5, 7)) - 1],
+    year: Number(m.meetingDate.slice(0, 4)),
     clientName: DEMO_CLIENT_NAME,
     geo: m.geo,
     salesRep: m.salesRep,

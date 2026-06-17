@@ -543,15 +543,28 @@ export function demoAccountItems() {
 }
 
 const DEMO_WATCHLISTS = [
-  { id: "demo-wl-1", name: "Hot — Funding signals", domains: ["northwind.io", "initech.io", "globex.com"] },
-  { id: "demo-wl-2", name: "Enterprise targets", domains: ["hooli.com", "wonka.com"] },
-  { id: "demo-wl-3", name: "Q3 expansion shortlist", domains: ["umbrellahealth.com", "starkrobotics.ai", "piedpiper.com"] },
+  { id: "demo-wl-1", name: "Hot — Funding signals", domains: ["northwind.io", "initech.io", "globex.com"], createdAt: "2026-06-02T10:00:00.000Z" },
+  { id: "demo-wl-2", name: "Enterprise targets", domains: ["hooli.com", "wonka.com"], createdAt: "2026-06-03T10:00:00.000Z" },
+  { id: "demo-wl-3", name: "Q3 expansion shortlist", domains: ["umbrellahealth.com", "starkrobotics.ai", "piedpiper.com"], createdAt: "2026-06-04T10:00:00.000Z" },
+  { id: "demo-wl-4", name: "Hiring surge — GTM roles", domains: ["northwind.io", "globex.com", "soylent.co", "piedpiper.com"], createdAt: "2026-06-05T10:00:00.000Z" },
+  { id: "demo-wl-5", name: "FinTech decision makers", domains: ["initech.io", "globex.com"], createdAt: "2026-06-06T10:00:00.000Z" },
+  { id: "demo-wl-6", name: "HealthTech ICP", domains: ["umbrellahealth.com", "hooli.com"], createdAt: "2026-06-07T10:00:00.000Z" },
+  { id: "demo-wl-7", name: "D2C growth leaders", domains: ["soylent.co", "wonka.com", "vandelay.co"], createdAt: "2026-06-08T10:00:00.000Z" },
+  { id: "demo-wl-8", name: "Robotics & automation", domains: ["starkrobotics.ai", "piedpiper.com"], createdAt: "2026-06-09T10:00:00.000Z" },
+  { id: "demo-wl-9", name: "Re-engage — lapsed", domains: ["vandelay.co", "soylent.co"], createdAt: "2026-06-10T10:00:00.000Z" },
+  { id: "demo-wl-10", name: "Warm intros available", domains: ["initech.io", "hooli.com", "northwind.io"], createdAt: "2026-06-11T10:00:00.000Z" },
+  { id: "demo-wl-11", name: "APAC expansion", domains: ["globex.com", "wonka.com"], createdAt: "2026-06-12T10:00:00.000Z" },
+  { id: "demo-wl-12", name: "Top 5 by signal score", domains: ["northwind.io", "initech.io", "hooli.com", "umbrellahealth.com", "globex.com"], createdAt: "2026-06-13T10:00:00.000Z" },
+  { id: "demo-wl-13", name: "Layoff watch — timing", domains: ["vandelay.co", "starkrobotics.ai"], createdAt: "2026-06-14T10:00:00.000Z" },
+  { id: "demo-wl-14", name: "Series B+ shortlist", domains: ["northwind.io", "piedpiper.com", "initech.io"], createdAt: "2026-06-15T10:00:00.000Z" },
+  { id: "demo-wl-15", name: "Event follow-ups", domains: ["hooli.com", "soylent.co", "wonka.com"], createdAt: "2026-06-16T10:00:00.000Z" },
+  { id: "demo-wl-16", name: "Q3 net-new targets", domains: ["umbrellahealth.com", "vandelay.co", "starkrobotics.ai", "globex.com"], createdAt: "2026-06-17T10:00:00.000Z" },
 ];
 
 export function demoWatchlists() {
   return {
     watchlists: DEMO_WATCHLISTS.map((w) => ({
-      id: w.id, name: w.name, createdBy: "demo@thyleads.com", count: w.domains.length, createdAt: "2026-05-12T10:00:00.000Z",
+      id: w.id, name: w.name, createdBy: "demo@thyleads.com", count: w.domains.length, createdAt: w.createdAt,
     })),
   };
 }
