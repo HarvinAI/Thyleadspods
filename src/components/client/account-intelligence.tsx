@@ -225,33 +225,31 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
     return out;
   }, [data, search, categoryFilter, isInWindow]);
 
-  const byCategory = useMemo(() => {
-    const groups = new Map<NewsCategory, Array<{ account: AccountWithNews; item: NewsItem }>>();
-    for (const fi of feedItems) {
-      const cat = fi.item.category || "other";
-      if (!groups.has(cat)) groups.set(cat, []);
-      groups.get(cat)!.push(fi);
-    }
-    return CATEGORY_ORDER.filter((c) => groups.has(c)).map((c) => ({ category: c, items: groups.get(c)! }));
-  }, [feedItems]);
 
-  // Per-category counts for the chip bar — respects search + window but NOT the
-  // active category, so chips stay stable as you switch between them.
-  const categoryChips = useMemo(() => {
-    if (!data) return { total: 0, counts: {} as Record<string, number> };
+  // Dashboard grouping: every category as its own panel (ignores the active
+  // category chip), newest first — drives the multi-column news-board layout.
+  const dashboardByCategory = useMemo(() => {
+    if (!data) return [] as Array<{ category: NewsCategory; items: Array<{ account: AccountWithNews; item: NewsItem }>; total: number }>;
     const q = search.trim().toLowerCase();
-    const counts: Record<string, number> = {};
-    let total = 0;
+    const groups = new Map<NewsCategory, Array<{ account: AccountWithNews; item: NewsItem }>>();
     for (const a of data.accounts) {
       for (const it of a.items) {
         if (!isInWindow(it.publishedAt)) continue;
         if (q && !`${a.company} ${a.domain} ${a.industry} ${it.title} ${it.snippet} ${it.source}`.toLowerCase().includes(q)) continue;
-        const cat = it.category || "other";
-        counts[cat] = (counts[cat] || 0) + 1;
-        total++;
+        const cat = (it.category || "other") as NewsCategory;
+        if (!groups.has(cat)) groups.set(cat, []);
+        groups.get(cat)!.push({ account: a, item: it });
       }
     }
-    return { total, counts };
+    for (const arr of groups.values()) {
+      arr.sort((x, y) => {
+        const tx = x.item.publishedAt ? new Date(x.item.publishedAt).getTime() : 0;
+        const ty = y.item.publishedAt ? new Date(y.item.publishedAt).getTime() : 0;
+        if (ty !== tx) return ty - tx;
+        return (y.item.score || 0) - (x.item.score || 0);
+      });
+    }
+    return CATEGORY_ORDER.filter((c) => groups.has(c)).map((c) => ({ category: c, items: groups.get(c)!, total: groups.get(c)!.length }));
   }, [data, search, isInWindow]);
 
   if (loading && !data) {
@@ -364,7 +362,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
           </div>
         )}
         <span className="text-[10.5px] font-bold text-[#6800FF] bg-[#6800FF]/10 px-2.5 py-1 rounded-lg whitespace-nowrap">
-          {viewMode === "accounts" ? `${filteredAccounts.length} · ${totalItems} items` : viewMode === "category" ? `${byCategory.length} categories · ${feedItems.length} items` : `${feedItems.length} item${feedItems.length === 1 ? "" : "s"}`}
+          {viewMode === "accounts" ? `${filteredAccounts.length} · ${totalItems} items` : viewMode === "category" ? `${dashboardByCategory.length} categories · ${dashboardByCategory.reduce((s, g) => s + g.total, 0)} items` : `${feedItems.length} item${feedItems.length === 1 ? "" : "s"}`}
         </span>
       </div>
 
@@ -380,41 +378,37 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
         </div>
       )}
 
-      {/* ── By category: clean news-portal layout — category chips + card grid ── */}
+      {/* ── By category: multi-column news-board, one panel per category ── */}
       {viewMode === "category" ? (
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              onClick={() => setCategoryFilter("all")}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold transition-colors border ${categoryFilter === "all" ? "bg-[#6800FF] text-white border-[#6800FF]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}
-            >
-              All <span className={`text-[10.5px] tabular-nums ${categoryFilter === "all" ? "text-white/80" : "text-slate-400"}`}>{categoryChips.total}</span>
-            </button>
-            {CATEGORY_ORDER.filter((c) => (categoryChips.counts[c] || 0) > 0).map((c) => {
-              const meta = CATEGORY_META[c] || CATEGORY_META.other;
+        dashboardByCategory.length === 0 ? (
+          <EmptyState configured={data.configured} accounts={data.totals.accounts} />
+        ) : (
+          <div className="gap-4 [column-fill:_balance] columns-1 md:columns-2 xl:columns-3 2xl:columns-4">
+            {dashboardByCategory.map(({ category, items, total }) => {
+              const meta = CATEGORY_META[category] || CATEGORY_META.other;
               const Icon = meta.icon;
-              const on = categoryFilter === c;
               return (
-                <button
-                  key={c}
-                  onClick={() => setCategoryFilter(c)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold transition-colors border ${on ? "bg-[#6800FF] text-white border-[#6800FF]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}
-                >
-                  <Icon size={11} /> {meta.label} <span className={`text-[10.5px] tabular-nums ${on ? "text-white/80" : "text-slate-400"}`}>{categoryChips.counts[c]}</span>
-                </button>
+                <div key={category} className="break-inside-avoid mb-4 bg-white border border-slate-200 rounded-xl overflow-hidden">
+                  <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2">
+                    <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${toneClasses(meta.tone)}`}><Icon size={13} /></span>
+                    <h3 className="text-[13.5px] font-bold text-slate-900">{meta.label}</h3>
+                    <span className="ml-auto text-[11px] font-bold tabular-nums text-slate-400">{total}</span>
+                  </div>
+                  <div className="px-4">
+                    {items.slice(0, 6).map(({ account, item }, i) => (
+                      <IntelRow key={`${account.domain}-${i}`} account={account} item={item} category={category} onAddToWatchlist={readOnly ? undefined : (d, co) => setWlTarget({ domain: d, company: co })} />
+                    ))}
+                  </div>
+                  {total > 6 && (
+                    <button onClick={() => { setCategoryFilter(category); setViewMode("feed"); }} className="w-full px-4 py-2.5 text-[12px] font-semibold text-[#6800FF] hover:bg-[#6800FF]/5 border-t border-slate-100 text-center">
+                      View all {total} {meta.label.toLowerCase()} results →
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>
-          {feedItems.length === 0 ? (
-            <EmptyState configured={data.configured} accounts={data.totals.accounts} />
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-              {feedItems.map(({ account, item }, i) => (
-                <NewsCard key={`${account.domain}-${i}`} account={account} item={item} onAddToWatchlist={readOnly ? undefined : (d, co) => setWlTarget({ domain: d, company: co })} />
-              ))}
-            </div>
-          )}
-        </div>
+        )
       ) : viewMode === "feed" ? (
         feedItems.length === 0 ? (
           <EmptyState configured={data.configured} accounts={data.totals.accounts} />
@@ -506,6 +500,34 @@ function NewsCard({ account, item, onAddToWatchlist }: { account: AccountWithNew
         <span className="inline-flex items-center gap-1 text-[#6800FF] font-semibold opacity-0 group-hover:opacity-100 transition-opacity">Read <ExternalLink size={10} /></span>
       </div>
     </a>
+  );
+}
+
+function IntelRow({ account, item, category, onAddToWatchlist }: { account: AccountWithNews; item: NewsItem; category: NewsCategory; onAddToWatchlist?: (domain: string, company: string) => void }) {
+  const amount = (category === "funding" || category === "acquisition") ? extractAmount(`${item.title} ${item.snippet}`) : "";
+  return (
+    <div className="group flex items-start gap-2.5 py-2.5 border-b border-slate-100 last:border-0">
+      <CompanyAvatar domain={account.domain} company={account.company} size={26} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 mb-0.5">
+          <span className="text-[11px] font-semibold text-slate-600 truncate" title={account.company}>{account.company}</span>
+          {amount && <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-px rounded shrink-0">{amount}</span>}
+          <span className="ml-auto text-[10px] text-slate-400 whitespace-nowrap shrink-0">{item.publishedAt ? fmtDate(item.publishedAt) : ""}</span>
+          {onAddToWatchlist && (
+            <button
+              type="button"
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onAddToWatchlist(account.domain, account.company); }}
+              title="Add this account to a watchlist"
+              className="shrink-0 text-slate-300 hover:text-amber-500 transition-colors opacity-0 group-hover:opacity-100"
+            >
+              <Star size={13} />
+            </button>
+          )}
+        </div>
+        <a href={item.url} target="_blank" rel="noopener noreferrer" className="block text-[12.5px] font-semibold text-slate-900 leading-snug line-clamp-2 hover:text-[#6800FF] transition-colors">{item.title}</a>
+        <p className="text-[10.5px] text-slate-400 mt-0.5 truncate">{item.source || "News"}</p>
+      </div>
+    </div>
   );
 }
 
@@ -689,54 +711,3 @@ function AccountCard({ account, categoryFilter, expanded, onToggle, onRefresh }:
   );
 }
 
-function CategorySection({ category, items }: { category: NewsCategory; items: Array<{ account: AccountWithNews; item: NewsItem }> }) {
-  const meta = CATEGORY_META[category] || CATEGORY_META.other;
-  const Icon = meta.icon;
-  const companies = new Set(items.map((i) => i.account.domain)).size;
-  return (
-    <section className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-      <div className="px-4 py-3 flex items-center gap-3 border-b border-slate-100">
-        <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: `${meta.accent}1a`, color: meta.accent }}>
-          <Icon size={17} />
-        </span>
-        <div className="min-w-0">
-          <h3 className="text-[14px] font-bold text-slate-900 leading-tight">{meta.label}</h3>
-          <p className="text-[11px] text-slate-500 mt-0.5">{items.length} signal{items.length === 1 ? "" : "s"} · {companies} compan{companies === 1 ? "y" : "ies"}</p>
-        </div>
-        <span className="ml-auto text-[13px] font-bold tabular-nums px-2.5 py-1 rounded-lg shrink-0" style={{ backgroundColor: `${meta.accent}14`, color: meta.accent }}>{items.length}</span>
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2">
-        {items.map(({ account, item }, i) => (
-          <CategoryNewsItem key={`${account.domain}-${i}`} account={account} item={item} category={category} />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function CategoryNewsItem({ account, item, category }: { account: AccountWithNews; item: NewsItem; category: NewsCategory }) {
-  const amount = (category === "funding" || category === "acquisition") ? extractAmount(`${item.title} ${item.snippet}`) : "";
-  return (
-    <a
-      href={item.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="group bg-white hover:bg-[#6800FF]/[0.03] px-4 py-3 flex flex-col border-b border-slate-100 lg:odd:border-r lg:odd:border-slate-100 transition-colors"
-    >
-      <div className="flex items-center gap-2 mb-1.5">
-        <CompanyAvatar domain={account.domain} company={account.company} size={20} />
-        <span className="text-[11.5px] font-semibold text-slate-700 truncate">{account.company}</span>
-        {amount && (
-          <span className="inline-flex items-center text-[10.5px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md shrink-0">{amount}</span>
-        )}
-        <span className="ml-auto text-[10px] text-slate-400 whitespace-nowrap shrink-0">{item.publishedAt ? fmtDate(item.publishedAt) : ""}</span>
-      </div>
-      <p className="text-[12.5px] font-semibold text-slate-900 leading-snug line-clamp-2 group-hover:text-[#6800FF] transition-colors">{item.title}</p>
-      {item.snippet && <p className="text-[11px] text-slate-500 mt-1 line-clamp-2 leading-relaxed">{item.snippet}</p>}
-      <span className="text-[10px] text-slate-400 mt-1.5 inline-flex items-center gap-1 min-w-0">
-        <span className="truncate">{item.source || "News"}</span>
-        <ExternalLink size={9} className="opacity-0 group-hover:opacity-60 shrink-0" />
-      </span>
-    </a>
-  );
-}
