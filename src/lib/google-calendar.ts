@@ -27,7 +27,8 @@ export function getAuthUrl(userId: string) {
   return client.generateAuthUrl({
     access_type: "offline",
     prompt: "consent",
-    hd: "thyleads.com",
+    // No workspace (hd) restriction: any Google account — incl. the gmail
+    // superadmin and invited external users — can connect their own calendar.
     scope: [
       "https://www.googleapis.com/auth/calendar.readonly",
       "https://www.googleapis.com/auth/calendar.events.readonly",
