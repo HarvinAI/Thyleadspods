@@ -25,6 +25,7 @@ const ProjectAccountSchema = new Schema({
   campaignNames: { type: Schema.Types.Mixed, default: {} },
   inCampaignAt: { type: Date, default: null },
   junk: { type: Boolean, default: false },
+  inSheet: { type: Boolean, default: false },
   syncedAt: { type: Date, default: null },
 }, { timestamps: true });
 

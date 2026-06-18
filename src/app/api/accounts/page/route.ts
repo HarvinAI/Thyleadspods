@@ -157,6 +157,11 @@ export async function GET(req: NextRequest) {
     filter.$or = [{ domain: rx }, { company: rx }];
   }
   if (req.nextUrl.searchParams.get("verified") === "true") filter.verified = true;
+  if (req.nextUrl.searchParams.get("source") === "sheet") {
+    const sheetSnap = await AccountsSheet.findOne({ projectId }).select("rows").lean<{ rows?: Array<{ domain: string; company?: string }> }>();
+    const sheetKeys = (sheetSnap?.rows || []).map((r) => accountKeyFor(r.domain, r.company));
+    filter.acctKey = { $in: sheetKeys };
+  }
 
   // Scope to a watchlist (shared per-project shortlist of accounts) when requested.
   const watchlistId = (req.nextUrl.searchParams.get("watchlist") || "").trim();

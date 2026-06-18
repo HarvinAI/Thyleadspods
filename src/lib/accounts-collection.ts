@@ -121,6 +121,7 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
             score,
             verified: verified.has(r.domain) || verified.has(normalizeDomain(r.domain)),
             junk: junkSet.has(r.domain) || junkSet.has(normalizeDomain(r.domain)),
+            inSheet: sheetKeys.has(acctKey),
             addedOn: keys.addedOn ? String(extras[keys.addedOn] || "") : "",
             syncedAt: now,
           },

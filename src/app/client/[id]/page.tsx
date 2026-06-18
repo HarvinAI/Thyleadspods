@@ -2131,8 +2131,9 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
 
 const ACCOUNTS_CACHE = new Map<string, LeadListResponse>();
 
-function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = false, watchlistId = "") {
-  const cacheKey = watchlistId ? `${projectId}:wl:${watchlistId}` : verifiedOnly ? `${projectId}:verified` : projectId;
+function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = false, watchlistId = "", sheetOnly = false) {
+  const baseKey = watchlistId ? `${projectId}:wl:${watchlistId}` : verifiedOnly ? `${projectId}:verified` : projectId;
+  const cacheKey = sheetOnly ? `${baseKey}:sheet` : baseKey;
   const [data, setData] = useState<LeadListResponse | null>(() => ACCOUNTS_CACHE.get(cacheKey) ?? null);
   const [loading, setLoading] = useState<boolean>(() => !ACCOUNTS_CACHE.has(cacheKey));
   const [refreshing, setRefreshing] = useState(false);
@@ -2152,8 +2153,9 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
       const acc: PagedAccount[] = [];
       let meta: Record<string, unknown> | null = null;
       const verifiedParam = watchlistId ? `&watchlist=${encodeURIComponent(watchlistId)}&withDnc=1` : verifiedOnly ? "&verified=true" : "&withDnc=1";
+      const sheetParam = sheetOnly ? "&source=sheet" : "";
       while (cursor != null) {
-        const res: Response = await fetch(`/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&limit=${PAGE}&cursor=${cursor}&sort=final_score_desc${verifiedParam}`, { cache: "no-store" });
+        const res: Response = await fetch(`/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&limit=${PAGE}&cursor=${cursor}&sort=final_score_desc${verifiedParam}${sheetParam}`, { cache: "no-store" });
         const json: { items?: PagedAccount[]; nextCursor?: number | null; error?: string } & Record<string, unknown> = await res.json();
         if (my !== reqId.current) return;
         if (!res.ok) { if (!cached) setError(json.error || "Failed to load accounts"); break; }
@@ -2170,7 +2172,7 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
     } finally {
       if (my === reqId.current) { setLoading(false); setRefreshing(false); }
     }
-  }, [projectId, actorEmail, cacheKey, verifiedOnly, watchlistId]);
+  }, [projectId, actorEmail, cacheKey, verifiedOnly, watchlistId, sheetOnly]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === "visible") void load(); };
@@ -2186,11 +2188,12 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
 
 function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, isAdmin = false, verifiedOnly = false, watchlistId = "", onWatchlistMutated, hideStats = false }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void; isAdmin?: boolean; verifiedOnly?: boolean; watchlistId?: string; onWatchlistMutated?: () => void; hideStats?: boolean }) {
   const scoped = verifiedOnly || !!watchlistId;
+  const [sheetOnly, setSheetOnly] = useState(false);
   const accountsRouter = useRouter();
   const openAccountDetail = useCallback((domain: string) => {
     accountsRouter.push(`/client/${projectId}/accounts/${encodeURIComponent(domain)}`);
   }, [accountsRouter, projectId]);
-  const { data, loading, refreshing, error, refresh: fetchData, setData } = useAccountsPaged(projectId, actorEmail, verifiedOnly, watchlistId);
+  const { data, loading, refreshing, error, refresh: fetchData, setData } = useAccountsPaged(projectId, actorEmail, verifiedOnly, watchlistId, sheetOnly);
   const [watchlistPickerOpen, setWatchlistPickerOpen] = useState(false);
   const [search, setSearch] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -2956,6 +2959,15 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
             <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Refresh">
               <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
             </button>
+            {isAdmin && !scoped && (
+              <button
+                onClick={() => setSheetOnly((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${sheetOnly ? "bg-[#6800FF] text-white border-[#6800FF]" : "text-slate-700 bg-white border-slate-200 hover:bg-slate-50"}`}
+                title={sheetOnly ? "Showing only accounts from the uploaded/Google Sheet" : "Show only accounts linked with the Google Sheet"}
+              >
+                <SheetIcon size={12} /> {sheetOnly ? "Sheet-linked only" : "Sheet-linked"}
+              </button>
+            )}
             {!scoped && (
               <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
                 {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import
