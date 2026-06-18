@@ -10,14 +10,20 @@ export const maxDuration = 60;
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
-  if (actor !== SUPERADMIN_EMAIL) {
-    return NextResponse.json({ error: "Forbidden — superadmin only" }, { status: 403 });
-  }
+  if (!actor) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
 
   const purgeUser = req.nextUrl.searchParams.get("purgeUser") === "1";
 
   await connectDB();
+  let role = actor === SUPERADMIN_EMAIL ? "superadmin" : "";
+  if (!role) {
+    const u = await UserModel.findOne({ email: actor }).select("role").lean<{ role?: string }>();
+    role = u?.role || "";
+  }
+  if (role !== "superadmin" && role !== "admin") {
+    return NextResponse.json({ error: "Forbidden — admins only" }, { status: 403 });
+  }
   await PortalCredentialSend.deleteMany({ projectId });
   await Project.updateOne({ id: projectId }, {
     $unset: {

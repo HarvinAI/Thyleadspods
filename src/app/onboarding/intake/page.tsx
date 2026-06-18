@@ -44,6 +44,7 @@ export default function IntakeV13Page() {
   const [sendDialog, setSendDialog] = useState<{ row: IntakeListRow; emails: string[] } | null>(null);
 
   const isAdmin = user?.role === "superadmin" || user?.role === "admin";
+  const isSuperadmin = user?.role === "superadmin";
   const actor = user?.email || "";
 
   const projectOptions = useMemo(() => {
@@ -323,15 +324,17 @@ export default function IntakeV13Page() {
                       {row.status === "submitted" ? <FileText size={11} /> : <Pencil size={11} />}
                       {row.status === "submitted" ? "View" : "Open"}
                     </button>
-                    <button
-                      onClick={() => openSendDialog(row)}
-                      disabled={!canSend || sendingId === row.id}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-md disabled:opacity-50"
-                      title={canSend ? "Email the form link to the client" : "Already submitted"}
-                    >
-                      {sendingId === row.id ? <Loader2 size={11} className="animate-spin" /> : <Send size={11} />}
-                      {row.status === "sent" || row.status === "in_progress" ? "Resend" : "Send"}
-                    </button>
+                    {isSuperadmin && (
+                      <button
+                        onClick={() => openSendDialog(row)}
+                        disabled={!canSend || sendingId === row.id}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-md disabled:opacity-50"
+                        title={canSend ? "Email the form notification to the client (superadmin only)" : "Already submitted"}
+                      >
+                        {sendingId === row.id ? <Loader2 size={11} className="animate-spin" /> : <Send size={11} />}
+                        {row.status === "sent" || row.status === "in_progress" ? "Resend" : "Send"}
+                      </button>
+                    )}
                     <button
                       onClick={() => deleteIntake(row.id, row.clientName)}
                       className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50"

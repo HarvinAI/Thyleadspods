@@ -49,7 +49,7 @@ export default function SendPortalCredentials() {
   const [confirmRevoke, setConfirmRevoke] = useState<{ projectId: string; clientName: string } | null>(null);
   const [removing, setRemoving] = useState(false);
 
-  const isSuperadmin = user?.role === "superadmin";
+  const isSuperadmin = user?.role === "superadmin" || user?.role === "admin";
 
   const fetchList = useCallback(async () => {
     if (!user?.email) return;
@@ -179,7 +179,7 @@ export default function SendPortalCredentials() {
                 </span>
                 <div>
                   <h2 className="text-[15px] font-bold text-slate-900 tracking-tight">Portal access</h2>
-                  <p className="text-[11px] text-slate-500">Superadmin only · send, resend, and revoke client portal credentials.</p>
+                  <p className="text-[11px] text-slate-500">Invite a client to the platform — send, resend, and revoke portal credentials.</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">

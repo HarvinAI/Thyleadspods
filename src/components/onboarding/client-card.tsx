@@ -228,46 +228,7 @@ function StagePanel({ client, onChanged, canEdit }: { client: OnboardingClientDo
 // ─────────────────────────────────────────────────────────────────────────────
 // FORM PANEL — generate + send onboarding link
 // ─────────────────────────────────────────────────────────────────────────────
-function FormPanel({ client, onChanged, canEdit }: { client: OnboardingClientDoc; onChanged: () => void; canEdit: boolean }) {
-  const { user } = useAuth();
-  const [recipient, setRecipient] = useState(client.contactEmail || "");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [generated, setGenerated] = useState<{ url: string } | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  async function generate() {
-    if (!user || !recipient.trim()) return;
-    setBusy(true);
-    setMessage(null);
-    try {
-      const res = await fetch("/api/onboarding/form/generate-link", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actorRole: user.role, actorEmail: user.email, clientId: client.id, recipientEmail: recipient.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setMessage(`Failed: ${data.error || res.statusText}`);
-        return;
-      }
-      setGenerated({ url: data.url });
-      setMessage(`Onboarding form link sent to ${recipient.trim()}.`);
-      onChanged();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function copyUrl() {
-    if (!generated?.url) return;
-    try {
-      await navigator.clipboard.writeText(generated.url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {}
-  }
-
+function FormPanel({ client }: { client: OnboardingClientDoc; onChanged: () => void; canEdit: boolean }) {
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
       <div className="flex items-center gap-2">
@@ -275,31 +236,12 @@ function FormPanel({ client, onChanged, canEdit }: { client: OnboardingClientDoc
         <p className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Step 1 — Onboarding form</p>
       </div>
       <p className="text-[11px] text-slate-500">
-        Sends the client a form to fill in their company info, ICP, and target job titles. Once they submit, the GTM Engineer is notified by email.
+        Onboarding is handled inside the client portal. Invite the client with <strong>Portal Access</strong> from the dashboard — the onboarding form is the only tab they see until they submit it, after which an admin reveals the rest.
       </p>
       {client.status === "form_pending" && client.formSentAt && (
         <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
-          Form sent {new Date(client.formSentAt).toLocaleString()} — awaiting client submission.
+          Portal access sent {new Date(client.formSentAt).toLocaleString()} — awaiting client submission.
         </p>
-      )}
-
-      {canEdit && (
-        <div className="flex items-center gap-2 flex-wrap">
-          <input type="email" value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="client@example.com" className="flex-1 min-w-[200px] px-2 py-1.5 border border-slate-200 rounded text-xs focus:outline-none focus:border-[#6800FF]" />
-          <button onClick={generate} disabled={busy || !recipient.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 text-white text-xs font-semibold rounded transition-colors">
-            {busy ? <><Loader2 size={11} className="animate-spin" /> Sending…</> : <><Mail size={11} /> {client.status === "form_pending" ? "Resend" : "Send"} form link</>}
-          </button>
-        </div>
-      )}
-
-      {message && <p className="text-[11px] text-slate-700">{message}</p>}
-      {generated && (
-        <div className="flex items-center gap-2 flex-wrap">
-          <code className="text-[10px] font-mono text-slate-600 bg-slate-100 px-2 py-1 rounded truncate max-w-[420px]">{generated.url}</code>
-          <button onClick={copyUrl} className="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold rounded">
-            {copied ? <><Check size={10} /> Copied</> : <><Copy size={10} /> Copy</>}
-          </button>
-        </div>
       )}
     </div>
   );

@@ -29,11 +29,17 @@ type SendRow = {
 
 export async function GET(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
-  if (actor !== SUPERADMIN_EMAIL) {
-    return NextResponse.json({ error: "Forbidden — superadmin only" }, { status: 403 });
+  if (!actor) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  await connectDB();
+  let role = actor === SUPERADMIN_EMAIL ? "superadmin" : "";
+  if (!role) {
+    const u = await UserModel.findOne({ email: actor }).select("role").lean<{ role?: string }>();
+    role = u?.role || "";
+  }
+  if (role !== "superadmin" && role !== "admin") {
+    return NextResponse.json({ error: "Forbidden — admins only" }, { status: 403 });
   }
 
-  await connectDB();
   const projects = await Project.find({})
     .select("id clientName portalCredentialsSentAt portalCredentialsSentTo portalCredentialsSentBy portalEmail")
     .lean<ProjectRow[]>();

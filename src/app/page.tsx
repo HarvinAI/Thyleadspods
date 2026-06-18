@@ -113,7 +113,7 @@ export default function Dashboard() {
               <BarChart3 size={12} /> Master Report
             </button>
             <SeedDemoClientButton actorEmail={user.email} refresh={refresh} />
-            {user.role === "superadmin" && <SendPortalCredentials />}
+            {(user.role === "superadmin" || user.role === "admin") && <SendPortalCredentials />}
           </div>
         )}
         {(user.role === "superadmin" || user.role === "admin") && allMembers.length > 0 && (

@@ -50,8 +50,15 @@ export async function POST(req: NextRequest) {
   catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
   const actor = String(body.actor || "").toLowerCase().trim();
-  if (!actor || actor !== SUPERADMIN_EMAIL) {
-    return NextResponse.json({ error: "Forbidden — superadmin only" }, { status: 403 });
+  if (!actor) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  await connectDB();
+  let actorRoleVal = actor === SUPERADMIN_EMAIL ? "superadmin" : "";
+  if (!actorRoleVal) {
+    const u = await UserModel.findOne({ email: actor }).select("role").lean<{ role?: string }>();
+    actorRoleVal = u?.role || "";
+  }
+  if (actorRoleVal !== "superadmin" && actorRoleVal !== "admin") {
+    return NextResponse.json({ error: "Forbidden — admins only" }, { status: 403 });
   }
 
   const projectId = String(body.projectId || "").trim();
@@ -62,10 +69,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "At least one valid recipient email is required" }, { status: 400 });
   }
 
-  await connectDB();
   const project = await Project.findOne({ id: projectId })
-    .select("id clientName clientId")
-    .lean<{ id: string; clientName?: string; clientId?: string }>();
+    .select("id clientName clientId clientPortalTabs")
+    .lean<{ id: string; clientName?: string; clientId?: string; clientPortalTabs?: string[] }>();
   if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
 
   await ensureClientPortalUser({ id: project.id, clientName: project.clientName, clientId: project.clientId }).catch(() => null);
@@ -117,14 +123,18 @@ export async function POST(req: NextRequest) {
     sentBy: actor,
     sentAt: now,
   });
-  await Project.updateOne({ id: project.id }, {
-    $set: {
-      portalCredentialsSentAt: now,
-      portalCredentialsSentTo: recipients,
-      portalCredentialsSentBy: actor,
-      portalEmail,
-    },
-  });
+  const portalUpdate: Record<string, unknown> = {
+    portalCredentialsSentAt: now,
+    portalCredentialsSentTo: recipients,
+    portalCredentialsSentBy: actor,
+    portalEmail,
+  };
+  // First-time invite: show ONLY the onboarding form until the client fills it.
+  // Admins reveal the other tabs afterwards from the portal-visibility settings.
+  if (!Array.isArray(project.clientPortalTabs) || project.clientPortalTabs.length === 0) {
+    portalUpdate.clientPortalTabs = ["onboarding"];
+  }
+  await Project.updateOne({ id: project.id }, { $set: portalUpdate });
 
   return NextResponse.json({
     ok: true,

@@ -28,10 +28,6 @@ async function actorRole(email: string): Promise<string> {
   return u?.role || "";
 }
 
-function isAdminRole(role: string): boolean {
-  return role === "superadmin" || role === "admin";
-}
-
 function parseEmails(input: unknown): string[] {
   if (!input) return [];
   const raw = Array.isArray(input) ? input.join(",") : String(input);
@@ -56,7 +52,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const actor = String(body.actor || "");
   const role = await actorRole(actor);
-  if (!isAdminRole(role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (role !== "superadmin") return NextResponse.json({ error: "Forbidden — superadmin only" }, { status: 403 });
 
   await connectDB();
   const intake = await IntakeV13.findOne({ id }).lean<{ id: string; clientName: string; projectId?: string }>();
