@@ -338,7 +338,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false }:
       const res = await fetch(`/api/portal/inbox/thread/${leadIdStr}/${campaignIdStr}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId, action: "set-category", categoryId, categoryName }),
+        body: JSON.stringify({ projectId, actor: actorEmail, action: "set-category", categoryId, categoryName }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error || "Failed to update category");
@@ -346,7 +346,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false }:
       setThreads((prev) => prev.map((t) => t.threadKey === key ? { ...t, category: prevCat } : t));
       throw e;
     }
-  }, [projectId, threads]);
+  }, [projectId, threads, actorEmail]);
 
   const clearThreadCategory = useCallback(async (key: string) => {
     const [leadIdStr, campaignIdStr] = key.split(":");
@@ -356,7 +356,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false }:
       const res = await fetch(`/api/portal/inbox/thread/${leadIdStr}/${campaignIdStr}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId, action: "clear-category" }),
+        body: JSON.stringify({ projectId, actor: actorEmail, action: "clear-category" }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error || "Failed to remove category");
@@ -364,7 +364,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false }:
       setThreads((prev) => prev.map((t) => t.threadKey === key ? { ...t, category: prevCat } : t));
       throw e;
     }
-  }, [projectId, threads]);
+  }, [projectId, threads, actorEmail]);
 
   const [syncing, setSyncing] = useState(false);
 
@@ -405,12 +405,12 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false }:
     const res = await fetch(`/api/portal/inbox/thread/${leadIdStr}/${campaignIdStr}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ projectId, ...payload }),
+      body: JSON.stringify({ projectId, actor: actorEmail, ...payload }),
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json?.error || "Request failed");
     return json;
-  }, [projectId]);
+  }, [projectId, actorEmail]);
 
   const replyToThread = useCallback(async (key: string, replyBody: string, cc: string, bcc: string, attachments: ReplyAttachment[], messageId?: string) => {
     const json = await postThread(key, { action: "reply", body: replyBody, isHtml: true, cc, bcc, attachments, replyToMessageId: messageId || "" });

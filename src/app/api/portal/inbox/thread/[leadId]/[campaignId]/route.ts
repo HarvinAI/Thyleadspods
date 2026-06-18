@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
+import UserModel from "@/lib/models/user";
+import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import InboxThread from "@/lib/models/inbox-thread";
 import InboxMessage from "@/lib/models/inbox-message";
 import { syncThreadMessages, refreshThreadCategory } from "@/lib/inbox-sync";
@@ -146,14 +148,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
     return NextResponse.json({ error: "Forbidden — campaign not in this project" }, { status: 403 });
   }
 
-  // The client portal is read-only: only benign read-state actions are allowed.
-  // Replying, categorizing, archiving, scheduling, etc. are blocked.
+  await connectDB();
+
+  const actor = String(body.actor || "").toLowerCase().trim();
+  let actorRoleVal = actor === SUPERADMIN_EMAIL ? "superadmin" : "";
+  if (!actorRoleVal && actor) {
+    const u = await UserModel.findOne({ email: actor }).select("role").lean<{ role?: string }>();
+    actorRoleVal = u?.role || "";
+  }
+  const isInternalActor = ["superadmin", "admin", "pod"].includes(actorRoleVal);
   const READ_ONLY_ACTIONS = new Set(["mark-read", "mark-unread"]);
-  if (!READ_ONLY_ACTIONS.has(String(body.action || ""))) {
+  if (!isInternalActor && !READ_ONLY_ACTIONS.has(String(body.action || ""))) {
     return NextResponse.json({ error: "The client portal is read-only." }, { status: 403 });
   }
-
-  await connectDB();
 
   if (body.action === "reply") {
     const replyBody = String(body.body || "").trim();
