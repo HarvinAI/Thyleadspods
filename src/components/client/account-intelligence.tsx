@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
-import { Sparkles, Loader2, RefreshCw, ExternalLink, AlertTriangle, Search, DollarSign, Users as UsersIcon, TrendingUp, Briefcase, Rocket, ChevronDown, ChevronUp, X, Newspaper, Layers, Plus, Star, Check } from "lucide-react";
+import { Loader2, RefreshCw, ExternalLink, Search, DollarSign, Users as UsersIcon, TrendingUp, Briefcase, AlertTriangle, X, Newspaper, Plus, Star, Check, ChevronDown } from "lucide-react";
 
 type WindowDays = 7 | 14 | 30 | 60;
 const BATCH_SIZE = 40;
@@ -38,26 +38,17 @@ type Payload = {
   categoryCounts: Record<string, number>;
 };
 
-type CategoryTone = "solid" | "soft" | "warn" | "muted";
+type SignalKey = "funding" | "scaling" | "hiring" | "acquisition" | "layoff";
 
-const CATEGORY_META: Record<NewsCategory, { label: string; tone: CategoryTone; icon: React.ComponentType<{ size?: number; className?: string }>; accent: string }> = {
-  funding: { label: "Funding", tone: "solid", icon: DollarSign, accent: "#6800FF" },
-  acquisition: { label: "M&A", tone: "solid", icon: Briefcase, accent: "#6800FF" },
-  hiring: { label: "Hiring", tone: "soft", icon: UsersIcon, accent: "#0ea5e9" },
-  scaling: { label: "Scaling", tone: "soft", icon: TrendingUp, accent: "#10b981" },
-  product: { label: "Product", tone: "soft", icon: Rocket, accent: "#f59e0b" },
-  layoff: { label: "Layoffs", tone: "warn", icon: AlertTriangle, accent: "#e11d48" },
-  other: { label: "Other", tone: "muted", icon: Sparkles, accent: "#64748b" },
-};
-
-function toneClasses(tone: CategoryTone): string {
-  if (tone === "solid") return "bg-[#6800FF] text-white";
-  if (tone === "soft") return "bg-[#6800FF]/10 text-[#6800FF]";
-  if (tone === "warn") return "bg-rose-50 text-rose-700 border border-rose-100";
-  return "bg-slate-100 text-slate-600";
-}
-
-const CATEGORY_ORDER: NewsCategory[] = ["funding", "acquisition", "hiring", "scaling", "product", "layoff", "other"];
+const SIGNALS: Array<{ key: SignalKey; label: string; weight: number; cat: NewsCategory; color: string; icon: React.ComponentType<{ size?: number; className?: string }> }> = [
+  { key: "funding", label: "Funding", weight: 30, cat: "funding", color: "#6800FF", icon: DollarSign },
+  { key: "hiring", label: "Hiring", weight: 20, cat: "hiring", color: "#0ea5e9", icon: UsersIcon },
+  { key: "scaling", label: "Scaling & Expansion", weight: 40, cat: "scaling", color: "#10b981", icon: TrendingUp },
+  { key: "acquisition", label: "M&A", weight: 10, cat: "acquisition", color: "#8b3dff", icon: Briefcase },
+  { key: "layoff", label: "Firing", weight: -10, cat: "layoff", color: "#e11d48", icon: AlertTriangle },
+];
+const SIGNAL_BY_KEY: Record<SignalKey, (typeof SIGNALS)[number]> = SIGNALS.reduce((m, s) => { m[s.key] = s; return m; }, {} as Record<SignalKey, (typeof SIGNALS)[number]>);
+const FILTER_SIGNALS: SignalKey[] = ["funding", "scaling", "hiring", "acquisition"];
 
 function extractAmount(text: string): string {
   if (!text) return "";
@@ -68,45 +59,51 @@ function extractAmount(text: string): string {
 
 function CompanyAvatar({ domain, company, size = 28 }: { domain: string; company?: string; size?: number }) {
   const [errored, setErrored] = useState(false);
-  const initials = (company || domain || "?").trim().slice(0, 2).toUpperCase();
-  const clean = (domain || "").replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
-  if (errored || !clean) {
-    return <span className="shrink-0 rounded-md bg-[#6800FF]/10 text-[#6800FF] inline-flex items-center justify-center font-bold" style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}>{initials}</span>;
+  const letter = (company || domain || "?").trim().charAt(0).toUpperCase();
+  if (errored || !domain) {
+    return (
+      <span className="inline-flex items-center justify-center rounded-md bg-[#f0e6ff] text-[#6800FF] font-bold shrink-0" style={{ width: size, height: size, fontSize: size * 0.42 }}>{letter}</span>
+    );
   }
   return (
-    <span className="shrink-0 rounded-md bg-white border border-slate-200 inline-flex items-center justify-center overflow-hidden" style={{ width: size, height: size }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(clean)}&sz=64`} alt={company || clean} width={Math.round(size * 0.7)} height={Math.round(size * 0.7)} onError={() => setErrored(true)} className="object-contain" />
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`https://logo.clearbit.com/${domain}`} alt="" width={size} height={size} className="rounded-md object-contain bg-white border border-slate-100 shrink-0" onError={() => setErrored(true)} />
   );
 }
 
 function fmtDate(iso: string): string {
   if (!iso) return "";
   const d = new Date(iso);
-  if (!Number.isFinite(d.getTime())) return iso;
-  const now = new Date();
-  const diffDays = Math.floor((now.getTime() - d.getTime()) / 86_400_000);
-  if (diffDays === 0) return "today";
-  if (diffDays === 1) return "yesterday";
-  if (diffDays < 7) return `${diffDays}d ago`;
-  if (diffDays < 30) return `${Math.floor(diffDays / 7)}w ago`;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+  if (!Number.isFinite(d.getTime())) return "";
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
+
+function dayStamp(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+type AcctScore = {
+  account: AccountWithNews;
+  perCat: Record<string, NewsItem[]>;
+  score: number;
+  signals: SignalKey[];
+  latest: NewsItem | null;
+};
 
 export default function AccountIntelligence({ projectId, actorEmail, readOnly = false }: { projectId: string; actorEmail: string; readOnly?: boolean }) {
   const { data, loading, error, refresh: load } = useCachedFetch<Payload>(actorEmail ? `/api/accounts/intelligence?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}` : null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMsg, setRefreshMsg] = useState("");
   const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState<NewsCategory | "all">("all");
-  const [statusFilter, setStatusFilter] = useState<"with-news" | "stale" | "empty" | "all">("with-news");
-  const [viewMode, setViewMode] = useState<"category" | "feed" | "accounts">("category");
+  const [activeFilter, setActiveFilter] = useState<SignalKey | null>(null);
   const [windowDays, setWindowDays] = useState<WindowDays>(30);
-  const [batch, setBatch] = useState<null | { current: number; total: number; processed: number; accounts: number; found: number; failed: number }>(null);
+  const [batch, setBatch] = useState<null | { current: number; total: number }>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [wlDomains, setWlDomains] = useState<string[] | null>(null);
+  const [panelFilterOpen, setPanelFilterOpen] = useState(false);
+  const [panelSignals, setPanelSignals] = useState<Set<SignalKey>>(new Set(FILTER_SIGNALS));
   const cancelRef = useRef(false);
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [wlTarget, setWlTarget] = useState<{ domain: string; company: string } | null>(null);
 
   async function refresh(opts?: { force?: boolean; domains?: string[] }) {
     setRefreshing(true);
@@ -136,18 +133,14 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
     if (domains.length === 0) return;
     const chunks: string[][] = [];
     for (let i = 0; i < domains.length; i += BATCH_SIZE) chunks.push(domains.slice(i, i + BATCH_SIZE));
-
     cancelRef.current = false;
     setRefreshing(true);
     setRefreshMsg("");
-    setBatch({ current: 0, total: chunks.length, processed: 0, accounts: domains.length, found: 0, failed: 0 });
-
-    let processed = 0;
-    let found = 0;
-    let failed = 0;
+    setBatch({ current: 0, total: chunks.length });
+    let processed = 0, found = 0, failed = 0;
     for (let i = 0; i < chunks.length; i++) {
       if (cancelRef.current) break;
-      setBatch({ current: i + 1, total: chunks.length, processed, accounts: domains.length, found, failed });
+      setBatch({ current: i + 1, total: chunks.length });
       try {
         const res = await fetch(`/api/accounts/intelligence`, {
           method: "POST",
@@ -159,12 +152,9 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
         processed += Number(json.refreshed || 0);
         found += Number(json.withNews || 0);
         failed += Number(json.failed || 0);
-        setBatch({ current: i + 1, total: chunks.length, processed, accounts: domains.length, found, failed });
         await load();
-      } catch (e) {
+      } catch {
         failed += chunks[i].length;
-        setRefreshMsg(e instanceof Error ? e.message : `Batch ${i + 1} failed`);
-        setBatch({ current: i + 1, total: chunks.length, processed, accounts: domains.length, found, failed });
       }
     }
     const wasCancelled = cancelRef.current;
@@ -175,82 +165,95 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
   }
 
   const cutoffMs = useMemo(() => Date.now() - windowDays * 86_400_000, [windowDays]);
-
   const isInWindow = useCallback((iso: string) => {
     if (!iso) return false;
     const t = Date.parse(iso);
-    if (!Number.isFinite(t)) return false;
-    return t >= cutoffMs;
+    return Number.isFinite(t) && t >= cutoffMs;
   }, [cutoffMs]);
 
-  const filteredAccounts = useMemo(() => {
+  // Score every account from its in-window news using the per-signal weights.
+  const scored = useMemo<AcctScore[]>(() => {
     if (!data) return [];
-    const q = search.trim().toLowerCase();
-    return data.accounts.filter((a) => {
-      const inWindow = a.items.filter((it) => isInWindow(it.publishedAt));
-      if (q && !`${a.company} ${a.domain} ${a.industry}`.toLowerCase().includes(q)) return false;
-      if (statusFilter === "with-news" && inWindow.length === 0) return false;
-      if (statusFilter === "stale" && !a.stale) return false;
-      if (statusFilter === "empty" && a.items.length > 0) return false;
-      if (categoryFilter === "all") return true;
-      return inWindow.some((it) => it.category === categoryFilter);
+    return data.accounts.map((a) => {
+      const inWin = a.items.filter((it) => isInWindow(it.publishedAt)).sort((x, y) => Date.parse(y.publishedAt || "") - Date.parse(x.publishedAt || ""));
+      const perCat: Record<string, NewsItem[]> = {};
+      for (const it of inWin) (perCat[it.category] ||= []).push(it);
+      let score = 0;
+      const signals: SignalKey[] = [];
+      for (const s of SIGNALS) {
+        const arr = perCat[s.cat] || [];
+        if (arr.length) { score += s.weight * Math.min(arr.length, 2); signals.push(s.key); }
+      }
+      return { account: a, perCat, score, signals, latest: inWin[0] || null };
     });
-  }, [data, search, categoryFilter, statusFilter, isInWindow]);
+  }, [data, isInWindow]);
 
-  const totalItems = useMemo(() => filteredAccounts.reduce((s, a) => s + a.items.filter((it) => isInWindow(it.publishedAt)).length, 0), [filteredAccounts, isInWindow]);
-
-  const feedItems = useMemo(() => {
-    if (!data) return [] as Array<{ account: AccountWithNews; item: NewsItem }>;
-    const q = search.trim().toLowerCase();
-    const out: Array<{ account: AccountWithNews; item: NewsItem }> = [];
-    for (const a of data.accounts) {
-      if (a.items.length === 0) continue;
-      if (q && !`${a.company} ${a.domain} ${a.industry}`.toLowerCase().includes(q)) {
-        const matchesItem = a.items.some((it) => `${it.title} ${it.snippet} ${it.source}`.toLowerCase().includes(q));
-        if (!matchesItem) continue;
-      }
-      for (const it of a.items) {
-        if (!isInWindow(it.publishedAt)) continue;
-        if (categoryFilter !== "all" && it.category !== categoryFilter) continue;
-        if (q && !`${a.company} ${a.domain} ${a.industry} ${it.title} ${it.snippet} ${it.source}`.toLowerCase().includes(q)) continue;
-        out.push({ account: a, item: it });
-      }
+  // Aggregate weightage stats per signal (top cards).
+  const signalStats = useMemo(() => {
+    const out: Record<SignalKey, { accounts: number; news: number }> = {
+      funding: { accounts: 0, news: 0 }, scaling: { accounts: 0, news: 0 }, hiring: { accounts: 0, news: 0 }, acquisition: { accounts: 0, news: 0 }, layoff: { accounts: 0, news: 0 },
+    };
+    for (const a of scored) for (const s of SIGNALS) {
+      const n = (a.perCat[s.cat] || []).length;
+      if (n > 0) { out[s.key].accounts += 1; out[s.key].news += n; }
     }
-    out.sort((a, b) => {
-      const ta = a.item.publishedAt ? new Date(a.item.publishedAt).getTime() : 0;
-      const tb = b.item.publishedAt ? new Date(b.item.publishedAt).getTime() : 0;
-      if (tb !== ta) return tb - ta;
-      return b.item.score - a.item.score;
-    });
     return out;
-  }, [data, search, categoryFilter, isInWindow]);
+  }, [scored]);
 
+  // Top-2 accounts per signal for the right-hand panel.
+  const topBySignal = useMemo(() => {
+    const out: Record<SignalKey, AcctScore[]> = { funding: [], scaling: [], hiring: [], acquisition: [], layoff: [] };
+    for (const s of SIGNALS) {
+      out[s.key] = scored
+        .filter((a) => (a.perCat[s.cat] || []).length > 0)
+        .sort((x, y) => (y.perCat[s.cat] || []).length - (x.perCat[s.cat] || []).length || (Date.parse((y.perCat[s.cat]?.[0]?.publishedAt) || "") - Date.parse((x.perCat[s.cat]?.[0]?.publishedAt) || "")))
+        .slice(0, 2);
+    }
+    return out;
+  }, [scored]);
 
-  // Dashboard grouping: every category as its own panel (ignores the active
-  // category chip), newest first — drives the multi-column news-board layout.
-  const dashboardByCategory = useMemo(() => {
-    if (!data) return [] as Array<{ category: NewsCategory; items: Array<{ account: AccountWithNews; item: NewsItem }>; total: number }>;
-    const q = search.trim().toLowerCase();
-    const groups = new Map<NewsCategory, Array<{ account: AccountWithNews; item: NewsItem }>>();
-    for (const a of data.accounts) {
-      for (const it of a.items) {
+  // Daily news-count series for the top-3 accounts (graph).
+  const chart = useMemo(() => {
+    const top = [...scored].filter((a) => a.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
+    const points = Math.min(windowDays, 30);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const start = today.getTime() - (points - 1) * 86_400_000;
+    const labels: string[] = [];
+    const dayKeys: string[] = [];
+    for (let i = 0; i < points; i++) {
+      const ms = start + i * 86_400_000;
+      dayKeys.push(dayStamp(ms));
+      const d = new Date(ms);
+      labels.push(`${d.getMonth() + 1}/${d.getDate()}`);
+    }
+    const series = top.map((a, idx) => {
+      const counts = new Map<string, number>();
+      for (const it of a.account.items) {
         if (!isInWindow(it.publishedAt)) continue;
-        if (q && !`${a.company} ${a.domain} ${a.industry} ${it.title} ${it.snippet} ${it.source}`.toLowerCase().includes(q)) continue;
-        const cat = (it.category || "other") as NewsCategory;
-        if (!groups.has(cat)) groups.set(cat, []);
-        groups.get(cat)!.push({ account: a, item: it });
+        const k = dayStamp(Date.parse(it.publishedAt));
+        counts.set(k, (counts.get(k) || 0) + 1);
       }
+      return { name: a.account.company || a.account.domain, color: ["#6800FF", "#0ea5e9", "#e11d48"][idx] || "#64748b", values: dayKeys.map((k) => counts.get(k) || 0) };
+    });
+    return { labels, series };
+  }, [scored, windowDays, isInWindow]);
+
+  // Bottom table rows: search + active signal filter, ranked by score.
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    let list = scored.slice();
+    if (q) list = list.filter((a) => `${a.account.company} ${a.account.domain} ${a.account.industry}`.toLowerCase().includes(q));
+    if (activeFilter) {
+      const cat = SIGNAL_BY_KEY[activeFilter].cat;
+      list = list.filter((a) => (a.perCat[cat] || []).length > 0);
+      list.sort((x, y) => (y.perCat[cat] || []).length - (x.perCat[cat] || []).length || y.score - x.score);
+    } else {
+      list.sort((x, y) => y.score - x.score);
     }
-    for (const arr of groups.values()) {
-      arr.sort((x, y) => {
-        const tx = x.item.publishedAt ? new Date(x.item.publishedAt).getTime() : 0;
-        const ty = y.item.publishedAt ? new Date(y.item.publishedAt).getTime() : 0;
-        if (ty !== tx) return ty - tx;
-        return (y.item.score || 0) - (x.item.score || 0);
-      });
-    }
-    return CATEGORY_ORDER.filter((c) => groups.has(c)).map((c) => ({ category: c, items: groups.get(c)!, total: groups.get(c)!.length }));
-  }, [data, search, isInWindow]);
+    return list;
+  }, [scored, search, activeFilter]);
+
+  const allRowsSelected = rows.length > 0 && rows.every((r) => selected.has(r.account.domain));
 
   if (loading && !data) {
     return <div className="bg-white border border-slate-200 rounded-2xl py-20 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading account intelligence…</div>;
@@ -258,280 +261,264 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
   if (error) return <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-sm text-rose-700">{error}</div>;
   if (!data) return null;
 
-  const totalCategoryCount = Object.values(data.categoryCounts).reduce((s, n) => s + n, 0);
+  const evidenceFor = (a: AcctScore): NewsItem | null => activeFilter ? (a.perCat[SIGNAL_BY_KEY[activeFilter].cat]?.[0] || null) : a.latest;
 
   return (
     <div className="space-y-4">
       {/* ── Header ── */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-        <div className="px-5 py-4 flex items-start justify-between gap-3 flex-wrap border-b border-slate-100">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6800FF] to-[#8b3dff] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#6800FF]/20">
-              <Newspaper size={18} />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-[15px] font-bold text-slate-900">Account Intelligence</h2>
-              <p className="text-[11.5px] text-slate-500 mt-0.5 max-w-md leading-snug">Live signals per target account — funding, hiring, scaling, M&amp;A, product moves and layoff alerts.</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 text-[11px]">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Window</span>
-              <select value={windowDays} onChange={(e) => setWindowDays(Number(e.target.value) as WindowDays)} disabled={refreshing} className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:border-[#6800FF] disabled:opacity-50">
-                <option value={7}>Last 7 days</option>
-                <option value={14}>Last 14 days</option>
-                <option value={30}>Last 30 days</option>
-                <option value={60}>Last 60 days</option>
-              </select>
-            </div>
-            {readOnly ? null : batch ? (
-              <button onClick={() => { cancelRef.current = true; }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg">
-                <X size={12} /> Stop batch
-              </button>
-            ) : (
-              <>
-                <button onClick={() => runBatchedRefresh(false)} disabled={refreshing || !data.configured} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[11.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 rounded-lg shadow-sm" title={`Process ${data.totals.accounts} accounts in batches of ${BATCH_SIZE}`}>
-                  {refreshing ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
-                  {refreshing ? "Fetching…" : `Refresh all`}
-                </button>
-                <button onClick={() => runBatchedRefresh(true)} disabled={refreshing || !data.configured} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50" title="Force-refresh every account even if fresh">
-                  <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} /> Force
-                </button>
-              </>
-            )}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6800FF] to-[#8b3dff] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#6800FF]/20"><Newspaper size={17} /></div>
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-bold text-slate-900">Account Intelligence</h2>
+            <p className="text-[11px] text-slate-500">Accounts scored from live signals — funding, hiring, scaling, M&amp;A and layoffs.</p>
           </div>
         </div>
-
-        <div className="px-5 py-3.5 grid grid-cols-3 sm:grid-cols-5 gap-2.5">
-          <StatCell label="Accounts" value={data.totals.accounts} accent />
-          <StatCell label="With news" value={data.totals.withNews} />
-          <StatCell label="Stale" value={data.totals.stale} warn={data.totals.stale > 0} />
-          <StatCell label="News items" value={totalCategoryCount} />
-          <StatCell label="Sources" value={(data.providers?.length || 0)} hint={(data.providers || []).map((p) => p === "serpapi" ? "Google News" : p).join(" · ") || "—"} />
-        </div>
-
-        {batch && (
-          <div className="px-5 pb-4">
-            <div className="bg-[#6800FF]/5 border border-[#6800FF]/15 rounded-xl p-3">
-              <div className="flex items-center justify-between text-[11px] mb-1.5">
-                <span className="font-semibold text-slate-700 inline-flex items-center gap-1.5">
-                  <Loader2 size={11} className="animate-spin text-[#6800FF]" />
-                  Batch {batch.current} of {batch.total} · {batch.processed}/{batch.accounts} accounts processed
-                </span>
-                <span className="text-[10.5px] text-slate-500 tabular-nums">
-                  {batch.found} with news{batch.failed ? ` · ${batch.failed} failed` : ""} · {windowDays}d window
-                </span>
-              </div>
-              <div className="h-1.5 bg-white rounded-full overflow-hidden">
-                <div className="h-full bg-[#6800FF] rounded-full transition-all" style={{ width: `${batch.total > 0 ? (batch.current / batch.total) * 100 : 0}%` }} />
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* ── Controls ── */}
-      <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2 flex-wrap shadow-sm">
-        <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden text-[11.5px] font-semibold bg-slate-50">
-          <button onClick={() => setViewMode("category")} className={`px-3 py-1.5 inline-flex items-center gap-1.5 ${viewMode === "category" ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-white"}`}><Layers size={12} /> By category</button>
-          <button onClick={() => setViewMode("feed")} className={`px-3 py-1.5 inline-flex items-center gap-1.5 border-l border-slate-200 ${viewMode === "feed" ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-white"}`}><Newspaper size={12} /> Feed</button>
-          <button onClick={() => setViewMode("accounts")} className={`px-3 py-1.5 inline-flex items-center gap-1.5 border-l border-slate-200 ${viewMode === "accounts" ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-white"}`}><UsersIcon size={12} /> By account</button>
-        </div>
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={viewMode === "feed" ? "Search headlines, companies, sources…" : "Search company, domain, or industry…"} className="w-full pl-8 pr-3 py-1.5 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#6800FF] focus:bg-white" />
-        </div>
-        <div className="flex items-center gap-1.5 text-[11px]">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Category</span>
-          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as NewsCategory | "all")} className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:border-[#6800FF]">
-            <option value="all">All ({totalCategoryCount})</option>
-            {(["funding", "acquisition", "hiring", "scaling", "product", "layoff"] as NewsCategory[]).map((cat) => (
-              <option key={cat} value={cat}>{CATEGORY_META[cat].label} ({data.categoryCounts[cat] || 0})</option>
-            ))}
+        <div className="flex items-center gap-2 flex-wrap">
+          <select value={windowDays} onChange={(e) => setWindowDays(Number(e.target.value) as WindowDays)} disabled={refreshing} className="px-2.5 py-1.5 text-[11.5px] bg-white border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:border-[#6800FF] disabled:opacity-50">
+            <option value={7}>Last 7 days</option>
+            <option value={14}>Last 14 days</option>
+            <option value={30}>Last 30 days</option>
+            <option value={60}>Last 60 days</option>
           </select>
+          {!readOnly && (batch ? (
+            <button onClick={() => { cancelRef.current = true; }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg"><X size={12} /> Stop ({batch.current}/{batch.total})</button>
+          ) : (
+            <button onClick={() => void runBatchedRefresh(false)} disabled={refreshing} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50"><RefreshCw size={12} className={refreshing ? "animate-spin" : ""} /> Refresh news</button>
+          ))}
         </div>
-        {viewMode === "accounts" && (
-          <div className="flex items-center gap-1.5 text-[11px]">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status</span>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:border-[#6800FF]">
-              <option value="with-news">With news</option>
-              <option value="stale">Stale</option>
-              <option value="empty">Not fetched</option>
-              <option value="all">All accounts</option>
-            </select>
-          </div>
-        )}
-        <span className="text-[10.5px] font-bold text-[#6800FF] bg-[#6800FF]/10 px-2.5 py-1 rounded-lg whitespace-nowrap">
-          {viewMode === "accounts" ? `${filteredAccounts.length} · ${totalItems} items` : viewMode === "category" ? `${dashboardByCategory.length} categories · ${dashboardByCategory.reduce((s, g) => s + g.total, 0)} items` : `${feedItems.length} item${feedItems.length === 1 ? "" : "s"}`}
-        </span>
       </div>
+      {refreshMsg && <div className="text-[11.5px] text-slate-500">{refreshMsg}</div>}
 
-      {!data.configured && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-[11.5px] text-amber-800">
-          <p className="font-semibold inline-flex items-center gap-1.5"><AlertTriangle size={12} /> SerpAPI not configured</p>
-          <p className="mt-1">Add <code className="px-1 py-0.5 bg-amber-100 rounded">SERPAPI_API_KEY</code> to <code className="px-1 py-0.5 bg-amber-100 rounded">.env.local</code> — get one at <a href="https://serpapi.com" target="_blank" rel="noopener noreferrer" className="underline">serpapi.com</a> (scrapes Google News). Restart the dev server after adding the key.</p>
-        </div>
-      )}
-      {refreshMsg && (
-        <div className="px-3.5 py-2 rounded-xl text-[11.5px] inline-flex items-center gap-1.5 bg-[#6800FF]/10 text-[#6800FF] font-semibold border border-[#6800FF]/15">
-          <Sparkles size={11} /> {refreshMsg}
-        </div>
-      )}
-
-      {/* ── By category: multi-column news-board, one panel per category ── */}
-      {viewMode === "category" ? (
-        dashboardByCategory.length === 0 ? (
-          <EmptyState configured={data.configured} accounts={data.totals.accounts} />
-        ) : (
-          <div className="gap-4 [column-fill:_balance] columns-1 md:columns-2 xl:columns-3 2xl:columns-4">
-            {dashboardByCategory.map(({ category, items, total }) => {
-              const meta = CATEGORY_META[category] || CATEGORY_META.other;
-              const Icon = meta.icon;
+      {/* ── Top: weightage cards + graph (left) · Top-Accounts (right) ── */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        <div className="xl:col-span-2 space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {SIGNALS.map((s) => {
+              const st = signalStats[s.key];
+              const Icon = s.icon;
               return (
-                <div key={category} className="break-inside-avoid mb-4 bg-white border border-slate-200 rounded-xl overflow-hidden">
-                  <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2">
-                    <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${toneClasses(meta.tone)}`}><Icon size={13} /></span>
-                    <h3 className="text-[13.5px] font-bold text-slate-900">{meta.label}</h3>
-                    <span className="ml-auto text-[11px] font-bold tabular-nums text-slate-400">{total}</span>
+                <div key={s.key} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${s.color}14`, color: s.color }}><Icon size={14} /></span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded" style={{ background: `${s.color}14`, color: s.color }}>{s.weight > 0 ? `+${s.weight}` : s.weight}</span>
                   </div>
-                  <div className="px-4">
-                    {items.slice(0, 6).map(({ account, item }, i) => (
-                      <IntelRow key={`${account.domain}-${i}`} account={account} item={item} category={category} onAddToWatchlist={readOnly ? undefined : (d, co) => setWlTarget({ domain: d, company: co })} />
-                    ))}
+                  <p className="text-[12px] font-bold text-slate-900 mt-2 leading-tight">{s.label}</p>
+                  <p className="text-[10.5px] text-slate-500 mt-0.5">{st.accounts} acct · {st.news} news</p>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-[13px] font-bold text-slate-900">Top accounts — signal activity</h3>
+              <div className="flex items-center gap-3 text-[10.5px]">
+                {chart.series.map((s) => <span key={s.name} className="inline-flex items-center gap-1 text-slate-600"><span className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} /><span className="truncate max-w-[120px]">{s.name}</span></span>)}
+              </div>
+            </div>
+            <SignalLineChart labels={chart.labels} series={chart.series} />
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col min-h-0">
+          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+            <h3 className="text-[13px] font-bold text-slate-900">Top Accounts</h3>
+            <div className="relative">
+              <button onClick={() => setPanelFilterOpen((v) => !v)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Filters <ChevronDown size={12} /></button>
+              {panelFilterOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setPanelFilterOpen(false)} />
+                  <div className="absolute right-0 top-9 z-50 w-52 bg-white border border-slate-200 rounded-lg shadow-xl py-1">
+                    {SIGNALS.map((s) => {
+                      const on = panelSignals.has(s.key);
+                      return (
+                        <button key={s.key} onClick={() => setPanelSignals((prev) => { const n = new Set(prev); if (n.has(s.key)) n.delete(s.key); else n.add(s.key); return n; })} className="w-full text-left px-3 py-1.5 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
+                          <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center ${on ? "bg-[#6800FF] border-[#6800FF]" : "border-slate-300"}`}>{on && <Check size={10} className="text-white" />}</span>
+                          {s.label}
+                        </button>
+                      );
+                    })}
                   </div>
-                  {total > 6 && (
-                    <button onClick={() => { setCategoryFilter(category); setViewMode("feed"); }} className="w-full px-4 py-2.5 text-[12px] font-semibold text-[#6800FF] hover:bg-[#6800FF]/5 border-t border-slate-100 text-center">
-                      View all {total} {meta.label.toLowerCase()} results →
-                    </button>
+                </>
+              )}
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 max-h-[440px]">
+            {SIGNALS.filter((s) => panelSignals.has(s.key)).map((s) => {
+              const list = topBySignal[s.key];
+              return (
+                <div key={s.key}>
+                  <p className="text-[11px] font-bold text-slate-700 mb-1.5">{s.label} <span className="font-normal text-slate-400">— {signalStats[s.key].news} news</span></p>
+                  {list.length === 0 ? (
+                    <p className="text-[11px] text-slate-400 px-1 py-1.5">No accounts with this signal.</p>
+                  ) : (
+                    <div className="space-y-1">
+                      {list.map((a, i) => {
+                        const ev = a.perCat[s.cat]?.[0];
+                        return (
+                          <div key={a.account.domain} className="flex items-center gap-2 px-2 py-1.5 rounded-lg border border-slate-100 bg-slate-50/40">
+                            <span className="w-4 h-4 rounded-full bg-white border border-slate-200 text-[9px] font-bold text-slate-500 flex items-center justify-center shrink-0">{i + 1}</span>
+                            <CompanyAvatar domain={a.account.domain} company={a.account.company} size={22} />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-[12px] font-semibold text-slate-800 truncate">{a.account.company || a.account.domain}</p>
+                              {ev && <p className="text-[10.5px] text-slate-500 truncate">{ev.title}</p>}
+                            </div>
+                            <span className="text-[11px] font-bold tabular-nums shrink-0" style={{ color: s.color }}>{a.score}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
               );
             })}
           </div>
-        )
-      ) : viewMode === "feed" ? (
-        feedItems.length === 0 ? (
-          <EmptyState configured={data.configured} accounts={data.totals.accounts} />
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            {feedItems.map(({ account, item }, i) => (
-              <NewsCard key={`${account.domain}-${i}`} account={account} item={item} onAddToWatchlist={readOnly ? undefined : (d, co) => setWlTarget({ domain: d, company: co })} />
-            ))}
+        </div>
+      </div>
+
+      {/* ── Bottom: search + filters + scored accounts table ── */}
+      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+        <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2 flex-wrap">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search brands…" className="w-full pl-9 pr-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
           </div>
-        )
-      ) : filteredAccounts.length === 0 ? (
-        <EmptyState configured={data.configured} accounts={data.totals.accounts} accountsView />
-      ) : (
-        <div className="space-y-3">
-          {filteredAccounts.map((a) => (
-            <AccountCard
-              key={a.domain}
-              account={a}
-              categoryFilter={categoryFilter}
-              expanded={expanded.has(a.domain)}
-              onToggle={() => setExpanded((prev) => { const n = new Set(prev); if (n.has(a.domain)) n.delete(a.domain); else n.add(a.domain); return n; })}
-              onRefresh={readOnly ? undefined : () => refresh({ domains: [a.domain] })}
-            />
-          ))}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {FILTER_SIGNALS.map((k) => {
+              const s = SIGNAL_BY_KEY[k];
+              const on = activeFilter === k;
+              return (
+                <button key={k} onClick={() => setActiveFilter(on ? null : k)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${on ? "text-white border-transparent" : "text-slate-700 bg-white border-slate-200 hover:bg-slate-50"}`} style={on ? { background: s.color } : undefined}>
+                  {s.label}
+                </button>
+              );
+            })}
+            {!readOnly && (
+              <button onClick={() => { if (selected.size > 0) setWlDomains(Array.from(selected)); }} disabled={selected.size === 0} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold text-amber-700 bg-white border border-amber-200 hover:bg-amber-50 rounded-lg disabled:opacity-50">
+                <Star size={12} /> Add to watchlist{selected.size > 0 ? ` (${selected.size})` : ""}
+              </button>
+            )}
+          </div>
         </div>
+
+        <div className="px-4 pt-3 pb-1.5 flex items-center justify-between">
+          <p className="text-[12.5px] font-semibold text-slate-700">Accounts ranked by signals {activeFilter ? <span className="text-slate-400 font-normal">· filtered by {SIGNAL_BY_KEY[activeFilter].label}</span> : <span className="text-slate-400 font-normal">(by default)</span>}</p>
+          <span className="text-[11px] text-slate-400 tabular-nums">{rows.length} accounts</span>
+        </div>
+
+        <div className="max-h-[520px] overflow-y-auto">
+          <table className="w-full text-[12.5px]">
+            <thead className="sticky top-0 bg-[#F7F7FB] z-10 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <tr>
+                <th className="text-left px-4 py-2.5 w-10">
+                  <input type="checkbox" checked={allRowsSelected} onChange={() => setSelected(allRowsSelected ? new Set() : new Set(rows.map((r) => r.account.domain)))} className="h-4 w-4 accent-[#6800FF]" />
+                </th>
+                <th className="text-left px-3 py-2.5">Accounts</th>
+                <th className="text-right px-3 py-2.5 w-20">Score</th>
+                <th className="text-left px-3 py-2.5 w-48">Signals</th>
+                <th className="text-left px-3 py-2.5">Latest Evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr><td colSpan={5} className="px-4 py-12 text-center text-[12.5px] text-slate-400">{data.totals.accounts === 0 ? "Add accounts to this client to start scoring." : "No accounts match — try the Refresh news button or clear the filter."}</td></tr>
+              ) : rows.map((a, idx) => {
+                const checked = selected.has(a.account.domain);
+                const ev = evidenceFor(a);
+                const amt = ev ? extractAmount(`${ev.title} ${ev.snippet}`) : "";
+                return (
+                  <tr key={a.account.domain} className="border-b border-slate-50 hover:bg-slate-50/60">
+                    <td className="px-4 py-2.5"><input type="checkbox" checked={checked} onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(a.account.domain)) n.delete(a.account.domain); else n.add(a.account.domain); return n; })} className="h-4 w-4 accent-[#6800FF]" /></td>
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-[11px] font-bold text-slate-400 tabular-nums w-4 shrink-0">{idx + 1}</span>
+                        <CompanyAvatar domain={a.account.domain} company={a.account.company} size={26} />
+                        <div className="min-w-0">
+                          <p className="font-semibold text-slate-900 truncate">{a.account.company || a.account.domain}</p>
+                          <p className="text-[11px] text-slate-400 truncate">{a.account.domain}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5 text-right">
+                      <span className={`text-[14px] font-extrabold tabular-nums ${a.score < 0 ? "text-rose-600" : a.score >= 60 ? "text-emerald-600" : "text-slate-900"}`}>{a.score}</span>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <div className="flex flex-wrap gap-1">
+                        {(activeFilter ? a.signals.filter((k) => k === activeFilter) : a.signals).length === 0 ? <span className="text-slate-300">—</span> : (activeFilter ? a.signals.filter((k) => k === activeFilter) : a.signals).map((k) => {
+                          const s = SIGNAL_BY_KEY[k];
+                          return <span key={k} className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border" style={{ color: s.color, borderColor: `${s.color}33`, background: `${s.color}11` }}>{s.label}{(a.perCat[s.cat] || []).length > 1 ? ` ·${(a.perCat[s.cat] || []).length}` : ""}</span>;
+                        })}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {ev ? (
+                        <a href={ev.url} target="_blank" rel="noopener noreferrer" className="group inline-flex items-start gap-1.5 min-w-0">
+                          <span className="min-w-0">
+                            <span className="text-[12px] text-slate-700 group-hover:text-[#6800FF] line-clamp-1">{amt ? <span className="font-bold text-[#6800FF] mr-1">{amt}</span> : null}{ev.title}</span>
+                            <span className="text-[10.5px] text-slate-400">{ev.source}{ev.publishedAt ? ` · ${fmtDate(ev.publishedAt)}` : ""}</span>
+                          </span>
+                          <ExternalLink size={11} className="text-slate-300 group-hover:text-[#6800FF] mt-0.5 shrink-0" />
+                        </a>
+                      ) : <span className="text-slate-300">No news yet</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="px-4 py-2 border-t border-slate-100 text-[10.5px] text-slate-400">
+          {!data.configured && <span className="text-amber-600">Configure SERPAPI_API_KEY to fetch news. </span>}
+          Scored from Google News in the last {windowDays} days. Weights — Funding +30, Scaling &amp; Expansion +40, Hiring +20, M&amp;A +10, Firing −10.
+        </div>
+      </div>
+
+      {wlDomains && (
+        <WatchlistPicker
+          domains={wlDomains}
+          label={wlDomains.length === 1 ? (scored.find((a) => a.account.domain === wlDomains[0])?.account.company || wlDomains[0]) : `${wlDomains.length} accounts`}
+          actor={actorEmail}
+          projectId={projectId}
+          onClose={() => setWlDomains(null)}
+          onDone={() => setSelected(new Set())}
+        />
       )}
-
-      <p className="text-[10.5px] text-slate-400 px-1 leading-relaxed">
-        Google News from the <strong className="text-slate-500">last {windowDays} days</strong>, brand-verified (only items whose headline or snippet mentions the account name/domain). {viewMode === "feed" ? "Sorted by published date." : "Accounts without in-window news are hidden."} Refresh-all processes {data.totals.accounts} accounts in batches of {BATCH_SIZE}.
-      </p>
-
-      {wlTarget && (
-        <WatchlistPicker target={wlTarget} actor={actorEmail} projectId={projectId} onClose={() => setWlTarget(null)} />
-      )}
     </div>
   );
 }
 
-function StatCell({ label, value, accent, warn, hint }: { label: string; value: number; accent?: boolean; warn?: boolean; hint?: string }) {
+function SignalLineChart({ labels, series }: { labels: string[]; series: Array<{ name: string; color: string; values: number[] }> }) {
+  if (series.length === 0 || labels.length === 0) {
+    return <div className="h-[200px] flex items-center justify-center text-[12px] text-slate-400">No signal activity in this window yet — click “Refresh news”.</div>;
+  }
+  const w = 720, h = 200, padL = 26, padR = 12, padT = 10, padB = 22;
+  const innerW = w - padL - padR, innerH = h - padT - padB;
+  const max = Math.max(1, ...series.flatMap((s) => s.values));
+  const n = labels.length;
+  const xFor = (i: number) => padL + (i / Math.max(1, n - 1)) * innerW;
+  const yFor = (v: number) => padT + innerH - (v / max) * innerH;
+  const path = (arr: number[]) => arr.map((v, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(v).toFixed(1)}`).join(" ");
+  const ticks = 4;
   return (
-    <div className="bg-slate-50/70 border border-slate-200/70 rounded-xl px-3 py-2">
-      <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
-      <p className={`text-[18px] font-bold tabular-nums leading-tight mt-0.5 ${accent ? "text-[#6800FF]" : warn ? "text-amber-600" : "text-slate-900"}`}>{value}</p>
-      {hint && <p className="text-[9.5px] text-slate-400 truncate mt-0.5" title={hint}>{hint}</p>}
-    </div>
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto">
+      {Array.from({ length: ticks + 1 }, (_, i) => {
+        const y = padT + (i / ticks) * innerH;
+        const value = Math.round(max - (i / ticks) * max);
+        return (
+          <g key={i}>
+            <line x1={padL} x2={padL + innerW} y1={y} y2={y} stroke="#e2e8f0" strokeDasharray="2 3" />
+            <text x={padL - 5} y={y + 3} textAnchor="end" fontSize="9" fill="#94a3b8">{value}</text>
+          </g>
+        );
+      })}
+      {labels.map((lbl, i) => (i % Math.ceil(n / 8 || 1) === 0 ? <text key={i} x={xFor(i)} y={padT + innerH + 14} fontSize="8.5" fill="#94a3b8" textAnchor="middle">{lbl}</text> : null))}
+      {series.map((s) => <path key={s.name} d={path(s.values)} fill="none" stroke={s.color} strokeWidth={1.8} />)}
+    </svg>
   );
 }
 
-function NewsCard({ account, item, onAddToWatchlist }: { account: AccountWithNews; item: NewsItem; onAddToWatchlist?: (domain: string, company: string) => void }) {
-  const meta = CATEGORY_META[item.category] || CATEGORY_META.other;
-  const Icon = meta.icon;
-  return (
-    <a
-      href={item.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="group relative flex flex-col bg-white border border-slate-200 rounded-xl p-4 hover:border-[#6800FF]/40 hover:shadow-lg hover:shadow-[#6800FF]/[0.06] hover:-translate-y-0.5 transition-all duration-200"
-    >
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${toneClasses(meta.tone)}`}>
-          <Icon size={9} /> {meta.label}
-        </span>
-        <span className="text-[10.5px] font-medium text-slate-400 whitespace-nowrap">{item.publishedAt ? fmtDate(item.publishedAt) : ""}</span>
-      </div>
-
-      <div className="flex items-center gap-2 mb-2.5">
-        <CompanyAvatar domain={account.domain} company={account.company} size={22} />
-        <div className="min-w-0 flex-1">
-          <p className="text-[11.5px] font-semibold text-slate-700 truncate" title={account.company}>{account.company}</p>
-          {account.industry && <p className="text-[9.5px] text-slate-400 truncate uppercase tracking-wider" title={account.industry}>{account.industry}</p>}
-        </div>
-        {onAddToWatchlist && (
-          <button
-            type="button"
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); onAddToWatchlist(account.domain, account.company); }}
-            title="Add this account to a watchlist"
-            className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 hover:bg-amber-100 transition-colors"
-          >
-            <Star size={11} /> Watchlist
-          </button>
-        )}
-      </div>
-
-      <h3 className="text-[13.5px] font-bold text-slate-900 leading-snug line-clamp-3 group-hover:text-[#6800FF] transition-colors">{item.title}</h3>
-      {item.snippet && <p className="text-[11.5px] text-slate-500 mt-1.5 line-clamp-2 leading-relaxed">{item.snippet}</p>}
-
-      <div className="mt-auto pt-3 flex items-center justify-between gap-2 text-[10.5px] border-t border-slate-100 mt-3">
-        <span className="text-slate-400 truncate" title={item.source}>{item.source || "News"}</span>
-        <span className="inline-flex items-center gap-1 text-[#6800FF] font-semibold opacity-0 group-hover:opacity-100 transition-opacity">Read <ExternalLink size={10} /></span>
-      </div>
-    </a>
-  );
-}
-
-function IntelRow({ account, item, category, onAddToWatchlist }: { account: AccountWithNews; item: NewsItem; category: NewsCategory; onAddToWatchlist?: (domain: string, company: string) => void }) {
-  const amount = (category === "funding" || category === "acquisition") ? extractAmount(`${item.title} ${item.snippet}`) : "";
-  return (
-    <div className="group flex items-start gap-2.5 py-2.5 border-b border-slate-100 last:border-0">
-      <CompanyAvatar domain={account.domain} company={account.company} size={26} />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 mb-0.5">
-          <span className="text-[11px] font-semibold text-slate-600 truncate" title={account.company}>{account.company}</span>
-          {amount && <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-px rounded shrink-0">{amount}</span>}
-          <span className="ml-auto text-[10px] text-slate-400 whitespace-nowrap shrink-0">{item.publishedAt ? fmtDate(item.publishedAt) : ""}</span>
-          {onAddToWatchlist && (
-            <button
-              type="button"
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onAddToWatchlist(account.domain, account.company); }}
-              title="Add this account to a watchlist"
-              className="shrink-0 text-slate-300 hover:text-amber-500 transition-colors opacity-0 group-hover:opacity-100"
-            >
-              <Star size={13} />
-            </button>
-          )}
-        </div>
-        <a href={item.url} target="_blank" rel="noopener noreferrer" className="block text-[12.5px] font-semibold text-slate-900 leading-snug line-clamp-2 hover:text-[#6800FF] transition-colors">{item.title}</a>
-        <p className="text-[10.5px] text-slate-400 mt-0.5 truncate">{item.source || "News"}</p>
-      </div>
-    </div>
-  );
-}
-
-function WatchlistPicker({ target, actor, projectId, onClose }: { target: { domain: string; company: string }; actor: string; projectId: string; onClose: () => void }) {
+function WatchlistPicker({ domains, label, actor, projectId, onClose, onDone }: { domains: string[]; label: string; actor: string; projectId: string; onClose: () => void; onDone?: () => void }) {
   type WL = { id: string; name: string; count: number };
   const [lists, setLists] = useState<WL[]>([]);
   const [loading, setLoading] = useState(true);
@@ -549,7 +536,6 @@ function WatchlistPicker({ target, actor, projectId, onClose }: { target: { doma
     } catch { setLists([]); }
     finally { setLoading(false); }
   }, [actor, projectId]);
-
   useEffect(() => { void reload(); }, [reload]);
 
   async function addTo(watchlistId: string, name: string) {
@@ -558,9 +544,9 @@ function WatchlistPicker({ target, actor, projectId, onClose }: { target: { doma
       const res = await fetch("/api/watchlists/items", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor, projectId, watchlistId, domains: [target.domain], action: "add" }),
+        body: JSON.stringify({ actor, projectId, watchlistId, domains, action: "add" }),
       });
-      if (res.ok) setDone(`Added ${target.company || target.domain} to "${name}"`);
+      if (res.ok) { setDone(`Added ${label} to "${name}"`); onDone?.(); }
     } catch { /* ignore */ }
     finally { setBusyId(""); }
   }
@@ -570,11 +556,7 @@ function WatchlistPicker({ target, actor, projectId, onClose }: { target: { doma
     if (!name) return;
     setCreating(true);
     try {
-      const res = await fetch("/api/watchlists", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor, projectId, name }),
-      });
+      const res = await fetch("/api/watchlists", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, projectId, name }) });
       const json = await res.json();
       const id = json?.watchlist?.id || json?.id;
       if (res.ok && id) { await addTo(id, name); setNewName(""); await reload(); }
@@ -591,7 +573,7 @@ function WatchlistPicker({ target, actor, projectId, onClose }: { target: { doma
             <span className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"><Star size={17} /></span>
             <div className="min-w-0">
               <h2 className="text-[15px] font-bold text-slate-900 truncate">Add to watchlist</h2>
-              <p className="text-[11.5px] text-slate-500 truncate">{target.company || target.domain}</p>
+              <p className="text-[11.5px] text-slate-500 truncate">{label}</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0"><X size={17} /></button>
@@ -622,92 +604,3 @@ function WatchlistPicker({ target, actor, projectId, onClose }: { target: { doma
     </>
   );
 }
-
-function EmptyState({ configured, accounts, accountsView }: { configured: boolean; accounts: number; accountsView?: boolean }) {
-  return (
-    <div className="bg-white border border-slate-200 rounded-2xl px-5 py-16 text-center">
-      <div className="w-12 h-12 rounded-2xl bg-slate-100 mx-auto flex items-center justify-center mb-3">
-        <Newspaper size={22} className="text-slate-300" />
-      </div>
-      <p className="font-semibold text-slate-700 text-[13px]">{accountsView ? "No matching accounts" : "No fresh news"}</p>
-      <p className="text-[12px] text-slate-500 mt-1 max-w-sm mx-auto">{accounts === 0 ? "Add accounts to this client to start gathering news." : configured ? "Click ‘Refresh all’ to pull the latest, or relax your filters." : "Configure SERPAPI_API_KEY to fetch news."}</p>
-    </div>
-  );
-}
-
-function AccountCard({ account, categoryFilter, expanded, onToggle, onRefresh }: {
-  account: AccountWithNews;
-  categoryFilter: NewsCategory | "all";
-  expanded: boolean;
-  onToggle: () => void;
-  onRefresh?: () => void;
-}) {
-  const visibleItems = useMemo(() => {
-    if (categoryFilter === "all") return account.items;
-    return account.items.filter((it) => it.category === categoryFilter);
-  }, [account.items, categoryFilter]);
-  const itemCount = visibleItems.length;
-  const counts = useMemo(() => {
-    const m: Record<string, number> = {};
-    for (const it of account.items) m[it.category] = (m[it.category] || 0) + 1;
-    return m;
-  }, [account.items]);
-
-  return (
-    <div className={`bg-white border rounded-xl shadow-sm overflow-hidden transition-colors ${expanded ? "border-[#6800FF]/30" : "border-slate-200"}`}>
-      <button onClick={onToggle} className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50/60 transition-colors">
-        <div className="flex items-center gap-3 min-w-0">
-          <CompanyAvatar domain={account.domain} company={account.company} size={34} />
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <p className="text-[13px] font-bold text-slate-900 truncate">{account.company}</p>
-              {account.industry && <span className="text-[9.5px] font-semibold uppercase tracking-wider text-slate-400">{account.industry}</span>}
-            </div>
-            <p className="text-[10.5px] text-slate-500 truncate">
-              <span className="tabular-nums">{account.domain}</span>
-              {account.fetchedAt && <span className="ml-2">· synced {fmtDate(account.fetchedAt)}</span>}
-              {account.stale && account.fetchedAt && <span className="ml-1.5 text-amber-600 font-semibold">· stale</span>}
-              {!account.fetchedAt && <span className="ml-2 text-slate-400">· not fetched yet</span>}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          {Object.entries(counts).slice(0, 4).map(([cat, n]) => {
-            const meta = CATEGORY_META[cat as NewsCategory] || CATEGORY_META.other;
-            const Icon = meta.icon;
-            return (
-              <span key={cat} className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${toneClasses(meta.tone)}`} title={`${n} ${meta.label}`}>
-                <Icon size={9} /> {n}
-              </span>
-            );
-          })}
-          <span className="text-[10.5px] tabular-nums font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded ml-1">{itemCount}</span>
-          {expanded ? <ChevronUp size={15} className="text-slate-400" /> : <ChevronDown size={15} className="text-slate-400" />}
-        </div>
-      </button>
-
-      {expanded && (
-        <div className="px-4 pb-4 pt-1 border-t border-slate-100 bg-slate-50/40">
-          {account.error && <p className="text-[11.5px] text-rose-700 my-2 inline-flex items-center gap-1"><AlertTriangle size={11} /> {account.error}</p>}
-          {visibleItems.length === 0 ? (
-            <div className="flex items-center justify-between gap-2 flex-wrap text-[11.5px] text-slate-500 py-3">
-              <span>{account.items.length === 0 ? "No news fetched for this account yet." : `No items in the "${CATEGORY_META[categoryFilter as NewsCategory]?.label || categoryFilter}" category.`}</span>
-              {onRefresh && (
-                <button onClick={onRefresh} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-[#6800FF] bg-[#6800FF]/10 hover:bg-[#6800FF]/15 rounded-lg">
-                  <Sparkles size={11} /> Fetch now
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 pt-3">
-              {visibleItems.map((it, i) => (
-                <NewsCard key={i} account={account} item={it} />
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
