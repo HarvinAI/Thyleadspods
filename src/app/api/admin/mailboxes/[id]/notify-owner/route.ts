@@ -91,7 +91,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     important: true,
     kind: "mailbox-ban",
     actionLabel: "Solve the Problem",
-    actionUrl: "/mailboxes",
+    actionUrl: `https://app.smartlead.ai/app/email-accounts/${encodeURIComponent(id)}/general-settings`,
     meta: { fromEmail, mailboxId: id, clients: matchedClientNames },
   };
 

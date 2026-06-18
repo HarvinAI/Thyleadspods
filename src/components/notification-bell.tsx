@@ -62,7 +62,10 @@ export default function NotificationBell() {
   function onSolve(id: string, actionUrl?: string) {
     resolveNotification(id);
     setOpen(false);
-    if (actionUrl) router.push(actionUrl);
+    if (actionUrl) {
+      if (/^https?:\/\//i.test(actionUrl)) window.open(actionUrl, "_blank", "noopener,noreferrer");
+      else router.push(actionUrl);
+    }
   }
 
   return (

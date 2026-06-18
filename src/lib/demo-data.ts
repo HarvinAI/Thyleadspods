@@ -250,6 +250,7 @@ export function demoIntelligence() {
       domain: a.domain,
       company: a.company,
       industry: a.category,
+      geo: a.geo,
       items,
       fetchedAt: new Date().toISOString(),
       stale: false,

@@ -52,10 +52,13 @@ export async function GET(req: NextRequest) {
     const cached = byDomain.get(r.domain);
     const fetchedAt = cached?.fetchedAt ? new Date(cached.fetchedAt).toISOString() : null;
     const stale = !cached?.fetchedAt || (Date.now() - new Date(cached.fetchedAt).getTime() > FRESH_MS);
+    const ex = r.extras || {};
+    const geo = String(ex.geography || ex.Geography || ex.geo || ex.Geo || ex.location || ex.Location || ex.country || ex.Country || ex.region || ex.Region || "").trim();
     return {
       domain: r.domain,
       company: r.company || r.domain,
-      industry: String(r.extras?.industry || r.extras?.Industry || ""),
+      industry: String(ex.industry || ex.Industry || ""),
+      geo,
       items: cached?.items || [],
       fetchedAt,
       stale,

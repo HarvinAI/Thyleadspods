@@ -24,6 +24,7 @@ type AccountWithNews = {
   domain: string;
   company: string;
   industry: string;
+  geo?: string;
   items: NewsItem[];
   fetchedAt: string | null;
   stale: boolean;
@@ -108,6 +109,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
   const [panelSignals, setPanelSignals] = useState<Set<SignalKey>>(new Set(FILTER_SIGNALS));
   const [chartSignal, setChartSignal] = useState<SignalKey | "all">("all");
   const [chartFilterOpen, setChartFilterOpen] = useState(false);
+  const [geoFilter, setGeoFilter] = useState<string>("all");
   const [weights, setWeights] = useState<Record<WeightKey, number>>(DEFAULT_WEIGHTS);
   const [weightsDirty, setWeightsDirty] = useState(false);
   const [savingWeights, setSavingWeights] = useState(false);
@@ -223,35 +225,44 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
     });
   }, [data, isInWindow, weights]);
 
+  const geoOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const a of scored) { const g = (a.account.geo || "").trim(); if (g) set.add(g); }
+    return Array.from(set).sort((x, y) => x.localeCompare(y));
+  }, [scored]);
+
+  // Everything below respects the geo filter.
+  const scopedScored = useMemo(() => geoFilter === "all" ? scored : scored.filter((a) => (a.account.geo || "") === geoFilter), [scored, geoFilter]);
+
   // Aggregate weightage stats per signal (top cards).
   const signalStats = useMemo(() => {
     const out: Record<SignalKey, { accounts: number; news: number }> = {
       funding: { accounts: 0, news: 0 }, scaling: { accounts: 0, news: 0 }, hiring: { accounts: 0, news: 0 }, acquisition: { accounts: 0, news: 0 }, layoff: { accounts: 0, news: 0 },
     };
-    for (const a of scored) for (const s of SIGNALS) {
+    for (const a of scopedScored) for (const s of SIGNALS) {
       const n = (a.perCat[s.cat] || []).length;
       if (n > 0) { out[s.key].accounts += 1; out[s.key].news += n; }
     }
     return out;
-  }, [scored]);
+  }, [scopedScored]);
 
   // Top-2 accounts per signal for the right-hand panel.
   const topBySignal = useMemo(() => {
     const out: Record<SignalKey, AcctScore[]> = { funding: [], scaling: [], hiring: [], acquisition: [], layoff: [] };
     for (const s of SIGNALS) {
-      out[s.key] = scored
+      out[s.key] = scopedScored
         .filter((a) => (a.perCat[s.cat] || []).length > 0)
         .sort((x, y) => (y.perCat[s.cat] || []).length - (x.perCat[s.cat] || []).length || (Date.parse((y.perCat[s.cat]?.[0]?.publishedAt) || "") - Date.parse((x.perCat[s.cat]?.[0]?.publishedAt) || "")))
         .slice(0, 2);
     }
     return out;
-  }, [scored]);
+  }, [scopedScored]);
 
   // Daily news-count series for the top-3 accounts (graph). When a chart filter
   // is active, rank + count only that signal's news.
   const chart = useMemo(() => {
     const cat = chartSignal === "all" ? null : SIGNAL_BY_KEY[chartSignal].cat;
-    const pool = cat ? scored.filter((a) => (a.perCat[cat] || []).length > 0) : scored.filter((a) => a.score > 0);
+    const pool = cat ? scopedScored.filter((a) => (a.perCat[cat] || []).length > 0) : scopedScored.filter((a) => a.score > 0);
     const top = [...pool].sort((a, b) => (cat ? (b.perCat[cat] || []).length - (a.perCat[cat] || []).length : b.score - a.score)).slice(0, 3);
     const points = Math.min(windowDays, 30);
     const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -275,12 +286,12 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
       return { name: a.account.company || a.account.domain, color: ["#6800FF", "#0ea5e9", "#e11d48"][idx] || "#64748b", values: dayKeys.map((k) => counts.get(k) || 0) };
     });
     return { labels, series };
-  }, [scored, windowDays, isInWindow, chartSignal]);
+  }, [scopedScored, windowDays, isInWindow, chartSignal]);
 
   // Bottom table rows: search + active signal filter, ranked by score.
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    let list = scored.slice();
+    let list = scopedScored.slice();
     if (q) list = list.filter((a) => `${a.account.company} ${a.account.domain} ${a.account.industry}`.toLowerCase().includes(q));
     if (activeFilter) {
       const cat = SIGNAL_BY_KEY[activeFilter].cat;
@@ -290,7 +301,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
       list.sort((x, y) => y.score - x.score);
     }
     return list;
-  }, [scored, search, activeFilter]);
+  }, [scopedScored, search, activeFilter]);
 
   const allRowsSelected = rows.length > 0 && rows.every((r) => selected.has(r.account.domain));
 
@@ -314,6 +325,12 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          {geoOptions.length > 0 && (
+            <select value={geoFilter} onChange={(e) => setGeoFilter(e.target.value)} className="px-2.5 py-1.5 text-[11.5px] bg-white border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:border-[#6800FF] max-w-[180px]" title="Filter accounts by geography">
+              <option value="all">All geographies</option>
+              {geoOptions.map((g) => <option key={g} value={g}>{g}</option>)}
+            </select>
+          )}
           <select value={windowDays} onChange={(e) => setWindowDays(Number(e.target.value) as WindowDays)} disabled={refreshing} className="px-2.5 py-1.5 text-[11.5px] bg-white border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:border-[#6800FF] disabled:opacity-50">
             <option value={7}>Last 7 days</option>
             <option value={14}>Last 14 days</option>
