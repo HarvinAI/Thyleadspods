@@ -119,10 +119,10 @@ export default function Sidebar() {
 
   const navItems = [
     { href: "/", icon: isAdmin ? LayoutDashboard : FolderKanban, label: isAdmin ? "Dashboard" : "My Projects", exact: true },
-    ...(isAdmin ? [{ href: "/inbox", icon: Inbox, label: "Master Inbox", exact: false }] : []),
+    ...((isAdmin || isPod) ? [{ href: "/inbox", icon: Inbox, label: "Master Inbox", exact: false }] : []),
     ...(isAdmin ? [{ href: "/campaigns", icon: Megaphone, label: "Master Campaigns", exact: false }] : []),
     ...(isAdmin ? [{ href: "/templates", icon: FileText, label: "Template Library", exact: false }] : []),
-    ...(isAdmin ? [{ href: "/master-accounts", icon: Building2, label: "Master Accounts", exact: false }] : []),
+    ...((isAdmin || isPod) ? [{ href: "/master-accounts", icon: Building2, label: "Master Accounts", exact: false }] : []),
     ...(isAdmin ? [{ href: "/mailboxes", icon: Mail, label: "Master Infra", exact: false }] : []),
     ...(isAdmin ? [{ href: "/reports", icon: BarChart3, label: "Master Report", exact: false }] : []),
     ...(isAdmin ? [{ href: "/onboarding/intake", icon: Send, label: "Onboarding", exact: false }] : []),

@@ -199,7 +199,7 @@ export default function MasterInboxPage() {
     }
   }
 
-  const canAccess = !!user && ["admin", "superadmin"].includes(user.role);
+  const canAccess = !!user && ["admin", "superadmin", "pod"].includes(user.role);
 
   const fetchList = useCallback(async (opts?: { silent?: boolean }) => {
     if (!user?.email) return;

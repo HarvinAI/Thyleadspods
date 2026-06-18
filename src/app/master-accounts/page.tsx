@@ -92,7 +92,7 @@ function CampaignsCell({ campaigns }: { campaigns: string[] }) {
 
 export default function MasterAccountsPage() {
   const { user, hydrated } = useAuth();
-  const canAccess = !!user && ["admin", "superadmin"].includes(user.role);
+  const canAccess = !!user && ["admin", "superadmin", "pod"].includes(user.role);
   const [search, setSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<Record<string, string>>({});

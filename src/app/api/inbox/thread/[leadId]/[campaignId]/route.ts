@@ -71,7 +71,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ lead
   const { leadId: leadIdStr, campaignId: campaignIdStr } = await params;
   const actor = req.nextUrl.searchParams.get("actor") || "";
   const role = await actorRole(actor);
-  if (!["superadmin", "admin"].includes(role)) {
+  if (!["superadmin", "admin", "pod"].includes(role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -123,7 +123,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || "");
   const role = await actorRole(actor);
-  if (!["superadmin", "admin"].includes(role)) {
+  if (!["superadmin", "admin", "pod"].includes(role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const leadId = Number(leadIdStr);

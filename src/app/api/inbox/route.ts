@@ -75,7 +75,7 @@ async function runSharedSweep(threads: ThreadLike[]): Promise<SweepResult | null
 export async function GET(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
   const role = await actorRole(actor);
-  if (!["superadmin", "admin"].includes(role)) {
+  if (!["superadmin", "admin", "pod"].includes(role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

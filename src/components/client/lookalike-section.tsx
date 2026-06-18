@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Layers, Loader2, Search, Code2, Smartphone, Store, Briefcase, Globe, Filter, Check } from "lucide-react";
+import { Layers, Loader2, Search, Code2, Smartphone, Store, Briefcase, Globe, Filter, Check, Star, X, Plus } from "lucide-react";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
+
+type WatchlistMeta = { id: string; name: string; count: number };
 
 type Acct = { domain: string; company?: string; extras?: Record<string, string>; score?: number | null; leadCount?: number };
 type Col = { key: string; label: string; type?: string; system?: boolean; sourceHeader?: string; custom?: boolean };
@@ -55,6 +57,7 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
   const [appFilter, setAppFilter] = useState("");
   const [storeFilter, setStoreFilter] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [watchlistPickerOpen, setWatchlistPickerOpen] = useState(false);
 
   const byDomain = useMemo(() => {
     const m = new Map<string, Acct>();
@@ -275,6 +278,116 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
           </div>
         </div>
       )}
+
+      {selected.size > 0 && (
+        <div className="sticky bottom-4 z-30">
+          <div className="mx-auto max-w-fit bg-white border border-slate-200 rounded-xl shadow-2xl px-4 py-2.5 flex items-center gap-3 flex-wrap">
+            <p className="text-[12px] font-semibold text-slate-700 inline-flex items-center gap-1.5"><Check size={12} className="text-emerald-600" /> {selected.size} account{selected.size === 1 ? "" : "s"} selected</p>
+            <button onClick={() => setSelected(new Set())} className="text-[11.5px] font-semibold text-slate-500 hover:text-slate-700">Clear</button>
+            <span className="w-px h-5 bg-slate-200" />
+            <button onClick={() => setWatchlistPickerOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-amber-700 bg-white border border-amber-200 hover:bg-amber-50 rounded-lg">
+              <Star size={12} /> Add to Watchlist
+            </button>
+          </div>
+        </div>
+      )}
+
+      {watchlistPickerOpen && (
+        <LookalikeWatchlistPicker
+          actor={actorEmail}
+          projectId={projectId}
+          targetDomains={Array.from(selected)}
+          onClose={() => setWatchlistPickerOpen(false)}
+          onAdded={() => { setWatchlistPickerOpen(false); setSelected(new Set()); }}
+        />
+      )}
+    </div>
+  );
+}
+
+function LookalikeWatchlistPicker({ actor, projectId, targetDomains, onClose, onAdded }: {
+  actor: string;
+  projectId: string;
+  targetDomains: string[];
+  onClose: () => void;
+  onAdded: () => void;
+}) {
+  const [lists, setLists] = useState<WatchlistMeta[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [newName, setNewName] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/watchlists?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actor)}`);
+      const j = await res.json();
+      setLists(Array.isArray(j.watchlists) ? j.watchlists : []);
+    } catch { /* noop */ } finally { setLoading(false); }
+  }, [projectId, actor]);
+  useEffect(() => { void load(); }, [load]);
+
+  const addTo = async (watchlistId: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/watchlists/items", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, projectId, watchlistId, domains: targetDomains, action: "add" }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { alert(j.error || "Failed to add to watchlist"); return; }
+      onAdded();
+    } catch (e) { alert(e instanceof Error ? e.message : "Network error"); }
+    finally { setBusy(false); }
+  };
+
+  const createAndAdd = async () => {
+    const name = newName.trim();
+    if (!name || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/watchlists", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, projectId, name }) });
+      const j = await res.json();
+      if (!res.ok) { alert(j.error || "Failed to create watchlist"); return; }
+      const res2 = await fetch("/api/watchlists/items", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, projectId, watchlistId: j.id, domains: targetDomains, action: "add" }) });
+      if (!res2.ok) { const e2 = await res2.json().catch(() => ({})); alert(e2.error || "Created, but failed to add"); return; }
+      onAdded();
+    } catch (e) { alert(e instanceof Error ? e.message : "Network error"); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <h3 className="text-[15px] font-semibold text-slate-900 inline-flex items-center gap-1.5"><Star size={15} className="text-amber-500" /> Add to Watchlist</h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">Shortlisting {targetDomains.length} account{targetDomains.length === 1 ? "" : "s"} to a shared watchlist.</p>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700"><X size={18} /></button>
+        </div>
+        <div className="px-5 py-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void createAndAdd(); }} placeholder="New watchlist name…" className="flex-1 px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
+            <button onClick={() => void createAndAdd()} disabled={!newName.trim() || busy} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50">{busy ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}Create</button>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Existing watchlists</p>
+            {loading ? (
+              <p className="text-[12px] text-slate-400 py-3 text-center">Loading…</p>
+            ) : lists.length === 0 ? (
+              <p className="text-[12px] text-slate-400 py-3 text-center">No watchlists yet — create one above.</p>
+            ) : (
+              <div className="space-y-1 max-h-[240px] overflow-y-auto">
+                {lists.map((w) => (
+                  <button key={w.id} onClick={() => void addTo(w.id)} disabled={busy} className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 hover:border-[#6800FF] hover:bg-violet-50/40 text-left disabled:opacity-50">
+                    <span className="inline-flex items-center gap-2 min-w-0"><Star size={12} className="text-amber-400 shrink-0" /><span className="text-[13px] font-semibold text-slate-800 truncate">{w.name}</span></span>
+                    <span className="text-[11px] font-semibold text-slate-400 tabular-nums shrink-0">{w.count}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

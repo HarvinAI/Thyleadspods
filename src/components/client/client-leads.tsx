@@ -814,9 +814,11 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 <button onClick={() => setCampaignOpen(true)} disabled={selectedEmails.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#6800FF] bg-white border border-[#6800FF]/40 hover:bg-violet-50 rounded-lg disabled:opacity-50" title={selectedEmails.length === 0 ? "Selected leads have no email" : "Add to an existing campaign"}>
                   <Zap size={12} /> Add to Campaign{selectedEmails.length > 0 ? ` (${selectedEmails.length})` : ""}
                 </button>
-                <button onClick={() => verifyLeads(false)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg disabled:opacity-50">
-                  <X size={12} /> Remove from Verified DB
-                </button>
+                {isAdmin && (
+                  <button onClick={() => verifyLeads(false)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg disabled:opacity-50">
+                    <X size={12} /> Remove from Verified DB
+                  </button>
+                )}
               </>
             ) : (
               <>

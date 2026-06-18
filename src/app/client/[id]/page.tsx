@@ -226,7 +226,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       return next;
     });
   }, []);
-  const canViewOnboarding = isAdmin || (project?.assignedMembers || []).map((m) => m.toLowerCase()).includes((user?.email || "").toLowerCase());
+  const canViewOnboarding = isPod || (project?.assignedMembers || []).map((m) => m.toLowerCase()).includes((user?.email || "").toLowerCase());
   const [visibilityOpen, setVisibilityOpen] = useState(false);
   const { setCollapsed: setMainSidebarCollapsed } = useSidebar();
   useEffect(() => { setMainSidebarCollapsed(true); }, [setMainSidebarCollapsed]);
@@ -594,7 +594,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 { key: "campaigns" as const, label: "Campaign Details", icon: Megaphone, count: (project?.smartleadCampaignIds || []).length || undefined },
                 { key: "inbox" as const, label: "Inbox", icon: Inbox },
                 { key: "lead-building" as const, label: "Data Building", icon: Building2 },
-                ...(isAdmin ? [{ key: "verified-accounts" as const, label: "Verified Database", icon: BadgeCheck }] : []),
+                ...(isPod ? [{ key: "verified-accounts" as const, label: "Verified Database", icon: BadgeCheck }] : []),
                 { key: "watchlist" as const, label: "Watchlist", icon: Star },
                 { key: "look-a-like" as const, label: "Look-a-like", icon: Target },
                 { key: "intelligence" as const, label: "Account Intelligence", icon: Sparkles },
@@ -1325,7 +1325,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         )}
 
-        {project && isAdmin && mountedTabs.has("verified-accounts") && (
+        {project && isPod && mountedTabs.has("verified-accounts") && (
           <div style={{ display: activeTab === "verified-accounts" ? undefined : "none" }} className="space-y-3">
             <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
               <button onClick={() => setVerifiedDbView("accounts")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${verifiedDbView === "accounts" ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
@@ -3349,7 +3349,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                                   {!verifiedOnly && (
                                     <button onClick={() => { setRowMenuDomain(null); junkAccounts(expandToMembers([r.domain]), !r.junk); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"><Trash2 size={12} className="text-slate-400" /> {r.junk ? "Remove from Junk" : "Send to Junk"}</button>
                                   )}
-                                  {isAdmin && !watchlistId && (
+                                  {!watchlistId && (
                                     <button onClick={() => { setRowMenuDomain(null); addToDnc(expandToMembers([r.domain])); }} className="w-full text-left px-3 py-2 text-[12px] text-rose-700 hover:bg-rose-50 inline-flex items-center gap-2"><Ban size={12} className="text-rose-400" /> Add to DNC</button>
                                   )}
                                 </div>
@@ -3409,11 +3409,9 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                     </button>
                   )
                 )}
-                {isAdmin && (
-                  <button onClick={() => addToDnc(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg">
-                    <Ban size={12} /> Add to DNC
-                  </button>
-                )}
+                <button onClick={() => addToDnc(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg">
+                  <Ban size={12} /> Add to DNC
+                </button>
                 <button onClick={() => setWatchlistPickerOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-amber-700 bg-white border border-amber-200 hover:bg-amber-50 rounded-lg">
                   <Star size={12} /> Add to Watchlist
                 </button>

@@ -751,9 +751,15 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
         const allData = await allRes.json();
         const assignedData = await assignedRes.json();
         if (cancelled) return;
-        if (!allRes.ok) { setError(allData.error || "Failed to load mailboxes"); return; }
-        setAccounts((allData.accounts || []) as EmailAccount[]);
-        const already = new Set<number>((assignedData?.accounts || []).map((a: EmailAccount) => Number(a.id)).filter((n: number) => Number.isFinite(n)));
+        const allList = (allRes.ok && Array.isArray(allData?.accounts) ? allData.accounts : []) as EmailAccount[];
+        const assignedList = (assignedRes.ok && Array.isArray(assignedData?.accounts) ? assignedData.accounts : []) as EmailAccount[];
+        const byId = new Map<number, EmailAccount>();
+        for (const a of allList) { const idn = Number(a.id); if (Number.isFinite(idn)) byId.set(idn, a); }
+        for (const a of assignedList) { const idn = Number(a.id); if (Number.isFinite(idn) && !byId.has(idn)) byId.set(idn, a); }
+        const merged = Array.from(byId.values());
+        if (merged.length === 0 && !allRes.ok) { setError(allData?.error || "Failed to load mailboxes"); return; }
+        setAccounts(merged);
+        const already = new Set<number>(assignedList.map((a) => Number(a.id)).filter((n: number) => Number.isFinite(n)));
         setAssignedIds(already);
         setSelected(new Set(already));
       } catch (e) {

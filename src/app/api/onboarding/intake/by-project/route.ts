@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
   if (!project) return NextResponse.json({ error: "project not found" }, { status: 404 });
 
   const memberEmails = (project.assignedMembers || []).map((m) => m.toLowerCase());
-  const isMember = memberEmails.includes(actor);
+  const isMember = memberEmails.includes(actor) || role === "pod";
   if (!isAdmin && !isMember) {
     return NextResponse.json({ error: "Forbidden — not a member of this project" }, { status: 403 });
   }
