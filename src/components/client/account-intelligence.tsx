@@ -106,6 +106,8 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
   const [wlDomains, setWlDomains] = useState<string[] | null>(null);
   const [panelFilterOpen, setPanelFilterOpen] = useState(false);
   const [panelSignals, setPanelSignals] = useState<Set<SignalKey>>(new Set(FILTER_SIGNALS));
+  const [chartSignal, setChartSignal] = useState<SignalKey | "all">("all");
+  const [chartFilterOpen, setChartFilterOpen] = useState(false);
   const [weights, setWeights] = useState<Record<WeightKey, number>>(DEFAULT_WEIGHTS);
   const [weightsDirty, setWeightsDirty] = useState(false);
   const [savingWeights, setSavingWeights] = useState(false);
@@ -245,9 +247,12 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
     return out;
   }, [scored]);
 
-  // Daily news-count series for the top-3 accounts (graph).
+  // Daily news-count series for the top-3 accounts (graph). When a chart filter
+  // is active, rank + count only that signal's news.
   const chart = useMemo(() => {
-    const top = [...scored].filter((a) => a.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
+    const cat = chartSignal === "all" ? null : SIGNAL_BY_KEY[chartSignal].cat;
+    const pool = cat ? scored.filter((a) => (a.perCat[cat] || []).length > 0) : scored.filter((a) => a.score > 0);
+    const top = [...pool].sort((a, b) => (cat ? (b.perCat[cat] || []).length - (a.perCat[cat] || []).length : b.score - a.score)).slice(0, 3);
     const points = Math.min(windowDays, 30);
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const start = today.getTime() - (points - 1) * 86_400_000;
@@ -263,13 +268,14 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
       const counts = new Map<string, number>();
       for (const it of a.account.items) {
         if (!isInWindow(it.publishedAt)) continue;
+        if (cat && it.category !== cat) continue;
         const k = dayStamp(Date.parse(it.publishedAt));
         counts.set(k, (counts.get(k) || 0) + 1);
       }
       return { name: a.account.company || a.account.domain, color: ["#6800FF", "#0ea5e9", "#e11d48"][idx] || "#64748b", values: dayKeys.map((k) => counts.get(k) || 0) };
     });
     return { labels, series };
-  }, [scored, windowDays, isInWindow]);
+  }, [scored, windowDays, isInWindow, chartSignal]);
 
   // Bottom table rows: search + active signal filter, ranked by score.
   const rows = useMemo(() => {
@@ -327,8 +333,8 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
       {refreshMsg && <div className="text-[11.5px] text-slate-500">{refreshMsg}</div>}
 
       {/* ── Top: weightage cards + graph (left) · Top-Accounts (right) ── */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <div className="xl:col-span-2 space-y-4">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-stretch">
+        <div className="xl:col-span-2 flex flex-col gap-4">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             {SIGNALS.map((s) => {
               const st = signalStats[s.key];
@@ -354,14 +360,34 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
             })}
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-            <div className="flex items-center justify-between mb-2">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex-1 flex flex-col min-h-0">
+            <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
               <h3 className="text-[13px] font-bold text-slate-900">Top accounts — signal activity</h3>
-              <div className="flex items-center gap-3 text-[10.5px]">
-                {chart.series.map((s) => <span key={s.name} className="inline-flex items-center gap-1 text-slate-600"><span className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} /><span className="truncate max-w-[120px]">{s.name}</span></span>)}
+              <div className="flex items-center gap-3">
+                <div className="hidden sm:flex items-center gap-3 text-[10.5px]">
+                  {chart.series.map((s) => <span key={s.name} className="inline-flex items-center gap-1 text-slate-600"><span className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} /><span className="truncate max-w-[110px]">{s.name}</span></span>)}
+                </div>
+                <div className="relative">
+                  <button onClick={() => setChartFilterOpen((v) => !v)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">{chartSignal === "all" ? "Filters" : SIGNAL_BY_KEY[chartSignal].label} <ChevronDown size={12} /></button>
+                  {chartFilterOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setChartFilterOpen(false)} />
+                      <div className="absolute right-0 top-9 z-50 w-48 bg-white border border-slate-200 rounded-lg shadow-xl py-1">
+                        <button onClick={() => { setChartSignal("all"); setChartFilterOpen(false); }} className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-slate-50 ${chartSignal === "all" ? "text-[#6800FF] font-semibold" : "text-slate-700"}`}>All signals</button>
+                        {SIGNALS.map((s) => (
+                          <button key={s.key} onClick={() => { setChartSignal(s.key); setChartFilterOpen(false); }} className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-slate-50 inline-flex items-center gap-2 ${chartSignal === s.key ? "font-semibold" : "text-slate-700"}`} style={chartSignal === s.key ? { color: s.color } : undefined}>
+                            <span className="w-2 h-2 rounded-full" style={{ background: s.color }} /> {s.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
-            <SignalLineChart labels={chart.labels} series={chart.series} />
+            <div className="flex-1 min-h-0 flex items-center">
+              <SignalLineChart labels={chart.labels} series={chart.series} />
+            </div>
           </div>
         </div>
 
@@ -388,7 +414,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
               )}
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 max-h-[440px]">
+          <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-3">
             {SIGNALS.filter((s) => panelSignals.has(s.key)).map((s) => {
               const list = topBySignal[s.key];
               return (
@@ -452,15 +478,15 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
         </div>
 
         <div className="max-h-[520px] overflow-y-auto">
-          <table className="w-full text-[12.5px]">
+          <table className="w-full text-[12.5px] table-fixed">
             <thead className="sticky top-0 bg-[#F7F7FB] z-10 text-[10px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="text-left px-4 py-2.5 w-10">
                   <input type="checkbox" checked={allRowsSelected} onChange={() => setSelected(allRowsSelected ? new Set() : new Set(rows.map((r) => r.account.domain)))} className="h-4 w-4 accent-[#6800FF]" />
                 </th>
-                <th className="text-left px-3 py-2.5">Accounts</th>
-                <th className="text-right px-3 py-2.5 w-20">Score</th>
-                <th className="text-left px-3 py-2.5 w-48">Signals</th>
+                <th className="text-left px-3 py-2.5 w-[260px]">Accounts</th>
+                <th className="text-right px-3 py-2.5 w-16">Score</th>
+                <th className="text-left px-3 py-2.5 w-44">Signals</th>
                 <th className="text-left px-3 py-2.5">Latest Evidence</th>
               </tr>
             </thead>
@@ -497,10 +523,10 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                     </td>
                     <td className="px-3 py-2.5">
                       {ev ? (
-                        <a href={ev.url} target="_blank" rel="noopener noreferrer" className="group inline-flex items-start gap-1.5 min-w-0">
-                          <span className="min-w-0">
-                            <span className="text-[12px] text-slate-700 group-hover:text-[#6800FF] line-clamp-1">{amt ? <span className="font-bold text-[#6800FF] mr-1">{amt}</span> : null}{ev.title}</span>
-                            <span className="text-[10.5px] text-slate-400">{ev.source}{ev.publishedAt ? ` · ${fmtDate(ev.publishedAt)}` : ""}</span>
+                        <a href={ev.url} target="_blank" rel="noopener noreferrer" className="group flex items-start gap-1.5 min-w-0">
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[12px] text-slate-700 group-hover:text-[#6800FF] line-clamp-1">{amt ? <span className="font-bold text-[#6800FF] mr-1">{amt}</span> : null}{ev.title}</span>
+                            <span className="block text-[10.5px] text-slate-400 truncate">{ev.source}{ev.publishedAt ? ` · ${fmtDate(ev.publishedAt)}` : ""}</span>
                           </span>
                           <ExternalLink size={11} className="text-slate-300 group-hover:text-[#6800FF] mt-0.5 shrink-0" />
                         </a>
