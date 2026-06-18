@@ -69,9 +69,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     });
   }
 
-  const reasonSuffix = reason ? ` (${reason})` : "";
-  const message = `⚠ ${fromEmail} is blocked in Smartlead${reasonSuffix}. Open Smartlead → Email Accounts → search ${fromEmail} → Reconnect.`;
-
   const recipients = new Set<string>();
   const podIds = new Set<string>();
   const matchedClientNames: string[] = [];
@@ -87,12 +84,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // Always notify the actor too so they see the action confirmed in the bell.
   recipients.add(actor);
 
+  const clientLabel = matchedClientNames.length ? ` for ${matchedClientNames.slice(0, 3).join(", ")}${matchedClientNames.length > 3 ? ` +${matchedClientNames.length - 3} more` : ""}` : "";
+  const reasonSuffix = reason ? ` — ${reason}` : "";
+  const message = `Sending mailbox ${fromEmail} is blocked${clientLabel}${reasonSuffix}. Reconnect it to resume outreach.`;
+  const importantFields = {
+    important: true,
+    kind: "mailbox-ban",
+    actionLabel: "Solve the Problem",
+    actionUrl: "/mailboxes",
+    meta: { fromEmail, mailboxId: id, clients: matchedClientNames },
+  };
+
   const docs: Array<Record<string, unknown>> = [];
   for (const email of recipients) {
-    docs.push({ forRole: email === actor ? "superadmin" : "pod", forUserEmail: email, forPodId: "", message });
+    docs.push({ forRole: email === actor ? "superadmin" : "pod", forUserEmail: email, forPodId: "", message, ...importantFields });
   }
   for (const podId of podIds) {
-    docs.push({ forRole: "pod", forPodId: podId, forUserEmail: "", message });
+    docs.push({ forRole: "pod", forPodId: podId, forUserEmail: "", message, ...importantFields });
   }
 
   if (docs.length === 0) {

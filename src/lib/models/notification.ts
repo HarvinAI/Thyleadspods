@@ -9,6 +9,12 @@ const NotificationSchema = new Schema({
   message: { type: String, required: true },
   read: { type: Boolean, default: false },
   readBy: { type: [String], default: [] },
+  important: { type: Boolean, default: false },
+  kind: { type: String, default: "" },
+  actionLabel: { type: String, default: "" },
+  actionUrl: { type: String, default: "" },
+  meta: { type: Schema.Types.Mixed, default: {} },
+  resolvedBy: { type: [String], default: [] },
   createdAt: { type: Date, default: Date.now, index: true },
 }, { strict: false });
 

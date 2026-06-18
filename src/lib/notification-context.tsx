@@ -11,6 +11,12 @@ export interface Notification {
   forRole: "admin" | "pod" | "superadmin";
   forPodId?: string;
   forUserEmail?: string;
+  important?: boolean;
+  kind?: string;
+  actionLabel?: string;
+  actionUrl?: string;
+  meta?: Record<string, unknown>;
+  resolved?: boolean;
 }
 
 interface NotificationContextType {
@@ -19,6 +25,7 @@ interface NotificationContextType {
   addNotification: (message: string, forRole: "admin" | "pod" | "superadmin", forPodId?: string, forUserEmail?: string) => void;
   markAllRead: (role: "admin" | "pod", podId?: string) => void;
   clearAll: (role: "admin" | "pod", podId?: string) => void;
+  resolveNotification: (id: string) => void;
   flashes: Notification[];
   dismissFlash: (id: string) => void;
 }
@@ -156,15 +163,28 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   const clearAll = useCallback((filterRole: "admin" | "pod", filterPodId?: string) => {
     if (!email) return;
     setNotifications((prev) => prev.filter((n) => {
-      if (filterRole === "admin" && (n.forRole === "admin" || n.forRole === "superadmin")) return false;
-      if (filterRole === "pod" && n.forRole === "pod" && (!n.forPodId || n.forPodId === filterPodId)) return false;
-      return true;
+      const mine = (filterRole === "admin" && (n.forRole === "admin" || n.forRole === "superadmin"))
+        || (filterRole === "pod" && n.forRole === "pod" && (!n.forPodId || n.forPodId === filterPodId));
+      if (!mine) return true;
+      // Unresolved important notifications must persist until "Solve the Problem".
+      if (n.important && !n.resolved) return true;
+      return false;
     }));
     const qs = new URLSearchParams({ role, podId: filterPodId || podId, email });
     void fetch(`/api/notifications?${qs.toString()}`, { method: "DELETE" }).then(() => fetchNotifications());
   }, [email, role, podId, fetchNotifications]);
 
-  const value = useMemo(() => ({ notifications, unreadCount, addNotification, markAllRead, clearAll, flashes, dismissFlash }), [notifications, unreadCount, addNotification, markAllRead, clearAll, flashes, dismissFlash]);
+  const resolveNotification = useCallback((id: string) => {
+    if (!email) return;
+    setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, resolved: true, read: true } : n));
+    void fetch("/api/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, resolveIds: [id] }),
+    }).then(() => fetchNotifications());
+  }, [email, fetchNotifications]);
+
+  const value = useMemo(() => ({ notifications, unreadCount, addNotification, markAllRead, clearAll, resolveNotification, flashes, dismissFlash }), [notifications, unreadCount, addNotification, markAllRead, clearAll, resolveNotification, flashes, dismissFlash]);
 
   return (
     <NotificationContext.Provider value={value}>

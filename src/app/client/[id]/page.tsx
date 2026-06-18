@@ -34,7 +34,6 @@ import ClientOnboarding from "@/components/client/client-onboarding";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 import ReportsOverview from "@/components/reports/reports-overview";
 import AccountIntelligence from "@/components/client/account-intelligence";
-import AccountSignals from "@/components/client/account-signals";
 
 const inputClass = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]";
 
@@ -48,7 +47,6 @@ const DEFERRED_PANEL_TABS = ["campaigns", "lead-building", "verified-accounts", 
 const MemoLeadAccountsSection = memo(LeadAccountsSection);
 const MemoCampaignDetails = memo(CampaignDetails);
 const MemoAccountIntelligence = memo(AccountIntelligence);
-const MemoAccountSignals = memo(AccountSignals);
 const MemoClientInbox = memo(ClientInbox);
 const MemoClientLeads = memo(ClientLeads);
 const MemoClientTemplates = memo(ClientTemplates);
@@ -1357,8 +1355,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         )}
 
         {project && mountedTabs.has("intelligence") && (
-          <div style={{ display: activeTab === "intelligence" ? undefined : "none" }} className="space-y-4">
-            <MemoAccountSignals projectId={project.id} actorEmail={user?.email || ""} />
+          <div style={{ display: activeTab === "intelligence" ? undefined : "none" }}>
             <MemoAccountIntelligence projectId={project.id} actorEmail={user?.email || ""} />
           </div>
         )}

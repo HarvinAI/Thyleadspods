@@ -25,16 +25,23 @@ export async function GET(req: NextRequest) {
   const email = req.nextUrl.searchParams.get("email") || "";
   const q = buildQuery(role, podId, email);
   const docs = await Notification.find(q).sort({ createdAt: -1 }).limit(200).lean();
+  const emailLower = email.toLowerCase();
   const notifications = docs.map((d) => {
-    const n = d as unknown as { _id: { toString(): string }; readBy?: string[]; createdAt: Date; forRole: string; forPodId?: string; forUserEmail?: string; message: string };
+    const n = d as unknown as { _id: { toString(): string }; readBy?: string[]; resolvedBy?: string[]; createdAt: Date; forRole: string; forPodId?: string; forUserEmail?: string; message: string; important?: boolean; kind?: string; actionLabel?: string; actionUrl?: string; meta?: Record<string, unknown> };
     return {
       id: String(n._id),
       forRole: n.forRole,
       forPodId: n.forPodId || undefined,
       forUserEmail: n.forUserEmail || undefined,
       message: n.message,
-      read: (n.readBy || []).includes(email.toLowerCase()),
+      read: (n.readBy || []).includes(emailLower),
       timestamp: n.createdAt,
+      important: !!n.important,
+      kind: n.kind || undefined,
+      actionLabel: n.actionLabel || undefined,
+      actionUrl: n.actionUrl || undefined,
+      meta: n.meta || undefined,
+      resolved: (n.resolvedBy || []).includes(emailLower),
     };
   });
   return NextResponse.json({ notifications });
@@ -57,10 +64,15 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   await connectDB();
-  const { ids, email, all, role, podId } = await req.json();
+  const { ids, email, all, role, podId, resolveIds } = await req.json();
   const emailLower = (email || "").toLowerCase();
   if (!emailLower) return NextResponse.json({ error: "email required" }, { status: 400 });
 
+  // Resolve important notifications ("Solve the Problem") — also marks them read.
+  if (Array.isArray(resolveIds) && resolveIds.length) {
+    await Notification.updateMany({ _id: { $in: resolveIds } }, { $addToSet: { resolvedBy: emailLower, readBy: emailLower } });
+    return NextResponse.json({ ok: true });
+  }
   if (all) {
     const q = buildQuery(role || "", podId || "", emailLower);
     await Notification.updateMany(q, { $addToSet: { readBy: emailLower } });
@@ -78,7 +90,10 @@ export async function DELETE(req: NextRequest) {
   const role = req.nextUrl.searchParams.get("role") || "";
   const podId = req.nextUrl.searchParams.get("podId") || "";
   const email = req.nextUrl.searchParams.get("email") || "";
-  const q = buildQuery(role, podId, email);
-  await Notification.deleteMany(q);
+  const emailLower = email.toLowerCase();
+  const q = buildQuery(role, podId, emailLower);
+  // Keep important notifications the user hasn't resolved yet — they must stay
+  // in the bell until "Solve the Problem" is clicked.
+  await Notification.deleteMany({ $and: [q, { $or: [{ important: { $ne: true } }, { resolvedBy: emailLower }] }] });
   return NextResponse.json({ ok: true });
 }

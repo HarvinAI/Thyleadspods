@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
-import { Loader2, RefreshCw, ExternalLink, Search, DollarSign, Users as UsersIcon, TrendingUp, Briefcase, AlertTriangle, X, Newspaper, Plus, Star, Check, ChevronDown } from "lucide-react";
+import { Loader2, RefreshCw, ExternalLink, Search, DollarSign, Users as UsersIcon, TrendingUp, Briefcase, AlertTriangle, X, Newspaper, Plus, Star, Check, ChevronDown, Save } from "lucide-react";
 
 type WindowDays = 7 | 14 | 30 | 60;
 const BATCH_SIZE = 40;
@@ -39,14 +40,16 @@ type Payload = {
 };
 
 type SignalKey = "funding" | "scaling" | "hiring" | "acquisition" | "layoff";
+type WeightKey = "funding" | "hiring" | "bulkHiring" | "expansion" | "firing";
 
-const SIGNALS: Array<{ key: SignalKey; label: string; weight: number; cat: NewsCategory; color: string; icon: React.ComponentType<{ size?: number; className?: string }> }> = [
-  { key: "funding", label: "Funding", weight: 30, cat: "funding", color: "#6800FF", icon: DollarSign },
-  { key: "hiring", label: "Hiring", weight: 20, cat: "hiring", color: "#0ea5e9", icon: UsersIcon },
-  { key: "scaling", label: "Scaling & Expansion", weight: 40, cat: "scaling", color: "#10b981", icon: TrendingUp },
-  { key: "acquisition", label: "M&A", weight: 10, cat: "acquisition", color: "#8b3dff", icon: Briefcase },
-  { key: "layoff", label: "Firing", weight: -10, cat: "layoff", color: "#e11d48", icon: AlertTriangle },
+const SIGNALS: Array<{ key: SignalKey; label: string; wkey: WeightKey; def: number; cat: NewsCategory; color: string; icon: React.ComponentType<{ size?: number; className?: string }> }> = [
+  { key: "funding", label: "Funding", wkey: "funding", def: 30, cat: "funding", color: "#6800FF", icon: DollarSign },
+  { key: "hiring", label: "Hiring", wkey: "hiring", def: 20, cat: "hiring", color: "#0ea5e9", icon: UsersIcon },
+  { key: "scaling", label: "Scaling & Expansion", wkey: "expansion", def: 40, cat: "scaling", color: "#10b981", icon: TrendingUp },
+  { key: "acquisition", label: "M&A", wkey: "bulkHiring", def: 10, cat: "acquisition", color: "#8b3dff", icon: Briefcase },
+  { key: "layoff", label: "Firing", wkey: "firing", def: -10, cat: "layoff", color: "#e11d48", icon: AlertTriangle },
 ];
+const DEFAULT_WEIGHTS: Record<WeightKey, number> = { funding: 30, hiring: 20, bulkHiring: 10, expansion: 40, firing: -10 };
 const SIGNAL_BY_KEY: Record<SignalKey, (typeof SIGNALS)[number]> = SIGNALS.reduce((m, s) => { m[s.key] = s; return m; }, {} as Record<SignalKey, (typeof SIGNALS)[number]>);
 const FILTER_SIGNALS: SignalKey[] = ["funding", "scaling", "hiring", "acquisition"];
 
@@ -103,7 +106,37 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
   const [wlDomains, setWlDomains] = useState<string[] | null>(null);
   const [panelFilterOpen, setPanelFilterOpen] = useState(false);
   const [panelSignals, setPanelSignals] = useState<Set<SignalKey>>(new Set(FILTER_SIGNALS));
+  const [weights, setWeights] = useState<Record<WeightKey, number>>(DEFAULT_WEIGHTS);
+  const [weightsDirty, setWeightsDirty] = useState(false);
+  const [savingWeights, setSavingWeights] = useState(false);
   const cancelRef = useRef(false);
+  const router = useRouter();
+
+  const openAccount = useCallback((domain: string) => { if (domain) router.push(`/client/${projectId}/accounts/${encodeURIComponent(domain)}`); }, [router, projectId]);
+
+  useEffect(() => {
+    if (!actorEmail) return;
+    void (async () => {
+      try {
+        const res = await fetch(`/api/accounts/signal-weights?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json.weights) setWeights({ ...DEFAULT_WEIGHTS, ...json.weights });
+      } catch { /* keep defaults */ }
+    })();
+  }, [projectId, actorEmail]);
+
+  async function saveWeights() {
+    setSavingWeights(true);
+    try {
+      const res = await fetch(`/api/accounts/signal-weights`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, weights }),
+      });
+      if (res.ok) { setWeightsDirty(false); setRefreshMsg("Weights saved — accounts re-ranked"); setTimeout(() => setRefreshMsg(""), 4000); }
+      else { const j = await res.json().catch(() => ({})); setRefreshMsg(j.error || "Save failed"); setTimeout(() => setRefreshMsg(""), 4000); }
+    } finally { setSavingWeights(false); }
+  }
 
   async function refresh(opts?: { force?: boolean; domains?: string[] }) {
     setRefreshing(true);
@@ -182,11 +215,11 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
       const signals: SignalKey[] = [];
       for (const s of SIGNALS) {
         const arr = perCat[s.cat] || [];
-        if (arr.length) { score += s.weight * Math.min(arr.length, 2); signals.push(s.key); }
+        if (arr.length) { score += (weights[s.wkey] ?? s.def) * Math.min(arr.length, 2); signals.push(s.key); }
       }
       return { account: a, perCat, score, signals, latest: inWin[0] || null };
     });
-  }, [data, isInWindow]);
+  }, [data, isInWindow, weights]);
 
   // Aggregate weightage stats per signal (top cards).
   const signalStats = useMemo(() => {
@@ -281,6 +314,9 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
             <option value={30}>Last 30 days</option>
             <option value={60}>Last 60 days</option>
           </select>
+          {!readOnly && weightsDirty && (
+            <button onClick={() => void saveWeights()} disabled={savingWeights} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-50">{savingWeights ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save &amp; re-rank</button>
+          )}
           {!readOnly && (batch ? (
             <button onClick={() => { cancelRef.current = true; }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg"><X size={12} /> Stop ({batch.current}/{batch.total})</button>
           ) : (
@@ -299,9 +335,17 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
               const Icon = s.icon;
               return (
                 <div key={s.key} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${s.color}14`, color: s.color }}><Icon size={14} /></span>
-                    <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded" style={{ background: `${s.color}14`, color: s.color }}>{s.weight > 0 ? `+${s.weight}` : s.weight}</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: `${s.color}14`, color: s.color }}><Icon size={14} /></span>
+                    <input
+                      type="number"
+                      value={weights[s.wkey] ?? s.def}
+                      disabled={readOnly}
+                      onChange={(e) => { const v = Math.round(Number(e.target.value)); setWeights((w) => ({ ...w, [s.wkey]: Number.isFinite(v) ? v : 0 })); setWeightsDirty(true); }}
+                      className="w-16 text-center text-[13px] font-bold rounded-lg border border-slate-200 py-1 focus:outline-none focus:border-[#6800FF] disabled:bg-slate-50 disabled:text-slate-500"
+                      style={{ color: s.color }}
+                      title="Signal weight — higher means more important for ranking"
+                    />
                   </div>
                   <p className="text-[12px] font-bold text-slate-900 mt-2 leading-tight">{s.label}</p>
                   <p className="text-[10.5px] text-slate-500 mt-0.5">{st.accounts} acct · {st.news} news</p>
@@ -357,7 +401,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                       {list.map((a, i) => {
                         const ev = a.perCat[s.cat]?.[0];
                         return (
-                          <div key={a.account.domain} className="flex items-center gap-2 px-2 py-1.5 rounded-lg border border-slate-100 bg-slate-50/40">
+                          <button key={a.account.domain} onClick={() => openAccount(a.account.domain)} className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg border border-slate-100 bg-slate-50/40 hover:border-[#6800FF]/30 hover:bg-violet-50/40 text-left">
                             <span className="w-4 h-4 rounded-full bg-white border border-slate-200 text-[9px] font-bold text-slate-500 flex items-center justify-center shrink-0">{i + 1}</span>
                             <CompanyAvatar domain={a.account.domain} company={a.account.company} size={22} />
                             <div className="min-w-0 flex-1">
@@ -365,7 +409,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                               {ev && <p className="text-[10.5px] text-slate-500 truncate">{ev.title}</p>}
                             </div>
                             <span className="text-[11px] font-bold tabular-nums shrink-0" style={{ color: s.color }}>{a.score}</span>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
@@ -434,10 +478,10 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                       <div className="flex items-center gap-2.5">
                         <span className="text-[11px] font-bold text-slate-400 tabular-nums w-4 shrink-0">{idx + 1}</span>
                         <CompanyAvatar domain={a.account.domain} company={a.account.company} size={26} />
-                        <div className="min-w-0">
-                          <p className="font-semibold text-slate-900 truncate">{a.account.company || a.account.domain}</p>
+                        <button onClick={() => openAccount(a.account.domain)} className="min-w-0 text-left group">
+                          <p className="font-semibold text-slate-900 truncate group-hover:text-[#6800FF] group-hover:underline">{a.account.company || a.account.domain}</p>
                           <p className="text-[11px] text-slate-400 truncate">{a.account.domain}</p>
-                        </div>
+                        </button>
                       </div>
                     </td>
                     <td className="px-3 py-2.5 text-right">
@@ -470,7 +514,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
         </div>
         <div className="px-4 py-2 border-t border-slate-100 text-[10.5px] text-slate-400">
           {!data.configured && <span className="text-amber-600">Configure SERPAPI_API_KEY to fetch news. </span>}
-          Scored from Google News in the last {windowDays} days. Weights — Funding +30, Scaling &amp; Expansion +40, Hiring +20, M&amp;A +10, Firing −10.
+          Scored from Google News in the last {windowDays} days using the editable signal weights above — higher weight ranks an account higher; use a negative weight (e.g. Firing) to penalise.
         </div>
       </div>
 
