@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
-import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target } from "lucide-react";
+import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown } from "lucide-react";
 import { isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
@@ -585,23 +585,13 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "meetings" && (
-          <div className="flex gap-6">
-            <div className="flex-1 min-w-0">
-              <DashboardView
-                meetings={meetings}
-                upcomingMeetings={upcomingMeetings}
-                onOpen={openMeeting}
-                clientName={project?.clientName || ""}
-                monthlyTarget={project?.monthlyTargetInternal || 0}
-              />
-            </div>
-            <aside className="hidden xl:block w-80 shrink-0">
-              <div className="sticky top-4 space-y-5">
-                <PortalUpcomingCard meetings={upcomingMeetings} onOpen={openMeeting} />
-                <PortalRecentActivityCard meetings={meetings} onOpen={openMeeting} />
-              </div>
-            </aside>
-          </div>
+          <DashboardView
+            meetings={meetings}
+            upcomingMeetings={upcomingMeetings}
+            onOpen={openMeeting}
+            clientName={project?.clientName || ""}
+            monthlyTarget={project?.monthlyTargetInternal || 0}
+          />
         )}
 
         {safeTab === "accounts" && (
@@ -1485,6 +1475,7 @@ function DetailHeader({ name, status, onBack }: { name: string; status?: string;
 
 function DashboardView({
   meetings,
+  upcomingMeetings,
   onOpen,
   clientName,
   monthlyTarget,
@@ -1495,12 +1486,13 @@ function DashboardView({
   clientName: string;
   monthlyTarget: number;
 }) {
-  const isWise = isWiseClient(clientName);
   const isPazo = isPazoClient(clientName);
+  const isWise = isWiseClient(clientName);
   const now = new Date();
   const currentMonth = now.toLocaleDateString("en-US", { month: "long" });
   const currentYear = now.getFullYear();
   const currentMonthLabel = `${currentMonth} ${currentYear}`;
+  const greeting = now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
 
   const [statusFilter, setStatusFilter] = useState<"all" | MeetingStatus | "thisMonth">("all");
   const [tableFlipped, setTableFlipped] = useState(false);
@@ -1578,11 +1570,55 @@ function DashboardView({
 
   const filtersAreActive = statusFilter !== "all" || monthFilter !== "all" || search.trim() !== "";
 
+  // ── Redesigned dashboard metrics ──
+  const DAY = 86_400_000;
+  const dateMs = (m: ClientDetail) => Date.parse(m.meetingDate || "");
+  const countIn = (filter: (m: ClientDetail) => boolean, from: number, to: number) =>
+    meetings.filter((m) => filter(m) && Number.isFinite(dateMs(m)) && dateMs(m) >= from && dateMs(m) < to).length;
+  const trendPct = (filter: (m: ClientDetail) => boolean) => {
+    const t = now.getTime();
+    const last = countIn(filter, t - 7 * DAY, t + DAY);
+    const prev = countIn(filter, t - 14 * DAY, t - 7 * DAY);
+    if (prev === 0) return last > 0 ? 100 : 0;
+    return Math.round(((last - prev) / prev) * 1000) / 10;
+  };
+  const trendTotal = trendPct(() => true);
+  const trendPipeline = trendPct((m) => m.meetingStatus === "pipeline");
+  const trendScheduled = trendPct((m) => m.meetingStatus === "scheduled");
+  const trendDone = trendPct((m) => m.meetingStatus === "done");
+
+  const allTimeNoShow = meetings.filter((m) => m.meetingStatus === "noShow").length;
+  const allTimeNotInterested = meetings.filter((m) => m.meetingStatus === "notInterested").length;
+  const satisfaction = Math.round((allTimeDoneCount / Math.max(1, allTimeDoneCount + allTimeNoShow + allTimeNotInterested)) * 100);
+  const totalAll = meetings.length || 1;
+  const happenedPct = (allTimeDoneCount / totalAll) * 100;
+  const summaryScheduledPct = (allTimeScheduledCount / totalAll) * 100;
+  const summaryPipelinePct = (allTimePipelineCount / totalAll) * 100;
+
+  const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const monthlySeries = (() => {
+    const happened = new Array(12).fill(0), sched = new Array(12).fill(0), pipe = new Array(12).fill(0);
+    for (const m of meetings) {
+      if (m.year !== currentYear) continue;
+      const i = MONTH_NAMES.indexOf(m.month || "");
+      if (i < 0) continue;
+      if (m.meetingStatus === "done") happened[i]++;
+      else if (m.meetingStatus === "scheduled") sched[i]++;
+      else if (m.meetingStatus === "pipeline") pipe[i]++;
+    }
+    return [
+      { name: "Happened", color: "#10b981", values: happened },
+      { name: "Scheduled", color: "#f59e0b", values: sched },
+      { name: "Pipeline", color: "#e11d48", values: pipe },
+    ];
+  })();
+  const nextMeeting = upcomingMeetings[0];
+
   return (
     <>
       <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Meeting Details</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{greeting}{clientName ? `, ${clientName}` : ""} 👋</h1>
           <p className="text-sm text-slate-500 mt-1">{meetings.length} meetings on your portal</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -1625,68 +1661,69 @@ function DashboardView({
         </div>
       </div>
 
-      {isWise ? (
-        <div className="mb-6">
-          <PipelineFunnel
-            stages={[
-              { status: "pipeline", label: MEETING_STATUS_LABELS.pipeline, value: allTimePipelineCount, sub: "Being qualified" },
-              { status: "scheduled", label: MEETING_STATUS_LABELS.scheduled, value: allTimeScheduledCount, sub: "Upcoming" },
-              { status: "done", label: MEETING_STATUS_LABELS.done, value: allTimeDoneCount, sub: "Completed" },
-              { status: "signupInitiated", label: "Signup Initiated", value: signupInitiatedCount, sub: "Started signup" },
-              { status: "signupCompleted", label: "Signup Completed", value: signupCompletedCount, sub: "Account live" },
-              { status: "firstTransactionDone", label: "First Txn Done", value: firstTxnCount, sub: "Activated" },
-            ]}
-            activeStatus={statusFilter}
-            onSelect={(s) => setStatusFilter(s)}
-            total={meetings.length}
-            totalSub="All time"
-          />
-          <div className="mt-3">
-            <StatTile label="Current Month" value={thisMonthCount} sub={`${currentMonth} ${currentYear}`} accent="indigo"
-              active={statusFilter === "thisMonth"} onClick={() => setStatusFilter((p) => p === "thisMonth" ? "all" : "thisMonth")} />
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-4">
+        <div className="xl:col-span-2 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <TrendStatCard label="Total Meetings" value={totalInScope} trend={trendTotal} accent="#6800FF" active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
+          <TrendStatCard label="Pipeline" value={pipelineCount} trend={trendPipeline} accent="#f59e0b" active={statusFilter === "pipeline"} onClick={() => setStatusFilter((p) => p === "pipeline" ? "all" : "pipeline")} />
+          <TrendStatCard label="Scheduled" value={scheduledCount} trend={trendScheduled} accent="#0ea5e9" active={statusFilter === "scheduled"} onClick={() => setStatusFilter((p) => p === "scheduled" ? "all" : "scheduled")} />
+          <TrendStatCard label="Meeting Happened" value={doneCount} trend={trendDone} accent="#10b981" active={statusFilter === "done"} onClick={() => setStatusFilter((p) => p === "done" ? "all" : "done")} />
+        </div>
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 flex items-center justify-center">
+          <SatisfactionGauge pct={satisfaction} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-6">
+        <div className="xl:col-span-2 bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="w-7 h-7 rounded-lg bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><BarChart3 size={15} /></span>
+            <h3 className="text-[15px] font-bold text-slate-900">Meeting Summary</h3>
           </div>
+          <div className="flex items-start gap-8 flex-wrap mb-4">
+            <SummaryPct value={happenedPct} label="Happened Meeting" trend={trendDone} color="#10b981" />
+            <SummaryPct value={summaryScheduledPct} label="Scheduled" trend={trendScheduled} color="#f59e0b" />
+            <SummaryPct value={summaryPipelinePct} label="Pipeline" trend={trendPipeline} color="#e11d48" />
+          </div>
+          <MeetingSummaryChart series={monthlySeries} labels={MONTH_NAMES.map((m) => m.slice(0, 3))} />
         </div>
-      ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-          <MeetingStatTile
-            label="Total"
-            value={totalInScope}
-            sub={monthFilter === "all" ? "All time" : monthFilter}
-            badge={monthFilter !== "all" ? "Filtered" : undefined}
-            dot="slate"
-            active={statusFilter === "all"}
-            onClick={() => setStatusFilter("all")}
-          />
-          <MeetingStatTile
-            label={MEETING_STATUS_LABELS.pipeline}
-            value={pipelineCount}
-            sub="Being qualified"
-            dot="amber"
-            active={statusFilter === "pipeline"}
-            onClick={() => setStatusFilter((p) => p === "pipeline" ? "all" : "pipeline")}
-          />
-          <MeetingStatTile
-            label={MEETING_STATUS_LABELS.scheduled}
-            value={scheduledCount}
-            sub="Upcoming"
-            dot="sky"
-            active={statusFilter === "scheduled"}
-            onClick={() => setStatusFilter((p) => p === "scheduled" ? "all" : "scheduled")}
-          />
-          <MeetingStatTile
-            label={MEETING_STATUS_LABELS.done}
-            value={doneCount}
-            sub={monthlyTarget > 0 ? `${donePctOfTarget}% of ${monthlyTarget}` : "Completed"}
-            dot="emerald"
-            active={statusFilter === "done"}
-            onClick={() => setStatusFilter((p) => p === "done" ? "all" : "done")}
-          />
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 flex flex-col">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-3">Scheduled Priorities</h3>
+          {nextMeeting ? (
+            <div className="flex-1 flex flex-col">
+              <div className="flex items-center gap-2.5 mb-3">
+                <span className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"><Calendar size={16} /></span>
+                <div className="min-w-0">
+                  <p className="text-[13.5px] font-semibold text-slate-900 truncate">{nextMeeting.companyName || "Upcoming meeting"}</p>
+                  <p className="text-[11px] text-slate-500">{nextMeeting.meetingDate || ""}{nextMeeting.meetingTime ? ` · ${nextMeeting.meetingTime}` : ""}</p>
+                </div>
+              </div>
+              <p className="text-[11.5px] text-slate-500 mb-4 inline-flex items-center gap-1.5"><Users size={13} className="text-slate-400" /> {nextMeeting.contactName || "Your team"}{nextMeeting.salesRep ? ` · ${nextMeeting.salesRep}` : ""}</p>
+              <div className="mt-auto">
+                {nextMeeting.meetingLink ? (
+                  <a href={nextMeeting.meetingLink} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"><Video size={13} /> Join Meeting Now</a>
+                ) : (
+                  <button onClick={() => onOpen(nextMeeting)} className="w-full flex items-center justify-center px-3 py-2 text-[12.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded-lg">View details</button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <p className="text-[12px] text-slate-400 py-6 text-center flex-1 flex items-center justify-center">No upcoming meetings scheduled.</p>
+          )}
         </div>
-      )}
+      </div>
 
       <section className="mb-6">
         <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
-          <h2 className="text-base font-bold text-slate-900">{tableFlipped ? "Drop-offs · Not Interested & No Show" : "All Meetings"}</h2>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-base font-bold text-slate-900">{tableFlipped ? "Drop-offs · Not Interested & No Show" : "Meeting Details"}</h2>
+            {!tableFlipped && (
+              <div className="flex items-center gap-1.5">
+                {([["all", "All"], ["pipeline", MEETING_STATUS_LABELS.pipeline], ["scheduled", MEETING_STATUS_LABELS.scheduled], ["done", "Happened"]] as Array<[typeof statusFilter, string]>).map(([k, lbl]) => (
+                  <button key={k} onClick={() => setStatusFilter(k)} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded-lg border transition-colors ${statusFilter === k ? "bg-[#6800FF] text-white border-[#6800FF]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}>{lbl}</button>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-slate-400 tabular-nums">
               {(tableFlipped ? dropoffFiltered.length : allFiltered.length).toLocaleString()} shown
@@ -1805,6 +1842,87 @@ function DashboardView({
         })()}
       </section>
     </>
+  );
+}
+
+function TrendStatCard({ label, value, trend, accent, active, onClick }: { label: string; value: number; trend: number; accent: string; active: boolean; onClick: () => void }) {
+  const up = trend >= 0;
+  return (
+    <button onClick={onClick} className={`text-left bg-white border rounded-2xl shadow-sm p-4 transition-all ${active ? "border-[#6800FF] ring-2 ring-[#6800FF]/15" : "border-slate-200 hover:border-slate-300"}`}>
+      <p className="text-[11px] font-semibold text-slate-500 inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: accent }} /> {label}</p>
+      <p className="text-[28px] font-extrabold text-slate-900 leading-none mt-2 tabular-nums">{value.toLocaleString()}</p>
+      <p className="mt-2 inline-flex items-center gap-1 text-[11px]">
+        <span className="text-slate-400 font-medium">Last week</span>
+        <span className={`inline-flex items-center gap-0.5 font-semibold ${up ? "text-emerald-600" : "text-rose-600"}`}>{up ? <TrendingUp size={12} /> : <TrendingDown size={12} />}{Math.abs(trend)}%</span>
+      </p>
+    </button>
+  );
+}
+
+function SatisfactionGauge({ pct }: { pct: number }) {
+  const size = 168, stroke = 14, r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  const dash = (Math.max(0, Math.min(100, pct)) / 100) * c;
+  return (
+    <div className="relative" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="#eef2f7" strokeWidth={stroke} fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="#f5b800" strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={`${dash} ${c}`} />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-[32px] font-extrabold text-slate-900 leading-none tabular-nums">{pct}%</span>
+        <span className="text-[11px] font-medium text-slate-500 mt-1">Meeting Satisfactory</span>
+      </div>
+    </div>
+  );
+}
+
+function SummaryPct({ value, label, trend, color }: { value: number; label: string; trend: number; color: string }) {
+  const up = trend >= 0;
+  return (
+    <div>
+      <div className="flex items-baseline gap-1.5">
+        <span className="text-[22px] font-extrabold text-slate-900 tabular-nums">{value.toFixed(2)}%</span>
+        <span className={`inline-flex items-center gap-0.5 text-[10.5px] font-semibold ${up ? "text-emerald-600" : "text-rose-600"}`}>{up ? <TrendingUp size={10} /> : <TrendingDown size={10} />}{Math.abs(trend)}%</span>
+      </div>
+      <p className="text-[12px] font-semibold mt-0.5" style={{ color }}>{label}</p>
+    </div>
+  );
+}
+
+function MeetingSummaryChart({ series, labels }: { series: Array<{ name: string; color: string; values: number[] }>; labels: string[] }) {
+  const w = 720, h = 220, padL = 26, padR = 12, padT = 10, padB = 22;
+  const innerW = w - padL - padR, innerH = h - padT - padB;
+  const max = Math.max(1, ...series.flatMap((s) => s.values));
+  const n = labels.length;
+  const xFor = (i: number) => padL + (i / Math.max(1, n - 1)) * innerW;
+  const yFor = (v: number) => padT + innerH - (v / max) * innerH;
+  const path = (arr: number[]) => arr.map((v, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(v).toFixed(1)}`).join(" ");
+  const ticks = 4;
+  const hasData = series.some((s) => s.values.some((v) => v > 0));
+  return (
+    <div>
+      {hasData ? (
+        <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto">
+          {Array.from({ length: ticks + 1 }, (_, i) => {
+            const y = padT + (i / ticks) * innerH;
+            const value = Math.round(max - (i / ticks) * max);
+            return (
+              <g key={i}>
+                <line x1={padL} x2={padL + innerW} y1={y} y2={y} stroke="#eef2f7" strokeDasharray="2 3" />
+                <text x={padL - 6} y={y + 3} textAnchor="end" fontSize="9" fill="#94a3b8">{value}</text>
+              </g>
+            );
+          })}
+          {labels.map((lbl, i) => <text key={i} x={xFor(i)} y={padT + innerH + 14} fontSize="8.5" fill="#94a3b8" textAnchor="middle">{lbl}</text>)}
+          {series.map((s) => <path key={s.name} d={path(s.values)} fill="none" stroke={s.color} strokeWidth={2} />)}
+        </svg>
+      ) : (
+        <div className="h-[200px] flex items-center justify-center text-[12px] text-slate-400">No meeting activity to chart yet.</div>
+      )}
+      <div className="flex items-center gap-4 mt-2 text-[10.5px]">
+        {series.map((s) => <span key={s.name} className="inline-flex items-center gap-1 text-slate-600"><span className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} /> {s.name}</span>)}
+      </div>
+    </div>
   );
 }
 
