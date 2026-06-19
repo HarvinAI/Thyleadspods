@@ -146,12 +146,21 @@ export function demoLeadsList() {
     };
   });
   const rows = [...curated, ...bigLeadRows()];
+  const stageCounts: Record<string, number> = {};
+  for (const r of rows) {
+    const s = r.stage || "icp_in_progress";
+    if (s === "icp_in_progress" && !r.accountVerified) continue;
+    stageCounts[s] = (stageCounts[s] || 0) + 1;
+  }
+  const verifiedAccounts = demoAccountItems().filter((a) => a.verified && !a.dnc && !a.junk).length;
   return {
     projectId: DEMO_PROJECT_ID,
     clientName: CLIENT_NAME,
     clientId: CLIENT_ID,
     rows,
     totals: { uploaded: rows.length },
+    stageCounts,
+    verifiedAccounts,
     originalFileName: "acme_demo_leads.xlsx",
     uploadedBy: "demo@thyleads.com",
     updatedAt: "2026-05-20T10:00:00.000Z",
@@ -284,7 +293,7 @@ export function demoIntelligence() {
   };
 }
 
-const DEMO_CAMPAIGN_IDS = [9001, 9002, 9003, 9004, 9005, 9006];
+const DEMO_CAMPAIGN_IDS = [9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009];
 
 const DEMO_CAMPAIGN_NAMES: Record<number, string> = {
   9001: "Acme · SaaS Founders Q2",
@@ -293,6 +302,9 @@ const DEMO_CAMPAIGN_NAMES: Record<number, string> = {
   9004: "Acme · HealthTech Outreach",
   9005: "Acme · D2C Growth Leaders",
   9006: "Acme · Robotics & Automation",
+  9007: "Acme · EdTech Founders",
+  9008: "Acme · Logistics & Supply Chain",
+  9009: "Acme · Mobility Decision Makers",
 };
 
 export function demoInbox(campaignParam: string, q: string) {
@@ -368,6 +380,9 @@ const DEMO_CAMPAIGNS_META = [
   { id: 9004, name: "Acme · HealthTech Outreach", status: "ACTIVE" },
   { id: 9005, name: "Acme · D2C Growth Leaders", status: "ACTIVE" },
   { id: 9006, name: "Acme · Robotics & Automation", status: "PAUSED" },
+  { id: 9007, name: "Acme · EdTech Founders", status: "ACTIVE" },
+  { id: 9008, name: "Acme · Logistics & Supply Chain", status: "ACTIVE" },
+  { id: 9009, name: "Acme · Mobility Decision Makers", status: "PAUSED" },
 ];
 
 export function demoMailboxes() {
@@ -459,6 +474,9 @@ export function demoClientCampaigns() {
     mk("dc-4", "Acme · HealthTech Outreach", "active", 9004, 540, 18, "Patient outcomes", "A faster onboarding idea for {{company}}"),
     mk("dc-5", "Acme · D2C Growth Leaders", "active", 9005, 690, 22, "Repeat purchase", "Lifting repeat rate at {{company}}"),
     mk("dc-6", "Acme · Robotics & Automation", "paused", 9006, 280, 9, "Throughput gains", "Cutting cycle time at {{company}}"),
+    mk("dc-7", "Acme · EdTech Founders", "active", 9007, 620, 20, "Learning outcomes", "Boosting course completion at {{company}}"),
+    mk("dc-8", "Acme · Logistics & Supply Chain", "active", 9008, 510, 17, "Cost per shipment", "Cutting freight cost at {{company}}"),
+    mk("dc-9", "Acme · Mobility Decision Makers", "paused", 9009, 340, 11, "Fleet utilisation", "Lifting fleet uptime at {{company}}"),
   ] };
 }
 
@@ -470,6 +488,9 @@ export function demoCampaigns() {
     { id: 9004, name: "Acme · HealthTech Outreach", status: "ACTIVE", sent: 2240, replies: 121, unique: 110, positive: 38, bounces: 28, unsub: 9, leads: 540 },
     { id: 9005, name: "Acme · D2C Growth Leaders", status: "ACTIVE", sent: 2980, replies: 174, unique: 158, positive: 61, bounces: 33, unsub: 12, leads: 690 },
     { id: 9006, name: "Acme · Robotics & Automation", status: "PAUSED", sent: 980, replies: 41, unique: 38, positive: 13, bounces: 12, unsub: 4, leads: 280 },
+    { id: 9007, name: "Acme · EdTech Founders", status: "ACTIVE", sent: 2640, replies: 149, unique: 134, positive: 52, bounces: 30, unsub: 10, leads: 620 },
+    { id: 9008, name: "Acme · Logistics & Supply Chain", status: "ACTIVE", sent: 2120, replies: 108, unique: 97, positive: 35, bounces: 25, unsub: 8, leads: 510 },
+    { id: 9009, name: "Acme · Mobility Decision Makers", status: "PAUSED", sent: 1180, replies: 52, unique: 47, positive: 16, bounces: 14, unsub: 5, leads: 340 },
   ];
   const campaigns = rows.map((r) => ({
     campaign_id: r.id, id: r.id, name: r.name, status: r.status,
@@ -667,6 +688,13 @@ function bigLeadRows(): DemoLeadRow[] {
       const email = `${first}.${last}`.toLowerCase() + "@" + m.domain;
       const leadVerified = m.verified && (h2 % 100 < 73);
       const inCampaign = h2 % 6 === 0;
+      let stage: string;
+      if (!m.verified) {
+        stage = "unverified_icp";
+      } else {
+        const r = h2 % 100;
+        stage = r < 30 ? "icp_in_progress" : r < 55 ? "email_enrichment" : r < 75 ? "email_verified" : r < 95 ? "final" : "junk";
+      }
       idx++;
       out.push({
         id: `dl-g-${idx}`, leadCode: `dl-g-${idx}`, accountCode: "", accountDomain: m.domain,
@@ -676,7 +704,7 @@ function bigLeadRows(): DemoLeadRow[] {
           contact_linkedin: `https://www.linkedin.com/in/${first.toLowerCase()}-${last.toLowerCase()}`,
         },
         leadVerified, accountVerified: m.verified, leadDnc: false, inboxDnc: false, accountDnc: false,
-        stage: "icp_in_progress", replyStatus: null, inCampaign,
+        stage, replyStatus: null, inCampaign,
         campaignName: inCampaign ? DEMO_CAMPAIGN_NAMES[DEMO_CAMPAIGN_IDS[h2 % DEMO_CAMPAIGN_IDS.length]] : "",
         campaigns: inCampaign ? [DEMO_CAMPAIGN_NAMES[DEMO_CAMPAIGN_IDS[h2 % DEMO_CAMPAIGN_IDS.length]]] : [],
       });
