@@ -15,6 +15,8 @@ import LookalikeSection from "@/components/client/lookalike-section";
 import AccountIntelligence from "@/components/client/account-intelligence";
 import ReportsOverview from "@/components/reports/reports-overview";
 import ClientLeadsPortal from "@/components/client/client-leads-portal";
+import ClientLeads from "@/components/client/client-leads";
+import { LeadAccountsSection } from "@/app/client/[id]/page";
 import ClientTemplatesPortal from "@/components/client/client-templates-portal";
 import IntakeForm, { emptyAnswers, type IntakeAnswers } from "@/components/onboarding/intake-form";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
@@ -170,6 +172,7 @@ export default function ClientPortal() {
   const [smartleadLoading, setSmartleadLoading] = useState(true);
   const [smartleadError, setSmartleadError] = useState("");
   const [activeTab, setActiveTab] = useState<PortalTab>("meetings");
+  const [verifiedDbView, setVerifiedDbView] = useState<"accounts" | "leads">("accounts");
   const [onboardingTab, setOnboardingTab] = useState<"none" | "intake">("none");
   const [intake, setIntake] = useState<{ id: string; clientName: string; status: "draft" | "sent" | "in_progress" | "submitted"; answers: IntakeAnswers } | null>(null);
   const [intakeLoading, setIntakeLoading] = useState(false);
@@ -523,7 +526,7 @@ export default function ClientPortal() {
       </aside>
 
       <div className={`flex-1 min-w-0 w-full ${safeTab === "inbox" ? "h-screen overflow-hidden" : "px-6 lg:px-10 py-6"}`}>
-        {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && (
+        {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && safeTab !== "accounts" && (
           <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
             <div>
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
@@ -532,9 +535,7 @@ export default function ClientPortal() {
               <p className="text-sm text-slate-500 mt-1">
                 {safeTab === "campaigns"
                   ? "Live performance across your outbound campaigns"
-                  : safeTab === "accounts"
-                    ? `${accounts?.total || 0} target accounts in your TAL`
-                    : safeTab === "leads"
+                  : safeTab === "leads"
                       ? "Lead list managed by your Thyleads team"
                       : safeTab === "watchlist"
                         ? "Curated account shortlists from your Thyleads team"
@@ -594,13 +595,46 @@ export default function ClientPortal() {
           />
         )}
 
-        {safeTab === "accounts" && (
-          <AccountsSection
-            groups={accounts?.groups || []}
-            columns={accounts?.columns || []}
-            loading={accountsLoading}
-            error={accountsError}
-          />
+        {safeTab === "accounts" && projectId && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <h1 className="text-[20px] font-bold text-slate-900">Verified Database</h1>
+              <div className="ml-auto inline-flex items-center gap-1 bg-slate-100 rounded-xl p-1">
+                <button
+                  onClick={() => setVerifiedDbView("accounts")}
+                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${verifiedDbView === "accounts" ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                >
+                  Accounts
+                </button>
+                <button
+                  onClick={() => setVerifiedDbView("leads")}
+                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${verifiedDbView === "leads" ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                >
+                  Leads
+                </button>
+              </div>
+            </div>
+            {verifiedDbView === "accounts" ? (
+              <LeadAccountsSection
+                projectId={projectId}
+                clientName={user.name}
+                actorEmail={user.email}
+                onOpenLead={() => {}}
+                verifiedOnly
+                hideStats
+                readOnly
+              />
+            ) : (
+              <ClientLeads
+                projectId={projectId}
+                clientName={user.name}
+                actorEmail={user.email}
+                verifiedOnly
+                hideStats
+                readOnly
+              />
+            )}
+          </div>
         )}
 
         {safeTab === "inbox" && projectId && (

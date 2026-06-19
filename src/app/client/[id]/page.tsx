@@ -2183,7 +2183,7 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
   return { data, loading, refreshing, error, refresh: load, setData };
 }
 
-function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, isAdmin = false, verifiedOnly = false, watchlistId = "", onWatchlistMutated, hideStats = false }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void; isAdmin?: boolean; verifiedOnly?: boolean; watchlistId?: string; onWatchlistMutated?: () => void; hideStats?: boolean }) {
+export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, isAdmin = false, verifiedOnly = false, watchlistId = "", onWatchlistMutated, hideStats = false, readOnly = false }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void; isAdmin?: boolean; verifiedOnly?: boolean; watchlistId?: string; onWatchlistMutated?: () => void; hideStats?: boolean; readOnly?: boolean }) {
   const scoped = verifiedOnly || !!watchlistId;
   const [sheetOnly, setSheetOnly] = useState(false);
   const accountsRouter = useRouter();
@@ -2956,7 +2956,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
             <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Refresh">
               <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
             </button>
-            {isAdmin && !scoped && (
+            {isAdmin && !scoped && !readOnly && (
               <button
                 onClick={() => setSheetOnly((v) => !v)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${sheetOnly ? "bg-[#6800FF] text-white border-[#6800FF]" : "text-slate-700 bg-white border-slate-200 hover:bg-slate-50"}`}
@@ -2965,7 +2965,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                 <SheetIcon size={12} /> {sheetOnly ? "Sheet-linked only" : "Sheet-linked"}
               </button>
             )}
-            {!scoped && (
+            {!scoped && !readOnly && (
               <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
                 {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import
               </button>
@@ -2973,7 +2973,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
             <button onClick={() => exportAccounts("all")} disabled={stats.total === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
               <Download size={12} /> Export
             </button>
-            {!scoped && (
+            {!scoped && !readOnly && (
             <div className="relative">
               <button onClick={() => setAddAccountsMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
                 <Plus size={12} /> Add Accounts <ChevronDown size={11} />
@@ -3098,6 +3098,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                   <option value="added_asc">Added (Oldest)</option>
                 </select>
               </div>
+              {!readOnly && (
               <div className="relative">
                 <button onClick={() => setColMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
                   <TableIcon size={12} /> Columns
@@ -3158,6 +3159,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                   );
                 })()}
               </div>
+              )}
             </div>
           </div>
 
@@ -3186,7 +3188,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                   <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur text-slate-500 text-[10px] font-bold uppercase tracking-wider">
                     <tr>
                       <th rowSpan={hasSubScores ? 2 : 1} className="w-10 px-3 py-2.5 text-center align-bottom border-b border-slate-200">
-                        <input type="checkbox" checked={allVisibleSelected} ref={(el) => { if (el) el.indeterminate = someVisibleSelected; }} onChange={toggleAllAccountsVisible} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />
+                        {!readOnly && <input type="checkbox" checked={allVisibleSelected} ref={(el) => { if (el) el.indeterminate = someVisibleSelected; }} onChange={toggleAllAccountsVisible} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />}
                       </th>
                       <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200 w-[240px] min-w-[200px] max-w-[240px]">Account</th>
                       <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200 whitespace-nowrap min-w-[150px]">Tags</th>
@@ -3243,7 +3245,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                       return (
                         <tr key={r.domain} data-index={vrow.index} ref={rowVirtualizer.measureElement} className={`group transition-colors ${isSelected ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}>
                           <td className={`relative px-3 py-3 text-center border-b border-slate-100 ${isSelected ? "before:absolute before:left-0 before:top-0 before:bottom-0 before:w-0.5 before:bg-[#6800FF]" : ""}`}>
-                            <input type="checkbox" checked={isSelected} onChange={() => toggleAccountRow(r.domain)} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />
+                            {!readOnly && <input type="checkbox" checked={isSelected} onChange={() => toggleAccountRow(r.domain)} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />}
                           </td>
                           <td className="px-3 py-3 border-b border-slate-100 w-[260px] max-w-[260px]">
                             <div className="flex items-center gap-2.5 min-w-0">
@@ -3277,8 +3279,8 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                                       return (
                                         <div key={md} className="flex items-center gap-1.5 group/var">
                                           <button
-                                            onClick={() => { if (!isPrimary) void setPrimary(md); }}
-                                            disabled={isPrimary}
+                                            onClick={() => { if (!isPrimary && !readOnly) void setPrimary(md); }}
+                                            disabled={isPrimary || readOnly}
                                             className={`inline-flex items-center gap-0.5 ${isPrimary ? "text-amber-500" : "text-slate-300 hover:text-amber-500"}`}
                                             title={isPrimary ? "Primary domain" : "Set as primary"}
                                           >
@@ -3298,12 +3300,14 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                               {(r.tags || []).map((t) => (
                                 <span key={t} className={`inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full text-[10px] font-bold ${tagChipClass(t)}`}>
                                   {t}
-                                  <button onClick={() => applyTags(r.memberDomains || [r.domain], [], [t])} className="opacity-60 hover:opacity-100" title={`Remove "${t}"`}><X size={9} /></button>
+                                  {!readOnly && <button onClick={() => applyTags(r.memberDomains || [r.domain], [], [t])} className="opacity-60 hover:opacity-100" title={`Remove "${t}"`}><X size={9} /></button>}
                                 </span>
                               ))}
+                              {!readOnly ? (
                               <button onClick={() => openTagModal(r.memberDomains || [r.domain])} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold text-slate-400 hover:text-[#6800FF] hover:bg-violet-50 border border-dashed border-slate-200" title="Add tag">
                                 <Plus size={9} />{(r.tags || []).length === 0 ? "Tag" : ""}
                               </button>
+                              ) : ((r.tags || []).length === 0 && <span className="text-slate-300 text-[11.5px]">—</span>)}
                             </div>
                           </td>
                           {visibleDynamicCols.map((c) => {
@@ -3344,10 +3348,12 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
                             </td>
                           )}
                           <td className="px-2 py-3 text-center border-b border-slate-100 relative">
+                            {!readOnly && (
                             <button onClick={(e) => { e.stopPropagation(); setRowMenuDomain(rowMenuDomain === r.domain ? null : r.domain); }} className="p-1.5 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-violet-50 transition-colors" title="Row actions">
                               <MoreVertical size={14} />
                             </button>
-                            {rowMenuDomain === r.domain && (
+                            )}
+                            {!readOnly && rowMenuDomain === r.domain && (
                               <>
                                 <div className="fixed inset-0 z-40" onClick={() => setRowMenuDomain(null)} />
                                 <div className="absolute right-2 top-9 z-50 w-44 bg-white border border-slate-200 rounded-lg shadow-xl py-1 text-left">
@@ -3379,7 +3385,7 @@ function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, is
         </div>
       </section>
 
-      {selected.size > 0 && (
+      {!readOnly && selected.size > 0 && (
         <div className="sticky bottom-4 z-30">
           <div className="mx-auto max-w-fit bg-white border border-slate-200 rounded-xl shadow-2xl px-4 py-2.5 flex items-center gap-3 flex-wrap">
             <p className="text-[12px] font-semibold text-slate-700 inline-flex items-center gap-1.5">

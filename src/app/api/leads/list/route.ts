@@ -12,6 +12,7 @@ import { normalizeCategory } from "@/lib/lead-status";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { syncLeadsFromGoogleSheet, recordLeadsSyncError } from "@/lib/leads-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
+import { clientOwnsProject } from "@/lib/portal-access";
 import { runOnce } from "@/lib/background-sync";
 import { loadMasterLeadsCache, masterLeadsSyncKey, syncMasterLeads } from "@/lib/master-leads-sync";
 
@@ -44,16 +45,19 @@ type GoogleSheetMeta = {
 
 export async function GET(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
-  const role = await actorRole(actor);
-  if (role !== "superadmin" && role !== "admin" && role !== "pod") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   if (!projectId) {
     return NextResponse.json({ error: "projectId required" }, { status: 400 });
   }
   if (isDemoProject(projectId)) {
     return NextResponse.json(demoLeadsList());
+  }
+  const role = await actorRole(actor);
+  if (role !== "superadmin" && role !== "admin" && role !== "pod") {
+    const owns = await clientOwnsProject(actor, projectId);
+    if (!owns) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
   }
 
   await connectDB();
