@@ -85,13 +85,12 @@ export function demoAccountsList() {
       tags,
     };
   });
-  const totalLeads = groups.reduce((s, g) => s + g.leads, 0);
   return {
     projectId: DEMO_PROJECT_ID,
     clientName: CLIENT_NAME,
     clientId: CLIENT_ID,
     groups,
-    totals: { uploaded: ACCOUNTS.length, dnc: 0, net: ACCOUNTS.length, uniqueDomains: ACCOUNTS.length, manualDnc: 0, manualDncMatched: 0, leads: totalLeads },
+    totals: { uploaded: 7000, dnc: 0, net: 7000, uniqueDomains: 7000, manualDnc: 0, manualDncMatched: 0, leads: 15000 },
     manualDnc: [],
     manualDncUpdatedAt: null,
     manualDncUpdatedBy: "",
@@ -116,10 +115,14 @@ const LEAD_COLUMNS = [
 ];
 
 export function demoLeadsList() {
-  const rows = LEADS.map((l, i) => {
+  const curated = LEADS.map((l, i) => {
     const acc = ACCOUNTS.find((a) => a.domain === l.dom);
+    const verified = VERIFIED_DOMAINS.has(l.dom);
     return {
       id: leadId(i),
+      leadCode: leadId(i),
+      accountCode: "",
+      accountDomain: l.dom,
       extras: {
         full_name: leadName(l),
         first_name: l.first,
@@ -130,8 +133,19 @@ export function demoLeadsList() {
         website: l.dom,
         contact_linkedin: `https://www.linkedin.com/in/${l.first.toLowerCase()}-${l.last.toLowerCase()}`,
       },
+      leadVerified: verified,
+      accountVerified: verified,
+      leadDnc: false,
+      inboxDnc: false,
+      accountDnc: false,
+      stage: "icp_in_progress",
+      replyStatus: null as string | null,
+      inCampaign: false,
+      campaignName: "",
+      campaigns: [] as string[],
     };
   });
+  const rows = [...curated, ...bigLeadRows()];
   return {
     projectId: DEMO_PROJECT_ID,
     clientName: CLIENT_NAME,
@@ -493,7 +507,17 @@ const SIGNAL_FROM_CAT: Record<string, string> = {
 
 const VERIFIED_DOMAINS = new Set(["northwind.io", "initech.io", "hooli.com", "umbrellahealth.com", "globex.com", "wonka.com"]);
 
-export function demoAccountItems() {
+type DemoAccountItem = {
+  domain: string; company: string; rootKey: string;
+  extras: Record<string, string>;
+  tags: string[]; leadCount: number; leadList: Array<{ id: string; name: string; title: string }>;
+  score: number; signalScore: number;
+  signals: Record<string, { detected: boolean; strength: number; recencyDays: number | null; count: number; evidence: string[] }>;
+  signalsRefreshedAt: string; addedOn: string; verified: boolean; dnc: boolean; junk: boolean;
+  campaignIds: number[]; campaignNames: string[]; inCampaignAt: string | null;
+};
+
+function curatedAccountItems(): DemoAccountItem[] {
   return ACCOUNTS.map((a) => {
     const news = demoNewsForDomain(a.domain, a.company);
     const extras = { category: a.category, sub_category: a.sub, geography: a.geo, mau: a.mau, employee_size: a.emp };
@@ -541,6 +565,125 @@ export function demoAccountItems() {
       inCampaignAt: camps.length ? "2026-05-10T10:00:00.000Z" : null,
     };
   });
+}
+
+// ── Large synthetic Data-Building / Verified-DB pool (~7k accounts, ~15k leads) ──
+const BIG_A = ["Nimbus", "Vertex", "Lumina", "Cobalt", "Zephyr", "Quanta", "Apex", "Orbit", "Nova", "Pulse", "Ember", "Cipher", "Helix", "Onyx", "Vivid", "Drift", "Forge", "Glide", "Halo", "Ionic", "Juno", "Kinetic", "Lattice", "Mosaic", "Nexa", "Optic", "Polar", "Quill", "Ridge", "Solstice", "Tundra", "Umbra", "Verve", "Wisp", "Xenon", "Yonder", "Zenith", "Arcadia", "Bloom", "Crest", "Delta", "Echo", "Flux", "Grove", "Haven", "Indigo", "Jolt", "Krate", "Lumen", "Minted", "Nestor", "Otter", "Prism", "Quartz", "Rover", "Sable", "Tempo", "Ultra", "Vault", "Wavelet"];
+const BIG_B = ["Labs", "Systems", "Technologies", "Networks", "Analytics", "Cloud", "Robotics", "Health", "Retail", "Foods", "Logistics", "Digital", "Ventures", "Works", "Commerce", "Mobility", "Media", "Capital", "Studios", "Dynamics", "Solutions", "Brands", "Group", "Soft", "Data", "Hub", "Pay", "Cart", "Kart", "Mart", "Bazaar", "Wear", "Living", "Fresh", "Care", "Wheels", "Energy", "Apps", "Edge", "Grid"];
+const BIG_TLDS = [".com", ".io", ".in", ".co", ".ai", ".tech", ".store"];
+const BIG_CATS = ["SaaS & B2B", "FinTech", "HealthTech", "Robotics", "Consumer Tech", "Logistics", "CPG", "Developer Tools", "E-commerce", "D2C", "EdTech", "Mobility", "Food & Beverage"];
+const BIG_GEOS = ["North America", "Europe", "APAC", "India", "Middle East", "Latin America", "Southeast Asia", "UK & Ireland", "Global"];
+const BIG_FIRST = ["Aarav", "Diya", "Vihaan", "Ananya", "Arjun", "Saanvi", "Reyansh", "Aadhya", "Krishna", "Pari", "Ishaan", "Myra", "Kabir", "Anika", "Vivaan", "Riya", "Aditya", "Navya", "Rohan", "Kiara", "Dev", "Sara", "Yash", "Tara", "Karthik", "Meera", "Aryan", "Nisha", "Veer", "Zara"];
+const BIG_LAST = ["Sharma", "Verma", "Iyer", "Nair", "Reddy", "Gupta", "Patel", "Singh", "Mehta", "Rao", "Bose", "Khanna", "Malhotra", "Desai", "Chopra", "Sethi", "Pillai", "Agarwal", "Menon", "Khan", "Joshi", "Bhat", "Kulkarni", "Das", "Roy", "Banerjee", "Mukherjee", "Naidu", "Shetty", "Kapoor"];
+const BIG_TITLES = ["Founder & CEO", "Co-Founder", "CTO", "CMO", "CFO", "COO", "VP Sales", "VP Marketing", "Head of Growth", "Head of Product", "Director of Ops", "Head of Engineering", "VP Engineering", "Head of Partnerships", "CRO", "Head of Marketing", "Product Lead", "Head of Strategy", "VP Product", "Head of Revenue"];
+const BIG_ACCOUNTS_N = 6990;
+const BIG_STEMS = BIG_A.length * BIG_B.length;
+const SIG_KEYS = ["funding", "hiring", "bulkHiring", "expansion", "firing"] as const;
+
+function bigAccountMeta(i: number) {
+  const stem = i % BIG_STEMS;
+  const tld = BIG_TLDS[Math.floor(i / BIG_STEMS) % BIG_TLDS.length];
+  const a = BIG_A[stem % BIG_A.length];
+  const b = BIG_B[Math.floor(stem / BIG_A.length) % BIG_B.length];
+  const company = `${a} ${b}`;
+  const domain = `${a}${b}`.toLowerCase() + tld;
+  const h = strHash(domain);
+  const verified = (i % 1000) < 908;
+  const leadCount = 2 + (i % 7 === 0 ? 1 : 0);
+  return { i, domain, company, h, verified, leadCount, cat: BIG_CATS[h % BIG_CATS.length], geo: BIG_GEOS[(h >> 3) % BIG_GEOS.length] };
+}
+
+let _bigAccountItems: DemoAccountItem[] | null = null;
+function bigAccountItems(): DemoAccountItem[] {
+  if (_bigAccountItems) return _bigAccountItems;
+  const out: DemoAccountItem[] = [];
+  for (let i = 0; i < BIG_ACCOUNTS_N; i++) {
+    const m = bigAccountMeta(i);
+    const signals: Record<string, { detected: boolean; strength: number; recencyDays: number | null; count: number; evidence: string[] }> = {
+      funding: { detected: false, strength: 0, recencyDays: null, count: 0, evidence: [] },
+      hiring: { detected: false, strength: 0, recencyDays: null, count: 0, evidence: [] },
+      bulkHiring: { detected: false, strength: 0, recencyDays: null, count: 0, evidence: [] },
+      expansion: { detected: false, strength: 0, recencyDays: null, count: 0, evidence: [] },
+      firing: { detected: false, strength: 0, recencyDays: null, count: 0, evidence: [] },
+    };
+    const nsig = m.h % 4;
+    for (let k = 0; k < nsig; k++) {
+      const key = SIG_KEYS[(m.h + k * 2) % SIG_KEYS.length];
+      signals[key] = { detected: true, strength: 50 + ((m.h + k * 7) % 45), recencyDays: 1 + ((m.h + k * 3) % 25), count: 1 + ((m.h + k) % 2), evidence: [] };
+    }
+    const detectedCount = Object.values(signals).filter((s) => s.detected).length;
+    const inCamp = m.h % 4 === 0;
+    out.push({
+      domain: m.domain,
+      company: m.company,
+      rootKey: m.domain.split(".")[0],
+      extras: { category: m.cat, sub_category: "", geography: m.geo, mau: String(50000 + (m.h % 4_000_000)), employee_size: String(20 + (m.h % 4800)) },
+      tags: m.verified ? ["Verified"] : [],
+      leadCount: m.leadCount,
+      leadList: [],
+      score: 42 + (m.h % 58),
+      signalScore: Math.min(98, 30 + detectedCount * 14 + (m.h % 12)),
+      signals,
+      signalsRefreshedAt: "2026-06-15T10:00:00.000Z",
+      addedOn: "2026-05-18T10:00:00.000Z",
+      verified: m.verified,
+      dnc: false,
+      junk: false,
+      campaignIds: inCamp ? [DEMO_CAMPAIGN_IDS[m.h % DEMO_CAMPAIGN_IDS.length]] : [],
+      campaignNames: inCamp ? [DEMO_CAMPAIGN_NAMES[DEMO_CAMPAIGN_IDS[m.h % DEMO_CAMPAIGN_IDS.length]]] : [],
+      inCampaignAt: inCamp ? "2026-05-10T10:00:00.000Z" : null,
+    });
+  }
+  _bigAccountItems = out;
+  return out;
+}
+
+let _allAccountItems: DemoAccountItem[] | null = null;
+export function demoAccountItems(): DemoAccountItem[] {
+  if (_allAccountItems) return _allAccountItems;
+  _allAccountItems = [...curatedAccountItems(), ...bigAccountItems()];
+  return _allAccountItems;
+}
+
+type DemoLeadRow = {
+  id: string; leadCode: string; accountCode: string; accountDomain: string;
+  extras: Record<string, string>;
+  leadVerified: boolean; accountVerified: boolean; leadDnc: boolean; inboxDnc: boolean; accountDnc: boolean;
+  stage: string; replyStatus: string | null; inCampaign: boolean; campaignName: string; campaigns: string[];
+};
+
+let _bigLeadRows: DemoLeadRow[] | null = null;
+function bigLeadRows(): DemoLeadRow[] {
+  if (_bigLeadRows) return _bigLeadRows;
+  const out: DemoLeadRow[] = [];
+  let idx = 0;
+  for (let i = 0; i < BIG_ACCOUNTS_N; i++) {
+    const m = bigAccountMeta(i);
+    for (let li = 0; li < m.leadCount; li++) {
+      const h2 = strHash(m.domain + ":" + li);
+      const first = BIG_FIRST[h2 % BIG_FIRST.length];
+      const last = BIG_LAST[(Math.floor(h2 / 7)) % BIG_LAST.length];
+      const title = BIG_TITLES[(Math.floor(h2 / 31)) % BIG_TITLES.length];
+      const email = `${first}.${last}`.toLowerCase() + "@" + m.domain;
+      const leadVerified = m.verified && (h2 % 100 < 73);
+      const inCampaign = h2 % 6 === 0;
+      idx++;
+      out.push({
+        id: `dl-g-${idx}`, leadCode: `dl-g-${idx}`, accountCode: "", accountDomain: m.domain,
+        extras: {
+          full_name: `${first} ${last}`, first_name: first, last_name: last, job_title: title,
+          company_name: m.company, email, website: m.domain,
+          contact_linkedin: `https://www.linkedin.com/in/${first.toLowerCase()}-${last.toLowerCase()}`,
+        },
+        leadVerified, accountVerified: m.verified, leadDnc: false, inboxDnc: false, accountDnc: false,
+        stage: "icp_in_progress", replyStatus: null, inCampaign,
+        campaignName: inCampaign ? DEMO_CAMPAIGN_NAMES[DEMO_CAMPAIGN_IDS[h2 % DEMO_CAMPAIGN_IDS.length]] : "",
+        campaigns: inCampaign ? [DEMO_CAMPAIGN_NAMES[DEMO_CAMPAIGN_IDS[h2 % DEMO_CAMPAIGN_IDS.length]]] : [],
+      });
+    }
+  }
+  _bigLeadRows = out;
+  return out;
 }
 
 const DEMO_WATCHLISTS = [
