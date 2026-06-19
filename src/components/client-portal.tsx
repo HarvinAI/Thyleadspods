@@ -14,7 +14,6 @@ import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 import LookalikeSection from "@/components/client/lookalike-section";
 import AccountIntelligence from "@/components/client/account-intelligence";
 import ReportsOverview from "@/components/reports/reports-overview";
-import ClientLeadsPortal from "@/components/client/client-leads-portal";
 import ClientLeads from "@/components/client/client-leads";
 import { LeadAccountsSection } from "@/app/client/[id]/page";
 import ClientTemplatesPortal from "@/components/client/client-templates-portal";
@@ -173,6 +172,7 @@ export default function ClientPortal() {
   const [smartleadError, setSmartleadError] = useState("");
   const [activeTab, setActiveTab] = useState<PortalTab>("meetings");
   const [verifiedDbView, setVerifiedDbView] = useState<"accounts" | "leads">("accounts");
+  const [dataBuildingView, setDataBuildingView] = useState<"accounts" | "leads">("accounts");
   const [onboardingTab, setOnboardingTab] = useState<"none" | "intake">("none");
   const [intake, setIntake] = useState<{ id: string; clientName: string; status: "draft" | "sent" | "in_progress" | "submitted"; answers: IntakeAnswers } | null>(null);
   const [intakeLoading, setIntakeLoading] = useState(false);
@@ -526,7 +526,7 @@ export default function ClientPortal() {
       </aside>
 
       <div className={`flex-1 min-w-0 w-full ${safeTab === "inbox" ? "h-screen overflow-hidden" : "px-6 lg:px-10 py-6"}`}>
-        {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && safeTab !== "accounts" && (
+        {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && safeTab !== "accounts" && safeTab !== "leads" && (
           <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
             <div>
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
@@ -535,9 +535,7 @@ export default function ClientPortal() {
               <p className="text-sm text-slate-500 mt-1">
                 {safeTab === "campaigns"
                   ? "Live performance across your outbound campaigns"
-                  : safeTab === "leads"
-                      ? "Lead list managed by your Thyleads team"
-                      : safeTab === "watchlist"
+                  : safeTab === "watchlist"
                         ? "Curated account shortlists from your Thyleads team"
                         : safeTab === "templates"
                           ? "Email templates used across your campaigns"
@@ -642,7 +640,43 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "leads" && projectId && (
-          <ClientLeadsPortal projectId={projectId} clientName={user.name} />
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <h1 className="text-[20px] font-bold text-slate-900">Data Building</h1>
+              <div className="ml-auto inline-flex items-center gap-1 bg-slate-100 rounded-xl p-1">
+                <button
+                  onClick={() => setDataBuildingView("accounts")}
+                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${dataBuildingView === "accounts" ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                >
+                  Accounts
+                </button>
+                <button
+                  onClick={() => setDataBuildingView("leads")}
+                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${dataBuildingView === "leads" ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                >
+                  Leads
+                </button>
+              </div>
+            </div>
+            {dataBuildingView === "accounts" ? (
+              <LeadAccountsSection
+                projectId={projectId}
+                clientName={user.name}
+                actorEmail={user.email}
+                onOpenLead={() => {}}
+                hideStats
+                readOnly
+              />
+            ) : (
+              <ClientLeads
+                projectId={projectId}
+                clientName={user.name}
+                actorEmail={user.email}
+                hideStats
+                readOnly
+              />
+            )}
+          </div>
         )}
 
         {safeTab === "templates" && projectId && (
@@ -1604,17 +1638,18 @@ function DashboardView({
 
   const filtersAreActive = statusFilter !== "all" || monthFilter !== "all" || search.trim() !== "";
 
-  // ── Redesigned dashboard metrics ──
-  const DAY = 86_400_000;
+  // ── Redesigned dashboard metrics (month-over-month) ──
   const dateMs = (m: ClientDetail) => Date.parse(m.meetingDate || "");
+  const thisMonthStart = new Date(currentYear, now.getMonth(), 1).getTime();
+  const nextMonthStart = new Date(currentYear, now.getMonth() + 1, 1).getTime();
+  const prevMonthStart = new Date(currentYear, now.getMonth() - 1, 1).getTime();
   const countIn = (filter: (m: ClientDetail) => boolean, from: number, to: number) =>
     meetings.filter((m) => filter(m) && Number.isFinite(dateMs(m)) && dateMs(m) >= from && dateMs(m) < to).length;
   const trendPct = (filter: (m: ClientDetail) => boolean) => {
-    const t = now.getTime();
-    const last = countIn(filter, t - 7 * DAY, t + DAY);
-    const prev = countIn(filter, t - 14 * DAY, t - 7 * DAY);
-    if (prev === 0) return last > 0 ? 100 : 0;
-    return Math.round(((last - prev) / prev) * 1000) / 10;
+    const thisM = countIn(filter, thisMonthStart, nextMonthStart);
+    const lastM = countIn(filter, prevMonthStart, thisMonthStart);
+    if (lastM === 0) return thisM > 0 ? 100 : 0;
+    return Math.round(((thisM - lastM) / lastM) * 1000) / 10;
   };
   const trendTotal = trendPct(() => true);
   const trendPipeline = trendPct((m) => m.meetingStatus === "pipeline");
@@ -1642,11 +1677,10 @@ function DashboardView({
     }
     return [
       { name: "Happened", color: "#10b981", values: happened },
-      { name: "Scheduled", color: "#f59e0b", values: sched },
-      { name: "Pipeline", color: "#e11d48", values: pipe },
+      { name: "Scheduled", color: "#0ea5e9", values: sched },
+      { name: "Pipeline", color: "#f59e0b", values: pipe },
     ];
   })();
-  const nextMeeting = upcomingMeetings[0];
 
   return (
     <>
@@ -1715,8 +1749,8 @@ function DashboardView({
           </div>
           <div className="flex items-start gap-8 flex-wrap mb-4">
             <SummaryPct value={happenedPct} label="Happened Meeting" trend={trendDone} color="#10b981" />
-            <SummaryPct value={summaryScheduledPct} label="Scheduled" trend={trendScheduled} color="#f59e0b" />
-            <SummaryPct value={summaryPipelinePct} label="Pipeline" trend={trendPipeline} color="#e11d48" />
+            <SummaryPct value={summaryScheduledPct} label="Scheduled" trend={trendScheduled} color="#0ea5e9" />
+            <SummaryPct value={summaryPipelinePct} label="Pipeline" trend={trendPipeline} color="#f59e0b" />
           </div>
           <MeetingSummaryChart series={monthlySeries} labels={MONTH_NAMES.map((m) => m.slice(0, 3))} />
         </div>
@@ -1751,15 +1785,9 @@ function DashboardView({
                   );
                 })}
               </div>
-              {nextMeeting && (
-                <div className="mt-3 pt-3 border-t border-slate-100">
-                  {nextMeeting.meetingLink ? (
-                    <a href={nextMeeting.meetingLink} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"><Video size={13} /> Join next meeting</a>
-                  ) : (
-                    <button onClick={() => onOpen(nextMeeting)} className="w-full flex items-center justify-center px-3 py-2 text-[12.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded-lg">View details</button>
-                  )}
-                </div>
-              )}
+              <div className="mt-3 pt-3 border-t border-slate-100">
+                <button onClick={() => { setStatusFilter("scheduled"); setMonthFilter("all"); }} className="w-full flex items-center justify-center px-3 py-2 text-[12.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded-lg">View all upcoming meetings</button>
+              </div>
             </>
           )}
         </div>
@@ -1906,7 +1934,7 @@ function TrendStatCard({ label, value, trend, accent, active, onClick }: { label
       <div className="mt-2">
         <p className="text-[26px] font-extrabold text-slate-900 leading-none tabular-nums">{value.toLocaleString()}</p>
         <p className="mt-1.5 inline-flex items-center gap-1 text-[11px]">
-          <span className="text-slate-400 font-medium">Last week</span>
+          <span className="text-slate-400 font-medium">vs last month</span>
           <span className={`inline-flex items-center gap-0.5 font-semibold ${up ? "text-emerald-600" : "text-rose-600"}`}>{up ? <TrendingUp size={12} /> : <TrendingDown size={12} />}{Math.abs(trend)}%</span>
         </p>
       </div>
@@ -1954,6 +1982,7 @@ function SummaryPct({ value, label, trend, color }: { value: number; label: stri
 }
 
 function MeetingSummaryChart({ series, labels }: { series: Array<{ name: string; color: string; values: number[] }>; labels: string[] }) {
+  const [hovered, setHovered] = useState<number | null>(null);
   const w = 720, h = 220, padL = 26, padR = 12, padT = 10, padB = 22;
   const innerW = w - padL - padR, innerH = h - padT - padB;
   const max = Math.max(1, ...series.flatMap((s) => s.values));
@@ -1963,11 +1992,15 @@ function MeetingSummaryChart({ series, labels }: { series: Array<{ name: string;
   const path = (arr: number[]) => arr.map((v, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(v).toFixed(1)}`).join(" ");
   const areaPath = (arr: number[]) => `${path(arr)} L${xFor(n - 1).toFixed(1)},${(padT + innerH).toFixed(1)} L${xFor(0).toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
   const ticks = 4;
+  const band = innerW / Math.max(1, n - 1);
   const hasData = series.some((s) => s.values.some((v) => v > 0));
+  const tw = 132, rowH = 15, th = 22 + series.length * rowH;
+  const tx = hovered === null ? 0 : Math.min(Math.max(xFor(hovered) + 10, padL), w - tw - 4);
+  const ty = padT + 4;
   return (
     <div>
       {hasData ? (
-        <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto">
+        <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto" onMouseLeave={() => setHovered(null)}>
           <defs>
             {series.map((s) => (
               <linearGradient key={s.name} id={`ms-${s.name}`} x1="0" y1="0" x2="0" y2="1">
@@ -1986,10 +2019,26 @@ function MeetingSummaryChart({ series, labels }: { series: Array<{ name: string;
               </g>
             );
           })}
-          {labels.map((lbl, i) => <text key={i} x={xFor(i)} y={padT + innerH + 14} fontSize="8.5" fill="#94a3b8" textAnchor="middle">{lbl}</text>)}
+          {labels.map((lbl, i) => <text key={i} x={xFor(i)} y={padT + innerH + 14} fontSize="8.5" fill={hovered === i ? "#0f172a" : "#94a3b8"} fontWeight={hovered === i ? 700 : 400} textAnchor="middle">{lbl}</text>)}
           {series.map((s) => <path key={`a-${s.name}`} d={areaPath(s.values)} fill={`url(#ms-${s.name})`} stroke="none" />)}
           {series.map((s) => <path key={s.name} d={path(s.values)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" />)}
           {series.map((s) => s.values.map((v, i) => v > 0 ? <circle key={`${s.name}-${i}`} cx={xFor(i)} cy={yFor(v)} r={2.6} fill="#fff" stroke={s.color} strokeWidth={1.6} /> : null))}
+          {hovered !== null && (
+            <g>
+              <line x1={xFor(hovered)} x2={xFor(hovered)} y1={padT} y2={padT + innerH} stroke="#cbd5e1" strokeDasharray="3 3" />
+              {series.map((s) => <circle key={`hv-${s.name}`} cx={xFor(hovered)} cy={yFor(s.values[hovered])} r={3.8} fill={s.color} stroke="#fff" strokeWidth={1.6} />)}
+              <rect x={tx} y={ty} width={tw} height={th} rx={7} fill="#0f172a" opacity="0.93" />
+              <text x={tx + 9} y={ty + 15} fontSize="9.5" fontWeight={700} fill="#fff">{labels[hovered]}</text>
+              {series.map((s, si) => (
+                <g key={`tt-${s.name}`}>
+                  <circle cx={tx + 12} cy={ty + 24 + si * rowH} r={3} fill={s.color} />
+                  <text x={tx + 20} y={ty + 27 + si * rowH} fontSize="9" fill="#cbd5e1">{s.name}</text>
+                  <text x={tx + tw - 9} y={ty + 27 + si * rowH} fontSize="9.5" fontWeight={700} fill="#fff" textAnchor="end">{s.values[hovered]}</text>
+                </g>
+              ))}
+            </g>
+          )}
+          {labels.map((_, i) => <rect key={`band-${i}`} x={xFor(i) - band / 2} y={padT} width={band} height={innerH} fill="transparent" onMouseEnter={() => setHovered(i)} />)}
         </svg>
       ) : (
         <div className="h-[200px] flex items-center justify-center text-[12px] text-slate-400">No meeting activity to chart yet.</div>
