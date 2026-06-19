@@ -58,13 +58,13 @@ function buildMeetingSeed() {
   const titles = ["Head of Growth", "VP RevOps", "Director of Product", "Head of CX", "Head of Marketing", "VP Engineering", "Head of Lifecycle", "Director of Sales", "Head of Strategy", "VP Customer Success", "Head of Performance", "CEO", "COO", "CMO", "Head of RevOps", "VP Product"];
   const reps = ["Akash Singh", "Riya Nair", "Karan Bhatia", "Sara Khan"];
   const plan = [
-    { status: "done", count: 21, dayStart: 1, dayEnd: 18 },
+    { status: "done", count: 25, dayStart: 1, dayEnd: 18 },
     { status: "scheduled", count: 11, dayStart: 19, dayEnd: 30 },
     { status: "pipeline", count: 5, dayStart: 10, dayEnd: 30 },
     { status: "signupCompleted", count: 3, dayStart: 3, dayEnd: 15 },
     { status: "signupInitiated", count: 2, dayStart: 8, dayEnd: 16 },
     { status: "noShow", count: 2, dayStart: 4, dayEnd: 14 },
-    { status: "notInterested", count: 1, dayStart: 5, dayEnd: 16 },
+    { status: "notInterested", count: 2, dayStart: 5, dayEnd: 16 },
   ];
   const out: Array<{ meetingId: string; companyName: string; contactName: string; contactTitle: string; contactEmail: string; contactNumber: string; meetingDate: string; meetingTime: string; meetingStatus: string; geo: string; salesRep: string; accountManager: string }> = [];
   let n = 0;
@@ -158,9 +158,9 @@ export async function seedDemoClient(actorEmail: string): Promise<SeedSummary> {
         monthlyTargetExternal: 30,
         weeklyTargetExternal: 8,
         monthlyTargetInternal: 25,
-        targetsAchieved: 21,
-        meetingCompleted: 21,
-        meetingBooked: 45,
+        targetsAchieved: 25,
+        meetingCompleted: 25,
+        meetingBooked: 50,
         smartleadCampaignIds: ["9001", "9002", "9003", "9004", "9005", "9006", "9007", "9008", "9009"],
         clientPortalTabs: [...ALL_PORTAL_TABS],
         accountManagerEmail: actorEmail,
