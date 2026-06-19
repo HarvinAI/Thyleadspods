@@ -1661,15 +1661,15 @@ function DashboardView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
-        <div className="lg:col-span-2 grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4 items-stretch">
+        <div className="lg:col-span-2 self-stretch grid grid-cols-2 lg:grid-cols-4 gap-3 auto-rows-fr">
           <TrendStatCard label="Total Meetings" value={totalInScope} trend={trendTotal} accent="#6800FF" active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
           <TrendStatCard label="Pipeline" value={pipelineCount} trend={trendPipeline} accent="#f59e0b" active={statusFilter === "pipeline"} onClick={() => setStatusFilter((p) => p === "pipeline" ? "all" : "pipeline")} />
           <TrendStatCard label="Scheduled" value={scheduledCount} trend={trendScheduled} accent="#0ea5e9" active={statusFilter === "scheduled"} onClick={() => setStatusFilter((p) => p === "scheduled" ? "all" : "scheduled")} />
           <TrendStatCard label="Meeting Happened" value={doneCount} trend={trendDone} accent="#10b981" active={statusFilter === "done"} onClick={() => setStatusFilter((p) => p === "done" ? "all" : "done")} />
         </div>
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 flex items-center justify-center">
-          <SatisfactionGauge pct={satisfaction} />
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-4 flex items-center">
+          <SatisfactionGauge pct={satisfaction} sub={`${allTimeDoneCount} of ${allTimeDoneCount + allTimeNoShow + allTimeNotInterested} held`} />
         </div>
       </div>
 
@@ -1867,29 +1867,40 @@ function DashboardView({
 function TrendStatCard({ label, value, trend, accent, active, onClick }: { label: string; value: number; trend: number; accent: string; active: boolean; onClick: () => void }) {
   const up = trend >= 0;
   return (
-    <button onClick={onClick} className={`text-left bg-white border rounded-2xl shadow-sm p-4 transition-all ${active ? "border-[#6800FF] ring-2 ring-[#6800FF]/15" : "border-slate-200 hover:border-slate-300"}`}>
+    <button onClick={onClick} className={`text-left bg-white border rounded-2xl shadow-sm px-4 py-3.5 flex flex-col justify-between h-full transition-all ${active ? "border-[#6800FF] ring-2 ring-[#6800FF]/15" : "border-slate-200 hover:border-slate-300"}`}>
       <p className="text-[11px] font-semibold text-slate-500 inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: accent }} /> {label}</p>
-      <p className="text-[28px] font-extrabold text-slate-900 leading-none mt-2 tabular-nums">{value.toLocaleString()}</p>
-      <p className="mt-2 inline-flex items-center gap-1 text-[11px]">
-        <span className="text-slate-400 font-medium">Last week</span>
-        <span className={`inline-flex items-center gap-0.5 font-semibold ${up ? "text-emerald-600" : "text-rose-600"}`}>{up ? <TrendingUp size={12} /> : <TrendingDown size={12} />}{Math.abs(trend)}%</span>
-      </p>
+      <div className="mt-2">
+        <p className="text-[26px] font-extrabold text-slate-900 leading-none tabular-nums">{value.toLocaleString()}</p>
+        <p className="mt-1.5 inline-flex items-center gap-1 text-[11px]">
+          <span className="text-slate-400 font-medium">Last week</span>
+          <span className={`inline-flex items-center gap-0.5 font-semibold ${up ? "text-emerald-600" : "text-rose-600"}`}>{up ? <TrendingUp size={12} /> : <TrendingDown size={12} />}{Math.abs(trend)}%</span>
+        </p>
+      </div>
     </button>
   );
 }
 
-function SatisfactionGauge({ pct }: { pct: number }) {
-  const size = 168, stroke = 14, r = (size - stroke) / 2, c = 2 * Math.PI * r;
-  const dash = (Math.max(0, Math.min(100, pct)) / 100) * c;
+function SatisfactionGauge({ pct, sub }: { pct: number; sub?: string }) {
+  const size = 96, stroke = 9, r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(100, Math.round(pct)));
+  const dash = (v / 100) * c;
+  const color = v >= 80 ? "#10b981" : v >= 60 ? "#f59e0b" : "#ef4444";
+  const status = v >= 80 ? "Excellent" : v >= 60 ? "Good" : "Needs attention";
   return (
-    <div className="relative" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="#eef2f7" strokeWidth={stroke} fill="none" />
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="#f5b800" strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={`${dash} ${c}`} />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-[32px] font-extrabold text-slate-900 leading-none tabular-nums">{pct}%</span>
-        <span className="text-[11px] font-medium text-slate-500 mt-1">Meeting Satisfactory</span>
+    <div className="flex items-center gap-4 w-full">
+      <div className="relative shrink-0" style={{ width: size, height: size }}>
+        <svg width={size} height={size} className="-rotate-90">
+          <circle cx={size / 2} cy={size / 2} r={r} stroke="#eef2f7" strokeWidth={stroke} fill="none" />
+          <circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={`${dash} ${c}`} />
+        </svg>
+        <div className="absolute inset-0 flex items-center justify-center">
+          <span className="text-[20px] font-extrabold text-slate-900 tabular-nums">{v}%</span>
+        </div>
+      </div>
+      <div className="min-w-0">
+        <p className="text-[13.5px] font-bold text-slate-900">Meeting Satisfactory</p>
+        {sub && <p className="text-[11px] text-slate-500 mt-0.5">{sub}</p>}
+        <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold mt-1.5" style={{ color }}><span className="w-1.5 h-1.5 rounded-full" style={{ background: color }} />{status}</p>
       </div>
     </div>
   );
@@ -1916,12 +1927,21 @@ function MeetingSummaryChart({ series, labels }: { series: Array<{ name: string;
   const xFor = (i: number) => padL + (i / Math.max(1, n - 1)) * innerW;
   const yFor = (v: number) => padT + innerH - (v / max) * innerH;
   const path = (arr: number[]) => arr.map((v, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(v).toFixed(1)}`).join(" ");
+  const areaPath = (arr: number[]) => `${path(arr)} L${xFor(n - 1).toFixed(1)},${(padT + innerH).toFixed(1)} L${xFor(0).toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
   const ticks = 4;
   const hasData = series.some((s) => s.values.some((v) => v > 0));
   return (
     <div>
       {hasData ? (
         <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto">
+          <defs>
+            {series.map((s) => (
+              <linearGradient key={s.name} id={`ms-${s.name}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={s.color} stopOpacity="0.18" />
+                <stop offset="100%" stopColor={s.color} stopOpacity="0" />
+              </linearGradient>
+            ))}
+          </defs>
           {Array.from({ length: ticks + 1 }, (_, i) => {
             const y = padT + (i / ticks) * innerH;
             const value = Math.round(max - (i / ticks) * max);
@@ -1933,7 +1953,9 @@ function MeetingSummaryChart({ series, labels }: { series: Array<{ name: string;
             );
           })}
           {labels.map((lbl, i) => <text key={i} x={xFor(i)} y={padT + innerH + 14} fontSize="8.5" fill="#94a3b8" textAnchor="middle">{lbl}</text>)}
-          {series.map((s) => <path key={s.name} d={path(s.values)} fill="none" stroke={s.color} strokeWidth={2} />)}
+          {series.map((s) => <path key={`a-${s.name}`} d={areaPath(s.values)} fill={`url(#ms-${s.name})`} stroke="none" />)}
+          {series.map((s) => <path key={s.name} d={path(s.values)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" />)}
+          {series.map((s) => s.values.map((v, i) => v > 0 ? <circle key={`${s.name}-${i}`} cx={xFor(i)} cy={yFor(v)} r={2.6} fill="#fff" stroke={s.color} strokeWidth={1.6} /> : null))}
         </svg>
       ) : (
         <div className="h-[200px] flex items-center justify-center text-[12px] text-slate-400">No meeting activity to chart yet.</div>
