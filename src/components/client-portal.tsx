@@ -1661,8 +1661,8 @@ function DashboardView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-4">
-        <div className="xl:col-span-2 grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+        <div className="lg:col-span-2 grid grid-cols-2 lg:grid-cols-4 gap-3">
           <TrendStatCard label="Total Meetings" value={totalInScope} trend={trendTotal} accent="#6800FF" active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
           <TrendStatCard label="Pipeline" value={pipelineCount} trend={trendPipeline} accent="#f59e0b" active={statusFilter === "pipeline"} onClick={() => setStatusFilter((p) => p === "pipeline" ? "all" : "pipeline")} />
           <TrendStatCard label="Scheduled" value={scheduledCount} trend={trendScheduled} accent="#0ea5e9" active={statusFilter === "scheduled"} onClick={() => setStatusFilter((p) => p === "scheduled" ? "all" : "scheduled")} />
@@ -1673,8 +1673,8 @@ function DashboardView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-6">
-        <div className="xl:col-span-2 bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
           <div className="flex items-center gap-2 mb-3">
             <span className="w-7 h-7 rounded-lg bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><BarChart3 size={15} /></span>
             <h3 className="text-[15px] font-bold text-slate-900">Meeting Summary</h3>
@@ -1686,28 +1686,47 @@ function DashboardView({
           </div>
           <MeetingSummaryChart series={monthlySeries} labels={MONTH_NAMES.map((m) => m.slice(0, 3))} />
         </div>
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 flex flex-col">
-          <h3 className="text-[13px] font-bold text-slate-900 mb-3">Scheduled Priorities</h3>
-          {nextMeeting ? (
-            <div className="flex-1 flex flex-col">
-              <div className="flex items-center gap-2.5 mb-3">
-                <span className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"><Calendar size={16} /></span>
-                <div className="min-w-0">
-                  <p className="text-[13.5px] font-semibold text-slate-900 truncate">{nextMeeting.companyName || "Upcoming meeting"}</p>
-                  <p className="text-[11px] text-slate-500">{nextMeeting.meetingDate || ""}{nextMeeting.meetingTime ? ` · ${nextMeeting.meetingTime}` : ""}</p>
-                </div>
-              </div>
-              <p className="text-[11.5px] text-slate-500 mb-4 inline-flex items-center gap-1.5"><Users size={13} className="text-slate-400" /> {nextMeeting.contactName || "Your team"}{nextMeeting.salesRep ? ` · ${nextMeeting.salesRep}` : ""}</p>
-              <div className="mt-auto">
-                {nextMeeting.meetingLink ? (
-                  <a href={nextMeeting.meetingLink} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"><Video size={13} /> Join Meeting Now</a>
-                ) : (
-                  <button onClick={() => onOpen(nextMeeting)} className="w-full flex items-center justify-center px-3 py-2 text-[12.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded-lg">View details</button>
-                )}
-              </div>
-            </div>
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 flex flex-col min-h-0">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-[14px] font-bold text-slate-900">Scheduled Priorities</h3>
+            <span className="text-[10.5px] tabular-nums text-slate-400">{upcomingMeetings.length}</span>
+          </div>
+          {upcomingMeetings.length === 0 ? (
+            <p className="text-[12px] text-slate-400 py-8 text-center flex-1 flex items-center justify-center">No upcoming meetings scheduled.</p>
           ) : (
-            <p className="text-[12px] text-slate-400 py-6 text-center flex-1 flex items-center justify-center">No upcoming meetings scheduled.</p>
+            <>
+              <div className="flex-1 min-h-0 space-y-2 overflow-y-auto -mr-1 pr-1">
+                {upcomingMeetings.slice(0, 10).map((m, i) => {
+                  const parts = (m.meetingDate || "").split("-");
+                  const mon = parts[1] ? MONTH_NAMES[Number(parts[1]) - 1]?.slice(0, 3) : "";
+                  const day = parts[2] || "";
+                  return (
+                    <button key={m.id || m.meetingId || i} onClick={() => onOpen(m)} className="w-full text-left flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-100 hover:border-[#6800FF]/30 hover:bg-violet-50/40 transition-colors">
+                      <span className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex flex-col items-center justify-center shrink-0 leading-none">
+                        <span className="text-[8px] font-bold uppercase">{mon}</span>
+                        <span className="text-[13px] font-bold">{day}</span>
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[12.5px] font-semibold text-slate-900 truncate">{m.companyName || "Meeting"}</p>
+                        <p className="text-[10.5px] text-slate-500 truncate">{m.meetingTime || ""}{m.contactName ? ` · ${m.contactName}` : ""}</p>
+                      </div>
+                      {m.meetingLink ? (
+                        <a href={m.meetingLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="shrink-0 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#6800FF] hover:underline"><Video size={11} /> Join</a>
+                      ) : <ChevronRight size={14} className="text-slate-300 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+              {nextMeeting && (
+                <div className="mt-3 pt-3 border-t border-slate-100">
+                  {nextMeeting.meetingLink ? (
+                    <a href={nextMeeting.meetingLink} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"><Video size={13} /> Join next meeting</a>
+                  ) : (
+                    <button onClick={() => onOpen(nextMeeting)} className="w-full flex items-center justify-center px-3 py-2 text-[12.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded-lg">View details</button>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
