@@ -1585,6 +1585,9 @@ function DashboardView({
   const signupInitiatedCount = meetings.filter((m) => m.meetingStatus === "signupInitiated").length;
   const signupCompletedCount = meetings.filter((m) => m.meetingStatus === "signupCompleted").length;
   const firstTxnCount = meetings.filter((m) => m.meetingStatus === "firstTransactionDone").length;
+  const signupInitiatedScoped = monthScopedMeetings.filter((m) => m.meetingStatus === "signupInitiated").length;
+  const signupCompletedScoped = monthScopedMeetings.filter((m) => m.meetingStatus === "signupCompleted").length;
+  const firstTxnScoped = monthScopedMeetings.filter((m) => m.meetingStatus === "firstTransactionDone").length;
   const donePctOfTarget = monthlyTarget > 0 ? Math.round((doneCount / monthlyTarget) * 100) : 0;
 
   const monthOptions = Array.from(new Set(meetings
@@ -1682,6 +1685,20 @@ function DashboardView({
     ];
   })();
 
+  const statCards: Array<{ key: typeof statusFilter; label: string; value: number; trend: number; accent: string }> = isWise ? [
+    { key: "pipeline", label: "Pipeline", value: pipelineCount, trend: trendPipeline, accent: "#f59e0b" },
+    { key: "scheduled", label: "Scheduled", value: scheduledCount, trend: trendScheduled, accent: "#0ea5e9" },
+    { key: "done", label: "Meeting Happened", value: doneCount, trend: trendDone, accent: "#10b981" },
+    { key: "signupInitiated", label: "Signup Initiated", value: signupInitiatedScoped, trend: trendPct((m) => m.meetingStatus === "signupInitiated"), accent: "#8b5cf6" },
+    { key: "signupCompleted", label: "Signup Completed", value: signupCompletedScoped, trend: trendPct((m) => m.meetingStatus === "signupCompleted"), accent: "#22c55e" },
+    { key: "firstTransactionDone", label: "First Transaction", value: firstTxnScoped, trend: trendPct((m) => m.meetingStatus === "firstTransactionDone"), accent: "#ec4899" },
+  ] : [
+    { key: "all", label: "Total Meetings", value: totalInScope, trend: trendTotal, accent: "#6800FF" },
+    { key: "pipeline", label: "Pipeline", value: pipelineCount, trend: trendPipeline, accent: "#f59e0b" },
+    { key: "scheduled", label: "Scheduled", value: scheduledCount, trend: trendScheduled, accent: "#0ea5e9" },
+    { key: "done", label: "Meeting Happened", value: doneCount, trend: trendDone, accent: "#10b981" },
+  ];
+
   return (
     <>
       <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
@@ -1730,11 +1747,18 @@ function DashboardView({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4 items-stretch">
-        <div className="lg:col-span-2 self-stretch grid grid-cols-2 lg:grid-cols-4 gap-3 auto-rows-fr">
-          <TrendStatCard label="Total Meetings" value={totalInScope} trend={trendTotal} accent="#6800FF" active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
-          <TrendStatCard label="Pipeline" value={pipelineCount} trend={trendPipeline} accent="#f59e0b" active={statusFilter === "pipeline"} onClick={() => setStatusFilter((p) => p === "pipeline" ? "all" : "pipeline")} />
-          <TrendStatCard label="Scheduled" value={scheduledCount} trend={trendScheduled} accent="#0ea5e9" active={statusFilter === "scheduled"} onClick={() => setStatusFilter((p) => p === "scheduled" ? "all" : "scheduled")} />
-          <TrendStatCard label="Meeting Happened" value={doneCount} trend={trendDone} accent="#10b981" active={statusFilter === "done"} onClick={() => setStatusFilter((p) => p === "done" ? "all" : "done")} />
+        <div className={`lg:col-span-2 self-stretch grid grid-cols-2 ${isWise ? "lg:grid-cols-3" : "lg:grid-cols-4"} gap-3 auto-rows-fr`}>
+          {statCards.map((c) => (
+            <TrendStatCard
+              key={c.key}
+              label={c.label}
+              value={c.value}
+              trend={c.trend}
+              accent={c.accent}
+              active={statusFilter === c.key}
+              onClick={() => setStatusFilter((p) => c.key === "all" ? "all" : (p === c.key ? "all" : c.key))}
+            />
+          ))}
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-4 flex items-center">
           <SatisfactionGauge pct={satisfaction} sub={`${allTimeDoneCount} of ${allTimeDoneCount + allTimeNoShow + allTimeNotInterested} held`} />
@@ -1799,7 +1823,7 @@ function DashboardView({
             <h2 className="text-base font-bold text-slate-900">{tableFlipped ? "Drop-offs · Not Interested & No Show" : "Meeting Details"}</h2>
             {!tableFlipped && (
               <div className="flex items-center gap-1.5">
-                {([["all", "All"], ["pipeline", MEETING_STATUS_LABELS.pipeline], ["scheduled", MEETING_STATUS_LABELS.scheduled], ["done", "Happened"]] as Array<[typeof statusFilter, string]>).map(([k, lbl]) => (
+                {(([["all", "All"], ...statCards.filter((c) => c.key !== "all").map((c) => [c.key, c.label] as [typeof statusFilter, string])]) as Array<[typeof statusFilter, string]>).map(([k, lbl]) => (
                   <button key={k} onClick={() => setStatusFilter(k)} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded-lg border transition-colors ${statusFilter === k ? "bg-[#6800FF] text-white border-[#6800FF]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}>{lbl}</button>
                 ))}
               </div>
