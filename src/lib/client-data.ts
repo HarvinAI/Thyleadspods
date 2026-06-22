@@ -32,7 +32,6 @@ export const THYLEADS_PIPELINE_STATUSES: MeetingStatus[] = [
   "pipeline",
   "scheduled",
   "done",
-  "postMeetingFollowups",
   "opportunity",
   "contractSent",
   "dealWon",
@@ -166,6 +165,7 @@ export interface ClientDetail {
   meetingDate: string;
   meetingTime: string;
   meetingStatus: MeetingStatus;
+  contractAmount?: number;
   meetingLink: string;
   companyName: string;
   contactName: string;

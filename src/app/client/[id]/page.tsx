@@ -76,6 +76,11 @@ function TabSkeleton() {
 
 const GEO_OPTIONS = ["India", "US", "UK", "UAE", "Canada", "Australia", "APAC", "EMEA", "Global"];
 
+function formatAmount(n: number): string {
+  if (!n) return "—";
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
+}
+
 const BASE_CONTACT_COLS = [
   { label: "Company Name", short: "Company", bp: 130, w: 180 },
   { label: "Month", short: "Mon", bp: 90, w: 100 },
@@ -139,12 +144,16 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const clientName = project?.clientName ?? records[0]?.clientName ?? "Unknown Client";
   const isPazo = isPazoClient(clientName);
   const contactCols = useMemo(() => {
-    if (!isPazo) return BASE_CONTACT_COLS;
     const cols = [...BASE_CONTACT_COLS];
-    const repIdx = cols.findIndex((c) => c.label === "Thyleads Rep");
-    cols.splice(repIdx + 1, 0, { label: "Pazo Rep", short: "Pazo Rep", bp: 110, w: 140 });
+    if (isPazo) {
+      const repIdx = cols.findIndex((c) => c.label === "Thyleads Rep");
+      cols.splice(repIdx + 1, 0, { label: "Pazo Rep", short: "Pazo Rep", bp: 110, w: 140 });
+    }
+    if (isThyLeadsClient(clientName)) {
+      cols.push({ label: "Amount", short: "Amt", bp: 90, w: 130 });
+    }
     return cols;
-  }, [isPazo]);
+  }, [isPazo, clientName]);
   const contactResize = useResizableCols(contactCols.map((c) => c.w));
   const podLabel = project?.assignedPod ? (podMap[project.assignedPod]?.name ?? "") : "";
 
@@ -274,6 +283,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const { setCollapsed: setMainSidebarCollapsed } = useSidebar();
   useEffect(() => { setMainSidebarCollapsed(true); }, [setMainSidebarCollapsed]);
   const [clientRemarks, setClientRemarks] = useState<Record<string, { remark: string; updatedAt: string; updatedBy: string }>>({});
+  const [amountPrompt, setAmountPrompt] = useState<{ id: string; company: string } | null>(null);
+  const [amountInput, setAmountInput] = useState("");
   const [celebration, setCelebration] = useState<string | null>(null);
   const [smartleadIdsDraft, setSmartleadIdsDraft] = useState("");
   const [smartleadSaving, setSmartleadSaving] = useState(false);
@@ -1005,7 +1016,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     { status: "pipeline", label: MEETING_STATUS_LABELS.pipeline, short: "Pipeline", value: monthCounts.pipeline },
                     { status: "scheduled", label: MEETING_STATUS_LABELS.scheduled, short: "Scheduled", value: monthCounts.scheduled },
                     { status: "done", label: MEETING_STATUS_LABELS.done, short: "Meeting", value: monthCounts.done },
-                    { status: "postMeetingFollowups", label: MEETING_STATUS_LABELS.postMeetingFollowups, short: "Post-Mtg", value: monthCounts.postMeetingFollowups },
                     { status: "opportunity", label: MEETING_STATUS_LABELS.opportunity, short: "Opp.", value: monthCounts.opportunity },
                     { status: "contractSent", label: MEETING_STATUS_LABELS.contractSent, short: "Contract", value: monthCounts.contractSent },
                     { status: "dealWon", label: MEETING_STATUS_LABELS.dealWon, short: "Won", value: monthCounts.dealWon },
@@ -1204,7 +1214,14 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         {isPod ? (
                           <select
                             value={r.meetingStatus}
-                            onChange={(e) => updateDetail(id, r.id, { meetingStatus: e.target.value as MeetingStatus })}
+                            onChange={(e) => {
+                              const v = e.target.value as MeetingStatus;
+                              updateDetail(id, r.id, { meetingStatus: v });
+                              if (v === "opportunity" && isThyLeads) {
+                                setAmountPrompt({ id: r.id, company: r.companyName });
+                                setAmountInput(r.contractAmount ? String(r.contractAmount) : "");
+                              }
+                            }}
                             className={`px-2 py-0.5 rounded-md text-xs font-medium border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#6800FF]/30 appearance-none pr-5 bg-[length:8px_8px] bg-no-repeat bg-[right_0.4rem_center] ${STATUS_BADGE_CLASS[r.meetingStatus]}`}
                             style={{ backgroundImage: "url(\"data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E\")" }}
                             title="Update meeting status"
@@ -1230,6 +1247,19 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <td className="px-4 py-3 text-slate-500 overflow-hidden truncate">{r.contactTitle}</td>
                     <td className="px-4 py-3 overflow-hidden truncate"><a href={`mailto:${r.contactEmail}`} className="text-[#6800FF] hover:text-indigo-800">{r.contactEmail}</a></td>
                     <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.contactNumber}</td>
+                    {isThyLeads && (
+                      <td className="px-4 py-3 overflow-hidden truncate tabular-nums">
+                        {r.contractAmount ? (
+                          isPod ? (
+                            <button onClick={() => { setAmountPrompt({ id: r.id, company: r.companyName }); setAmountInput(String(r.contractAmount)); }} className="font-semibold text-slate-900 hover:text-[#6800FF] hover:underline">{formatAmount(r.contractAmount)}</button>
+                          ) : <span className="font-semibold text-slate-900">{formatAmount(r.contractAmount)}</span>
+                        ) : (
+                          isPod && (r.meetingStatus === "opportunity" || r.meetingStatus === "contractSent" || r.meetingStatus === "dealWon")
+                            ? <button onClick={() => { setAmountPrompt({ id: r.id, company: r.companyName }); setAmountInput(""); }} className="text-[11px] font-semibold text-[#6800FF] hover:underline">+ Add</button>
+                            : <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                    )}
                     {isPod && (
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -1432,6 +1462,32 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         </main>
       </div>
+
+      {amountPrompt && (
+        <>
+          <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={() => setAmountPrompt(null)} />
+          <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 p-6">
+            <h3 className="text-lg font-bold text-slate-900">Contract Amount</h3>
+            <p className="text-[12.5px] text-slate-500 mt-0.5 mb-4">Deal value for <span className="font-semibold text-slate-700">{amountPrompt.company || "this account"}</span> moving to Opportunity.</p>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-semibold">₹</span>
+              <input
+                type="number"
+                autoFocus
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { const id2 = amountPrompt.id; updateDetail(id, id2, { contractAmount: Math.max(0, Math.round(Number(amountInput) || 0)) }); setAmountPrompt(null); } }}
+                placeholder="Contract amount"
+                className="w-full pl-7 pr-3 py-2.5 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 mt-5">
+              <button onClick={() => setAmountPrompt(null)} className="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
+              <button onClick={() => { const id2 = amountPrompt.id; updateDetail(id, id2, { contractAmount: Math.max(0, Math.round(Number(amountInput) || 0)) }); setAmountPrompt(null); }} className="px-4 py-2 text-sm font-medium text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">Save amount</button>
+            </div>
+          </div>
+        </>
+      )}
 
       {visibilityOpen && project && (
         <PortalVisibilityModal
@@ -2056,20 +2112,29 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
       let cursor: number | null = 0;
       const acc: PagedAccount[] = [];
       let meta: Record<string, unknown> | null = null;
+      let completed = true;
       const verifiedParam = watchlistId ? `&watchlist=${encodeURIComponent(watchlistId)}&withDnc=1` : verifiedOnly ? "&verified=true" : "&withDnc=1";
       const sheetParam = sheetOnly ? "&source=sheet" : "";
       while (cursor != null) {
         const res: Response = await fetch(`/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&limit=${PAGE}&cursor=${cursor}&sort=final_score_desc${verifiedParam}${sheetParam}`, { cache: "no-store" });
         const json: { items?: PagedAccount[]; nextCursor?: number | null; error?: string } & Record<string, unknown> = await res.json();
         if (my !== reqId.current) return;
-        if (!res.ok) { if (!cached) setError(json.error || "Failed to load accounts"); break; }
+        if (!res.ok) { if (!cached) setError(json.error || "Failed to load accounts"); completed = false; break; }
         for (const it of (json.items || [])) acc.push(it);
         if (cursor === 0) meta = json;
+        cursor = typeof json.nextCursor === "number" ? json.nextCursor : null;
+        if (!cached) {
+          const built = buildAccountsData(acc, meta);
+          setData(built);
+          ACCOUNTS_CACHE.set(cacheKey, built);
+          setLoading(false);
+        }
+      }
+      if (completed) {
         const built = buildAccountsData(acc, meta);
         setData(built);
         ACCOUNTS_CACHE.set(cacheKey, built);
         setLoading(false);
-        cursor = typeof json.nextCursor === "number" ? json.nextCursor : null;
       }
     } catch (e) {
       if (my === reqId.current && !cached) setError(e instanceof Error ? e.message : "Network error");
@@ -2623,28 +2688,31 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   });
   const virtualRows = rowVirtualizer.getVirtualItems();
   const virtualTotal = rowVirtualizer.getTotalSize();
-  const acctScrollRestored = useRef(false);
+  const acctScrollTarget = useRef<number | null>(null);
   useEffect(() => {
-    if (acctScrollRestored.current || loading) return;
     const saved = sessionStorage.getItem(acctScrollKey);
-    const top = saved ? parseInt(saved, 10) : 0;
-    if (!top) { acctScrollRestored.current = true; sessionStorage.removeItem(acctScrollKey); return; }
+    acctScrollTarget.current = saved ? (parseInt(saved, 10) || null) : null;
+    if (saved) sessionStorage.removeItem(acctScrollKey);
+  }, [acctScrollKey]);
+  useEffect(() => {
+    if (loading || refreshing) return;
+    const target = acctScrollTarget.current;
+    if (target == null) return;
     let tries = 0;
     let raf = 0;
-    const tryRestore = () => {
+    const apply = () => {
       const c = accountsScrollRef.current;
-      if (c && c.scrollHeight - c.clientHeight >= top - 4) {
-        c.scrollTop = top;
-        acctScrollRestored.current = true;
-        sessionStorage.removeItem(acctScrollKey);
+      if (c && c.scrollHeight - c.clientHeight >= target - 4) {
+        c.scrollTop = target;
+        acctScrollTarget.current = null;
         return;
       }
-      if (tries++ < 180) raf = requestAnimationFrame(tryRestore);
-      else { acctScrollRestored.current = true; sessionStorage.removeItem(acctScrollKey); }
+      if (tries++ < 90) raf = requestAnimationFrame(apply);
+      else acctScrollTarget.current = null;
     };
-    raf = requestAnimationFrame(tryRestore);
+    raf = requestAnimationFrame(apply);
     return () => cancelAnimationFrame(raf);
-  }, [loading, sorted.length, acctScrollKey]);
+  }, [loading, refreshing, sorted.length]);
   const virtualPadTop = virtualRows.length > 0 ? virtualRows[0].start : 0;
   const virtualPadBottom = virtualRows.length > 0 ? virtualTotal - virtualRows[virtualRows.length - 1].end : virtualTotal;
 
@@ -3194,7 +3262,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                                   {r.dnc && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700"><Ban size={8} /> DNC</span>}
                                 </div>
                                 <div className="flex items-center gap-1.5">
-                                  <p className="text-[10.5px] text-slate-500 truncate cursor-pointer hover:text-[#6800FF]" onClick={() => openAccountDetail(r.domain)}>{r.domain}</p>
+                                  <a href={`https://${r.domain}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-[10.5px] text-slate-500 truncate cursor-pointer hover:text-[#6800FF] hover:underline">{r.domain}</a>
                                   {(r.variantDomains?.length ?? 0) > 0 && (
                                     <button
                                       onClick={() => setExpandedGroups((prev) => { const n = new Set(prev); if (n.has(r.domain)) n.delete(r.domain); else n.add(r.domain); return n; })}
