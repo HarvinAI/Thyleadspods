@@ -174,6 +174,9 @@ export default function ClientPortal() {
   const [smartleadLoading, setSmartleadLoading] = useState(true);
   const [smartleadError, setSmartleadError] = useState("");
   const [activeTab, setActiveTab] = useState<PortalTab>("meetings");
+  const [mountedTabs, setMountedTabs] = useState<Set<PortalTab>>(() => new Set<PortalTab>(["meetings"]));
+  const markMounted = useCallback((t: PortalTab) => setMountedTabs((prev) => (prev.has(t) ? prev : new Set(prev).add(t))), []);
+  useEffect(() => { markMounted(activeTab); }, [activeTab, markMounted]);
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
     if (t && t in PORTAL_TAB_LABELS) setActiveTab(t as PortalTab);
@@ -220,6 +223,13 @@ export default function ClientPortal() {
   // Derive the active tab synchronously so a tab the client can't see (e.g. the
   // default "meetings") never flashes on hard refresh before the effect runs.
   const safeTab = useMemo<PortalTab>(() => (visibleTabs.includes(activeTab) ? activeTab : (visibleTabs[0] || activeTab)), [visibleTabs, activeTab]);
+  useEffect(() => {
+    const id = setTimeout(() => {
+      if (visibleTabs.includes("accounts")) markMounted("accounts");
+      if (visibleTabs.includes("leads")) markMounted("leads");
+    }, 600);
+    return () => clearTimeout(id);
+  }, [visibleTabs, markMounted]);
   useEffect(() => {
     if (!visibleTabs.includes(activeTab) && visibleTabs.length > 0) setActiveTab(visibleTabs[0]);
   }, [visibleTabs, activeTab]);
@@ -541,6 +551,8 @@ export default function ClientPortal() {
               <button
                 key={item.key}
                 onClick={() => setActiveTab(item.key)}
+                onMouseEnter={() => markMounted(item.key)}
+                onFocus={() => markMounted(item.key)}
                 className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center justify-between gap-2 transition-colors ${
                   active ? "bg-[#6800FF] text-white font-semibold shadow-sm" : "text-slate-700 hover:bg-slate-100"
                 }`}
@@ -637,8 +649,8 @@ export default function ClientPortal() {
           />
         )}
 
-        {safeTab === "accounts" && projectId && (
-          <div className="space-y-4">
+        {projectId && mountedTabs.has("accounts") && (
+          <div className="space-y-4" style={{ display: safeTab === "accounts" ? undefined : "none" }}>
             <div className="flex items-center gap-2">
               <h1 className="text-[20px] font-bold text-slate-900">Verified Database</h1>
               <div className="ml-auto inline-flex items-center gap-1 bg-slate-100 rounded-xl p-1">
@@ -656,7 +668,7 @@ export default function ClientPortal() {
                 </button>
               </div>
             </div>
-            {verifiedDbView === "accounts" ? (
+            <div style={{ display: verifiedDbView === "accounts" ? undefined : "none" }}>
               <LeadAccountsSection
                 projectId={projectId}
                 clientName={user.name}
@@ -666,7 +678,8 @@ export default function ClientPortal() {
                 hideStats
                 readOnly
               />
-            ) : (
+            </div>
+            <div style={{ display: verifiedDbView === "leads" ? undefined : "none" }}>
               <ClientLeads
                 projectId={projectId}
                 clientName={user.name}
@@ -675,7 +688,7 @@ export default function ClientPortal() {
                 hideStats
                 readOnly
               />
-            )}
+            </div>
           </div>
         )}
 
@@ -683,8 +696,8 @@ export default function ClientPortal() {
           <ClientInbox projectId={projectId} readOnly />
         )}
 
-        {safeTab === "leads" && projectId && (
-          <div className="space-y-4">
+        {projectId && mountedTabs.has("leads") && (
+          <div className="space-y-4" style={{ display: safeTab === "leads" ? undefined : "none" }}>
             <div className="flex items-center gap-2">
               <h1 className="text-[20px] font-bold text-slate-900">Data Building</h1>
               <div className="ml-auto inline-flex items-center gap-1 bg-slate-100 rounded-xl p-1">
@@ -702,7 +715,7 @@ export default function ClientPortal() {
                 </button>
               </div>
             </div>
-            {dataBuildingView === "accounts" ? (
+            <div style={{ display: dataBuildingView === "accounts" ? undefined : "none" }}>
               <LeadAccountsSection
                 projectId={projectId}
                 clientName={user.name}
@@ -711,7 +724,8 @@ export default function ClientPortal() {
                 hideStats
                 readOnly
               />
-            ) : (
+            </div>
+            <div style={{ display: dataBuildingView === "leads" ? undefined : "none" }}>
               <ClientLeads
                 projectId={projectId}
                 clientName={user.name}
@@ -719,7 +733,7 @@ export default function ClientPortal() {
                 hideStats
                 readOnly
               />
-            )}
+            </div>
           </div>
         )}
 
