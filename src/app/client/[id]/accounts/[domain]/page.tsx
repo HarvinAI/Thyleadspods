@@ -30,7 +30,9 @@ type Detail = {
   campaigns: AccountCampaign[];
   campaignsSyncing: boolean;
   notesCount: number;
+  meetings?: AccountMeeting[];
 };
+type AccountMeeting = { meetingId: string; month: string; meetingDate: string; meetingTime: string; geo: string; salesRep: string; accountManager: string; meetingStatus: string; meetingLink: string; contactName: string; contactTitle: string; contactEmail: string; contactNumber: string };
 type NoteRow = { id: string; body: string; author: string; createdAt: string | null };
 
 const TABS = ["overview", "intelligence", "leads", "campaigns", "notes"] as const;
@@ -47,6 +49,17 @@ const CATEGORY_CHIP: Record<string, string> = {
   layoff: "bg-rose-50 text-rose-700", scaling: "bg-violet-50 text-violet-700",
   acquisition: "bg-amber-50 text-amber-700", product: "bg-indigo-50 text-indigo-700",
   other: "bg-slate-100 text-slate-600",
+};
+
+const MTG_STATUS: Record<string, { label: string; cls: string }> = {
+  pipeline: { label: "Pipeline", cls: "bg-amber-50 text-amber-700" },
+  scheduled: { label: "Scheduled", cls: "bg-sky-50 text-sky-700" },
+  done: { label: "Meeting Happened", cls: "bg-emerald-50 text-emerald-700" },
+  noShow: { label: "No Show", cls: "bg-rose-50 text-rose-700" },
+  notInterested: { label: "Not Interested", cls: "bg-rose-50 text-rose-700" },
+  signupInitiated: { label: "Signup Initiated", cls: "bg-violet-50 text-violet-700" },
+  signupCompleted: { label: "Signup Completed", cls: "bg-emerald-50 text-emerald-700" },
+  firstTransactionDone: { label: "First Transaction", cls: "bg-emerald-50 text-emerald-700" },
 };
 
 function scoreColor(v: number | null): string {
@@ -236,6 +249,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
   const router = useRouter();
   const { user } = useAuth();
   const actor = user?.email || "";
+  const isClient = user?.role === "client";
 
   const [tab, setTab] = useState<Tab>("overview");
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -422,7 +436,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
         </div>
 
         <div className="flex items-center gap-1 border-b border-slate-200 mb-5 overflow-x-auto">
-          {TABS.map((t) => (
+          {TABS.filter((t) => !(isClient && t === "notes")).map((t) => (
             <button key={t} onClick={() => setTab(t)} className={`relative px-3.5 py-2.5 text-[13px] font-medium capitalize whitespace-nowrap transition-colors ${tab === t ? "text-[#6800FF]" : "text-slate-500 hover:text-slate-800"}`}>
               {t}{typeof tabCount[t] === "number" && tabCount[t]! > 0 && <span className="ml-1 text-[10px] text-slate-400">({tabCount[t]})</span>}
               {tab === t && <span className="absolute left-0 right-0 -bottom-px h-0.5 bg-[#6800FF] rounded-full" />}
@@ -525,18 +539,58 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                 </dl>
               </Card>
 
+              <Card title={`Meeting Details${(data.meetings?.length ?? 0) > 0 ? ` (${data.meetings!.length})` : ""}`}>
+                {(data.meetings && data.meetings.length > 0) ? (
+                  <div className="space-y-3">
+                    {data.meetings.map((m, i) => {
+                      const st = MTG_STATUS[m.meetingStatus] || { label: m.meetingStatus || "—", cls: "bg-slate-100 text-slate-600" };
+                      return (
+                        <div key={m.meetingId || `${m.meetingDate}-${i}`} className="rounded-lg border border-slate-200 p-3">
+                          <div className="flex items-center justify-between gap-2 mb-2">
+                            <span className="text-[12.5px] font-semibold text-slate-900">{m.meetingDate || "—"}{m.meetingTime ? ` · ${m.meetingTime}` : ""}</span>
+                            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${st.cls}`}>{st.label}</span>
+                          </div>
+                          <dl className="space-y-1.5 text-[12px]">
+                            {([["Source / Geo", m.geo], ["Thyleads Rep", m.salesRep], ["Account Manager", m.accountManager], ["Contact", m.contactName], ["Title", m.contactTitle], ["Number", m.contactNumber]] as [string, string][]).map(([k, v]) => (
+                              <div key={k} className="flex items-start justify-between gap-2">
+                                <dt className="text-slate-400 shrink-0">{k}</dt>
+                                <dd className="text-slate-700 font-medium text-right truncate">{v || "—"}</dd>
+                              </div>
+                            ))}
+                            <div className="flex items-start justify-between gap-2">
+                              <dt className="text-slate-400 shrink-0">Email</dt>
+                              <dd className="text-right truncate">{m.contactEmail ? <a href={`mailto:${m.contactEmail}`} className="text-[#6800FF] hover:underline">{m.contactEmail}</a> : <span className="text-slate-700 font-medium">—</span>}</dd>
+                            </div>
+                          </dl>
+                          {m.meetingLink && (
+                            <a href={m.meetingLink} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded-lg"><ExternalLink size={11} /> Join meeting</a>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : <EmptyState title="No meetings for this account yet" />}
+              </Card>
+
               <Card title="Quick Actions">
                 <div className="space-y-1">
-                  <button onClick={refreshIntel} disabled={refreshingIntel} className="w-full flex items-center gap-2 px-2.5 py-2 text-[12.5px] text-slate-700 rounded-lg hover:bg-slate-50 disabled:opacity-60">
-                    <RefreshCw size={13} className={`text-slate-400 ${refreshingIntel ? "animate-spin" : ""}`} /> Refresh Intelligence
-                  </button>
+                  {!isClient && (
+                    <button onClick={refreshIntel} disabled={refreshingIntel} className="w-full flex items-center gap-2 px-2.5 py-2 text-[12.5px] text-slate-700 rounded-lg hover:bg-slate-50 disabled:opacity-60">
+                      <RefreshCw size={13} className={`text-slate-400 ${refreshingIntel ? "animate-spin" : ""}`} /> Refresh Intelligence
+                    </button>
+                  )}
                   <button onClick={() => setTab("leads")} className="w-full flex items-center gap-2 px-2.5 py-2 text-[12.5px] text-slate-700 rounded-lg hover:bg-slate-50"><UserSearch size={13} className="text-slate-400" /> Find More Leads</button>
-                  <button onClick={goToCampaign} className="w-full flex items-center gap-2 px-2.5 py-2 text-[12.5px] text-slate-700 rounded-lg hover:bg-slate-50"><Zap size={13} className="text-slate-400" /> Add to Campaign</button>
+                  {!isClient && (
+                    <button onClick={goToCampaign} className="w-full flex items-center gap-2 px-2.5 py-2 text-[12.5px] text-slate-700 rounded-lg hover:bg-slate-50"><Zap size={13} className="text-slate-400" /> Add to Campaign</button>
+                  )}
                   <button onClick={exportReport} className="w-full flex items-center gap-2 px-2.5 py-2 text-[12.5px] text-slate-700 rounded-lg hover:bg-slate-50"><Download size={13} className="text-slate-400" /> Export Account Report</button>
-                  <button onClick={() => setTab("notes")} className="w-full flex items-center gap-2 px-2.5 py-2 text-[12.5px] text-slate-700 rounded-lg hover:bg-slate-50"><StickyNote size={13} className="text-slate-400" /> Add Note</button>
+                  {!isClient && (
+                    <button onClick={() => setTab("notes")} className="w-full flex items-center gap-2 px-2.5 py-2 text-[12.5px] text-slate-700 rounded-lg hover:bg-slate-50"><StickyNote size={13} className="text-slate-400" /> Add Note</button>
+                  )}
                 </div>
               </Card>
 
+              {!isClient && (
               <Card title={`Notes (${data.notesCount})`} action={data.notesCount > 0 ? <ViewAll onClick={() => setTab("notes")} /> : undefined}>
                 {notes.length > 0 ? (
                   <ul className="space-y-2.5">
@@ -549,6 +603,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                   </ul>
                 ) : <EmptyState title="No notes yet" />}
               </Card>
+              )}
             </div>
           </div>
         )}
@@ -652,7 +707,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
           </div>
         )}
 
-        {tab === "notes" && (
+        {tab === "notes" && !isClient && (
           <div className="max-w-2xl">
             <div className="bg-white border border-slate-200 rounded-xl p-4 mb-4">
               <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} rows={3} placeholder="Add a note about this account…" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[13px] focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF] resize-none" />

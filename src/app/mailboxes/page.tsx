@@ -983,7 +983,7 @@ function UnblockActions({ m, unblocking, onRetry, actorEmail, onNotified }: { m:
         {notifyBusy ? "Notifying…" : "Notify member"}
       </button>
       <a
-        href={`https://app.smartlead.ai/app/email-accounts/${encodeURIComponent(String(m.id))}/general-settings`}
+        href={`https://app.smartlead.ai/app/email-account/${encodeURIComponent(String(m.id))}/warmup?email=${encodeURIComponent(m.fromEmail || "")}`}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex items-center gap-1 px-2 py-1 text-[10.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-md transition-colors"

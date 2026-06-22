@@ -171,6 +171,10 @@ export default function ClientPortal() {
   const [smartleadLoading, setSmartleadLoading] = useState(true);
   const [smartleadError, setSmartleadError] = useState("");
   const [activeTab, setActiveTab] = useState<PortalTab>("meetings");
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t && t in PORTAL_TAB_LABELS) setActiveTab(t as PortalTab);
+  }, []);
   const [verifiedDbView, setVerifiedDbView] = useState<"accounts" | "leads">("accounts");
   const [dataBuildingView, setDataBuildingView] = useState<"accounts" | "leads">("accounts");
   const [onboardingTab, setOnboardingTab] = useState<"none" | "intake">("none");

@@ -7,6 +7,8 @@ import AccountsSheet from "@/lib/models/accounts-sheet";
 import AccountNews from "@/lib/models/account-news";
 import AccountNote from "@/lib/models/account-note";
 import ClientCampaign from "@/lib/models/client-campaign";
+import ClientDetail from "@/lib/models/client-detail";
+import { clientOwnsProject } from "@/lib/portal-access";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { accountDemoScore, isMeaningfulValue } from "@/lib/account-score";
 import { ensureProjectAccounts } from "@/lib/accounts-collection";
@@ -88,6 +90,13 @@ type DetailPayload = {
   campaigns: AccountCampaign[];
   campaignsSyncing: boolean;
   notesCount: number;
+  meetings: AccountMeeting[];
+};
+
+type AccountMeeting = {
+  meetingId: string; month: string; meetingDate: string; meetingTime: string; geo: string;
+  salesRep: string; accountManager: string; meetingStatus: string; meetingLink: string;
+  contactName: string; contactTitle: string; contactEmail: string; contactNumber: string;
 };
 
 function buildDemoDetail(domain: string): DetailPayload | null {
@@ -118,6 +127,7 @@ function buildDemoDetail(domain: string): DetailPayload | null {
         campaigns: demoAccountCampaigns(domain),
         campaignsSyncing: false,
         notesCount: 0,
+        meetings: [],
       };
     }
   }
@@ -126,13 +136,15 @@ function buildDemoDetail(domain: string): DetailPayload | null {
 
 export async function GET(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
-  const role = await actorRole(actor);
-  if (role !== "superadmin" && role !== "admin" && role !== "pod") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   const domain = (req.nextUrl.searchParams.get("domain") || "").trim().toLowerCase();
   if (!projectId || !domain) return NextResponse.json({ error: "projectId and domain required" }, { status: 400 });
+  const role = await actorRole(actor);
+  if (role !== "superadmin" && role !== "admin" && role !== "pod") {
+    if (!(await clientOwnsProject(actor, projectId))) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+  }
 
   if (isDemoProject(projectId)) {
     const demo = buildDemoDetail(domain);
@@ -240,6 +252,26 @@ export async function GET(req: NextRequest) {
     accountCampaigns = (clientCampaigns || []).map((c) => ({ id: c.id, name: c.name, status: (c.status || "").toLowerCase(), leadCount: 0 }));
   }
 
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const companyNorm = norm(account.company || "");
+  const meetingDocs = companyNorm.length >= 3
+    ? await ClientDetail.find({ projectId })
+        .select("meetingId month meetingDate meetingTime geo salesRep accountManager meetingStatus meetingLink companyName contactName contactTitle contactEmail contactNumber")
+        .lean<Array<Record<string, unknown>>>()
+    : [];
+  const meetings: AccountMeeting[] = meetingDocs
+    .filter((m) => {
+      const c = norm(String(m.companyName || ""));
+      if (!c) return false;
+      return c === companyNorm || (companyNorm.length >= 4 && c.includes(companyNorm)) || (c.length >= 4 && companyNorm.includes(c));
+    })
+    .map((m) => ({
+      meetingId: String(m.meetingId || ""), month: String(m.month || ""), meetingDate: String(m.meetingDate || ""), meetingTime: String(m.meetingTime || ""),
+      geo: String(m.geo || ""), salesRep: String(m.salesRep || ""), accountManager: String(m.accountManager || ""), meetingStatus: String(m.meetingStatus || ""),
+      meetingLink: String(m.meetingLink || ""), contactName: String(m.contactName || ""), contactTitle: String(m.contactTitle || ""), contactEmail: String(m.contactEmail || ""), contactNumber: String(m.contactNumber || ""),
+    }))
+    .sort((a, b) => (b.meetingDate || "").localeCompare(a.meetingDate || ""));
+
   const payload: DetailPayload = {
     domain: account.domain,
     company: account.company || account.domain,
@@ -263,6 +295,7 @@ export async function GET(req: NextRequest) {
     campaigns: accountCampaigns,
     campaignsSyncing,
     notesCount,
+    meetings,
   };
 
   return NextResponse.json(payload);
