@@ -77,11 +77,10 @@ function TabSkeleton() {
 const GEO_OPTIONS = ["India", "US", "UK", "UAE", "Canada", "Australia", "APAC", "EMEA", "Global"];
 
 const BASE_CONTACT_COLS = [
-  { label: "Meeting ID", short: "MID", bp: 100, w: 110 },
+  { label: "Company Name", short: "Company", bp: 130, w: 180 },
   { label: "Month", short: "Mon", bp: 90, w: 100 },
   { label: "Meeting Date", short: "Date", bp: 120, w: 130 },
   { label: "Meeting Time", short: "Time", bp: 120, w: 120 },
-  { label: "Company Name", short: "Company", bp: 130, w: 150 },
   { label: "Geo", short: "Geo", bp: 80, w: 90 },
   { label: "Thyleads Rep", short: "Rep", bp: 110, w: 140 },
   { label: "Source", short: "Source", bp: 130, w: 150 },
@@ -172,7 +171,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     meetingDate: "", meetingTime: "", meetingStatus: "scheduled" as MeetingStatus, outreachStatus: "email" as OutreachStatus, meetingLink: "",
     companyName: "", contactName: "", contactTitle: "", contactEmail: "", contactNumber: "",
   }));
-  const [viewMeeting, setViewMeeting] = useState<ClientDetail | null>(null);
   const searchParams = useSearchParams();
   const initialTab = (() => {
     const t = searchParams.get("tab");
@@ -228,9 +226,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [visibilityOpen, setVisibilityOpen] = useState(false);
   const { setCollapsed: setMainSidebarCollapsed } = useSidebar();
   useEffect(() => { setMainSidebarCollapsed(true); }, [setMainSidebarCollapsed]);
-  const [popupRemarks, setPopupRemarks] = useState("");
-  const [popupAdditionalInfo, setPopupAdditionalInfo] = useState("");
-  const [popupSummary, setPopupSummary] = useState("");
   const [clientRemarks, setClientRemarks] = useState<Record<string, { remark: string; updatedAt: string; updatedBy: string }>>({});
   const [celebration, setCelebration] = useState<string | null>(null);
   const [smartleadIdsDraft, setSmartleadIdsDraft] = useState("");
@@ -494,19 +489,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       contactEmail: d.contactEmail, contactNumber: d.contactNumber,
     });
     setShowDetailForm(true);
-  }
-
-  function openMeetingPopup(d: ClientDetail) {
-    setViewMeeting(d);
-    setPopupRemarks(d.remarks || "");
-    setPopupAdditionalInfo(d.additionalInfo || "");
-    setPopupSummary(d.meetingSummary || "");
-  }
-
-  function saveMeetingExtras() {
-    if (!viewMeeting) return;
-    updateDetail(id, viewMeeting.id, { remarks: popupRemarks, additionalInfo: popupAdditionalInfo, meetingSummary: popupSummary });
-    setViewMeeting(null);
   }
 
   function handleDeleteDetail(d: ClientDetail) {
@@ -978,11 +960,15 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     { status: "done", label: MEETING_STATUS_LABELS.done, short: "Meeting", value: monthCounts.done },
                     { status: "postMeetingFollowups", label: MEETING_STATUS_LABELS.postMeetingFollowups, short: "Post-Mtg", value: monthCounts.postMeetingFollowups },
                     { status: "opportunity", label: MEETING_STATUS_LABELS.opportunity, short: "Opp.", value: monthCounts.opportunity },
-                    { status: "meetingNurture", label: MEETING_STATUS_LABELS.meetingNurture, short: "Nurture", value: monthCounts.meetingNurture },
                     { status: "contractSent", label: MEETING_STATUS_LABELS.contractSent, short: "Contract", value: monthCounts.contractSent },
                     { status: "dealWon", label: MEETING_STATUS_LABELS.dealWon, short: "Won", value: monthCounts.dealWon },
                   ]}
-                  lost={{ status: "dealLost", label: MEETING_STATUS_LABELS.dealLost, short: "Lost", value: monthCounts.dealLost }}
+                  branch={{ status: "meetingNurture", label: MEETING_STATUS_LABELS.meetingNurture, short: "Nurture", value: monthCounts.meetingNurture }}
+                  lost={[
+                    { status: "dealLost", label: MEETING_STATUS_LABELS.dealLost, short: "Lost", value: monthCounts.dealLost },
+                    { status: "notInterested", label: MEETING_STATUS_LABELS.notInterested, short: "Not Int.", value: monthCounts.notInterested },
+                    { status: "noShow", label: MEETING_STATUS_LABELS.noShow, short: "No Show", value: monthCounts.noShow },
+                  ]}
                   activeStatus={statusFilter}
                   onSelect={(s) => setStatusFilter(s)}
                   total={monthCounts.total}
@@ -1121,25 +1107,22 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         />
                       </td>
                     )}
-                    <td className="px-4 py-3 overflow-hidden">
-                      <button onClick={() => openMeetingPopup(r)} className="text-[#6800FF] hover:text-indigo-800 font-mono text-xs font-semibold hover:underline transition-colors">{r.meetingId}</button>
-                    </td>
-                    <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.month}</td>
-                    <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingDate}</td>
-                    <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingTime}</td>
-                    <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">
+                    <td className="px-4 py-3 overflow-hidden truncate">
                       {(() => {
                         const acctDomain = normalizeDomain((r.contactEmail || "").split("@")[1] || "");
-                        if (acctDomain && r.accountId) {
+                        if (acctDomain) {
                           return (
-                            <button onClick={() => router.push(`/client/${id}/accounts/${encodeURIComponent(acctDomain)}`)} className="text-[#6800FF] hover:text-indigo-800 hover:underline font-medium transition-colors text-left truncate max-w-full" title={`Open ${r.companyName || acctDomain} account`}>
+                            <button onClick={() => router.push(`/client/${id}/accounts/${encodeURIComponent(acctDomain)}`)} className="text-[#6800FF] hover:text-indigo-800 hover:underline font-semibold transition-colors text-left truncate max-w-full" title={`Open ${r.companyName || acctDomain} account`}>
                               {r.companyName || acctDomain}
                             </button>
                           );
                         }
-                        return r.companyName || "—";
+                        return <span className="font-medium text-slate-900">{r.companyName || "—"}</span>;
                       })()}
                     </td>
+                    <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.month}</td>
+                    <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingDate}</td>
+                    <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingTime}</td>
                     <td className="px-4 py-3 overflow-hidden"><span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 truncate">{r.geo}</span></td>
                     <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.salesRep}</td>
                     {isPazo && <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.accountManager || "—"}</td>}
@@ -1397,134 +1380,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         </main>
       </div>
-
-      {viewMeeting && (
-        <>
-          <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={() => setViewMeeting(null)} />
-          <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
-            <div className="px-6 pt-6 pb-4 border-b border-slate-100 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-mono text-[#6800FF] font-semibold">{viewMeeting.meetingId}</p>
-                <h3 className="text-lg font-bold text-slate-900 mt-0.5">Meeting Details</h3>
-              </div>
-              <button onClick={() => setViewMeeting(null)} className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="p-6 space-y-5">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Client</p>
-                  <p className="text-sm text-slate-800 font-medium">{viewMeeting.clientName}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Company</p>
-                  <p className="text-sm text-slate-800">{viewMeeting.companyName}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Date & Time</p>
-                  <p className="text-sm text-slate-800">{viewMeeting.meetingDate} at {viewMeeting.meetingTime}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Status</p>
-                  <span className={`inline-flex px-2 py-0.5 rounded-md text-xs font-medium ${STATUS_BADGE_CLASS[viewMeeting.meetingStatus]}`}>
-                    {MEETING_STATUS_LABELS[viewMeeting.meetingStatus]}
-                  </span>
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Geo</p>
-                  <p className="text-sm text-slate-800">{viewMeeting.geo}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Thyleads Rep</p>
-                  <p className="text-sm text-slate-800">{viewMeeting.salesRep}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Source</p>
-                  <span className={`inline-flex px-2 py-0.5 rounded-md text-xs font-medium ${OUTREACH_BADGE_CLASS[viewMeeting.outreachStatus ?? "email"]}`}>
-                    {OUTREACH_STATUS_LABELS[viewMeeting.outreachStatus ?? "email"]}
-                  </span>
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Contact</p>
-                  <p className="text-sm text-slate-800 font-medium">{viewMeeting.contactName}</p>
-                  <p className="text-xs text-slate-500">{viewMeeting.contactTitle}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Contact Info</p>
-                  <p className="text-sm text-[#6800FF]">{viewMeeting.contactEmail}</p>
-                  <p className="text-xs text-slate-500">{viewMeeting.contactNumber}</p>
-                </div>
-              </div>
-
-              {viewMeeting.meetingLink && (
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Meeting Link</p>
-                  <a href={viewMeeting.meetingLink} target="_blank" rel="noopener noreferrer" className="text-sm text-[#6800FF] hover:text-indigo-800 hover:underline">{viewMeeting.meetingLink}</a>
-                </div>
-              )}
-
-              {clientRemarks[viewMeeting.meetingId]?.remark && (
-                <div className="border-t border-slate-100 pt-5">
-                  <div className="bg-[#6800FF]/5 rounded-xl p-4 border border-[#6800FF]/10">
-                    <div className="flex items-center justify-between mb-2">
-                      <p className="text-[10px] font-semibold text-[#6800FF] uppercase">Client Remark</p>
-                      <p className="text-[10px] text-slate-400">
-                        {clientRemarks[viewMeeting.meetingId].updatedBy && `${clientRemarks[viewMeeting.meetingId].updatedBy} · `}
-                        {new Date(clientRemarks[viewMeeting.meetingId].updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-                      </p>
-                    </div>
-                    <p className="text-sm text-slate-700 whitespace-pre-line leading-relaxed">{clientRemarks[viewMeeting.meetingId].remark}</p>
-                  </div>
-                </div>
-              )}
-
-              <div className="border-t border-slate-100 pt-5 space-y-4">
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block">Internal Remarks</label>
-                  <textarea
-                    value={popupRemarks}
-                    onChange={(e) => setPopupRemarks(e.target.value)}
-                    placeholder="Add remarks from the client..."
-                    rows={3}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF] resize-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block">Additional Information</label>
-                  <textarea
-                    value={popupAdditionalInfo}
-                    onChange={(e) => setPopupAdditionalInfo(e.target.value)}
-                    placeholder="Any additional information..."
-                    rows={3}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF] resize-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5 block">Meeting Summary</label>
-                  <textarea
-                    value={popupSummary}
-                    onChange={(e) => setPopupSummary(e.target.value)}
-                    placeholder="Summarize the meeting outcome..."
-                    rows={4}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF] resize-none"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-slate-50/50 rounded-b-2xl">
-              <button onClick={() => setViewMeeting(null)} className="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors">
-                Cancel
-              </button>
-              <button onClick={saveMeetingExtras} className="px-4 py-2 text-sm font-medium text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors">
-                Save
-              </button>
-            </div>
-          </div>
-        </>
-      )}
 
       {visibilityOpen && project && (
         <PortalVisibilityModal

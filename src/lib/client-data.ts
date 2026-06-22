@@ -34,10 +34,12 @@ export const THYLEADS_PIPELINE_STATUSES: MeetingStatus[] = [
   "done",
   "postMeetingFollowups",
   "opportunity",
-  "meetingNurture",
   "contractSent",
   "dealWon",
+  "meetingNurture",
   "dealLost",
+  "notInterested",
+  "noShow",
 ];
 
 export const LOCATE365_PIPELINE_STATUSES: MeetingStatus[] = [

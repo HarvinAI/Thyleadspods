@@ -13,18 +13,21 @@ export interface StepperStage {
 export function PipelineStepper({
   stages,
   lost,
+  branch,
   activeStatus,
   onSelect,
   total,
   totalSub,
 }: {
   stages: StepperStage[];
-  lost?: StepperStage;
+  lost?: StepperStage | StepperStage[];
+  branch?: StepperStage;
   activeStatus: string;
   onSelect: (status: MeetingStatus | "all") => void;
   total?: number;
   totalSub?: string;
 }) {
+  const lostStages = Array.isArray(lost) ? lost : lost ? [lost] : [];
   return (
     <div className="mb-4 rounded-2xl border border-slate-200/80 bg-gradient-to-br from-white to-slate-50/60 shadow-sm px-3 py-3 sm:px-4 sm:py-3.5">
       <div className="flex items-center justify-between mb-2.5 px-0.5 gap-2">
@@ -81,30 +84,55 @@ export function PipelineStepper({
           );
         })}
 
-        {lost && (() => {
-          const isActive = activeStatus === lost.status;
+        {branch && (() => {
+          const isActive = activeStatus === branch.status;
           return (
             <>
               <div className="w-2 shrink-0 self-center text-slate-300 flex items-center justify-center" aria-hidden>·</div>
               <button
                 type="button"
-                onClick={() => onSelect(isActive ? "all" : lost.status)}
+                onClick={() => onSelect(isActive ? "all" : branch.status)}
                 aria-pressed={isActive}
-                title={lost.label}
+                title={branch.label}
                 className={`relative flex-1 min-w-0 px-1.5 py-2 rounded-xl border transition-colors ${
-                  isActive ? "bg-rose-600 border-rose-600" : "bg-rose-50/70 border-rose-200 hover:bg-rose-50"
+                  isActive ? "bg-[#6800FF] border-[#6800FF]" : "bg-violet-50/70 border-violet-200 hover:bg-violet-50"
                 }`}
               >
-                <p className={`text-[8.5px] font-bold uppercase tracking-wide leading-tight truncate flex items-center gap-0.5 ${isActive ? "text-white/80" : "text-rose-500"}`}>
-                  <XCircle size={9} className="shrink-0" /> {lost.short || lost.label}
+                <p className={`text-[8.5px] font-bold uppercase tracking-wide leading-tight truncate ${isActive ? "text-white/80" : "text-violet-500"}`}>
+                  {branch.short || branch.label}
                 </p>
-                <p className={`text-[19px] font-bold tabular-nums leading-none mt-1.5 ${isActive ? "text-white" : "text-rose-700"}`}>
-                  {lost.value.toLocaleString()}
+                <p className={`text-[19px] font-bold tabular-nums leading-none mt-1.5 ${isActive ? "text-white" : "text-violet-700"}`}>
+                  {branch.value.toLocaleString()}
                 </p>
               </button>
             </>
           );
         })()}
+
+        {lostStages.map((ls, li) => {
+          const isActive = activeStatus === ls.status;
+          return (
+            <div key={ls.status} className="contents">
+              <div className="w-2 shrink-0 self-center text-slate-300 flex items-center justify-center" aria-hidden>·</div>
+              <button
+                type="button"
+                onClick={() => onSelect(isActive ? "all" : ls.status)}
+                aria-pressed={isActive}
+                title={ls.label}
+                className={`relative flex-1 min-w-0 px-1.5 py-2 rounded-xl border transition-colors ${
+                  isActive ? "bg-rose-600 border-rose-600" : "bg-rose-50/70 border-rose-200 hover:bg-rose-50"
+                }`}
+              >
+                <p className={`text-[8.5px] font-bold uppercase tracking-wide leading-tight truncate flex items-center gap-0.5 ${isActive ? "text-white/80" : "text-rose-500"}`}>
+                  {li === 0 && <XCircle size={9} className="shrink-0" />} {ls.short || ls.label}
+                </p>
+                <p className={`text-[19px] font-bold tabular-nums leading-none mt-1.5 ${isActive ? "text-white" : "text-rose-700"}`}>
+                  {ls.value.toLocaleString()}
+                </p>
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

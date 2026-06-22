@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
@@ -146,6 +147,7 @@ export default function ClientPortal() {
   const [remarks, setRemarks] = useState<Record<string, RemarkData>>({});
   const [, setLoading] = useState(true);
   const [selected, setSelected] = useState<ClientDetail | null>(null);
+  const router = useRouter();
 
   const projectId = user?.projectId || "";
   const meetings: ClientDetail[] = details[projectId] ?? [];
@@ -357,6 +359,11 @@ export default function ClientPortal() {
   }
 
   function openMeeting(m: ClientDetail) {
+    const domain = normalizeDomain((m.contactEmail || "").split("@")[1] || "");
+    if (domain && projectId) {
+      router.push(`/client/${projectId}/accounts/${encodeURIComponent(domain)}`);
+      return;
+    }
     setSelected(m);
   }
 
@@ -737,7 +744,7 @@ export default function ClientPortal() {
                     {(statusStyle[selected.meetingStatus] || statusStyle.pipeline).label}
                   </span>
                 </div>
-                <p className="text-xs text-slate-400 mt-0.5">{selected.meetingId} · {fmtDate(selected.meetingDate)}</p>
+                <p className="text-xs text-slate-400 mt-0.5">{fmtDate(selected.meetingDate)}</p>
               </div>
               <button onClick={() => setSelected(null)} className="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
                 <X size={18} />
