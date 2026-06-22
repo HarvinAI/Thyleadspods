@@ -177,6 +177,34 @@ export default function ClientPortal() {
     const t = new URLSearchParams(window.location.search).get("tab");
     if (t && t in PORTAL_TAB_LABELS) setActiveTab(t as PortalTab);
   }, []);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("tab") !== activeTab) {
+      url.searchParams.set("tab", activeTab);
+      window.history.replaceState(window.history.state, "", url.toString());
+    }
+  }, [activeTab]);
+  useEffect(() => {
+    if (!projectId) return;
+    const key = `portalScroll:${projectId}`;
+    const saved = sessionStorage.getItem(key);
+    const top = saved ? parseInt(saved, 10) : 0;
+    if (!top) { sessionStorage.removeItem(key); return; }
+    let tries = 0;
+    let raf = 0;
+    const tryRestore = () => {
+      const c = document.getElementById("client-scroll-root");
+      if (c && c.scrollHeight - c.clientHeight >= top - 4) {
+        c.scrollTop = top;
+        sessionStorage.removeItem(key);
+        return;
+      }
+      if (tries++ < 180) raf = requestAnimationFrame(tryRestore);
+      else sessionStorage.removeItem(key);
+    };
+    raf = requestAnimationFrame(tryRestore);
+    return () => cancelAnimationFrame(raf);
+  }, [projectId]);
   const [verifiedDbView, setVerifiedDbView] = useState<"accounts" | "leads">("accounts");
   const [dataBuildingView, setDataBuildingView] = useState<"accounts" | "leads">("accounts");
   const [onboardingTab, setOnboardingTab] = useState<"none" | "intake">("none");
@@ -361,6 +389,10 @@ export default function ClientPortal() {
   function openMeeting(m: ClientDetail) {
     const domain = normalizeDomain((m.contactEmail || "").split("@")[1] || "");
     if (domain && projectId) {
+      try {
+        const el = document.getElementById("client-scroll-root");
+        if (el) sessionStorage.setItem(`portalScroll:${projectId}`, String(el.scrollTop || 0));
+      } catch {}
       router.push(`/client/${projectId}/accounts/${encodeURIComponent(domain)}`);
       return;
     }
@@ -1672,6 +1704,7 @@ function DashboardView({
 
   const allTimeNoShow = meetings.filter((m) => m.meetingStatus === "noShow").length;
   const allTimeNotInterested = meetings.filter((m) => m.meetingStatus === "notInterested").length;
+  const allTimeDealLost = meetings.filter((m) => m.meetingStatus === "dealLost").length;
   const satisfaction = Math.round((allTimeDoneCount / Math.max(1, allTimeDoneCount + allTimeNoShow + allTimeNotInterested)) * 100);
   const totalAll = meetings.length || 1;
   const happenedPct = (allTimeDoneCount / totalAll) * 100;
@@ -1771,9 +1804,15 @@ function DashboardView({
             />
           ))}
         </div>
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-4 flex items-center">
-          <SatisfactionGauge pct={satisfaction} sub={`${allTimeDoneCount} of ${allTimeDoneCount + allTimeNoShow + allTimeNotInterested} held`} />
-        </div>
+        <MeetingSatisfactionCard
+          pct={satisfaction}
+          sub={`${allTimeDoneCount} of ${allTimeDoneCount + allTimeNoShow + allTimeNotInterested} held`}
+          breakdown={[
+            { label: "Not Interested", value: allTimeNotInterested, color: "#f43f5e" },
+            { label: "No Show", value: allTimeNoShow, color: "#64748b" },
+            { label: "Deal Lost", value: allTimeDealLost, color: "#be123c" },
+          ]}
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
@@ -1974,6 +2013,51 @@ function TrendStatCard({ label, value, trend, accent, active, onClick }: { label
         </p>
       </div>
     </button>
+  );
+}
+
+function MeetingSatisfactionCard({ pct, sub, breakdown }: { pct: number; sub?: string; breakdown: Array<{ label: string; value: number; color: string }> }) {
+  const [flipped, setFlipped] = useState(false);
+  const lostTotal = breakdown.reduce((a, b) => a + b.value, 0);
+  return (
+    <div className="relative" style={{ perspective: 1600 }}>
+      <button
+        onClick={() => setFlipped((f) => !f)}
+        className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-slate-500 bg-white/90 border border-slate-200 hover:border-[#6800FF] hover:text-[#6800FF] rounded-md transition-colors"
+        title={flipped ? "Show satisfaction" : "Show drop-offs"}
+      >
+        <RefreshCw size={10} /> {flipped ? "Score" : "Drop-offs"}
+      </button>
+      <div
+        className="relative w-full h-full min-h-[112px] transition-transform duration-500 ease-out"
+        style={{ transformStyle: "preserve-3d", transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)" }}
+      >
+        <div
+          className="w-full h-full bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-4 flex items-center"
+          style={{ backfaceVisibility: "hidden", position: flipped ? "absolute" : "relative", inset: flipped ? 0 : undefined }}
+        >
+          <SatisfactionGauge pct={pct} sub={sub} />
+        </div>
+        <div
+          className="absolute inset-0 bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-4 flex flex-col"
+          style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
+        >
+          <p className="text-[13.5px] font-bold text-slate-900">Drop-offs &amp; Lost</p>
+          <p className="text-[11px] text-slate-500 mt-0.5 mb-2.5">{lostTotal} total not converted</p>
+          <div className="flex-1 flex flex-col justify-center gap-2.5">
+            {breakdown.map((b) => (
+              <div key={b.label} className="flex items-center justify-between gap-3">
+                <span className="inline-flex items-center gap-2 text-[12.5px] font-medium text-slate-700">
+                  <span className="w-2 h-2 rounded-full shrink-0" style={{ background: b.color }} />
+                  {b.label}
+                </span>
+                <span className="text-[16px] font-extrabold tabular-nums" style={{ color: b.color }}>{b.value.toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 

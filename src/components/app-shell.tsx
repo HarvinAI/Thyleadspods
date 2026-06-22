@@ -35,7 +35,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (user.role === "client") {
     const isAccountDetail = !!pathname && /^\/client\/[^/]+\/accounts\/.+/.test(pathname);
     return (
-      <div className="fixed inset-0 z-50 overflow-auto bg-[#F8F9FA]">
+      <div id="client-scroll-root" className="fixed inset-0 z-50 overflow-auto bg-[#F8F9FA]">
         {isAccountDetail ? children : <ClientPortal />}
         <NotificationFlash />
       </div>

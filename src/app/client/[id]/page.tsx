@@ -2043,6 +2043,10 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [sheetOnly, setSheetOnly] = useState(false);
   const accountsRouter = useRouter();
   const openAccountDetail = useCallback((domain: string) => {
+    try {
+      const el = document.getElementById("client-scroll-root");
+      if (el) sessionStorage.setItem(`portalScroll:${projectId}`, String(el.scrollTop || 0));
+    } catch {}
     accountsRouter.push(`/client/${projectId}/accounts/${encodeURIComponent(domain)}`);
   }, [accountsRouter, projectId]);
   const { data, loading, refreshing, error, refresh: fetchData, setData } = useAccountsPaged(projectId, actorEmail, verifiedOnly, watchlistId, sheetOnly);
