@@ -217,6 +217,24 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       window.history.replaceState(window.history.state, "", url.toString());
     }
   }, [activeTab, leadBuildingView]);
+  const [acctDomainSet, setAcctDomainSet] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const domains = Array.from(new Set(records.map((r) => normalizeDomain((r.contactEmail || "").split("@")[1] || "")).filter(Boolean)));
+    if (domains.length === 0 || !id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/accounts/exists", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ actor: user?.email || "", projectId: id, domains }),
+        });
+        const json = await res.json();
+        if (!cancelled && res.ok && Array.isArray(json.domains)) setAcctDomainSet(new Set(json.domains.map((d: string) => d.toLowerCase())));
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, [records, id, user?.email]);
   useEffect(() => {
     const key = `portalScroll:${id}`;
     const saved = sessionStorage.getItem(key);
@@ -1136,17 +1154,22 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         />
                       </td>
                     )}
-                    <td className="px-4 py-3 overflow-hidden truncate">
+                    <td className="px-4 py-3 overflow-hidden">
                       {(() => {
                         const acctDomain = normalizeDomain((r.contactEmail || "").split("@")[1] || "");
-                        if (acctDomain) {
-                          return (
-                            <button onClick={() => router.push(`/client/${id}/accounts/${encodeURIComponent(acctDomain)}`)} className="text-[#6800FF] hover:text-indigo-800 hover:underline font-semibold transition-colors text-left truncate max-w-full" title={`Open ${r.companyName || acctDomain} account`}>
-                              {r.companyName || acctDomain}
-                            </button>
-                          );
-                        }
-                        return <span className="font-medium text-slate-900">{r.companyName || "—"}</span>;
+                        const hasDetail = !!acctDomain && acctDomainSet.has(acctDomain);
+                        return (
+                          <div className="flex items-center gap-2 min-w-0">
+                            <CompanyAvatar domain={acctDomain} company={r.companyName} size={22} />
+                            {hasDetail ? (
+                              <button onClick={() => router.push(`/client/${id}/accounts/${encodeURIComponent(acctDomain)}`)} className="text-[#6800FF] hover:text-indigo-800 hover:underline font-semibold transition-colors text-left truncate" title={`Open ${r.companyName || acctDomain} account`}>
+                                {r.companyName || acctDomain}
+                              </button>
+                            ) : (
+                              <span className="font-medium text-slate-900 truncate">{r.companyName || "—"}</span>
+                            )}
+                          </div>
+                        );
                       })()}
                     </td>
                     <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.month}</td>
@@ -1226,7 +1249,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             const renderTableCard = (rows: ClientDetail[], emptyText: string) => (
               <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden h-full">
                 <div className="overflow-auto max-h-[70vh]">
-                  <table className="w-full text-sm text-center [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0" style={{ tableLayout: "fixed", minWidth: contactResize.widths.reduce((a, b) => a + b, 0) + (isPod ? 80 : 0) + (isSuperadmin ? 44 : 0) }}>
+                  <table className="w-full text-sm text-center" style={{ tableLayout: "fixed", minWidth: contactResize.widths.reduce((a, b) => a + b, 0) + (isPod ? 80 : 0) + (isSuperadmin ? 44 : 0) }}>
                     <colgroup>
                       {isSuperadmin && <col style={{ width: 44 }} />}
                       {contactResize.widths.map((w, i) => <col key={i} style={{ width: w }} />)}
@@ -2071,13 +2094,15 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const scoped = verifiedOnly || !!watchlistId;
   const [sheetOnly, setSheetOnly] = useState(false);
   const accountsRouter = useRouter();
+  const accountsScrollRef = useRef<HTMLDivElement | null>(null);
+  const acctScrollKey = `acctScroll:${projectId}:${verifiedOnly ? "v" : "a"}:${watchlistId || ""}`;
   const openAccountDetail = useCallback((domain: string) => {
     try {
-      const el = document.getElementById("client-scroll-root") || document.getElementById("app-scroll-main");
-      if (el) sessionStorage.setItem(`portalScroll:${projectId}`, String(el.scrollTop || 0));
+      const el = accountsScrollRef.current;
+      if (el) sessionStorage.setItem(acctScrollKey, String(el.scrollTop || 0));
     } catch {}
     accountsRouter.push(`/client/${projectId}/accounts/${encodeURIComponent(domain)}`);
-  }, [accountsRouter, projectId]);
+  }, [accountsRouter, projectId, acctScrollKey]);
   const { data, loading, refreshing, error, refresh: fetchData, setData } = useAccountsPaged(projectId, actorEmail, verifiedOnly, watchlistId, sheetOnly);
   const [watchlistPickerOpen, setWatchlistPickerOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -2590,7 +2615,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     return out;
   }, [filtered, sort, demoKeys.mau]);
 
-  const accountsScrollRef = useRef<HTMLDivElement | null>(null);
   const rowVirtualizer = useVirtualizer({
     count: sorted.length,
     getScrollElement: () => accountsScrollRef.current,
@@ -2599,6 +2623,28 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   });
   const virtualRows = rowVirtualizer.getVirtualItems();
   const virtualTotal = rowVirtualizer.getTotalSize();
+  const acctScrollRestored = useRef(false);
+  useEffect(() => {
+    if (acctScrollRestored.current || loading) return;
+    const saved = sessionStorage.getItem(acctScrollKey);
+    const top = saved ? parseInt(saved, 10) : 0;
+    if (!top) { acctScrollRestored.current = true; sessionStorage.removeItem(acctScrollKey); return; }
+    let tries = 0;
+    let raf = 0;
+    const tryRestore = () => {
+      const c = accountsScrollRef.current;
+      if (c && c.scrollHeight - c.clientHeight >= top - 4) {
+        c.scrollTop = top;
+        acctScrollRestored.current = true;
+        sessionStorage.removeItem(acctScrollKey);
+        return;
+      }
+      if (tries++ < 180) raf = requestAnimationFrame(tryRestore);
+      else { acctScrollRestored.current = true; sessionStorage.removeItem(acctScrollKey); }
+    };
+    raf = requestAnimationFrame(tryRestore);
+    return () => cancelAnimationFrame(raf);
+  }, [loading, sorted.length, acctScrollKey]);
   const virtualPadTop = virtualRows.length > 0 ? virtualRows[0].start : 0;
   const virtualPadBottom = virtualRows.length > 0 ? virtualTotal - virtualRows[virtualRows.length - 1].end : virtualTotal;
 

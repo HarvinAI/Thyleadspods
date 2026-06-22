@@ -8,6 +8,7 @@ import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown } from "lucide-react";
 import { isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
+import CompanyAvatar from "@/components/company-avatar";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
 import ClientInbox from "@/components/client/client-inbox";
 import ClientMailboxes from "@/components/client/client-mailboxes";
@@ -1605,6 +1606,27 @@ function DashboardView({
   const currentMonthLabel = `${currentMonth} ${currentYear}`;
   const greeting = now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
 
+  const { user } = useAuth();
+  const dashProjectId = user?.projectId || "";
+  const [acctDomainSet, setAcctDomainSet] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const domains = Array.from(new Set(meetings.map((m) => normalizeDomain((m.contactEmail || "").split("@")[1] || "")).filter(Boolean)));
+    if (domains.length === 0 || !dashProjectId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/accounts/exists", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ actor: user?.email || "", projectId: dashProjectId, domains }),
+        });
+        const json = await res.json();
+        if (!cancelled && res.ok && Array.isArray(json.domains)) setAcctDomainSet(new Set(json.domains.map((d: string) => d.toLowerCase())));
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, [meetings, dashProjectId, user?.email]);
+
   const [statusFilter, setStatusFilter] = useState<"all" | MeetingStatus | "thisMonth">("all");
   const [tableFlipped, setTableFlipped] = useState(false);
   const [monthFilter, setMonthFilter] = useState<string>(currentMonthLabel);
@@ -1906,7 +1928,7 @@ function DashboardView({
             return (
               <div className="rounded-xl border border-slate-200 bg-white overflow-hidden h-full">
                 <div className="overflow-auto max-h-[600px]">
-                  <table className="w-full text-[12.5px] border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
+                  <table className="w-full text-[12.5px] border-separate border-spacing-0">
                     <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                       <tr>
                         {[
@@ -1947,7 +1969,18 @@ function DashboardView({
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700">{m.month || "—"}</td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap font-semibold text-slate-900">{m.meetingDate || "—"}</td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 tabular-nums">{m.meetingTime || "—"}</td>
-                            <td className="border-b border-slate-100 px-3 py-2 text-slate-800 font-medium truncate max-w-[200px]" title={m.companyName}>{m.companyName || "—"}</td>
+                            <td className="border-b border-slate-100 px-3 py-2 max-w-[220px]" title={m.companyName}>
+                              {(() => {
+                                const acctDomain = normalizeDomain((m.contactEmail || "").split("@")[1] || "");
+                                const hasDetail = !!acctDomain && acctDomainSet.has(acctDomain);
+                                return (
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <CompanyAvatar domain={acctDomain} company={m.companyName} size={20} />
+                                    <span className={`truncate ${hasDetail ? "text-[#6800FF] font-semibold" : "text-slate-800 font-medium"}`}>{m.companyName || "—"}</span>
+                                  </div>
+                                );
+                              })()}
+                            </td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700">{m.geo || "—"}</td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 truncate max-w-[140px]">{m.salesRep || "—"}</td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 truncate max-w-[140px]">{m.accountManager || "—"}</td>
@@ -2017,34 +2050,22 @@ function TrendStatCard({ label, value, trend, accent, active, onClick }: { label
 }
 
 function MeetingSatisfactionCard({ pct, sub, breakdown }: { pct: number; sub?: string; breakdown: Array<{ label: string; value: number; color: string }> }) {
-  const [flipped, setFlipped] = useState(false);
+  const [showBack, setShowBack] = useState(false);
   const lostTotal = breakdown.reduce((a, b) => a + b.value, 0);
   return (
-    <div className="relative" style={{ perspective: 1600 }}>
+    <div className="relative bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-4 flex flex-col justify-center overflow-hidden">
       <button
-        onClick={() => setFlipped((f) => !f)}
+        onClick={() => setShowBack((f) => !f)}
         className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-slate-500 bg-white/90 border border-slate-200 hover:border-[#6800FF] hover:text-[#6800FF] rounded-md transition-colors"
-        title={flipped ? "Show satisfaction" : "Show drop-offs"}
+        title={showBack ? "Show satisfaction" : "Show drop-offs"}
       >
-        <RefreshCw size={10} /> {flipped ? "Score" : "Drop-offs"}
+        <RefreshCw size={10} /> {showBack ? "Score" : "Drop-offs"}
       </button>
-      <div
-        className="relative w-full h-full min-h-[112px] transition-transform duration-500 ease-out"
-        style={{ transformStyle: "preserve-3d", transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)" }}
-      >
-        <div
-          className="w-full h-full bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-4 flex items-center"
-          style={{ backfaceVisibility: "hidden", position: flipped ? "absolute" : "relative", inset: flipped ? 0 : undefined }}
-        >
-          <SatisfactionGauge pct={pct} sub={sub} />
-        </div>
-        <div
-          className="absolute inset-0 bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-4 flex flex-col"
-          style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
-        >
+      {showBack ? (
+        <div className="flex flex-col">
           <p className="text-[13.5px] font-bold text-slate-900">Drop-offs &amp; Lost</p>
           <p className="text-[11px] text-slate-500 mt-0.5 mb-2.5">{lostTotal} total not converted</p>
-          <div className="flex-1 flex flex-col justify-center gap-2.5">
+          <div className="flex flex-col gap-2.5">
             {breakdown.map((b) => (
               <div key={b.label} className="flex items-center justify-between gap-3">
                 <span className="inline-flex items-center gap-2 text-[12.5px] font-medium text-slate-700">
@@ -2056,7 +2077,9 @@ function MeetingSatisfactionCard({ pct, sub, breakdown }: { pct: number; sub?: s
             ))}
           </div>
         </div>
-      </div>
+      ) : (
+        <SatisfactionGauge pct={pct} sub={sub} />
+      )}
     </div>
   );
 }
