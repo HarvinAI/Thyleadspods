@@ -208,6 +208,35 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     }
   }, []);
   useEffect(() => { markTabMounted(activeTab); }, [activeTab, markTabMounted]);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const tabParam = activeTab === "lead-building" ? leadBuildingView : activeTab;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("tab") !== tabParam) {
+      url.searchParams.set("tab", tabParam);
+      window.history.replaceState(window.history.state, "", url.toString());
+    }
+  }, [activeTab, leadBuildingView]);
+  useEffect(() => {
+    const key = `portalScroll:${id}`;
+    const saved = sessionStorage.getItem(key);
+    const top = saved ? parseInt(saved, 10) : 0;
+    if (!top) { sessionStorage.removeItem(key); return; }
+    let tries = 0;
+    let raf = 0;
+    const tryRestore = () => {
+      const c = document.getElementById("app-scroll-main") || document.getElementById("client-scroll-root");
+      if (c && c.scrollHeight - c.clientHeight >= top - 4) {
+        c.scrollTop = top;
+        sessionStorage.removeItem(key);
+        return;
+      }
+      if (tries++ < 180) raf = requestAnimationFrame(tryRestore);
+      else sessionStorage.removeItem(key);
+    };
+    raf = requestAnimationFrame(tryRestore);
+    return () => cancelAnimationFrame(raf);
+  }, [id]);
   const [subSidebarCollapsed, setSubSidebarCollapsed] = useState<boolean>(false);
   useEffect(() => {
     try {
@@ -2044,7 +2073,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const accountsRouter = useRouter();
   const openAccountDetail = useCallback((domain: string) => {
     try {
-      const el = document.getElementById("client-scroll-root");
+      const el = document.getElementById("client-scroll-root") || document.getElementById("app-scroll-main");
       if (el) sessionStorage.setItem(`portalScroll:${projectId}`, String(el.scrollTop || 0));
     } catch {}
     accountsRouter.push(`/client/${projectId}/accounts/${encodeURIComponent(domain)}`);

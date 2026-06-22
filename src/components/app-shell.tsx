@@ -45,7 +45,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Sidebar />
-      <main className="flex-1 overflow-auto bg-slate-100/60">
+      <main id="app-scroll-main" className="flex-1 overflow-auto bg-slate-100/60">
         {children}
       </main>
       <NotificationFlash />

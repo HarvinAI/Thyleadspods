@@ -578,9 +578,9 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
 function SignalLineChart({ labels, series }: { labels: string[]; series: Array<{ name: string; color: string; values: number[] }> }) {
   const [hovered, setHovered] = useState<number | null>(null);
   if (series.length === 0 || labels.length === 0) {
-    return <div className="h-[200px] flex items-center justify-center text-[12px] text-slate-400">No signal activity in this window yet — click “Refresh news”.</div>;
+    return <div className="h-[320px] flex items-center justify-center text-[12px] text-slate-400">No signal activity in this window yet — click “Refresh news”.</div>;
   }
-  const w = 720, h = 200, padL = 26, padR = 12, padT = 10, padB = 22;
+  const w = 720, h = 320, padL = 26, padR = 12, padT = 10, padB = 26;
   const innerW = w - padL - padR, innerH = h - padT - padB;
   const max = Math.max(1, ...series.flatMap((s) => s.values));
   const n = labels.length;

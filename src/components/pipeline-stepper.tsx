@@ -1,6 +1,7 @@
 "use client";
 
-import { XCircle } from "lucide-react";
+import { useState } from "react";
+import { XCircle, RefreshCw } from "lucide-react";
 import type { MeetingStatus } from "@/lib/client-data";
 
 export interface StepperStage {
@@ -28,10 +29,16 @@ export function PipelineStepper({
   totalSub?: string;
 }) {
   const lostStages = Array.isArray(lost) ? lost : lost ? [lost] : [];
+  const lostTotal = lostStages.reduce((a, b) => a + b.value, 0);
+  const [showBack, setShowBack] = useState(false);
+  const back = showBack && lostStages.length > 0;
+
   return (
     <div className="mb-4 rounded-2xl border border-slate-200/80 bg-gradient-to-br from-white to-slate-50/60 shadow-sm px-3 py-3 sm:px-4 sm:py-3.5">
       <div className="flex items-center justify-between mb-2.5 px-0.5 gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 shrink-0">Sales Pipeline</span>
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 shrink-0">
+          {back ? "Drop-offs & Lost" : "Sales Pipeline"}
+        </span>
         <div className="flex items-center gap-2 shrink-0">
           {activeStatus !== "all" && (
             <button type="button" onClick={() => onSelect("all")} className="text-[10px] font-semibold text-[#6800FF] hover:underline">
@@ -51,70 +58,26 @@ export function PipelineStepper({
               {totalSub && <span className="text-[10px] text-slate-400 hidden sm:inline">· {totalSub}</span>}
             </button>
           )}
+          {lostStages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowBack((s) => !s)}
+              className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-slate-500 bg-white border border-slate-200 hover:border-[#6800FF] hover:text-[#6800FF] rounded-md transition-colors"
+              title={back ? "Back to pipeline" : "Show drop-offs"}
+            >
+              <RefreshCw size={10} /> {back ? "Pipeline" : `Drop-offs (${lostTotal.toLocaleString()})`}
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="flex items-stretch">
-        {stages.map((stage, i) => {
-          const isActive = activeStatus === stage.status;
-          const isFirst = i === 0;
-          const isLast = i === stages.length - 1;
-          return (
-            <button
-              key={stage.status}
-              type="button"
-              onClick={() => onSelect(isActive ? "all" : stage.status)}
-              aria-pressed={isActive}
-              title={stage.label}
-              className={`relative flex-1 min-w-0 px-1.5 py-2 border-y border-l transition-colors ${
-                isFirst ? "rounded-l-xl" : ""
-              } ${isLast ? "rounded-r-xl border-r" : ""} ${
-                isActive
-                  ? "bg-[#6800FF] border-[#6800FF] z-10"
-                  : "bg-white border-slate-200 hover:bg-slate-50"
-              }`}
-            >
-              <p className={`text-[8.5px] font-bold uppercase tracking-wide leading-tight truncate ${isActive ? "text-white/75" : "text-slate-400"}`}>
-                {String(i + 1).padStart(2, "0")} · {stage.short || stage.label}
-              </p>
-              <p className={`text-[19px] font-bold tabular-nums leading-none mt-1.5 ${isActive ? "text-white" : "text-slate-900"}`}>
-                {stage.value.toLocaleString()}
-              </p>
-            </button>
-          );
-        })}
-
-        {branch && (() => {
-          const isActive = activeStatus === branch.status;
-          return (
-            <>
-              <div className="w-2 shrink-0 self-center text-slate-300 flex items-center justify-center" aria-hidden>·</div>
+      {back ? (
+        <div className="flex items-stretch gap-2">
+          {lostStages.map((ls, li) => {
+            const isActive = activeStatus === ls.status;
+            return (
               <button
-                type="button"
-                onClick={() => onSelect(isActive ? "all" : branch.status)}
-                aria-pressed={isActive}
-                title={branch.label}
-                className={`relative flex-1 min-w-0 px-1.5 py-2 rounded-xl border transition-colors ${
-                  isActive ? "bg-[#6800FF] border-[#6800FF]" : "bg-violet-50/70 border-violet-200 hover:bg-violet-50"
-                }`}
-              >
-                <p className={`text-[8.5px] font-bold uppercase tracking-wide leading-tight truncate ${isActive ? "text-white/80" : "text-violet-500"}`}>
-                  {branch.short || branch.label}
-                </p>
-                <p className={`text-[19px] font-bold tabular-nums leading-none mt-1.5 ${isActive ? "text-white" : "text-violet-700"}`}>
-                  {branch.value.toLocaleString()}
-                </p>
-              </button>
-            </>
-          );
-        })()}
-
-        {lostStages.map((ls, li) => {
-          const isActive = activeStatus === ls.status;
-          return (
-            <div key={ls.status} className="contents">
-              <div className="w-2 shrink-0 self-center text-slate-300 flex items-center justify-center" aria-hidden>·</div>
-              <button
+                key={ls.status}
                 type="button"
                 onClick={() => onSelect(isActive ? "all" : ls.status)}
                 aria-pressed={isActive}
@@ -130,10 +93,66 @@ export function PipelineStepper({
                   {ls.value.toLocaleString()}
                 </p>
               </button>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="flex items-stretch">
+          {stages.map((stage, i) => {
+            const isActive = activeStatus === stage.status;
+            const isFirst = i === 0;
+            const isLast = i === stages.length - 1;
+            return (
+              <button
+                key={stage.status}
+                type="button"
+                onClick={() => onSelect(isActive ? "all" : stage.status)}
+                aria-pressed={isActive}
+                title={stage.label}
+                className={`relative flex-1 min-w-0 px-1.5 py-2 border-y border-l transition-colors ${
+                  isFirst ? "rounded-l-xl" : ""
+                } ${isLast ? "rounded-r-xl border-r" : ""} ${
+                  isActive
+                    ? "bg-[#6800FF] border-[#6800FF] z-10"
+                    : "bg-white border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                <p className={`text-[8.5px] font-bold uppercase tracking-wide leading-tight truncate ${isActive ? "text-white/75" : "text-slate-400"}`}>
+                  {String(i + 1).padStart(2, "0")} · {stage.short || stage.label}
+                </p>
+                <p className={`text-[19px] font-bold tabular-nums leading-none mt-1.5 ${isActive ? "text-white" : "text-slate-900"}`}>
+                  {stage.value.toLocaleString()}
+                </p>
+              </button>
+            );
+          })}
+
+          {branch && (() => {
+            const isActive = activeStatus === branch.status;
+            return (
+              <>
+                <div className="w-2 shrink-0 self-center text-slate-300 flex items-center justify-center" aria-hidden>·</div>
+                <button
+                  type="button"
+                  onClick={() => onSelect(isActive ? "all" : branch.status)}
+                  aria-pressed={isActive}
+                  title={branch.label}
+                  className={`relative flex-1 min-w-0 px-1.5 py-2 rounded-xl border transition-colors ${
+                    isActive ? "bg-[#6800FF] border-[#6800FF]" : "bg-violet-50/70 border-violet-200 hover:bg-violet-50"
+                  }`}
+                >
+                  <p className={`text-[8.5px] font-bold uppercase tracking-wide leading-tight truncate ${isActive ? "text-white/80" : "text-violet-500"}`}>
+                    {branch.short || branch.label}
+                  </p>
+                  <p className={`text-[19px] font-bold tabular-nums leading-none mt-1.5 ${isActive ? "text-white" : "text-violet-700"}`}>
+                    {branch.value.toLocaleString()}
+                  </p>
+                </button>
+              </>
+            );
+          })()}
+        </div>
+      )}
     </div>
   );
 }
