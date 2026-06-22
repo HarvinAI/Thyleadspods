@@ -350,7 +350,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
       {refreshMsg && <div className="text-[11.5px] text-slate-500">{refreshMsg}</div>}
 
       {/* ── Top: weightage cards + graph (left) · Top-Accounts (right) ── */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
         <div className="xl:col-span-2 flex flex-col gap-4">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             {SIGNALS.map((s) => {
@@ -377,7 +377,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
             })}
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex-1 flex flex-col min-h-0">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
             <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
               <h3 className="text-[13px] font-bold text-slate-900">Top accounts — signal activity</h3>
               <div className="flex items-center gap-3">
@@ -402,7 +402,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                 </div>
               </div>
             </div>
-            <div className="flex-1 min-h-0 flex items-center">
+            <div className="mt-1">
               <SignalLineChart labels={chart.labels} series={chart.series} />
             </div>
           </div>
@@ -431,7 +431,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
               )}
             </div>
           </div>
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-3">
+          <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-3 max-h-[520px]">
             {SIGNALS.filter((s) => panelSignals.has(s.key)).map((s) => {
               const list = topBySignal[s.key];
               return (
@@ -599,8 +599,8 @@ function SignalLineChart({ labels, series }: { labels: string[]; series: Array<{
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto" onMouseLeave={() => setHovered(null)}>
       <defs>
-        {series.map((s) => (
-          <linearGradient key={s.name} id={`sig-${s.name}`} x1="0" y1="0" x2="0" y2="1">
+        {series.map((s, idx) => (
+          <linearGradient key={s.name} id={`sig-${idx}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={s.color} stopOpacity="0.16" />
             <stop offset="100%" stopColor={s.color} stopOpacity="0" />
           </linearGradient>
@@ -617,7 +617,7 @@ function SignalLineChart({ labels, series }: { labels: string[]; series: Array<{
         );
       })}
       {labels.map((lbl, i) => (i % Math.ceil(n / 8 || 1) === 0 ? <text key={i} x={xFor(i)} y={padT + innerH + 14} fontSize="8.5" fill={hovered === i ? "#0f172a" : "#94a3b8"} fontWeight={hovered === i ? 700 : 400} textAnchor="middle">{lbl}</text> : null))}
-      {series.map((s) => <path key={`a-${s.name}`} d={areaPath(s.values)} fill={`url(#sig-${s.name})`} stroke="none" />)}
+      {series.map((s, idx) => <path key={`a-${s.name}`} d={areaPath(s.values)} fill={`url(#sig-${idx})`} stroke="none" />)}
       {series.map((s) => <path key={s.name} d={path(s.values)} fill="none" stroke={s.color} strokeWidth={1.8} strokeLinejoin="round" />)}
       {series.map((s) => s.values.map((v, i) => v > 0 ? <circle key={`${s.name}-${i}`} cx={xFor(i)} cy={yFor(v)} r={2.4} fill="#fff" stroke={s.color} strokeWidth={1.5} /> : null))}
       {hovered !== null && (
