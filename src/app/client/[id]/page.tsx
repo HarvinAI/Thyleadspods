@@ -1980,7 +1980,7 @@ function StatusBadge({ value }: { value: number | null }) {
   );
 }
 
-function StatCard({ label, value, pct, accent, icon: Icon, active, onClick }: {
+function StatCard({ label, value, pct, accent, icon: Icon, active, onClick, sub }: {
   label: string;
   value: number | string;
   pct?: number;
@@ -1988,6 +1988,7 @@ function StatCard({ label, value, pct, accent, icon: Icon, active, onClick }: {
   icon: React.ComponentType<{ size?: number; className?: string }>;
   active?: boolean;
   onClick?: () => void;
+  sub?: string;
 }) {
   const accentMap: Record<string, { chip: string; bar: string }> = {
     violet: { chip: "bg-violet-100 text-violet-700", bar: "bg-violet-500" },
@@ -2011,6 +2012,7 @@ function StatCard({ label, value, pct, accent, icon: Icon, active, onClick }: {
       </div>
       <p className="text-[26px] font-extrabold text-slate-900 tabular-nums leading-none mt-2.5">{typeof value === "number" ? value.toLocaleString() : value}</p>
       <p className="text-[11px] font-semibold text-slate-500 mt-1">{label}</p>
+      {sub && <p className="text-[10px] text-slate-400 mt-0.5">{sub}</p>}
       {typeof pct === "number" && (
         <div className="mt-2.5 h-1 rounded-full bg-slate-100 overflow-hidden">
           <div className={`h-full rounded-full ${a.bar} transition-all`} style={{ width: `${Math.min(100, pct > 0 ? Math.max(4, pct) : 0)}%` }} />
@@ -3073,7 +3075,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
             <StatCard label="Total Accounts" value={stats.total + stats.dnc + stats.junk} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
             <StatCard label="Unverified" value={Math.max(0, stats.total - stats.verified)} pct={stats.total ? Math.round(((stats.total - stats.verified) / stats.total) * 100) : 0} accent="amber" icon={AlertTriangle} active={statusFilter === "unverified"} onClick={() => setStatusFilter(statusFilter === "unverified" ? "all" : "unverified")} />
             <StatCard label="Verified" value={stats.verified} pct={stats.total ? Math.round((stats.verified / stats.total) * 100) : 0} accent="emerald" icon={BadgeCheck} active={statusFilter === "verified"} onClick={() => setStatusFilter(statusFilter === "verified" ? "all" : "verified")} />
-            <StatCard label="DNC" value={stats.dnc} pct={stats.total + stats.dnc + stats.junk ? Math.round((stats.dnc / (stats.total + stats.dnc + stats.junk)) * 100) : 0} accent="rose" icon={Ban} active={statusFilter === "dnc"} onClick={() => setStatusFilter(statusFilter === "dnc" ? "all" : "dnc")} />
+            <StatCard label="DNC" value={Math.max(stats.dnc, data?.totals?.manualDnc ?? 0)} sub={`${(data?.totals?.manualDnc ?? 0).toLocaleString()} uploaded`} pct={stats.total + stats.dnc + stats.junk ? Math.round((stats.dnc / (stats.total + stats.dnc + stats.junk)) * 100) : 0} accent="rose" icon={Ban} active={statusFilter === "dnc"} onClick={() => setStatusFilter(statusFilter === "dnc" ? "all" : "dnc")} />
             <StatCard label="Junk" value={stats.junk} pct={stats.total + stats.dnc + stats.junk ? Math.round((stats.junk / (stats.total + stats.dnc + stats.junk)) * 100) : 0} accent="slate" icon={Trash2} active={statusFilter === "junk"} onClick={() => setStatusFilter(statusFilter === "junk" ? "all" : "junk")} />
           </div>
         </FlipStats>
