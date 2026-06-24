@@ -288,7 +288,7 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
       </nav>
 
       {loading ? (
-        <div className="bg-white border border-slate-200 rounded-xl py-20 flex items-center justify-center text-sm text-slate-500">
+        <div className="bg-white border border-slate-200 rounded-2xl py-20 flex items-center justify-center text-sm text-slate-500">
           <Loader2 size={14} className="animate-spin mr-2" /> Loading report…
         </div>
       ) : error ? (
@@ -367,23 +367,31 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
         <TrendLineChart series={data.trend} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-          <h3 className="text-[14px] font-bold text-slate-900 mb-1">Replies by Outcome</h3>
-          <Donut data={data.repliesByOutcome} centerLabel="Total Replies" />
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <div className="flex items-center gap-2.5 mb-4">
+          <span className="w-1 h-7 bg-[#6800FF] rounded-full" />
+          <div>
+            <h3 className="text-[15px] font-bold text-slate-900">Outcome Breakdown</h3>
+            <p className="text-[11px] text-slate-500">Where your replies and booked meetings landed · hover a slice for its share</p>
+          </div>
         </div>
-
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-          <h3 className="text-[14px] font-bold text-slate-900 mb-1">Meetings by Outcome</h3>
-          {data.meetingsByOutcome.length === 0 ? (
-            <div className="h-[200px] flex items-center justify-center text-[11.5px] text-slate-400">No meetings logged in range.</div>
-          ) : (
-            <Donut data={data.meetingsByOutcome} centerLabel="Total Meetings" />
-          )}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 md:divide-x divide-slate-100">
+          <div className="md:pr-2">
+            <p className="text-[12px] font-bold text-slate-700 mb-1">Replies</p>
+            <Donut data={data.repliesByOutcome} centerLabel="Total Replies" />
+          </div>
+          <div className="md:pl-6">
+            <p className="text-[12px] font-bold text-slate-700 mb-1">Meetings</p>
+            {data.meetingsByOutcome.length === 0 ? (
+              <div className="h-[200px] flex items-center justify-center text-[11.5px] text-slate-400">No meetings logged in range.</div>
+            ) : (
+              <Donut data={data.meetingsByOutcome} centerLabel="Total Meetings" />
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-[14px] font-bold text-slate-900">Top Performing Campaigns</h3>
@@ -430,43 +438,8 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
         </div>
 
         <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-          <h3 className="text-[14px] font-bold text-slate-900 mb-1">{data.topAngles.length === 0 ? "Top Hooks" : "Top Performing Angles"}</h3>
-          {data.topAngles.length === 0 ? (
-            data.topSubjects.length === 0 ? (
-              <div className="py-8 text-center text-[12px] text-slate-400">Add angles to campaigns to see this breakdown.</div>
-            ) : (
-              <>
-                <p className="text-[10.5px] text-slate-400 mb-2">Winning subject lines by reply rate</p>
-                <ul className="space-y-2">
-                  {data.topSubjects.slice(0, 6).map((s) => (
-                    <li key={s.subject} className="flex items-center justify-between gap-2 text-[12px]">
-                      <span className="text-slate-700 truncate" title={s.subject}>{s.subject}</span>
-                      <span className="inline-flex items-center gap-2 shrink-0">
-                        <span className="text-[10.5px] text-slate-400 tabular-nums">{fmtInt(s.sent)}</span>
-                        <ScorePillNumeric value={s.replyRate} formatter={(v) => fmtPct(v)} />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )
-          ) : (
-            <ul className="space-y-2 mt-2">
-              {data.topAngles.map((a) => (
-                <li key={a.angle} className="flex items-center justify-between gap-2 text-[12px]">
-                  <span className="text-slate-700 truncate">{a.angle}</span>
-                  <span className="inline-flex items-center gap-2 shrink-0">
-                    <span className="text-[10.5px] text-slate-400 tabular-nums">{fmtInt(a.sent)} sent</span>
-                    <ScorePillNumeric value={a.replyRate} formatter={(v) => fmtPct(v)} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-          <h3 className="text-[14px] font-bold text-slate-900 mb-3">At a Glance</h3>
+          <h3 className="text-[14px] font-bold text-slate-900 mb-1">At a Glance</h3>
+          <p className="text-[10.5px] text-slate-400 mb-3">Live totals across this client&apos;s pipeline</p>
           <ul className="space-y-2 text-[12px]">
             <GlanceRow icon={Megaphone} label="Active Campaigns" value={data.atAGlance.activeCampaigns} />
             <GlanceRow icon={Building2} label="Total Accounts" value={data.atAGlance.totalAccounts} />
@@ -532,7 +505,7 @@ function TrendLineChart({ series }: { series: TrendSeries }) {
   const all = [...series.sent, ...series.replies, ...series.meetings];
   const sum = all.reduce((a, b) => a + b, 0);
   if (sum === 0) return <div className="h-[260px] flex items-center justify-center text-[11.5px] text-slate-400">No activity in selected range.</div>;
-  const w = 760, h = 300, padL = 36, padR = 16, padT = 18, padB = 30;
+  const w = 980, h = 220, padL = 34, padR = 16, padT = 16, padB = 28;
   const innerW = w - padL - padR;
   const innerH = h - padT - padB;
   const max = Math.max(1, ...all);
@@ -745,7 +718,7 @@ function CampaignsTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCam
           </select>
         </div>
       </div>
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
         <div className="max-h-[60vh] overflow-y-auto">
           <table className="w-full text-[12px]">
             <thead className="sticky top-0 bg-slate-50 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
@@ -798,7 +771,7 @@ function AccountsTab({ data, onOpen }: { data: ReportPayload; onOpen: (projectId
     <div className="space-y-3">
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {bandTiles.map((t) => (
-          <div key={t.label} className="bg-white border border-slate-200 rounded-xl p-3">
+          <div key={t.label} className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm">
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{t.label}</p>
             <p className="text-[20px] font-bold tabular-nums text-slate-900 mt-1">{fmtInt(t.value)}</p>
             <span className={`mt-1 inline-block px-2 py-0.5 rounded text-[10px] font-bold ${t.color}`}>{b.total ? `${Math.round((t.value / b.total) * 100)}%` : "0%"}</span>
@@ -806,15 +779,15 @@ function AccountsTab({ data, onOpen }: { data: ReportPayload; onOpen: (projectId
         ))}
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
           <h3 className="text-[13px] font-bold text-slate-900 mb-2">By Industry</h3>
           <BarList items={b.byIndustry} />
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
           <h3 className="text-[13px] font-bold text-slate-900 mb-2">By Location</h3>
           <BarList items={b.byLocation} />
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
           <h3 className="text-[13px] font-bold text-slate-900 mb-2">Top Accounts (by Final Score)</h3>
           <ul className="space-y-1.5 max-h-[260px] overflow-y-auto">
             {b.top.map((a) => (
@@ -914,7 +887,7 @@ function PersonasTab({ data }: { data: ReportPayload }) {
   const totalLeads = data.personas.reduce((s, p) => s + p.count, 0) || 1;
   return (
     <div className="space-y-3">
-      <div className="bg-white border border-slate-200 rounded-xl p-4">
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
         <h3 className="text-[13px] font-bold text-slate-900 mb-3">Lead Personas ({data.personas.length})</h3>
         <p className="text-[10.5px] text-slate-400 mb-3">Grouped from job titles in uploaded leads. {fmtInt(totalLeads)} leads classified.</p>
         <table className="w-full text-[12px]">
@@ -963,7 +936,7 @@ function AnglesTab({ data }: { data: ReportPayload }) {
     if (data.topSubjects.length > 0) {
       const max = Math.max(1, ...data.topSubjects.map((s) => s.replyRate));
       return (
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
           <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
             <h3 className="text-[13px] font-bold text-slate-900">Messaging Themes that Worked</h3>
             <span className="text-[10.5px] text-slate-400">No explicit angles set — ranked by reply rate from live subject lines</span>
@@ -989,7 +962,7 @@ function AnglesTab({ data }: { data: ReportPayload }) {
   }
   return (
     <div className="space-y-3">
-      <div className="bg-white border border-slate-200 rounded-xl p-4">
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
         <h3 className="text-[13px] font-bold text-slate-900 mb-3">All Angles ({data.topAngles.length})</h3>
         <table className="w-full text-[12px]">
           <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -1028,7 +1001,7 @@ function StoriesTab({ data }: { data: ReportPayload }) {
   return (
     <div className="space-y-3">
       {data.topSubjects.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
           <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
             <h3 className="text-[13px] font-bold text-slate-900">Top Subject Lines by Reply Rate</h3>
             <span className="text-[10.5px] text-slate-400">Sampled from live campaign statistics (top {data.topSubjects.length})</span>
@@ -1062,7 +1035,7 @@ function StoriesTab({ data }: { data: ReportPayload }) {
       )}
       <div className="space-y-3">
         {data.stories.map((s) => (
-          <div key={s.step} className="bg-white border border-slate-200 rounded-xl p-4">
+          <div key={s.step} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
             <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
               <h3 className="text-[13px] font-bold text-slate-900">Step {s.step}</h3>
               <div className="text-[10.5px] text-slate-500">
@@ -1103,7 +1076,7 @@ function MeetingsTab({ data, onOpenClient }: { data: ReportPayload; onOpenClient
         {outcomes.map((o) => {
           const share = totalMeetings ? Math.round((o.value / totalMeetings) * 100) : 0;
           return (
-            <div key={o.label} className="bg-white border border-slate-200 rounded-xl p-3 min-w-0">
+            <div key={o.label} className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm min-w-0">
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="w-2 h-2 rounded-full shrink-0" style={{ background: o.color }} />
                 <span className="text-[10.5px] font-semibold text-slate-500 truncate">{o.label}</span>
@@ -1116,7 +1089,7 @@ function MeetingsTab({ data, onOpenClient }: { data: ReportPayload; onOpenClient
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
           <h3 className="text-[13px] font-bold text-slate-900 mb-3">Outcome Mix</h3>
           {totalMeetings === 0 ? (
             <div className="h-[180px] flex items-center justify-center text-[11.5px] text-slate-400">No meetings to plot.</div>
@@ -1124,7 +1097,7 @@ function MeetingsTab({ data, onOpenClient }: { data: ReportPayload; onOpenClient
             <Donut data={outcomes} centerLabel="Meetings" />
           )}
         </div>
-        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4 min-w-0">
+        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm min-w-0">
           <h3 className="text-[13px] font-bold text-slate-900 mb-3">Recent Meetings ({data.meetingsList.length})</h3>
           <div className="max-h-[440px] overflow-y-auto -mx-1 px-1">
             <table className="w-full text-[12px]">
@@ -1156,7 +1129,7 @@ function MeetingsTab({ data, onOpenClient }: { data: ReportPayload; onOpenClient
       </div>
 
       {data.members.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
           <h3 className="text-[13px] font-bold text-slate-900 mb-3">By Sales Rep ({data.members.length})</h3>
           <div className="overflow-x-auto -mx-1 px-1">
             <table className="w-full text-[12px] min-w-[680px]">
@@ -1226,8 +1199,12 @@ function TrendsTab({ data }: { data: ReportPayload }) {
         <TrendLineChart series={series} />
       </div>
       <ReplyTimingPanel timing={data.replyTiming} />
-      <TimingBreakdownPanel title="Timing by Industry" subtitle="Best engagement hour & day per industry — from meeting logs + account industry." buckets={data.timingByIndustry} />
-      <TimingBreakdownPanel title="Timing by Persona" subtitle="Best engagement hour & day per persona — from meeting logs + contact title." buckets={data.timingByPersona} />
+      <TimingBreakdownPanel
+        tabs={[
+          { key: "industry", label: "By Industry", subtitle: "Best day & hour to reach each industry — from meeting logs + account industry.", buckets: data.timingByIndustry },
+          { key: "persona", label: "By Persona", subtitle: "Best day & hour to reach each persona — from meeting logs + contact title.", buckets: data.timingByPersona },
+        ]}
+      />
       <WinningPlaysPanel plays={data.winningPlays} />
     </div>
   );
@@ -1257,7 +1234,7 @@ function WinningPlaysPanel({ plays }: { plays?: WinningPlay[] }) {
 
   if (all.length === 0) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-5">
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
         <div className="flex items-center gap-2 mb-1">
           <span className="w-1 h-5 bg-[#6800FF] rounded-full" />
           <h3 className="text-[14px] font-bold text-slate-900">Winning Plays</h3>
@@ -1269,7 +1246,7 @@ function WinningPlaysPanel({ plays }: { plays?: WinningPlay[] }) {
   }
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+    <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
       <div className="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-[#6800FF]/5 via-white to-white">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2 min-w-0">
@@ -1429,7 +1406,7 @@ function ReplyTimingPanel({ timing }: { timing: ReplyTiming }) {
 
   if (timing.totalReplies === 0) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-5">
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
         <div className="flex items-center gap-2 mb-1">
           <span className="w-1 h-5 bg-[#6800FF] rounded-full" />
           <h3 className="text-[14px] font-bold text-slate-900">Best Time to Reach Out</h3>
@@ -1443,7 +1420,7 @@ function ReplyTimingPanel({ timing }: { timing: ReplyTiming }) {
   const topDayRows = topNDays(timing.byDayOfWeek, 7);
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+    <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
       <div className="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-[#6800FF]/5 via-white to-white">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="flex items-start gap-2 min-w-0">
@@ -1511,9 +1488,15 @@ function RankedTimeTable({ title, rows, totalMax }: { title: string; rows: Array
   );
 }
 
-function TimingBreakdownPanel({ title, subtitle, buckets }: { title: string; subtitle: string; buckets?: TimingBucket[] }) {
+function TimingBreakdownPanel({ title, subtitle, buckets, tabs }: { title?: string; subtitle?: string; buckets?: TimingBucket[]; tabs?: Array<{ key: string; label: string; subtitle: string; buckets?: TimingBucket[] }> }) {
   const [sortBy, setSortBy] = useState<"responses" | "label">("responses");
-  const all = useMemo(() => (buckets || []).filter((b) => b.total > 0), [buckets]);
+  const [activeTab, setActiveTab] = useState(0);
+  const usingTabs = !!tabs && tabs.length > 0;
+  const tab = usingTabs ? tabs![Math.min(activeTab, tabs!.length - 1)] : null;
+  const effTitle = usingTabs ? "When to Reach Each Segment" : (title || "");
+  const effSubtitle = tab ? tab.subtitle : (subtitle || "");
+  const srcBuckets = tab ? tab.buckets : buckets;
+  const all = useMemo(() => (srcBuckets || []).filter((b) => b.total > 0), [srcBuckets]);
   const rows = useMemo(() => {
     const out = [...all];
     if (sortBy === "label") out.sort((a, b) => a.label.localeCompare(b.label));
@@ -1521,31 +1504,43 @@ function TimingBreakdownPanel({ title, subtitle, buckets }: { title: string; sub
     return out.slice(0, 12);
   }, [all, sortBy]);
 
+  const tabSwitch = usingTabs ? (
+    <div className="inline-flex bg-slate-100 rounded-lg p-0.5">
+      {tabs!.map((t, i) => (
+        <button key={t.key} onClick={() => setActiveTab(i)} className={`px-3 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${activeTab === i ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{t.label}</button>
+      ))}
+    </div>
+  ) : null;
+
   if (all.length === 0) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-5">
-        <div className="flex items-center gap-2 mb-1">
-          <span className="w-1 h-5 bg-[#6800FF] rounded-full" />
-          <h3 className="text-[14px] font-bold text-slate-900">{title}</h3>
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <div className="flex items-center justify-between gap-3 flex-wrap mb-1">
+          <div className="flex items-center gap-2">
+            <span className="w-1 h-5 bg-[#6800FF] rounded-full" />
+            <h3 className="text-[14px] font-bold text-slate-900">{effTitle}</h3>
+          </div>
+          {tabSwitch}
         </div>
-        <p className="text-[11.5px] text-slate-500 ml-3">{subtitle}</p>
+        <p className="text-[11.5px] text-slate-500 ml-3">{effSubtitle}</p>
         <p className="text-[12px] text-slate-400 mt-3 ml-3">Not enough data yet — log meetings or sync industries on accounts to surface this breakdown.</p>
       </div>
     );
   }
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+    <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
       <div className="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-[#6800FF]/5 via-white to-white">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-1 h-6 bg-[#6800FF] rounded-full" />
             <div>
-              <h3 className="text-[14px] font-bold text-slate-900">{title}</h3>
-              <p className="text-[11px] text-slate-500 mt-0.5">{subtitle}</p>
+              <h3 className="text-[14px] font-bold text-slate-900">{effTitle}</h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">{effSubtitle}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 text-[11.5px]">
+            {tabSwitch}
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Sort</span>
             <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="px-2 py-1 bg-white border border-slate-200 rounded text-slate-700 focus:outline-none focus:border-[#6800FF]">
               <option value="responses">Volume</option>
@@ -1626,7 +1621,7 @@ function TimingBreakdownPanel({ title, subtitle, buckets }: { title: string; sub
 
 function EmptyState({ icon: Icon, title, hint }: { icon: React.ComponentType<{ size?: number; className?: string }>; title: string; hint: string }) {
   return (
-    <div className="bg-white border border-slate-200 rounded-xl px-5 py-16 text-center">
+    <div className="bg-white border border-slate-200 rounded-2xl px-5 py-16 shadow-sm text-center">
       <Icon size={28} className="text-slate-300 mx-auto mb-2" />
       <p className="font-semibold text-slate-700 text-[13px]">{title}</p>
       <p className="text-[12px] text-slate-500 mt-1">{hint}</p>
