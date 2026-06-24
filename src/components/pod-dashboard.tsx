@@ -43,6 +43,7 @@ export default function PodDashboard({ podId, userName, impersonateMember }: { p
   const podProjects = useMemo(() => {
     if (isPodViewer && viewerFirstName) {
       return projects.filter((p) => {
+        if (p.archived) return false;
         const assigned = p.assignedMembers || [];
         if (assigned.length > 0) {
           return assigned.some((m) => m.toLowerCase() === viewerFirstName);
@@ -51,6 +52,7 @@ export default function PodDashboard({ podId, userName, impersonateMember }: { p
       });
     }
     return projects.filter((p) => {
+      if (p.archived) return false;
       if (p.assignedPod === podId) return true;
       const assigned = p.assignedMembers || [];
       return assigned.some((m) => podMemberSet.has(m.toLowerCase()));
@@ -229,18 +231,14 @@ export default function PodDashboard({ podId, userName, impersonateMember }: { p
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
+                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
                         <div>
-                          <p className="text-[10px] text-slate-400 uppercase">Target</p>
+                          <p className="text-[10px] text-slate-400 uppercase">Total Target</p>
                           <p className="text-sm font-semibold text-slate-700 tabular-nums">{project.monthlyTargetInternal}</p>
                         </div>
                         <div>
                           <p className="text-[10px] text-slate-400 uppercase">Achieved</p>
                           <p className="text-sm font-semibold text-slate-700 tabular-nums">{completed}</p>
-                        </div>
-                        <div>
-                          <p className="text-[10px] text-slate-400 uppercase">Ext Target</p>
-                          <p className="text-sm font-semibold text-slate-700 tabular-nums">{project.monthlyTargetExternal}</p>
                         </div>
                       </div>
                     </div>
