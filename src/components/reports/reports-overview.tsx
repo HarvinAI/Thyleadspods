@@ -370,15 +370,7 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
 
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <h3 className="text-[13px] font-bold text-slate-900 mb-2">Replies by Outcome</h3>
-          <Donut data={data.repliesByOutcome} centerLabel="Total Replies" centerValue={data.repliesByOutcome.reduce((s, x) => s + x.value, 0)} />
-          <ul className="mt-3 space-y-1.5">
-            {data.repliesByOutcome.map((o) => (
-              <li key={o.label} className="flex items-center justify-between text-[11.5px]">
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: o.color }} /><span className="text-slate-700">{o.label}</span></span>
-                <span className="tabular-nums font-semibold text-slate-900">{o.value}</span>
-              </li>
-            ))}
-          </ul>
+          <Donut data={data.repliesByOutcome} centerLabel="Total Replies" />
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-4">
@@ -386,17 +378,7 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
           {data.meetingsByOutcome.length === 0 ? (
             <div className="h-[200px] flex items-center justify-center text-[11.5px] text-slate-400">No meetings logged in range.</div>
           ) : (
-            <>
-              <Donut data={data.meetingsByOutcome} centerLabel="Total Meetings" centerValue={data.meetingsByOutcome.reduce((s, x) => s + x.value, 0)} />
-              <ul className="mt-3 space-y-1.5">
-                {data.meetingsByOutcome.map((o) => (
-                  <li key={o.label} className="flex items-center justify-between text-[11.5px]">
-                    <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: o.color }} /><span className="text-slate-700">{o.label}</span></span>
-                    <span className="tabular-nums font-semibold text-slate-900">{o.value}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <Donut data={data.meetingsByOutcome} centerLabel="Total Meetings" />
           )}
         </div>
       </div>
@@ -448,11 +430,28 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <h3 className="text-[13px] font-bold text-slate-900 mb-3">Top Performing Angles</h3>
+          <h3 className="text-[13px] font-bold text-slate-900 mb-1">{data.topAngles.length === 0 ? "Top Hooks" : "Top Performing Angles"}</h3>
           {data.topAngles.length === 0 ? (
-            <div className="py-8 text-center text-[12px] text-slate-400">Add angles to campaigns to see this breakdown.</div>
+            data.topSubjects.length === 0 ? (
+              <div className="py-8 text-center text-[12px] text-slate-400">Add angles to campaigns to see this breakdown.</div>
+            ) : (
+              <>
+                <p className="text-[10.5px] text-slate-400 mb-2">Winning subject lines by reply rate</p>
+                <ul className="space-y-2">
+                  {data.topSubjects.slice(0, 6).map((s) => (
+                    <li key={s.subject} className="flex items-center justify-between gap-2 text-[12px]">
+                      <span className="text-slate-700 truncate" title={s.subject}>{s.subject}</span>
+                      <span className="inline-flex items-center gap-2 shrink-0">
+                        <span className="text-[10.5px] text-slate-400 tabular-nums">{fmtInt(s.sent)}</span>
+                        <ScorePillNumeric value={s.replyRate} formatter={(v) => fmtPct(v)} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )
           ) : (
-            <ul className="space-y-2">
+            <ul className="space-y-2 mt-2">
               {data.topAngles.map((a) => (
                 <li key={a.angle} className="flex items-center justify-between gap-2 text-[12px]">
                   <span className="text-slate-700 truncate">{a.angle}</span>
@@ -598,37 +597,84 @@ function TrendLineChart({ series }: { series: TrendSeries }) {
   );
 }
 
-function Donut({ data, centerLabel, centerValue }: { data: DonutSlice[]; centerLabel: string; centerValue: number }) {
-  const size = 180;
-  const stroke = 24;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const sum = data.reduce((s, d) => s + d.value, 0) || 1;
-  const segments = data.reduce<Array<{ label: string; color: string; len: number; offset: number }>>((acc, d) => {
-    const len = (d.value / sum) * c;
-    const prevOffset = acc.length ? acc[acc.length - 1].offset + acc[acc.length - 1].len : 0;
-    acc.push({ label: d.label, color: d.color, len, offset: prevOffset });
-    return acc;
-  }, []);
+function annularArc(cx: number, cy: number, rOuter: number, rInner: number, a0: number, a1: number): string {
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  const xo0 = cx + rOuter * Math.cos(a0), yo0 = cy + rOuter * Math.sin(a0);
+  const xo1 = cx + rOuter * Math.cos(a1), yo1 = cy + rOuter * Math.sin(a1);
+  const xi1 = cx + rInner * Math.cos(a1), yi1 = cy + rInner * Math.sin(a1);
+  const xi0 = cx + rInner * Math.cos(a0), yi0 = cy + rInner * Math.sin(a0);
+  return `M${xo0.toFixed(2)},${yo0.toFixed(2)} A${rOuter},${rOuter} 0 ${large} 1 ${xo1.toFixed(2)},${yo1.toFixed(2)} L${xi1.toFixed(2)},${yi1.toFixed(2)} A${rInner},${rInner} 0 ${large} 0 ${xi0.toFixed(2)},${yi0.toFixed(2)} Z`;
+}
+
+function Donut({ data, centerLabel }: { data: DonutSlice[]; centerLabel: string }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const total = data.reduce((s, d) => s + d.value, 0);
+  const size = 200, cx = size / 2, cy = size / 2, rOuter = 92, rInner = 58;
+  const TWO = Math.PI * 2;
+  const GAP = total > 0 ? 0.022 : 0;
+  const fracs = data.map((d) => (total ? d.value / total : 0));
+  const segs = data.map((d, i) => {
+    const startFrac = fracs.slice(0, i).reduce((s, v) => s + v, 0);
+    const frac = fracs[i];
+    const start = -Math.PI / 2 + startFrac * TWO;
+    const end = start + frac * TWO;
+    return { ...d, i, frac, start, end, mid: (start + end) / 2, pct: total ? Math.round(frac * 100) : 0 };
+  });
+  const active = hover != null ? segs[hover] : null;
+  const pad = 30;
   return (
-    <div className="flex items-center justify-center relative">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="#e2e8f0" strokeWidth={stroke} fill="none" />
-        {segments.map((seg) => (
-          <circle
-            key={seg.label}
-            cx={size / 2} cy={size / 2} r={r}
-            stroke={seg.color} strokeWidth={stroke} fill="none"
-            strokeDasharray={`${seg.len} ${c}`}
-            strokeDashoffset={-seg.offset}
-            strokeLinecap="butt"
-          />
-        ))}
+    <div className="w-full">
+      <svg viewBox={`${-pad} ${-pad} ${size + pad * 2} ${size + pad * 2}`} className="w-full max-w-[280px] mx-auto h-auto block" onMouseLeave={() => setHover(null)}>
+        <circle cx={cx} cy={cy} r={(rOuter + rInner) / 2} stroke="#eef2f7" strokeWidth={rOuter - rInner} fill="none" />
+        {total > 0 && segs.map((s) => {
+          if (s.frac <= 0) return null;
+          const isActive = hover === s.i;
+          const dim = hover != null && !isActive;
+          const ro = isActive ? rOuter + 5 : rOuter;
+          const a0 = s.start + GAP / 2, a1 = Math.max(s.start + GAP / 2, s.end - GAP / 2);
+          return (
+            <path
+              key={s.label}
+              d={annularArc(cx, cy, ro, rInner, a0, a1)}
+              fill={s.color}
+              opacity={dim ? 0.32 : 1}
+              onMouseEnter={() => setHover(s.i)}
+              style={{ transition: "opacity .15s" }}
+            />
+          );
+        })}
+        {total > 0 && segs.filter((s) => s.pct >= 6).map((s) => {
+          const lr = rOuter + 6;
+          const lx = cx + lr * Math.cos(s.mid), ly = cy + lr * Math.sin(s.mid);
+          const px = cx + (rOuter + 20) * Math.cos(s.mid), py = cy + (rOuter + 20) * Math.sin(s.mid);
+          const right = Math.cos(s.mid) >= 0;
+          const label = fmtInt(s.value);
+          const w = Math.max(20, label.length * 6.5 + 12);
+          const rx = right ? px : px - w;
+          return (
+            <g key={`lbl-${s.label}`} opacity={hover != null && hover !== s.i ? 0.35 : 1} style={{ transition: "opacity .15s" }}>
+              <line x1={lx} y1={ly} x2={px} y2={py} stroke={s.color} strokeWidth={1.2} />
+              <rect x={rx} y={py - 9} width={w} height={18} rx={9} fill={s.color} />
+              <text x={rx + w / 2} y={py + 3.5} textAnchor="middle" fontSize="10" fontWeight={700} fill="#fff">{label}</text>
+            </g>
+          );
+        })}
+        <text x={cx} y={cy - 4} textAnchor="middle" fontSize="26" fontWeight={800} fill="#0f172a">{fmtInt(active ? active.value : total)}</text>
+        <text x={cx} y={cy + 14} textAnchor="middle" fontSize="10" fill="#64748b">{active ? `${active.label} · ${active.pct}%` : centerLabel}</text>
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-        <p className="text-[22px] font-bold text-slate-900 tabular-nums leading-none">{centerValue}</p>
-        <p className="text-[10px] text-slate-500 mt-0.5">{centerLabel}</p>
-      </div>
+      <ul className="mt-3 space-y-1">
+        {segs.map((s) => (
+          <li
+            key={s.label}
+            onMouseEnter={() => setHover(s.i)}
+            onMouseLeave={() => setHover(null)}
+            className={`flex items-center justify-between text-[11.5px] rounded-md px-2 py-1 cursor-default transition-colors ${hover === s.i ? "bg-slate-50" : ""}`}
+          >
+            <span className="flex items-center gap-1.5 min-w-0"><span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: s.color }} /><span className="text-slate-700 truncate">{s.label}</span></span>
+            <span className="flex items-center gap-2 shrink-0"><span className="text-[10px] text-slate-400 tabular-nums">{s.pct}%</span><span className="tabular-nums font-bold text-slate-900 w-10 text-right">{fmtInt(s.value)}</span></span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -868,7 +914,32 @@ function PersonasTab({ data }: { data: ReportPayload }) {
 
 function AnglesTab({ data }: { data: ReportPayload }) {
   if (data.topAngles.length === 0) {
-    return <EmptyState icon={MessageSquare} title="No angles configured" hint="Add angles to your campaigns (comma-separated) to see this breakdown." />;
+    if (data.topSubjects.length > 0) {
+      const max = Math.max(1, ...data.topSubjects.map((s) => s.replyRate));
+      return (
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
+            <h3 className="text-[13px] font-bold text-slate-900">Messaging Themes that Worked</h3>
+            <span className="text-[10.5px] text-slate-400">No explicit angles set — ranked by reply rate from live subject lines</span>
+          </div>
+          <p className="text-[11px] text-slate-500 mb-3">Use the top hooks below as angles when you re-run campaigns.</p>
+          <ul className="space-y-2.5">
+            {data.topSubjects.slice(0, 12).map((s) => (
+              <li key={s.subject}>
+                <div className="flex items-center justify-between text-[12px] mb-1 gap-3">
+                  <span className="font-semibold text-slate-800 truncate" title={s.subject}>{s.subject}</span>
+                  <span className="tabular-nums text-slate-500 shrink-0">{fmtInt(s.sent)} sent · <span className="font-semibold text-emerald-700">{fmtPct(s.replyRate)} reply</span></span>
+                </div>
+                <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full rounded-full bg-[#6800FF]" style={{ width: `${(s.replyRate / max) * 100}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
+    return <EmptyState icon={MessageSquare} title="No angles configured" hint="Add angles to your campaigns (comma-separated), or push live sequences — we'll surface the winning hooks here." />;
   }
   return (
     <div className="space-y-3">
@@ -1001,22 +1072,12 @@ function MeetingsTab({ data, onOpenClient }: { data: ReportPayload; onOpenClient
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col items-center">
-          <h3 className="text-[13px] font-bold text-slate-900 mb-3 self-start">Outcome Mix</h3>
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-3">Outcome Mix</h3>
           {totalMeetings === 0 ? (
             <div className="h-[180px] flex items-center justify-center text-[11.5px] text-slate-400">No meetings to plot.</div>
           ) : (
-            <>
-              <Donut data={outcomes} centerLabel="Meetings" centerValue={totalMeetings} />
-              <ul className="mt-3 w-full space-y-1.5">
-                {outcomes.map((o) => (
-                  <li key={o.label} className="flex items-center justify-between text-[11.5px]">
-                    <span className="inline-flex items-center gap-1.5 min-w-0"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: o.color }} /><span className="text-slate-600 truncate">{o.label}</span></span>
-                    <span className="tabular-nums font-semibold text-slate-800 shrink-0">{fmtInt(o.value)}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <Donut data={outcomes} centerLabel="Meetings" />
           )}
         </div>
         <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4 min-w-0">
