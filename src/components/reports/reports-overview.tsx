@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Send, MailOpen, MessageSquare, ThumbsUp, Calendar, DollarSign, RefreshCw, Download, Loader2, Users as UsersIcon, Activity, Megaphone, FileText, Building2, AlertTriangle } from "lucide-react";
+import { Send, MessageSquare, ThumbsUp, Calendar, DollarSign, RefreshCw, Download, Loader2, Users as UsersIcon, Activity, Megaphone, FileText, Building2, AlertTriangle } from "lucide-react";
 
 type RangePreset = "7d" | "14d" | "30d" | "90d";
 
@@ -204,7 +204,6 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
     rows.push(["Metric", "Value"]);
     rows.push(["Range", `${data.from} → ${data.to}`]);
     rows.push(["Emails Sent", String(data.kpis.emailsSent)]);
-    rows.push(["Open Rate (%)", String(data.kpis.openRate)]);
     rows.push(["Reply Rate (%)", String(data.kpis.replyRate)]);
     rows.push(["Positive Reply Rate (%)", String(data.kpis.positiveReplyRate)]);
     rows.push(["Meetings Booked", String(data.kpis.meetingsBooked)]);
@@ -338,7 +337,6 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
   const kpis = data.kpis;
   const tiles = [
     { label: "Emails Sent", value: fmtInt(kpis.emailsSent), accent: "indigo" as const, icon: Send },
-    { label: "Open Rate", value: fmtPct(kpis.openRate), accent: "sky" as const, icon: MailOpen },
     { label: "Reply Rate", value: fmtPct(kpis.replyRate), accent: "violet" as const, icon: MessageSquare },
     { label: "Positive Reply Rate", value: fmtPct(kpis.positiveReplyRate), accent: "emerald" as const, icon: ThumbsUp },
     { label: "Meetings Booked", value: fmtInt(kpis.meetingsBooked), accent: "amber" as const, icon: Calendar },
@@ -347,7 +345,7 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {tiles.map((t) => <KpiCard key={t.label} {...t} />)}
       </div>
 
@@ -357,12 +355,11 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
             <span className="w-1 h-7 bg-[#6800FF] rounded-full" />
             <div>
               <h3 className="text-[15px] font-bold text-slate-900">Performance Trend</h3>
-              <p className="text-[11px] text-slate-500">Sent · Opens · Replies · Meetings per day · hover for detail</p>
+              <p className="text-[11px] text-slate-500">Sent · Replies · Meetings per day · hover for detail</p>
             </div>
           </div>
           <div className="flex items-center gap-3 text-[11px] flex-wrap justify-end">
             <Legend color="#6800FF" label="Sent" />
-            <Legend color="#0ea5e9" label="Opens" />
             <Legend color="#10b981" label="Replies" />
             <Legend color="#f59e0b" label="Meetings" />
           </div>
@@ -532,7 +529,7 @@ function ScorePillNumeric({ value, formatter }: { value: number; formatter: (v: 
 function TrendLineChart({ series }: { series: TrendSeries }) {
   const [hovered, setHovered] = useState<number | null>(null);
   if (series.labels.length === 0) return <div className="h-[260px] flex items-center justify-center text-[11.5px] text-slate-400">No data.</div>;
-  const all = [...series.sent, ...series.opens, ...series.replies, ...series.meetings];
+  const all = [...series.sent, ...series.replies, ...series.meetings];
   const sum = all.reduce((a, b) => a + b, 0);
   if (sum === 0) return <div className="h-[260px] flex items-center justify-center text-[11.5px] text-slate-400">No activity in selected range.</div>;
   const w = 760, h = 300, padL = 36, padR = 16, padT = 18, padB = 30;
@@ -545,9 +542,8 @@ function TrendLineChart({ series }: { series: TrendSeries }) {
   const pts = (arr: number[]): Array<[number, number]> => arr.map((v, i) => [xFor(i), yFor(v)]);
   const lineD = (arr: number[]) => smoothLine(pts(arr));
   const areaD = (arr: number[]) => `${lineD(arr)} L${xFor(n - 1).toFixed(1)},${(padT + innerH).toFixed(1)} L${xFor(0).toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
-  const lines: Array<{ key: keyof Pick<TrendSeries, "sent" | "opens" | "replies" | "meetings">; color: string; label: string }> = [
+  const lines: Array<{ key: keyof Pick<TrendSeries, "sent" | "replies" | "meetings">; color: string; label: string }> = [
     { key: "sent", color: "#6800FF", label: "Sent" },
-    { key: "opens", color: "#0ea5e9", label: "Opens" },
     { key: "replies", color: "#10b981", label: "Replies" },
     { key: "meetings", color: "#f59e0b", label: "Meetings" },
   ];
@@ -757,7 +753,6 @@ function CampaignsTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCam
                 <th className="text-left px-3 py-2.5">Campaign</th>
                 <th className="text-left px-3 py-2.5">Status</th>
                 <th className="text-right px-3 py-2.5">Sent</th>
-                <th className="text-right px-3 py-2.5">Open %</th>
                 <th className="text-right px-3 py-2.5">Reply %</th>
                 <th className="text-right px-3 py-2.5">Positive %</th>
                 <th className="text-right px-3 py-2.5">Bounces</th>
@@ -773,7 +768,6 @@ function CampaignsTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCam
                   </td>
                   <td className="px-3 py-2.5"><StatusBadgeMini status={c.status} /></td>
                   <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{fmtInt(c.sent)}</td>
-                  <td className="px-3 py-2.5 text-right"><ScorePillNumeric value={c.openRate} formatter={fmtPct} /></td>
                   <td className="px-3 py-2.5 text-right"><ScorePillNumeric value={c.replyRate} formatter={fmtPct} /></td>
                   <td className="px-3 py-2.5 text-right"><ScorePillNumeric value={c.positiveRate} formatter={fmtPct} /></td>
                   <td className="px-3 py-2.5 text-right tabular-nums text-slate-500">{fmtInt(c.bounces)}</td>
@@ -841,49 +835,73 @@ function LeadsTab({ data }: { data: ReportPayload }) {
   const steps = [
     { label: "Total Leads", value: f.totalLeads, color: "#94a3b8" },
     { label: "Sent", value: f.sent, color: "#6800FF" },
-    { label: "Opened", value: f.opened, color: "#0ea5e9" },
     { label: "Replied", value: f.replied, color: "#10b981" },
     { label: "Positive", value: f.positive, color: "#22c55e" },
     { label: "Meetings", value: f.meetings, color: "#f59e0b" },
   ];
   const max = Math.max(1, ...steps.map((s) => s.value));
+  const replyOfSent = f.sent ? Math.round((f.replied / f.sent) * 1000) / 10 : 0;
+  const posOfReplied = f.replied ? Math.round((f.positive / f.replied) * 1000) / 10 : 0;
+  const mtgOfPositive = f.positive ? Math.round((f.meetings / f.positive) * 1000) / 10 : 0;
+  const rates = [
+    { label: "Reply rate", sub: "of emails sent", value: replyOfSent, color: "#10b981" },
+    { label: "Positive rate", sub: "of replies", value: posOfReplied, color: "#22c55e" },
+    { label: "Meeting rate", sub: "of positives", value: mtgOfPositive, color: "#f59e0b" },
+  ];
   return (
     <div className="space-y-3">
-      <div className="bg-white border border-slate-200 rounded-xl p-4">
-        <h3 className="text-[13px] font-bold text-slate-900 mb-3">Lead Conversion Funnel</h3>
-        <ul className="space-y-2">
-          {steps.map((s, i) => {
-            const widthPct = (s.value / max) * 100;
-            const prev = i > 0 ? steps[i - 1].value : 0;
-            const dropPct = i > 0 && prev > 0 ? Math.round((s.value / prev) * 1000) / 10 : null;
-            return (
-              <li key={s.label}>
-                <div className="flex items-center justify-between text-[11.5px] mb-1">
-                  <span className="font-semibold text-slate-700">{s.label}</span>
-                  <span className="tabular-nums text-slate-600">{fmtInt(s.value)}{dropPct != null && <span className="ml-2 text-slate-400">{dropPct}% of previous</span>}</span>
-                </div>
-                <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                  <div className="h-full rounded-full transition-all" style={{ width: `${widthPct}%`, background: s.color }} />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        {steps.map((s) => (
+          <div key={s.label} className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+            <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: s.color }} /><span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">{s.label}</span></div>
+            <p className="text-[24px] font-extrabold text-slate-900 tabular-nums leading-none mt-2">{fmtInt(s.value)}</p>
+          </div>
+        ))}
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <h3 className="text-[13px] font-bold text-slate-900 mb-2">Leads by Company (top 12)</h3>
-          {data.leadsByCompany.length === 0 ? <p className="text-[12px] text-slate-400">No company data on uploaded leads.</p> : <BarList items={data.leadsByCompany} />}
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <h3 className="text-[13px] font-bold text-slate-900 mb-2">Engagement Quality</h3>
-          <ul className="space-y-2 text-[12px]">
-            <GlanceRow icon={MailOpen} label="Open rate" value={data.kpis.openRate} suffix="%" />
-            <GlanceRow icon={MessageSquare} label="Reply rate" value={data.kpis.replyRate} suffix="%" />
-            <GlanceRow icon={ThumbsUp} label="Positive reply rate" value={data.kpis.positiveReplyRate} suffix="%" />
-            <GlanceRow icon={Calendar} label="Meetings booked" value={data.kpis.meetingsBooked} />
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+          <h3 className="text-[14px] font-bold text-slate-900 mb-3">Lead Conversion Funnel</h3>
+          <ul className="space-y-2.5">
+            {steps.map((s, i) => {
+              const widthPct = (s.value / max) * 100;
+              const prev = i > 0 ? steps[i - 1].value : 0;
+              const dropPct = i > 0 && prev > 0 ? Math.round((s.value / prev) * 1000) / 10 : null;
+              return (
+                <li key={s.label}>
+                  <div className="flex items-center justify-between text-[11.5px] mb-1">
+                    <span className="font-semibold text-slate-700">{s.label}</span>
+                    <span className="tabular-nums text-slate-600">{fmtInt(s.value)}{dropPct != null && <span className="ml-2 text-[10.5px] text-slate-400">{dropPct}% of prev</span>}</span>
+                  </div>
+                  <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-full rounded-full" style={{ width: `${Math.max(widthPct, s.value > 0 ? 2 : 0)}%`, background: s.color }} />
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+          <h3 className="text-[14px] font-bold text-slate-900 mb-3">Conversion Rates</h3>
+          <div className="space-y-3.5">
+            {rates.map((r) => (
+              <div key={r.label}>
+                <div className="flex items-baseline justify-between mb-1">
+                  <span className="text-[12px] font-semibold text-slate-700">{r.label} <span className="text-[10.5px] font-normal text-slate-400">{r.sub}</span></span>
+                  <span className="text-[15px] font-extrabold tabular-nums" style={{ color: r.color }}>{fmtPct(r.value)}</span>
+                </div>
+                <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full rounded-full" style={{ width: `${Math.min(100, r.value)}%`, background: r.color }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <h3 className="text-[14px] font-bold text-slate-900 mb-3">Leads by Company <span className="text-[11px] font-normal text-slate-400">(top 12)</span></h3>
+        {data.leadsByCompany.length === 0 ? <p className="text-[12px] text-slate-400">No company data on leads yet.</p> : <BarList items={data.leadsByCompany} />}
       </div>
     </div>
   );
@@ -1020,7 +1038,6 @@ function StoriesTab({ data }: { data: ReportPayload }) {
               <tr className="border-b border-slate-200">
                 <th className="text-left py-2">Subject</th>
                 <th className="text-right py-2">Sent</th>
-                <th className="text-right py-2">Open %</th>
                 <th className="text-right py-2">Reply %</th>
               </tr>
             </thead>
@@ -1032,7 +1049,6 @@ function StoriesTab({ data }: { data: ReportPayload }) {
                     {s.campaigns.length > 0 && <p className="text-[10px] text-slate-400 truncate">{s.campaigns.slice(0, 3).join(" · ")}{s.campaigns.length > 3 ? ` +${s.campaigns.length - 3}` : ""}</p>}
                   </td>
                   <td className="py-2 text-right tabular-nums text-slate-600">{fmtInt(s.sent)}</td>
-                  <td className="py-2 text-right"><ScorePillNumeric value={s.openRate} formatter={fmtPct} /></td>
                   <td className="py-2 text-right"><ScorePillNumeric value={s.replyRate} formatter={fmtPct} /></td>
                 </tr>
               ))}
@@ -1179,33 +1195,39 @@ function MeetingsTab({ data, onOpenClient }: { data: ReportPayload; onOpenClient
 }
 
 function TrendsTab({ data }: { data: ReportPayload }) {
+  const [view, setView] = useState<"daily" | "weekly">("daily");
   const w = data.weeklyTrend;
-  const wSum = w.sent.reduce((s, v) => s + v, 0);
+  const weeklySeries = { labels: w.labels, isoDates: w.labels, sent: w.sent, opens: w.opens, replies: w.replies, meetings: w.meetings };
+  const series = view === "weekly" ? weeklySeries : data.trend;
   return (
     <div className="space-y-3">
-      <div className="bg-white border border-slate-200 rounded-xl p-4">
-        <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-          <h3 className="text-[13px] font-bold text-slate-900">Weekly Trend (last {w.labels.length} weeks)</h3>
-          <div className="flex items-center gap-3 text-[10.5px]">
-            <Legend color="#6800FF" label="Sent" />
-            <Legend color="#0ea5e9" label="Opens" />
-            <Legend color="#10b981" label="Replies" />
-            <Legend color="#f59e0b" label="Meetings" />
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="w-1 h-7 bg-[#6800FF] rounded-full" />
+            <div>
+              <h3 className="text-[15px] font-bold text-slate-900">Engagement Trend</h3>
+              <p className="text-[11px] text-slate-500">{view === "weekly" ? `Last ${w.labels.length} weeks` : `Last ${data.trend.labels.length} days`} · hover for detail</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 flex-wrap justify-end">
+            <div className="inline-flex bg-slate-100 rounded-lg p-0.5">
+              {(["daily", "weekly"] as const).map((v) => (
+                <button key={v} onClick={() => setView(v)} className={`px-3 py-1 text-[11.5px] font-semibold rounded-md capitalize transition-colors ${view === v ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{v}</button>
+              ))}
+            </div>
+            <div className="flex items-center gap-3 text-[11px]">
+              <Legend color="#6800FF" label="Sent" />
+              <Legend color="#10b981" label="Replies" />
+              <Legend color="#f59e0b" label="Meetings" />
+            </div>
           </div>
         </div>
-        {wSum === 0 ? (
-          <div className="h-[200px] flex items-center justify-center text-[11.5px] text-slate-400">No weekly activity to plot.</div>
-        ) : (
-          <TrendLineChart series={{ labels: w.labels, isoDates: w.labels, sent: w.sent, opens: w.opens, replies: w.replies, meetings: w.meetings }} />
-        )}
-      </div>
-      <div className="bg-white border border-slate-200 rounded-xl p-4">
-        <h3 className="text-[13px] font-bold text-slate-900 mb-2">Daily Trend (last {data.trend.labels.length} days)</h3>
-        <TrendLineChart series={data.trend} />
+        <TrendLineChart series={series} />
       </div>
       <ReplyTimingPanel timing={data.replyTiming} />
-      <TimingBreakdownPanel title="Timing by Industry" subtitle="Best engagement hour & day per industry — derived from meeting logs + account industry." buckets={data.timingByIndustry} />
-      <TimingBreakdownPanel title="Timing by Persona" subtitle="Best engagement hour & day per persona — derived from meeting logs + contact title." buckets={data.timingByPersona} />
+      <TimingBreakdownPanel title="Timing by Industry" subtitle="Best engagement hour & day per industry — from meeting logs + account industry." buckets={data.timingByIndustry} />
+      <TimingBreakdownPanel title="Timing by Persona" subtitle="Best engagement hour & day per persona — from meeting logs + contact title." buckets={data.timingByPersona} />
       <WinningPlaysPanel plays={data.winningPlays} />
     </div>
   );
