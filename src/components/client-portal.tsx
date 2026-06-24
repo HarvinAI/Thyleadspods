@@ -222,12 +222,7 @@ export default function ClientPortal() {
   const project = useMemo(() => projects.find((p) => p.id === user?.projectId) || null, [projects, user?.projectId]);
   const projectLoaded = projects.length > 0;
   const canWrite = canWriteFor("client", user?.clientAccess, user?.projectId || "");
-  const visibleTabs = useMemo(() => {
-    const base = effectivePortalTabs(project);
-    const at = user?.accessTabs;
-    if (Array.isArray(at)) return base.filter((t) => at.includes(t));
-    return base;
-  }, [project, user?.accessTabs]);
+  const visibleTabs = useMemo(() => effectivePortalTabs(project), [project]);
   // Derive the active tab synchronously so a tab the client can't see (e.g. the
   // default "meetings") never flashes on hard refresh before the effect runs.
   const safeTab = useMemo<PortalTab>(() => (visibleTabs.includes(activeTab) ? activeTab : (visibleTabs[0] || activeTab)), [visibleTabs, activeTab]);

@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
       .select("name email role projectId accessTabs clientAccess")
       .sort({ role: 1, name: 1 })
       .lean<Array<{ name?: string; email?: string; role?: string; projectId?: string; accessTabs?: string[]; clientAccess?: Record<string, string> }>>(),
-    Project.find({}).select("id clientName").sort({ clientName: 1 }).lean<Array<{ id: string; clientName?: string }>>(),
+    Project.find({}).select("id clientName clientPortalTabs").sort({ clientName: 1 }).lean<Array<{ id: string; clientName?: string; clientPortalTabs?: string[] }>>(),
   ]);
 
   return NextResponse.json({
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
       accessTabs: Array.isArray(u.accessTabs) ? u.accessTabs : null,
       clientAccess: u.clientAccess && typeof u.clientAccess === "object" ? u.clientAccess : {},
     })),
-    projects: projects.map((p) => ({ id: p.id, clientName: p.clientName || p.id })),
+    projects: projects.map((p) => ({ id: p.id, clientName: p.clientName || p.id, clientPortalTabs: Array.isArray(p.clientPortalTabs) ? p.clientPortalTabs : null })),
   });
 }
 

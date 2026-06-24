@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { ADMIN_TABS, tabsForRole, type ClientAccessLevel } from "@/lib/admin-tabs";
-import { ALL_PORTAL_TABS, PORTAL_TAB_LABELS } from "@/lib/data-types";
+import { ALL_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs } from "@/lib/data-types";
 import { Shield, Search, Check, Loader2, Eye, Pencil, Ban, Lock } from "lucide-react";
 
 type AccessUser = {
@@ -15,7 +15,7 @@ type AccessUser = {
   accessTabs: string[] | null;
   clientAccess: Record<string, string>;
 };
-type ProjectLite = { id: string; clientName: string };
+type ProjectLite = { id: string; clientName: string; clientPortalTabs: string[] | null };
 
 const ROLE_LABEL: Record<string, string> = { superadmin: "Super Admin", admin: "Admin", pod: "Member", client: "Client" };
 const ROLE_BADGE: Record<string, string> = {
@@ -98,16 +98,38 @@ export default function AccessControlPage() {
     if (selected.role === "client") return [...ALL_PORTAL_TABS];
     return tabsForRole(selected.role).map((t) => t.key);
   }, [selected]);
+  const clientProject = useMemo(() => (selected ? projects.find((p) => p.id === selected.projectId) || null : null), [selected, projects]);
   const effectiveTabs = useMemo(() => {
     if (!selected) return new Set<string>();
+    if (selected.role === "client") return new Set<string>(effectivePortalTabs(clientProject ? { clientPortalTabs: clientProject.clientPortalTabs ?? undefined } : null));
     if (Array.isArray(selected.accessTabs)) return new Set(selected.accessTabs);
     return new Set(defaultKeys);
-  }, [selected, defaultKeys]);
+  }, [selected, defaultKeys, clientProject]);
+
+  const saveClientPortalTabs = useCallback(async (projectId: string, tabs: string[]) => {
+    setSavingEmail(selected?.email || "");
+    setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, clientPortalTabs: tabs } : p)));
+    try {
+      await fetch("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: projectId, data: { clientPortalTabs: tabs } }),
+      });
+      setSavedFlash(true);
+      setTimeout(() => setSavedFlash(false), 1400);
+    } catch {} finally {
+      setSavingEmail("");
+    }
+  }, [selected?.email]);
 
   const toggleTab = (key: string) => {
     if (!selected) return;
     const next = new Set(effectiveTabs);
     if (next.has(key)) next.delete(key); else next.add(key);
+    if (selected.role === "client") {
+      if (selected.projectId) void saveClientPortalTabs(selected.projectId, Array.from(next));
+      return;
+    }
     const allCatalog = tabCatalog.map((t) => t.key);
     const sameAsDefault = next.size === defaultKeys.length && defaultKeys.every((k) => next.has(k));
     void saveUser(selected, { accessTabs: sameAsDefault ? null : allCatalog.filter((k) => next.has(k)) });
