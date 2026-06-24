@@ -3,8 +3,8 @@ import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
 import ClientCampaign from "@/lib/models/client-campaign";
 import ClientDetail from "@/lib/models/client-detail";
-import AccountsSheet from "@/lib/models/accounts-sheet";
-import LeadsSheet from "@/lib/models/leads-sheet";
+import ProjectAccount from "@/lib/models/project-account";
+import AccountLeadLink from "@/lib/models/account-lead-link";
 import {
   fetchCampaignAnalytics,
   fetchCampaignAnalyticsByDate,
@@ -59,6 +59,44 @@ function num(v: unknown): number {
   if (typeof v === "string") { const p = Number(v); return Number.isFinite(p) ? p : 0; }
   return 0;
 }
+
+const INDUSTRY_PATTERNS = [/industry/i, /sector/i, /vertical/i, /^category$/i];
+const LOCATION_PATTERNS = [/location/i, /^city$/i, /country/i, /^geo$/i, /geography/i, /region/i];
+function pickExtra(extras: Record<string, unknown> | null | undefined, patterns: RegExp[]): string {
+  if (!extras) return "";
+  for (const k of Object.keys(extras)) {
+    for (const p of patterns) {
+      if (p.test(k)) {
+        const v = String(extras[k] ?? "").trim();
+        if (v) return v;
+      }
+    }
+  }
+  return "";
+}
+function normalizeSubject(raw: string): string {
+  let t = (raw || "").trim();
+  t = t.replace(/[,\-–—]\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s*$/, "");
+  t = t.replace(/^[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s*,\s*/, "");
+  return t.replace(/\s+/g, " ").trim();
+}
+function bandFor(score: number | null): "high" | "good" | "needs" | "low" | "none" {
+  if (score == null || !Number.isFinite(score)) return "none";
+  if (score >= 80) return "high";
+  if (score >= 60) return "good";
+  if (score >= 40) return "needs";
+  return "low";
+}
+const PERSONA_PATTERNS: Array<{ key: string; label: string; regex: RegExp }> = [
+  { key: "founder_ceo", label: "Founder / CEO", regex: /\b(founder|co-?founder|ceo|chief executive)\b/i },
+  { key: "cxo", label: "C-Level (other)", regex: /\b(cmo|cto|cfo|coo|cro|cpo|chief)\b/i },
+  { key: "vp", label: "VP", regex: /\bvp\b|vice president/i },
+  { key: "head", label: "Head of", regex: /\bhead\s+of\b/i },
+  { key: "director", label: "Director", regex: /\bdirector\b/i },
+  { key: "manager", label: "Manager", regex: /\bmanager\b/i },
+  { key: "lead", label: "Lead / Principal", regex: /\b(lead|principal)\b/i },
+  { key: "individual", label: "Individual Contributor", regex: /\b(engineer|developer|designer|analyst|specialist|consultant|associate)\b/i },
+];
 
 function parseDateLoose(s: unknown): number | null {
   if (!s || typeof s !== "string") return null;
@@ -271,17 +309,13 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const totalAccounts = await AccountsSheet.aggregate([
-    ...(projectId ? [{ $match: { projectId } }] : []),
-    { $project: { count: { $size: { $ifNull: ["$rows", []] } } } },
-    { $group: { _id: null, total: { $sum: "$count" } } },
-  ]).then((rows) => (rows[0]?.total as number) || 0);
+  const totalAccounts = await ProjectAccount.countDocuments(
+    projectId ? { projectId, dnc: { $ne: true }, junk: { $ne: true } } : { dnc: { $ne: true }, junk: { $ne: true } },
+  ).catch(() => 0);
 
-  const totalLeads = await LeadsSheet.aggregate([
-    ...(projectId ? [{ $match: { projectId } }] : []),
-    { $project: { count: { $size: { $ifNull: ["$rows", []] } } } },
-    { $group: { _id: null, total: { $sum: "$count" } } },
-  ]).then((rows) => (rows[0]?.total as number) || 0);
+  const totalLeads = await AccountLeadLink.countDocuments(
+    projectId ? { projectId, dnc: { $ne: true } } : { dnc: { $ne: true } },
+  ).catch(() => 0);
 
   const allCampaigns = await ClientCampaign.find(detailFilter).lean<Array<{ status?: string; archived?: boolean }>>();
   const liveActiveCampaigns = Array.from(perCampaignTotals.values()).filter((c) => c.status === "active").length;
@@ -380,66 +414,57 @@ export async function GET(req: NextRequest) {
     };
   }).sort((a, b) => b.sent - a.sent);
 
-  const accountsSheets = await AccountsSheet.find(projectId ? { projectId } : {}).lean<Array<{
-    projectId: string;
-    rows?: Array<{ domain: string; company?: string; extras?: Record<string, string> }>;
-  }>>();
+  const projectAccounts = await ProjectAccount.find(projectId ? { projectId } : {})
+    .select("projectId domain company extras score signalScore verified dnc junk")
+    .lean<Array<{ projectId: string; domain: string; company?: string; extras?: Record<string, unknown>; score?: number | null; signalScore?: number | null; verified?: boolean; dnc?: boolean; junk?: boolean }>>();
   const industryCounts = new Map<string, number>();
   const locationCounts = new Map<string, number>();
   const scoreBandCounts = { high: 0, good: 0, needs: 0, low: 0, none: 0 };
-  const topAccounts: Array<{ domain: string; company: string; industry: string; location: string; finalScore: number | null; projectId: string }> = [];
-  for (const sh of accountsSheets) {
-    for (const r of sh.rows || []) {
-      const extras = r.extras || {};
-      const industry = extras.industry || extras.Industry || "";
-      const location = extras.location || extras.Location || "";
-      if (industry) industryCounts.set(industry, (industryCounts.get(industry) || 0) + 1);
-      if (location) locationCounts.set(location, (locationCounts.get(location) || 0) + 1);
-      const finalScoreRaw = extras.final_score || extras.score || "";
-      const fs = finalScoreRaw ? Number(String(finalScoreRaw).match(/-?\d+(\.\d+)?/)?.[0]) : NaN;
-      if (Number.isFinite(fs)) {
-        if (fs >= 80) scoreBandCounts.high++;
-        else if (fs >= 60) scoreBandCounts.good++;
-        else if (fs >= 40) scoreBandCounts.needs++;
-        else scoreBandCounts.low++;
-      } else {
-        scoreBandCounts.none++;
-      }
-      topAccounts.push({
-        domain: r.domain,
-        company: r.company || extras.company || r.domain,
-        industry,
-        location,
-        finalScore: Number.isFinite(fs) ? fs : null,
-        projectId: sh.projectId,
-      });
-    }
+  const domainToIndustry = new Map<string, string>();
+  const companyToIndustry = new Map<string, string>();
+  const domainToCompany = new Map<string, string>();
+  const topAccountsAll: Array<{ domain: string; company: string; industry: string; location: string; finalScore: number | null; verified: boolean; projectId: string }> = [];
+  for (const a of projectAccounts) {
+    if (a.dnc || a.junk) continue;
+    const extras = (a.extras || {}) as Record<string, unknown>;
+    const industry = pickExtra(extras, INDUSTRY_PATTERNS);
+    const location = pickExtra(extras, LOCATION_PATTERNS);
+    if (industry) industryCounts.set(industry, (industryCounts.get(industry) || 0) + 1);
+    if (location) locationCounts.set(location, (locationCounts.get(location) || 0) + 1);
+    const score = typeof a.score === "number" ? a.score : (typeof a.signalScore === "number" ? a.signalScore : null);
+    scoreBandCounts[bandFor(score)]++;
+    const dn = (a.domain || "").toLowerCase().trim();
+    const co = a.company || a.domain || "";
+    if (dn && industry && !domainToIndustry.has(dn)) domainToIndustry.set(dn, industry);
+    if (co && industry && !companyToIndustry.has(co.toLowerCase())) companyToIndustry.set(co.toLowerCase(), industry);
+    if (dn) domainToCompany.set(dn, co);
+    topAccountsAll.push({ domain: a.domain, company: co, industry, location, finalScore: score, verified: !!a.verified, projectId: a.projectId });
   }
-  topAccounts.sort((a, b) => (b.finalScore ?? -1) - (a.finalScore ?? -1));
+  topAccountsAll.sort((a, b) => (b.finalScore ?? -1) - (a.finalScore ?? -1));
   const accountsBreakdown = {
-    total: topAccounts.length,
+    total: topAccountsAll.length,
+    verified: topAccountsAll.filter((a) => a.verified).length,
     byBand: scoreBandCounts,
     byIndustry: Array.from(industryCounts.entries()).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 10),
     byLocation: Array.from(locationCounts.entries()).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 10),
-    top: topAccounts.slice(0, 12),
+    top: topAccountsAll.slice(0, 12),
   };
 
-  const leadsSheets = await LeadsSheet.find(projectId ? { projectId } : {}).lean<Array<{
-    projectId: string;
-    rows?: Array<{ id: string; extras?: Record<string, string> }>;
-  }>>();
+  const leadLinks = await AccountLeadLink.find(projectId ? { projectId } : {})
+    .select("projectId accountDomain title campaignIds verified dnc stage")
+    .limit(60000)
+    .lean<Array<{ projectId: string; accountDomain?: string; title?: string; campaignIds?: string[]; verified?: boolean; dnc?: boolean; stage?: string }>>();
   const jobTitleCounts = new Map<string, number>();
   const companyCounts = new Map<string, number>();
   let leadsCount = 0;
-  for (const ls of leadsSheets) {
-    for (const r of ls.rows || []) {
-      leadsCount++;
-      const extras = r.extras || {};
-      const title = (extras.job_title || extras.title || extras.position || "").trim();
-      if (title) jobTitleCounts.set(title, (jobTitleCounts.get(title) || 0) + 1);
-      const company = (extras.company_name || extras.company || "").trim();
-      if (company) companyCounts.set(company, (companyCounts.get(company) || 0) + 1);
-    }
+  for (const l of leadLinks) {
+    if (l.dnc) continue;
+    leadsCount++;
+    const title = (l.title || "").trim();
+    if (title) jobTitleCounts.set(title, (jobTitleCounts.get(title) || 0) + 1);
+    const dn = (l.accountDomain || "").toLowerCase().trim();
+    const company = domainToCompany.get(dn) || dn;
+    if (company) companyCounts.set(company, (companyCounts.get(company) || 0) + 1);
   }
   const leadsFunnel = {
     totalLeads: leadsCount,
@@ -450,19 +475,9 @@ export async function GET(req: NextRequest) {
     meetings: meetingsBookedInRange,
   };
 
-  const personaPatterns: Array<{ key: string; label: string; regex: RegExp }> = [
-    { key: "founder_ceo", label: "Founder / CEO", regex: /\b(founder|co-?founder|ceo|chief executive)\b/i },
-    { key: "cxo", label: "C-Level (other)", regex: /\b(cmo|cto|cfo|coo|cro|cpo|chief)\b/i },
-    { key: "vp", label: "VP", regex: /\bvp\b|vice president/i },
-    { key: "head", label: "Head of", regex: /\bhead\s+of\b/i },
-    { key: "director", label: "Director", regex: /\bdirector\b/i },
-    { key: "manager", label: "Manager", regex: /\bmanager\b/i },
-    { key: "lead", label: "Lead / Principal", regex: /\b(lead|principal)\b/i },
-    { key: "individual", label: "Individual Contributor", regex: /\b(engineer|developer|designer|analyst|specialist|consultant|associate)\b/i },
-  ];
   const personaBuckets = new Map<string, { key: string; label: string; count: number; titles: Set<string> }>();
   for (const [title, count] of jobTitleCounts.entries()) {
-    const matched = personaPatterns.find((p) => p.regex.test(title));
+    const matched = PERSONA_PATTERNS.find((p) => p.regex.test(title));
     const bucketKey = matched?.key || "other";
     const bucketLabel = matched?.label || "Other";
     const acc = personaBuckets.get(bucketKey) || { key: bucketKey, label: bucketLabel, count: 0, titles: new Set<string>() };
@@ -518,7 +533,9 @@ export async function GET(req: NextRequest) {
         const acc = sequenceStats.get(stepNum) || { step: stepNum, campaigns: 0, sentEstimate: 0, subjects: [] };
         acc.campaigns++;
         acc.sentEstimate += Math.round(c.sent / Math.max(1, c.sequences.length));
-        if (subj && acc.subjects.length < 6) acc.subjects.push({ subject: subj, campaign: c.name });
+        const norm = subj.toLowerCase();
+        const dup = acc.subjects.some((x) => x.subject.toLowerCase() === norm);
+        if (subj && !dup && acc.subjects.length < 6) acc.subjects.push({ subject: subj, campaign: c.name });
         sequenceStats.set(stepNum, acc);
       }
     }
@@ -558,18 +575,6 @@ export async function GET(req: NextRequest) {
     sources: { smartleadReplies: 0, meetings: 0 },
   };
 
-  const domainToIndustry = new Map<string, string>();
-  const companyToIndustry = new Map<string, string>();
-  for (const sh of accountsSheets) {
-    for (const r of sh.rows || []) {
-      const industry = String(r.extras?.industry || r.extras?.Industry || "").trim();
-      if (!industry) continue;
-      const dn = (r.domain || "").toLowerCase().trim();
-      if (dn && !domainToIndustry.has(dn)) domainToIndustry.set(dn, industry);
-      const co = String(r.company || "").toLowerCase().trim();
-      if (co && !companyToIndustry.has(co)) companyToIndustry.set(co, industry);
-    }
-  }
   function industryFor(m: { contactEmail?: string; companyName?: string }): string {
     const email = String(m.contactEmail || "").trim().toLowerCase();
     if (email.includes("@")) {
@@ -587,7 +592,7 @@ export async function GET(req: NextRequest) {
   function personaFor(title: string): string {
     const t = (title || "").trim();
     if (!t) return "Other";
-    for (const p of personaPatterns) if (p.regex.test(t)) return p.label;
+    for (const p of PERSONA_PATTERNS) if (p.regex.test(t)) return p.label;
     return "Other";
   }
 
@@ -735,14 +740,16 @@ export async function GET(req: NextRequest) {
               }
             }
           }
-          const subj = String(row.email_subject || "").trim();
+          const rawSubj = String(row.email_subject || "").trim();
+          const subj = normalizeSubject(rawSubj);
           if (subj) {
-            const acc = subjectStats.get(subj) || { subject: subj, sent: 0, opened: 0, replied: 0, campaigns: new Set<string>() };
+            const key = subj.toLowerCase();
+            const acc = subjectStats.get(key) || { subject: subj, sent: 0, opened: 0, replied: 0, campaigns: new Set<string>() };
             if (row.sent_time) acc.sent++;
             if (row.open_time) acc.opened++;
             if (row.reply_time) acc.replied++;
             acc.campaigns.add(campaignName);
-            subjectStats.set(subj, acc);
+            subjectStats.set(key, acc);
           }
         }
         if (rows.length < PAGE) break;

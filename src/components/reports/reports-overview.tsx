@@ -410,7 +410,7 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
           {data.topCampaigns.length === 0 ? (
             <div className="py-8 text-center text-[12px] text-slate-400">No campaigns with engagement data yet.</div>
           ) : (
-            <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
+            <table className="w-full text-[12px]">
               <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 <tr className="border-b border-slate-200">
                   <th className="text-left py-2">Campaign</th>
@@ -528,6 +528,7 @@ function ScorePillNumeric({ value, formatter }: { value: number; formatter: (v: 
 }
 
 function TrendLineChart({ series }: { series: TrendSeries }) {
+  const [hovered, setHovered] = useState<number | null>(null);
   if (series.labels.length === 0) return <div className="h-[220px] flex items-center justify-center text-[11.5px] text-slate-400">No data.</div>;
   const all = [...series.sent, ...series.opens, ...series.replies, ...series.meetings];
   const sum = all.reduce((a, b) => a + b, 0);
@@ -540,9 +541,27 @@ function TrendLineChart({ series }: { series: TrendSeries }) {
   const xFor = (i: number) => padL + (i / Math.max(1, n - 1)) * innerW;
   const yFor = (v: number) => padT + innerH - (v / max) * innerH;
   const path = (arr: number[]) => arr.map((v, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(v).toFixed(1)}`).join(" ");
+  const area = (arr: number[]) => `${path(arr)} L${xFor(n - 1).toFixed(1)},${(padT + innerH).toFixed(1)} L${xFor(0).toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
+  const lines: Array<{ key: keyof Pick<TrendSeries, "sent" | "opens" | "replies" | "meetings">; color: string; label: string }> = [
+    { key: "sent", color: "#6800FF", label: "Sent" },
+    { key: "opens", color: "#0ea5e9", label: "Opens" },
+    { key: "replies", color: "#10b981", label: "Replies" },
+    { key: "meetings", color: "#f59e0b", label: "Meetings" },
+  ];
   const ticks = 4;
+  const band = innerW / Math.max(1, n - 1);
+  const tw = 132, th = 20 + lines.length * 15;
+  const tx = hovered === null ? 0 : Math.min(Math.max(xFor(hovered) + 10, padL), w - tw - 4);
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto">
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto" onMouseLeave={() => setHovered(null)}>
+      <defs>
+        {lines.map((l) => (
+          <linearGradient key={l.key} id={`trend-${l.key}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={l.color} stopOpacity="0.14" />
+            <stop offset="100%" stopColor={l.color} stopOpacity="0" />
+          </linearGradient>
+        ))}
+      </defs>
       {Array.from({ length: ticks + 1 }, (_, i) => {
         const y = padT + (i / ticks) * innerH;
         const value = Math.round(max - (i / ticks) * max);
@@ -555,12 +574,26 @@ function TrendLineChart({ series }: { series: TrendSeries }) {
       })}
       {series.labels.map((lbl, i) => {
         const step = Math.ceil(n / 8);
-        return i % step === 0 ? <text key={i} x={xFor(i)} y={padT + innerH + 14} fontSize="9" fill="#94a3b8" textAnchor="middle">{lbl}</text> : null;
+        return i % step === 0 ? <text key={i} x={xFor(i)} y={padT + innerH + 14} fontSize="9" fill={hovered === i ? "#0f172a" : "#94a3b8"} fontWeight={hovered === i ? 700 : 400} textAnchor="middle">{lbl}</text> : null;
       })}
-      <path d={path(series.sent)} fill="none" stroke="#6800FF" strokeWidth={1.8} />
-      <path d={path(series.opens)} fill="none" stroke="#0ea5e9" strokeWidth={1.8} />
-      <path d={path(series.replies)} fill="none" stroke="#10b981" strokeWidth={1.8} />
-      <path d={path(series.meetings)} fill="none" stroke="#f59e0b" strokeWidth={1.8} />
+      {lines.map((l) => <path key={`a-${l.key}`} d={area(series[l.key])} fill={`url(#trend-${l.key})`} stroke="none" />)}
+      {lines.map((l) => <path key={l.key} d={path(series[l.key])} fill="none" stroke={l.color} strokeWidth={1.8} strokeLinejoin="round" />)}
+      {hovered !== null && (
+        <g>
+          <line x1={xFor(hovered)} x2={xFor(hovered)} y1={padT} y2={padT + innerH} stroke="#cbd5e1" strokeDasharray="3 3" />
+          {lines.map((l) => <circle key={`hv-${l.key}`} cx={xFor(hovered)} cy={yFor(series[l.key][hovered])} r={3.4} fill={l.color} stroke="#fff" strokeWidth={1.4} />)}
+          <rect x={tx} y={padT + 2} width={tw} height={th} rx={7} fill="#0f172a" opacity="0.93" />
+          <text x={tx + 9} y={padT + 16} fontSize="9.5" fontWeight={700} fill="#fff">{series.labels[hovered]}</text>
+          {lines.map((l, li) => (
+            <g key={`tt-${l.key}`}>
+              <circle cx={tx + 12} cy={padT + 28 + li * 15} r={3} fill={l.color} />
+              <text x={tx + 20} y={padT + 31 + li * 15} fontSize="9" fill="#cbd5e1">{l.label}</text>
+              <text x={tx + tw - 9} y={padT + 31 + li * 15} fontSize="9.5" fontWeight={700} fill="#fff" textAnchor="end">{fmtInt(series[l.key][hovered])}</text>
+            </g>
+          ))}
+        </g>
+      )}
+      {series.labels.map((_, i) => <rect key={`band-${i}`} x={xFor(i) - band / 2} y={padT} width={band} height={innerH} fill="transparent" onMouseEnter={() => setHovered(i)} />)}
     </svg>
   );
 }
@@ -644,7 +677,7 @@ function CampaignsTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCam
       </div>
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="max-h-[60vh] overflow-y-auto">
-          <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
+          <table className="w-full text-[12px]">
             <thead className="sticky top-0 bg-slate-50 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
               <tr className="border-b border-slate-200">
                 <th className="text-left px-3 py-2.5">Campaign</th>
@@ -792,7 +825,7 @@ function PersonasTab({ data }: { data: ReportPayload }) {
       <div className="bg-white border border-slate-200 rounded-xl p-4">
         <h3 className="text-[13px] font-bold text-slate-900 mb-3">Lead Personas ({data.personas.length})</h3>
         <p className="text-[10.5px] text-slate-400 mb-3">Grouped from job titles in uploaded leads. {fmtInt(totalLeads)} leads classified.</p>
-        <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
+        <table className="w-full text-[12px]">
           <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
             <tr className="border-b border-slate-200">
               <th className="text-left py-2">Persona</th>
@@ -841,7 +874,7 @@ function AnglesTab({ data }: { data: ReportPayload }) {
     <div className="space-y-3">
       <div className="bg-white border border-slate-200 rounded-xl p-4">
         <h3 className="text-[13px] font-bold text-slate-900 mb-3">All Angles ({data.topAngles.length})</h3>
-        <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
+        <table className="w-full text-[12px]">
           <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
             <tr className="border-b border-slate-200">
               <th className="text-left py-2">Angle</th>
@@ -883,7 +916,7 @@ function StoriesTab({ data }: { data: ReportPayload }) {
             <h3 className="text-[13px] font-bold text-slate-900">Top Subject Lines by Reply Rate</h3>
             <span className="text-[10.5px] text-slate-400">Sampled from live campaign statistics (top {data.topSubjects.length})</span>
           </div>
-          <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
+          <table className="w-full text-[12px]">
             <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
               <tr className="border-b border-slate-200">
                 <th className="text-left py-2">Subject</th>
@@ -944,60 +977,66 @@ function StoriesTab({ data }: { data: ReportPayload }) {
 }
 
 function MeetingsTab({ data, onOpenClient }: { data: ReportPayload; onOpenClient: (projectId: string) => void }) {
-  const c = data.meetingsConversion;
-  const conversionSteps = [
-    { label: "Booked (scheduled + done)", value: c.booked, color: "#0ea5e9" },
-    { label: "Completed", value: c.completed, color: "#10b981" },
-    { label: "Signup Initiated", value: c.signupInitiated, color: "#a855f7" },
-    { label: "Signup Completed", value: c.signupCompleted, color: "#22c55e" },
-    { label: "First Transaction", value: c.firstTransaction, color: "#f59e0b" },
-  ];
-  const max = Math.max(1, ...conversionSteps.map((s) => s.value));
-  if (data.meetingsList.length === 0 && c.booked === 0) {
+  const outcomes = data.meetingsByOutcome;
+  const totalMeetings = outcomes.reduce((s, x) => s + x.value, 0);
+  if (data.meetingsList.length === 0 && totalMeetings === 0) {
     return <EmptyState icon={Calendar} title="No meetings logged yet" hint="Meetings appear here automatically as you log them on the Meeting Details tab." />;
   }
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        {outcomes.map((o) => {
+          const share = totalMeetings ? Math.round((o.value / totalMeetings) * 100) : 0;
+          return (
+            <div key={o.label} className="bg-white border border-slate-200 rounded-xl p-3 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: o.color }} />
+                <span className="text-[10.5px] font-semibold text-slate-500 truncate">{o.label}</span>
+              </div>
+              <p className="text-[22px] font-extrabold text-slate-900 tabular-nums leading-none mt-1.5">{fmtInt(o.value)}</p>
+              <p className="text-[10px] text-slate-400 mt-0.5">{share}% of total</p>
+            </div>
+          );
+        })}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        <div className="lg:col-span-1 bg-white border border-slate-200 rounded-xl p-4">
-          <h3 className="text-[13px] font-bold text-slate-900 mb-3">Conversion Funnel</h3>
-          <ul className="space-y-2">
-            {conversionSteps.map((s, i) => {
-              const widthPct = (s.value / max) * 100;
-              const prev = i > 0 ? conversionSteps[i - 1].value : 0;
-              const conv = i > 0 && prev > 0 ? Math.round((s.value / prev) * 1000) / 10 : null;
-              return (
-                <li key={s.label}>
-                  <div className="flex items-center justify-between text-[11.5px] mb-1">
-                    <span className="font-semibold text-slate-700">{s.label}</span>
-                    <span className="tabular-nums text-slate-600">{fmtInt(s.value)}{conv != null && <span className="ml-1.5 text-slate-400">({conv}%)</span>}</span>
-                  </div>
-                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                    <div className="h-full rounded-full" style={{ width: `${widthPct}%`, background: s.color }} />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+        <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col items-center">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-3 self-start">Outcome Mix</h3>
+          {totalMeetings === 0 ? (
+            <div className="h-[180px] flex items-center justify-center text-[11.5px] text-slate-400">No meetings to plot.</div>
+          ) : (
+            <>
+              <Donut data={outcomes} centerLabel="Meetings" centerValue={totalMeetings} />
+              <ul className="mt-3 w-full space-y-1.5">
+                {outcomes.map((o) => (
+                  <li key={o.label} className="flex items-center justify-between text-[11.5px]">
+                    <span className="inline-flex items-center gap-1.5 min-w-0"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: o.color }} /><span className="text-slate-600 truncate">{o.label}</span></span>
+                    <span className="tabular-nums font-semibold text-slate-800 shrink-0">{fmtInt(o.value)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
-        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4">
+        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4 min-w-0">
           <h3 className="text-[13px] font-bold text-slate-900 mb-3">Recent Meetings ({data.meetingsList.length})</h3>
-          <div className="max-h-[420px] overflow-y-auto">
-            <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
-              <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 bg-white">
+          <div className="max-h-[440px] overflow-y-auto -mx-1 px-1">
+            <table className="w-full text-[12px]">
+              <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-400 sticky top-0 bg-white">
                 <tr className="border-b border-slate-200">
-                  <th className="text-left py-2">Company</th>
-                  <th className="text-left py-2">Date</th>
-                  <th className="text-left py-2">Status</th>
-                  {!data.projectId && <th className="text-left py-2">Client</th>}
+                  <th className="text-left py-2 font-bold">Company</th>
+                  <th className="text-left py-2 font-bold">Date</th>
+                  <th className="text-left py-2 font-bold">Status</th>
+                  {!data.projectId && <th className="text-left py-2 font-bold">Client</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {data.meetingsList.map((m, i) => (
                   <tr key={i} className="hover:bg-slate-50/60">
-                    <td className="py-2 text-slate-800">{m.company || "—"}</td>
-                    <td className="py-2 text-slate-600 tabular-nums">{m.date || "—"}</td>
-                    <td className="py-2"><StatusBadgeMini status={m.status} /></td>
+                    <td className="py-2 pr-3 font-medium text-slate-800 truncate max-w-[200px]">{m.company || "—"}</td>
+                    <td className="py-2 pr-3 text-slate-500 tabular-nums whitespace-nowrap">{m.date || "—"}</td>
+                    <td className="py-2 pr-3"><StatusBadgeMini status={m.status} /></td>
                     {!data.projectId && (
                       <td className="py-2">
                         <button onClick={() => onOpenClient(m.projectId)} className="text-[#6800FF] hover:underline text-[11px]">{m.projectId}</button>
@@ -1014,38 +1053,36 @@ function MeetingsTab({ data, onOpenClient }: { data: ReportPayload; onOpenClient
       {data.members.length > 0 && (
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <h3 className="text-[13px] font-bold text-slate-900 mb-3">By Sales Rep ({data.members.length})</h3>
-          <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
-            <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              <tr className="border-b border-slate-200">
-                <th className="text-left py-2">Member</th>
-                <th className="text-right py-2">Meetings</th>
-                <th className="text-right py-2">Completed</th>
-                <th className="text-right py-2">Scheduled</th>
-                <th className="text-right py-2">Pipeline</th>
-                <th className="text-right py-2">Signups</th>
-                <th className="text-right py-2">No Show</th>
-                <th className="text-right py-2">Not Interested</th>
-                <th className="text-right py-2">Completion %</th>
-                <th className="text-right py-2">Conversion %</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data.members.map((m) => (
-                <tr key={m.rep} className="hover:bg-slate-50/60">
-                  <td className="py-2 font-semibold text-slate-800">{m.rep}</td>
-                  <td className="py-2 text-right tabular-nums text-slate-700">{fmtInt(m.meetings)}</td>
-                  <td className="py-2 text-right tabular-nums text-emerald-700 font-semibold">{fmtInt(m.completed)}</td>
-                  <td className="py-2 text-right tabular-nums text-sky-700">{fmtInt(m.scheduled)}</td>
-                  <td className="py-2 text-right tabular-nums text-violet-700">{fmtInt(m.pipeline)}</td>
-                  <td className="py-2 text-right tabular-nums text-emerald-600">{fmtInt(m.signupCompleted + m.firstTransaction)}</td>
-                  <td className="py-2 text-right tabular-nums text-slate-500">{fmtInt(m.noShow)}</td>
-                  <td className="py-2 text-right tabular-nums text-rose-600">{fmtInt(m.notInterested)}</td>
-                  <td className="py-2 text-right"><ScorePillNumeric value={m.completionRate} formatter={fmtPct} /></td>
-                  <td className="py-2 text-right"><ScorePillNumeric value={m.conversionRate} formatter={fmtPct} /></td>
+          <div className="overflow-x-auto -mx-1 px-1">
+            <table className="w-full text-[12px] min-w-[680px]">
+              <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <tr className="border-b border-slate-200">
+                  <th className="text-left py-2">Member</th>
+                  <th className="text-right py-2">Meetings</th>
+                  <th className="text-right py-2">Completed</th>
+                  <th className="text-right py-2">Scheduled</th>
+                  <th className="text-right py-2">Pipeline</th>
+                  <th className="text-right py-2">No Show</th>
+                  <th className="text-right py-2">Not Int.</th>
+                  <th className="text-right py-2">Completion %</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.members.map((m) => (
+                  <tr key={m.rep} className="hover:bg-slate-50/60">
+                    <td className="py-2 font-semibold text-slate-800 whitespace-nowrap">{m.rep}</td>
+                    <td className="py-2 text-right tabular-nums text-slate-700">{fmtInt(m.meetings)}</td>
+                    <td className="py-2 text-right tabular-nums text-emerald-700 font-semibold">{fmtInt(m.completed)}</td>
+                    <td className="py-2 text-right tabular-nums text-sky-700">{fmtInt(m.scheduled)}</td>
+                    <td className="py-2 text-right tabular-nums text-violet-700">{fmtInt(m.pipeline)}</td>
+                    <td className="py-2 text-right tabular-nums text-slate-500">{fmtInt(m.noShow)}</td>
+                    <td className="py-2 text-right tabular-nums text-rose-600">{fmtInt(m.notInterested)}</td>
+                    <td className="py-2 text-right"><ScorePillNumeric value={m.completionRate} formatter={fmtPct} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>
@@ -1114,7 +1151,7 @@ function WinningPlaysPanel({ plays }: { plays?: WinningPlay[] }) {
           <span className="w-1 h-5 bg-[#6800FF] rounded-full" />
           <h3 className="text-[14px] font-bold text-slate-900">Winning Plays</h3>
         </div>
-        <p className="text-[11.5px] text-slate-500 ml-3">For each client × persona, the best day, hour, and subject line we've seen.</p>
+        <p className="text-[11.5px] text-slate-500 ml-3">For each client × persona, the best day, hour, and subject line we&apos;ve seen.</p>
         <p className="text-[12px] text-slate-400 mt-3 ml-3">Not enough data yet — once meetings are logged with a contact title under a client, recommendations show up here.</p>
       </div>
     );
@@ -1170,7 +1207,7 @@ function WinningPlaysPanel({ plays }: { plays?: WinningPlay[] }) {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-[12.5px] border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
+        <table className="w-full text-[12.5px] border-separate border-spacing-0">
           <thead>
             <tr className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
               <th className="text-left px-5 py-2.5 border-b border-slate-200 w-[1px] whitespace-nowrap">Client</th>
@@ -1286,7 +1323,7 @@ function ReplyTimingPanel({ timing }: { timing: ReplyTiming }) {
           <span className="w-1 h-5 bg-[#6800FF] rounded-full" />
           <h3 className="text-[14px] font-bold text-slate-900">Best Time to Reach Out</h3>
         </div>
-        <p className="text-[11.5px] text-slate-500 ml-3">No reply or meeting timestamps yet — we'll fill this in as replies and meetings are logged.</p>
+        <p className="text-[11.5px] text-slate-500 ml-3">No reply or meeting timestamps yet — we&apos;ll fill this in as replies and meetings are logged.</p>
       </div>
     );
   }
@@ -1335,7 +1372,7 @@ function RankedTimeTable({ title, rows, totalMax }: { title: string; rows: Array
   return (
     <div>
       <p className="px-5 pt-4 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">{title}</p>
-      <table className="w-full text-[12px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
+      <table className="w-full text-[12px]">
         <tbody>
           {rows.map((r, i) => {
             const isPeak = i === 0;
@@ -1408,7 +1445,7 @@ function TimingBreakdownPanel({ title, subtitle, buckets }: { title: string; sub
         </div>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-[12.5px] border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
+        <table className="w-full text-[12.5px] border-separate border-spacing-0">
           <thead>
             <tr className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
               <th className="text-left px-5 py-2.5 border-b border-slate-200">Group</th>
