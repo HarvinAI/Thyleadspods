@@ -351,30 +351,33 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
         {tiles.map((t) => <KpiCard key={t.label} {...t} />)}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-3">
-        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4">
-          <div className="flex items-center justify-between mb-3">
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="w-1 h-7 bg-[#6800FF] rounded-full" />
             <div>
-              <h3 className="text-[13px] font-bold text-slate-900">Performance Trend</h3>
-              <p className="text-[10.5px] text-slate-500">Sent / Opens / Replies / Meetings per day</p>
-            </div>
-            <div className="flex items-center gap-3 text-[10.5px] flex-wrap justify-end">
-              <Legend color="#6800FF" label="Sent" />
-              <Legend color="#0ea5e9" label="Opens" />
-              <Legend color="#10b981" label="Replies" />
-              <Legend color="#f59e0b" label="Meetings" />
+              <h3 className="text-[15px] font-bold text-slate-900">Performance Trend</h3>
+              <p className="text-[11px] text-slate-500">Sent · Opens · Replies · Meetings per day · hover for detail</p>
             </div>
           </div>
-          <TrendLineChart series={data.trend} />
+          <div className="flex items-center gap-3 text-[11px] flex-wrap justify-end">
+            <Legend color="#6800FF" label="Sent" />
+            <Legend color="#0ea5e9" label="Opens" />
+            <Legend color="#10b981" label="Replies" />
+            <Legend color="#f59e0b" label="Meetings" />
+          </div>
         </div>
+        <TrendLineChart series={data.trend} />
+      </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <h3 className="text-[13px] font-bold text-slate-900 mb-2">Replies by Outcome</h3>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+          <h3 className="text-[14px] font-bold text-slate-900 mb-1">Replies by Outcome</h3>
           <Donut data={data.repliesByOutcome} centerLabel="Total Replies" />
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <h3 className="text-[13px] font-bold text-slate-900 mb-2">Meetings by Outcome</h3>
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+          <h3 className="text-[14px] font-bold text-slate-900 mb-1">Meetings by Outcome</h3>
           {data.meetingsByOutcome.length === 0 ? (
             <div className="h-[200px] flex items-center justify-center text-[11.5px] text-slate-400">No meetings logged in range.</div>
           ) : (
@@ -384,9 +387,9 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-3">
-        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4">
+        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-[13px] font-bold text-slate-900">Top Performing Campaigns</h3>
+            <h3 className="text-[14px] font-bold text-slate-900">Top Performing Campaigns</h3>
             <span className="text-[10.5px] text-slate-400">By reply rate</span>
           </div>
           {data.topCampaigns.length === 0 ? (
@@ -429,8 +432,8 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
           )}
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <h3 className="text-[13px] font-bold text-slate-900 mb-1">{data.topAngles.length === 0 ? "Top Hooks" : "Top Performing Angles"}</h3>
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+          <h3 className="text-[14px] font-bold text-slate-900 mb-1">{data.topAngles.length === 0 ? "Top Hooks" : "Top Performing Angles"}</h3>
           {data.topAngles.length === 0 ? (
             data.topSubjects.length === 0 ? (
               <div className="py-8 text-center text-[12px] text-slate-400">Add angles to campaigns to see this breakdown.</div>
@@ -465,8 +468,8 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
           )}
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <h3 className="text-[13px] font-bold text-slate-900 mb-3">At a Glance</h3>
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+          <h3 className="text-[14px] font-bold text-slate-900 mb-3">At a Glance</h3>
           <ul className="space-y-2 text-[12px]">
             <GlanceRow icon={Megaphone} label="Active Campaigns" value={data.atAGlance.activeCampaigns} />
             <GlanceRow icon={Building2} label="Total Accounts" value={data.atAGlance.totalAccounts} />
@@ -491,12 +494,12 @@ function KpiCard({ label, value, accent, icon: Icon }: { label: string; value: s
     rose: "bg-rose-50 text-rose-700",
   };
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-3 hover:border-slate-300 transition-colors">
+    <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm hover:shadow-md hover:border-slate-300 transition-all">
       <div className="flex items-center justify-between">
         <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
-        <span className={`w-6 h-6 rounded-md flex items-center justify-center ${accentMap[accent]}`}><Icon size={11} /></span>
+        <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${accentMap[accent]}`}><Icon size={13} /></span>
       </div>
-      <p className="text-[22px] font-bold text-slate-900 tabular-nums leading-none mt-2">{value}</p>
+      <p className="text-[26px] font-extrabold text-slate-900 tabular-nums leading-none mt-2.5">{value}</p>
     </div>
   );
 }
@@ -528,19 +531,20 @@ function ScorePillNumeric({ value, formatter }: { value: number; formatter: (v: 
 
 function TrendLineChart({ series }: { series: TrendSeries }) {
   const [hovered, setHovered] = useState<number | null>(null);
-  if (series.labels.length === 0) return <div className="h-[220px] flex items-center justify-center text-[11.5px] text-slate-400">No data.</div>;
+  if (series.labels.length === 0) return <div className="h-[260px] flex items-center justify-center text-[11.5px] text-slate-400">No data.</div>;
   const all = [...series.sent, ...series.opens, ...series.replies, ...series.meetings];
   const sum = all.reduce((a, b) => a + b, 0);
-  if (sum === 0) return <div className="h-[220px] flex items-center justify-center text-[11.5px] text-slate-400">No activity in selected range.</div>;
-  const w = 720, h = 240, padL = 32, padR = 14, padT = 14, padB = 26;
+  if (sum === 0) return <div className="h-[260px] flex items-center justify-center text-[11.5px] text-slate-400">No activity in selected range.</div>;
+  const w = 760, h = 300, padL = 36, padR = 16, padT = 18, padB = 30;
   const innerW = w - padL - padR;
   const innerH = h - padT - padB;
   const max = Math.max(1, ...all);
   const n = series.labels.length;
   const xFor = (i: number) => padL + (i / Math.max(1, n - 1)) * innerW;
   const yFor = (v: number) => padT + innerH - (v / max) * innerH;
-  const path = (arr: number[]) => arr.map((v, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(v).toFixed(1)}`).join(" ");
-  const area = (arr: number[]) => `${path(arr)} L${xFor(n - 1).toFixed(1)},${(padT + innerH).toFixed(1)} L${xFor(0).toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
+  const pts = (arr: number[]): Array<[number, number]> => arr.map((v, i) => [xFor(i), yFor(v)]);
+  const lineD = (arr: number[]) => smoothLine(pts(arr));
+  const areaD = (arr: number[]) => `${lineD(arr)} L${xFor(n - 1).toFixed(1)},${(padT + innerH).toFixed(1)} L${xFor(0).toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
   const lines: Array<{ key: keyof Pick<TrendSeries, "sent" | "opens" | "replies" | "meetings">; color: string; label: string }> = [
     { key: "sent", color: "#6800FF", label: "Sent" },
     { key: "opens", color: "#0ea5e9", label: "Opens" },
@@ -549,14 +553,15 @@ function TrendLineChart({ series }: { series: TrendSeries }) {
   ];
   const ticks = 4;
   const band = innerW / Math.max(1, n - 1);
-  const tw = 132, th = 20 + lines.length * 15;
-  const tx = hovered === null ? 0 : Math.min(Math.max(xFor(hovered) + 10, padL), w - tw - 4);
+  const tw = 150, th = 26 + lines.length * 17;
+  const tx = hovered === null ? 0 : Math.min(Math.max(xFor(hovered) - tw / 2, 4), w - tw - 4);
+  const ty = padT + 6;
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto" onMouseLeave={() => setHovered(null)}>
       <defs>
         {lines.map((l) => (
           <linearGradient key={l.key} id={`trend-${l.key}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={l.color} stopOpacity="0.14" />
+            <stop offset="0%" stopColor={l.color} stopOpacity="0.22" />
             <stop offset="100%" stopColor={l.color} stopOpacity="0" />
           </linearGradient>
         ))}
@@ -566,28 +571,33 @@ function TrendLineChart({ series }: { series: TrendSeries }) {
         const value = Math.round(max - (i / ticks) * max);
         return (
           <g key={i}>
-            <line x1={padL} x2={padL + innerW} y1={y} y2={y} stroke="#e2e8f0" strokeDasharray="2 3" />
-            <text x={padL - 6} y={y + 3} textAnchor="end" fontSize="9" fill="#94a3b8">{value}</text>
+            <line x1={padL} x2={padL + innerW} y1={y} y2={y} stroke="#eef2f7" strokeDasharray="3 4" />
+            <text x={padL - 8} y={y + 3} textAnchor="end" fontSize="9.5" fill="#94a3b8">{value}</text>
           </g>
         );
       })}
       {series.labels.map((lbl, i) => {
         const step = Math.ceil(n / 8);
-        return i % step === 0 ? <text key={i} x={xFor(i)} y={padT + innerH + 14} fontSize="9" fill={hovered === i ? "#0f172a" : "#94a3b8"} fontWeight={hovered === i ? 700 : 400} textAnchor="middle">{lbl}</text> : null;
+        return i % step === 0 ? <text key={i} x={xFor(i)} y={padT + innerH + 16} fontSize="9.5" fill={hovered === i ? "#0f172a" : "#94a3b8"} fontWeight={hovered === i ? 700 : 400} textAnchor="middle">{lbl}</text> : null;
       })}
-      {lines.map((l) => <path key={`a-${l.key}`} d={area(series[l.key])} fill={`url(#trend-${l.key})`} stroke="none" />)}
-      {lines.map((l) => <path key={l.key} d={path(series[l.key])} fill="none" stroke={l.color} strokeWidth={1.8} strokeLinejoin="round" />)}
+      {lines.map((l) => <path key={`a-${l.key}`} d={areaD(series[l.key])} fill={`url(#trend-${l.key})`} stroke="none" />)}
+      {lines.map((l) => <path key={l.key} d={lineD(series[l.key])} fill="none" stroke={l.color} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round" />)}
       {hovered !== null && (
         <g>
-          <line x1={xFor(hovered)} x2={xFor(hovered)} y1={padT} y2={padT + innerH} stroke="#cbd5e1" strokeDasharray="3 3" />
-          {lines.map((l) => <circle key={`hv-${l.key}`} cx={xFor(hovered)} cy={yFor(series[l.key][hovered])} r={3.4} fill={l.color} stroke="#fff" strokeWidth={1.4} />)}
-          <rect x={tx} y={padT + 2} width={tw} height={th} rx={7} fill="#0f172a" opacity="0.93" />
-          <text x={tx + 9} y={padT + 16} fontSize="9.5" fontWeight={700} fill="#fff">{series.labels[hovered]}</text>
+          <line x1={xFor(hovered)} x2={xFor(hovered)} y1={padT} y2={padT + innerH} stroke="#cbd5e1" strokeDasharray="4 4" />
+          {lines.map((l) => (
+            <g key={`hv-${l.key}`}>
+              <circle cx={xFor(hovered)} cy={yFor(series[l.key][hovered])} r={6} fill={l.color} opacity={0.16} />
+              <circle cx={xFor(hovered)} cy={yFor(series[l.key][hovered])} r={3.6} fill={l.color} stroke="#fff" strokeWidth={1.6} />
+            </g>
+          ))}
+          <rect x={tx} y={ty} width={tw} height={th} rx={9} fill="#ffffff" stroke="#e2e8f0" strokeWidth={1} />
+          <text x={tx + 11} y={ty + 17} fontSize="10.5" fontWeight={700} fill="#0f172a">{series.labels[hovered]}</text>
           {lines.map((l, li) => (
             <g key={`tt-${l.key}`}>
-              <circle cx={tx + 12} cy={padT + 28 + li * 15} r={3} fill={l.color} />
-              <text x={tx + 20} y={padT + 31 + li * 15} fontSize="9" fill="#cbd5e1">{l.label}</text>
-              <text x={tx + tw - 9} y={padT + 31 + li * 15} fontSize="9.5" fontWeight={700} fill="#fff" textAnchor="end">{fmtInt(series[l.key][hovered])}</text>
+              <circle cx={tx + 14} cy={ty + 31 + li * 17} r={3.2} fill={l.color} />
+              <text x={tx + 23} y={ty + 34 + li * 17} fontSize="9.5" fill="#64748b">{l.label}</text>
+              <text x={tx + tw - 11} y={ty + 34 + li * 17} fontSize="10" fontWeight={700} fill="#0f172a" textAnchor="end">{fmtInt(series[l.key][hovered])}</text>
             </g>
           ))}
         </g>
@@ -595,6 +605,24 @@ function TrendLineChart({ series }: { series: TrendSeries }) {
       {series.labels.map((_, i) => <rect key={`band-${i}`} x={xFor(i) - band / 2} y={padT} width={band} height={innerH} fill="transparent" onMouseEnter={() => setHovered(i)} />)}
     </svg>
   );
+}
+
+function smoothLine(pts: Array<[number, number]>): string {
+  if (pts.length === 0) return "";
+  if (pts.length < 3) return pts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] || p2;
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6;
+    const c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6;
+    const c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d;
 }
 
 function annularArc(cx: number, cy: number, rOuter: number, rInner: number, a0: number, a1: number): string {
