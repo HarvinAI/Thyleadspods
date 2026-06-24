@@ -5,15 +5,15 @@ import { createSmartleadCampaign, addSmartleadSequences } from "@/lib/smartlead"
 import { isDemoProject, demoClientCampaigns } from "@/lib/demo-data";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { canWriteClient } from "@/lib/admin-tabs";
+import { canWriteFor } from "@/lib/admin-tabs";
 
 async function actorCanWrite(email: string, projectId: string): Promise<boolean> {
   const e = (email || "").toLowerCase().trim();
   if (!e) return true;
   if (e === SUPERADMIN_EMAIL) return true;
-  const u = await UserModel.findOne({ email: e }).select("clientAccess").lean<{ clientAccess?: Record<string, string> }>();
+  const u = await UserModel.findOne({ email: e }).select("role clientAccess").lean<{ role?: string; clientAccess?: Record<string, string> }>();
   if (!u) return true;
-  return canWriteClient(u.clientAccess, projectId);
+  return canWriteFor(u.role || "pod", u.clientAccess, projectId);
 }
 
 export async function GET(req: NextRequest) {

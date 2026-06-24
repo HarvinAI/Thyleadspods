@@ -45,6 +45,14 @@ export function canWriteClient(clientAccess: Record<string, string> | null | und
   return clientAccessLevel(clientAccess, projectId) === "write";
 }
 
+// Role-aware default: staff default to WRITE on their clients; clients default to
+// READ-only in their own portal unless the superadmin explicitly grants write.
+export function canWriteFor(role: string, clientAccess: Record<string, string> | null | undefined, projectId: string): boolean {
+  const lvl = clientAccess?.[projectId];
+  if (role === "client") return lvl === "write";
+  return lvl !== "read" && lvl !== "none";
+}
+
 export function canReadClient(clientAccess: Record<string, string> | null | undefined, projectId: string): boolean {
   return clientAccessLevel(clientAccess, projectId) !== "none";
 }

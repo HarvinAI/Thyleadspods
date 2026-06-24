@@ -10,6 +10,8 @@ import { isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUS
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import CompanyAvatar from "@/components/company-avatar";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
+import { canWriteFor } from "@/lib/admin-tabs";
+import CampaignDetails from "@/components/client/campaign-details";
 import ClientInbox from "@/components/client/client-inbox";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
@@ -219,7 +221,13 @@ export default function ClientPortal() {
   const [intakeFlash, setIntakeFlash] = useState("");
   const project = useMemo(() => projects.find((p) => p.id === user?.projectId) || null, [projects, user?.projectId]);
   const projectLoaded = projects.length > 0;
-  const visibleTabs = useMemo(() => effectivePortalTabs(project), [project]);
+  const canWrite = canWriteFor("client", user?.clientAccess, user?.projectId || "");
+  const visibleTabs = useMemo(() => {
+    const base = effectivePortalTabs(project);
+    const at = user?.accessTabs;
+    if (Array.isArray(at)) return base.filter((t) => at.includes(t));
+    return base;
+  }, [project, user?.accessTabs]);
   // Derive the active tab synchronously so a tab the client can't see (e.g. the
   // default "meetings") never flashes on hard refresh before the effect runs.
   const safeTab = useMemo<PortalTab>(() => (visibleTabs.includes(activeTab) ? activeTab : (visibleTabs[0] || activeTab)), [visibleTabs, activeTab]);
@@ -636,7 +644,9 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "campaigns" && (
-          <CampaignsSection smartlead={smartlead} loading={smartleadLoading} error={smartleadError} projectId={projectId} />
+          canWrite
+            ? <CampaignDetails projectId={projectId} clientName={project?.clientName || user.name} />
+            : <CampaignsSection smartlead={smartlead} loading={smartleadLoading} error={smartleadError} projectId={projectId} />
         )}
 
         {safeTab === "meetings" && (
@@ -676,7 +686,7 @@ export default function ClientPortal() {
                 onOpenLead={() => {}}
                 verifiedOnly
                 hideStats
-                readOnly
+                readOnly={!canWrite}
               />
             </div>
             <div style={{ display: verifiedDbView === "leads" ? undefined : "none" }}>
@@ -686,14 +696,14 @@ export default function ClientPortal() {
                 actorEmail={user.email}
                 verifiedOnly
                 hideStats
-                readOnly
+                readOnly={!canWrite}
               />
             </div>
           </div>
         )}
 
         {safeTab === "inbox" && projectId && (
-          <ClientInbox projectId={projectId} readOnly />
+          <ClientInbox projectId={projectId} readOnly={!canWrite} />
         )}
 
         {projectId && mountedTabs.has("leads") && (
@@ -722,7 +732,7 @@ export default function ClientPortal() {
                 actorEmail={user.email}
                 onOpenLead={() => {}}
                 hideStats
-                readOnly
+                readOnly={!canWrite}
               />
             </div>
             <div style={{ display: dataBuildingView === "leads" ? undefined : "none" }}>
@@ -731,7 +741,7 @@ export default function ClientPortal() {
                 clientName={user.name}
                 actorEmail={user.email}
                 hideStats
-                readOnly
+                readOnly={!canWrite}
               />
             </div>
           </div>
@@ -765,7 +775,7 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "intelligence" && projectId && (
-          <AccountIntelligence projectId={projectId} actorEmail={user.email} readOnly />
+          <AccountIntelligence projectId={projectId} actorEmail={user.email} readOnly={!canWrite} />
         )}
 
         {safeTab === "reports" && projectId && (

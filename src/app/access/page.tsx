@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
-import { tabsForRole, type ClientAccessLevel } from "@/lib/admin-tabs";
+import { ADMIN_TABS, tabsForRole, type ClientAccessLevel } from "@/lib/admin-tabs";
+import { ALL_PORTAL_TABS, PORTAL_TAB_LABELS } from "@/lib/data-types";
 import { Shield, Search, Check, Loader2, Eye, Pencil, Ban, Lock } from "lucide-react";
 
 type AccessUser = {
@@ -86,26 +87,36 @@ export default function AccessControlPage() {
     }
   }, [user?.email]);
 
-  const roleTabs = selected ? tabsForRole(selected.role) : [];
+  const isClientUser = selected?.role === "client";
+  const tabCatalog = useMemo<Array<{ key: string; label: string }>>(() => {
+    if (!selected) return [];
+    if (selected.role === "client") return ALL_PORTAL_TABS.map((k) => ({ key: k, label: PORTAL_TAB_LABELS[k] }));
+    return ADMIN_TABS.map((t) => ({ key: t.key, label: t.label }));
+  }, [selected]);
+  const defaultKeys = useMemo<string[]>(() => {
+    if (!selected) return [];
+    if (selected.role === "client") return [...ALL_PORTAL_TABS];
+    return tabsForRole(selected.role).map((t) => t.key);
+  }, [selected]);
   const effectiveTabs = useMemo(() => {
     if (!selected) return new Set<string>();
     if (Array.isArray(selected.accessTabs)) return new Set(selected.accessTabs);
-    return new Set(roleTabs.map((t) => t.key));
-  }, [selected, roleTabs]);
+    return new Set(defaultKeys);
+  }, [selected, defaultKeys]);
 
   const toggleTab = (key: string) => {
     if (!selected) return;
     const next = new Set(effectiveTabs);
     if (next.has(key)) next.delete(key); else next.add(key);
-    const allKeys = roleTabs.map((t) => t.key);
-    const isAll = allKeys.every((k) => next.has(k));
-    void saveUser(selected, { accessTabs: isAll ? null : allKeys.filter((k) => next.has(k)) });
+    const allCatalog = tabCatalog.map((t) => t.key);
+    const sameAsDefault = next.size === defaultKeys.length && defaultKeys.every((k) => next.has(k));
+    void saveUser(selected, { accessTabs: sameAsDefault ? null : allCatalog.filter((k) => next.has(k)) });
   };
 
   const setClientLevel = (projectId: string, level: ClientAccessLevel) => {
     if (!selected) return;
     const next = { ...(selected.clientAccess || {}) };
-    if (level === "write") delete next[projectId]; else next[projectId] = level;
+    if (level === "write" && selected.role !== "client") delete next[projectId]; else next[projectId] = level;
     void saveUser(selected, { clientAccess: next });
   };
 
@@ -180,29 +191,50 @@ export default function AccessControlPage() {
                   )}
                 </div>
 
-                {selected.role === "client" ? (
-                  <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5 text-[12.5px] text-slate-500">
-                    Clients only see their own portal. Manage a client&apos;s portal tabs from their client page.
+                <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+                  <h3 className="text-[14px] font-bold text-slate-900 mb-1">{isClientUser ? "Visible Portal Tabs" : "Visible Tabs"}</h3>
+                  <p className="text-[11.5px] text-slate-500 mb-3">Tick every section this {isClientUser ? "client" : "member"} can open. Unticked tabs disappear from their {isClientUser ? "portal" : "sidebar"}.</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {tabCatalog.map((t) => {
+                      const on = effectiveTabs.has(t.key);
+                      return (
+                        <button key={t.key} onClick={() => toggleTab(t.key)} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-colors ${on ? "border-[#6800FF]/40 bg-[#6800FF]/5" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
+                          <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${on ? "bg-[#6800FF] text-white" : "bg-slate-100 text-transparent"}`}><Check size={13} /></span>
+                          <span className={`text-[13px] font-medium ${on ? "text-slate-900" : "text-slate-500"}`}>{t.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {isClientUser ? (
+                  <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+                    <h3 className="text-[14px] font-bold text-slate-900 mb-1">Write Access</h3>
+                    <p className="text-[11.5px] text-slate-500 mb-3">Let this client edit &amp; create inside their own portal (campaigns, leads, statuses). Default is view-only.</p>
+                    {!selected.projectId ? (
+                      <p className="text-[12px] text-slate-400">This client isn&apos;t linked to a project yet.</p>
+                    ) : (
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[13px] font-medium text-slate-800 truncate">{projects.find((p) => p.id === selected.projectId)?.clientName || selected.projectId}</span>
+                        <div className="inline-flex bg-slate-100 rounded-lg p-0.5 shrink-0">
+                          {([
+                            { key: "write" as const, label: "Can Edit", icon: Pencil, cls: "text-[#6800FF]" },
+                            { key: "read" as const, label: "View Only", icon: Eye, cls: "text-sky-700" },
+                          ]).map((opt) => {
+                            const lvl = (selected.clientAccess?.[selected.projectId] as ClientAccessLevel) || "read";
+                            const on = lvl === opt.key;
+                            const Icon = opt.icon;
+                            return (
+                              <button key={opt.key} onClick={() => setClientLevel(selected.projectId, opt.key)} className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${on ? `bg-white shadow-sm ${opt.cls}` : "text-slate-400 hover:text-slate-600"}`}>
+                                <Icon size={11} /> {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : (
-                  <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
-                    <h3 className="text-[14px] font-bold text-slate-900 mb-1">Visible Tabs</h3>
-                    <p className="text-[11.5px] text-slate-500 mb-3">Tick the sections this member can open. Unticked tabs disappear from their sidebar.</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {roleTabs.map((t) => {
-                        const on = effectiveTabs.has(t.key);
-                        return (
-                          <button key={t.key} onClick={() => toggleTab(t.key)} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-colors ${on ? "border-[#6800FF]/40 bg-[#6800FF]/5" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
-                            <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${on ? "bg-[#6800FF] text-white" : "bg-slate-100 text-transparent"}`}><Check size={13} /></span>
-                            <span className={`text-[13px] font-medium ${on ? "text-slate-900" : "text-slate-500"}`}>{t.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {selected.role !== "client" && (
                   <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
                     <h3 className="text-[14px] font-bold text-slate-900 mb-1">Client Write Access</h3>
                     <p className="text-[11.5px] text-slate-500 mb-3">Set per client: <span className="font-semibold text-[#6800FF]">Write</span> = can edit &amp; create, <span className="font-semibold text-sky-700">Read</span> = view only, <span className="font-semibold text-rose-600">None</span> = hidden.</p>

@@ -119,21 +119,26 @@ export default function Sidebar() {
   }
 
   const accessTabs = user?.accessTabs;
-  const tabAllowed = (key: string) => key === "access" || !Array.isArray(accessTabs) || accessTabs.includes(key);
-  const navItems = [
-    { key: "dashboard", href: "/", icon: isAdmin ? LayoutDashboard : FolderKanban, label: isAdmin ? "Dashboard" : "My Projects", exact: true },
-    ...((isAdmin || isPod) ? [{ key: "inbox", href: "/inbox", icon: Inbox, label: "Master Inbox", exact: false }] : []),
-    ...(isAdmin ? [{ key: "campaigns", href: "/campaigns", icon: Megaphone, label: "Master Campaigns", exact: false }] : []),
-    ...(isAdmin ? [{ key: "templates", href: "/templates", icon: FileText, label: "Template Library", exact: false }] : []),
-    ...((isAdmin || isPod) ? [{ key: "accounts", href: "/master-accounts", icon: Building2, label: "Master Accounts", exact: false }] : []),
-    ...(isAdmin ? [{ key: "mailboxes", href: "/mailboxes", icon: Mail, label: "Master Infra", exact: false }] : []),
-    ...(isAdmin ? [{ key: "reports", href: "/reports", icon: BarChart3, label: "Master Report", exact: false }] : []),
-    ...(isAdmin ? [{ key: "onboarding", href: "/onboarding/intake", icon: Send, label: "Onboarding", exact: false }] : []),
-    { key: "attendance", href: "/attendance", icon: Clock, label: "Attendance", exact: false },
-    ...((isSuperadmin || isPod) ? [{ key: "signatures", href: "/signatures", icon: FileSignature, label: "Signatures", exact: false }] : []),
-    ...(isSuperadmin ? [{ key: "members", href: "/members", icon: Shield, label: "Members", exact: false }] : []),
-    ...(isSuperadmin ? [{ key: "access", href: "/access", icon: KeyRound, label: "Access Control", exact: false }] : []),
-  ].filter((item) => tabAllowed(item.key));
+  const role = user?.role || "";
+  const NAV_CATALOG: Array<{ key: string; href: string; icon: typeof Inbox; label: string; exact: boolean; roles: string[] }> = [
+    { key: "dashboard", href: "/", icon: isAdmin ? LayoutDashboard : FolderKanban, label: isAdmin ? "Dashboard" : "My Projects", exact: true, roles: ["superadmin", "admin", "pod"] },
+    { key: "inbox", href: "/inbox", icon: Inbox, label: "Master Inbox", exact: false, roles: ["superadmin", "admin", "pod"] },
+    { key: "campaigns", href: "/campaigns", icon: Megaphone, label: "Master Campaigns", exact: false, roles: ["superadmin", "admin"] },
+    { key: "templates", href: "/templates", icon: FileText, label: "Template Library", exact: false, roles: ["superadmin", "admin"] },
+    { key: "accounts", href: "/master-accounts", icon: Building2, label: "Master Accounts", exact: false, roles: ["superadmin", "admin", "pod"] },
+    { key: "mailboxes", href: "/mailboxes", icon: Mail, label: "Master Infra", exact: false, roles: ["superadmin", "admin"] },
+    { key: "reports", href: "/reports", icon: BarChart3, label: "Master Report", exact: false, roles: ["superadmin", "admin"] },
+    { key: "onboarding", href: "/onboarding/intake", icon: Send, label: "Onboarding", exact: false, roles: ["superadmin", "admin"] },
+    { key: "attendance", href: "/attendance", icon: Clock, label: "Attendance", exact: false, roles: ["superadmin", "admin", "pod"] },
+    { key: "signatures", href: "/signatures", icon: FileSignature, label: "Signatures", exact: false, roles: ["superadmin", "pod"] },
+    { key: "members", href: "/members", icon: Shield, label: "Members", exact: false, roles: ["superadmin"] },
+    { key: "access", href: "/access", icon: KeyRound, label: "Access Control", exact: false, roles: ["superadmin"] },
+  ];
+  const navItems = NAV_CATALOG.filter((it) => {
+    if (it.key === "access") return isSuperadmin;
+    if (Array.isArray(accessTabs)) return accessTabs.includes(it.key);
+    return it.roles.includes(role);
+  });
 
   if (collapsed) {
     return (
