@@ -16,6 +16,8 @@ const UserSchema = new Schema({
   calendarConnected: { type: Boolean, default: false },
   verified: { type: Boolean, default: false },
   status: { type: String, enum: ["approved", "pending", "rejected"], default: "approved" },
+  accessTabs: { type: [String], default: undefined },
+  clientAccess: { type: Schema.Types.Mixed, default: undefined },
   createdAt: { type: Date, default: Date.now },
 }, { strict: false });
 

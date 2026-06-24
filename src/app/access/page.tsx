@@ -1,0 +1,247 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/auth-context";
+import { tabsForRole, type ClientAccessLevel } from "@/lib/admin-tabs";
+import { Shield, Search, Check, Loader2, Eye, Pencil, Ban, Lock } from "lucide-react";
+
+type AccessUser = {
+  name: string;
+  email: string;
+  role: string;
+  projectId: string;
+  accessTabs: string[] | null;
+  clientAccess: Record<string, string>;
+};
+type ProjectLite = { id: string; clientName: string };
+
+const ROLE_LABEL: Record<string, string> = { superadmin: "Super Admin", admin: "Admin", pod: "Member", client: "Client" };
+const ROLE_BADGE: Record<string, string> = {
+  superadmin: "bg-[#6800FF]/10 text-[#6800FF]",
+  admin: "bg-sky-50 text-sky-700",
+  pod: "bg-emerald-50 text-emerald-700",
+  client: "bg-amber-50 text-amber-700",
+};
+
+export default function AccessControlPage() {
+  const { user, hydrated } = useAuth();
+  const router = useRouter();
+  const [users, setUsers] = useState<AccessUser[]>([]);
+  const [projects, setProjects] = useState<ProjectLite[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [selectedEmail, setSelectedEmail] = useState<string>("");
+  const [search, setSearch] = useState("");
+  const [savingEmail, setSavingEmail] = useState<string>("");
+  const [savedFlash, setSavedFlash] = useState(false);
+
+  useEffect(() => {
+    if (hydrated && user && user.role !== "superadmin") router.push("/");
+  }, [hydrated, user, router]);
+
+  const load = useCallback(async () => {
+    if (!user?.email) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/access?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
+      const json = await res.json();
+      if (!res.ok) { setError(json.error || "Failed to load"); return; }
+      setUsers(json.users || []);
+      setProjects(json.projects || []);
+      setError("");
+      if (!selectedEmail && (json.users || []).length) {
+        const firstStaff = (json.users as AccessUser[]).find((u) => u.role !== "client") || json.users[0];
+        setSelectedEmail(firstStaff.email);
+      }
+    } catch {
+      setError("Network error");
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.email, selectedEmail]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users.filter((u) => !q || u.name.toLowerCase().includes(q) || u.email.includes(q));
+  }, [users, search]);
+
+  const selected = users.find((u) => u.email === selectedEmail) || null;
+
+  const saveUser = useCallback(async (target: AccessUser, patch: { accessTabs?: string[] | null; clientAccess?: Record<string, string> }) => {
+    setSavingEmail(target.email);
+    setUsers((prev) => prev.map((u) => (u.email === target.email ? { ...u, ...patch } : u)));
+    try {
+      await fetch("/api/access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: user?.email, targetEmail: target.email, ...patch }),
+      });
+      setSavedFlash(true);
+      setTimeout(() => setSavedFlash(false), 1400);
+    } catch {} finally {
+      setSavingEmail("");
+    }
+  }, [user?.email]);
+
+  const roleTabs = selected ? tabsForRole(selected.role) : [];
+  const effectiveTabs = useMemo(() => {
+    if (!selected) return new Set<string>();
+    if (Array.isArray(selected.accessTabs)) return new Set(selected.accessTabs);
+    return new Set(roleTabs.map((t) => t.key));
+  }, [selected, roleTabs]);
+
+  const toggleTab = (key: string) => {
+    if (!selected) return;
+    const next = new Set(effectiveTabs);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    const allKeys = roleTabs.map((t) => t.key);
+    const isAll = allKeys.every((k) => next.has(k));
+    void saveUser(selected, { accessTabs: isAll ? null : allKeys.filter((k) => next.has(k)) });
+  };
+
+  const setClientLevel = (projectId: string, level: ClientAccessLevel) => {
+    if (!selected) return;
+    const next = { ...(selected.clientAccess || {}) };
+    if (level === "write") delete next[projectId]; else next[projectId] = level;
+    void saveUser(selected, { clientAccess: next });
+  };
+
+  if (!hydrated) return null;
+  if (user && user.role !== "superadmin") return null;
+
+  return (
+    <div className="min-h-screen bg-[#F8F9FA] px-6 lg:px-10 py-6">
+      <div className="max-w-6xl mx-auto">
+        <div className="flex items-center gap-2.5 mb-1">
+          <span className="w-8 h-8 rounded-xl bg-[#6800FF] text-white flex items-center justify-center"><Shield size={16} /></span>
+          <div>
+            <h1 className="text-[22px] font-bold text-slate-900">Access Control</h1>
+            <p className="text-[12.5px] text-slate-500">Choose what each member can see and where they can write. Changes apply to their dashboard automatically.</p>
+          </div>
+          {savedFlash && <span className="ml-3 inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-600"><Check size={13} /> Saved</span>}
+        </div>
+
+        {error && <div className="mt-3 bg-rose-50 border border-rose-200 rounded-xl p-3 text-sm text-rose-700">{error}</div>}
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-5">
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col max-h-[78vh]">
+            <div className="p-3 border-b border-slate-100">
+              <div className="relative">
+                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search members…" className="w-full pl-8 pr-2 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
+              </div>
+            </div>
+            <div className="overflow-y-auto flex-1">
+              {loading ? (
+                <div className="p-6 text-center text-[12px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading…</div>
+              ) : filteredUsers.length === 0 ? (
+                <div className="p-6 text-center text-[12px] text-slate-400">No members found.</div>
+              ) : filteredUsers.map((u) => {
+                const active = u.email === selectedEmail;
+                const restricted = Array.isArray(u.accessTabs) || Object.keys(u.clientAccess || {}).length > 0;
+                return (
+                  <button key={u.email} onClick={() => setSelectedEmail(u.email)} className={`w-full text-left px-3.5 py-2.5 border-b border-slate-50 flex items-center gap-2.5 transition-colors ${active ? "bg-[#f0e6ff]" : "hover:bg-slate-50"}`}>
+                    <span className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[12px] font-bold shrink-0">{(u.name || u.email).charAt(0).toUpperCase()}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <p className={`text-[13px] font-semibold truncate ${active ? "text-[#6800FF]" : "text-slate-900"}`}>{u.name || u.email}</p>
+                        {restricted && <Lock size={10} className="text-amber-500 shrink-0" />}
+                      </div>
+                      <p className="text-[10.5px] text-slate-400 truncate">{u.email}</p>
+                    </div>
+                    <span className={`text-[9.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${ROLE_BADGE[u.role] || "bg-slate-100 text-slate-600"}`}>{ROLE_LABEL[u.role] || u.role}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="lg:col-span-2 space-y-4">
+            {!selected ? (
+              <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-10 text-center text-[13px] text-slate-400">Select a member to manage their access.</div>
+            ) : (
+              <>
+                <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div className="flex items-center gap-3">
+                      <span className="w-10 h-10 rounded-full bg-[#6800FF]/10 text-[#6800FF] flex items-center justify-center text-[15px] font-bold">{(selected.name || selected.email).charAt(0).toUpperCase()}</span>
+                      <div>
+                        <p className="text-[15px] font-bold text-slate-900">{selected.name || selected.email}</p>
+                        <p className="text-[12px] text-slate-500">{selected.email} · <span className="font-semibold">{ROLE_LABEL[selected.role] || selected.role}</span></p>
+                      </div>
+                    </div>
+                    {savingEmail === selected.email && <span className="inline-flex items-center gap-1 text-[11.5px] text-slate-400"><Loader2 size={12} className="animate-spin" /> Saving…</span>}
+                  </div>
+                  {selected.email === user?.email && (
+                    <p className="mt-3 text-[11.5px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">You&apos;re editing your own access — don&apos;t hide tabs you still need.</p>
+                  )}
+                </div>
+
+                {selected.role === "client" ? (
+                  <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5 text-[12.5px] text-slate-500">
+                    Clients only see their own portal. Manage a client&apos;s portal tabs from their client page.
+                  </div>
+                ) : (
+                  <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+                    <h3 className="text-[14px] font-bold text-slate-900 mb-1">Visible Tabs</h3>
+                    <p className="text-[11.5px] text-slate-500 mb-3">Tick the sections this member can open. Unticked tabs disappear from their sidebar.</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {roleTabs.map((t) => {
+                        const on = effectiveTabs.has(t.key);
+                        return (
+                          <button key={t.key} onClick={() => toggleTab(t.key)} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-colors ${on ? "border-[#6800FF]/40 bg-[#6800FF]/5" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
+                            <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${on ? "bg-[#6800FF] text-white" : "bg-slate-100 text-transparent"}`}><Check size={13} /></span>
+                            <span className={`text-[13px] font-medium ${on ? "text-slate-900" : "text-slate-500"}`}>{t.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {selected.role !== "client" && (
+                  <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+                    <h3 className="text-[14px] font-bold text-slate-900 mb-1">Client Write Access</h3>
+                    <p className="text-[11.5px] text-slate-500 mb-3">Set per client: <span className="font-semibold text-[#6800FF]">Write</span> = can edit &amp; create, <span className="font-semibold text-sky-700">Read</span> = view only, <span className="font-semibold text-rose-600">None</span> = hidden.</p>
+                    {projects.length === 0 ? (
+                      <p className="text-[12px] text-slate-400">No clients yet.</p>
+                    ) : (
+                      <div className="divide-y divide-slate-100 max-h-[44vh] overflow-y-auto -mx-1 px-1">
+                        {projects.map((p) => {
+                          const lvl = (selected.clientAccess?.[p.id] as ClientAccessLevel) || "write";
+                          return (
+                            <div key={p.id} className="flex items-center justify-between gap-3 py-2.5">
+                              <span className="text-[13px] font-medium text-slate-800 truncate">{p.clientName}</span>
+                              <div className="inline-flex bg-slate-100 rounded-lg p-0.5 shrink-0">
+                                {([
+                                  { key: "write" as const, label: "Write", icon: Pencil, cls: "text-[#6800FF]" },
+                                  { key: "read" as const, label: "Read", icon: Eye, cls: "text-sky-700" },
+                                  { key: "none" as const, label: "None", icon: Ban, cls: "text-rose-600" },
+                                ]).map((opt) => {
+                                  const on = lvl === opt.key;
+                                  const Icon = opt.icon;
+                                  return (
+                                    <button key={opt.key} onClick={() => setClientLevel(p.id, opt.key)} className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${on ? `bg-white shadow-sm ${opt.cls}` : "text-slate-400 hover:text-slate-600"}`}>
+                                      <Icon size={11} /> {opt.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

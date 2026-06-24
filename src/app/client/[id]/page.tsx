@@ -19,6 +19,7 @@ import { useSidebar } from "@/lib/sidebar-context";
 import { isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { PipelineStepper } from "@/components/pipeline-stepper";
+import { canWriteClient } from "@/lib/admin-tabs";
 import { fireSideCannons } from "@/lib/confetti-side-cannons";
 import ConfirmDelete from "@/components/confirm-delete";
 import CampaignDetails from "@/components/client/campaign-details";
@@ -137,8 +138,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const { projects, details, addDetail, updateDetail, deleteDetail, updateProject } = useData();
   const { addNotification } = useNotifications();
 
+  const canWriteThis = canWriteClient(user?.clientAccess, id);
   const isPod = user?.role === "pod" || user?.role === "admin" || user?.role === "superadmin";
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
+  const canEdit = isPod && canWriteThis;
   const project = projects.find((p) => p.id === id);
   const records = useMemo(() => details[id] ?? [], [details, id]);
   const clientName = project?.clientName ?? records[0]?.clientName ?? "Unknown Client";
@@ -974,7 +977,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               <button onClick={exportMeetings} className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-medium rounded-lg transition-colors">
                 <Download size={14} /> Export CSV
               </button>
-              {isPod && !showDetailForm && (
+              {canEdit && !showDetailForm && (
                 <button onClick={() => { resetDetailForm(); setShowDetailForm(true); }} className="flex items-center gap-1.5 px-3 py-1.5 bg-[#6800FF] hover:bg-[#5800DD] text-white text-sm font-medium rounded-lg transition-colors">
                   <Plus size={14} /> Add
                 </button>
@@ -1089,7 +1092,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             );
           })()}
 
-          {showDetailForm && isPod && (
+          {showDetailForm && canEdit && (
             <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-5 mb-3 space-y-3">
               <p className="text-sm font-semibold text-slate-700">{editingDetailId ? "Edit Record" : "New Record"}</p>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
@@ -1190,7 +1193,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     {isPazo && <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.accountManager || "—"}</td>}
                     <td className="px-4 py-3 overflow-hidden">
                       <div className="flex items-center justify-center">
-                        {isPod ? (
+                        {canEdit ? (
                           <select
                             value={r.outreachStatus ?? "email"}
                             onChange={(e) => updateDetail(id, r.id, { outreachStatus: e.target.value as OutreachStatus })}
@@ -1211,7 +1214,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     </td>
                     <td className="px-4 py-3 overflow-hidden">
                       <div className="flex items-center justify-center gap-1.5">
-                        {isPod ? (
+                        {canEdit ? (
                           <select
                             value={r.meetingStatus}
                             onChange={(e) => {
@@ -1250,17 +1253,17 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     {isThyLeads && (
                       <td className="px-4 py-3 overflow-hidden truncate tabular-nums">
                         {r.contractAmount ? (
-                          isPod ? (
+                          canEdit ? (
                             <button onClick={() => { setAmountPrompt({ id: r.id, company: r.companyName }); setAmountInput(String(r.contractAmount)); }} className="font-semibold text-slate-900 hover:text-[#6800FF] hover:underline">{formatAmount(r.contractAmount)}</button>
                           ) : <span className="font-semibold text-slate-900">{formatAmount(r.contractAmount)}</span>
                         ) : (
-                          isPod && (r.meetingStatus === "opportunity" || r.meetingStatus === "contractSent" || r.meetingStatus === "dealWon")
+                          canEdit && (r.meetingStatus === "opportunity" || r.meetingStatus === "contractSent" || r.meetingStatus === "dealWon")
                             ? <button onClick={() => { setAmountPrompt({ id: r.id, company: r.companyName }); setAmountInput(""); }} className="text-[11px] font-semibold text-[#6800FF] hover:underline">+ Add</button>
                             : <span className="text-slate-300">—</span>
                         )}
                       </td>
                     )}
-                    {isPod && (
+                    {canEdit && (
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                           <button onClick={() => startEditDetail(r)} className="p-1.5 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-[#f0e6ff] transition-colors"><Pencil size={14} /></button>
@@ -1271,7 +1274,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   </tr>
                 ))}
                 {rows.length === 0 && (
-                  <tr><td colSpan={contactCols.length + (isPod ? 1 : 0) + (isSuperadmin ? 1 : 0)} className="px-4 py-12 text-center text-slate-400">{emptyText}</td></tr>
+                  <tr><td colSpan={contactCols.length + (canEdit ? 1 : 0) + (isSuperadmin ? 1 : 0)} className="px-4 py-12 text-center text-slate-400">{emptyText}</td></tr>
                 )}
               </tbody>
             );
@@ -1279,11 +1282,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             const renderTableCard = (rows: ClientDetail[], emptyText: string) => (
               <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden h-full">
                 <div className="overflow-auto max-h-[70vh]">
-                  <table className="w-full text-sm text-center" style={{ tableLayout: "fixed", minWidth: contactResize.widths.reduce((a, b) => a + b, 0) + (isPod ? 80 : 0) + (isSuperadmin ? 44 : 0) }}>
+                  <table className="w-full text-sm text-center" style={{ tableLayout: "fixed", minWidth: contactResize.widths.reduce((a, b) => a + b, 0) + (canEdit ? 80 : 0) + (isSuperadmin ? 44 : 0) }}>
                     <colgroup>
                       {isSuperadmin && <col style={{ width: 44 }} />}
                       {contactResize.widths.map((w, i) => <col key={i} style={{ width: w }} />)}
-                      {isPod && <col style={{ width: 80 }} />}
+                      {canEdit && <col style={{ width: 80 }} />}
                     </colgroup>
                     <thead className="sticky top-0 z-10">
                       <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500 uppercase tracking-wider">
@@ -1304,7 +1307,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                             <div onMouseDown={(e) => contactResize.onMouseDown(i, e)} className="absolute right-0 top-2 bottom-2 w-0.75 cursor-col-resize rounded-full bg-slate-200 hover:bg-[#5800DD] active:bg-[#6800FF] transition-colors" />
                           </th>
                         ))}
-                        {isPod && <th className="px-4 py-3 w-20"></th>}
+                        {canEdit && <th className="px-4 py-3 w-20"></th>}
                       </tr>
                     </thead>
                     {renderRows(rows, emptyText)}
@@ -1378,11 +1381,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               </button>
             </div>
             <div style={{ display: leadBuildingView === "accounts" ? undefined : "none" }}>
-              <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} />
+              <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} readOnly={!canWriteThis} />
             </div>
             {leadsSubMounted && (
               <div style={{ display: leadBuildingView === "leads" ? undefined : "none" }}>
-                <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={focusLeadId} onFocusConsumed={consumeFocusLead} isAdmin={isAdmin} />
+                <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={focusLeadId} onFocusConsumed={consumeFocusLead} isAdmin={isAdmin} readOnly={!canWriteThis} />
               </div>
             )}
           </div>
@@ -1399,10 +1402,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               </button>
             </div>
             <div style={{ display: verifiedDbView === "accounts" ? undefined : "none" }}>
-              <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} verifiedOnly hideStats />
+              <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} verifiedOnly hideStats readOnly={!canWriteThis} />
             </div>
             <div style={{ display: verifiedDbView === "leads" ? undefined : "none" }}>
-              <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={null} onFocusConsumed={consumeFocusLead} verifiedOnly hideStats isAdmin={isAdmin} />
+              <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={null} onFocusConsumed={consumeFocusLead} verifiedOnly hideStats isAdmin={isAdmin} readOnly={!canWriteThis} />
             </div>
           </div>
         )}

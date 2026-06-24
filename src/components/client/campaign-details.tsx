@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus, Pencil, Trash2, Eye, Megaphone, Check, Zap } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { canWriteClient } from "@/lib/admin-tabs";
 import CampaignSetupWizard from "@/components/client/campaign-setup-wizard";
 
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -107,7 +108,7 @@ export default function CampaignDetails({
 }) {
   const router = useRouter();
   const { user } = useAuth();
-  const isEditor = !!user && (user.role === "pod" || user.role === "admin" || user.role === "superadmin");
+  const isEditor = !!user && (user.role === "pod" || user.role === "admin" || user.role === "superadmin") && canWriteClient(user.clientAccess, projectId);
 
   const [campaigns, setCampaigns] = useState<LocalCampaign[]>([]);
   const [smartleadCampaigns, setSmartleadCampaigns] = useState<SmartleadCampaign[]>([]);

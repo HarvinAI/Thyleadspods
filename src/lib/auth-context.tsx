@@ -13,6 +13,8 @@ export interface User {
   projectId?: string;
   avatarUrl?: string;
   approverId: string;
+  accessTabs?: string[] | null;
+  clientAccess?: Record<string, string>;
 }
 
 interface AuthContextType {
@@ -81,7 +83,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             (prev.projectId || "") !== (fresh.projectId || "") ||
             (prev.name || "") !== (fresh.name || "") ||
             (prev.approverId || "") !== (fresh.approverId || "") ||
-            (prev.avatarUrl || "") !== (fresh.avatarUrl || "");
+            (prev.avatarUrl || "") !== (fresh.avatarUrl || "") ||
+            JSON.stringify(prev.accessTabs ?? null) !== JSON.stringify(fresh.accessTabs ?? null) ||
+            JSON.stringify(prev.clientAccess ?? {}) !== JSON.stringify(fresh.clientAccess ?? {});
           if (!changed) return prev;
           return {
             ...prev,
@@ -91,13 +95,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             projectId: fresh.projectId,
             avatarUrl: fresh.avatarUrl,
             approverId: fresh.approverId,
+            accessTabs: fresh.accessTabs ?? null,
+            clientAccess: fresh.clientAccess ?? {},
           };
         });
       } catch {}
     }
 
     void refresh();
-    const interval = setInterval(refresh, 60_000);
+    const interval = setInterval(refresh, 25_000);
     const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);

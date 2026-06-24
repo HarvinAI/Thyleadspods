@@ -25,6 +25,7 @@ import {
   Mail,
   Users,
   BarChart3,
+  KeyRound,
 } from "lucide-react";
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
@@ -117,19 +118,22 @@ export default function Sidebar() {
     setShowForm(false);
   }
 
+  const accessTabs = user?.accessTabs;
+  const tabAllowed = (key: string) => key === "access" || !Array.isArray(accessTabs) || accessTabs.includes(key);
   const navItems = [
-    { href: "/", icon: isAdmin ? LayoutDashboard : FolderKanban, label: isAdmin ? "Dashboard" : "My Projects", exact: true },
-    ...((isAdmin || isPod) ? [{ href: "/inbox", icon: Inbox, label: "Master Inbox", exact: false }] : []),
-    ...(isAdmin ? [{ href: "/campaigns", icon: Megaphone, label: "Master Campaigns", exact: false }] : []),
-    ...(isAdmin ? [{ href: "/templates", icon: FileText, label: "Template Library", exact: false }] : []),
-    ...((isAdmin || isPod) ? [{ href: "/master-accounts", icon: Building2, label: "Master Accounts", exact: false }] : []),
-    ...(isAdmin ? [{ href: "/mailboxes", icon: Mail, label: "Master Infra", exact: false }] : []),
-    ...(isAdmin ? [{ href: "/reports", icon: BarChart3, label: "Master Report", exact: false }] : []),
-    ...(isAdmin ? [{ href: "/onboarding/intake", icon: Send, label: "Onboarding", exact: false }] : []),
-    { href: "/attendance", icon: Clock, label: "Attendance", exact: false },
-    ...((isSuperadmin || isPod) ? [{ href: "/signatures", icon: FileSignature, label: "Signatures", exact: false }] : []),
-    ...(isSuperadmin ? [{ href: "/members", icon: Shield, label: "Members", exact: false }] : []),
-  ];
+    { key: "dashboard", href: "/", icon: isAdmin ? LayoutDashboard : FolderKanban, label: isAdmin ? "Dashboard" : "My Projects", exact: true },
+    ...((isAdmin || isPod) ? [{ key: "inbox", href: "/inbox", icon: Inbox, label: "Master Inbox", exact: false }] : []),
+    ...(isAdmin ? [{ key: "campaigns", href: "/campaigns", icon: Megaphone, label: "Master Campaigns", exact: false }] : []),
+    ...(isAdmin ? [{ key: "templates", href: "/templates", icon: FileText, label: "Template Library", exact: false }] : []),
+    ...((isAdmin || isPod) ? [{ key: "accounts", href: "/master-accounts", icon: Building2, label: "Master Accounts", exact: false }] : []),
+    ...(isAdmin ? [{ key: "mailboxes", href: "/mailboxes", icon: Mail, label: "Master Infra", exact: false }] : []),
+    ...(isAdmin ? [{ key: "reports", href: "/reports", icon: BarChart3, label: "Master Report", exact: false }] : []),
+    ...(isAdmin ? [{ key: "onboarding", href: "/onboarding/intake", icon: Send, label: "Onboarding", exact: false }] : []),
+    { key: "attendance", href: "/attendance", icon: Clock, label: "Attendance", exact: false },
+    ...((isSuperadmin || isPod) ? [{ key: "signatures", href: "/signatures", icon: FileSignature, label: "Signatures", exact: false }] : []),
+    ...(isSuperadmin ? [{ key: "members", href: "/members", icon: Shield, label: "Members", exact: false }] : []),
+    ...(isSuperadmin ? [{ key: "access", href: "/access", icon: KeyRound, label: "Access Control", exact: false }] : []),
+  ].filter((item) => tabAllowed(item.key));
 
   if (collapsed) {
     return (

@@ -16,6 +16,8 @@ export async function GET(req: NextRequest) {
     approverId?: string;
     avatarUrl?: string;
     status?: string;
+    accessTabs?: string[];
+    clientAccess?: Record<string, string>;
   }>();
 
   if (!doc) return NextResponse.json({ error: "not-found" }, { status: 404 });
@@ -30,6 +32,8 @@ export async function GET(req: NextRequest) {
       avatarUrl: doc.avatarUrl || "",
       approverId: doc.approverId || "",
       status: doc.status || "approved",
+      accessTabs: Array.isArray(doc.accessTabs) ? doc.accessTabs : null,
+      clientAccess: doc.clientAccess && typeof doc.clientAccess === "object" ? doc.clientAccess : {},
     },
   });
 }

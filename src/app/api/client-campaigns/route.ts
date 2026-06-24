@@ -3,6 +3,18 @@ import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import { createSmartleadCampaign, addSmartleadSequences } from "@/lib/smartlead";
 import { isDemoProject, demoClientCampaigns } from "@/lib/demo-data";
+import UserModel from "@/lib/models/user";
+import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { canWriteClient } from "@/lib/admin-tabs";
+
+async function actorCanWrite(email: string, projectId: string): Promise<boolean> {
+  const e = (email || "").toLowerCase().trim();
+  if (!e) return true;
+  if (e === SUPERADMIN_EMAIL) return true;
+  const u = await UserModel.findOne({ email: e }).select("clientAccess").lean<{ clientAccess?: Record<string, string> }>();
+  if (!u) return true;
+  return canWriteClient(u.clientAccess, projectId);
+}
 
 export async function GET(req: NextRequest) {
   await connectDB();
@@ -30,6 +42,10 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   if (!body?.projectId || !body?.name) {
     return NextResponse.json({ error: "projectId and name required" }, { status: 400 });
+  }
+  const actor = String(body.actor || body.createdBy || "").toLowerCase().trim();
+  if (actor && !(await actorCanWrite(actor, String(body.projectId)))) {
+    return NextResponse.json({ error: "You do not have write access for this client." }, { status: 403 });
   }
   const id = body.id || (typeof crypto !== "undefined" && "randomUUID" in crypto ? `cmp_${crypto.randomUUID()}` : `cmp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
