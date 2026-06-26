@@ -209,6 +209,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
     }
 
     await syncThreadMessages(leadId, campaignId, { force: true }).catch(() => {});
+    const sentHtml = isHtml ? replyBody : textToHtml(replyBody);
+    await InboxMessage.updateOne(
+      { messageId: `manual-${threadKey}-${Date.now()}` },
+      { $set: {
+        threadKey, leadId, campaignId, time: new Date(),
+        type: "SENT", manualReply: true, sentBy: actor,
+        subject: target.subject || "", body: sentHtml,
+        fromEmail: target.to || "", toEmail: target.from || "",
+        syncedAt: new Date(),
+      } },
+      { upsert: true },
+    ).catch(() => {});
     await InboxThread.updateOne({ threadKey }, { $set: { lastReplyAt: new Date(), hasSentReply: true } });
     const messages = await InboxMessage.find({ threadKey }).sort({ time: -1 }).lean();
     return NextResponse.json({ ok: true, messages });

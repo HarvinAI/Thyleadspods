@@ -63,6 +63,8 @@ type InboxMessageRow = {
   toEmail?: string;
   time?: string | null;
   createdAt?: string | null;
+  manualReply?: boolean;
+  sentBy?: string;
 };
 
 function fmtMessageTime(iso: string | null | undefined): string {
@@ -796,6 +798,8 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false }:
                 body: m.body || "",
                 fromEmail: m.fromEmail || "",
                 toEmail: m.toEmail || "",
+                manualReply: !!m.manualReply,
+                sentBy: m.sentBy || "",
               }))}
               loading={threadMessagesLoading}
               onBack={() => { setSelectedThreadKey(null); setThreadMessages([]); }}

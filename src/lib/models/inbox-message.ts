@@ -15,6 +15,8 @@ const InboxMessageSchema = new Schema({
   toEmail: { type: String, default: "" },
   openCount: { type: Number, default: 0 },
   clickCount: { type: Number, default: 0 },
+  manualReply: { type: Boolean, default: false },
+  sentBy: { type: String, default: "" },
   syncedAt: { type: Date, default: Date.now },
 }, { strict: false, timestamps: true });
 

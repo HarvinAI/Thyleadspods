@@ -42,6 +42,8 @@ type Message = {
   body: string;
   fromEmail: string;
   toEmail: string;
+  manualReply?: boolean;
+  sentBy?: string;
 };
 
 function prettyName(first?: string, last?: string, email?: string): string {
@@ -194,14 +196,19 @@ export function InboxConversation({
     const map = new Map<string, number>();
     let s = 0;
     for (const m of [...messages].reverse()) {
-      if ((m.type || "").toUpperCase() !== "REPLY") s++;
+      if ((m.type || "").toUpperCase() !== "REPLY" && !m.manualReply) s++;
       map.set(m.messageId, s);
     }
     return map;
   })();
+  const normalizeBody = (b: string) => (b || "").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  const manualKeys = messages.filter((m) => m.manualReply).map((m) => normalizeBody(m.body).slice(0, 140)).filter((k) => k.length >= 12);
+  const deduped = manualKeys.length === 0
+    ? messages
+    : messages.filter((m) => m.manualReply || !manualKeys.some((k) => normalizeBody(m.body).includes(k)));
   const displayMessages = repliesOnly
-    ? messages.filter((m) => (m.type || "").toUpperCase() === "REPLY")
-    : messages;
+    ? deduped.filter((m) => (m.type || "").toUpperCase() === "REPLY" || m.manualReply)
+    : deduped;
   const isArchived = !!thread.archivedAt;
   const assignedMember = members.find((m) => m.email === thread.assignedTo || m.name === thread.assignedTo);
   const assignedLabel = assignedMember?.name || (thread.assignedTo ? thread.assignedTo : "Assign to");
@@ -507,6 +514,7 @@ function ToolbarBtn({ icon, label, labelHidden }: { icon: React.ReactNode; label
 function TimelineMessage({ message, campaignName, seq, defaultExpanded, onReplyClick, onForwardClick }: { message: Message; campaignName?: string; seq: number; defaultExpanded?: boolean; onReplyClick?: () => void; onForwardClick?: () => void }) {
   const [expanded, setExpanded] = useState(!!defaultExpanded);
   const isReply = (message.type || "").toUpperCase() === "REPLY";
+  const isManual = !!message.manualReply;
   const fmtFull = (iso: string | null) => {
     if (!iso) return "";
     const d = new Date(iso);
@@ -527,12 +535,14 @@ function TimelineMessage({ message, campaignName, seq, defaultExpanded, onReplyC
   return (
     <div className="relative">
       <span className="absolute -left-[34px] top-0 w-7 h-7 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow-sm">
-        {isReply ? <ArrowDownRight size={13} className="text-emerald-500" /> : <ArrowUpRight size={13} className="text-[#6800FF]" />}
+        {isReply ? <ArrowDownRight size={13} className="text-emerald-500" /> : <ArrowUpRight size={13} className={isManual ? "text-[#6800FF]" : "text-slate-400"} />}
       </span>
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <p className="text-[12px] text-slate-500 truncate min-w-0">
           {isReply ? (
             <>Replied to <span className="font-semibold text-slate-700">{campaignName || "campaign"}</span>{seqLabel} on {fmtFull(message.time)}</>
+          ) : isManual ? (
+            <><span className="font-semibold text-[#6800FF]">You replied</span>{message.sentBy ? <span className="text-slate-400"> · {message.sentBy}</span> : null} on {fmtFull(message.time)}</>
           ) : (
             <><span className="font-semibold text-slate-700">{campaignName || "campaign"}</span>{seqLabel} email has sent on {fmtFull(message.time)}</>
           )}
@@ -543,7 +553,7 @@ function TimelineMessage({ message, campaignName, seq, defaultExpanded, onReplyC
           {subject ? (
             <h3 className="text-[15px] font-bold text-slate-900 leading-snug min-w-0" title={subject}>{subject}</h3>
           ) : (
-            <span className="text-[12px] text-slate-400 min-w-0 truncate">{isReply ? "Reply" : "Sent"}</span>
+            <span className="text-[12px] text-slate-400 min-w-0 truncate">{isReply ? "Reply" : isManual ? "Your reply" : "Sent"}</span>
           )}
           <div className="flex items-center gap-0.5 shrink-0 text-slate-400">
             {onReplyClick && <button onClick={onReplyClick} className="p-1.5 rounded-md hover:bg-slate-100 hover:text-[#6800FF]" title="Reply to this email"><Reply size={14} /></button>}
