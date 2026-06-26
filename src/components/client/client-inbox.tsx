@@ -784,7 +784,6 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false }:
         <section className="flex-1 bg-white min-w-0 flex flex-col">
           {selectedThread ? (
             <InboxConversation
-              repliesOnly
               readOnly={readOnly}
               thread={{ ...selectedThread, campaignStatus: selectedThread.campaignStatus || "", lastReplyAt: selectedThread.lastReplyAt || "" }}
               messages={threadMessages.map((m, i) => ({
