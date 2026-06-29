@@ -19,12 +19,16 @@ export async function POST(req: NextRequest) {
   catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
   const role = await actorRole(String(body.actor || ""));
-  if (!["superadmin", "admin", "pod"].includes(role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const verified = body.verified !== false;
+  if (verified) {
+    if (role !== "superadmin" && role !== "admin") {
+      return NextResponse.json({ error: "Only admins can push leads to the Verified Database." }, { status: 403 });
+    }
+  } else if (role !== "superadmin") {
+    return NextResponse.json({ error: "Only a super admin can remove data from the Verified Database." }, { status: 403 });
   }
 
   const projectId = String(body.projectId || "").trim();
-  const verified = body.verified !== false;
   const rowIds = Array.from(new Set((Array.isArray(body.rowIds) ? body.rowIds : []).map((r) => String(r)).filter(Boolean)));
   if (!projectId || rowIds.length === 0) {
     return NextResponse.json({ error: "projectId and rowIds are required" }, { status: 400 });

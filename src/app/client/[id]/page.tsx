@@ -2162,6 +2162,10 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
 
 export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, isAdmin = false, verifiedOnly = false, watchlistId = "", onWatchlistMutated, hideStats = false, readOnly = false }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void; isAdmin?: boolean; verifiedOnly?: boolean; watchlistId?: string; onWatchlistMutated?: () => void; hideStats?: boolean; readOnly?: boolean }) {
   const scoped = verifiedOnly || !!watchlistId;
+  const { user: authUser } = useAuth();
+  const isSuperadmin = authUser?.role === "superadmin";
+  const canVerify = isAdmin;
+  const canRemoveVerified = isSuperadmin;
   const [sheetOnly, setSheetOnly] = useState(false);
   const accountsRouter = useRouter();
   const accountsScrollRef = useRef<HTMLDivElement | null>(null);
@@ -3365,7 +3369,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                                 <div className="fixed inset-0 z-40" onClick={() => setRowMenuDomain(null)} />
                                 <div className="absolute right-2 top-9 z-50 w-44 bg-white border border-slate-200 rounded-lg shadow-xl py-1 text-left">
                                   <button onClick={() => { setRowMenuDomain(null); openAccountDetail(r.domain); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"><Eye size={12} className="text-slate-400" /> View detail</button>
-                                  {isAdmin && !verifiedOnly && (
+                                  {!verifiedOnly && ((!r.verified && canVerify) || (r.verified && canRemoveVerified)) && (
                                     <button onClick={() => { setRowMenuDomain(null); verifyAccounts(expandToMembers([r.domain]), !r.verified); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"><BadgeCheck size={12} className="text-emerald-500" /> {r.verified ? "Unverify" : "Verify"}</button>
                                   )}
                                   {!verifiedOnly && (
@@ -3405,17 +3409,21 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                 <button onClick={() => openTagModal(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
                   <Tag size={12} /> Add Tag
                 </button>
-                {isAdmin && !verifiedOnly && (
+                {!verifiedOnly && (canVerify || canRemoveVerified) && (
                   <>
-                    <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">
-                      <BadgeCheck size={12} /> Verify
-                    </button>
-                    <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), false)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
-                      Unverify
-                    </button>
+                    {canVerify && (
+                      <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">
+                        <BadgeCheck size={12} /> Verify
+                      </button>
+                    )}
+                    {canRemoveVerified && (
+                      <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), false)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+                        Unverify
+                      </button>
+                    )}
                   </>
                 )}
-                {isAdmin && verifiedOnly && (
+                {canRemoveVerified && verifiedOnly && (
                   <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), false)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg">
                     <X size={12} /> Remove from Verified
                   </button>

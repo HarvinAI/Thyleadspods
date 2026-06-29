@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
+import { useAuth } from "@/lib/auth-context";
 import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap, Ban, Filter } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
@@ -122,6 +123,8 @@ type LeadListResponse = {
 };
 
 export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false, isAdmin = false, readOnly = false, pickMode }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean; isAdmin?: boolean; readOnly?: boolean; pickMode?: { onStage: (leads: LeadInput[]) => void; selectedEmails?: string[]; label?: string } }) {
+  const { user: authUser } = useAuth();
+  const canRemoveVerified = authUser?.role === "superadmin";
   const { data, loading, refreshing, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -816,7 +819,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 <button onClick={() => setCampaignOpen(true)} disabled={selectedEmails.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#6800FF] bg-white border border-[#6800FF]/40 hover:bg-violet-50 rounded-lg disabled:opacity-50" title={selectedEmails.length === 0 ? "Selected leads have no email" : "Add to an existing campaign"}>
                   <Zap size={12} /> Add to Campaign{selectedEmails.length > 0 ? ` (${selectedEmails.length})` : ""}
                 </button>
-                {isAdmin && (
+                {canRemoveVerified && (
                   <button onClick={() => verifyLeads(false)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg disabled:opacity-50">
                     <X size={12} /> Remove from Verified DB
                   </button>
@@ -830,10 +833,14 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     {s.key === "junk" ? "Junk" : s.label.replace(" Enrichment in progress", "").replace(" Lead List", "")}
                   </button>
                 ))}
-                <span className="w-px h-5 bg-slate-200" />
-                <button onClick={() => verifyLeads(true)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-50" title="Push selected leads to the Verified Database">
-                  <BadgeCheck size={12} /> Push to Verified DB
-                </button>
+                {isAdmin && (
+                  <>
+                    <span className="w-px h-5 bg-slate-200" />
+                    <button onClick={() => verifyLeads(true)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-50" title="Push selected leads to the Verified Database">
+                      <BadgeCheck size={12} /> Push to Verified DB
+                    </button>
+                  </>
+                )}
               </>
             )}
             {isAdmin && !pickMode && (

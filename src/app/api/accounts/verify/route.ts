@@ -25,16 +25,19 @@ export async function POST(req: NextRequest) {
 
   const actor = String(body.actor || "");
   const role = await actorRole(actor);
-  if (role !== "superadmin" && role !== "admin") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const verified = body.verified !== false;
+  if (verified) {
+    if (role !== "superadmin" && role !== "admin") {
+      return NextResponse.json({ error: "Only admins can push accounts to the Verified Database." }, { status: 403 });
+    }
+  } else if (role !== "superadmin") {
+    return NextResponse.json({ error: "Only a super admin can remove data from the Verified Database." }, { status: 403 });
   }
 
   const projectId = String(body.projectId || "").trim();
   if (!projectId) {
     return NextResponse.json({ error: "projectId required" }, { status: 400 });
   }
-
-  const verified = body.verified !== false;
   const domains = Array.from(new Set((Array.isArray(body.domains) ? body.domains : [])
     .map((d) => normalizeDomain(String(d)))
     .filter(Boolean)));
