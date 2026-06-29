@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { Inbox, Search, RefreshCw, Loader2, Mail, MailOpen, Megaphone, ChevronDown, ChevronRight, Check, Star, Send, FileText, Clock, Bell, CalendarClock, Archive, MailQuestion, ArrowUpDown, Filter } from "lucide-react";
+import { ChannelToggle, type Channel } from "@/components/channel-toggle";
+import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 import { InboxConversation } from "@/components/inbox/inbox-conversation";
 
 type Thread = {
@@ -162,6 +164,7 @@ const DEFAULT_INBOX_KEY = "inbox|all|all|all|";
 
 export default function MasterInboxPage() {
   const { user, hydrated } = useAuth();
+  const [channel, setChannel] = useState<Channel>("email");
   const [data, setData] = useState<ListResponse | null>(() => INBOX_CACHE.get(DEFAULT_INBOX_KEY) ?? null);
   const [loading, setLoading] = useState<boolean>(() => !INBOX_CACHE.has(DEFAULT_INBOX_KEY));
   const [error, setError] = useState("");
@@ -449,6 +452,26 @@ export default function MasterInboxPage() {
     );
   }
 
+  if (channel === "linkedin") {
+    return (
+      <div className="h-full flex flex-col bg-[#F8F9FA]">
+        <header className="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#0a66c2]/10 text-[#0a66c2] flex items-center justify-center"><Inbox size={16} /></div>
+            <div>
+              <h1 className="text-base font-bold text-slate-900">LinkedIn Inbox</h1>
+              <p className="text-[11px] text-slate-500">LinkedIn conversations via HeyReach</p>
+            </div>
+          </div>
+          <ChannelToggle value={channel} onChange={setChannel} />
+        </header>
+        <div className="flex-1 overflow-auto px-6 py-4">
+          <HeyReachPanel section="inbox" actorEmail={user?.email || ""} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="h-full flex flex-col bg-[#F8F9FA]">
       <header className="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between shrink-0">
@@ -478,6 +501,7 @@ export default function MasterInboxPage() {
           )}
         </div>
         <div className="flex items-center gap-3">
+          <ChannelToggle value={channel} onChange={setChannel} />
           {(() => {
             const isSyncing = !!data?.sync?.syncingAt;
             const p = data?.sync?.progress || {};

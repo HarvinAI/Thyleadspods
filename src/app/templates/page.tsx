@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useRouter } from "next/navigation";
 import { Search, Loader2, RefreshCw, FileText, ExternalLink, Megaphone, Flame, Snowflake, Thermometer, CircleDot, ArrowUpDown, ChevronDown, ChevronRight, Building2 } from "lucide-react";
+import { ChannelToggle, type Channel } from "@/components/channel-toggle";
+import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 import { htmlToPlainPreview, type Temperature } from "@/lib/templates-helpers";
 
 type Lifecycle = "running" | "past" | "managed";
@@ -54,6 +56,7 @@ export default function TemplateLibraryPage() {
   const [tempFilter, setTempFilter] = useState<"all" | Temperature>("all");
   const [sortMode, setSortMode] = useState<SortMode>("engagement");
   const [groupByClient, setGroupByClient] = useState(false);
+  const [channel, setChannel] = useState<Channel>("email");
 
   const canAccess = !!user && ["admin", "superadmin"].includes(user.role);
 
@@ -151,6 +154,23 @@ export default function TemplateLibraryPage() {
     );
   }
 
+  if (channel === "linkedin") {
+    return (
+      <div className="h-full flex flex-col bg-[#F8F9FA]">
+        <header className="px-6 pt-6 pb-3 bg-white border-b border-slate-200 flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900">Template Library</h1>
+            <p className="text-xs text-slate-500 mt-0.5">LinkedIn message sequences via HeyReach</p>
+          </div>
+          <ChannelToggle value={channel} onChange={setChannel} />
+        </header>
+        <div className="flex-1 overflow-auto px-6 py-4">
+          <HeyReachPanel section="templates" actorEmail={user?.email || ""} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="h-full flex flex-col bg-[#F8F9FA]">
       <header className="px-6 pt-6 pb-3 bg-white border-b border-slate-200">
@@ -160,6 +180,7 @@ export default function TemplateLibraryPage() {
             <p className="text-xs text-slate-500 mt-0.5">Every template across every client — sorted by engagement.</p>
           </div>
           <div className="flex items-center gap-2">
+            <ChannelToggle value={channel} onChange={setChannel} />
             <div className="flex items-center gap-3 text-[11px] text-slate-500">
               <span><b className="text-slate-800 tabular-nums">{totals.templates}</b> templates</span>
               <span className="text-slate-300">·</span>

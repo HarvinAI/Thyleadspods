@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/auth-context";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { Building2, Search, Loader2, RefreshCw, Filter, ChevronDown, ChevronUp, Megaphone } from "lucide-react";
+import { ChannelToggle, type Channel } from "@/components/channel-toggle";
+import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 
 type ClientLink = { projectId: string; clientName: string };
 type Column = { key: string; label: string; type: "text" | "number" | "url" };
@@ -97,6 +99,7 @@ export default function MasterAccountsPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [sharedOnly, setSharedOnly] = useState(false);
+  const [channel, setChannel] = useState<Channel>("email");
 
   const fetchKey = canAccess && user?.email ? `/api/admin/master-accounts?actor=${encodeURIComponent(user.email)}` : null;
   const { data, loading, error, refresh } = useCachedFetch<Response>(fetchKey);
@@ -133,6 +136,20 @@ export default function MasterAccountsPage() {
   if (!hydrated) return <div className="p-6 text-sm text-slate-500">Loading…</div>;
   if (!canAccess) return <div className="p-8"><p className="text-sm text-slate-600">You don&apos;t have access to Master Accounts.</p></div>;
 
+  if (channel === "linkedin") {
+    return (
+      <div className="h-full flex flex-col bg-[#F8F9FA]">
+        <header className="shrink-0 px-6 pt-5 pb-4 bg-white border-b border-slate-200 flex items-center justify-between gap-4">
+          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2"><Building2 size={18} className="text-[#0a66c2]" /> Master Accounts</h1>
+          <ChannelToggle value={channel} onChange={setChannel} />
+        </header>
+        <div className="flex-1 overflow-auto px-6 py-4">
+          <HeyReachPanel section="accounts" actorEmail={user?.email || ""} />
+        </div>
+      </div>
+    );
+  }
+
   const totals = data?.totals || { accounts: 0, shown: 0, clientsRepresented: 0, sharedAccounts: 0 };
 
   return (
@@ -147,6 +164,7 @@ export default function MasterAccountsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          <ChannelToggle value={channel} onChange={setChannel} />
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
             <input

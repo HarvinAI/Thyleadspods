@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { Mail, Search, Loader2, RefreshCw, AlertTriangle, CheckCircle2, Flame, Building2, Ban, Filter, Globe, Server, ChevronDown, ChevronUp, Zap, ShieldOff, LayoutGrid, List, ExternalLink, Clock, Unlock } from "lucide-react";
+import { ChannelToggle, type Channel } from "@/components/channel-toggle";
+import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 import { MailboxRow, type Mailbox } from "@/components/client/client-mailboxes";
 
 type ProjectRef = { projectId: string; clientName: string };
@@ -78,6 +80,7 @@ export default function MasterMailboxesPage() {
   const [serverFilter, setServerFilter] = useState<string>("");
   const [providerFilter, setProviderFilter] = useState<"all" | "google" | "microsoft" | "other">("all");
   const [warmupFilter, setWarmupFilter] = useState<"all" | "active" | "complete" | "paused">("all");
+  const [channel, setChannel] = useState<Channel>("email");
   const [banProvider, setBanProvider] = useState<"all" | "google" | "microsoft">("all");
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"cards" | "table">("table");
@@ -257,6 +260,20 @@ export default function MasterMailboxesPage() {
   if (!hydrated) return <div className="p-6 text-sm text-slate-500">Loading…</div>;
   if (!canAccess) return <div className="p-8"><p className="text-sm text-slate-600">You don&apos;t have access to Master Infra.</p></div>;
 
+  if (channel === "linkedin") {
+    return (
+      <div className="h-full flex flex-col bg-gradient-to-b from-slate-50 to-white">
+        <header className="shrink-0 px-6 pt-5 pb-3 bg-white/80 backdrop-blur border-b border-slate-200 flex items-center justify-between gap-3">
+          <h1 className="text-[19px] font-bold text-slate-900 flex items-center gap-2"><Mail size={16} className="text-[#0a66c2]" /> Master Infra</h1>
+          <ChannelToggle value={channel} onChange={setChannel} />
+        </header>
+        <div className="flex-1 overflow-auto px-6 py-4">
+          <HeyReachPanel section="infra" actorEmail={user?.email || ""} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="h-full flex flex-col bg-gradient-to-b from-slate-50 to-white">
       <header className="shrink-0 px-6 pt-5 pb-3 bg-white/80 backdrop-blur border-b border-slate-200">
@@ -275,6 +292,7 @@ export default function MasterMailboxesPage() {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <ChannelToggle value={channel} onChange={setChannel} />
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
               <input

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useRouter } from "next/navigation";
 import { Search, Loader2, ExternalLink, RefreshCw, Megaphone, Pause, Check } from "lucide-react";
+import { ChannelToggle, type Channel } from "@/components/channel-toggle";
+import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 
 type CampaignRow = {
   id: number;
@@ -129,6 +131,7 @@ export default function CampaignsPage() {
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("all");
   const [search, setSearch] = useState("");
+  const [channel, setChannel] = useState<Channel>("email");
 
   const canAccess = !!user && ["admin", "superadmin"].includes(user.role);
 
@@ -180,6 +183,23 @@ export default function CampaignsPage() {
     );
   }
 
+  if (channel === "linkedin") {
+    return (
+      <div className="h-full flex flex-col bg-[#F8F9FA]">
+        <header className="px-6 pt-6 pb-3 bg-white border-b border-slate-200 flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900">LinkedIn Campaigns</h1>
+            <p className="text-xs text-slate-500 mt-0.5">LinkedIn outreach campaigns via HeyReach</p>
+          </div>
+          <ChannelToggle value={channel} onChange={setChannel} />
+        </header>
+        <div className="flex-1 overflow-auto px-6 py-4">
+          <HeyReachPanel section="campaigns" actorEmail={user?.email || ""} />
+        </div>
+      </div>
+    );
+  }
+
   const counts = data?.counts;
 
   const tabs: { key: Tab; label: string; count?: number }[] = [
@@ -205,13 +225,16 @@ export default function CampaignsPage() {
               )}
             </p>
           </div>
-          <button
-            onClick={() => fetchList(true)}
-            disabled={refreshing}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-60"
-          >
-            <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} /> Refresh
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <ChannelToggle value={channel} onChange={setChannel} />
+            <button
+              onClick={() => fetchList(true)}
+              disabled={refreshing}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-60"
+            >
+              <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} /> Refresh
+            </button>
+          </div>
         </div>
 
         <div className="flex items-center justify-between gap-3 mt-4">
