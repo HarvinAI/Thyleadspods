@@ -12,7 +12,8 @@ import CompanyAvatar from "@/components/company-avatar";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
 import { canWriteFor } from "@/lib/admin-tabs";
 import CampaignDetails from "@/components/client/campaign-details";
-import { HeyReachClientView } from "@/components/heyreach/heyreach-client-view";
+import { HeyReachDashboard, HeyReachCampaigns, HeyReachInbox } from "@/components/heyreach/heyreach-client-view";
+import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import ClientInbox from "@/components/client/client-inbox";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
@@ -157,6 +158,8 @@ export default function ClientPortal() {
   const meetings: ClientDetail[] = details[projectId] ?? [];
   const [hasLinkedIn, setHasLinkedIn] = useState(false);
   const [linkedinActive, setLinkedinActive] = useState(false);
+  const [campaignChannel, setCampaignChannel] = useState<Channel>("email");
+  const [inboxChannel, setInboxChannel] = useState<Channel>("email");
   useEffect(() => {
     if (!projectId || !user?.email) return;
     let off = false;
@@ -607,9 +610,9 @@ export default function ClientPortal() {
         </div>
       </aside>
 
-      <div className={`flex-1 min-w-0 w-full ${(!linkedinActive && safeTab === "inbox") ? "h-screen overflow-hidden" : "px-6 lg:px-10 py-6"}`}>
+      <div className={`relative flex-1 min-w-0 w-full ${(!linkedinActive && safeTab === "inbox" && inboxChannel === "email") ? "h-screen overflow-hidden" : "px-6 lg:px-10 py-6"}`}>
         {linkedinActive ? (
-          <HeyReachClientView projectId={projectId} actorEmail={user.email} />
+          <HeyReachDashboard projectId={projectId} actorEmail={user.email} />
         ) : (<>
         {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && safeTab !== "accounts" && safeTab !== "leads" && (
           <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
@@ -665,9 +668,21 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "campaigns" && (
-          canWrite
-            ? <CampaignDetails projectId={projectId} clientName={project?.clientName || user.name} />
-            : <CampaignsSection smartlead={smartlead} loading={smartleadLoading} error={smartleadError} projectId={projectId} />
+          <>
+            {hasLinkedIn && (
+              <div className="mb-4 flex items-center gap-2">
+                <ChannelToggle value={campaignChannel} onChange={setCampaignChannel} />
+                <span className="text-[11.5px] text-slate-400">{campaignChannel === "email" ? "Email outreach campaigns" : "LinkedIn outreach campaigns"}</span>
+              </div>
+            )}
+            {hasLinkedIn && campaignChannel === "linkedin" ? (
+              <HeyReachCampaigns projectId={projectId} actorEmail={user.email} canManage={canWrite} />
+            ) : canWrite ? (
+              <CampaignDetails projectId={projectId} clientName={project?.clientName || user.name} />
+            ) : (
+              <CampaignsSection smartlead={smartlead} loading={smartleadLoading} error={smartleadError} projectId={projectId} />
+            )}
+          </>
         )}
 
         {safeTab === "meetings" && (
@@ -724,7 +739,22 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "inbox" && projectId && (
-          <ClientInbox projectId={projectId} readOnly={!canWrite} />
+          hasLinkedIn && inboxChannel === "linkedin" ? (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <ChannelToggle value={inboxChannel} onChange={setInboxChannel} />
+                <span className="text-[11.5px] text-slate-400">LinkedIn conversations</span>
+              </div>
+              <HeyReachInbox projectId={projectId} actorEmail={user.email} />
+            </div>
+          ) : (
+            <>
+              {hasLinkedIn && (
+                <div className="absolute top-3 right-4 z-20"><ChannelToggle value={inboxChannel} onChange={setInboxChannel} size="sm" /></div>
+              )}
+              <ClientInbox projectId={projectId} readOnly={!canWrite} />
+            </>
+          )
         )}
 
         {projectId && mountedTabs.has("leads") && (

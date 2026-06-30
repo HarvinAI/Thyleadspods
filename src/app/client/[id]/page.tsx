@@ -20,7 +20,8 @@ import { isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, MEETIN
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { PipelineStepper } from "@/components/pipeline-stepper";
 import { canWriteClient } from "@/lib/admin-tabs";
-import { HeyReachClientView } from "@/components/heyreach/heyreach-client-view";
+import { HeyReachDashboard, HeyReachCampaigns, HeyReachInbox } from "@/components/heyreach/heyreach-client-view";
+import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { fireSideCannons } from "@/lib/confetti-side-cannons";
 import ConfirmDelete from "@/components/confirm-delete";
 import CampaignDetails from "@/components/client/campaign-details";
@@ -141,6 +142,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
   const canWriteThis = canWriteClient(user?.clientAccess, id);
   const isPod = user?.role === "pod" || user?.role === "admin" || user?.role === "superadmin";
+  const [campaignChannel, setCampaignChannel] = useState<Channel>("email");
+  const [inboxChannel, setInboxChannel] = useState<Channel>("email");
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
   const canEdit = isPod && canWriteThis;
   const project = projects.find((p) => p.id === id);
@@ -718,7 +721,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         </aside>
 
-        <main className={`flex-1 min-w-0 min-h-0 ${activeTab === "inbox" ? "overflow-hidden" : "overflow-y-auto pl-8 pr-8 pt-5 pb-8 space-y-8"}`}>
+        <main className={`relative flex-1 min-w-0 min-h-0 ${(activeTab === "inbox" && inboxChannel === "email") ? "overflow-hidden" : "overflow-y-auto pl-8 pr-8 pt-5 pb-8 space-y-8"}`}>
 
         {activeTab === "campaigns" && isAdmin && (
           <section className="bg-white border border-slate-200 rounded-xl p-4">
@@ -1361,14 +1364,25 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         )}
 
         {project && mountedTabs.has("campaigns") && (
-          <div style={{ display: activeTab === "campaigns" ? undefined : "none" }}>
-          <MemoCampaignDetails
-            projectId={project.id}
-            clientName={clientName}
-            editCampaignId={pendingEditCampaignId}
-            onConsumedEditId={consumeEditCampaignId}
-            surfacedIds={project?.smartleadCampaignIds || []}
-          />
+          <div style={{ display: activeTab === "campaigns" ? undefined : "none" }} className="space-y-4">
+            {isPod && (
+              <div className="flex items-center gap-2">
+                <ChannelToggle value={campaignChannel} onChange={setCampaignChannel} />
+                <span className="text-[11.5px] text-slate-400">{campaignChannel === "email" ? "Email outreach campaigns" : "LinkedIn outreach campaigns"}</span>
+              </div>
+            )}
+            <div style={{ display: campaignChannel === "email" ? undefined : "none" }}>
+              <MemoCampaignDetails
+                projectId={project.id}
+                clientName={clientName}
+                editCampaignId={pendingEditCampaignId}
+                onConsumedEditId={consumeEditCampaignId}
+                surfacedIds={project?.smartleadCampaignIds || []}
+              />
+            </div>
+            {isPod && campaignChannel === "linkedin" && (
+              <HeyReachCampaigns projectId={project.id} actorEmail={user?.email || ""} canManage={isAdmin} />
+            )}
           </div>
         )}
 
@@ -1432,7 +1446,22 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {project && mountedTabs.has("inbox") && (
           <div className="h-full" style={{ display: activeTab === "inbox" ? undefined : "none" }}>
-            <MemoClientInbox projectId={project.id} actorEmail={user?.email || ""} />
+            {isPod && inboxChannel === "linkedin" ? (
+              <div className="pl-8 pr-8 pt-5 pb-8 space-y-4">
+                <div className="flex items-center gap-2">
+                  <ChannelToggle value={inboxChannel} onChange={setInboxChannel} />
+                  <span className="text-[11.5px] text-slate-400">LinkedIn conversations</span>
+                </div>
+                <HeyReachInbox projectId={project.id} actorEmail={user?.email || ""} />
+              </div>
+            ) : (
+              <>
+                {isPod && (
+                  <div className="absolute top-3 right-4 z-20"><ChannelToggle value={inboxChannel} onChange={setInboxChannel} size="sm" /></div>
+                )}
+                <MemoClientInbox projectId={project.id} actorEmail={user?.email || ""} />
+              </>
+            )}
           </div>
         )}
 
@@ -1457,7 +1486,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {project && mountedTabs.has("linkedin") && (
           <div style={{ display: activeTab === "linkedin" ? undefined : "none" }}>
-            <HeyReachClientView projectId={project.id} actorEmail={user?.email || ""} canManage={isAdmin} />
+            <HeyReachDashboard projectId={project.id} actorEmail={user?.email || ""} />
           </div>
         )}
 

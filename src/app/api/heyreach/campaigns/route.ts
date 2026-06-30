@@ -66,11 +66,13 @@ export async function POST(req: NextRequest) {
 
   const action = String(body.action || "create");
 
-  if (action === "pause" || action === "resume") {
+  if (action === "pause" || action === "resume" || action === "start") {
     const campaignId = Number(body.campaignId);
     if (!Number.isFinite(campaignId)) return NextResponse.json({ error: "campaignId required" }, { status: 400 });
     try {
-      await (action === "pause" ? heyreachPauseCampaign(campaignId) : heyreachResumeCampaign(campaignId));
+      if (action === "pause") await heyreachPauseCampaign(campaignId);
+      else if (action === "resume") await heyreachResumeCampaign(campaignId);
+      else await heyreachStartCampaign(campaignId);
       invalidateCached("heyreach-all-campaigns");
       invalidateCached("heyreach-client-summary");
       return NextResponse.json({ ok: true });
