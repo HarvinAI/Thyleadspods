@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, Users, MessageSquare, Send, ThumbsUp, Search, Inbox as InboxIcon, BarChart3, Settings2, Check, X } from "lucide-react";
+import { Loader2, Users, MessageSquare, Send, ThumbsUp, Search, Inbox as InboxIcon, BarChart3, Settings2, Check, X, Plus, Trash2 } from "lucide-react";
 
 type Summary = {
   configured: boolean;
@@ -32,6 +32,7 @@ const fmt = (n: number) => (n || 0).toLocaleString();
 export function HeyReachClientView({ projectId, actorEmail, canManage = false }: { projectId: string; actorEmail: string; canManage?: boolean }) {
   const [view, setView] = useState<"dashboard" | "inbox">("dashboard");
   const [mapOpen, setMapOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [allCampaigns, setAllCampaigns] = useState<Array<{ id: number; name: string; status: string }>>([]);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [savingMap, setSavingMap] = useState(false);
@@ -114,7 +115,10 @@ export function HeyReachClientView({ projectId, actorEmail, canManage = false }:
         </div>
         <div className="flex items-center gap-2">
           {canManage && (
-            <button onClick={openMapper} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><Settings2 size={13} /> Manage campaigns</button>
+            <>
+              <button onClick={() => setCreateOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#0a66c2] hover:bg-[#0959ab] rounded-lg"><Plus size={13} /> Create campaign</button>
+              <button onClick={openMapper} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><Settings2 size={13} /> Manage campaigns</button>
+            </>
           )}
           <div className="inline-flex bg-slate-100 rounded-lg p-0.5">
             {(["dashboard", "inbox"] as const).map((v) => (
@@ -163,6 +167,22 @@ export function HeyReachClientView({ projectId, actorEmail, canManage = false }:
             </div>
           </div>
         </>
+      )}
+
+      {createOpen && (
+        <CreateCampaignModal
+          projectId={projectId}
+          actorEmail={actorEmail}
+          onClose={() => setCreateOpen(false)}
+          onCreated={async () => {
+            setCreateOpen(false);
+            SUMMARY_CACHE.delete(projectId);
+            try {
+              const r = await fetch(`/api/heyreach/client/summary?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+              const j = (await r.json()) as Summary; setSummary(j); SUMMARY_CACHE.set(projectId, j);
+            } catch {}
+          }}
+        />
       )}
 
       {view === "dashboard" ? (
@@ -266,6 +286,224 @@ export function HeyReachClientView({ projectId, actorEmail, canManage = false }:
         </div>
       )}
     </div>
+  );
+}
+
+type Sender = { id: number; name: string; email: string; isActive: boolean; authIsValid: boolean; activeCampaigns: number };
+type LeadList = { id: number; name: string; count: number };
+type StepType = "CONNECTION_REQUEST" | "MESSAGE" | "INMAIL" | "VIEW_PROFILE" | "FOLLOW";
+type Step = { type: StepType; message: string; subject: string; delayDays: number };
+
+const STEP_LABELS: Record<StepType, string> = {
+  CONNECTION_REQUEST: "Connection request",
+  MESSAGE: "Message",
+  INMAIL: "InMail",
+  VIEW_PROFILE: "View profile",
+  FOLLOW: "Follow",
+};
+const WEEKDAYS: Array<{ key: keyof Schedule; label: string }> = [
+  { key: "enabledMonday", label: "Mon" }, { key: "enabledTuesday", label: "Tue" }, { key: "enabledWednesday", label: "Wed" },
+  { key: "enabledThursday", label: "Thu" }, { key: "enabledFriday", label: "Fri" }, { key: "enabledSaturday", label: "Sat" }, { key: "enabledSunday", label: "Sun" },
+];
+type Schedule = {
+  dailyStartTime: string; dailyEndTime: string; timeZoneId: string;
+  enabledMonday: boolean; enabledTuesday: boolean; enabledWednesday: boolean; enabledThursday: boolean; enabledFriday: boolean; enabledSaturday: boolean; enabledSunday: boolean;
+};
+const DEFAULT_SCHEDULE: Schedule = {
+  dailyStartTime: "09:00:00", dailyEndTime: "17:00:00", timeZoneId: "Asia/Kolkata",
+  enabledMonday: true, enabledTuesday: true, enabledWednesday: true, enabledThursday: true, enabledFriday: true, enabledSaturday: false, enabledSunday: false,
+};
+
+function CreateCampaignModal({ projectId, actorEmail, onClose, onCreated }: { projectId: string; actorEmail: string; onClose: () => void; onCreated: () => void }) {
+  const [senders, setSenders] = useState<Sender[]>([]);
+  const [lists, setLists] = useState<LeadList[]>([]);
+  const [loadingRes, setLoadingRes] = useState(true);
+  const [name, setName] = useState("");
+  const [accountIds, setAccountIds] = useState<Set<number>>(new Set());
+  const [listId, setListId] = useState<number | "">("");
+  const [steps, setSteps] = useState<Step[]>([
+    { type: "CONNECTION_REQUEST", message: "", subject: "", delayDays: 0 },
+    { type: "MESSAGE", message: "", subject: "", delayDays: 1 },
+  ]);
+  const [schedule, setSchedule] = useState<Schedule>(DEFAULT_SCHEDULE);
+  const [newListName, setNewListName] = useState("");
+  const [creatingList, setCreatingList] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function loadResources() {
+    setLoadingRes(true);
+    try {
+      const r = await fetch(`/api/heyreach/resources?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+      const j = await r.json();
+      setSenders(Array.isArray(j.senders) ? j.senders : []);
+      setLists(Array.isArray(j.lists) ? j.lists : []);
+    } catch {} finally { setLoadingRes(false); }
+  }
+  useEffect(() => {
+    loadResources();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function createList() {
+    const nm = newListName.trim();
+    if (!nm) return;
+    setCreatingList(true); setError("");
+    try {
+      const r = await fetch("/api/heyreach/campaigns", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, action: "createList", name: nm }) });
+      const j = await r.json();
+      if (!r.ok) { setError(j.error || "Failed to create list"); return; }
+      setNewListName("");
+      await loadResources();
+      const newId = Number(j?.list?.id);
+      if (Number.isFinite(newId)) setListId(newId);
+    } catch { setError("Failed to create list"); } finally { setCreatingList(false); }
+  }
+
+  async function submit() {
+    setError("");
+    if (!name.trim()) { setError("Enter a campaign name."); return; }
+    if (accountIds.size === 0) { setError("Select at least one sender account."); return; }
+    if (listId === "") { setError("Select a lead list."); return; }
+    const cleanSteps = steps.filter((s) => (s.type === "VIEW_PROFILE" || s.type === "FOLLOW") || (s.type === "CONNECTION_REQUEST") || s.message.trim());
+    if (cleanSteps.length === 0) { setError("Add at least one sequence step with content."); return; }
+    setSaving(true);
+    try {
+      const r = await fetch("/api/heyreach/campaigns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          actor: actorEmail, action: "create", projectId,
+          name: name.trim(),
+          linkedInAccountIds: Array.from(accountIds),
+          linkedInUserListId: Number(listId),
+          steps: cleanSteps.map((s) => ({ type: s.type, message: s.message, subject: s.subject, delayDays: s.delayDays })),
+          schedule,
+        }),
+      });
+      const j = await r.json();
+      if (!r.ok) { setError(j.error || "Failed to create campaign"); return; }
+      onCreated();
+    } catch { setError("Failed to create campaign"); } finally { setSaving(false); }
+  }
+
+  const needsMessage = (t: StepType) => t === "MESSAGE" || t === "INMAIL" || t === "CONNECTION_REQUEST";
+
+  return (
+    <>
+      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[88vh]">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h3 className="text-[15px] font-bold text-slate-900">Create LinkedIn Campaign</h3>
+            <p className="text-[11.5px] text-slate-500">Builds a campaign in HeyReach (DRAFT) and assigns it to this client.</p>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:bg-slate-100"><X size={16} /></button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {loadingRes ? (
+            <div className="py-10 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading senders & lists…</div>
+          ) : (
+            <>
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Campaign name</label>
+                <input value={name} onChange={(e) => setName(e.target.value)} maxLength={50} placeholder="e.g. Q3 BFSI Decision Makers" className="w-full px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#0a66c2]" />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Sender accounts</label>
+                {senders.length === 0 ? (
+                  <p className="text-[12px] text-slate-400">No connected LinkedIn accounts found in HeyReach.</p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto">
+                    {senders.map((s) => {
+                      const on = accountIds.has(s.id);
+                      return (
+                        <button key={s.id} onClick={() => setAccountIds((p) => { const n = new Set(p); if (n.has(s.id)) n.delete(s.id); else n.add(s.id); return n; })} className={`flex items-center gap-2 px-2.5 py-2 rounded-lg text-left border ${on ? "border-[#0a66c2] bg-[#0a66c2]/5" : "border-slate-200 hover:bg-slate-50"}`}>
+                          <span className={`w-4 h-4 rounded flex items-center justify-center shrink-0 ${on ? "bg-[#0a66c2] text-white" : "bg-slate-100 text-transparent"}`}><Check size={11} /></span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[12.5px] font-medium text-slate-800 truncate">{s.name}</span>
+                            <span className="block text-[10.5px] text-slate-400 truncate">{s.authIsValid ? "Connected" : "Auth invalid"}{s.activeCampaigns ? ` · ${s.activeCampaigns} active` : ""}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Lead list</label>
+                <select value={listId} onChange={(e) => setListId(e.target.value === "" ? "" : Number(e.target.value))} className="w-full px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#0a66c2]">
+                  <option value="">Select a lead list…</option>
+                  {lists.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.count} leads)</option>)}
+                </select>
+                <div className="flex items-center gap-2 mt-2">
+                  <input value={newListName} onChange={(e) => setNewListName(e.target.value)} placeholder="…or create an empty list" className="flex-1 px-3 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0a66c2]" />
+                  <button onClick={createList} disabled={creatingList || !newListName.trim()} className="px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{creatingList && <Loader2 size={12} className="animate-spin" />} Create list</button>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Sequence</label>
+                  <button onClick={() => setSteps((p) => [...p, { type: "MESSAGE", message: "", subject: "", delayDays: 1 }])} className="text-[11.5px] font-semibold text-[#0a66c2] inline-flex items-center gap-1 hover:underline"><Plus size={12} /> Add step</button>
+                </div>
+                <div className="space-y-2">
+                  {steps.map((s, i) => (
+                    <div key={i} className="border border-slate-200 rounded-lg p-2.5">
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+                        <select value={s.type} onChange={(e) => setSteps((p) => p.map((x, j) => j === i ? { ...x, type: e.target.value as StepType } : x))} className="text-[12px] font-semibold bg-slate-50 border border-slate-200 rounded-md px-2 py-1 focus:outline-none">
+                          {(Object.keys(STEP_LABELS) as StepType[]).map((t) => <option key={t} value={t}>{STEP_LABELS[t]}</option>)}
+                        </select>
+                        <div className="flex items-center gap-1 text-[11.5px] text-slate-500 ml-auto">
+                          <span>wait</span>
+                          <input type="number" min={0} max={100} value={s.delayDays} onChange={(e) => setSteps((p) => p.map((x, j) => j === i ? { ...x, delayDays: Math.max(0, Number(e.target.value) || 0) } : x))} className="w-14 px-1.5 py-1 text-[12px] bg-slate-50 border border-slate-200 rounded-md text-center" />
+                          <span>days</span>
+                        </div>
+                        {steps.length > 1 && <button onClick={() => setSteps((p) => p.filter((_, j) => j !== i))} className="p-1 rounded text-slate-400 hover:text-red-500 hover:bg-red-50"><Trash2 size={13} /></button>}
+                      </div>
+                      {s.type === "INMAIL" && (
+                        <input value={s.subject} onChange={(e) => setSteps((p) => p.map((x, j) => j === i ? { ...x, subject: e.target.value } : x))} placeholder="InMail subject" className="w-full mb-1.5 px-2.5 py-1.5 text-[12.5px] bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:border-[#0a66c2]" />
+                      )}
+                      {needsMessage(s.type) && (
+                        <textarea value={s.message} onChange={(e) => setSteps((p) => p.map((x, j) => j === i ? { ...x, message: e.target.value } : x))} rows={2} placeholder={s.type === "CONNECTION_REQUEST" ? "Connection note (optional, max 300 chars). Use {{firstName}} etc." : "Message text. Use {{firstName}}, {{companyName}} variables."} className="w-full px-2.5 py-1.5 text-[12.5px] bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:border-[#0a66c2] resize-y" />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Schedule</label>
+                <div className="flex items-center gap-2 flex-wrap mb-2">
+                  <input type="time" value={schedule.dailyStartTime.slice(0, 5)} onChange={(e) => setSchedule((s) => ({ ...s, dailyStartTime: `${e.target.value}:00` }))} className="px-2.5 py-1.5 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none" />
+                  <span className="text-[12px] text-slate-400">to</span>
+                  <input type="time" value={schedule.dailyEndTime.slice(0, 5)} onChange={(e) => setSchedule((s) => ({ ...s, dailyEndTime: `${e.target.value}:00` }))} className="px-2.5 py-1.5 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none" />
+                  <input value={schedule.timeZoneId} onChange={(e) => setSchedule((s) => ({ ...s, timeZoneId: e.target.value }))} placeholder="IANA timezone" className="px-2.5 py-1.5 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none w-40" />
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {WEEKDAYS.map((d) => {
+                    const on = schedule[d.key];
+                    return <button key={d.key} onClick={() => setSchedule((s) => ({ ...s, [d.key]: !s[d.key] }))} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded-md border ${on ? "border-[#0a66c2] bg-[#0a66c2]/5 text-[#0a66c2]" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>{d.label}</button>;
+                  })}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between gap-2">
+          <span className="text-[11.5px] text-red-500 truncate">{error}</span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
+            <button onClick={submit} disabled={saving || loadingRes} className="px-4 py-2 text-sm font-medium text-white bg-[#0a66c2] hover:bg-[#0959ab] rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{saving && <Loader2 size={13} className="animate-spin" />} Create campaign</button>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 

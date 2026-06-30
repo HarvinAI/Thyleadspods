@@ -21,6 +21,29 @@ async function hr<T>(path: string, init: { method?: string; body?: unknown } = {
   return (await res.json()) as T;
 }
 
+// Write helper that surfaces HeyReach's validation/error message (not just the status).
+async function hrWrite<T>(path: string, body: unknown): Promise<T> {
+  if (!KEY) throw new Error("HeyReach API key not configured");
+  const res = await fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: { "X-API-KEY": KEY, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(body ?? {}),
+    cache: "no-store",
+  });
+  const text = await res.text();
+  let json: unknown = null;
+  try { json = text ? JSON.parse(text) : null; } catch { /* non-json body */ }
+  if (!res.ok) {
+    const j = json as { errorMessage?: string; errors?: Record<string, string[]>; title?: string } | null;
+    let msg = j?.errorMessage || j?.title || "";
+    if (!msg && j?.errors) {
+      msg = Object.entries(j.errors).map(([k, v]) => `${k}: ${(Array.isArray(v) ? v : [String(v)]).join(", ")}`).join("; ");
+    }
+    throw new Error(msg || text || `HeyReach ${path} → ${res.status}`);
+  }
+  return json as T;
+}
+
 // Lightweight key/connection check — the only safe-to-call verify endpoint.
 export async function checkHeyreachKey(): Promise<boolean> {
   if (!KEY) return false;
@@ -120,4 +143,158 @@ export async function heyreachConversationsFor(campaignIds: number[], offset = 0
   } catch {
     return { items: [], totalCount: 0 };
   }
+}
+
+// ── Sender (LinkedIn) accounts ──────────────────────────────────────────────
+export type HeyreachSender = {
+  id: number;
+  emailAddress?: string;
+  firstName?: string;
+  lastName?: string;
+  isActive?: boolean;
+  authIsValid?: boolean;
+  activeCampaigns?: number;
+  profileUrl?: string;
+};
+
+export async function heyreachAllSenders(): Promise<HeyreachSender[]> {
+  if (!KEY) return [];
+  const out: HeyreachSender[] = [];
+  for (let page = 0; page < 5; page++) {
+    const data = await withTimeout(
+      hr<{ items?: HeyreachSender[] }>("/li_account/GetAll", { method: "POST", body: { offset: page * 100, limit: 100 } }),
+      9_000,
+      { items: [] },
+    ).catch(() => ({ items: [] as HeyreachSender[] }));
+    const items = Array.isArray(data.items) ? data.items : [];
+    out.push(...items);
+    if (items.length < 100) break;
+  }
+  return out;
+}
+
+// ── Lead lists ──────────────────────────────────────────────────────────────
+export type HeyreachList = {
+  id: number;
+  name: string;
+  totalItemsCount?: number;
+  listType?: string;
+  campaignIds?: number[];
+  creationTime?: string;
+};
+
+export async function heyreachAllLists(): Promise<HeyreachList[]> {
+  if (!KEY) return [];
+  const out: HeyreachList[] = [];
+  for (let page = 0; page < 6; page++) {
+    const data = await withTimeout(
+      hr<{ items?: HeyreachList[] }>("/list/GetAll", { method: "POST", body: { offset: page * 100, limit: 100 } }),
+      9_000,
+      { items: [] },
+    ).catch(() => ({ items: [] as HeyreachList[] }));
+    const items = Array.isArray(data.items) ? data.items : [];
+    out.push(...items);
+    if (items.length < 100) break;
+  }
+  return out;
+}
+
+export async function heyreachCreateList(name: string): Promise<{ id?: number } & Record<string, unknown>> {
+  return hrWrite("/list/CreateEmptyList", { name });
+}
+
+// ── Campaign create + lifecycle ─────────────────────────────────────────────
+export type HeyreachSeqStep = {
+  type: "CONNECTION_REQUEST" | "MESSAGE" | "INMAIL" | "VIEW_PROFILE" | "FOLLOW";
+  message?: string;
+  subject?: string;
+  delayDays?: number;
+};
+
+export type HeyreachSchedule = {
+  dailyStartTime: string;
+  dailyEndTime: string;
+  timeZoneId: string;
+  enabledMonday: boolean;
+  enabledTuesday: boolean;
+  enabledWednesday: boolean;
+  enabledThursday: boolean;
+  enabledFriday: boolean;
+  enabledSaturday: boolean;
+  enabledSunday: boolean;
+};
+
+export type HeyreachCreateCampaignInput = {
+  name: string;
+  linkedInAccountIds: number[];
+  linkedInUserListId: number;
+  steps: HeyreachSeqStep[];
+  schedule?: HeyreachSchedule;
+  excludeContactedFromOtherCampaigns?: boolean;
+  excludeHasOtherAccConversations?: boolean;
+  excludeContactedFromSenderInOtherCampaign?: boolean;
+};
+
+export const HEYREACH_DEFAULT_SCHEDULE: HeyreachSchedule = {
+  dailyStartTime: "09:00:00",
+  dailyEndTime: "17:00:00",
+  timeZoneId: "Asia/Kolkata",
+  enabledMonday: true,
+  enabledTuesday: true,
+  enabledWednesday: true,
+  enabledThursday: true,
+  enabledFriday: true,
+  enabledSaturday: false,
+  enabledSunday: false,
+};
+
+function stepPayload(s: HeyreachSeqStep): Record<string, unknown> | undefined {
+  switch (s.type) {
+    case "MESSAGE":
+      return { message: s.message || "" };
+    case "CONNECTION_REQUEST":
+      return s.message ? { message: s.message } : {};
+    case "INMAIL":
+      return { subject: s.subject || "", message: s.message || "" };
+    default:
+      return undefined;
+  }
+}
+
+// Flat step list → HeyReach's linked PublicSequenceNodeDto tree (unconditional path).
+function buildSequence(steps: HeyreachSeqStep[]): Record<string, unknown> | null {
+  if (!steps.length) return null;
+  const [head, ...rest] = steps;
+  const node: Record<string, unknown> = {
+    nodeType: head.type,
+    actionDelay: Math.max(0, Math.round(head.delayDays ?? 0)),
+    actionDelayUnit: "DAY",
+  };
+  const payload = stepPayload(head);
+  if (payload) node.payload = payload;
+  const next = buildSequence(rest);
+  if (next) node.unconditionalNode = next;
+  return node;
+}
+
+export async function heyreachCreateCampaign(input: HeyreachCreateCampaignInput): Promise<{ id?: number } & Record<string, unknown>> {
+  const body = {
+    name: input.name,
+    linkedInUserListId: input.linkedInUserListId,
+    linkedInAccountIds: input.linkedInAccountIds,
+    excludeContactedFromOtherCampaigns: input.excludeContactedFromOtherCampaigns ?? false,
+    excludeHasOtherAccConversations: input.excludeHasOtherAccConversations ?? false,
+    excludeContactedFromSenderInOtherCampaign: input.excludeContactedFromSenderInOtherCampaign ?? false,
+    schedule: input.schedule ?? HEYREACH_DEFAULT_SCHEDULE,
+    sequence: buildSequence(input.steps),
+  };
+  return hrWrite("/campaign/Create", body);
+}
+
+export async function heyreachPauseCampaign(campaignId: number): Promise<unknown> {
+  return hrWrite("/campaign/Pause", { campaignId });
+}
+
+export async function heyreachResumeCampaign(campaignId: number): Promise<unknown> {
+  return hrWrite("/campaign/Resume", { campaignId });
 }
