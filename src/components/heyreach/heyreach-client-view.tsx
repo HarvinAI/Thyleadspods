@@ -373,9 +373,14 @@ function CreateCampaignModal({ projectId, actorEmail, onClose, onCreated }: { pr
       const r = await fetch("/api/heyreach/campaigns", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, action: "addLeads", listId: Number(listId), profileUrls: leadUrls }) });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Failed to add leads"); return; }
-      const added = j.addedLeadsCount ?? 0, updated = j.updatedLeadsCount ?? 0, failed = j.failedLeadsCount ?? 0;
-      setAddMsg(`Added ${added}, updated ${updated}${failed ? `, failed ${failed}` : ""}.`);
-      setLeadUrls("");
+      const added = j.addedLeadsCount ?? 0, updated = j.updatedLeadsCount ?? 0, failed = j.failedLeadsCount ?? 0, invalid = j.invalidCount ?? 0;
+      if (added === 0 && updated === 0) {
+        setAddMsg("");
+        setError(`No leads added${invalid ? ` — ${invalid} URL(s) weren't valid LinkedIn profiles` : " — check the profile URLs"}.`);
+      } else {
+        setAddMsg(`Added ${added}, updated ${updated}${failed ? `, failed ${failed}` : ""}${invalid ? `, skipped ${invalid} invalid` : ""}.`);
+        setLeadUrls("");
+      }
       await loadResources();
     } catch { setError("Failed to add leads"); } finally { setAddingLeads(false); }
   }

@@ -315,8 +315,23 @@ export async function heyreachStartCampaign(campaignId: number): Promise<unknown
 
 export type HeyreachLeadInput = { profileUrl: string; firstName?: string; lastName?: string };
 
+// HeyReach silently drops leads whose profileUrl isn't a canonical
+// https://www.linkedin.com/in/<slug> — normalize scheme, host, query, slash.
+export function normalizeLinkedInProfileUrl(raw: string): string | null {
+  let u = (raw || "").trim();
+  if (!u) return null;
+  u = u.split(/[?#]/)[0].replace(/\/+$/, "");
+  if (!/^https?:\/\//i.test(u)) u = "https://" + u.replace(/^\/+/, "");
+  if (!/(^|\.)linkedin\.com\/in\/[^/]+/i.test(u)) return null;
+  u = u.replace(/^https?:\/\/([a-z0-9-]+\.)?linkedin\.com/i, "https://www.linkedin.com");
+  return u;
+}
+
 export async function heyreachAddLeadsToList(listId: number, leads: HeyreachLeadInput[]): Promise<{ addedLeadsCount?: number; updatedLeadsCount?: number; failedLeadsCount?: number }> {
-  return hrWrite("/list/AddLeadsToListV2", { listId, leads });
+  const norm = leads
+    .map((l) => ({ ...l, profileUrl: normalizeLinkedInProfileUrl(l.profileUrl) }))
+    .filter((l): l is HeyreachLeadInput => !!l.profileUrl);
+  return hrWrite("/list/AddLeadsToListV2", { listId, leads: norm });
 }
 
 export async function heyreachPauseCampaign(campaignId: number): Promise<unknown> {

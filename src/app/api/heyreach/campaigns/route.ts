@@ -9,6 +9,7 @@ import {
   heyreachCreateCampaign,
   heyreachCreateList,
   heyreachAddLeadsToList,
+  normalizeLinkedInProfileUrl,
   heyreachStartCampaign,
   heyreachPauseCampaign,
   heyreachResumeCampaign,
@@ -93,19 +94,25 @@ export async function POST(req: NextRequest) {
   if (action === "addLeads") {
     const listId = Number(body.listId);
     if (!Number.isFinite(listId)) return NextResponse.json({ error: "listId required" }, { status: 400 });
-    const fromUrls = String(body.profileUrls || "")
-      .split(/[\n,]/).map((u: string) => u.trim()).filter(Boolean);
-    const explicit: HeyreachLeadInput[] = Array.isArray(body.leads)
-      ? body.leads.map((l: { profileUrl?: string; firstName?: string; lastName?: string }) => ({ profileUrl: String(l.profileUrl || "").trim(), firstName: l.firstName, lastName: l.lastName })).filter((l: HeyreachLeadInput) => l.profileUrl)
-      : [];
-    const leads: HeyreachLeadInput[] = [...explicit, ...fromUrls.map((profileUrl: string) => ({ profileUrl }))]
-      .filter((l) => /linkedin\.com\/in\//i.test(l.profileUrl))
-      .slice(0, 100);
-    if (leads.length === 0) return NextResponse.json({ error: "Paste at least one LinkedIn profile URL (linkedin.com/in/…)" }, { status: 400 });
+    const raw: string[] = [
+      ...String(body.profileUrls || "").split(/[\n,]/),
+      ...(Array.isArray(body.leads) ? body.leads.map((l: { profileUrl?: string }) => String(l.profileUrl || "")) : []),
+    ];
+    const rawCount = raw.map((s) => s.trim()).filter(Boolean).length;
+    const seen = new Set<string>();
+    const leads: HeyreachLeadInput[] = [];
+    for (const r of raw) {
+      const url = normalizeLinkedInProfileUrl(r);
+      if (!url || seen.has(url)) continue;
+      seen.add(url);
+      leads.push({ profileUrl: url });
+    }
+    const invalidCount = rawCount - leads.length;
+    if (leads.length === 0) return NextResponse.json({ error: "No valid LinkedIn profile URLs found. Use full links like https://www.linkedin.com/in/username" }, { status: 400 });
     try {
-      const res = await heyreachAddLeadsToList(listId, leads);
+      const res = await heyreachAddLeadsToList(listId, leads.slice(0, 100));
       invalidateCached("heyreach-lists");
-      return NextResponse.json({ ok: true, ...res });
+      return NextResponse.json({ ok: true, ...res, requested: leads.length, invalidCount });
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : "Failed" }, { status: 400 });
     }
