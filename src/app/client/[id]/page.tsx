@@ -1401,7 +1401,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             </div>
             {leadsSubMounted && (
               <div style={{ display: leadBuildingView === "leads" ? undefined : "none" }}>
-                <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={focusLeadId} onFocusConsumed={consumeFocusLead} isAdmin={isAdmin} readOnly={!canWriteThis} />
+                <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={focusLeadId} onFocusConsumed={consumeFocusLead} isAdmin={isAdmin} canDnc={isPod} readOnly={!canWriteThis} />
               </div>
             )}
           </div>
@@ -1421,7 +1421,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} verifiedOnly hideStats readOnly={!canWriteThis} />
             </div>
             <div style={{ display: verifiedDbView === "leads" ? undefined : "none" }}>
-              <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={null} onFocusConsumed={consumeFocusLead} verifiedOnly hideStats isAdmin={isAdmin} readOnly={!canWriteThis} />
+              <MemoClientLeads projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} focusLeadId={null} onFocusConsumed={consumeFocusLead} verifiedOnly hideStats isAdmin={isAdmin} canDnc={isPod} readOnly={!canWriteThis} />
             </div>
           </div>
         )}

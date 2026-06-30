@@ -122,7 +122,7 @@ type LeadListResponse = {
   verifiedAccounts?: number;
 };
 
-export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false, isAdmin = false, readOnly = false, pickMode }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean; isAdmin?: boolean; readOnly?: boolean; pickMode?: { onStage: (leads: LeadInput[]) => void; selectedEmails?: string[]; label?: string } }) {
+export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false, isAdmin = false, canDnc = false, readOnly = false, pickMode }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean; isAdmin?: boolean; canDnc?: boolean; readOnly?: boolean; pickMode?: { onStage: (leads: LeadInput[]) => void; selectedEmails?: string[]; label?: string } }) {
   const { user: authUser } = useAuth();
   const canRemoveVerified = authUser?.role === "superadmin";
   const { data, loading, refreshing, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
@@ -843,7 +843,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 )}
               </>
             )}
-            {isAdmin && !pickMode && (
+            {(isAdmin || canDnc) && !pickMode && (
               selectedDncCount > 0 && selectedDncCount === selected.size ? (
                 <button onClick={() => setLeadDnc(false)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">
                   <X size={12} /> Remove from DNC
