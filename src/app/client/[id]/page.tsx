@@ -20,6 +20,7 @@ import { isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, MEETIN
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { PipelineStepper } from "@/components/pipeline-stepper";
 import { canWriteClient } from "@/lib/admin-tabs";
+import { HeyReachClientView } from "@/components/heyreach/heyreach-client-view";
 import { fireSideCannons } from "@/lib/confetti-side-cannons";
 import ConfirmDelete from "@/components/confirm-delete";
 import CampaignDetails from "@/components/client/campaign-details";
@@ -190,7 +191,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     const resolved = (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
     return resolved === "accounts" || resolved === "leads" ? "lead-building" as const : resolved;
   })();
-  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "look-a-like" | "intelligence" | "templates" | "reports" | "mailboxes" | "onboarding">(initialTab);
+  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "look-a-like" | "intelligence" | "templates" | "reports" | "mailboxes" | "onboarding" | "linkedin">(initialTab);
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
   const [focusLeadId, setFocusLeadId] = useState<string | null>(null);
@@ -641,6 +642,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 { key: "intelligence" as const, label: "Account Intelligence", icon: Sparkles },
                 { key: "templates" as const, label: "Templates", icon: FileText },
                 { key: "reports" as const, label: "Reports", icon: BarChart3 },
+                ...(isPod ? [{ key: "linkedin" as const, label: "LinkedIn", icon: Users }] : []),
                 { key: "mailboxes" as const, label: "Mailboxes", icon: Mail },
                 ...(canViewOnboarding ? [{ key: "onboarding" as const, label: "Onboarding", icon: ClipboardCheck }] : []),
               ]).map((t) => {
@@ -1450,6 +1452,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         {project && mountedTabs.has("mailboxes") && (
           <div style={{ display: activeTab === "mailboxes" ? undefined : "none" }}>
             <MemoClientMailboxes projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+          </div>
+        )}
+
+        {project && mountedTabs.has("linkedin") && (
+          <div style={{ display: activeTab === "linkedin" ? undefined : "none" }}>
+            <HeyReachClientView projectId={project.id} actorEmail={user?.email || ""} canManage={isAdmin} />
           </div>
         )}
 

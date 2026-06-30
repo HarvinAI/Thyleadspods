@@ -1,0 +1,297 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Loader2, Users, MessageSquare, Send, ThumbsUp, Search, Inbox as InboxIcon, BarChart3, Settings2, Check, X } from "lucide-react";
+
+type Summary = {
+  configured: boolean;
+  linked: boolean;
+  kpis?: { connectionsAccepted: number; messageReplies: number; inmailReplies: number; interestedLeads: number; acceptanceRate: number; replyRate: number; inmailReplyRate: number; connectionsSent: number; messagesSent: number };
+  series?: Array<{ date: string; connectionsSent: number; connectionsAccepted: number; replies: number }>;
+  campaignsCount?: number;
+  activeCampaigns?: number;
+  sendersCount?: number;
+  topCampaigns?: Array<{ id: number; name: string; status: string; totalUsers: number; finished: number; inProgress: number }>;
+};
+type Conversation = Record<string, unknown>;
+
+const SUMMARY_CACHE = new Map<string, Summary>();
+const INBOX_CACHE = new Map<string, Conversation[]>();
+
+function str(o: Record<string, unknown> | undefined, keys: string[]): string {
+  if (!o) return "";
+  for (const k of keys) {
+    const v = o[k];
+    if (typeof v === "string" && v.trim()) return v.trim();
+    if (typeof v === "number") return String(v);
+  }
+  return "";
+}
+const fmt = (n: number) => (n || 0).toLocaleString();
+
+export function HeyReachClientView({ projectId, actorEmail, canManage = false }: { projectId: string; actorEmail: string; canManage?: boolean }) {
+  const [view, setView] = useState<"dashboard" | "inbox">("dashboard");
+  const [mapOpen, setMapOpen] = useState(false);
+  const [allCampaigns, setAllCampaigns] = useState<Array<{ id: number; name: string; status: string }>>([]);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [savingMap, setSavingMap] = useState(false);
+  const [summary, setSummary] = useState<Summary | null>(() => SUMMARY_CACHE.get(projectId) ?? null);
+  const [convos, setConvos] = useState<Conversation[]>(() => INBOX_CACHE.get(projectId) ?? []);
+  const [loading, setLoading] = useState(!SUMMARY_CACHE.has(projectId));
+  const [inboxLoading, setInboxLoading] = useState(!INBOX_CACHE.has(projectId));
+  const [q, setQ] = useState("");
+
+  useEffect(() => {
+    let off = false;
+    (async () => {
+      try {
+        const r = await fetch(`/api/heyreach/client/summary?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+        const j = (await r.json()) as Summary;
+        if (off) return;
+        setSummary(j); SUMMARY_CACHE.set(projectId, j);
+      } catch {} finally { if (!off) setLoading(false); }
+    })();
+    (async () => {
+      try {
+        const r = await fetch(`/api/heyreach/client/inbox?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+        const j = await r.json();
+        if (off) return;
+        const items = Array.isArray(j.items) ? j.items : [];
+        setConvos(items); INBOX_CACHE.set(projectId, items);
+      } catch {} finally { if (!off) setInboxLoading(false); }
+    })();
+    return () => { off = true; };
+  }, [projectId, actorEmail]);
+
+  const k = summary?.kpis;
+  const cards = [
+    { label: "Connections Accepted", value: k?.connectionsAccepted ?? 0, icon: Users, accent: "#0a66c2" },
+    { label: "Message Replies", value: k?.messageReplies ?? 0, icon: MessageSquare, accent: "#10b981" },
+    { label: "InMail Replies", value: k?.inmailReplies ?? 0, icon: Send, accent: "#8b5cf6" },
+    { label: "Interested Leads", value: k?.interestedLeads ?? 0, icon: ThumbsUp, accent: "#f59e0b" },
+  ];
+
+  const filteredConvos = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    if (!query) return convos;
+    return convos.filter((c) => JSON.stringify(c).toLowerCase().includes(query));
+  }, [convos, q]);
+
+  async function openMapper() {
+    setMapOpen(true);
+    try {
+      const r = await fetch(`/api/heyreach/link?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+      const j = await r.json();
+      setAllCampaigns(Array.isArray(j.campaigns) ? j.campaigns : []);
+      const mine = (j.links || []).find((l: { projectId: string }) => l.projectId === projectId);
+      setPicked(new Set<number>((mine?.campaignIds || []).map(Number)));
+    } catch {}
+  }
+  async function saveMap() {
+    setSavingMap(true);
+    try {
+      await fetch("/api/heyreach/link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, campaignIds: Array.from(picked) }),
+      });
+      SUMMARY_CACHE.delete(projectId); INBOX_CACHE.delete(projectId);
+      setMapOpen(false);
+      const r = await fetch(`/api/heyreach/client/summary?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+      const j = (await r.json()) as Summary; setSummary(j); SUMMARY_CACHE.set(projectId, j);
+    } catch {} finally { setSavingMap(false); }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2.5">
+          <span className="w-8 h-8 rounded-xl bg-[#0a66c2]/10 text-[#0a66c2] flex items-center justify-center"><Users size={16} /></span>
+          <div>
+            <h2 className="text-[16px] font-bold text-slate-900">LinkedIn (HeyReach)</h2>
+            <p className="text-[11.5px] text-slate-500">{summary?.activeCampaigns ?? 0} active · {summary?.campaignsCount ?? 0} campaigns · {summary?.sendersCount ?? 0} senders</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {canManage && (
+            <button onClick={openMapper} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><Settings2 size={13} /> Manage campaigns</button>
+          )}
+          <div className="inline-flex bg-slate-100 rounded-lg p-0.5">
+            {(["dashboard", "inbox"] as const).map((v) => (
+              <button key={v} onClick={() => setView(v)} className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold rounded-md capitalize transition-colors ${view === v ? "bg-white text-[#0a66c2] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
+                {v === "dashboard" ? <BarChart3 size={13} /> : <InboxIcon size={13} />} {v}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {!loading && !summary?.linked && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-[12.5px] text-amber-800">
+          No HeyReach campaigns are assigned to this client yet.{canManage ? " Click “Manage campaigns” to assign LinkedIn campaigns." : " Ask an admin to assign LinkedIn campaigns."}
+        </div>
+      )}
+
+      {mapOpen && (
+        <>
+          <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={() => setMapOpen(false)} />
+          <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[80vh]">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 className="text-[15px] font-bold text-slate-900">Assign LinkedIn Campaigns</h3>
+                <p className="text-[11.5px] text-slate-500">Pick the HeyReach campaigns that belong to this client.</p>
+              </div>
+              <button onClick={() => setMapOpen(false)} className="p-1.5 rounded-md text-slate-400 hover:bg-slate-100"><X size={16} /></button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3">
+              {allCampaigns.length === 0 ? (
+                <p className="text-[12px] text-slate-400 p-4 text-center">No HeyReach campaigns found.</p>
+              ) : allCampaigns.map((c) => {
+                const on = picked.has(c.id);
+                return (
+                  <button key={c.id} onClick={() => setPicked((prev) => { const n = new Set(prev); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n; })} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${on ? "bg-[#0a66c2]/5" : "hover:bg-slate-50"}`}>
+                    <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${on ? "bg-[#0a66c2] text-white" : "bg-slate-100 text-transparent"}`}><Check size={13} /></span>
+                    <span className="text-[13px] text-slate-800 truncate flex-1">{c.name}</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0">{c.status}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button onClick={() => setMapOpen(false)} className="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
+              <button onClick={saveMap} disabled={savingMap} className="px-4 py-2 text-sm font-medium text-white bg-[#0a66c2] hover:bg-[#0959ab] rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{savingMap && <Loader2 size={13} className="animate-spin" />} Save</button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {view === "dashboard" ? (
+        loading && !summary ? (
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm py-16 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading LinkedIn dashboard…</div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {cards.map((c) => {
+                const Icon = c.icon;
+                return (
+                  <div key={c.label} className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{c.label}</p>
+                      <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${c.accent}14`, color: c.accent }}><Icon size={13} /></span>
+                    </div>
+                    <p className="text-[26px] font-extrabold text-slate-900 tabular-nums leading-none mt-2.5">{fmt(c.value)}</p>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+                <h3 className="text-[13px] font-bold text-slate-900 mb-3">Rates</h3>
+                {[
+                  { label: "Acceptance rate", sub: "accepted / sent", value: k?.acceptanceRate ?? 0, color: "#0a66c2" },
+                  { label: "Reply rate", sub: "replies / messages", value: k?.replyRate ?? 0, color: "#10b981" },
+                  { label: "InMail reply rate", sub: "inmail replies / sent", value: k?.inmailReplyRate ?? 0, color: "#8b5cf6" },
+                ].map((r) => (
+                  <div key={r.label} className="mb-3.5 last:mb-0">
+                    <div className="flex items-baseline justify-between mb-1">
+                      <span className="text-[12px] font-semibold text-slate-700">{r.label} <span className="text-[10.5px] font-normal text-slate-400">{r.sub}</span></span>
+                      <span className="text-[15px] font-extrabold tabular-nums" style={{ color: r.color }}>{(r.value || 0).toFixed(1)}%</span>
+                    </div>
+                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.min(100, r.value || 0)}%`, background: r.color }} /></div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+                <h3 className="text-[13px] font-bold text-slate-900 mb-3">Daily Activity</h3>
+                <DailyChart series={summary?.series || []} />
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+              <h3 className="text-[13px] font-bold text-slate-900 mb-3">Top Campaigns</h3>
+              {(summary?.topCampaigns || []).length === 0 ? (
+                <p className="text-[12px] text-slate-400">No LinkedIn campaigns assigned to this client yet.</p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {summary!.topCampaigns!.map((c) => (
+                    <li key={c.id} className="py-2.5 flex items-center justify-between gap-3">
+                      <span className="text-[13px] font-medium text-slate-800 truncate">{c.name}</span>
+                      <span className="flex items-center gap-3 shrink-0 text-[11.5px] text-slate-500 tabular-nums">
+                        <span>{fmt(c.totalUsers)} leads</span>
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-600">{c.status}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </>
+        )
+      ) : (
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+          <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+            <h3 className="text-[13px] font-bold text-slate-900">Conversations <span className="text-[11px] font-normal text-slate-400">({filteredConvos.length})</span></h3>
+            <div className="relative">
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="w-52 pl-8 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#0a66c2]" />
+            </div>
+          </div>
+          {inboxLoading && convos.length === 0 ? (
+            <div className="py-10 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading conversations…</div>
+          ) : filteredConvos.length === 0 ? (
+            <p className="text-[12.5px] text-slate-400 py-6 text-center">No LinkedIn conversations yet.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 max-h-[60vh] overflow-y-auto">
+              {filteredConvos.map((c, i) => {
+                const corr = (c.correspondentProfile || c.lead || c.profile || {}) as Record<string, unknown>;
+                const name = str(corr, ["name", "fullName", "firstName"]) || str(c, ["name", "leadName"]) || "LinkedIn contact";
+                const headline = str(corr, ["headline", "occupation", "position"]);
+                const last = str(c, ["lastMessageText", "lastMessage", "message", "snippet"]);
+                const camp = str(c, ["campaignName"]);
+                return (
+                  <li key={i} className="py-2.5 flex items-start gap-2.5">
+                    <span className="w-8 h-8 rounded-full bg-[#0a66c2]/10 text-[#0a66c2] flex items-center justify-center text-[12px] font-bold shrink-0">{name.charAt(0).toUpperCase()}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] font-semibold text-slate-900 truncate">{name}{camp ? <span className="text-[11px] font-normal text-slate-400"> · {camp}</span> : null}</p>
+                      {headline && <p className="text-[11px] text-slate-400 truncate">{headline}</p>}
+                      {last && <p className="text-[11.5px] text-slate-600 truncate mt-0.5">{last}</p>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DailyChart({ series }: { series: Array<{ date: string; connectionsSent: number; connectionsAccepted: number; replies: number }> }) {
+  if (series.length === 0) return <div className="h-[160px] flex items-center justify-center text-[11.5px] text-slate-400">No activity in this range.</div>;
+  const w = 720, h = 180, padL = 28, padR = 12, padT = 12, padB = 22;
+  const innerW = w - padL - padR, innerH = h - padT - padB;
+  const max = Math.max(1, ...series.flatMap((s) => [s.connectionsSent, s.connectionsAccepted, s.replies]));
+  const n = series.length;
+  const xFor = (i: number) => padL + (i / Math.max(1, n - 1)) * innerW;
+  const yFor = (v: number) => padT + innerH - (v / max) * innerH;
+  const line = (key: "connectionsSent" | "connectionsAccepted" | "replies") => series.map((s, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(s[key]).toFixed(1)}`).join(" ");
+  const lines = [
+    { key: "connectionsSent" as const, color: "#cbd5e1", label: "Sent" },
+    { key: "connectionsAccepted" as const, color: "#0a66c2", label: "Accepted" },
+    { key: "replies" as const, color: "#10b981", label: "Replies" },
+  ];
+  return (
+    <div>
+      <div className="flex items-center gap-3 mb-1 text-[10.5px] justify-end">
+        {lines.map((l) => <span key={l.key} className="inline-flex items-center gap-1 text-slate-500"><span className="w-2.5 h-2.5 rounded-full" style={{ background: l.color }} /> {l.label}</span>)}
+      </div>
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto">
+        {Array.from({ length: 4 }, (_, i) => { const y = padT + (i / 3) * innerH; return <line key={i} x1={padL} x2={padL + innerW} y1={y} y2={y} stroke="#eef2f7" strokeDasharray="3 4" />; })}
+        {lines.map((l) => <path key={l.key} d={line(l.key)} fill="none" stroke={l.color} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" />)}
+      </svg>
+    </div>
+  );
+}
