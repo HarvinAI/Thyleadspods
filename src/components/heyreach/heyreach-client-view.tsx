@@ -373,12 +373,13 @@ function CreateCampaignModal({ projectId, actorEmail, onClose, onCreated }: { pr
       const r = await fetch("/api/heyreach/campaigns", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, action: "addLeads", listId: Number(listId), profileUrls: leadUrls }) });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Failed to add leads"); return; }
-      const added = j.addedLeadsCount ?? 0, updated = j.updatedLeadsCount ?? 0, failed = j.failedLeadsCount ?? 0, invalid = j.invalidCount ?? 0;
+      const added = j.addedLeadsCount ?? 0, updated = j.updatedLeadsCount ?? 0, failed = j.failedLeadsCount ?? 0, invalid = j.invalidCount ?? 0, noName = j.noNameCount ?? 0;
+      const skips = [invalid ? `${invalid} invalid URL` : "", noName ? `${noName} missing name` : ""].filter(Boolean).join(", ");
       if (added === 0 && updated === 0) {
         setAddMsg("");
-        setError(`No leads added${invalid ? ` — ${invalid} URL(s) weren't valid LinkedIn profiles` : " — check the profile URLs"}.`);
+        setError(`No leads added${skips ? ` — skipped ${skips}` : " — check the profile URLs"}.`);
       } else {
-        setAddMsg(`Added ${added}, updated ${updated}${failed ? `, failed ${failed}` : ""}${invalid ? `, skipped ${invalid} invalid` : ""}.`);
+        setAddMsg(`Added ${added}, updated ${updated}${failed ? `, failed ${failed}` : ""}${skips ? `, skipped ${skips}` : ""}.`);
         setLeadUrls("");
       }
       await loadResources();
@@ -472,7 +473,7 @@ function CreateCampaignModal({ projectId, actorEmail, onClose, onCreated }: { pr
                 </div>
                 <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50/60 p-2.5">
                   <p className="text-[11px] font-semibold text-slate-600 mb-1.5">Add leads to {listId === "" ? "the selected list" : `“${lists.find((l) => l.id === listId)?.name || "list"}”`} <span className="font-normal text-slate-400">— campaigns on an empty list won&apos;t run</span></p>
-                  <textarea value={leadUrls} onChange={(e) => setLeadUrls(e.target.value)} rows={2} placeholder="Paste LinkedIn profile URLs, one per line — https://www.linkedin.com/in/…" className="w-full px-2.5 py-1.5 text-[12px] bg-white border border-slate-200 rounded-md focus:outline-none focus:border-[#0a66c2] resize-y" />
+                  <textarea value={leadUrls} onChange={(e) => setLeadUrls(e.target.value)} rows={3} placeholder={"One lead per line — HeyReach needs a first AND last name:\nJane Doe, https://www.linkedin.com/in/janedoe\nJohn Smith, https://www.linkedin.com/in/johnsmith"} className="w-full px-2.5 py-1.5 text-[12px] bg-white border border-slate-200 rounded-md focus:outline-none focus:border-[#0a66c2] resize-y" />
                   <div className="flex items-center justify-between gap-2 mt-1.5">
                     <span className="text-[11px] text-emerald-600">{addMsg}</span>
                     <button onClick={addLeads} disabled={addingLeads || listId === "" || !leadUrls.trim()} className="px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{addingLeads && <Loader2 size={12} className="animate-spin" />} Add leads</button>

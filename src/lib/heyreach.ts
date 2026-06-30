@@ -327,6 +327,46 @@ export function normalizeLinkedInProfileUrl(raw: string): string | null {
   return u;
 }
 
+function capWord(s: string): string {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : s;
+}
+
+// HeyReach requires BOTH firstName and lastName to add a lead by URL (URL-only
+// or first-only silently add nothing). Parse "First Last, <url>" lines, falling
+// back to deriving the name from the profile slug when possible.
+export function parseLeadLine(raw: string): HeyreachLeadInput | { error: "nourl" | "noname" } | null {
+  const line = (raw || "").trim();
+  if (!line) return null;
+  const m = line.match(/(https?:\/\/)?(?:[a-z0-9-]+\.)?linkedin\.com\/in\/[^\s,;|]+/i);
+  if (!m) return { error: "nourl" };
+  const profileUrl = normalizeLinkedInProfileUrl(m[0]);
+  if (!profileUrl) return { error: "nourl" };
+
+  const rest = line.replace(m[0], " ").replace(/[,;|]+/g, " ").replace(/\s+/g, " ").trim();
+  let first = "";
+  let last = "";
+  if (rest) {
+    const p = rest.split(" ");
+    first = p[0];
+    last = p.slice(1).join(" ");
+  }
+  if (!first || !last) {
+    const slug = decodeURIComponent(profileUrl.split("/in/")[1] || "");
+    const tokens = slug
+      .replace(/-[a-z0-9]{6,}$/i, "")
+      .replace(/[-_.]+/g, " ")
+      .replace(/\b\d+\b/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .split(" ")
+      .filter(Boolean);
+    if (!first && tokens[0]) first = capWord(tokens[0]);
+    if (!last && tokens.length > 1) last = tokens.slice(1).map(capWord).join(" ");
+  }
+  if (!first || !last) return { error: "noname" };
+  return { profileUrl, firstName: first, lastName: last };
+}
+
 export async function heyreachAddLeadsToList(listId: number, leads: HeyreachLeadInput[]): Promise<{ addedLeadsCount?: number; updatedLeadsCount?: number; failedLeadsCount?: number }> {
   const norm = leads
     .map((l) => ({ ...l, profileUrl: normalizeLinkedInProfileUrl(l.profileUrl) }))
