@@ -8,11 +8,14 @@ import {
   heyreachCampaigns,
   heyreachCreateCampaign,
   heyreachCreateList,
+  heyreachAddLeadsToList,
+  heyreachStartCampaign,
   heyreachPauseCampaign,
   heyreachResumeCampaign,
   HEYREACH_DEFAULT_SCHEDULE,
   type HeyreachSeqStep,
   type HeyreachSchedule,
+  type HeyreachLeadInput,
 } from "@/lib/heyreach";
 import { invalidateCached } from "@/lib/server-cache";
 
@@ -87,6 +90,27 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  if (action === "addLeads") {
+    const listId = Number(body.listId);
+    if (!Number.isFinite(listId)) return NextResponse.json({ error: "listId required" }, { status: 400 });
+    const fromUrls = String(body.profileUrls || "")
+      .split(/[\n,]/).map((u: string) => u.trim()).filter(Boolean);
+    const explicit: HeyreachLeadInput[] = Array.isArray(body.leads)
+      ? body.leads.map((l: { profileUrl?: string; firstName?: string; lastName?: string }) => ({ profileUrl: String(l.profileUrl || "").trim(), firstName: l.firstName, lastName: l.lastName })).filter((l: HeyreachLeadInput) => l.profileUrl)
+      : [];
+    const leads: HeyreachLeadInput[] = [...explicit, ...fromUrls.map((profileUrl: string) => ({ profileUrl }))]
+      .filter((l) => /linkedin\.com\/in\//i.test(l.profileUrl))
+      .slice(0, 100);
+    if (leads.length === 0) return NextResponse.json({ error: "Paste at least one LinkedIn profile URL (linkedin.com/in/…)" }, { status: 400 });
+    try {
+      const res = await heyreachAddLeadsToList(listId, leads);
+      invalidateCached("heyreach-lists");
+      return NextResponse.json({ ok: true, ...res });
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : "Failed" }, { status: 400 });
+    }
+  }
+
   const name = String(body.name || "").trim();
   const linkedInAccountIds = Array.isArray(body.linkedInAccountIds)
     ? body.linkedInAccountIds.map(Number).filter((n: number) => Number.isFinite(n))
@@ -124,7 +148,8 @@ export async function POST(req: NextRequest) {
       excludeContactedFromSenderInOtherCampaign: !!body.excludeContactedFromSenderInOtherCampaign,
     });
 
-    const newId = Number((created as { id?: number })?.id);
+    const c = created as { campaignId?: number; id?: number };
+    const newId = Number(c?.campaignId ?? c?.id);
     const projectId = String(body.projectId || "").trim();
     if (Number.isFinite(newId) && projectId) {
       await connectDB();
@@ -137,7 +162,14 @@ export async function POST(req: NextRequest) {
     }
     invalidateCached("heyreach-all-campaigns");
 
-    return NextResponse.json({ ok: true, campaign: created, id: Number.isFinite(newId) ? newId : null });
+    let launched = false;
+    let launchError = "";
+    if (body.launch && Number.isFinite(newId)) {
+      try { await heyreachStartCampaign(newId); launched = true; }
+      catch (e) { launchError = e instanceof Error ? e.message : "Could not start campaign"; }
+    }
+
+    return NextResponse.json({ ok: true, campaign: created, id: Number.isFinite(newId) ? newId : null, launched, launchError });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Failed to create campaign" }, { status: 400 });
   }

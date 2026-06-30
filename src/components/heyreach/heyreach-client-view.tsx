@@ -328,6 +328,10 @@ function CreateCampaignModal({ projectId, actorEmail, onClose, onCreated }: { pr
   const [schedule, setSchedule] = useState<Schedule>(DEFAULT_SCHEDULE);
   const [newListName, setNewListName] = useState("");
   const [creatingList, setCreatingList] = useState(false);
+  const [leadUrls, setLeadUrls] = useState("");
+  const [addingLeads, setAddingLeads] = useState(false);
+  const [addMsg, setAddMsg] = useState("");
+  const [launch, setLaunch] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -360,6 +364,22 @@ function CreateCampaignModal({ projectId, actorEmail, onClose, onCreated }: { pr
     } catch { setError("Failed to create list"); } finally { setCreatingList(false); }
   }
 
+  async function addLeads() {
+    if (listId === "") { setAddMsg(""); setError("Select or create a lead list first."); return; }
+    const urls = leadUrls.split(/[\n,]/).map((u) => u.trim()).filter(Boolean);
+    if (urls.length === 0) { setError("Paste at least one LinkedIn profile URL."); return; }
+    setAddingLeads(true); setError(""); setAddMsg("");
+    try {
+      const r = await fetch("/api/heyreach/campaigns", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, action: "addLeads", listId: Number(listId), profileUrls: leadUrls }) });
+      const j = await r.json();
+      if (!r.ok) { setError(j.error || "Failed to add leads"); return; }
+      const added = j.addedLeadsCount ?? 0, updated = j.updatedLeadsCount ?? 0, failed = j.failedLeadsCount ?? 0;
+      setAddMsg(`Added ${added}, updated ${updated}${failed ? `, failed ${failed}` : ""}.`);
+      setLeadUrls("");
+      await loadResources();
+    } catch { setError("Failed to add leads"); } finally { setAddingLeads(false); }
+  }
+
   async function submit() {
     setError("");
     if (!name.trim()) { setError("Enter a campaign name."); return; }
@@ -379,10 +399,12 @@ function CreateCampaignModal({ projectId, actorEmail, onClose, onCreated }: { pr
           linkedInUserListId: Number(listId),
           steps: cleanSteps.map((s) => ({ type: s.type, message: s.message, subject: s.subject, delayDays: s.delayDays })),
           schedule,
+          launch,
         }),
       });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Failed to create campaign"); return; }
+      if (launch && j.launched === false && j.launchError) { setError(`Campaign created but not launched: ${j.launchError}`); return; }
       onCreated();
     } catch { setError("Failed to create campaign"); } finally { setSaving(false); }
   }
@@ -443,6 +465,14 @@ function CreateCampaignModal({ projectId, actorEmail, onClose, onCreated }: { pr
                   <input value={newListName} onChange={(e) => setNewListName(e.target.value)} placeholder="…or create an empty list" className="flex-1 px-3 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0a66c2]" />
                   <button onClick={createList} disabled={creatingList || !newListName.trim()} className="px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{creatingList && <Loader2 size={12} className="animate-spin" />} Create list</button>
                 </div>
+                <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50/60 p-2.5">
+                  <p className="text-[11px] font-semibold text-slate-600 mb-1.5">Add leads to {listId === "" ? "the selected list" : `“${lists.find((l) => l.id === listId)?.name || "list"}”`} <span className="font-normal text-slate-400">— campaigns on an empty list won&apos;t run</span></p>
+                  <textarea value={leadUrls} onChange={(e) => setLeadUrls(e.target.value)} rows={2} placeholder="Paste LinkedIn profile URLs, one per line — https://www.linkedin.com/in/…" className="w-full px-2.5 py-1.5 text-[12px] bg-white border border-slate-200 rounded-md focus:outline-none focus:border-[#0a66c2] resize-y" />
+                  <div className="flex items-center justify-between gap-2 mt-1.5">
+                    <span className="text-[11px] text-emerald-600">{addMsg}</span>
+                    <button onClick={addLeads} disabled={addingLeads || listId === "" || !leadUrls.trim()} className="px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{addingLeads && <Loader2 size={12} className="animate-spin" />} Add leads</button>
+                  </div>
+                </div>
               </div>
 
               <div>
@@ -496,10 +526,16 @@ function CreateCampaignModal({ projectId, actorEmail, onClose, onCreated }: { pr
         </div>
 
         <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between gap-2">
-          <span className="text-[11.5px] text-red-500 truncate">{error}</span>
+          <div className="min-w-0 flex flex-col gap-0.5">
+            <label className="inline-flex items-center gap-1.5 text-[12px] font-medium text-slate-600 cursor-pointer">
+              <input type="checkbox" checked={launch} onChange={(e) => setLaunch(e.target.checked)} className="accent-[#0a66c2]" />
+              Launch immediately (else saved as DRAFT)
+            </label>
+            {error && <span className="text-[11.5px] text-red-500 truncate">{error}</span>}
+          </div>
           <div className="flex items-center gap-2 shrink-0">
             <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
-            <button onClick={submit} disabled={saving || loadingRes} className="px-4 py-2 text-sm font-medium text-white bg-[#0a66c2] hover:bg-[#0959ab] rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{saving && <Loader2 size={13} className="animate-spin" />} Create campaign</button>
+            <button onClick={submit} disabled={saving || loadingRes} className="px-4 py-2 text-sm font-medium text-white bg-[#0a66c2] hover:bg-[#0959ab] rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{saving && <Loader2 size={13} className="animate-spin" />} {launch ? "Create & launch" : "Create campaign"}</button>
           </div>
         </div>
       </div>

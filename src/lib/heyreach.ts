@@ -248,36 +248,53 @@ export const HEYREACH_DEFAULT_SCHEDULE: HeyreachSchedule = {
   enabledSunday: false,
 };
 
+// HeyReach rejects delay 00:00:00 — minimum is 3 HOURS; whole-day waits use DAY.
+function delayFields(delayDays?: number): { actionDelay: number; actionDelayUnit: "DAY" | "HOUR" } {
+  const d = Math.round(delayDays ?? 0);
+  return d > 0 ? { actionDelay: d, actionDelayUnit: "DAY" } : { actionDelay: 3, actionDelayUnit: "HOUR" };
+}
+const endNode = (): Record<string, unknown> => ({ nodeType: "END", actionDelay: 3, actionDelayUnit: "HOUR" });
+
+// Fallback is shown when {{variables}} can't be resolved — strip tokens.
+function fallbackOf(msg: string): string {
+  const s = (msg || "").replace(/\{\{[^}]*\}\}/g, "").replace(/\s+/g, " ").trim();
+  return s || "Hi";
+}
+
 function stepPayload(s: HeyreachSeqStep): Record<string, unknown> | undefined {
+  const msg = (s.message || "").trim();
   switch (s.type) {
     case "MESSAGE":
-      return { message: s.message || "" };
     case "CONNECTION_REQUEST":
-      return s.message ? { message: s.message } : {};
+      return { messages: msg ? [msg] : [], fallbackMessage: fallbackOf(msg) };
     case "INMAIL":
-      return { subject: s.subject || "", message: s.message || "" };
+      return { subject: s.subject || "", messages: msg ? [msg] : [], fallbackMessage: fallbackOf(msg) };
     default:
       return undefined;
   }
 }
 
-// Flat step list → HeyReach's linked PublicSequenceNodeDto tree (unconditional path).
-function buildSequence(steps: HeyreachSeqStep[]): Record<string, unknown> | null {
-  if (!steps.length) return null;
-  const [head, ...rest] = steps;
-  const node: Record<string, unknown> = {
-    nodeType: head.type,
-    actionDelay: Math.max(0, Math.round(head.delayDays ?? 0)),
-    actionDelayUnit: "DAY",
-  };
-  const payload = stepPayload(head);
+// Flat step list → HeyReach's branching PublicSequenceNodeDto tree.
+// CONNECTION_REQUEST: accepted path = conditionalNode (continue), not-accepted = END.
+// Other nodes: unconditionalNode = continue, conditionalNode = END. Leaves = END.
+function buildSequence(steps: HeyreachSeqStep[], idx = 0): Record<string, unknown> {
+  if (idx >= steps.length) return endNode();
+  const s = steps[idx];
+  const node: Record<string, unknown> = { nodeType: s.type, ...delayFields(s.delayDays) };
+  const payload = stepPayload(s);
   if (payload) node.payload = payload;
-  const next = buildSequence(rest);
-  if (next) node.unconditionalNode = next;
+  const next = buildSequence(steps, idx + 1);
+  if (s.type === "CONNECTION_REQUEST") {
+    node.conditionalNode = next;
+    node.unconditionalNode = endNode();
+  } else {
+    node.unconditionalNode = next;
+    node.conditionalNode = endNode();
+  }
   return node;
 }
 
-export async function heyreachCreateCampaign(input: HeyreachCreateCampaignInput): Promise<{ id?: number } & Record<string, unknown>> {
+export async function heyreachCreateCampaign(input: HeyreachCreateCampaignInput): Promise<{ campaignId?: number; id?: number } & Record<string, unknown>> {
   const body = {
     name: input.name,
     linkedInUserListId: input.linkedInUserListId,
@@ -289,6 +306,17 @@ export async function heyreachCreateCampaign(input: HeyreachCreateCampaignInput)
     sequence: buildSequence(input.steps),
   };
   return hrWrite("/campaign/Create", body);
+}
+
+// Activate a DRAFT campaign (DRAFT → IN_PROGRESS). Resume does NOT work on DRAFT.
+export async function heyreachStartCampaign(campaignId: number): Promise<unknown> {
+  return hrWrite(`/campaign/StartCampaign?campaignId=${encodeURIComponent(String(campaignId))}`, {});
+}
+
+export type HeyreachLeadInput = { profileUrl: string; firstName?: string; lastName?: string };
+
+export async function heyreachAddLeadsToList(listId: number, leads: HeyreachLeadInput[]): Promise<{ addedLeadsCount?: number; updatedLeadsCount?: number; failedLeadsCount?: number }> {
+  return hrWrite("/list/AddLeadsToListV2", { listId, leads });
 }
 
 export async function heyreachPauseCampaign(campaignId: number): Promise<unknown> {
