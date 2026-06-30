@@ -748,12 +748,15 @@ export default function ClientPortal() {
               <HeyReachInbox projectId={projectId} actorEmail={user.email} />
             </div>
           ) : (
-            <>
+            <div className="h-full flex flex-col">
               {hasLinkedIn && (
-                <div className="absolute top-3 right-4 z-20"><ChannelToggle value={inboxChannel} onChange={setInboxChannel} size="sm" /></div>
+                <div className="shrink-0 px-6 lg:px-10 py-2.5 border-b border-slate-200 bg-white flex items-center gap-2">
+                  <ChannelToggle value={inboxChannel} onChange={setInboxChannel} size="sm" />
+                  <span className="text-[11.5px] text-slate-400">Email inbox</span>
+                </div>
               )}
-              <ClientInbox projectId={projectId} readOnly={!canWrite} />
-            </>
+              <div className="flex-1 min-h-0"><ClientInbox projectId={projectId} readOnly={!canWrite} /></div>
+            </div>
           )
         )}
 

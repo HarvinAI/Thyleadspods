@@ -1455,12 +1455,15 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 <HeyReachInbox projectId={project.id} actorEmail={user?.email || ""} />
               </div>
             ) : (
-              <>
+              <div className="h-full flex flex-col">
                 {isPod && (
-                  <div className="absolute top-3 right-4 z-20"><ChannelToggle value={inboxChannel} onChange={setInboxChannel} size="sm" /></div>
+                  <div className="shrink-0 px-8 py-2.5 border-b border-slate-200 bg-white flex items-center gap-2">
+                    <ChannelToggle value={inboxChannel} onChange={setInboxChannel} size="sm" />
+                    <span className="text-[11.5px] text-slate-400">Email inbox</span>
+                  </div>
                 )}
-                <MemoClientInbox projectId={project.id} actorEmail={user?.email || ""} />
-              </>
+                <div className="flex-1 min-h-0"><MemoClientInbox projectId={project.id} actorEmail={user?.email || ""} /></div>
+              </div>
             )}
           </div>
         )}

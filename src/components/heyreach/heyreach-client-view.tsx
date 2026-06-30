@@ -17,6 +17,15 @@ type Conversation = Record<string, unknown>;
 
 const SUMMARY_CACHE = new Map<string, Summary>();
 const INBOX_CACHE = new Map<string, Conversation[]>();
+const RESOURCES_CACHE: { data: { senders: Sender[]; lists: LeadList[] } | null } = { data: null };
+
+async function fetchResources(actorEmail: string): Promise<{ senders: Sender[]; lists: LeadList[] }> {
+  const r = await fetch(`/api/heyreach/resources?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+  const j = await r.json();
+  const data = { senders: Array.isArray(j.senders) ? j.senders : [], lists: Array.isArray(j.lists) ? j.lists : [] };
+  RESOURCES_CACHE.data = data;
+  return data;
+}
 
 function str(o: Record<string, unknown> | undefined, keys: string[]): string {
   if (!o) return "";
@@ -242,6 +251,9 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
   const [savingMap, setSavingMap] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
 
+  // Warm the senders/lists cache so the create wizard opens instantly.
+  useEffect(() => { if (canManage) fetchResources(actorEmail).catch(() => {}); }, [actorEmail, canManage]);
+
   async function openMapper() {
     setMapOpen(true);
     try {
@@ -272,6 +284,17 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
   }
 
   const campaigns = summary?.topCampaigns || [];
+
+  if (createOpen) {
+    return (
+      <CreateCampaignWizard
+        projectId={projectId}
+        actorEmail={actorEmail}
+        onClose={() => setCreateOpen(false)}
+        onCreated={async () => { setCreateOpen(false); await refresh(); }}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -361,15 +384,6 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
           </div>
         </>
       )}
-
-      {createOpen && (
-        <CreateCampaignWizard
-          projectId={projectId}
-          actorEmail={actorEmail}
-          onClose={() => setCreateOpen(false)}
-          onCreated={async () => { setCreateOpen(false); await refresh(); }}
-        />
-      )}
     </div>
   );
 }
@@ -405,9 +419,9 @@ type WizStep = (typeof STEPS)[number];
 
 function CreateCampaignWizard({ projectId, actorEmail, onClose, onCreated }: { projectId: string; actorEmail: string; onClose: () => void; onCreated: () => void }) {
   const [step, setStep] = useState(0);
-  const [senders, setSenders] = useState<Sender[]>([]);
-  const [lists, setLists] = useState<LeadList[]>([]);
-  const [loadingRes, setLoadingRes] = useState(true);
+  const [senders, setSenders] = useState<Sender[]>(RESOURCES_CACHE.data?.senders ?? []);
+  const [lists, setLists] = useState<LeadList[]>(RESOURCES_CACHE.data?.lists ?? []);
+  const [loadingRes, setLoadingRes] = useState(!RESOURCES_CACHE.data);
   const [name, setName] = useState("");
   const [accountIds, setAccountIds] = useState<Set<number>>(new Set());
   const [listId, setListId] = useState<number | "">("");
@@ -426,12 +440,11 @@ function CreateCampaignWizard({ projectId, actorEmail, onClose, onCreated }: { p
   const [error, setError] = useState("");
 
   const loadResources = useCallback(async () => {
-    setLoadingRes(true);
+    if (!RESOURCES_CACHE.data) setLoadingRes(true);
     try {
-      const r = await fetch(`/api/heyreach/resources?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
-      const j = await r.json();
-      setSenders(Array.isArray(j.senders) ? j.senders : []);
-      setLists(Array.isArray(j.lists) ? j.lists : []);
+      const d = await fetchResources(actorEmail);
+      setSenders(d.senders);
+      setLists(d.lists);
     } catch {} finally { setLoadingRes(false); }
   }, [actorEmail]);
   useEffect(() => { loadResources(); }, [loadResources]);
@@ -512,18 +525,19 @@ function CreateCampaignWizard({ projectId, actorEmail, onClose, onCreated }: { p
   const cur: WizStep = STEPS[step];
 
   return (
-    <>
-      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh]">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-          <div>
+    <div className="bg-white border border-slate-200 rounded-2xl shadow-sm flex flex-col min-h-[78vh]">
+      <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 shrink-0"><ChevronLeft size={18} /></button>
+          <div className="min-w-0">
             <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2">Create LinkedIn Campaign <LinkedInBadge /></h3>
-            <p className="text-[11.5px] text-slate-500">Step-by-step — LinkedIn outreach via HeyReach. This is separate from Email campaigns.</p>
+            <p className="text-[11.5px] text-slate-500 truncate">Step-by-step — LinkedIn outreach via HeyReach. Separate from Email campaigns.</p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:bg-slate-100"><X size={16} /></button>
         </div>
+        <button onClick={onClose} className="px-3 py-1.5 text-[12px] font-semibold text-slate-500 hover:text-slate-700 shrink-0">Cancel</button>
+      </div>
 
-        <div className="flex flex-1 min-h-0">
+      <div className="flex flex-1 min-h-0">
           <div className="w-44 shrink-0 border-r border-slate-100 p-3 hidden sm:block">
             {STEPS.map((s, i) => {
               const active = i === step, done = i < step;
@@ -663,8 +677,7 @@ function CreateCampaignWizard({ projectId, actorEmail, onClose, onCreated }: { p
             <button onClick={submit} disabled={saving || loadingRes} className="px-4 py-2 text-sm font-medium text-white bg-[#0a66c2] hover:bg-[#0959ab] rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{saving && <Loader2 size={13} className="animate-spin" />} {launch ? "Create & launch" : "Create campaign"}</button>
           )}
         </div>
-      </div>
-    </>
+    </div>
   );
 }
 
