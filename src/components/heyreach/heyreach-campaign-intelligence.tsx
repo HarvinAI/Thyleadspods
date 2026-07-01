@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Loader2, X, Users, UserCheck, MessageSquare, ThumbsUp, BarChart3, GitBranch, Inbox, Gauge, Send } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Loader2, X, Users, UserCheck, MessageSquare, ThumbsUp, BarChart3, GitBranch, Inbox, Gauge, Send, ListChecks, Search, Download, ChevronLeft, ChevronRight, AlertCircle, ExternalLink } from "lucide-react";
 
 type Intel = {
   configured: boolean;
@@ -16,15 +16,28 @@ type Intel = {
   days?: number;
 };
 
-type Tab = "performance" | "analytics" | "sequence" | "conversations";
+type Tab = "performance" | "analytics" | "sequence" | "leads" | "conversations";
 const TABS: Array<{ key: Tab; label: string; icon: typeof Gauge }> = [
   { key: "performance", label: "Performance", icon: Gauge },
   { key: "analytics", label: "Analytics", icon: BarChart3 },
   { key: "sequence", label: "Sequence", icon: GitBranch },
+  { key: "leads", label: "Lead Analytics", icon: ListChecks },
   { key: "conversations", label: "Conversations", icon: Inbox },
 ];
 
 const fmt = (n: number) => (n || 0).toLocaleString();
+function relTime(iso: string | null): string {
+  if (!iso) return "";
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return "";
+  const s = Math.floor((Date.now() - t) / 1000);
+  if (s < 60) return "just now";
+  const m = Math.floor(s / 60); if (m < 60) return `${m} minute${m === 1 ? "" : "s"} ago`;
+  const h = Math.floor(m / 60); if (h < 24) return `${h} hour${h === 1 ? "" : "s"} ago`;
+  const d = Math.floor(h / 24); if (d < 30) return `${d} day${d === 1 ? "" : "s"} ago`;
+  const mo = Math.floor(d / 30); if (mo < 12) return `${mo} month${mo === 1 ? "" : "s"} ago`;
+  return `${Math.floor(mo / 12)} year${Math.floor(mo / 12) === 1 ? "" : "s"} ago`;
+}
 function str(o: Record<string, unknown> | undefined, keys: string[]): string {
   if (!o) return "";
   for (const k of keys) { const v = o[k]; if (typeof v === "string" && v.trim()) return v.trim(); if (typeof v === "number") return String(v); }
@@ -97,6 +110,8 @@ export default function HeyReachCampaignIntelligence({ projectId, actorEmail, ca
             <AnalyticsTab data={data} days={days} setDays={setDays} loading={loading} />
           ) : tab === "sequence" ? (
             <SequenceTab data={data} />
+          ) : tab === "leads" ? (
+            <LeadAnalyticsTab projectId={projectId} actorEmail={actorEmail} campaignId={campaignId} />
           ) : (
             <ConversationsTab data={data} />
           )}
@@ -284,6 +299,117 @@ function ConversationsTab({ data }: { data: Intel }) {
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+type LeadRow = { name: string; headline: string; company: string; profileUrl: string; imageUrl: string; sender: string; progress: string; issue: boolean; lastAction: string; lastActionAt: string | null; tags: string[] };
+
+function LeadAnalyticsTab({ projectId, actorEmail, campaignId }: { projectId: string; actorEmail: string; campaignId: number }) {
+  const LIMIT = 25;
+  const [offset, setOffset] = useState(0);
+  const [rows, setRows] = useState<LeadRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState("");
+
+  useEffect(() => {
+    let off = false; setLoading(true);
+    (async () => {
+      try {
+        const r = await fetch(`/api/heyreach/campaign/${campaignId}/leads?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}&offset=${offset}&limit=${LIMIT}`, { cache: "no-store" });
+        const j = await r.json();
+        if (off) return;
+        setRows(Array.isArray(j.items) ? j.items : []);
+        setTotal(j.totalCount || 0);
+      } catch { if (!off) setRows([]); } finally { if (!off) setLoading(false); }
+    })();
+    return () => { off = true; };
+  }, [projectId, actorEmail, campaignId, offset]);
+
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return rows;
+    return rows.filter((r) => `${r.name} ${r.company} ${r.headline} ${r.sender} ${r.progress}`.toLowerCase().includes(s));
+  }, [rows, q]);
+
+  function exportCsv() {
+    const head = ["Lead", "Sender", "Progress", "Last Action", "When", "Company", "Headline", "Profile URL", "Tags"];
+    const esc = (v: string) => `"${(v || "").replace(/"/g, '""')}"`;
+    const lines = [head.join(",")].concat(filtered.map((r) => [r.name, r.sender, r.progress, r.lastAction, r.lastActionAt || "", r.company, r.headline, r.profileUrl, r.tags.join("; ")].map(esc).join(",")));
+    const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = `campaign-${campaignId}-leads.csv`; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const start = total === 0 ? 0 : offset + 1;
+  const end = offset + rows.length;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="relative">
+          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search leads on this page…" className="w-64 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0a66c2]" />
+        </div>
+        <button onClick={exportCsv} disabled={filtered.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50"><Download size={13} /> Export as CSV</button>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+        {loading && rows.length === 0 ? (
+          <div className="py-16 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading leads…</div>
+        ) : filtered.length === 0 ? (
+          <div className="py-16 text-center text-[12.5px] text-slate-400">{rows.length === 0 ? "No leads found for this campaign." : "No leads match your search."}</div>
+        ) : (
+          <table className="w-full text-[12.5px]">
+            <thead>
+              <tr className="text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/70 border-b border-slate-100">
+                <th className="px-4 py-2.5">Lead</th>
+                <th className="px-3 py-2.5">Progress</th>
+                <th className="px-3 py-2.5">Last Action Taken</th>
+                <th className="px-3 py-2.5">Tags</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((r, i) => (
+                <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-full bg-[#0a66c2]/10 text-[#0a66c2] flex items-center justify-center text-[12px] font-bold shrink-0">{r.name.charAt(0).toUpperCase()}</span>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold text-slate-900 truncate flex items-center gap-1">{r.name}{r.profileUrl && <a href={r.profileUrl} target="_blank" rel="noopener noreferrer" className="text-slate-300 hover:text-[#0a66c2]"><ExternalLink size={11} /></a>}</p>
+                        {r.sender && <p className="text-[11px] text-slate-400 truncate">Sender: {r.sender}</p>}
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-3 py-3">
+                    {r.progress ? (
+                      <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold ${r.issue ? "bg-rose-50 text-rose-600" : "bg-slate-100 text-slate-600"}`} title={r.progress}>
+                        {r.issue && <AlertCircle size={11} />}{r.progress}
+                      </span>
+                    ) : <span className="text-slate-300">—</span>}
+                  </td>
+                  <td className="px-3 py-3">
+                    {r.lastAction ? <><p className="text-[12.5px] text-slate-700">{r.lastAction}</p>{r.lastActionAt && <p className="text-[11px] text-slate-400">{relTime(r.lastActionAt)}</p>}</> : <span className="text-slate-300">—</span>}
+                  </td>
+                  <td className="px-3 py-3">
+                    {r.tags.length ? <div className="flex flex-wrap gap-1">{r.tags.map((t, ti) => <span key={ti} className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700">{t}</span>)}</div> : <span className="text-slate-300">—</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11.5px] text-slate-500">Showing <b className="text-slate-700">{start}-{end}</b> of <b className="text-slate-700">{fmt(total)}</b></span>
+        <div className="flex items-center gap-1.5">
+          <button onClick={() => setOffset((o) => Math.max(0, o - LIMIT))} disabled={offset === 0 || loading} className="inline-flex items-center gap-1 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50"><ChevronLeft size={13} /> Previous</button>
+          <button onClick={() => setOffset((o) => o + LIMIT)} disabled={end >= total || loading} className="inline-flex items-center gap-1 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">Next <ChevronRight size={13} /></button>
+        </div>
+      </div>
     </div>
   );
 }

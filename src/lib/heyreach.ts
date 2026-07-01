@@ -130,6 +130,21 @@ export async function heyreachStatsFor(campaignIds: number[], accountIds: number
   }
 }
 
+// Per-campaign lead progress ("Lead Analytics") — each lead's status, last action, and why it stalled.
+export async function heyreachCampaignLeads(campaignId: number, offset = 0, limit = 25): Promise<{ items: Array<Record<string, unknown>>; totalCount: number }> {
+  if (!KEY) return { items: [], totalCount: 0 };
+  try {
+    const data = await withTimeout(
+      hr<{ items?: Array<Record<string, unknown>>; totalCount?: number }>("/campaign/GetLeadsFromCampaign", { method: "POST", body: { campaignId, offset, limit } }),
+      12_000,
+      { items: [], totalCount: 0 },
+    );
+    return { items: Array.isArray(data.items) ? data.items : [], totalCount: data.totalCount || 0 };
+  } catch {
+    return { items: [], totalCount: 0 };
+  }
+}
+
 export async function heyreachConversationsFor(campaignIds: number[], offset = 0, limit = 50): Promise<{ items: Array<Record<string, unknown>>; totalCount: number }> {
   if (!KEY) return { items: [], totalCount: 0 };
   try {
