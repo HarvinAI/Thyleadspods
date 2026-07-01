@@ -1,0 +1,316 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Loader2, X, Users, UserCheck, MessageSquare, ThumbsUp, BarChart3, GitBranch, Inbox, Gauge, Send } from "lucide-react";
+
+type Intel = {
+  configured: boolean;
+  campaign?: { id: number; name: string; status: string; creationTime: string | null; startedAt: string | null; listName: string; totalUsers: number; finished: number; inProgress: number; failed: number };
+  kpis?: { connectionsSent: number; connectionsAccepted: number; messageReplies: number; inmailReplies: number; interestedLeads: number; acceptanceRate: number; replyRate: number; inmailReplyRate: number };
+  funnel?: { sent: number; accepted: number; messaged: number; replied: number; interested: number };
+  series?: Array<{ date: string; connectionsSent: number; connectionsAccepted: number; replies: number }>;
+  senders?: Array<{ id: number; name: string; authIsValid: boolean | null; active: boolean | null; activeCampaigns: number | null }>;
+  steps?: Array<{ type: string; message: string; subject: string; delayDays: number }>;
+  conversations?: Array<Record<string, unknown>>;
+  conversationsTotal?: number;
+  days?: number;
+};
+
+type Tab = "performance" | "analytics" | "sequence" | "conversations";
+const TABS: Array<{ key: Tab; label: string; icon: typeof Gauge }> = [
+  { key: "performance", label: "Performance", icon: Gauge },
+  { key: "analytics", label: "Analytics", icon: BarChart3 },
+  { key: "sequence", label: "Sequence", icon: GitBranch },
+  { key: "conversations", label: "Conversations", icon: Inbox },
+];
+
+const fmt = (n: number) => (n || 0).toLocaleString();
+function str(o: Record<string, unknown> | undefined, keys: string[]): string {
+  if (!o) return "";
+  for (const k of keys) { const v = o[k]; if (typeof v === "string" && v.trim()) return v.trim(); if (typeof v === "number") return String(v); }
+  return "";
+}
+function fmtDate(s: string | null): string {
+  if (!s) return "—";
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+export default function HeyReachCampaignIntelligence({ projectId, actorEmail, campaignId, campaignName, onClose }: { projectId: string; actorEmail: string; campaignId: number; campaignName: string; onClose: () => void }) {
+  const [tab, setTab] = useState<Tab>("performance");
+  const [days, setDays] = useState(30);
+  const [data, setData] = useState<Intel | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let off = false;
+    setLoading(true);
+    (async () => {
+      try {
+        const r = await fetch(`/api/heyreach/campaign/${campaignId}/intelligence?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}&days=${days}`, { cache: "no-store" });
+        const j = (await r.json()) as Intel;
+        if (!off) setData(j);
+      } catch { /* keep last */ } finally { if (!off) setLoading(false); }
+    })();
+    return () => { off = true; };
+  }, [projectId, actorEmail, campaignId, days]);
+
+  const c = data?.campaign;
+  const status = (c?.status || "").toUpperCase();
+
+  return (
+    <>
+      <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed z-[60] top-0 right-0 h-full w-full max-w-4xl bg-[#F8F9FA] shadow-2xl flex flex-col">
+        <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#0a66c2] flex items-center gap-1.5"><Users size={12} /> LinkedIn Campaign Intelligence</p>
+            <h2 className="text-[18px] font-bold text-slate-900 truncate mt-0.5">{c?.name || campaignName}</h2>
+            <p className="text-[11.5px] text-slate-500 mt-0.5">
+              {status && <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-600 mr-2">{status}</span>}
+              {c?.listName ? `${c.listName} · ` : ""}Created {fmtDate(c?.creationTime || null)}
+            </p>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 shrink-0"><X size={18} /></button>
+        </header>
+
+        <div className="bg-white border-b border-slate-200 px-4 flex items-center gap-1">
+          {TABS.map((t) => {
+            const Icon = t.icon;
+            const on = tab === t.key;
+            return (
+              <button key={t.key} onClick={() => setTab(t.key)} className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[12.5px] font-semibold border-b-2 transition-colors ${on ? "border-[#0a66c2] text-[#0a66c2]" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
+                <Icon size={13} /> {t.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-6">
+          {loading && !data ? (
+            <div className="py-24 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading campaign intelligence…</div>
+          ) : !data?.configured ? (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-[12.5px] text-amber-800">LinkedIn (HeyReach) isn&apos;t configured, so there&apos;s nothing to show yet.</div>
+          ) : tab === "performance" ? (
+            <PerformanceTab data={data} />
+          ) : tab === "analytics" ? (
+            <AnalyticsTab data={data} days={days} setDays={setDays} loading={loading} />
+          ) : tab === "sequence" ? (
+            <SequenceTab data={data} />
+          ) : (
+            <ConversationsTab data={data} />
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Card({ label, value, icon: Icon, accent }: { label: string; value: number; icon: typeof Users; accent: string }) {
+  return (
+    <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
+      <div className="flex items-center justify-between">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
+        <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${accent}14`, color: accent }}><Icon size={13} /></span>
+      </div>
+      <p className="text-[26px] font-extrabold text-slate-900 tabular-nums leading-none mt-2.5">{fmt(value)}</p>
+    </div>
+  );
+}
+
+function RateBar({ label, sub, value, color }: { label: string; sub: string; value: number; color: string }) {
+  return (
+    <div className="mb-3.5 last:mb-0">
+      <div className="flex items-baseline justify-between mb-1">
+        <span className="text-[12px] font-semibold text-slate-700">{label} <span className="text-[10.5px] font-normal text-slate-400">{sub}</span></span>
+        <span className="text-[15px] font-extrabold tabular-nums" style={{ color }}>{(value || 0).toFixed(1)}%</span>
+      </div>
+      <div className="h-2 bg-slate-100 rounded-full overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.min(100, value || 0)}%`, background: color }} /></div>
+    </div>
+  );
+}
+
+function PerformanceTab({ data }: { data: Intel }) {
+  const k = data.kpis;
+  const c = data.campaign;
+  const done = c ? Math.min(100, c.totalUsers > 0 ? Math.round((c.finished / c.totalUsers) * 100) : 0) : 0;
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Card label="Connections Sent" value={k?.connectionsSent ?? 0} icon={Send} accent="#94a3b8" />
+        <Card label="Accepted" value={k?.connectionsAccepted ?? 0} icon={UserCheck} accent="#0a66c2" />
+        <Card label="Replies" value={(k?.messageReplies ?? 0) + (k?.inmailReplies ?? 0)} icon={MessageSquare} accent="#10b981" />
+        <Card label="Interested" value={k?.interestedLeads ?? 0} icon={ThumbsUp} accent="#f59e0b" />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-3">Rates</h3>
+          <RateBar label="Acceptance rate" sub="accepted / sent" value={k?.acceptanceRate ?? 0} color="#0a66c2" />
+          <RateBar label="Reply rate" sub="replies / messages" value={k?.replyRate ?? 0} color="#10b981" />
+          <RateBar label="InMail reply rate" sub="inmail replies / sent" value={k?.inmailReplyRate ?? 0} color="#8b5cf6" />
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+          <h3 className="text-[13px] font-bold text-slate-900 mb-3">Lead progress</h3>
+          <div className="flex items-baseline justify-between mb-1.5">
+            <span className="text-[12px] font-semibold text-slate-700">{fmt(c?.finished ?? 0)} of {fmt(c?.totalUsers ?? 0)} finished</span>
+            <span className="text-[15px] font-extrabold tabular-nums text-[#0a66c2]">{done}%</span>
+          </div>
+          <div className="h-2 bg-slate-100 rounded-full overflow-hidden mb-4"><div className="h-full rounded-full bg-[#0a66c2]" style={{ width: `${done}%` }} /></div>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {[{ l: "In progress", v: c?.inProgress ?? 0, cl: "text-slate-700" }, { l: "Finished", v: c?.finished ?? 0, cl: "text-emerald-600" }, { l: "Failed", v: c?.failed ?? 0, cl: "text-rose-500" }].map((x) => (
+              <div key={x.l} className="rounded-xl bg-slate-50 py-2.5">
+                <p className={`text-[18px] font-extrabold tabular-nums ${x.cl}`}>{fmt(x.v)}</p>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{x.l}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+        <h3 className="text-[13px] font-bold text-slate-900 mb-3">Sender accounts <span className="text-[11px] font-normal text-slate-400">({(data.senders || []).length})</span></h3>
+        {(data.senders || []).length === 0 ? (
+          <p className="text-[12px] text-slate-400">No sender accounts resolved for this campaign.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {data.senders!.map((s) => (
+              <li key={s.id} className="py-2.5 flex items-center justify-between gap-3">
+                <span className="text-[13px] font-medium text-slate-800 truncate">{s.name}</span>
+                <span className="flex items-center gap-2 shrink-0 text-[11px]">
+                  {s.activeCampaigns != null && <span className="text-slate-400 tabular-nums">{s.activeCampaigns} active</span>}
+                  <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${s.authIsValid === false ? "bg-rose-50 text-rose-600" : "bg-emerald-50 text-emerald-700"}`}>{s.authIsValid === false ? "Auth invalid" : "Connected"}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AnalyticsTab({ data, days, setDays, loading }: { data: Intel; days: number; setDays: (d: number) => void; loading: boolean }) {
+  const f = data.funnel;
+  const stages = [
+    { label: "Connection requests sent", value: f?.sent ?? 0, color: "#94a3b8" },
+    { label: "Connections accepted", value: f?.accepted ?? 0, color: "#0a66c2" },
+    { label: "Messages started", value: f?.messaged ?? 0, color: "#6366f1" },
+    { label: "Replies", value: f?.replied ?? 0, color: "#10b981" },
+    { label: "Interested", value: f?.interested ?? 0, color: "#f59e0b" },
+  ];
+  const max = Math.max(1, ...stages.map((s) => s.value));
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <h3 className="text-[13px] font-bold text-slate-900">Funnel &amp; activity {loading && <Loader2 size={12} className="animate-spin inline ml-1.5 text-slate-400" />}</h3>
+        <div className="inline-flex items-center gap-1 bg-slate-100 rounded-lg p-0.5">
+          {[7, 14, 30, 90].map((d) => (
+            <button key={d} onClick={() => setDays(d)} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${days === d ? "bg-white text-[#0a66c2] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{d}d</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5 space-y-2.5">
+        {stages.map((s, i) => {
+          const prev = i > 0 ? stages[i - 1].value : 0;
+          const conv = i > 0 && prev > 0 ? Math.round((s.value / prev) * 100) : null;
+          return (
+            <div key={s.label}>
+              <div className="flex items-baseline justify-between mb-1">
+                <span className="text-[12px] font-semibold text-slate-700">{s.label}</span>
+                <span className="text-[12.5px] font-extrabold tabular-nums text-slate-900">{fmt(s.value)}{conv != null && <span className="text-[10.5px] font-normal text-slate-400 ml-1.5">{conv}%</span>}</span>
+              </div>
+              <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.max(2, (s.value / max) * 100)}%`, background: s.color }} /></div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+        <h3 className="text-[13px] font-bold text-slate-900 mb-3">Daily activity</h3>
+        <DailyChart series={data.series || []} />
+      </div>
+    </div>
+  );
+}
+
+function SequenceTab({ data }: { data: Intel }) {
+  const steps = data.steps || [];
+  if (steps.length === 0) {
+    return <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 text-center text-[12.5px] text-slate-400">Sequence steps for this campaign aren&apos;t exposed by HeyReach — open it in HeyReach to edit the sequence.</div>;
+  }
+  return (
+    <div className="space-y-2.5">
+      {steps.map((s, i) => (
+        <div key={i} className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
+          <div className="flex items-center gap-2.5 mb-1.5">
+            <span className="w-6 h-6 rounded-full bg-[#0a66c2]/10 text-[#0a66c2] text-[11px] font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+            <span className="text-[13px] font-bold text-slate-900">{s.type.replace(/_/g, " ")}</span>
+            {s.delayDays > 0 && <span className="text-[11px] text-slate-400">· wait {s.delayDays} day{s.delayDays === 1 ? "" : "s"}</span>}
+          </div>
+          {s.subject && <p className="text-[12.5px] font-semibold text-slate-700 ml-[34px]">{s.subject}</p>}
+          {s.message ? <p className="text-[12.5px] text-slate-600 whitespace-pre-wrap ml-[34px] mt-0.5">{s.message}</p> : (!s.subject && <p className="text-[12px] text-slate-400 ml-[34px]">No message body.</p>)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ConversationsTab({ data }: { data: Intel }) {
+  const convos = data.conversations || [];
+  if (convos.length === 0) {
+    return <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 text-center text-[12.5px] text-slate-400">No LinkedIn conversations for this campaign yet.</div>;
+  }
+  return (
+    <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+      <h3 className="text-[13px] font-bold text-slate-900 mb-3">Conversations <span className="text-[11px] font-normal text-slate-400">({fmt(data.conversationsTotal || convos.length)})</span></h3>
+      <ul className="divide-y divide-slate-100">
+        {convos.map((cv, i) => {
+          const corr = (cv.correspondentProfile || cv.lead || cv.profile || {}) as Record<string, unknown>;
+          const name = str(corr, ["name", "fullName", "firstName"]) || str(cv, ["name", "leadName"]) || "LinkedIn contact";
+          const headline = str(corr, ["headline", "occupation", "position"]);
+          const last = str(cv, ["lastMessageText", "lastMessage", "message", "snippet"]);
+          return (
+            <li key={i} className="py-2.5 flex items-start gap-2.5">
+              <span className="w-8 h-8 rounded-full bg-[#0a66c2]/10 text-[#0a66c2] flex items-center justify-center text-[12px] font-bold shrink-0">{name.charAt(0).toUpperCase()}</span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold text-slate-900 truncate">{name}</p>
+                {headline && <p className="text-[11px] text-slate-400 truncate">{headline}</p>}
+                {last && <p className="text-[11.5px] text-slate-600 truncate mt-0.5">{last}</p>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function DailyChart({ series }: { series: Array<{ date: string; connectionsSent: number; connectionsAccepted: number; replies: number }> }) {
+  if (series.length === 0) return <div className="h-[160px] flex items-center justify-center text-[11.5px] text-slate-400">No activity in this range.</div>;
+  const w = 720, h = 180, padL = 28, padR = 12, padT = 12, padB = 22;
+  const innerW = w - padL - padR, innerH = h - padT - padB;
+  const max = Math.max(1, ...series.flatMap((s) => [s.connectionsSent, s.connectionsAccepted, s.replies]));
+  const n = series.length;
+  const xFor = (i: number) => padL + (i / Math.max(1, n - 1)) * innerW;
+  const yFor = (v: number) => padT + innerH - (v / max) * innerH;
+  const line = (key: "connectionsSent" | "connectionsAccepted" | "replies") => series.map((s, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(s[key]).toFixed(1)}`).join(" ");
+  const lines = [
+    { key: "connectionsSent" as const, color: "#cbd5e1", label: "Sent" },
+    { key: "connectionsAccepted" as const, color: "#0a66c2", label: "Accepted" },
+    { key: "replies" as const, color: "#10b981", label: "Replies" },
+  ];
+  return (
+    <div>
+      <div className="flex items-center gap-3 mb-1 text-[10.5px] justify-end">
+        {lines.map((l) => <span key={l.key} className="inline-flex items-center gap-1 text-slate-500"><span className="w-2.5 h-2.5 rounded-full" style={{ background: l.color }} /> {l.label}</span>)}
+      </div>
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto">
+        {Array.from({ length: 4 }, (_, i) => { const y = padT + (i / 3) * innerH; return <line key={i} x1={padL} x2={padL + innerW} y1={y} y2={y} stroke="#eef2f7" strokeDasharray="3 4" />; })}
+        {lines.map((l) => <path key={l.key} d={line(l.key)} fill="none" stroke={l.color} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" />)}
+      </svg>
+    </div>
+  );
+}

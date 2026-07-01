@@ -144,6 +144,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const isPod = user?.role === "pod" || user?.role === "admin" || user?.role === "superadmin";
   const [campaignChannel, setCampaignChannel] = useState<Channel>("email");
   const [inboxChannel, setInboxChannel] = useState<Channel>("email");
+  // Stable node so MemoClientInbox stays memoized while the channel toggle lives in its header.
+  const inboxHeaderLeft = useMemo(() => (isPod ? <ChannelToggle value={inboxChannel} onChange={setInboxChannel} size="sm" /> : undefined), [isPod, inboxChannel]);
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
   const canEdit = isPod && canWriteThis;
   const project = projects.find((p) => p.id === id);
@@ -1456,13 +1458,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               </div>
             ) : (
               <div className="h-full flex flex-col">
-                {isPod && (
-                  <div className="shrink-0 px-8 py-2.5 border-b border-slate-200 bg-white flex items-center gap-2">
-                    <ChannelToggle value={inboxChannel} onChange={setInboxChannel} size="sm" />
-                    <span className="text-[11.5px] text-slate-400">Email inbox</span>
-                  </div>
-                )}
-                <div className="flex-1 min-h-0"><MemoClientInbox projectId={project.id} actorEmail={user?.email || ""} /></div>
+                <div className="flex-1 min-h-0"><MemoClientInbox projectId={project.id} actorEmail={user?.email || ""} headerLeft={inboxHeaderLeft} /></div>
               </div>
             )}
           </div>

@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { Loader2, Users, MessageSquare, Send, ThumbsUp, Search, BarChart3, Settings2, Check, X, Plus, Trash2, Play, Pause, ChevronLeft, ChevronRight } from "lucide-react";
+import type { LeadInput } from "@/components/client/campaign-setup-wizard";
+import HeyReachCampaignIntelligence from "./heyreach-campaign-intelligence";
+
+const ClientLeadsPicker = dynamic(() => import("@/components/client/client-leads"), { ssr: false });
 
 type Summary = {
   configured: boolean;
@@ -90,6 +95,7 @@ function NotLinked({ canManage }: { canManage: boolean }) {
 // ── Dashboard (LinkedIn tab) ────────────────────────────────────────────────
 export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string; actorEmail: string }) {
   const { summary, loading } = useSummary(projectId, actorEmail);
+  const [intel, setIntel] = useState<{ id: number; name: string } | null>(null);
   const k = summary?.kpis;
   const cards = [
     { label: "Connections Accepted", value: k?.connectionsAccepted ?? 0, icon: Users, accent: "#0a66c2" },
@@ -160,18 +166,31 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
             ) : (
               <ul className="divide-y divide-slate-100">
                 {summary!.topCampaigns!.map((c) => (
-                  <li key={c.id} className="py-2.5 flex items-center justify-between gap-3">
-                    <span className="text-[13px] font-medium text-slate-800 truncate">{c.name}</span>
-                    <span className="flex items-center gap-3 shrink-0 text-[11.5px] text-slate-500 tabular-nums">
-                      <span>{fmt(c.totalUsers)} leads</span>
-                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-600">{c.status}</span>
-                    </span>
+                  <li key={c.id}>
+                    <button onClick={() => setIntel({ id: c.id, name: c.name })} className="w-full py-2.5 flex items-center justify-between gap-3 text-left group/row" title="View campaign intelligence">
+                      <span className="text-[13px] font-medium text-slate-800 truncate group-hover/row:text-[#0a66c2]">{c.name}</span>
+                      <span className="flex items-center gap-3 shrink-0 text-[11.5px] text-slate-500 tabular-nums">
+                        <span>{fmt(c.totalUsers)} leads</span>
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-600">{c.status}</span>
+                        <BarChart3 size={12} className="text-[#0a66c2]" />
+                      </span>
+                    </button>
                   </li>
                 ))}
               </ul>
             )}
           </div>
         </>
+      )}
+
+      {intel && (
+        <HeyReachCampaignIntelligence
+          projectId={projectId}
+          actorEmail={actorEmail}
+          campaignId={intel.id}
+          campaignName={intel.name}
+          onClose={() => setIntel(null)}
+        />
       )}
     </div>
   );
@@ -250,6 +269,7 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [savingMap, setSavingMap] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [intel, setIntel] = useState<{ id: number; name: string } | null>(null);
 
   // Warm the senders/lists cache so the create wizard opens instantly.
   useEffect(() => { if (canManage) fetchResources(actorEmail).catch(() => {}); }, [actorEmail, canManage]);
@@ -327,11 +347,12 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
             const canResume = status === "PAUSED" || status === "FAILED" || status === "FINISHED";
             return (
               <div key={c.id} className="p-4 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[13.5px] font-semibold text-slate-900 truncate">{c.name}</p>
+                <button onClick={() => setIntel({ id: c.id, name: c.name })} className="min-w-0 text-left group/row" title="View campaign intelligence">
+                  <p className="text-[13.5px] font-semibold text-slate-900 truncate group-hover/row:text-[#0a66c2]">{c.name}</p>
                   <p className="text-[11.5px] text-slate-500 tabular-nums mt-0.5">{fmt(c.totalUsers)} leads · {fmt(c.inProgress)} in progress · {fmt(c.finished)} finished</p>
-                </div>
+                </button>
                 <div className="flex items-center gap-2 shrink-0">
+                  <button onClick={() => setIntel({ id: c.id, name: c.name })} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-[#0a66c2] bg-[#0a66c2]/5 hover:bg-[#0a66c2]/10 rounded-lg"><BarChart3 size={12} /> Intelligence</button>
                   <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded bg-slate-100 text-slate-600">{status}</span>
                   {canManage && (canStart || canPause || canResume) && (
                     <button
@@ -384,6 +405,16 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
           </div>
         </>
       )}
+
+      {intel && (
+        <HeyReachCampaignIntelligence
+          projectId={projectId}
+          actorEmail={actorEmail}
+          campaignId={intel.id}
+          campaignName={intel.name}
+          onClose={() => setIntel(null)}
+        />
+      )}
     </div>
   );
 }
@@ -432,7 +463,7 @@ function CreateCampaignWizard({ projectId, actorEmail, onClose, onCreated }: { p
   const [schedule, setSchedule] = useState<Schedule>(DEFAULT_SCHEDULE);
   const [newListName, setNewListName] = useState("");
   const [creatingList, setCreatingList] = useState(false);
-  const [leadUrls, setLeadUrls] = useState("");
+  const [staged, setStaged] = useState<LeadInput[]>([]);
   const [addingLeads, setAddingLeads] = useState(false);
   const [addMsg, setAddMsg] = useState("");
   const [launch, setLaunch] = useState(false);
@@ -466,18 +497,25 @@ function CreateCampaignWizard({ projectId, actorEmail, onClose, onCreated }: { p
     } catch { setError("Failed to create list"); } finally { setCreatingList(false); }
   }
 
+  const stagedWithUrl = useMemo(() => staged.filter((l) => (l.linkedin_url || "").trim()), [staged]);
+  const stagedKeys = useMemo(() => staged.map((l) => l.linkedin_url || l.email), [staged]);
+  const onPickLeads = useCallback((rows: LeadInput[]) => setStaged(rows), []);
+
   async function addLeads() {
     if (listId === "") { setError("Select or create a lead list first."); return; }
-    if (!leadUrls.trim()) { setError("Paste at least one lead."); return; }
+    if (stagedWithUrl.length === 0) { setError("Select at least one verified lead that has a LinkedIn URL."); return; }
     setAddingLeads(true); setError(""); setAddMsg("");
     try {
-      const r = await fetch("/api/heyreach/campaigns", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, action: "addLeads", listId: Number(listId), profileUrls: leadUrls }) });
+      const profileUrls = stagedWithUrl
+        .map((l) => `${[l.first_name, l.last_name].filter(Boolean).join(" ")}, ${(l.linkedin_url || "").trim()}`)
+        .join("\n");
+      const r = await fetch("/api/heyreach/campaigns", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, action: "addLeads", listId: Number(listId), profileUrls }) });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Failed to add leads"); return; }
       const added = j.addedLeadsCount ?? 0, updated = j.updatedLeadsCount ?? 0, failed = j.failedLeadsCount ?? 0, invalid = j.invalidCount ?? 0, noName = j.noNameCount ?? 0;
       const skips = [invalid ? `${invalid} invalid URL` : "", noName ? `${noName} missing name` : ""].filter(Boolean).join(", ");
-      if (added === 0 && updated === 0) setError(`No leads added${skips ? ` — skipped ${skips}` : " — check the profile URLs"}.`);
-      else { setAddMsg(`Added ${added}, updated ${updated}${failed ? `, failed ${failed}` : ""}${skips ? `, skipped ${skips}` : ""}.`); setLeadUrls(""); }
+      if (added === 0 && updated === 0) setError(`No leads added${skips ? ` — skipped ${skips}` : " — check the verified leads have valid LinkedIn URLs"}.`);
+      else setAddMsg(`Added ${added}, updated ${updated}${failed ? `, failed ${failed}` : ""}${skips ? `, skipped ${skips}` : ""}.`);
       await loadResources();
     } catch { setError("Failed to add leads"); } finally { setAddingLeads(false); }
   }
@@ -594,13 +632,23 @@ function CreateCampaignWizard({ projectId, actorEmail, onClose, onCreated }: { p
                     <button onClick={createList} disabled={creatingList || !newListName.trim()} className="px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{creatingList && <Loader2 size={12} className="animate-spin" />} Create list</button>
                   </div>
                 </div>
-                <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-                  <p className="text-[11px] font-semibold text-slate-600 mb-1.5">Add leads to {listId === "" ? "the selected list" : `“${selectedList?.name || "list"}” (${selectedList?.count ?? 0} now)`} <span className="font-normal text-slate-400">— a campaign on an empty list won&apos;t run</span></p>
-                  <textarea value={leadUrls} onChange={(e) => setLeadUrls(e.target.value)} rows={4} placeholder={"One lead per line — needs a first AND last name:\nJane Doe, https://www.linkedin.com/in/janedoe\nJohn Smith, https://www.linkedin.com/in/johnsmith"} className="w-full px-2.5 py-1.5 text-[12px] bg-white border border-slate-200 rounded-md focus:outline-none focus:border-[#0a66c2] resize-y" />
-                  <div className="flex items-center justify-between gap-2 mt-1.5">
-                    <span className="text-[11px] text-emerald-600">{addMsg}</span>
-                    <button onClick={addLeads} disabled={addingLeads || listId === "" || !leadUrls.trim()} className="px-3 py-1.5 text-[12px] font-semibold text-white bg-[#0a66c2] hover:bg-[#0959ab] rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{addingLeads && <Loader2 size={12} className="animate-spin" />} Add leads</button>
+                <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+                  <div className="px-3 py-2.5 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between gap-2 flex-wrap">
+                    <div className="min-w-0">
+                      <p className="text-[11.5px] font-semibold text-slate-700">Pick from your Verified Database <span className="font-normal text-slate-400">— only verified leads with a LinkedIn URL can be added</span></p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">Adding to {listId === "" ? "the selected list" : `“${selectedList?.name || "list"}” (${selectedList?.count ?? 0} now)`}{stagedWithUrl.length > 0 ? ` · ${stagedWithUrl.length} selected` : ""}{addMsg ? <span className="text-emerald-600 font-semibold"> · ✓ {addMsg}</span> : null}</p>
+                    </div>
+                    <button onClick={addLeads} disabled={addingLeads || listId === "" || stagedWithUrl.length === 0} className="px-3 py-1.5 text-[12px] font-semibold text-white bg-[#0a66c2] hover:bg-[#0959ab] rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5 shrink-0">{addingLeads ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Add {stagedWithUrl.length > 0 ? `${stagedWithUrl.length} ` : ""}to list</button>
                   </div>
+                  <ClientLeadsPicker
+                    projectId={projectId}
+                    clientName=""
+                    actorEmail={actorEmail}
+                    verifiedOnly
+                    hideStats
+                    isAdmin
+                    pickMode={{ channel: "linkedin", onStage: onPickLeads, selectedEmails: stagedKeys, label: "Add to campaign" }}
+                  />
                 </div>
               </div>
             ) : cur === "Sequence" ? (

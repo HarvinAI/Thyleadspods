@@ -141,7 +141,7 @@ function portalInboxKey(projectId: string, campaign: "all" | number, folder: str
   return `${projectId}|${campaign}|${folder}|${q}`;
 }
 
-export default function ClientInbox({ projectId, actorEmail, readOnly = false }: { projectId: string; actorEmail?: string; readOnly?: boolean }) {
+export default function ClientInbox({ projectId, actorEmail, readOnly = false, headerLeft }: { projectId: string; actorEmail?: string; readOnly?: boolean; headerLeft?: React.ReactNode }) {
   const [members, setMembers] = useState<Member[]>([]);
   useEffect(() => {
     if (!actorEmail) return;
@@ -500,8 +500,9 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false }:
 
   return (
     <section className="h-full flex flex-col bg-white overflow-hidden">
-      <header className="bg-white border-b border-slate-200 px-5 py-3 flex items-center justify-between shrink-0">
+      <header className="bg-white border-b border-slate-200 px-5 py-2.5 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
+          {headerLeft && <div className="flex items-center gap-2.5 pr-2.5 mr-0.5 border-r border-slate-200">{headerLeft}</div>}
           <div className="w-8 h-8 rounded-lg bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center">
             <Inbox size={15} />
           </div>

@@ -26,6 +26,7 @@ export type LeadInput = {
   phone_number?: string;
   website?: string;
   job_title?: string;
+  linkedin_url?: string;
   custom_fields?: Record<string, string>;
 };
 

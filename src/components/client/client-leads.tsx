@@ -122,7 +122,7 @@ type LeadListResponse = {
   verifiedAccounts?: number;
 };
 
-export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false, isAdmin = false, canDnc = false, readOnly = false, pickMode }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean; isAdmin?: boolean; canDnc?: boolean; readOnly?: boolean; pickMode?: { onStage: (leads: LeadInput[]) => void; selectedEmails?: string[]; label?: string } }) {
+export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false, isAdmin = false, canDnc = false, readOnly = false, pickMode }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean; isAdmin?: boolean; canDnc?: boolean; readOnly?: boolean; pickMode?: { onStage: (leads: LeadInput[]) => void; selectedEmails?: string[]; label?: string; channel?: "email" | "linkedin" } }) {
   const { user: authUser } = useAuth();
   const canRemoveVerified = authUser?.role === "superadmin";
   const { data, loading, refreshing, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
@@ -341,12 +341,28 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     for (const v of Object.values(r.extras || {})) { const s = String(v || "").trim(); if (EMAIL_RE.test(s)) return s.toLowerCase(); }
     return "";
   };
+  // LinkedIn pick mode (HeyReach campaigns): leads are staged by their LinkedIn
+  // profile URL instead of email. Rows without one can't be added.
+  const requireLinkedin = pickMode?.channel === "linkedin";
+  const linkedinOfRow = (r: LeadRow): string => {
+    const ex = r.extras || {};
+    const direct = String(ex["contact_linkedin"] || "").trim();
+    if (direct) return direct;
+    for (const [k, val] of Object.entries(ex)) {
+      const s = String(val || "").trim();
+      if (/linkedin\.com\/in\//i.test(s) && !/company|school|org/i.test(k)) return s;
+    }
+    return "";
+  };
+  const rowPickable = (r: LeadRow): boolean => !requireLinkedin || !!linkedinOfRow(r);
+
   const selectedEmails = useMemo(() => Array.from(new Set(filtered.filter((r) => selected.has(r.id) && !r.leadDnc && !r.inboxDnc && !r.accountDnc).map(emailOfRow).filter(Boolean))), [filtered, selected]);
   const selectedDncCount = useMemo(() => filtered.filter((r) => selected.has(r.id) && r.leadDnc).length, [filtered, selected]);
 
   const buildLeadInput = useCallback((r: LeadRow): LeadInput | null => {
     const email = emailOfRow(r);
-    if (!email) return null;
+    const linkedin = linkedinOfRow(r);
+    if (requireLinkedin ? !linkedin : !email) return null;
     const ex = r.extras || {};
     const full = String(ex["full_name"] || "").trim();
     const first = String(ex["first_name"] || "").trim() || (full ? full.split(/\s+/)[0] : "");
@@ -361,13 +377,16 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       company_name: company || undefined,
       website: website || undefined,
       job_title: title || undefined,
+      linkedin_url: linkedin || undefined,
       custom_fields: title ? { title } : undefined,
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requireLinkedin]);
 
   const selectedLeadInputs = useMemo(
-    () => filtered.filter((r) => selected.has(r.id) && !r.leadDnc && !r.inboxDnc && !r.accountDnc).map(buildLeadInput).filter((x): x is LeadInput => !!x),
-    [filtered, selected, buildLeadInput],
+    () => filtered.filter((r) => selected.has(r.id) && !r.leadDnc && !r.inboxDnc && !r.accountDnc && rowPickable(r)).map(buildLeadInput).filter((x): x is LeadInput => !!x),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filtered, selected, buildLeadInput, requireLinkedin],
   );
 
   const pickOnStage = pickMode?.onStage;
@@ -378,7 +397,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     if (want.length > 0 && rows.length === 0) return;
     if (want.length > 0) {
       const wantSet = new Set(want.map((e) => e.toLowerCase()));
-      const ids = rows.filter((r) => wantSet.has(emailOfRow(r))).map((r) => r.id);
+      const ids = rows.filter((r) => wantSet.has(emailOfRow(r)) || (requireLinkedin && wantSet.has(linkedinOfRow(r).toLowerCase()))).map((r) => r.id);
       if (ids.length > 0) setSelected(new Set(ids));
     }
     setPickReady(true);
@@ -582,11 +601,19 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   }, [filtered, pickMode, selected]);
   const visibleRows = useMemo(() => orderedFiltered.slice(0, RENDER_CAP), [orderedFiltered]);
   const capped = filtered.length > RENDER_CAP;
-  const selectedVisible = useMemo(() => filteredIds.filter((id) => selected.has(id)), [filteredIds, selected]);
-  const allVisibleSelected = filteredIds.length > 0 && selectedVisible.length === filteredIds.length;
+  // In LinkedIn pick mode, select-all and its counters only span rows with a LinkedIn URL.
+  const selectableIds = useMemo(() => (requireLinkedin ? filtered.filter(rowPickable).map((r) => r.id) : filteredIds),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filtered, filteredIds, requireLinkedin]);
+  const selectedVisible = useMemo(() => selectableIds.filter((id) => selected.has(id)), [selectableIds, selected]);
+  const allVisibleSelected = selectableIds.length > 0 && selectedVisible.length === selectableIds.length;
   const someVisibleSelected = selectedVisible.length > 0 && !allVisibleSelected;
 
   function toggleRow(id: string) {
+    if (requireLinkedin) {
+      const r = filtered.find((x) => x.id === id);
+      if (r && !rowPickable(r)) return;
+    }
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
@@ -597,9 +624,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     setSelected((prev) => {
       const next = new Set(prev);
       if (allVisibleSelected) {
-        for (const id of filteredIds) next.delete(id);
+        for (const id of selectableIds) next.delete(id);
       } else {
-        for (const id of filteredIds) next.add(id);
+        for (const id of selectableIds) next.add(id);
       }
       return next;
     });
@@ -1011,11 +1038,12 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               {visibleRows.map((r, i) => {
                 const isSelected = selected.has(r.id);
                 const isFocused = highlightId === r.id;
+                const noLinkedin = requireLinkedin && !rowPickable(r);
                 return (
                 <tr
                   key={r.id || i}
                   ref={(el) => { if (el && r.id) rowRefs.current.set(r.id, el); }}
-                  className={`group transition-colors ${isFocused ? "bg-violet-50 ring-2 ring-inset ring-[#6800FF]" : isSelected ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}
+                  className={`group transition-colors ${isFocused ? "bg-violet-50 ring-2 ring-inset ring-[#6800FF]" : isSelected ? "bg-violet-50/40" : "hover:bg-slate-50/70"} ${noLinkedin ? "opacity-55" : ""}`}
                 >
                   <td className={`sticky left-0 z-10 w-10 px-3 py-2.5 text-center border-b border-r border-slate-100 border-r-slate-200 ${isSelected ? "bg-violet-50/40" : "bg-white group-hover:bg-slate-50/70"}`}>
                     {!readOnly && (
@@ -1023,8 +1051,10 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       type="checkbox"
                       aria-label={`Select lead ${i + 1}`}
                       checked={isSelected}
+                      disabled={noLinkedin}
                       onChange={() => toggleRow(r.id)}
-                      className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
+                      title={noLinkedin ? "No LinkedIn profile URL — can't be added to a LinkedIn campaign" : undefined}
+                      className={`w-3.5 h-3.5 accent-[#6800FF] ${noLinkedin ? "cursor-not-allowed" : "cursor-pointer"}`}
                     />
                     )}
                   </td>
@@ -1039,7 +1069,12 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                             <LeadAvatar name={v} />
                             <div className="min-w-0">
                               <span className="text-[13px] font-semibold text-slate-800 truncate block">{v || "—"}</span>
-                              {r.leadCode && <span className="text-[10px] font-medium text-slate-400 tabular-nums">{r.leadCode}</span>}
+                              <span className="flex items-center gap-1.5">
+                                {r.leadCode && <span className="text-[10px] font-medium text-slate-400 tabular-nums">{r.leadCode}</span>}
+                                {requireLinkedin && (noLinkedin
+                                  ? <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded" title="No LinkedIn profile URL on this lead">No LinkedIn</span>
+                                  : <span className="text-[9px] font-bold uppercase tracking-wider text-[#0a66c2] bg-[#0a66c2]/10 px-1.5 py-0.5 rounded" title="Has a LinkedIn profile URL">in</span>)}
+                              </span>
                             </div>
                           </div>
                         </td>
