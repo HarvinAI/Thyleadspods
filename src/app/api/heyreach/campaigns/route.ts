@@ -116,7 +116,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: why, invalidCount, noNameCount }, { status: 400 });
     }
     try {
-      const res = await heyreachAddLeadsToList(listId, leads.slice(0, 100));
+      const res = await heyreachAddLeadsToList(listId, leads);
       invalidateCached("heyreach-lists");
       return NextResponse.json({ ok: true, ...res, requested: leads.length, invalidCount, noNameCount });
     } catch (e) {

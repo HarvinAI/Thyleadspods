@@ -382,11 +382,31 @@ export function parseLeadLine(raw: string): HeyreachLeadInput | { error: "nourl"
   return { profileUrl, firstName: first, lastName: last };
 }
 
-export async function heyreachAddLeadsToList(listId: number, leads: HeyreachLeadInput[]): Promise<{ addedLeadsCount?: number; updatedLeadsCount?: number; failedLeadsCount?: number }> {
+// HeyReach's AddLeadsToListV2 accepts at most 100 leads per call, so send in
+// batches of 100 and sum the counts. One failing batch doesn't lose the rest.
+export async function heyreachAddLeadsToList(listId: number, leads: HeyreachLeadInput[]): Promise<{ addedLeadsCount: number; updatedLeadsCount: number; failedLeadsCount: number }> {
   const norm = leads
     .map((l) => ({ ...l, profileUrl: normalizeLinkedInProfileUrl(l.profileUrl) }))
     .filter((l): l is HeyreachLeadInput => !!l.profileUrl);
-  return hrWrite("/list/AddLeadsToListV2", { listId, leads: norm });
+  const CHUNK = 100;
+  const totals = { addedLeadsCount: 0, updatedLeadsCount: 0, failedLeadsCount: 0 };
+  let anyOk = false;
+  let lastError: unknown = null;
+  for (let i = 0; i < norm.length; i += CHUNK) {
+    const batch = norm.slice(i, i + CHUNK);
+    try {
+      const res = await hrWrite<{ addedLeadsCount?: number; updatedLeadsCount?: number; failedLeadsCount?: number }>("/list/AddLeadsToListV2", { listId, leads: batch });
+      totals.addedLeadsCount += res?.addedLeadsCount || 0;
+      totals.updatedLeadsCount += res?.updatedLeadsCount || 0;
+      totals.failedLeadsCount += res?.failedLeadsCount || 0;
+      anyOk = true;
+    } catch (e) {
+      lastError = e;
+      totals.failedLeadsCount += batch.length;
+    }
+  }
+  if (!anyOk && lastError) throw lastError;
+  return totals;
 }
 
 export async function heyreachPauseCampaign(campaignId: number): Promise<unknown> {
