@@ -87,6 +87,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Your account has been rejected." }, { status: 403 });
   }
 
+  UserModel.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }).catch(() => {});
+
   return NextResponse.json({
     user: {
       name: user.name,

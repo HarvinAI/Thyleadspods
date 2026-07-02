@@ -110,6 +110,8 @@ async function createPortalUser(project: { id: string; clientName?: string; clie
     password,
     role: "client",
     projectId: project.id,
+    orgId: project.id,
+    orgRole: "org_admin",
     status: "approved",
     verified: true,
   });

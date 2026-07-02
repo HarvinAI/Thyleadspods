@@ -18,6 +18,9 @@ const UserSchema = new Schema({
   status: { type: String, enum: ["approved", "pending", "rejected"], default: "approved" },
   accessTabs: { type: [String], default: undefined },
   clientAccess: { type: Schema.Types.Mixed, default: undefined },
+  orgId: { type: String, default: "" },
+  orgRole: { type: String, enum: ["", "org_admin", "member"], default: "" },
+  lastLoginAt: { type: Date, default: undefined },
   createdAt: { type: Date, default: Date.now },
 }, { strict: false });
 

@@ -7,6 +7,7 @@ import Project from "@/lib/models/project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { sendEmail } from "@/lib/onboarding/email";
 import { ensureClientPortalUser } from "@/lib/client-portal-user";
+import { ensureOrganization } from "@/lib/org";
 import PortalCredentialSend from "@/lib/models/portal-credential-send";
 
 export const maxDuration = 60;
@@ -86,6 +87,9 @@ export async function POST(req: NextRequest) {
   const portalPassword = generatePassword();
   const hashed = await bcrypt.hash(portalPassword, 10);
   await UserModel.updateOne({ projectId: project.id, role: "client" }, { $set: { password: hashed } });
+
+  // Turn this client into an Organization with the portal login as its Org Admin.
+  await ensureOrganization({ id: project.id, clientName: project.clientName, clientId: project.clientId, adminEmail: portalEmail }, actor).catch(() => null);
 
   const portalUrl = `${originFromReq(req)}/`;
   const subject = `${project.clientName || "Your"} — your Thyleads portal access`;

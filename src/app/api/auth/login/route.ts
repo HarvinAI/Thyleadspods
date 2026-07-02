@@ -69,6 +69,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (user.role === "client") {
+    UserModel.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }).catch(() => {});
     return NextResponse.json({ user: clientUserPayload(user) });
   }
 
