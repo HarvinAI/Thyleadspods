@@ -37,6 +37,9 @@ export const ALL_PORTAL_TABS = [
 
 export type PortalTab = (typeof ALL_PORTAL_TABS)[number];
 
+// "team" is auto-shown to Org Admins, not a per-project toggle in admin settings.
+export const CONFIGURABLE_PORTAL_TABS: PortalTab[] = ALL_PORTAL_TABS.filter((t) => t !== "team");
+
 export const PORTAL_TAB_DEFAULTS: PortalTab[] = ["meetings", "onboarding"];
 
 export const PORTAL_TAB_LABELS: Record<PortalTab, string> = {

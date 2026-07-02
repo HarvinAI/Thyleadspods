@@ -10,7 +10,7 @@ import { accountDemoScore } from "@/lib/account-score";
 import { groupAccountRows, pickDisplayDomain, normalizeDomain } from "@/lib/accounts-domain";
 import { useCachedFetch, prefetch } from "@/lib/use-cached-fetch";
 import { meetingsKey, tabPrefetchKeys } from "@/lib/tab-endpoints";
-import { ALL_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs, type PortalTab } from "@/lib/data-types";
+import { ALL_PORTAL_TABS, CONFIGURABLE_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs, type PortalTab } from "@/lib/data-types";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
@@ -704,7 +704,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <Settings2 size={13} className="shrink-0 text-slate-500" />
                     <span className="font-semibold">Client portal</span>
                   </span>
-                  <span className="text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded bg-violet-50 text-[#6800FF]">{effectivePortalTabs(project).length}/{ALL_PORTAL_TABS.length}</span>
+                  <span className="text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded bg-violet-50 text-[#6800FF]">{effectivePortalTabs(project).length}/{CONFIGURABLE_PORTAL_TABS.length}</span>
                 </button>
                 <p className="text-[10px] text-slate-400 px-2.5 mt-1 leading-snug">
                   Client sees: <span className="text-slate-600">{effectivePortalTabs(project).map((k) => PORTAL_TAB_LABELS[k]).join(", ")}</span>
@@ -715,7 +715,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               <button
                 onClick={() => setVisibilityOpen(true)}
                 className="mt-3 w-full p-2 rounded-lg text-slate-500 hover:text-[#6800FF] hover:bg-slate-100 transition-colors flex items-center justify-center"
-                title={`Client portal (${effectivePortalTabs(project).length}/${ALL_PORTAL_TABS.length})`}
+                title={`Client portal (${effectivePortalTabs(project).length}/${CONFIGURABLE_PORTAL_TABS.length})`}
               >
                 <Settings2 size={14} />
               </button>
@@ -1558,6 +1558,7 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
     reports: "Periodic performance reports for the client's campaigns",
     mailboxes: "Sending mailboxes, domains, and SMTP servers",
     onboarding: "Onboarding form + project document uploads",
+    team: "Org Admin's team members and seat management",
   };
 
   function toggle(tab: PortalTab) {
@@ -1587,7 +1588,7 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
           <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={15} /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-1.5">
-          {ALL_PORTAL_TABS.map((tab) => {
+          {CONFIGURABLE_PORTAL_TABS.map((tab) => {
             const on = selected.has(tab);
             return (
               <button
@@ -1610,7 +1611,7 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
           })}
         </div>
         <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center justify-between gap-2">
-          <p className="text-[11px] text-slate-500">{selected.size} of {ALL_PORTAL_TABS.length} tabs visible to the client</p>
+          <p className="text-[11px] text-slate-500">{selected.size} of {CONFIGURABLE_PORTAL_TABS.length} tabs visible to the client</p>
           <div className="flex items-center gap-2">
             <button onClick={onClose} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg">Cancel</button>
             <button onClick={save} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
