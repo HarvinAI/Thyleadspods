@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Search, Target, CheckCircle2, AlertTriangle, AlertCircle, Users, CalendarDays } from "lucide-react";
-import { MEETING_STATUS_OPTIONS } from "@/lib/meeting-status";
+import { Loader2, Target, CheckCircle2, AlertTriangle, AlertCircle, Users, CalendarDays } from "lucide-react";
 
 type Member = {
   email: string; name: string; target: number; weeklyTarget: number;
@@ -10,7 +9,6 @@ type Member = {
   completionPct: number; expected: number; health: "green" | "amber" | "red" | null; healthPct: number;
 };
 type Agg = { assigned: number; closed: number; scheduled: number; pipeline: number };
-type Meeting = { id: string; company: string; contact: string; date: string; status: string; assignee: string };
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const HEALTH = {
@@ -25,13 +23,10 @@ export default function OrgPerformancePanel({ actorEmail }: { projectId: string;
   const [year, setYear] = useState<number>(now.getFullYear());
   const [members, setMembers] = useState<Member[]>([]);
   const [unassigned, setUnassigned] = useState<Agg>({ assigned: 0, closed: 0, scheduled: 0, pipeline: 0 });
-  const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [targetDraft, setTargetDraft] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState("");
-  const [q, setQ] = useState("");
-  const [onlyUnassigned, setOnlyUnassigned] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setErr("");
@@ -41,7 +36,6 @@ export default function OrgPerformancePanel({ actorEmail }: { projectId: string;
       if (!r.ok) throw new Error(j.error || "Failed to load performance");
       setMembers(j.members || []);
       setUnassigned(j.unassigned || { assigned: 0, closed: 0, scheduled: 0, pipeline: 0 });
-      setMeetings(j.meetings || []);
       setTargetDraft(Object.fromEntries((j.members || []).map((m: Member) => [m.email, m.target])));
     } catch (e) { setErr(e instanceof Error ? e.message : "Network error"); } finally { setLoading(false); }
   }, [actorEmail, month, year]);
@@ -59,33 +53,7 @@ export default function OrgPerformancePanel({ actorEmail }: { projectId: string;
     } catch (e) { setErr(e instanceof Error ? e.message : "Failed to save target"); } finally { setBusy(""); }
   }
 
-  async function assign(meetingId: string, memberEmail: string) {
-    setBusy(`a:${meetingId}`);
-    try {
-      const r = await fetch("/api/org/meeting/assign", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, meetingId, memberEmail }) });
-      if (!r.ok) throw new Error((await r.json()).error || "Failed");
-      await load();
-    } catch (e) { setErr(e instanceof Error ? e.message : "Failed to assign"); } finally { setBusy(""); }
-  }
-
-  async function setStatus(meetingId: string, status: string) {
-    setBusy(`s:${meetingId}`);
-    setMeetings((prev) => prev.map((x) => x.id === meetingId ? { ...x, status } : x));
-    try {
-      const r = await fetch("/api/org/meeting/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, meetingId, status }) });
-      if (!r.ok) throw new Error((await r.json()).error || "Failed");
-      await load();
-    } catch (e) { setErr(e instanceof Error ? e.message : "Failed to update status"); await load(); } finally { setBusy(""); }
-  }
-
   const years = useMemo(() => { const y = new Date().getFullYear(); return [y + 1, y, y - 1, y - 2]; }, []);
-  const filteredMeetings = useMemo(() => {
-    let list = meetings;
-    if (onlyUnassigned) list = list.filter((m) => !m.assignee);
-    const s = q.trim().toLowerCase();
-    if (s) list = list.filter((m) => `${m.company} ${m.contact} ${m.status}`.toLowerCase().includes(s));
-    return list;
-  }, [meetings, q, onlyUnassigned]);
 
   const totalClosed = members.reduce((s, m) => s + m.closed, 0) + unassigned.closed;
   const totalTarget = members.reduce((s, m) => s + m.target, 0);
@@ -93,9 +61,9 @@ export default function OrgPerformancePanel({ actorEmail }: { projectId: string;
 
   const cards = [
     { label: "Team Members", value: members.length, sub: "in your workspace", icon: Users, bg: "bg-[#f0e6ff]", border: "border-[#e0ccff]", accent: "text-[#6800FF]" },
-    { label: "Meetings Closed", value: totalClosed, sub: "marked done", icon: CheckCircle2, bg: "bg-emerald-50", border: "border-emerald-100", accent: "text-emerald-600" },
+    { label: "Clients Onboarded", value: totalClosed, sub: "became clients", icon: CheckCircle2, bg: "bg-emerald-50", border: "border-emerald-100", accent: "text-emerald-600" },
     { label: "Combined Target", value: totalTarget, sub: "across the team", icon: Target, bg: "bg-sky-50", border: "border-sky-100", accent: "text-sky-600" },
-    { label: "Unassigned", value: unassigned.assigned, sub: "meetings to divide", icon: AlertTriangle, bg: "bg-amber-50", border: "border-amber-100", accent: "text-amber-600" },
+    { label: "Unassigned", value: unassigned.assigned, sub: "assign in Meeting Details", icon: AlertTriangle, bg: "bg-amber-50", border: "border-amber-100", accent: "text-amber-600" },
   ];
 
   return (
@@ -136,7 +104,7 @@ export default function OrgPerformancePanel({ actorEmail }: { projectId: string;
           <p className="text-[12px] text-slate-500 mt-0.5">{members.length} member{members.length === 1 ? "" : "s"}</p>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="w-full border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/50 whitespace-nowrap">
                 <th className="px-6 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Team Member</th>
@@ -218,59 +186,6 @@ export default function OrgPerformancePanel({ actorEmail }: { projectId: string;
             </tbody>
           </table>
         </div>
-      </div>
-
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-        <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-          <span className="text-[14px] font-bold text-slate-900">Assign meetings <span className="text-slate-400 font-semibold">({filteredMeetings.length})</span></span>
-          <div className="flex items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 text-[12px] text-slate-600"><input type="checkbox" checked={onlyUnassigned} onChange={(e) => setOnlyUnassigned(e.target.checked)} className="accent-[#6800FF]" /> Unassigned only</label>
-            <div className="relative"><Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search meetings…" className="w-52 pl-8 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" /></div>
-          </div>
-        </div>
-        {filteredMeetings.length === 0 ? (
-          <div className="py-12 text-center text-[12.5px] text-slate-400">{meetings.length === 0 ? "No meetings for this period yet." : "No meetings match."}</div>
-        ) : (
-          <div className="max-h-[520px] overflow-y-auto">
-            <table className="w-full text-[13px]">
-              <thead className="sticky top-0 bg-slate-50/90 backdrop-blur">
-                <tr className="text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100">
-                  <th className="px-5 py-2.5">Meeting</th>
-                  <th className="px-3 py-2.5">Status</th>
-                  <th className="px-3 py-2.5">Assign to</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredMeetings.map((mt) => (
-                  <tr key={mt.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/50">
-                    <td className="px-5 py-2.5">
-                      <p className="text-[13px] font-semibold text-slate-900 truncate max-w-[280px]">{mt.company || mt.contact || "Meeting"}</p>
-                      <p className="text-[11px] text-slate-400 truncate">{[mt.contact, mt.date].filter(Boolean).join(" · ")}</p>
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <div className="inline-flex items-center gap-1.5">
-                        <select value={mt.status} onChange={(e) => setStatus(mt.id, e.target.value)} disabled={busy === `s:${mt.id}`} className="px-2 py-1.5 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]">
-                          {!MEETING_STATUS_OPTIONS.some((o) => o.value === mt.status) && mt.status && <option value={mt.status}>{mt.status}</option>}
-                          {MEETING_STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                        </select>
-                        {busy === `s:${mt.id}` && <Loader2 size={12} className="animate-spin text-slate-400" />}
-                      </div>
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <div className="inline-flex items-center gap-1.5">
-                        <select value={mt.assignee} onChange={(e) => assign(mt.id, e.target.value)} disabled={busy === `a:${mt.id}`} className={`px-2 py-1.5 text-[12.5px] border rounded-lg focus:outline-none focus:border-[#6800FF] ${mt.assignee ? "bg-white border-slate-200 text-slate-800" : "bg-amber-50 border-amber-200 text-amber-700"}`}>
-                          <option value="">Unassigned</option>
-                          {members.map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
-                        </select>
-                        {busy === `a:${mt.id}` && <Loader2 size={12} className="animate-spin text-slate-400" />}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </div>
     </div>
   );

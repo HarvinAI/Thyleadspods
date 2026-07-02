@@ -242,6 +242,32 @@ export default function ClientPortal() {
   const project = useMemo(() => projects.find((p) => p.id === user?.projectId) || null, [projects, user?.projectId]);
   const projectLoaded = projects.length > 0;
   const canWrite = canWriteFor("client", user?.clientAccess, user?.projectId || "");
+
+  // Org Admin: assign meetings to team members from the Meeting Details tab.
+  const [orgMembersList, setOrgMembersList] = useState<{ email: string; name: string }[]>([]);
+  const [assignOverride, setAssignOverride] = useState<Record<string, string>>({});
+  const [memberDetail, setMemberDetail] = useState<{ email: string; name: string } | null>(null);
+  useEffect(() => {
+    if (user?.orgRole !== "org_admin" || !user.email) return;
+    let off = false;
+    (async () => {
+      try {
+        const r = await fetch(`/api/org/members?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
+        const j = await r.json();
+        if (!off && r.ok) setOrgMembersList((j.members || []).map((m: { email: string; name?: string }) => ({ email: m.email, name: m.name || m.email.split("@")[0] })));
+      } catch { /* ignore */ }
+    })();
+    return () => { off = true; };
+  }, [user?.orgRole, user?.email]);
+  const orgAssignMeeting = useCallback((meetingId: string, email: string) => {
+    setAssignOverride((prev) => ({ ...prev, [meetingId]: email }));
+    if (user?.email) fetch("/api/org/meeting/assign", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: user.email, meetingId, memberEmail: email }) }).catch(() => {});
+  }, [user?.email]);
+  const assigneeOf = useCallback((m: ClientDetail) => {
+    const id = m.id || m.meetingId || "";
+    return (id in assignOverride ? assignOverride[id] : ((m as { orgAssignee?: string }).orgAssignee || "")) || "";
+  }, [assignOverride]);
+
   const visibleTabs = useMemo(() => {
     const base = effectivePortalTabs(project);
     // The "Dashboard" (team) tab is enabled per-client by the superadmin. It shows to
@@ -698,13 +724,33 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "meetings" && (
-          <DashboardView
-            meetings={meetings}
-            upcomingMeetings={upcomingMeetings}
-            onOpen={openMeeting}
-            clientName={project?.clientName || ""}
-            monthlyTarget={project?.monthlyTargetInternal || 0}
-          />
+          user?.orgRole === "org_admin" && memberDetail ? (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <button onClick={() => setMemberDetail(null)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><ChevronLeft size={14} /> All meetings</button>
+                <div>
+                  <p className="text-sm font-medium text-[#6800FF] uppercase tracking-wide">Team member</p>
+                  <h2 className="text-xl font-bold text-slate-900">Companies assigned to {memberDetail.name}</h2>
+                </div>
+              </div>
+              <DashboardView
+                meetings={meetings.filter((m) => assigneeOf(m) === memberDetail.email)}
+                upcomingMeetings={upcomingMeetings.filter((m) => assigneeOf(m) === memberDetail.email)}
+                onOpen={openMeeting}
+                clientName={project?.clientName || ""}
+                monthlyTarget={project?.monthlyTargetInternal || 0}
+              />
+            </div>
+          ) : (
+            <DashboardView
+              meetings={meetings}
+              upcomingMeetings={upcomingMeetings}
+              onOpen={openMeeting}
+              clientName={project?.clientName || ""}
+              monthlyTarget={project?.monthlyTargetInternal || 0}
+              orgAssign={user?.orgRole === "org_admin" ? { members: orgMembersList, overrides: assignOverride, onAssign: orgAssignMeeting, onOpenMember: (email, name) => setMemberDetail({ email, name }) } : undefined}
+            />
+          )
         )}
 
         {safeTab === "team" && user?.orgRole === "org_admin" && (
@@ -1677,18 +1723,27 @@ function DetailHeader({ name, status, onBack }: { name: string; status?: string;
   );
 }
 
+type OrgAssign = {
+  members: Array<{ email: string; name: string }>;
+  overrides: Record<string, string>;
+  onAssign: (meetingId: string, email: string) => void;
+  onOpenMember: (email: string, name: string) => void;
+};
+
 function DashboardView({
   meetings,
   upcomingMeetings,
   onOpen,
   clientName,
   monthlyTarget,
+  orgAssign,
 }: {
   meetings: ClientDetail[];
   upcomingMeetings: ClientDetail[];
   onOpen: (m: ClientDetail) => void;
   clientName: string;
   monthlyTarget: number;
+  orgAssign?: OrgAssign;
 }) {
   const isPazo = isPazoClient(clientName);
   const isWise = isWiseClient(clientName);
@@ -2023,6 +2078,9 @@ function DashboardView({
                   <table className="w-full text-[12.5px] border-separate border-spacing-0">
                     <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                       <tr>
+                        {orgAssign && (
+                          <th className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-3 py-2 whitespace-nowrap text-left">Assign to</th>
+                        )}
                         {[
                           { l: "#", align: "right", w: "w-12" },
                           { l: "Month" },
@@ -2057,6 +2115,30 @@ function DashboardView({
                             onClick={() => onOpen(m)}
                             className="hover:bg-slate-50/60 cursor-pointer"
                           >
+                            {orgAssign && (() => {
+                              const meetingId = m.id || m.meetingId || "";
+                              const assignee = meetingId in orgAssign.overrides ? orgAssign.overrides[meetingId] : ((m as { orgAssignee?: string }).orgAssignee || "");
+                              const name = orgAssign.members.find((x) => x.email === assignee)?.name || "";
+                              return (
+                                <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                                  {assignee ? (
+                                    <div className="flex items-center gap-1">
+                                      <button onClick={() => orgAssign.onOpenMember(assignee, name)} className="text-[#6800FF] font-semibold hover:underline truncate max-w-[120px]" title="Open member details">{name || assignee}</button>
+                                      <select value={assignee} onChange={(e) => orgAssign.onAssign(meetingId, e.target.value)} title="Reassign" className="text-[11px] text-slate-400 bg-transparent border border-slate-200 rounded px-1 py-0.5 cursor-pointer focus:outline-none">
+                                        <option value={assignee}>⋯</option>
+                                        <option value="">Unassign</option>
+                                        {orgAssign.members.filter((x) => x.email !== assignee).map((x) => <option key={x.email} value={x.email}>→ {x.name}</option>)}
+                                      </select>
+                                    </div>
+                                  ) : (
+                                    <select value="" onChange={(e) => { if (e.target.value) orgAssign.onAssign(meetingId, e.target.value); }} className="px-2 py-1 text-[11px] font-semibold bg-amber-50 border border-amber-200 text-amber-700 rounded-md focus:outline-none cursor-pointer">
+                                      <option value="">+ Assign</option>
+                                      {orgAssign.members.map((x) => <option key={x.email} value={x.email}>{x.name}</option>)}
+                                    </select>
+                                  )}
+                                </td>
+                              );
+                            })()}
                             <td className="border-b border-slate-100 px-3 py-2 text-right text-[11px] font-semibold text-slate-400 tabular-nums">{idx + 1}</td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700">{m.month || "—"}</td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap font-semibold text-slate-900">{m.meetingDate || "—"}</td>

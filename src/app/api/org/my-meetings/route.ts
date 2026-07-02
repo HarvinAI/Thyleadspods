@@ -5,7 +5,7 @@ import ClientDetail from "@/lib/models/client-detail";
 
 export const dynamic = "force-dynamic";
 
-type MeetingDoc = { id?: string; meetingStatus?: string; month?: string; year?: number; companyName?: string; contactName?: string; meetingDate?: string; contactEmail?: string };
+type MeetingDoc = { id?: string; meetingStatus?: string; orgOutcome?: string; month?: string; year?: number; companyName?: string; contactName?: string; meetingDate?: string; contactEmail?: string };
 
 export async function GET(req: NextRequest) {
   await connectDB();
@@ -21,17 +21,17 @@ export async function GET(req: NextRequest) {
   if (month && month !== "all") query.month = month;
   if (Number.isFinite(yearRaw) && yearRaw > 0) query.year = yearRaw;
 
-  const docs = await ClientDetail.find(query).select("id meetingStatus month year companyName contactName meetingDate contactEmail").lean<MeetingDoc[]>();
+  const docs = await ClientDetail.find(query).select("id orgOutcome month year companyName contactName meetingDate contactEmail").lean<MeetingDoc[]>();
   const meetings = docs.map((m) => ({
     id: m.id || "",
     company: m.companyName || "",
     contact: m.contactName || "",
     email: m.contactEmail || "",
     date: m.meetingDate || "",
-    status: m.meetingStatus || "",
+    outcome: m.orgOutcome || "",
   })).filter((m) => m.id);
 
-  const closed = meetings.filter((m) => m.status === "done").length;
+  const closed = meetings.filter((m) => m.outcome === "onboarded").length;
   return NextResponse.json({
     member: { name: u.name || actor.split("@")[0], target: Math.max(0, Number(u.memberTarget) || 0) },
     meetings,

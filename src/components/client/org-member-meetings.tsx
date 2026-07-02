@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Search, CheckCircle2, CalendarDays, ClipboardList } from "lucide-react";
-import { MEETING_STATUS_OPTIONS, statusPillClass } from "@/lib/meeting-status";
+import { ORG_OUTCOME_OPTIONS, ORG_OUTCOME_LABEL, outcomePillClass } from "@/lib/meeting-status";
 
-type Meeting = { id: string; company: string; contact: string; email: string; date: string; status: string };
+type Meeting = { id: string; company: string; contact: string; email: string; date: string; outcome: string };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }) {
@@ -31,15 +31,15 @@ export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }
 
   useEffect(() => { load(); }, [load]);
 
-  async function setStatus(m: Meeting, status: string) {
-    if (m.status === status) return;
+  async function setOutcome(m: Meeting, outcome: string) {
+    if (m.outcome === outcome) return;
     setBusy(m.id);
-    setMeetings((prev) => prev.map((x) => x.id === m.id ? { ...x, status } : x));
+    setMeetings((prev) => prev.map((x) => x.id === m.id ? { ...x, outcome } : x));
     try {
-      const r = await fetch("/api/org/meeting/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, meetingId: m.id, status }) });
+      const r = await fetch("/api/org/meeting/outcome", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, meetingId: m.id, outcome }) });
       if (!r.ok) throw new Error((await r.json()).error || "Failed");
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Failed to update status");
+      setErr(e instanceof Error ? e.message : "Failed to update outcome");
       await load();
     } finally { setBusy(""); }
   }
@@ -49,7 +49,7 @@ export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }
     const s = q.trim().toLowerCase();
     return s ? meetings.filter((m) => `${m.company} ${m.contact}`.toLowerCase().includes(s)) : meetings;
   }, [meetings, q]);
-  const closed = meetings.filter((m) => m.status === "done").length;
+  const closed = meetings.filter((m) => m.outcome === "onboarded").length;
   const todayStr = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
   return (
@@ -99,7 +99,7 @@ export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }
               <tr className="text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/70 border-b border-slate-100">
                 <th className="px-5 py-2.5">Meeting</th>
                 <th className="px-3 py-2.5">Contact</th>
-                <th className="px-3 py-2.5">Status — update after the meeting</th>
+                <th className="px-3 py-2.5">Outcome — did they become a client?</th>
               </tr>
             </thead>
             <tbody>
@@ -109,9 +109,9 @@ export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }
                   <td className="px-3 py-3 text-slate-600"><p className="truncate max-w-[180px]">{m.contact || "—"}</p>{m.email && <p className="text-[11px] text-slate-400 truncate max-w-[180px]">{m.email}</p>}</td>
                   <td className="px-3 py-3">
                     <div className="inline-flex items-center gap-2">
-                      <span className={`inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${statusPillClass(m.status)}`}>{m.status || "—"}</span>
-                      <select value={m.status} onChange={(e) => setStatus(m, e.target.value)} disabled={busy === m.id} className="px-2 py-1.5 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]">
-                        {MEETING_STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                      <span className={`inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${outcomePillClass(m.outcome)}`}>{ORG_OUTCOME_LABEL[m.outcome] || "Pending"}</span>
+                      <select value={m.outcome} onChange={(e) => setOutcome(m, e.target.value)} disabled={busy === m.id} className="px-2 py-1.5 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]">
+                        {ORG_OUTCOME_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                       </select>
                       {busy === m.id && <Loader2 size={12} className="animate-spin text-slate-400" />}
                     </div>

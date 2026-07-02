@@ -7,7 +7,7 @@ import { getWeeklyTargetFromMonthly, getExpectedMeetingsToDate, getHealthPercent
 
 export const dynamic = "force-dynamic";
 
-type MeetingDoc = { id?: string; meetingStatus?: string; month?: string; year?: number; companyName?: string; contactName?: string; meetingDate?: string; orgAssignee?: string };
+type MeetingDoc = { id?: string; orgOutcome?: string; month?: string; year?: number; companyName?: string; contactName?: string; meetingDate?: string; orgAssignee?: string };
 
 function healthStatus(pct: number): "green" | "amber" | "red" {
   if (pct >= 75) return "green";
@@ -32,12 +32,14 @@ export async function GET(req: NextRequest) {
 
   const [memberDocs, meetings] = await Promise.all([
     UserModel.find({ orgId: ctx.orgId, orgRole: "member" }).select("email name memberTarget").lean<{ email?: string; name?: string; memberTarget?: number }[]>(),
-    ClientDetail.find(query).select("id meetingStatus month year companyName contactName meetingDate orgAssignee").lean<MeetingDoc[]>(),
+    ClientDetail.find(query).select("id orgOutcome month year companyName contactName meetingDate orgAssignee").lean<MeetingDoc[]>(),
   ]);
 
   const memberSet = new Set(memberDocs.map((m) => (m.email || "").toLowerCase()));
-  type Agg = { assigned: number; closed: number; scheduled: number; pipeline: number };
-  const blank = (): Agg => ({ assigned: 0, closed: 0, scheduled: 0, pipeline: 0 });
+  // A member's numbers come from the OUTCOME they set (client onboarded / lost),
+  // not Thyleads' meeting status. "Closed" = onboarded; pipeline = still pending.
+  type Agg = { assigned: number; onboarded: number; lost: number; pending: number };
+  const blank = (): Agg => ({ assigned: 0, onboarded: 0, lost: 0, pending: 0 });
   const byMember = new Map<string, Agg>();
   const unassigned = blank();
 
@@ -45,10 +47,10 @@ export async function GET(req: NextRequest) {
     const assignee = (m.orgAssignee || "").toLowerCase();
     const bucket = assignee && memberSet.has(assignee) ? (byMember.get(assignee) || blank()) : unassigned;
     bucket.assigned++;
-    const st = m.meetingStatus || "";
-    if (st === "done") bucket.closed++;
-    else if (st === "scheduled") bucket.scheduled++;
-    else if (st === "pipeline") bucket.pipeline++;
+    const oc = m.orgOutcome || "";
+    if (oc === "onboarded") bucket.onboarded++;
+    else if (oc === "lost") bucket.lost++;
+    else bucket.pending++;
     if (assignee && memberSet.has(assignee)) byMember.set(assignee, bucket);
   }
 
@@ -58,38 +60,30 @@ export async function GET(req: NextRequest) {
     const target = Math.max(0, Number(m.memberTarget) || 0);
     const weeklyTarget = getWeeklyTargetFromMonthly(target);
     const expected = getExpectedMeetingsToDate(target);
-    const completionPct = target > 0 ? Math.round((agg.closed / target) * 100) : 0;
-    const healthPct = getHealthPercent(agg.closed, target);
+    const completionPct = target > 0 ? Math.round((agg.onboarded / target) * 100) : 0;
+    const healthPct = getHealthPercent(agg.onboarded, target);
     return {
       email,
       name: m.name || email.split("@")[0],
       target,
       weeklyTarget,
       assigned: agg.assigned,
-      closed: agg.closed,
-      scheduled: agg.scheduled,
-      pipeline: agg.pipeline,
+      closed: agg.onboarded,
+      onboarded: agg.onboarded,
+      lost: agg.lost,
+      scheduled: 0,
+      pipeline: agg.pending,
       completionPct,
       expected,
       health: target > 0 ? healthStatus(healthPct) : null,
       healthPct,
     };
-  }).sort((a, b) => b.closed - a.closed || b.assigned - a.assigned);
-
-  const meetingList = meetings.map((m) => ({
-    id: m.id || "",
-    company: m.companyName || "",
-    contact: m.contactName || "",
-    date: m.meetingDate || "",
-    status: m.meetingStatus || "",
-    assignee: (m.orgAssignee || "").toLowerCase(),
-  })).filter((m) => m.id).slice(0, 1000);
+  }).sort((a, b) => b.onboarded - a.onboarded || b.assigned - a.assigned);
 
   return NextResponse.json({
     org: { orgId: ctx.orgId, projectId: ctx.projectId, month: month || "all", year },
     members,
-    unassigned,
-    meetings: meetingList,
+    unassigned: { assigned: unassigned.assigned, closed: unassigned.onboarded, scheduled: 0, pipeline: unassigned.pending },
     totalMeetings: meetings.length,
   });
 }
