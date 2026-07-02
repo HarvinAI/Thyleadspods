@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
-import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown } from "lucide-react";
+import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown } from "lucide-react";
 import { isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import CompanyAvatar from "@/components/company-avatar";
@@ -15,8 +15,10 @@ import CampaignDetails from "@/components/client/campaign-details";
 import { HeyReachDashboard, HeyReachCampaigns, HeyReachInbox } from "@/components/heyreach/heyreach-client-view";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import ClientInbox from "@/components/client/client-inbox";
-import OrgTeamTab from "@/components/client/org-team-tab";
+import OrgPerformancePanel from "@/components/client/org-performance-panel";
+import OrgTeamPanel from "@/components/client/org-team-panel";
 import OrgMemberMeetings from "@/components/client/org-member-meetings";
+import { ORG_OUTCOME_LABEL, outcomePillClass } from "@/lib/meeting-status";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 import LookalikeSection from "@/components/client/lookalike-section";
@@ -270,13 +272,18 @@ export default function ClientPortal() {
 
   const visibleTabs = useMemo(() => {
     const base = effectivePortalTabs(project);
-    // The "Dashboard" (team) tab is enabled per-client by the superadmin. It shows to
-    // the Org Admin (full dashboard) and team members (their meetings), sits first, and
-    // is hidden from non-org clients.
-    const isOrgUser = user?.orgRole === "org_admin" || user?.orgRole === "member";
-    let tabs = base.includes("team") && !isOrgUser ? base.filter((t) => t !== "team") : base;
-    if (tabs.includes("team")) tabs = ["team" as PortalTab, ...tabs.filter((t) => t !== "team")];
-    return tabs;
+    const isOrgAdmin = user?.orgRole === "org_admin";
+    const isMember = user?.orgRole === "member";
+    const teamEnabled = base.includes("team");
+    // Rest of the client's tabs (Dashboard/Members handled separately below).
+    const rest = base.filter((t) => t !== "team" && t !== "orgmembers");
+    // Superadmin enables "Dashboard" (team) per client; it + the Members tab are for
+    // org users only. Dashboard shows to Org Admin (full) and members (their meetings);
+    // the Members tab is Org-Admin-only. Both sit first.
+    const front: PortalTab[] = [];
+    if (teamEnabled && (isOrgAdmin || isMember)) front.push("team");
+    if (teamEnabled && isOrgAdmin) front.push("orgmembers");
+    return [...front, ...rest];
   }, [project, user?.orgRole]);
   // Derive the active tab synchronously so a tab the client can't see (e.g. the
   // default "meetings") never flashes on hard refresh before the effect runs.
@@ -493,7 +500,8 @@ export default function ClientPortal() {
     reports: BarChart3,
     mailboxes: Mail,
     onboarding: ClipboardCheck,
-    team: Users,
+    team: LayoutDashboard,
+    orgmembers: Users,
   };
   const COUNT_FOR_TAB: Partial<Record<PortalTab, number>> = {
     meetings: meetings.length,
@@ -652,7 +660,7 @@ export default function ClientPortal() {
         {linkedinActive ? (
           <HeyReachDashboard projectId={projectId} actorEmail={user.email} />
         ) : (<>
-        {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && safeTab !== "accounts" && safeTab !== "leads" && safeTab !== "team" && (
+        {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && safeTab !== "accounts" && safeTab !== "leads" && safeTab !== "team" && safeTab !== "orgmembers" && (
           <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
             <div>
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
@@ -739,6 +747,7 @@ export default function ClientPortal() {
                 onOpen={openMeeting}
                 clientName={project?.clientName || ""}
                 monthlyTarget={project?.monthlyTargetInternal || 0}
+                showOutcome
               />
             </div>
           ) : (
@@ -748,16 +757,20 @@ export default function ClientPortal() {
               onOpen={openMeeting}
               clientName={project?.clientName || ""}
               monthlyTarget={project?.monthlyTargetInternal || 0}
+              showOutcome={user?.orgRole === "org_admin" || user?.orgRole === "member"}
               orgAssign={user?.orgRole === "org_admin" ? { members: orgMembersList, overrides: assignOverride, onAssign: orgAssignMeeting, onOpenMember: (email, name) => setMemberDetail({ email, name }) } : undefined}
             />
           )
         )}
 
         {safeTab === "team" && user?.orgRole === "org_admin" && (
-          <OrgTeamTab projectId={projectId} actorEmail={user.email} orgName={project?.clientName || user.name} />
+          <OrgPerformancePanel projectId={projectId} actorEmail={user.email} />
         )}
         {safeTab === "team" && user?.orgRole === "member" && (
           <OrgMemberMeetings actorEmail={user.email} />
+        )}
+        {safeTab === "orgmembers" && user?.orgRole === "org_admin" && (
+          <OrgTeamPanel projectId={projectId} actorEmail={user.email} orgName={project?.clientName || user.name} />
         )}
 
         {projectId && mountedTabs.has("accounts") && (
@@ -1737,6 +1750,7 @@ function DashboardView({
   clientName,
   monthlyTarget,
   orgAssign,
+  showOutcome,
 }: {
   meetings: ClientDetail[];
   upcomingMeetings: ClientDetail[];
@@ -1744,6 +1758,7 @@ function DashboardView({
   clientName: string;
   monthlyTarget: number;
   orgAssign?: OrgAssign;
+  showOutcome?: boolean;
 }) {
   const isPazo = isPazoClient(clientName);
   const isWise = isWiseClient(clientName);
@@ -2104,6 +2119,9 @@ function DashboardView({
                             {c.l}
                           </th>
                         ))}
+                        {showOutcome && (
+                          <th className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 px-3 py-2 whitespace-nowrap text-left">Client Outcome</th>
+                        )}
                       </tr>
                     </thead>
                     <tbody>
@@ -2122,19 +2140,34 @@ function DashboardView({
                               return (
                                 <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                                   {assignee ? (
-                                    <div className="flex items-center gap-1">
-                                      <button onClick={() => orgAssign.onOpenMember(assignee, name)} className="text-[#6800FF] font-semibold hover:underline truncate max-w-[120px]" title="Open member details">{name || assignee}</button>
-                                      <select value={assignee} onChange={(e) => orgAssign.onAssign(meetingId, e.target.value)} title="Reassign" className="text-[11px] text-slate-400 bg-transparent border border-slate-200 rounded px-1 py-0.5 cursor-pointer focus:outline-none">
-                                        <option value={assignee}>⋯</option>
-                                        <option value="">Unassign</option>
-                                        {orgAssign.members.filter((x) => x.email !== assignee).map((x) => <option key={x.email} value={x.email}>→ {x.name}</option>)}
-                                      </select>
+                                    <div className="inline-flex items-center gap-1">
+                                      <button
+                                        onClick={() => orgAssign.onOpenMember(assignee, name)}
+                                        title={`Open ${name || assignee}'s companies`}
+                                        className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-[#6800FF]/8 hover:bg-[#6800FF]/15 border border-[#6800FF]/20 text-[#6800FF] text-[12px] font-semibold transition-colors max-w-[160px]"
+                                      >
+                                        <span className="w-5 h-5 rounded-full bg-[#6800FF] text-white flex items-center justify-center text-[9px] font-bold shrink-0">{(name || assignee).charAt(0).toUpperCase()}</span>
+                                        <span className="truncate">{name || assignee}</span>
+                                        <ChevronRight size={12} className="shrink-0 opacity-60" />
+                                      </button>
+                                      <div className="relative w-6 h-6 shrink-0">
+                                        <select value={assignee} onChange={(e) => orgAssign.onAssign(meetingId, e.target.value)} title="Reassign or unassign" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                                          <option value={assignee}>Keep {name}</option>
+                                          <option value="">Unassign</option>
+                                          {orgAssign.members.filter((x) => x.email !== assignee).map((x) => <option key={x.email} value={x.email}>Move to {x.name}</option>)}
+                                        </select>
+                                        <span className="absolute inset-0 flex items-center justify-center rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-slate-100 transition-colors pointer-events-none"><ChevronDown size={13} /></span>
+                                      </div>
                                     </div>
                                   ) : (
-                                    <select value="" onChange={(e) => { if (e.target.value) orgAssign.onAssign(meetingId, e.target.value); }} className="px-2 py-1 text-[11px] font-semibold bg-amber-50 border border-amber-200 text-amber-700 rounded-md focus:outline-none cursor-pointer">
-                                      <option value="">+ Assign</option>
-                                      {orgAssign.members.map((x) => <option key={x.email} value={x.email}>{x.name}</option>)}
-                                    </select>
+                                    <div className="relative inline-block">
+                                      <select value="" onChange={(e) => { if (e.target.value) orgAssign.onAssign(meetingId, e.target.value); }} className="appearance-none pl-6 pr-7 py-1 text-[11.5px] font-semibold bg-amber-50 hover:bg-amber-100 border border-dashed border-amber-300 text-amber-700 rounded-full cursor-pointer focus:outline-none transition-colors">
+                                        <option value="">Assign</option>
+                                        {orgAssign.members.map((x) => <option key={x.email} value={x.email}>{x.name}</option>)}
+                                      </select>
+                                      <Plus size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-amber-600 pointer-events-none" />
+                                      <ChevronDown size={11} className="absolute right-2 top-1/2 -translate-y-1/2 text-amber-500 pointer-events-none" />
+                                    </div>
                                   )}
                                 </td>
                               );
@@ -2184,6 +2217,14 @@ function DashboardView({
                               ) : <span className="text-slate-400">—</span>}
                             </td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 tabular-nums">{m.contactNumber || "—"}</td>
+                            {showOutcome && (() => {
+                              const oc = (m as { orgOutcome?: string }).orgOutcome || "";
+                              return (
+                                <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap">
+                                  <span className={`inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${outcomePillClass(oc)}`}>{ORG_OUTCOME_LABEL[oc] || "Pending"}</span>
+                                </td>
+                              );
+                            })()}
                           </tr>
                         );
                       })}

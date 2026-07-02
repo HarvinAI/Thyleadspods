@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Search, CheckCircle2, CalendarDays, ClipboardList } from "lucide-react";
+import CompanyAvatar from "@/components/company-avatar";
 import { ORG_OUTCOME_OPTIONS, ORG_OUTCOME_LABEL, outcomePillClass } from "@/lib/meeting-status";
 
 type Meeting = { id: string; company: string; contact: string; email: string; date: string; outcome: string };
@@ -53,7 +54,7 @@ export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }
   const todayStr = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <p className="text-sm font-medium text-[#6800FF] tracking-wide uppercase mb-1">Dashboard</p>
@@ -105,7 +106,12 @@ export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }
             <tbody>
               {filtered.map((m) => (
                 <tr key={m.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/50">
-                  <td className="px-5 py-3"><p className="font-semibold text-slate-900 truncate max-w-[260px]">{m.company || m.contact || "Meeting"}</p><p className="text-[11px] text-slate-400">{m.date}</p></td>
+                  <td className="px-5 py-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <CompanyAvatar domain={(m.email || "").split("@")[1] || ""} company={m.company} size={26} />
+                      <div className="min-w-0"><p className="font-semibold text-slate-900 truncate max-w-[240px]">{m.company || m.contact || "Meeting"}</p><p className="text-[11px] text-slate-400">{m.date}</p></div>
+                    </div>
+                  </td>
                   <td className="px-3 py-3 text-slate-600"><p className="truncate max-w-[180px]">{m.contact || "—"}</p>{m.email && <p className="text-[11px] text-slate-400 truncate max-w-[180px]">{m.email}</p>}</td>
                   <td className="px-3 py-3">
                     <div className="inline-flex items-center gap-2">

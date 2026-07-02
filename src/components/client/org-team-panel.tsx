@@ -90,7 +90,7 @@ export default function OrgTeamPanel({ actorEmail, orgName }: { projectId: strin
   const full = !!org && org.available <= 0;
 
   return (
-    <div className="space-y-5 max-w-4xl">
+    <div className="space-y-5">
       <div className="flex items-center gap-2.5">
         <span className="w-9 h-9 rounded-xl bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><Users size={18} /></span>
         <div>

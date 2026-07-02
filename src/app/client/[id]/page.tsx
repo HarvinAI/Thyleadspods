@@ -1558,7 +1558,8 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
     reports: "Periodic performance reports for the client's campaigns",
     mailboxes: "Sending mailboxes, domains, and SMTP servers",
     onboarding: "Onboarding form + project document uploads",
-    team: "Org Admin dashboard — team performance, seats & invites (shown only to the client's Org Admin)",
+    team: "Org Admin dashboard — team performance (shown only to the client's Org Admin)",
+    orgmembers: "Org Admin's Members tab — invite team members & manage seats (auto-shown with Dashboard)",
   };
 
   function toggle(tab: PortalTab) {
