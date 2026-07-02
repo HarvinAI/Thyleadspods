@@ -764,7 +764,7 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "team" && user?.orgRole === "org_admin" && (
-          <OrgPerformancePanel projectId={projectId} actorEmail={user.email} />
+          <OrgPerformancePanel projectId={projectId} actorEmail={user.email} onOpenMember={(email, name) => { setMemberDetail({ email, name }); setActiveTab("meetings"); }} />
         )}
         {safeTab === "team" && user?.orgRole === "member" && (
           <OrgMemberMeetings actorEmail={user.email} />

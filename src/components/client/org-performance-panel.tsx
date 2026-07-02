@@ -17,7 +17,7 @@ const HEALTH = {
   red: { label: "At Risk", bg: "bg-rose-50", text: "text-rose-700", border: "border-rose-200", Icon: AlertCircle, iconColor: "text-rose-500" },
 };
 
-export default function OrgPerformancePanel({ actorEmail }: { projectId: string; actorEmail: string }) {
+export default function OrgPerformancePanel({ actorEmail, onOpenMember }: { projectId: string; actorEmail: string; onOpenMember?: (email: string, name: string) => void }) {
   const now = new Date();
   const [month, setMonth] = useState<string>(MONTHS[now.getMonth()]);
   const [year, setYear] = useState<number>(now.getFullYear());
@@ -129,13 +129,10 @@ export default function OrgPerformancePanel({ actorEmail }: { projectId: string;
                 return (
                   <tr key={m.email} className="hover:bg-slate-50/80 transition-colors group">
                     <td className="px-6 py-4 overflow-hidden">
-                      <div className="flex items-center gap-3 min-w-0">
+                      <button onClick={() => onOpenMember?.(m.email, m.name)} className="flex items-center gap-3 min-w-0 text-left group/m" title="View companies assigned to this member">
                         <span className="w-8 h-8 rounded-md bg-[#f0e6ff] border border-[#e0ccff] text-[#6800FF] flex items-center justify-center text-[13px] font-bold shrink-0">{(m.name || m.email).charAt(0).toUpperCase()}</span>
-                        <div className="min-w-0 flex-1">
-                          <p className="font-medium text-slate-900 truncate">{m.name}</p>
-                          <p className="text-[11px] text-slate-400 font-mono truncate">{m.email}</p>
-                        </div>
-                      </div>
+                        <p className="font-semibold text-slate-900 truncate group-hover/m:text-[#6800FF] transition-colors">{m.name}</p>
+                      </button>
                     </td>
                     <td className="px-3 py-4 text-center">
                       <input type="number" min={0} value={draft} onChange={(e) => setTargetDraft((p) => ({ ...p, [m.email]: Math.max(0, Number(e.target.value) || 0) }))} onBlur={() => saveTarget(m)} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} className="w-14 px-2 py-1 text-sm text-center text-slate-900 bg-transparent hover:bg-slate-50 border border-transparent hover:border-slate-200 focus:border-[#6800FF] focus:bg-white rounded-md focus:outline-none tabular-nums font-medium" />
