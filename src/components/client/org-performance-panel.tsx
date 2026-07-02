@@ -130,68 +130,89 @@ export default function OrgPerformancePanel({ actorEmail }: { projectId: string;
 
       {err && <div className="bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-xs text-red-700">{err}</div>}
 
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-        <div className="px-5 py-3.5 border-b border-slate-100 text-[14px] font-bold text-slate-900">Team Members</div>
+      <div className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm">
+        <div className="px-6 py-4 border-b border-slate-100">
+          <h2 className="text-lg font-bold text-slate-900 tracking-tight">Your Team</h2>
+          <p className="text-[12px] text-slate-500 mt-0.5">{members.length} member{members.length === 1 ? "" : "s"}</p>
+        </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
+          <table className="w-full">
             <thead>
-              <tr className="text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/70 border-b border-slate-100 whitespace-nowrap">
-                <th className="px-5 py-3">Team Member</th>
-                <th className="px-3 py-3 text-center">Assigned</th>
-                <th className="px-3 py-3 text-center">Monthly</th>
-                <th className="px-3 py-3 text-center">Weekly</th>
-                <th className="px-3 py-3">Completion %</th>
-                <th className="px-3 py-3 text-center">Achieved</th>
-                <th className="px-3 py-3 text-center">Pipeline</th>
-                <th className="px-3 py-3 text-center">Health (to date)</th>
+              <tr className="border-b border-slate-200 bg-slate-50/50 whitespace-nowrap">
+                <th className="px-6 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Team Member</th>
+                <th className="px-3 py-3.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">Monthly</th>
+                <th className="px-3 py-3.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">Weekly</th>
+                <th className="px-3 py-3.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">Completion %</th>
+                <th className="px-3 py-3.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">Achieved</th>
+                <th className="px-3 py-3.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">Pipeline</th>
+                <th className="px-3 py-3.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">Health (to date)</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100">
               {loading && members.length === 0 ? (
-                <tr><td colSpan={8} className="px-4 py-14 text-center text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading…</td></tr>
+                <tr><td colSpan={7} className="px-4 py-14 text-center text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading…</td></tr>
               ) : members.length === 0 ? (
-                <tr><td colSpan={8} className="px-4 py-14 text-center text-slate-400">No team members yet. Invite them from the Members tab.</td></tr>
+                <tr><td colSpan={7} className="px-4 py-14 text-center text-slate-400">No team members yet. Invite them from the Members tab.</td></tr>
               ) : members.map((m) => {
                 const h = m.health ? HEALTH[m.health] : null;
                 const draft = targetDraft[m.email] ?? m.target;
+                const compStatus = m.completionPct >= 75 ? "green" : m.completionPct >= 50 ? "amber" : "red";
+                const barColor = compStatus === "green" ? "bg-emerald-500" : compStatus === "amber" ? "bg-amber-400" : "bg-red-500";
                 return (
-                  <tr key={m.email} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/50">
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="w-9 h-9 rounded-full bg-[#6800FF]/10 text-[#6800FF] flex items-center justify-center text-[13px] font-bold shrink-0">{(m.name || m.email).charAt(0).toUpperCase()}</span>
-                        <div className="min-w-0"><p className="text-[13.5px] font-semibold text-slate-900 truncate">{m.name}</p><p className="text-[11px] text-slate-400 truncate">{m.email}</p></div>
+                  <tr key={m.email} className="hover:bg-slate-50/80 transition-colors group">
+                    <td className="px-6 py-4 overflow-hidden">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-8 h-8 rounded-md bg-[#f0e6ff] border border-[#e0ccff] text-[#6800FF] flex items-center justify-center text-[13px] font-bold shrink-0">{(m.name || m.email).charAt(0).toUpperCase()}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-slate-900 truncate">{m.name}</p>
+                          <p className="text-[11px] text-slate-400 font-mono truncate">{m.email}</p>
+                        </div>
                       </div>
                     </td>
-                    <td className="px-3 py-3.5 text-center tabular-nums text-slate-700">{m.assigned}</td>
-                    <td className="px-3 py-3.5 text-center">
-                      <input type="number" min={0} value={draft} onChange={(e) => setTargetDraft((p) => ({ ...p, [m.email]: Math.max(0, Number(e.target.value) || 0) }))} onBlur={() => saveTarget(m)} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} className="w-16 px-2 py-1.5 text-[13px] text-center bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] tabular-nums" />
+                    <td className="px-3 py-4 text-center">
+                      <input type="number" min={0} value={draft} onChange={(e) => setTargetDraft((p) => ({ ...p, [m.email]: Math.max(0, Number(e.target.value) || 0) }))} onBlur={() => saveTarget(m)} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} className="w-14 px-2 py-1 text-sm text-center text-slate-900 bg-transparent hover:bg-slate-50 border border-transparent hover:border-slate-200 focus:border-[#6800FF] focus:bg-white rounded-md focus:outline-none tabular-nums font-medium" />
                       {busy === `t:${m.email}` && <Loader2 size={11} className="animate-spin inline ml-1 text-slate-400" />}
                     </td>
-                    <td className="px-3 py-3.5 text-center tabular-nums text-slate-500">{m.weeklyTarget}</td>
-                    <td className="px-3 py-3.5">
-                      <div className="flex items-center gap-2 min-w-[140px]">
-                        <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden"><div className="h-full rounded-full bg-[#6800FF]" style={{ width: `${Math.min(100, m.completionPct)}%` }} /></div>
-                        <span className="text-[12px] font-semibold text-slate-700 tabular-nums w-9 text-right">{m.completionPct}%</span>
+                    <td className="px-3 py-4 text-center text-sm text-slate-700 tabular-nums">{m.weeklyTarget}</td>
+                    <td className="px-3 py-4 overflow-hidden">
+                      <div className="flex items-center gap-2 min-w-0" title={`${m.closed} of ${m.target} monthly target (${m.completionPct}%)`}>
+                        <div className="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                          <div className={`h-full rounded-full transition-all duration-500 ease-out ${barColor}`} style={{ width: `${Math.min(m.completionPct, 100)}%` }} />
+                        </div>
+                        <span className="text-sm font-semibold text-slate-700 shrink-0 tabular-nums">{m.completionPct}%</span>
                       </div>
                     </td>
-                    <td className="px-3 py-3.5 text-center tabular-nums font-bold text-slate-900">{m.closed}<span className="text-slate-400 font-normal">/{m.target || "?"}</span></td>
-                    <td className="px-3 py-3.5 text-center"><span className="inline-block text-[11px] font-semibold text-[#6800FF] bg-[#6800FF]/10 px-2 py-0.5 rounded-full tabular-nums">{m.pipeline}</span></td>
-                    <td className="px-3 py-3.5 text-center">
-                      {h ? <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${h.bg} ${h.text} ${h.border}`}><h.Icon size={11} className={h.iconColor} /> {h.label} · {m.closed}/{m.expected}</span> : <span className="text-slate-300 text-[11.5px]">set a target</span>}
+                    <td className="px-3 py-4 text-center overflow-hidden">
+                      <span className="text-base font-semibold text-slate-900 tabular-nums">{m.closed}/{m.target || "?"}</span>
+                      {m.scheduled > 0 && <span className="text-[10px] text-amber-500 font-medium ml-1.5">+{m.scheduled}</span>}
+                    </td>
+                    <td className="px-3 py-4 text-center overflow-hidden">
+                      {m.pipeline > 0
+                        ? <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border bg-violet-50 text-[#6800FF] border-violet-200 tabular-nums">{m.pipeline}</span>
+                        : <span className="text-xs text-slate-300 tabular-nums">0</span>}
+                    </td>
+                    <td className="px-3 py-4 overflow-hidden">
+                      <div className="flex justify-center items-center">
+                        {h ? (
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border whitespace-nowrap ${h.bg} ${h.text} ${h.border}`}>
+                            <h.Icon size={14} className={`shrink-0 ${h.iconColor}`} />
+                            <span className="truncate">{h.label} · {m.closed}/{m.expected || "?"} <span className="opacity-60">today</span></span>
+                          </span>
+                        ) : <span className="text-xs text-slate-300">set a target</span>}
+                      </div>
                     </td>
                   </tr>
                 );
               })}
               {(unassigned.assigned > 0) && (
                 <tr className="bg-amber-50/40">
-                  <td className="px-5 py-3 text-[13px] font-semibold text-amber-800">Unassigned</td>
-                  <td className="px-3 py-3 text-center tabular-nums text-amber-800">{unassigned.assigned}</td>
-                  <td className="px-3 py-3 text-center text-slate-300">—</td>
-                  <td className="px-3 py-3 text-center text-slate-300">—</td>
-                  <td className="px-3 py-3 text-slate-300">—</td>
-                  <td className="px-3 py-3 text-center tabular-nums text-amber-800">{unassigned.closed}</td>
-                  <td className="px-3 py-3 text-center tabular-nums text-amber-800">{unassigned.pipeline}</td>
-                  <td className="px-3 py-3 text-center text-[11.5px] text-amber-700">divide below</td>
+                  <td className="px-6 py-4 text-[13px] font-semibold text-amber-800">Unassigned <span className="font-normal text-amber-600">· {unassigned.assigned} meeting{unassigned.assigned === 1 ? "" : "s"}</span></td>
+                  <td className="px-3 py-4 text-center text-slate-300">—</td>
+                  <td className="px-3 py-4 text-center text-slate-300">—</td>
+                  <td className="px-3 py-4 text-slate-300 text-center">—</td>
+                  <td className="px-3 py-4 text-center tabular-nums text-amber-800 font-semibold">{unassigned.closed}</td>
+                  <td className="px-3 py-4 text-center tabular-nums text-amber-800">{unassigned.pipeline}</td>
+                  <td className="px-3 py-4 text-center text-[11.5px] text-amber-700">divide below</td>
                 </tr>
               )}
             </tbody>
