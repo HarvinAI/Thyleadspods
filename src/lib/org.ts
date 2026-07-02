@@ -1,8 +1,40 @@
 import Organization from "@/lib/models/organization";
 import AuditLog from "@/lib/models/audit-log";
 import UserModel from "@/lib/models/user";
+import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
 export const DEFAULT_SEATS = 3;
+
+// Resolve which org an actor may manage. Org Admins manage only their own org
+// (their projectId); superadmin/admin may manage any org via requestedOrgId.
+export async function resolveOrgForActor(
+  actorEmail: string,
+  requestedOrgId?: string,
+): Promise<{ orgId: string; projectId: string; isStaff: boolean } | null> {
+  const e = (actorEmail || "").toLowerCase().trim();
+  if (!e) return null;
+
+  if (e === SUPERADMIN_EMAIL) {
+    const orgId = (requestedOrgId || "").trim();
+    return orgId ? { orgId, projectId: orgId, isStaff: true } : null;
+  }
+
+  const u = await UserModel.findOne({ email: e }).select("role orgRole orgId projectId").lean<{ role?: string; orgRole?: string; orgId?: string; projectId?: string }>();
+  if (!u) return null;
+
+  if (u.role === "superadmin" || u.role === "admin") {
+    const orgId = (requestedOrgId || "").trim();
+    return orgId ? { orgId, projectId: orgId, isStaff: true } : null;
+  }
+
+  if (u.role === "client" && u.orgRole === "org_admin") {
+    const orgId = (u.orgId || u.projectId || "").trim();
+    if (!orgId) return null;
+    return { orgId, projectId: u.projectId || orgId, isStaff: false };
+  }
+
+  return null;
+}
 
 export type OrgDoc = {
   orgId: string;

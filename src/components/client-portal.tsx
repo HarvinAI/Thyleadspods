@@ -15,6 +15,7 @@ import CampaignDetails from "@/components/client/campaign-details";
 import { HeyReachDashboard, HeyReachCampaigns, HeyReachInbox } from "@/components/heyreach/heyreach-client-view";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import ClientInbox from "@/components/client/client-inbox";
+import OrgTeamPanel from "@/components/client/org-team-panel";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 import LookalikeSection from "@/components/client/lookalike-section";
@@ -240,7 +241,11 @@ export default function ClientPortal() {
   const project = useMemo(() => projects.find((p) => p.id === user?.projectId) || null, [projects, user?.projectId]);
   const projectLoaded = projects.length > 0;
   const canWrite = canWriteFor("client", user?.clientAccess, user?.projectId || "");
-  const visibleTabs = useMemo(() => effectivePortalTabs(project), [project]);
+  const visibleTabs = useMemo(() => {
+    const base = effectivePortalTabs(project);
+    if (user?.orgRole === "org_admin" && !base.includes("team")) return [...base, "team" as PortalTab];
+    return base;
+  }, [project, user?.orgRole]);
   // Derive the active tab synchronously so a tab the client can't see (e.g. the
   // default "meetings") never flashes on hard refresh before the effect runs.
   const safeTab = useMemo<PortalTab>(() => (visibleTabs.includes(activeTab) ? activeTab : (visibleTabs[0] || activeTab)), [visibleTabs, activeTab]);
@@ -456,6 +461,7 @@ export default function ClientPortal() {
     reports: BarChart3,
     mailboxes: Mail,
     onboarding: ClipboardCheck,
+    team: Users,
   };
   const COUNT_FOR_TAB: Partial<Record<PortalTab, number>> = {
     meetings: meetings.length,
@@ -614,7 +620,7 @@ export default function ClientPortal() {
         {linkedinActive ? (
           <HeyReachDashboard projectId={projectId} actorEmail={user.email} />
         ) : (<>
-        {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && safeTab !== "accounts" && safeTab !== "leads" && (
+        {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && safeTab !== "accounts" && safeTab !== "leads" && safeTab !== "team" && (
           <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
             <div>
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
@@ -693,6 +699,10 @@ export default function ClientPortal() {
             clientName={project?.clientName || ""}
             monthlyTarget={project?.monthlyTargetInternal || 0}
           />
+        )}
+
+        {safeTab === "team" && user?.orgRole === "org_admin" && (
+          <OrgTeamPanel projectId={projectId} actorEmail={user.email} orgName={project?.clientName || user.name} />
         )}
 
         {projectId && mountedTabs.has("accounts") && (

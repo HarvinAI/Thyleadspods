@@ -6,7 +6,7 @@ import bcrypt from "bcryptjs";
 import { sendOtpEmail } from "@/lib/mailer";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
-function clientUserPayload(user: { name?: string; email: string; role: string; projectId?: string; approverId?: string; avatarUrl?: string }) {
+function clientUserPayload(user: { name?: string; email: string; role: string; projectId?: string; approverId?: string; avatarUrl?: string; orgId?: string; orgRole?: string; clientAccess?: Record<string, string> }) {
   return {
     name: user.name,
     email: user.email,
@@ -14,6 +14,9 @@ function clientUserPayload(user: { name?: string; email: string; role: string; p
     projectId: user.projectId || undefined,
     approverId: user.approverId || "",
     avatarUrl: user.avatarUrl || undefined,
+    orgId: user.orgId || undefined,
+    orgRole: user.orgRole || undefined,
+    clientAccess: user.clientAccess && typeof user.clientAccess === "object" ? user.clientAccess : {},
   };
 }
 

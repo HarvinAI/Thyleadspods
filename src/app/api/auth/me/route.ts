@@ -18,6 +18,8 @@ export async function GET(req: NextRequest) {
     status?: string;
     accessTabs?: string[];
     clientAccess?: Record<string, string>;
+    orgId?: string;
+    orgRole?: string;
   }>();
 
   if (!doc) return NextResponse.json({ error: "not-found" }, { status: 404 });
@@ -34,6 +36,8 @@ export async function GET(req: NextRequest) {
       status: doc.status || "approved",
       accessTabs: Array.isArray(doc.accessTabs) ? doc.accessTabs : null,
       clientAccess: doc.clientAccess && typeof doc.clientAccess === "object" ? doc.clientAccess : {},
+      orgId: doc.orgId || "",
+      orgRole: doc.orgRole || "",
     },
   });
 }

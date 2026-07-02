@@ -57,6 +57,7 @@ export async function POST(req: NextRequest) {
   if (user) {
     if (!user.googleId) user.googleId = payload.sub;
     if (!user.avatarUrl && payload.picture) user.avatarUrl = payload.picture;
+    if (payload.name && user.orgRole === "member") user.name = payload.name;
     user.verified = true;
     await user.save();
     await reconcileRoleFromSeed(user);
@@ -98,6 +99,9 @@ export async function POST(req: NextRequest) {
       projectId: user.projectId || undefined,
       approverId: user.approverId || "",
       avatarUrl: user.avatarUrl || undefined,
+      orgId: user.orgId || undefined,
+      orgRole: user.orgRole || undefined,
+      clientAccess: user.clientAccess && typeof user.clientAccess === "object" ? user.clientAccess : {},
     },
   });
 }

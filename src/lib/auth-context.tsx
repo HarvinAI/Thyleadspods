@@ -15,6 +15,8 @@ export interface User {
   approverId: string;
   accessTabs?: string[] | null;
   clientAccess?: Record<string, string>;
+  orgId?: string;
+  orgRole?: "org_admin" | "member" | "";
 }
 
 interface AuthContextType {
