@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Building2, Loader2, Search, Users, Check, AlertTriangle, RefreshCcw } from "lucide-react";
+import { Building2, Loader2, Search, Users, Check, AlertTriangle, RefreshCcw, History } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import OrgTrackingDrawer from "@/components/org-tracking-drawer";
 
 type OrgRow = {
   orgId: string;
@@ -30,6 +31,7 @@ export default function OrganizationsPage() {
   const [drafts, setDrafts] = useState<Record<string, { seats: number; plan: string }>>({});
   const [savingId, setSavingId] = useState("");
   const [toast, setToast] = useState<{ msg: string; kind: "ok" | "err" } | null>(null);
+  const [detailOrg, setDetailOrg] = useState<{ orgId: string; name: string } | null>(null);
 
   const showToast = (msg: string, kind: "ok" | "err" = "ok") => {
     setToast({ msg, kind });
@@ -152,7 +154,7 @@ export default function OrganizationsPage() {
               <th className="px-3 py-3 text-center">Seats</th>
               <th className="px-3 py-3 text-center">Used</th>
               <th className="px-3 py-3 text-center">Available</th>
-              <th className="px-3 py-3 text-right">Save</th>
+              <th className="px-3 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -167,13 +169,13 @@ export default function OrganizationsPage() {
               return (
                 <tr key={o.orgId} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/50">
                   <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <button onClick={() => setDetailOrg({ orgId: o.orgId, name: o.name })} className="flex items-center gap-2.5 min-w-0 text-left group/o" title="View tracking details">
                       <span className="w-8 h-8 rounded-lg bg-[#0a66c2]/10 text-[#0a66c2] flex items-center justify-center text-[12px] font-bold shrink-0">{(o.name || o.adminEmail || "?").charAt(0).toUpperCase()}</span>
                       <div className="min-w-0">
-                        <p className="text-[13px] font-semibold text-slate-900 truncate">{o.name || "—"}{o.archived && <span className="ml-1.5 text-[9px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">archived</span>}</p>
+                        <p className="text-[13px] font-semibold text-slate-900 truncate group-hover/o:text-[#6800FF]">{o.name || "—"}{o.archived && <span className="ml-1.5 text-[9px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">archived</span>}</p>
                         <p className="text-[11px] text-slate-400 truncate">{o.projectId}</p>
                       </div>
-                    </div>
+                    </button>
                   </td>
                   <td className="px-3 py-3 text-slate-600 truncate max-w-[220px]">{o.adminEmail || "—"}</td>
                   <td className="px-3 py-3">
@@ -188,9 +190,12 @@ export default function OrganizationsPage() {
                   <td className="px-3 py-3 text-center tabular-nums text-slate-700">{o.used}</td>
                   <td className="px-3 py-3 text-center tabular-nums font-semibold text-slate-900">{Math.max(0, d.seats - o.used)}</td>
                   <td className="px-3 py-3 text-right">
-                    <button onClick={() => save(o)} disabled={!dirty || savingId === o.orgId} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-40">
-                      {savingId === o.orgId ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Save
-                    </button>
+                    <div className="inline-flex items-center gap-1.5">
+                      <button onClick={() => setDetailOrg({ orgId: o.orgId, name: o.name })} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><History size={12} /> Details</button>
+                      <button onClick={() => save(o)} disabled={!dirty || savingId === o.orgId} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-40">
+                        {savingId === o.orgId ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Save
+                      </button>
+                    </div>
                   </td>
                 </tr>
               );
@@ -201,6 +206,10 @@ export default function OrganizationsPage() {
 
       {toast && (
         <div className={`fixed bottom-6 right-6 z-[100] px-4 py-2.5 rounded-xl shadow-lg text-[13px] font-semibold ${toast.kind === "ok" ? "bg-slate-900 text-white" : "bg-red-600 text-white"}`}>{toast.msg}</div>
+      )}
+
+      {detailOrg && user?.email && (
+        <OrgTrackingDrawer actorEmail={user.email} orgId={detailOrg.orgId} orgName={detailOrg.name} onClose={() => setDetailOrg(null)} />
       )}
     </div>
   );
