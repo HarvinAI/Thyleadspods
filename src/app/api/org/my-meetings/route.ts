@@ -1,0 +1,41 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB } from "@/lib/mongodb";
+import UserModel from "@/lib/models/user";
+import ClientDetail from "@/lib/models/client-detail";
+
+export const dynamic = "force-dynamic";
+
+type MeetingDoc = { id?: string; meetingStatus?: string; month?: string; year?: number; companyName?: string; contactName?: string; meetingDate?: string; contactEmail?: string };
+
+export async function GET(req: NextRequest) {
+  await connectDB();
+  const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
+  if (!actor) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const u = await UserModel.findOne({ email: actor, orgRole: "member" }).select("orgId projectId name memberTarget").lean<{ orgId?: string; projectId?: string; name?: string; memberTarget?: number }>();
+  if (!u?.projectId) return NextResponse.json({ error: "Not a team member" }, { status: 403 });
+
+  const month = (req.nextUrl.searchParams.get("month") || "").trim();
+  const yearRaw = Number(req.nextUrl.searchParams.get("year") || 0);
+  const query: Record<string, unknown> = { projectId: u.projectId, orgAssignee: actor };
+  if (month && month !== "all") query.month = month;
+  if (Number.isFinite(yearRaw) && yearRaw > 0) query.year = yearRaw;
+
+  const docs = await ClientDetail.find(query).select("id meetingStatus month year companyName contactName meetingDate contactEmail").lean<MeetingDoc[]>();
+  const meetings = docs.map((m) => ({
+    id: m.id || "",
+    company: m.companyName || "",
+    contact: m.contactName || "",
+    email: m.contactEmail || "",
+    date: m.meetingDate || "",
+    status: m.meetingStatus || "",
+  })).filter((m) => m.id);
+
+  const closed = meetings.filter((m) => m.status === "done").length;
+  return NextResponse.json({
+    member: { name: u.name || actor.split("@")[0], target: Math.max(0, Number(u.memberTarget) || 0) },
+    meetings,
+    total: meetings.length,
+    closed,
+  });
+}

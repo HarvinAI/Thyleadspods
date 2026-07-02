@@ -16,6 +16,7 @@ import { HeyReachDashboard, HeyReachCampaigns, HeyReachInbox } from "@/component
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import ClientInbox from "@/components/client/client-inbox";
 import OrgTeamTab from "@/components/client/org-team-tab";
+import OrgMemberMeetings from "@/components/client/org-member-meetings";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 import LookalikeSection from "@/components/client/lookalike-section";
@@ -243,10 +244,13 @@ export default function ClientPortal() {
   const canWrite = canWriteFor("client", user?.clientAccess, user?.projectId || "");
   const visibleTabs = useMemo(() => {
     const base = effectivePortalTabs(project);
-    // The "Dashboard" (team) tab is enabled per-client by the superadmin, and even
-    // then it's shown only to that client's Org Admin — never to team members.
-    if (base.includes("team") && user?.orgRole !== "org_admin") return base.filter((t) => t !== "team");
-    return base;
+    // The "Dashboard" (team) tab is enabled per-client by the superadmin. It shows to
+    // the Org Admin (full dashboard) and team members (their meetings), sits first, and
+    // is hidden from non-org clients.
+    const isOrgUser = user?.orgRole === "org_admin" || user?.orgRole === "member";
+    let tabs = base.includes("team") && !isOrgUser ? base.filter((t) => t !== "team") : base;
+    if (tabs.includes("team")) tabs = ["team" as PortalTab, ...tabs.filter((t) => t !== "team")];
+    return tabs;
   }, [project, user?.orgRole]);
   // Derive the active tab synchronously so a tab the client can't see (e.g. the
   // default "meetings") never flashes on hard refresh before the effect runs.
@@ -705,6 +709,9 @@ export default function ClientPortal() {
 
         {safeTab === "team" && user?.orgRole === "org_admin" && (
           <OrgTeamTab projectId={projectId} actorEmail={user.email} orgName={project?.clientName || user.name} />
+        )}
+        {safeTab === "team" && user?.orgRole === "member" && (
+          <OrgMemberMeetings actorEmail={user.email} />
         )}
 
         {projectId && mountedTabs.has("accounts") && (
