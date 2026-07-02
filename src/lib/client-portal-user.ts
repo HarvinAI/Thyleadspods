@@ -27,6 +27,7 @@ type PortalUserRow = {
   _id: Types.ObjectId;
   email: string;
   role?: string;
+  orgRole?: string;
   projectId?: string | null;
 };
 
@@ -59,8 +60,11 @@ export async function ensureClientPortalUser(project: {
     return null;
   }
 
-  const linked = await UserModel.find({ projectId: project.id, role: "client" })
-    .select("_id email role projectId")
+  // Only the Org Admin (or a legacy client without an orgRole) is the portal
+  // login. Invited team members are also role:"client" on this project — they
+  // must be excluded from the de-dupe or they'd be deleted as "duplicates".
+  const linked = await UserModel.find({ projectId: project.id, role: "client", orgRole: { $ne: "member" } })
+    .select("_id email role orgRole projectId")
     .lean<PortalUserRow[]>();
 
   if (linked.length === 0) {
@@ -126,8 +130,11 @@ async function createPortalUser(project: { id: string; clientName?: string; clie
 async function tryClearCollision(email: string, projectId: string, selfId: Types.ObjectId | null): Promise<boolean> {
   const filter: Record<string, unknown> = { email };
   if (selfId) filter._id = { $ne: selfId };
-  const conflict = await UserModel.findOne(filter).select("_id role projectId").lean<PortalUserRow>();
+  const conflict = await UserModel.findOne(filter).select("_id role orgRole projectId").lean<PortalUserRow>();
   if (!conflict) return true;
+
+  // Never delete an invited team member — they legitimately share the project.
+  if (conflict.orgRole === "member") return false;
 
   const isClient = conflict.role === "client";
   const isOrphan = !conflict.projectId;

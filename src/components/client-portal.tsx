@@ -243,7 +243,9 @@ export default function ClientPortal() {
   const canWrite = canWriteFor("client", user?.clientAccess, user?.projectId || "");
   const visibleTabs = useMemo(() => {
     const base = effectivePortalTabs(project);
-    if (user?.orgRole === "org_admin" && !base.includes("team")) return [...base, "team" as PortalTab];
+    // The "Dashboard" (team) tab is enabled per-client by the superadmin, and even
+    // then it's shown only to that client's Org Admin — never to team members.
+    if (base.includes("team") && user?.orgRole !== "org_admin") return base.filter((t) => t !== "team");
     return base;
   }, [project, user?.orgRole]);
   // Derive the active tab synchronously so a tab the client can't see (e.g. the

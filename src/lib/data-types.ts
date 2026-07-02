@@ -37,8 +37,9 @@ export const ALL_PORTAL_TABS = [
 
 export type PortalTab = (typeof ALL_PORTAL_TABS)[number];
 
-// "team" is auto-shown to Org Admins, not a per-project toggle in admin settings.
-export const CONFIGURABLE_PORTAL_TABS: PortalTab[] = ALL_PORTAL_TABS.filter((t) => t !== "team");
+// The superadmin toggles which tabs a client sees — including the org "Dashboard"
+// (team), which then shows only to that client's Org Admin.
+export const CONFIGURABLE_PORTAL_TABS: PortalTab[] = [...ALL_PORTAL_TABS];
 
 export const PORTAL_TAB_DEFAULTS: PortalTab[] = ["meetings", "onboarding"];
 
@@ -55,7 +56,7 @@ export const PORTAL_TAB_LABELS: Record<PortalTab, string> = {
   reports: "Reports",
   mailboxes: "Mailboxes",
   onboarding: "Onboarding",
-  team: "Team",
+  team: "Dashboard",
 };
 
 export function effectivePortalTabs(project: { clientPortalTabs?: string[] } | null | undefined): PortalTab[] {
