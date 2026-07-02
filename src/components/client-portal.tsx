@@ -18,6 +18,7 @@ import ClientInbox from "@/components/client/client-inbox";
 import OrgPerformancePanel from "@/components/client/org-performance-panel";
 import OrgTeamPanel from "@/components/client/org-team-panel";
 import OrgMemberMeetings from "@/components/client/org-member-meetings";
+import OrgMemberDetail from "@/components/client/org-member-detail";
 import { ORG_OUTCOME_LABEL, outcomePillClass } from "@/lib/meeting-status";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
@@ -265,10 +266,6 @@ export default function ClientPortal() {
     setAssignOverride((prev) => ({ ...prev, [meetingId]: email }));
     if (user?.email) fetch("/api/org/meeting/assign", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: user.email, meetingId, memberEmail: email }) }).catch(() => {});
   }, [user?.email]);
-  const assigneeOf = useCallback((m: ClientDetail) => {
-    const id = m.id || m.meetingId || "";
-    return (id in assignOverride ? assignOverride[id] : ((m as { orgAssignee?: string }).orgAssignee || "")) || "";
-  }, [assignOverride]);
 
   const visibleTabs = useMemo(() => {
     const base = effectivePortalTabs(project);
@@ -656,8 +653,10 @@ export default function ClientPortal() {
         </div>
       </aside>
 
-      <div className={`relative flex-1 min-w-0 w-full ${(!linkedinActive && safeTab === "inbox" && inboxChannel === "email") ? "h-screen overflow-hidden" : "px-6 lg:px-10 py-6"}`}>
-        {linkedinActive ? (
+      <div className={`relative flex-1 min-w-0 w-full ${(!linkedinActive && !memberDetail && safeTab === "inbox" && inboxChannel === "email") ? "h-screen overflow-hidden" : "px-6 lg:px-10 py-6"}`}>
+        {memberDetail && user?.orgRole === "org_admin" ? (
+          <OrgMemberDetail actorEmail={user.email} memberEmail={memberDetail.email} memberName={memberDetail.name} onBack={() => setMemberDetail(null)} />
+        ) : linkedinActive ? (
           <HeyReachDashboard projectId={projectId} actorEmail={user.email} />
         ) : (<>
         {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && safeTab !== "accounts" && safeTab !== "leads" && safeTab !== "team" && safeTab !== "orgmembers" && (
@@ -732,39 +731,19 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "meetings" && (
-          user?.orgRole === "org_admin" && memberDetail ? (
-            <div className="space-y-4">
-              <div className="flex items-center gap-3">
-                <button onClick={() => setMemberDetail(null)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><ChevronLeft size={14} /> All meetings</button>
-                <div>
-                  <p className="text-sm font-medium text-[#6800FF] uppercase tracking-wide">Team member</p>
-                  <h2 className="text-xl font-bold text-slate-900">Companies assigned to {memberDetail.name}</h2>
-                </div>
-              </div>
-              <DashboardView
-                meetings={meetings.filter((m) => assigneeOf(m) === memberDetail.email)}
-                upcomingMeetings={upcomingMeetings.filter((m) => assigneeOf(m) === memberDetail.email)}
-                onOpen={openMeeting}
-                clientName={project?.clientName || ""}
-                monthlyTarget={project?.monthlyTargetInternal || 0}
-                showOutcome
-              />
-            </div>
-          ) : (
-            <DashboardView
-              meetings={meetings}
-              upcomingMeetings={upcomingMeetings}
-              onOpen={openMeeting}
-              clientName={project?.clientName || ""}
-              monthlyTarget={project?.monthlyTargetInternal || 0}
-              showOutcome={user?.orgRole === "org_admin" || user?.orgRole === "member"}
-              orgAssign={user?.orgRole === "org_admin" ? { members: orgMembersList, overrides: assignOverride, onAssign: orgAssignMeeting, onOpenMember: (email, name) => setMemberDetail({ email, name }) } : undefined}
-            />
-          )
+          <DashboardView
+            meetings={meetings}
+            upcomingMeetings={upcomingMeetings}
+            onOpen={openMeeting}
+            clientName={project?.clientName || ""}
+            monthlyTarget={project?.monthlyTargetInternal || 0}
+            showOutcome={user?.orgRole === "org_admin" || user?.orgRole === "member"}
+            orgAssign={user?.orgRole === "org_admin" ? { members: orgMembersList, overrides: assignOverride, onAssign: orgAssignMeeting, onOpenMember: (email, name) => setMemberDetail({ email, name }) } : undefined}
+          />
         )}
 
         {safeTab === "team" && user?.orgRole === "org_admin" && (
-          <OrgPerformancePanel projectId={projectId} actorEmail={user.email} onOpenMember={(email, name) => { setMemberDetail({ email, name }); setActiveTab("meetings"); }} />
+          <OrgPerformancePanel projectId={projectId} actorEmail={user.email} onOpenMember={(email, name) => setMemberDetail({ email, name })} />
         )}
         {safeTab === "team" && user?.orgRole === "member" && (
           <OrgMemberMeetings actorEmail={user.email} />

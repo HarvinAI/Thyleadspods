@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     if (!member) return NextResponse.json({ error: "That person is not a member of this organization" }, { status: 400 });
   }
 
-  const res = await ClientDetail.updateOne({ projectId: ctx.projectId, id: meetingId }, { $set: { orgAssignee: memberEmail } });
+  const res = await ClientDetail.updateOne({ projectId: ctx.projectId, id: meetingId }, { $set: { orgAssignee: memberEmail, orgAssignedAt: memberEmail ? new Date() : null } });
   if (res.matchedCount === 0) return NextResponse.json({ error: "Meeting not found" }, { status: 404 });
 
   await writeAudit({ orgId: ctx.orgId, projectId: ctx.projectId, actorEmail: actor, action: memberEmail ? "meeting.assigned" : "meeting.unassigned", targetEmail: memberEmail, meta: { meetingId } });
