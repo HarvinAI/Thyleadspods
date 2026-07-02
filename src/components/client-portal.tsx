@@ -15,7 +15,7 @@ import CampaignDetails from "@/components/client/campaign-details";
 import { HeyReachDashboard, HeyReachCampaigns, HeyReachInbox } from "@/components/heyreach/heyreach-client-view";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import ClientInbox from "@/components/client/client-inbox";
-import OrgTeamPanel from "@/components/client/org-team-panel";
+import OrgTeamTab from "@/components/client/org-team-tab";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 import LookalikeSection from "@/components/client/lookalike-section";
@@ -702,7 +702,7 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "team" && user?.orgRole === "org_admin" && (
-          <OrgTeamPanel projectId={projectId} actorEmail={user.email} orgName={project?.clientName || user.name} />
+          <OrgTeamTab projectId={projectId} actorEmail={user.email} orgName={project?.clientName || user.name} />
         )}
 
         {projectId && mountedTabs.has("accounts") && (

@@ -20,6 +20,7 @@ const UserSchema = new Schema({
   clientAccess: { type: Schema.Types.Mixed, default: undefined },
   orgId: { type: String, default: "" },
   orgRole: { type: String, enum: ["", "org_admin", "member"], default: "" },
+  memberTarget: { type: Number, default: 0 },
   lastLoginAt: { type: Date, default: undefined },
   createdAt: { type: Date, default: Date.now },
 }, { strict: false });
