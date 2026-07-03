@@ -24,6 +24,7 @@ interface AuthContextType {
   hydrated: boolean;
   login: (email: string, password: string) => Promise<string | null>;
   loginWithGoogle: (credential: string) => Promise<string | null>;
+  loginWithMicrosoft: () => Promise<string | null>;
   logout: () => void;
   setUser: (user: User) => void;
 }
@@ -159,13 +160,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  async function loginWithMicrosoft(): Promise<string | null> {
+    const clientId = process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID;
+    if (!clientId) return "Microsoft sign-in isn't configured yet.";
+    try {
+      const { PublicClientApplication } = await import("@azure/msal-browser");
+      const pca = new PublicClientApplication({
+        auth: { clientId, authority: "https://login.microsoftonline.com/common", redirectUri: window.location.origin },
+        cache: { cacheLocation: "sessionStorage" },
+      });
+      await pca.initialize();
+      const scopes = ["User.Read"];
+      const result = await pca.loginPopup({ scopes, prompt: "select_account" });
+      let accessToken = result.accessToken;
+      if (!accessToken && result.account) {
+        try { accessToken = (await pca.acquireTokenSilent({ scopes, account: result.account })).accessToken; }
+        catch { accessToken = (await pca.acquireTokenPopup({ scopes })).accessToken; }
+      }
+      if (!accessToken) return "Could not get a Microsoft access token";
+      const res = await fetch("/api/auth/microsoft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessToken }),
+      });
+      const data = await res.json();
+      if (!res.ok) return data.error || "Microsoft login failed";
+      setUserState(data.user);
+      router.push("/");
+      return null;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Microsoft sign-in failed";
+      if (/user_cancelled|popup_window_error|user_canceled|interaction_in_progress/i.test(msg)) return null;
+      return msg;
+    }
+  }
+
   function logout() {
     setUserState(null);
     router.push("/");
   }
 
   return (
-    <AuthContext.Provider value={{ user, hydrated, login, loginWithGoogle, logout, setUser }}>
+    <AuthContext.Provider value={{ user, hydrated, login, loginWithGoogle, loginWithMicrosoft, logout, setUser }}>
       {children}
     </AuthContext.Provider>
   );

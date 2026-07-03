@@ -12,6 +12,7 @@ const UserSchema = new Schema({
   approverId: { type: String, default: "" },
   avatarUrl: { type: String, default: "" },
   googleId: { type: String, default: "" },
+  microsoftId: { type: String, default: "" },
   calendarRefreshToken: { type: String, default: "" },
   calendarConnected: { type: Boolean, default: false },
   verified: { type: Boolean, default: false },

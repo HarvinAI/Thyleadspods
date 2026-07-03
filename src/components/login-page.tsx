@@ -8,9 +8,19 @@ import { GoogleLogin } from "@react-oauth/google";
 
 type View = "login" | "register" | "forgot" | "otp" | "reset" | "success";
 
+function MicrosoftButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
+  if (!process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID) return null;
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} className="mt-3 w-full flex items-center justify-center gap-2.5 py-3 bg-white border border-slate-300 rounded-full text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 transition-colors">
+      <svg width="18" height="18" viewBox="0 0 23 23" aria-hidden="true"><path fill="#f25022" d="M1 1h10v10H1z" /><path fill="#7fba00" d="M12 1h10v10H12z" /><path fill="#00a4ef" d="M1 12h10v10H1z" /><path fill="#ffb900" d="M12 12h10v10H12z" /></svg>
+      {label}
+    </button>
+  );
+}
+
 
 export default function LoginPage() {
-  const { login, loginWithGoogle, setUser } = useAuth();
+  const { login, loginWithGoogle, loginWithMicrosoft, setUser } = useAuth();
   const [view, setView] = useState<View>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -190,6 +200,13 @@ export default function LoginPage() {
     if (err) setError(err);
   }
 
+  async function handleMicrosoft() {
+    setError(""); setLoading(true);
+    const err = await loginWithMicrosoft();
+    setLoading(false);
+    if (err) setError(err);
+  }
+
   const inputClass = "w-full px-5 py-3.5 bg-[#F7F7F9] border border-transparent rounded-2xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-slate-300 focus:ring-4 focus:ring-slate-100 transition-all";
 
   return (
@@ -310,6 +327,8 @@ export default function LoginPage() {
                   </div>
                 )}
 
+                <MicrosoftButton label="Sign in with Microsoft" onClick={handleMicrosoft} disabled={loading} />
+
                 <p className="text-center text-sm text-slate-500 mt-6">
                   Don&apos;t have an account?{" "}
                   <button onClick={() => goTo("register")} className="text-[#6800FF] hover:text-[#5800DD] font-semibold transition-colors">
@@ -384,6 +403,8 @@ export default function LoginPage() {
                     />
                   </div>
                 )}
+
+                <MicrosoftButton label="Sign up with Microsoft" onClick={handleMicrosoft} disabled={loading} />
 
                 <p className="text-center text-sm text-slate-500 mt-6">
                   Already have an account?{" "}

@@ -16,7 +16,7 @@ interface InviteInfo {
 export default function InviteAcceptPage() {
   const params = useParams<{ token: string }>();
   const router = useRouter();
-  const { setUser, loginWithGoogle } = useAuth();
+  const { setUser, loginWithGoogle, loginWithMicrosoft } = useAuth();
   const token = params?.token || "";
 
   const [invite, setInvite] = useState<InviteInfo | null>(null);
@@ -86,6 +86,15 @@ export default function InviteAcceptPage() {
     router.push("/");
   }
 
+  async function microsoftSignIn() {
+    setBusy(true);
+    setErr("");
+    const error = await loginWithMicrosoft();
+    setBusy(false);
+    if (error) { setErr(error); return; }
+    router.push("/");
+  }
+
   useEffect(() => {
     if (!invite) return;
     const w = window as unknown as { google?: { accounts?: { id?: { initialize: (cfg: { client_id: string; callback: (r: { credential: string }) => void }) => void; renderButton: (el: HTMLElement, opts: { theme: string; size: string; text: string; width: number }) => void } } } };
@@ -149,6 +158,12 @@ export default function InviteAcceptPage() {
             <div id="google-signin-btn" className="flex justify-center min-h-[44px] items-center">
               <span className="text-[11px] text-slate-400">If Google button doesn&apos;t load, use password below.</span>
             </div>
+            {!!process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID && (
+              <button type="button" onClick={microsoftSignIn} disabled={busy} className="mt-2.5 w-full flex items-center justify-center gap-2.5 py-2.5 bg-white border border-slate-300 rounded-lg text-[13px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 transition-colors">
+                <svg width="16" height="16" viewBox="0 0 23 23" aria-hidden="true"><path fill="#f25022" d="M1 1h10v10H1z" /><path fill="#7fba00" d="M12 1h10v10H12z" /><path fill="#00a4ef" d="M1 12h10v10H1z" /><path fill="#ffb900" d="M12 12h10v10H12z" /></svg>
+                Sign in with Microsoft
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
