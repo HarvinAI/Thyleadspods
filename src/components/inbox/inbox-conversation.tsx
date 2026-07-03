@@ -577,7 +577,7 @@ function TimelineMessage({ message, campaignName, seq, defaultExpanded, onReplyC
           {hasBody ? (
             expanded ? (
               <div
-                className="prose prose-sm max-w-none text-[13.5px] leading-[1.65] text-slate-700 [&_a]:text-[#6800FF] [&_a]:underline [&_p]:my-2.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0"
+                className="max-w-none text-[13.5px] leading-[1.65] text-slate-700 [&_a]:text-[#6800FF] [&_a]:underline [&_p]:my-2.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-2.5 [&_li]:my-1 [&_li]:pl-1 [&_li>ul]:my-1 [&_li>ol]:my-1 [&_blockquote]:border-l-2 [&_blockquote]:border-slate-200 [&_blockquote]:pl-3 [&_blockquote]:my-2 [&_blockquote]:text-slate-500 [&_h1]:text-[17px] [&_h1]:font-bold [&_h1]:my-2 [&_h2]:text-[15px] [&_h2]:font-bold [&_h2]:my-2 [&_h3]:font-semibold [&_h3]:my-1.5 [&_hr]:my-3 [&_hr]:border-slate-200 [&_strong]:font-semibold [&_b]:font-semibold"
                 dangerouslySetInnerHTML={{ __html: safeBody }}
               />
             ) : (

@@ -11,6 +11,7 @@ import { groupAccountRows, pickDisplayDomain, normalizeDomain } from "@/lib/acco
 import { useCachedFetch, prefetch } from "@/lib/use-cached-fetch";
 import { meetingsKey, tabPrefetchKeys } from "@/lib/tab-endpoints";
 import { ALL_PORTAL_TABS, CONFIGURABLE_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs, type PortalTab } from "@/lib/data-types";
+import { ORG_OUTCOME_LABEL, outcomePillClass } from "@/lib/meeting-status";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
@@ -1181,13 +1182,19 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         return (
                           <div className="flex items-center gap-2 min-w-0">
                             <CompanyAvatar domain={acctDomain} company={r.companyName} size={22} />
-                            {hasDetail ? (
-                              <button onClick={() => router.push(`/client/${id}/accounts/${encodeURIComponent(acctDomain)}`)} className="text-[#6800FF] hover:text-indigo-800 hover:underline font-semibold transition-colors text-left truncate" title={`Open ${r.companyName || acctDomain} account`}>
-                                {r.companyName || acctDomain}
-                              </button>
-                            ) : (
-                              <span className="font-medium text-slate-900 truncate">{r.companyName || "—"}</span>
-                            )}
+                            <div className="min-w-0">
+                              {hasDetail ? (
+                                <button onClick={() => router.push(`/client/${id}/accounts/${encodeURIComponent(acctDomain)}`)} className="text-[#6800FF] hover:text-indigo-800 hover:underline font-semibold transition-colors text-left truncate block max-w-full" title={`Open ${r.companyName || acctDomain} account`}>
+                                  {r.companyName || acctDomain}
+                                </button>
+                              ) : (
+                                <span className="font-medium text-slate-900 truncate block">{r.companyName || "—"}</span>
+                              )}
+                              {(() => {
+                                const oc = (r as { orgOutcome?: string }).orgOutcome || "";
+                                return oc ? <span className={`mt-0.5 inline-flex items-center text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${outcomePillClass(oc)}`} title="Client outcome set by the organization's team member">{ORG_OUTCOME_LABEL[oc]}</span> : null;
+                              })()}
+                            </div>
                           </div>
                         );
                       })()}
