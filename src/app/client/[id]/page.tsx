@@ -3068,7 +3068,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                       </button>
                     </>
                   )}
-                  {isAdmin && (
+                  {isSuperadmin && (
                   <>
                   <div className="border-t border-slate-100 my-1" />
                   <button

@@ -22,6 +22,13 @@ export function resolveLeadColumnHeaders(headers: string[], cols: LeadColumn[]):
   });
 }
 
+export function leadRowIdentity(extras: Record<string, string>): string {
+  const vals = Object.values(extras || {}).map((v) => (v || "").trim().toLowerCase()).filter(Boolean);
+  for (const v of vals) if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return "e:" + v;
+  for (const v of vals) if (v.includes("linkedin.com/")) return "l:" + v.replace(/\/+$/, "");
+  return "h:" + JSON.stringify(Object.keys(extras || {}).sort().map((k) => extras[k]));
+}
+
 export function rowsFromTabular(rawRows: Record<string, unknown>[], cols: LeadColumn[]): { id: string; extras: Record<string, string> }[] {
   const out: { id: string; extras: Record<string, string> }[] = [];
   rawRows.forEach((r, idx) => {
@@ -56,12 +63,13 @@ export async function syncLeadsFromGoogleSheet(args: {
 
   const headers = Object.keys(rawRows[0] || {});
 
-  const existing = await LeadsSheet.findOne({ projectId: args.projectId }).select("_id columns hiddenDefaultKeys totals googleSheet.connectedAt googleSheet.sheetUrl").lean<{
+  const existing = await LeadsSheet.findOne({ projectId: args.projectId }).select("_id columns hiddenDefaultKeys totals googleSheet.connectedAt googleSheet.sheetUrl rows").lean<{
     _id: unknown;
     columns?: LeadColumn[];
     hiddenDefaultKeys?: string[];
     totals?: { uploaded?: number };
     googleSheet?: { connectedAt?: Date | null; sheetUrl?: string };
+    rows?: { id: string; extras: Record<string, string> }[];
   }>();
 
   const headerSet = new Set(headers);
@@ -110,9 +118,20 @@ export async function syncLeadsFromGoogleSheet(args: {
     detectedHeaders: headers,
   };
 
+  const mergedLeadsMap = new Map<string, { extras: Record<string, string> }>();
+  for (const r of existing?.rows || []) {
+    const k = leadRowIdentity(r.extras || {});
+    if (k) mergedLeadsMap.set(k, { extras: r.extras || {} });
+  }
+  for (const r of parsed) {
+    const k = leadRowIdentity(r.extras || {});
+    if (k) mergedLeadsMap.set(k, { extras: r.extras });
+  }
+  const mergedLeadRows = Array.from(mergedLeadsMap.values()).map((r, i) => ({ id: `r${i + 1}`, extras: r.extras }));
+
   const $set: Record<string, unknown> = {
-    rows: parsed,
-    totals: { uploaded: parsed.length },
+    rows: mergedLeadRows,
+    totals: { uploaded: mergedLeadRows.length },
     source: "google-sheet",
     googleSheet: googleSheetDoc,
     columns: resolved,

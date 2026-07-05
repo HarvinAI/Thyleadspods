@@ -52,7 +52,6 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
     junkDomains?: string[];
   }>();
   if (!snapshot) {
-    await ProjectAccount.deleteMany({ projectId });
     return 0;
   }
 
@@ -141,7 +140,7 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
   const existing = await ProjectAccount.find({ projectId }).select("acctKey").lean<{ acctKey?: string }[]>();
   const stale = existing.map((e) => e.acctKey || "").filter((k) => k && !currentKeys.has(k));
   if (stale.length > 0) {
-    await ProjectAccount.deleteMany({ projectId, acctKey: { $in: stale } });
+    await ProjectAccount.updateMany({ projectId, acctKey: { $in: stale } }, { $set: { inSheet: false } });
   }
   return ops.length;
 }

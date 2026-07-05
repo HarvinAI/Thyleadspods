@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
   const actor = String(body.actor || "");
   const confirm = String(body.confirm || "");
   const role = await actorRole(actor);
-  if (!["superadmin", "admin"].includes(role)) {
+  if (role !== "superadmin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (confirm !== "yes-i-understand") {

@@ -5,7 +5,7 @@ import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
+import { normalizeDomain, rootKeyFor, accountKeyFor } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
 import { recordDailySnapshot } from "@/lib/accounts-sync";
 import { rebuildProjectAccounts } from "@/lib/accounts-collection";
@@ -98,7 +98,8 @@ export async function POST(req: NextRequest) {
   const companyCol = detectColumn(headers, COMPANY_NEEDLES) || detectColumn(headers, COMPANY_NAME_ONLY_NEEDLES);
 
   await migrateLegacyGlobalSheet();
-  const existingConfig = await AccountsSheet.findOne({ projectId }).select("columns").lean<{ columns?: AccountColumn[] }>();
+  type ParsedAcctRow = { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> };
+  const existingConfig = await AccountsSheet.findOne({ projectId }).select("columns rows").lean<{ columns?: AccountColumn[]; rows?: ParsedAcctRow[] }>();
   const existingUserCols = (existingConfig?.columns || []).filter((c) => !c.system);
   const existingKeys = new Set(existingUserCols.map((c) => c.key));
   const autoAttached: AccountColumn[] = [];
@@ -126,9 +127,7 @@ export async function POST(req: NextRequest) {
     parsed.push({ domain, company, dnc: false, rootKey: rootKeyFor(domain), extras, rawExtras });
   }
 
-  const uniqueDomainsList = Array.from(new Set(parsed.map((r) => r.rootKey)));
-  const uniqueDomains = uniqueDomainsList.length;
-  const allRowsList = parsed.map((p) => p.domain);
+  const uniqueDomains = new Set(parsed.map((r) => r.rootKey)).size;
 
   const updatedColumns = userCols.length > 0 ? resolvedCols : undefined;
   if (autoAttached.length > 0 && updatedColumns) {
@@ -138,14 +137,27 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  const mergedMap = new Map<string, ParsedAcctRow>();
+  for (const r of existingConfig?.rows || []) {
+    const key = accountKeyFor(r.domain, r.company);
+    if (key) mergedMap.set(key, r);
+  }
+  for (const r of parsed) {
+    const key = accountKeyFor(r.domain, r.company);
+    if (key) mergedMap.set(key, r);
+  }
+  const mergedRows = Array.from(mergedMap.values());
+  const mergedDomainsList = Array.from(new Set(mergedRows.map((r) => r.rootKey)));
+  const mergedUniqueDomains = mergedDomainsList.length;
+
   const $set: Record<string, unknown> = {
     projectId,
-    rows: parsed,
+    rows: mergedRows,
     totals: {
-      uploaded: parsed.length,
+      uploaded: mergedRows.length,
       dnc: 0,
-      net: parsed.length,
-      uniqueDomains,
+      net: mergedRows.length,
+      uniqueDomains: mergedUniqueDomains,
     },
     originalFileName: (file as File).name || "accounts.xlsx",
     uploadedBy: actor.toLowerCase(),
@@ -162,10 +174,10 @@ export async function POST(req: NextRequest) {
   );
 
   await recordDailySnapshot(projectId, {
-    totalRows: parsed.length,
-    uniqueDomains,
-    allDomains: uniqueDomainsList,
-    allRows: allRowsList,
+    totalRows: mergedRows.length,
+    uniqueDomains: mergedUniqueDomains,
+    allDomains: mergedDomainsList,
+    allRows: mergedRows.map((r) => r.domain),
   });
 
   void rebuildProjectAccounts(projectId).catch(() => {});

@@ -125,6 +125,7 @@ type LeadListResponse = {
 export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false, isAdmin = false, canDnc = false, readOnly = false, pickMode }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean; isAdmin?: boolean; canDnc?: boolean; readOnly?: boolean; pickMode?: { onStage: (leads: LeadInput[]) => void; selectedEmails?: string[]; label?: string; channel?: "email" | "linkedin" } }) {
   const { user: authUser } = useAuth();
   const canRemoveVerified = authUser?.role === "superadmin";
+  const isSuperadmin = authUser?.role === "superadmin";
   const { data, loading, refreshing, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -731,7 +732,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                         {viewMode === "table" ? <SheetIcon size={12} className="text-slate-500" /> : <TableIcon size={12} className="text-slate-500" />} Switch to {viewMode === "table" ? "Sheet" : "Table"} view
                       </button>
                     )}
-                    {isAdmin && (
+                    {isSuperadmin && (
                       <>
                         <div className="border-t border-slate-100 my-1" />
                         <button

@@ -32,7 +32,7 @@ async function actorRole(email: string): Promise<string> {
 export async function POST(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
   const role = await actorRole(actor);
-  if (role !== "superadmin" && role !== "admin") {
+  if (role !== "superadmin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

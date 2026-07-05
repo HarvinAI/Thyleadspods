@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || req.nextUrl.searchParams.get("actor") || "");
   const role = await actorRole(actor);
-  if (!["superadmin", "admin"].includes(role)) {
+  if (role !== "superadmin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

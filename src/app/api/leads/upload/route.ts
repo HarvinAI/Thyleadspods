@@ -6,7 +6,7 @@ import Project from "@/lib/models/project";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { defaultLeadColumns, mergeWithDefaults, type LeadColumn } from "@/lib/leads-columns";
-import { resolveLeadColumnHeaders, rowsFromTabular } from "@/lib/leads-sync";
+import { resolveLeadColumnHeaders, rowsFromTabular, leadRowIdentity } from "@/lib/leads-sync";
 
 export const maxDuration = 120;
 
@@ -64,20 +64,31 @@ export async function POST(req: NextRequest) {
 
   const headers = Object.keys(rawRows[0] || {});
 
-  const existing = await LeadsSheet.findOne({ projectId }).select("columns").lean<{ columns?: LeadColumn[] }>();
+  const existing = await LeadsSheet.findOne({ projectId }).select("columns rows").lean<{ columns?: LeadColumn[]; rows?: { id: string; extras: Record<string, string> }[] }>();
   const baseCols: LeadColumn[] = (existing?.columns && existing.columns.length > 0)
     ? mergeWithDefaults(existing.columns)
     : defaultLeadColumns();
   const resolved = resolveLeadColumnHeaders(headers, baseCols);
   const parsed = rowsFromTabular(rawRows, resolved);
 
+  const mergedLeadsMap = new Map<string, { extras: Record<string, string> }>();
+  for (const r of existing?.rows || []) {
+    const k = leadRowIdentity(r.extras || {});
+    if (k) mergedLeadsMap.set(k, { extras: r.extras || {} });
+  }
+  for (const r of parsed) {
+    const k = leadRowIdentity(r.extras || {});
+    if (k) mergedLeadsMap.set(k, { extras: r.extras });
+  }
+  const mergedLeadRows = Array.from(mergedLeadsMap.values()).map((r, i) => ({ id: `r${i + 1}`, extras: r.extras }));
+
   await LeadsSheet.updateOne(
     { projectId },
     {
       $set: {
         projectId,
-        rows: parsed,
-        totals: { uploaded: parsed.length },
+        rows: mergedLeadRows,
+        totals: { uploaded: mergedLeadRows.length },
         columns: resolved,
         source: "upload",
         originalFileName: (file as File).name || "leads.xlsx",

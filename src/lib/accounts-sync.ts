@@ -152,11 +152,10 @@ export async function syncFromGoogleSheet(args: {
     parsed.push({ domain, company, dnc: false, rootKey: rootKeyFor(domain), extras, rawExtras });
   }
 
-  const uniqueDomainsList = Array.from(new Set(parsed.map((r) => r.rootKey)));
-  const uniqueDomains = uniqueDomainsList.length;
-  const allRowsList = parsed.map((p) => p.domain);
+  const uniqueDomains = new Set(parsed.map((r) => r.rootKey)).size;
 
-  const existing = await AccountsSheet.findOne({ projectId: args.projectId }).select("_id googleSheet.connectedAt googleSheet.sheetUrl columns totals").lean<{ _id: unknown; googleSheet?: { connectedAt?: Date | null; sheetUrl?: string }; columns?: AccountColumn[]; totals?: { uploaded?: number } }>();
+  type ParsedRow = (typeof parsed)[number];
+  const existing = await AccountsSheet.findOne({ projectId: args.projectId }).select("_id googleSheet.connectedAt googleSheet.sheetUrl columns totals rows").lean<{ _id: unknown; googleSheet?: { connectedAt?: Date | null; sheetUrl?: string }; columns?: AccountColumn[]; totals?: { uploaded?: number }; rows?: ParsedRow[] }>();
 
   // Shrink guard: a Google Sheets read should return ALL rows regardless of any
   // basic filter (values.get is filter-agnostic), but a sheet-side filter that hides
@@ -204,9 +203,22 @@ export async function syncFromGoogleSheet(args: {
     return { ...c, sourceHeader } as AccountColumn & { sourceHeader: string };
   });
 
+  const mergedMap = new Map<string, ParsedRow>();
+  for (const r of existing?.rows || []) {
+    const key = accountKeyFor(r.domain, r.company);
+    if (key) mergedMap.set(key, r);
+  }
+  for (const r of parsed) {
+    const key = accountKeyFor(r.domain, r.company);
+    if (key) mergedMap.set(key, r);
+  }
+  const mergedRows = Array.from(mergedMap.values());
+  const mergedDomainsList = Array.from(new Set(mergedRows.map((r) => r.rootKey)));
+  const mergedUniqueDomains = mergedDomainsList.length;
+
   const $set: Record<string, unknown> = {
-    rows: parsed,
-    totals: { uploaded: parsed.length, dnc: 0, net: parsed.length, uniqueDomains },
+    rows: mergedRows,
+    totals: { uploaded: mergedRows.length, dnc: 0, net: mergedRows.length, uniqueDomains: mergedUniqueDomains },
     columnOverrides: overrides,
     source: "google-sheet",
     googleSheet: googleSheetDoc,
@@ -228,10 +240,10 @@ export async function syncFromGoogleSheet(args: {
   }
 
   await recordDailySnapshot(args.projectId, {
-    totalRows: parsed.length,
-    uniqueDomains,
-    allDomains: uniqueDomainsList,
-    allRows: allRowsList,
+    totalRows: mergedRows.length,
+    uniqueDomains: mergedUniqueDomains,
+    allDomains: mergedDomainsList,
+    allRows: mergedRows.map((r) => r.domain),
   });
 
   await rebuildProjectAccounts(args.projectId).catch(() => {});
