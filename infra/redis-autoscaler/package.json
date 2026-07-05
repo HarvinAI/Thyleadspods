@@ -1,0 +1,8 @@
+{
+  "name": "redis-autoscaler",
+  "version": "1.0.0",
+  "description": "Scales the Memorystore Redis Cluster shard count by CPU/memory utilization",
+  "main": "index.js",
+  "private": true,
+  "dependencies": {}
+}
