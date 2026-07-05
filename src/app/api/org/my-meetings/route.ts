@@ -15,10 +15,12 @@ export async function GET(req: NextRequest) {
   const u = await UserModel.findOne({ email: actor, orgRole: "member" }).select("orgId projectId name memberTarget").lean<{ orgId?: string; projectId?: string; name?: string; memberTarget?: number }>();
   if (!u?.projectId) return NextResponse.json({ error: "Not a team member" }, { status: 403 });
 
-  const month = (req.nextUrl.searchParams.get("month") || "").trim();
+  const monthParam = (req.nextUrl.searchParams.get("month") || "").trim();
+  const months = monthParam && monthParam !== "all" ? monthParam.split(",").map((s) => s.trim()).filter(Boolean) : [];
   const yearRaw = Number(req.nextUrl.searchParams.get("year") || 0);
   const query: Record<string, unknown> = { projectId: u.projectId, orgAssignee: actor };
-  if (month && month !== "all") query.month = month;
+  if (months.length === 1) query.month = months[0];
+  else if (months.length > 1) query.month = { $in: months };
   if (Number.isFinite(yearRaw) && yearRaw > 0) query.year = yearRaw;
 
   const docs = await ClientDetail.find(query).select("id orgOutcome month year companyName contactName meetingDate contactEmail").lean<MeetingDoc[]>();

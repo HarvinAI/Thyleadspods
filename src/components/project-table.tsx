@@ -412,11 +412,11 @@ function EditableTargetCell({ value, editable, onSave }: { value: number; editab
 }
 
 interface ProjectTableProps {
-  selectedMonth: string;
+  selectedMonths: string[];
   selectedYear: number;
 }
 
-export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTableProps) {
+export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTableProps) {
   const { pods, podMap } = usePods();
   const { projects, addProject, updateProject, details } = useData();
   const { user } = useAuth();
@@ -434,28 +434,28 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
   }
 
   const projectStats = useMemo(() => {
-    if (selectedMonth === "all") return null;
+    if (selectedMonths.length === 0) return null;
     const stats: Record<string, { completed: number; booked: number }> = {};
     for (const [projectId, list] of Object.entries(details)) {
-      const filtered = list.filter((d) => d.month === selectedMonth && d.year === selectedYear);
+      const filtered = list.filter((d) => selectedMonths.includes(d.month) && d.year === selectedYear);
       stats[projectId] = {
         completed: filtered.filter((d) => d.meetingStatus === "done").length,
         booked: filtered.filter((d) => d.meetingStatus === "scheduled").length,
       };
     }
     return stats;
-  }, [details, selectedMonth, selectedYear]);
+  }, [details, selectedMonths, selectedYear]);
 
   const projectPipelineCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const [projectId, list] of Object.entries(details)) {
-      const filtered = selectedMonth === "all"
+      const filtered = selectedMonths.length === 0
         ? list
-        : list.filter((d) => d.month === selectedMonth && d.year === selectedYear);
+        : list.filter((d) => selectedMonths.includes(d.month) && d.year === selectedYear);
       counts[projectId] = filtered.filter((d) => d.meetingStatus === "pipeline").length;
     }
     return counts;
-  }, [details, selectedMonth, selectedYear]);
+  }, [details, selectedMonths, selectedYear]);
 
   function getFilteredCompleted(project: ClientProject): number {
     if (!projectStats) return project.meetingCompleted || 0;
@@ -869,7 +869,7 @@ export default function ProjectTable({ selectedMonth, selectedYear }: ProjectTab
                           return pipelineCount > 0 ? (
                             <span
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border bg-violet-50 text-[#6800FF] border-violet-200 tabular-nums"
-                              title={`${pipelineCount} pipeline lead${pipelineCount === 1 ? "" : "s"} ${selectedMonth === "all" ? "in total" : `in ${selectedMonth} ${selectedYear}`}`}
+                              title={`${pipelineCount} pipeline lead${pipelineCount === 1 ? "" : "s"} ${selectedMonths.length === 0 ? "in total" : `in ${selectedMonths.join(", ")} ${selectedYear}`}`}
                             >
                               {pipelineCount}
                             </span>

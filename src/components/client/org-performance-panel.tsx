@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Target, CheckCircle2, AlertTriangle, AlertCircle, Users, CalendarDays } from "lucide-react";
+import MultiMonthSelect from "@/components/multi-month-select";
 
 type Member = {
   email: string; name: string; target: number; weeklyTarget: number;
@@ -19,7 +20,7 @@ const HEALTH = {
 
 export default function OrgPerformancePanel({ actorEmail, onOpenMember }: { projectId: string; actorEmail: string; onOpenMember?: (email: string, name: string) => void }) {
   const now = new Date();
-  const [month, setMonth] = useState<string>(MONTHS[now.getMonth()]);
+  const [months, setMonths] = useState<string[]>([MONTHS[now.getMonth()]]);
   const [year, setYear] = useState<number>(now.getFullYear());
   const [members, setMembers] = useState<Member[]>([]);
   const [unassigned, setUnassigned] = useState<Agg>({ assigned: 0, closed: 0, scheduled: 0, pipeline: 0 });
@@ -31,14 +32,14 @@ export default function OrgPerformancePanel({ actorEmail, onOpenMember }: { proj
   const load = useCallback(async () => {
     setLoading(true); setErr("");
     try {
-      const r = await fetch(`/api/org/performance?actor=${encodeURIComponent(actorEmail)}&month=${encodeURIComponent(month)}&year=${year}`, { cache: "no-store" });
+      const r = await fetch(`/api/org/performance?actor=${encodeURIComponent(actorEmail)}&month=${encodeURIComponent(months.join(",") || "all")}&year=${year}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Failed to load performance");
       setMembers(j.members || []);
       setUnassigned(j.unassigned || { assigned: 0, closed: 0, scheduled: 0, pipeline: 0 });
       setTargetDraft(Object.fromEntries((j.members || []).map((m: Member) => [m.email, m.target])));
     } catch (e) { setErr(e instanceof Error ? e.message : "Network error"); } finally { setLoading(false); }
-  }, [actorEmail, month, year]);
+  }, [actorEmail, months, year]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -76,7 +77,7 @@ export default function OrgPerformancePanel({ actorEmail, onOpenMember }: { proj
         </div>
         <div className="flex items-center gap-2 bg-white border border-slate-200/80 rounded-xl px-3 py-2 shadow-sm">
           <CalendarDays size={16} className="text-[#6800FF]" />
-          <select value={month} onChange={(e) => setMonth(e.target.value)} className="text-sm font-medium text-slate-700 bg-transparent focus:outline-none"><option value="all">All months</option>{MONTHS.map((m) => <option key={m} value={m}>{m}</option>)}</select>
+          <MultiMonthSelect selected={months} onChange={setMonths} />
           <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="text-sm font-medium text-slate-700 bg-transparent focus:outline-none">{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
         </div>
       </div>

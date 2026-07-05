@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Search, CheckCircle2, CalendarDays, ClipboardList } from "lucide-react";
 import CompanyAvatar from "@/components/company-avatar";
+import MultiMonthSelect from "@/components/multi-month-select";
 import { ORG_OUTCOME_OPTIONS, ORG_OUTCOME_LABEL, outcomePillClass } from "@/lib/meeting-status";
 
 type Meeting = { id: string; company: string; contact: string; email: string; date: string; outcome: string };
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }) {
   const now = new Date();
-  const [month, setMonth] = useState<string>("all");
+  const [months, setMonths] = useState<string[]>([]);
   const [year, setYear] = useState<number>(now.getFullYear());
   const [member, setMember] = useState<{ name: string; target: number } | null>(null);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
@@ -22,13 +22,13 @@ export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }
   const load = useCallback(async () => {
     setLoading(true); setErr("");
     try {
-      const r = await fetch(`/api/org/my-meetings?actor=${encodeURIComponent(actorEmail)}&month=${encodeURIComponent(month)}&year=${year}`, { cache: "no-store" });
+      const r = await fetch(`/api/org/my-meetings?actor=${encodeURIComponent(actorEmail)}&month=${encodeURIComponent(months.join(",") || "all")}&year=${year}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Failed to load");
       setMember(j.member || null);
       setMeetings(Array.isArray(j.meetings) ? j.meetings : []);
     } catch (e) { setErr(e instanceof Error ? e.message : "Network error"); } finally { setLoading(false); }
-  }, [actorEmail, month, year]);
+  }, [actorEmail, months, year]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -63,7 +63,7 @@ export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }
         </div>
         <div className="flex items-center gap-2 bg-white border border-slate-200/80 rounded-xl px-3 py-2 shadow-sm">
           <CalendarDays size={16} className="text-[#6800FF]" />
-          <select value={month} onChange={(e) => setMonth(e.target.value)} className="text-sm font-medium text-slate-700 bg-transparent focus:outline-none"><option value="all">All months</option>{MONTHS.map((m) => <option key={m} value={m}>{m}</option>)}</select>
+          <MultiMonthSelect selected={months} onChange={setMonths} />
           <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="text-sm font-medium text-slate-700 bg-transparent focus:outline-none">{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
         </div>
       </div>

@@ -12,11 +12,11 @@ import { useData } from "@/lib/data-context";
 import { getExpectedMeetingsToDate } from "@/lib/week-range";
 
 interface StatCardsProps {
-  selectedMonth: string;
+  selectedMonths: string[];
   selectedYear: number;
 }
 
-export default function StatCards({ selectedMonth, selectedYear }: StatCardsProps) {
+export default function StatCards({ selectedMonths, selectedYear }: StatCardsProps) {
   const { pods } = usePods();
   const { projects, details } = useData();
 
@@ -28,17 +28,17 @@ export default function StatCards({ selectedMonth, selectedYear }: StatCardsProp
   }, [pods, projects]);
 
   const projectStats = useMemo(() => {
-    if (selectedMonth === "all") return null;
+    if (selectedMonths.length === 0) return null;
     const stats: Record<string, { completed: number; booked: number }> = {};
     for (const [projectId, list] of Object.entries(details)) {
-      const filtered = list.filter((d) => d.month === selectedMonth && d.year === selectedYear);
+      const filtered = list.filter((d) => selectedMonths.includes(d.month) && d.year === selectedYear);
       stats[projectId] = {
         completed: filtered.filter((d) => d.meetingStatus === "done").length,
         booked: filtered.filter((d) => d.meetingStatus === "scheduled").length,
       };
     }
     return stats;
-  }, [details, selectedMonth, selectedYear]);
+  }, [details, selectedMonths, selectedYear]);
 
   const totalProjects = projects.length;
   const totalTarget = projects.reduce((s, p) => s + p.monthlyTargetInternal, 0);

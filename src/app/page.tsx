@@ -20,7 +20,7 @@ export default function Dashboard() {
   const searchParams = useSearchParams();
   const queryAs = searchParams.get("as") || "";
   const viewAsMember = queryAs || null;
-  const [selectedMonth, setSelectedMonth] = useState<string>(() => new Date().toLocaleString("en-US", { month: "long" }));
+  const [selectedMonths, setSelectedMonths] = useState<string[]>(() => [new Date().toLocaleString("en-US", { month: "long" })]);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
 
   const allMembers = useMemo(() => {
@@ -96,9 +96,9 @@ export default function Dashboard() {
   return (
     <div className="min-h-full">
       <DashboardHeader
-        selectedMonth={selectedMonth}
+        selectedMonths={selectedMonths}
         selectedYear={selectedYear}
-        onFilterChange={(month, year) => { setSelectedMonth(month); setSelectedYear(year); }}
+        onFilterChange={(months, year) => { setSelectedMonths(months); setSelectedYear(year); }}
         availableYears={availableYears}
       />
       <div className="px-8 pb-8 space-y-6">
@@ -139,8 +139,8 @@ export default function Dashboard() {
             </div>
           </div>
         )}
-        <StatCards selectedMonth={selectedMonth} selectedYear={selectedYear} />
-        <ProjectTable selectedMonth={selectedMonth} selectedYear={selectedYear} />
+        <StatCards selectedMonths={selectedMonths} selectedYear={selectedYear} />
+        <ProjectTable selectedMonths={selectedMonths} selectedYear={selectedYear} />
       </div>
     </div>
   );

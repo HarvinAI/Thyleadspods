@@ -22,12 +22,14 @@ export async function GET(req: NextRequest) {
   const ctx = await resolveOrgForActor(actor, orgIdParam);
   if (!ctx) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const month = (req.nextUrl.searchParams.get("month") || "").trim(); // "" or "all" => all months
+  const monthParam = (req.nextUrl.searchParams.get("month") || "").trim(); // "", "all" or comma-separated month names
+  const months = monthParam && monthParam !== "all" ? monthParam.split(",").map((s) => s.trim()).filter(Boolean) : [];
   const yearRaw = Number(req.nextUrl.searchParams.get("year") || 0);
   const year = Number.isFinite(yearRaw) && yearRaw > 0 ? yearRaw : 0;
 
   const query: Record<string, unknown> = { projectId: ctx.projectId };
-  if (month && month !== "all") query.month = month;
+  if (months.length === 1) query.month = months[0];
+  else if (months.length > 1) query.month = { $in: months };
   if (year) query.year = year;
 
   const [memberDocs, meetings] = await Promise.all([
@@ -81,7 +83,7 @@ export async function GET(req: NextRequest) {
   }).sort((a, b) => b.onboarded - a.onboarded || b.assigned - a.assigned);
 
   return NextResponse.json({
-    org: { orgId: ctx.orgId, projectId: ctx.projectId, month: month || "all", year },
+    org: { orgId: ctx.orgId, projectId: ctx.projectId, month: monthParam || "all", year },
     members,
     unassigned: { assigned: unassigned.assigned, closed: unassigned.onboarded, scheduled: 0, pipeline: unassigned.pending },
     totalMeetings: meetings.length,

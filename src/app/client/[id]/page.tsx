@@ -12,6 +12,7 @@ import { useCachedFetch, prefetch } from "@/lib/use-cached-fetch";
 import { meetingsKey, tabPrefetchKeys } from "@/lib/tab-endpoints";
 import { ALL_PORTAL_TABS, CONFIGURABLE_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs, type PortalTab } from "@/lib/data-types";
 import { ORG_OUTCOME_LABEL, outcomePillClass } from "@/lib/meeting-status";
+import MultiMonthSelect from "@/components/multi-month-select";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
@@ -172,13 +173,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [tableFlipped, setTableFlipped] = useState(false);
   const [selectedMeetings, setSelectedMeetings] = useState<Set<string>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
-  const [monthFilter, setMonthFilter] = useState<string>(() => new Date().toLocaleString("en-US", { month: "long" }));
-  const availableMonths = useMemo(() => {
-    const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-    const curIdx = new Date().getMonth();
-    const uniq = [...new Set([MONTHS[curIdx], ...records.map((r) => r.month)])];
-    return uniq.sort((a, b) => ((curIdx - MONTHS.indexOf(a) + 12) % 12) - ((curIdx - MONTHS.indexOf(b) + 12) % 12));
-  }, [records]);
+  const [monthFilters, setMonthFilters] = useState<string[]>(() => [new Date().toLocaleString("en-US", { month: "long" })]);
   const [showDetailForm, setShowDetailForm] = useState(false);
   const [editingDetailId, setEditingDetailId] = useState<string | null>(null);
   const [detailForm, setDetailForm] = useState(() => ({
@@ -375,7 +370,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     const rows = records.filter((r) => {
       const isDrop = r.meetingStatus === "notInterested" || r.meetingStatus === "noShow" || r.meetingStatus === "dealLost";
       if (isDrop && statusFilter !== r.meetingStatus) return false;
-      if (monthFilter && r.month !== monthFilter) return false;
+      if (monthFilters.length > 0 && !monthFilters.includes(r.month)) return false;
       if (statusFilter !== "all" && r.meetingStatus !== statusFilter) return false;
       if (search) {
         const q = search.toLowerCase();
@@ -389,12 +384,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       const bKey = `${b.meetingDate || "9999-12-31"} ${b.meetingTime || "23:59"}`;
       return aKey.localeCompare(bKey);
     });
-  }, [records, search, monthFilter, statusFilter]);
+  }, [records, search, monthFilters, statusFilter]);
 
   const dropoffFiltered = useMemo(() => {
     const rows = records.filter((r) => {
       if (r.meetingStatus !== "notInterested" && r.meetingStatus !== "noShow") return false;
-      if (monthFilter && r.month !== monthFilter) return false;
+      if (monthFilters.length > 0 && !monthFilters.includes(r.month)) return false;
       if (search) {
         const q = search.toLowerCase();
         return r.contactName.toLowerCase().includes(q) || r.salesRep.toLowerCase().includes(q) ||
@@ -407,10 +402,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       const bKey = `${b.meetingDate || "9999-12-31"} ${b.meetingTime || "23:59"}`;
       return aKey.localeCompare(bKey);
     });
-  }, [records, search, monthFilter]);
+  }, [records, search, monthFilters]);
 
   const monthCounts = useMemo(() => {
-    const scope = records.filter((r) => !monthFilter || r.month === monthFilter);
+    const scope = records.filter((r) => monthFilters.length === 0 || monthFilters.includes(r.month));
     return {
       done: scope.filter((r) => r.meetingStatus === "done").length,
       scheduled: scope.filter((r) => r.meetingStatus === "scheduled").length,
@@ -431,7 +426,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       interested: scope.filter((r) => r.meetingStatus === "interested").length,
       total: scope.length,
     };
-  }, [records, monthFilter]);
+  }, [records, monthFilters]);
 
   const isWise = isWiseClient(clientName);
   const isThyLeads = isThyLeadsClient(clientName);
@@ -954,14 +949,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               <h2 className="text-base font-semibold text-slate-800">Meeting Details</h2>
             </div>
             <div className="flex items-center gap-2">
-              <select
-                value={monthFilter}
-                onChange={(e) => setMonthFilter(e.target.value)}
-                className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
-              >
-                <option value="">All Months</option>
-                {availableMonths.map((m, i) => <option key={`mf-${i}`} value={m}>{m}</option>)}
-              </select>
+              <div className="border border-slate-200 rounded-lg px-3 py-1.5 bg-white">
+                <MultiMonthSelect selected={monthFilters} onChange={setMonthFilters} size="sm" align="right" />
+              </div>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
@@ -1016,7 +1006,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   activeStatus={statusFilter}
                   onSelect={(s) => setStatusFilter(s)}
                   total={monthCounts.total}
-                  totalSub={monthFilter || "All months"}
+                  totalSub={(monthFilters.length ? monthFilters.join(", ") : "All months")}
                 />
               );
             }
@@ -1040,7 +1030,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   activeStatus={statusFilter}
                   onSelect={(s) => setStatusFilter(s)}
                   total={monthCounts.total}
-                  totalSub={monthFilter || "All months"}
+                  totalSub={(monthFilters.length ? monthFilters.join(", ") : "All months")}
                 />
               );
             }
@@ -1058,7 +1048,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   activeStatus={statusFilter}
                   onSelect={(s) => setStatusFilter(s)}
                   total={monthCounts.total}
-                  totalSub={monthFilter || "All months"}
+                  totalSub={(monthFilters.length ? monthFilters.join(", ") : "All months")}
                 />
               );
             }
@@ -1067,7 +1057,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 <MeetingFilterCard
                   label="Total"
                   value={monthCounts.total}
-                  sub={monthFilter || "All months"}
+                  sub={(monthFilters.length ? monthFilters.join(", ") : "All months")}
                   dot="slate"
                   active={statusFilter === "all"}
                   onClick={() => setStatusFilter("all")}
