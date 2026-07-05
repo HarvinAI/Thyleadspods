@@ -26,7 +26,7 @@ async function getCluster(tok) {
 
 async function util(tok, metric) {
   const end = new Date();
-  const start = new Date(end.getTime() - 5 * 60 * 1000);
+  const start = new Date(end.getTime() - 10 * 60 * 1000);
   const params = new URLSearchParams();
   params.set("filter", `metric.type="${metric}" AND resource.labels.cluster_id="${CLUSTER}"`);
   params.set("interval.startTime", start.toISOString());
@@ -49,15 +49,33 @@ async function util(tok, metric) {
   return best;
 }
 
-async function patchShards(tok, target, labels) {
-  const newLabels = { ...(labels || {}), [LABEL]: String(Math.floor(Date.now() / 1000)) };
-  const r = await fetch(`${clusterUrl}?updateMask=shardCount,labels`, {
+async function patchField(tok, mask, body) {
+  const r = await fetch(`${clusterUrl}?updateMask=${mask}`, {
     method: "PATCH",
     headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ shardCount: target, labels: newLabels }),
+    body: JSON.stringify(body),
   });
-  if (!r.ok) throw new Error(`patch ${r.status}: ${await r.text()}`);
-  return r.json();
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`patch ${mask} ${r.status}: ${JSON.stringify(j)}`);
+  return j;
+}
+
+async function waitOp(tok, name) {
+  for (let i = 0; i < 20; i++) {
+    const r = await fetch(`https://redis.googleapis.com/v1/${name}`, { headers: { Authorization: `Bearer ${tok}` } });
+    const j = await r.json().catch(() => ({}));
+    if (j.done) {
+      if (j.error) throw new Error(`op failed: ${JSON.stringify(j.error)}`);
+      return j;
+    }
+    await new Promise((res) => setTimeout(res, 3000));
+  }
+}
+
+async function patchShards(tok, target, labels) {
+  const op = await patchField(tok, "labels", { labels: { ...(labels || {}), [LABEL]: String(Math.floor(Date.now() / 1000)) } });
+  if (op && op.name) await waitOp(tok, op.name);
+  return patchField(tok, "shardCount", { shardCount: target });
 }
 
 function reply(res, result) {
