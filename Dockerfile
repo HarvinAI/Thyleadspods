@@ -26,6 +26,7 @@ COPY --from=builder /app/public ./public
 COPY --from=builder /app/fonts ./fonts
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --chown=nextjs:nodejs server-cluster.js ./
 USER nextjs
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["node", "server-cluster.js"]
