@@ -219,6 +219,7 @@ export default function AttendancePage() {
   const [sessionStartAt, setSessionStartAt] = useState<{ date: string; punchIn: string; at: number } | null>(null);
   const [podViewMode, setPodViewMode] = useState(false);
   const [podAttendanceRecords, setPodAttendanceRecords] = useState<PodAttendanceRow[]>([]);
+  const [removedTokens, setRemovedTokens] = useState<string[]>([]);
   const [podAttendanceDate, setPodAttendanceDate] = useState<string>("");
   const [podAttendanceLoading, setPodAttendanceLoading] = useState(false);
   const [leaveHistory, setLeaveHistory] = useState<LeaveRequest[]>([]);
@@ -337,6 +338,7 @@ export default function AttendancePage() {
       const res = await fetch(`/api/attendance?all=true&dateFilter=${dateStr}`);
       const data = await res.json();
       setPodAttendanceRecords(data.records || []);
+      setRemovedTokens((data.removedTokens || []).map((t: string) => (t || "").toLowerCase()));
     } catch {}
   }, [isAdmin]);
 
@@ -1148,6 +1150,7 @@ export default function AttendancePage() {
           <div className="bg-white rounded-4xl p-6 lg:p-8 shadow-sm">
             {(() => {
               const firstToken = (s: string) => (s || "").trim().toLowerCase().split(/\s+/)[0] || "";
+              const removedSet = new Set(removedTokens);
               type Row = {
                 key: string;
                 userName: string;
@@ -1168,6 +1171,7 @@ export default function AttendancePage() {
                 for (const member of pod.members) {
                   const key = firstToken(member);
                   if (!key) continue;
+                  if (removedSet.has(key)) continue;
                   const existing = memberToPods.get(key);
                   if (existing) {
                     if (!existing.pods.some((p) => p.id === pod.id)) {
@@ -1205,6 +1209,7 @@ export default function AttendancePage() {
               // 2. Admins + superadmin from the seed roster (so they show as cards too).
               for (const u of SEED_USERS) {
                 if (u.role !== "admin" && u.role !== "superadmin") continue;
+                if (removedSet.has(firstToken(u.name))) continue;
                 if (seenNames.has(firstToken(u.name))) continue;
                 const rec = podAttendanceRecords.find((r) => firstToken(r.userName) === firstToken(u.name));
                 const isWfh = !!(rec && rec.isWfh);
@@ -1231,6 +1236,7 @@ export default function AttendancePage() {
 
               // 3. Any attendance records for people we still haven't listed.
               for (const rec of podAttendanceRecords) {
+                if (removedSet.has(firstToken(rec.userName))) continue;
                 if (seenNames.has(firstToken(rec.userName))) continue;
                 const isWfh = !!rec.isWfh;
                 rows.push({

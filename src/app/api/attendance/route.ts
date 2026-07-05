@@ -1,6 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import Attendance from "@/lib/models/attendance";
+import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
+import { SEED_USERS, REMOVED_SEED_EMAILS } from "@/lib/seed-users";
+
+function rosterToken(s: string): string {
+  return (s || "").trim().toLowerCase().split(/\s+/)[0] || "";
+}
+
+async function removedRosterTokens(): Promise<string[]> {
+  const tomb = await DeletedSeedEmail.find({}).select("email").lean<{ email?: string }[]>();
+  const emails = new Set<string>([
+    ...REMOVED_SEED_EMAILS.map((e) => e.toLowerCase()),
+    ...tomb.map((d) => (d.email || "").toLowerCase()).filter(Boolean),
+  ]);
+  const tokens = new Set<string>();
+  for (const email of emails) {
+    const local = email.split("@")[0];
+    if (local) tokens.add(local);
+    const seed = SEED_USERS.find((u) => u.email.toLowerCase() === email);
+    if (seed?.name) tokens.add(rosterToken(seed.name));
+  }
+  return Array.from(tokens);
+}
 
 const IST_TZ = "Asia/Kolkata";
 const IST_OFFSET = "+05:30";
@@ -94,7 +116,7 @@ export async function GET(req: NextRequest) {
     const dateFilter = req.nextUrl.searchParams.get("dateFilter");
     const query = dateFilter ? { date: dateFilter } : {};
     const records = await Attendance.find(query).sort({ date: -1, userName: 1 }).limit(200).lean();
-    return NextResponse.json({ records });
+    return NextResponse.json({ records, removedTokens: await removedRosterTokens() });
   }
 
   return NextResponse.json({ records: [] });
