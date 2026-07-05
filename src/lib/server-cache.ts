@@ -1,4 +1,4 @@
-import { getRedis } from "./redis";
+import { getRedis, deleteByPattern } from "./redis";
 
 type Entry = { value: unknown; expiresAt: number };
 
@@ -30,10 +30,7 @@ export function invalidateCached(prefix: string): void {
   for (const key of STORE.keys()) {
     if (key.startsWith(prefix)) STORE.delete(key);
   }
-  const r = getRedis();
-  if (r) {
-    r.keys(RKEY(`${prefix}*`)).then((ks) => { if (ks.length) return r.del(...ks); }).catch(() => {});
-  }
+  void deleteByPattern(RKEY(`${prefix}*`));
 }
 
 async function redisGet<T>(key: string): Promise<T | undefined> {
