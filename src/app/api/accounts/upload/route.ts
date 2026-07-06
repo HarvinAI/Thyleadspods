@@ -110,6 +110,18 @@ export async function POST(req: NextRequest) {
   const userCols = [...existingUserCols, ...autoAttached];
   const resolvedCols = resolveColumnHeaders(userCols, headers);
 
+  const mappedHeaders = new Set<string>([domainCol, companyCol].filter(Boolean) as string[]);
+  for (const c of resolvedCols) if (c.sourceHeader) mappedHeaders.add(c.sourceHeader);
+  const usedKeys = new Set<string>(resolvedCols.map((c) => c.key));
+  const slugKey = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
+  for (const h of headers) {
+    if (!h || mappedHeaders.has(h)) continue;
+    let key = slugKey(h);
+    while (usedKeys.has(key)) key = `${key}_x`;
+    usedKeys.add(key);
+    resolvedCols.push({ key, label: h, type: "text", needles: [h.toLowerCase()], custom: true, system: false, sourceHeader: h });
+  }
+
   const parsed: { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> }[] = [];
   const seen = new Set<string>();
   let skippedNoDomain = 0;
@@ -129,7 +141,7 @@ export async function POST(req: NextRequest) {
 
   const uniqueDomains = new Set(parsed.map((r) => r.rootKey)).size;
 
-  const updatedColumns = userCols.length > 0 ? resolvedCols : undefined;
+  const updatedColumns = resolvedCols.length > 0 ? resolvedCols : undefined;
   if (autoAttached.length > 0 && updatedColumns) {
     for (const c of updatedColumns) {
       const wasAuto = autoAttached.find((a) => a.key === c.key);

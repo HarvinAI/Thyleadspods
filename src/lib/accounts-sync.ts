@@ -133,6 +133,18 @@ export async function syncFromGoogleSheet(args: {
   }
   const resolvedUserCols = resolveColumnHeaders(userCols, headers, colOverrides);
 
+  const mappedHeaders = new Set<string>([domainCol, companyCol].filter(Boolean) as string[]);
+  for (const c of resolvedUserCols) if (c.sourceHeader) mappedHeaders.add(c.sourceHeader);
+  const usedKeys = new Set<string>(resolvedUserCols.map((c) => c.key));
+  const slugKey = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
+  for (const h of headers) {
+    if (!h || mappedHeaders.has(h)) continue;
+    let key = slugKey(h);
+    while (usedKeys.has(key)) key = `${key}_x`;
+    usedKeys.add(key);
+    resolvedUserCols.push({ key, label: h, type: "text", needles: [h.toLowerCase()], custom: true, system: false, sourceHeader: h });
+  }
+
   const parsed: { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> }[] = [];
   const seen = new Set<string>();
   let skippedNoDomain = 0;

@@ -69,6 +69,19 @@ export async function POST(req: NextRequest) {
     ? mergeWithDefaults(existing.columns)
     : defaultLeadColumns();
   const resolved = resolveLeadColumnHeaders(headers, baseCols);
+
+  const mappedLeadHeaders = new Set<string>();
+  for (const c of resolved) { const sh = (c as { sourceHeader?: string }).sourceHeader; if (sh) mappedLeadHeaders.add(sh); }
+  const usedLeadKeys = new Set<string>(resolved.map((c) => c.key));
+  const slugLeadKey = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
+  for (const h of headers) {
+    if (!h || mappedLeadHeaders.has(h)) continue;
+    let key = slugLeadKey(h);
+    while (usedLeadKeys.has(key)) key = `${key}_x`;
+    usedLeadKeys.add(key);
+    resolved.push({ key, label: h, type: "text", needles: [h.toLowerCase()], custom: true, system: false, sourceHeader: h } as LeadColumn);
+  }
+
   const parsed = rowsFromTabular(rawRows, resolved);
 
   const mergedLeadsMap = new Map<string, { extras: Record<string, string> }>();
