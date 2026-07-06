@@ -163,11 +163,6 @@ export default function MasterAccountsPage() {
         <button onClick={() => setSubTab("leads")} className={subTab === "leads" ? "px-3 py-1.5 bg-[#6800FF] text-white" : "px-3 py-1.5 bg-white text-slate-600 hover:bg-slate-50"}>Leads</button>
       </div>
       <ChannelToggle value={channel} onChange={setChannel} />
-      {isSuperadmin && (
-        <button onClick={deleteMaster} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg" title="Clear the master snapshot — client data is not affected">
-          <Trash2 size={12} /> Delete master data
-        </button>
-      )}
     </>
   );
 

@@ -216,11 +216,7 @@ export async function getMasterSnapshot(kind: "accounts" | "leads", opts: { forc
   let doc = await MasterSnapshot.findOne({ kind }).lean<SnapshotDoc>();
   let building = false;
 
-  if (doc?.cleared && !opts.force) {
-    return { rows: [], columns: doc.columns || [], totals: {}, builtAt: null, cleared: true, building: false };
-  }
-
-  if (!doc) {
+  if (!doc || !(doc.rows || []).length) {
     await rebuildMasterSnapshot(kind, opts.actor);
     doc = await MasterSnapshot.findOne({ kind }).lean<SnapshotDoc>();
   } else {
