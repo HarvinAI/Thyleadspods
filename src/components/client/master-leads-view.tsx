@@ -26,7 +26,7 @@ type Response = {
 
 export default function MasterLeadsView({ actorEmail, header }: { actorEmail: string; header: React.ReactNode }) {
   const [search, setSearch] = useState("");
-  const [renderLimit, setRenderLimit] = useState(150);
+  const [renderLimit, setRenderLimit] = useState(100);
   const [rebuilding, setRebuilding] = useState(false);
   const fetchKey = actorEmail ? `/api/admin/master-leads?actor=${encodeURIComponent(actorEmail)}` : null;
   const { data, loading, error, refresh } = useCachedFetch<Response>(fetchKey);
@@ -97,7 +97,7 @@ export default function MasterLeadsView({ actorEmail, header }: { actorEmail: st
           <div className="text-center py-20 text-sm text-slate-400"><Users size={22} className="text-slate-300 mx-auto mb-2" />{data?.cleared ? "Master data cleared. Click the refresh icon to rebuild from client data." : leads.length > 0 ? "No leads match your search." : "No leads found across clients yet."}</div>
         ) : (
           <table className="w-full text-[12.5px] border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
-            <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+            <thead className="sticky top-0 z-10 bg-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
               <tr>
                 <th className="px-4 py-2.5 text-left border-b border-slate-200 min-w-[220px]">Lead</th>
                 <th className="px-3 py-2.5 text-left border-b border-slate-200 min-w-[160px]">Company</th>

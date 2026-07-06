@@ -8,7 +8,7 @@ import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { accountDemoScore } from "@/lib/account-score";
 import { runOnce } from "@/lib/background-sync";
 
-const MAX_ROWS = 5000;
+const MAX_ROWS = 1500;
 const STALE_MS = 10 * 60_000;
 
 type ColumnConfig = { key: string; label: string; type: "text" | "number" | "url"; system?: boolean };

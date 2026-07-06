@@ -105,7 +105,7 @@ export default function MasterAccountsPage() {
   const [sharedOnly, setSharedOnly] = useState(false);
   const [channel, setChannel] = useState<Channel>("email");
   const [subTab, setSubTab] = useState<"accounts" | "leads">("accounts");
-  const [renderLimit, setRenderLimit] = useState(150);
+  const [renderLimit, setRenderLimit] = useState(100);
   const isSuperadmin = user?.role === "superadmin";
 
   const fetchKey = canAccess && user?.email ? `/api/admin/master-accounts?actor=${encodeURIComponent(user.email)}` : null;
@@ -154,7 +154,7 @@ export default function MasterAccountsPage() {
 
   const visible = useMemo(() => filtered.slice(0, renderLimit), [filtered, renderLimit]);
 
-  function clearFilters() { setSearch(""); setFilters({}); setSharedOnly(false); setRenderLimit(150); }
+  function clearFilters() { setSearch(""); setFilters({}); setSharedOnly(false); setRenderLimit(100); }
 
   if (!hydrated) return <div className="p-6 text-sm text-slate-500">Loading…</div>;
   if (!canAccess) return <div className="p-8"><p className="text-sm text-slate-600">You don&apos;t have access to Master Accounts.</p></div>;
@@ -266,7 +266,7 @@ export default function MasterAccountsPage() {
           <div className="text-center py-20 text-sm text-slate-400"><Building2 size={22} className="text-slate-300 mx-auto mb-2" />{data?.cleared ? "Master data cleared. Click the refresh icon to rebuild from client data." : accounts.length > 0 ? "No accounts match your filters." : "No accounts found across clients yet."}</div>
         ) : (
           <table className="w-full text-[12.5px] border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
-            <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+            <thead className="sticky top-0 z-10 bg-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
               <tr>
                 <th className="px-4 py-2.5 text-left border-b border-slate-200 w-[230px] min-w-[200px] max-w-[230px]">Account</th>
                 <th className="px-3 py-2.5 text-center border-b border-slate-200 w-[70px]">Score</th>
