@@ -26,6 +26,7 @@ type Response = {
 
 export default function MasterLeadsView({ actorEmail, header }: { actorEmail: string; header: React.ReactNode }) {
   const [search, setSearch] = useState("");
+  const [renderLimit, setRenderLimit] = useState(150);
   const [rebuilding, setRebuilding] = useState(false);
   const fetchKey = actorEmail ? `/api/admin/master-leads?actor=${encodeURIComponent(actorEmail)}` : null;
   const { data, loading, error, refresh } = useCachedFetch<Response>(fetchKey);
@@ -39,6 +40,8 @@ export default function MasterLeadsView({ actorEmail, header }: { actorEmail: st
     if (!q) return leads;
     return leads.filter((l) => [l.email, l.name, l.company, ...l.clients.map((c) => c.clientName), ...Object.values(l.extras)].join(" ").toLowerCase().includes(q));
   }, [leads, search]);
+
+  const visible = useMemo(() => filtered.slice(0, renderLimit), [filtered, renderLimit]);
 
   async function rebuild() {
     if (!actorEmail) return;
@@ -80,7 +83,7 @@ export default function MasterLeadsView({ actorEmail, header }: { actorEmail: st
       </header>
 
       <div className="shrink-0 px-6 py-2 bg-white border-b border-slate-200 flex items-center gap-3 text-[11.5px]">
-        <span className="text-slate-500">Showing {filtered.length.toLocaleString()} of {totals.leads.toLocaleString()}</span>
+        <span className="text-slate-500">Showing {visible.length.toLocaleString()} of {filtered.length.toLocaleString()} matched · {totals.leads.toLocaleString()} total</span>
         {data?.truncated && <span className="text-amber-600">· capped at {totals.shown.toLocaleString()} for performance — use search to narrow</span>}
         {data?.cleared && <span className="text-slate-500">· master data cleared — click refresh to rebuild</span>}
       </div>
@@ -105,7 +108,7 @@ export default function MasterLeadsView({ actorEmail, header }: { actorEmail: st
               </tr>
             </thead>
             <tbody>
-              {filtered.map((l, i) => (
+              {visible.map((l, i) => (
                 <tr key={`${l.email || "row"}-${i}`} className="hover:bg-slate-50/70 transition-colors">
                   <td className="px-4 py-3 border-b border-slate-100">
                     <div className="min-w-0">
@@ -129,6 +132,13 @@ export default function MasterLeadsView({ actorEmail, header }: { actorEmail: st
               ))}
             </tbody>
           </table>
+        )}
+        {filtered.length > visible.length && (
+          <div className="flex justify-center py-4">
+            <button onClick={() => setRenderLimit((n) => n + 300)} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold text-[#6800FF] bg-[#6800FF]/5 hover:bg-[#6800FF]/10 rounded-lg">
+              Show more ({(filtered.length - visible.length).toLocaleString()} more)
+            </button>
+          </div>
         )}
       </div>
     </div>

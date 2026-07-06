@@ -105,6 +105,7 @@ export default function MasterAccountsPage() {
   const [sharedOnly, setSharedOnly] = useState(false);
   const [channel, setChannel] = useState<Channel>("email");
   const [subTab, setSubTab] = useState<"accounts" | "leads">("accounts");
+  const [renderLimit, setRenderLimit] = useState(150);
   const isSuperadmin = user?.role === "superadmin";
 
   const fetchKey = canAccess && user?.email ? `/api/admin/master-accounts?actor=${encodeURIComponent(user.email)}` : null;
@@ -151,7 +152,9 @@ export default function MasterAccountsPage() {
     });
   }, [accounts, search, filters, sharedOnly]);
 
-  function clearFilters() { setSearch(""); setFilters({}); setSharedOnly(false); }
+  const visible = useMemo(() => filtered.slice(0, renderLimit), [filtered, renderLimit]);
+
+  function clearFilters() { setSearch(""); setFilters({}); setSharedOnly(false); setRenderLimit(150); }
 
   if (!hydrated) return <div className="p-6 text-sm text-slate-500">Loading…</div>;
   if (!canAccess) return <div className="p-8"><p className="text-sm text-slate-600">You don&apos;t have access to Master Accounts.</p></div>;
@@ -250,7 +253,7 @@ export default function MasterAccountsPage() {
 
       <div className="shrink-0 px-6 py-2 bg-white border-b border-slate-200 flex items-center gap-3 text-[11.5px]">
         <button onClick={clearFilters} className="text-[#6800FF] font-semibold hover:underline">Clear All</button>
-        <span className="text-slate-500">Showing {filtered.length.toLocaleString()} of {totals.accounts.toLocaleString()}</span>
+        <span className="text-slate-500">Showing {visible.length.toLocaleString()} of {filtered.length.toLocaleString()} matched · {totals.accounts.toLocaleString()} total</span>
         {data?.truncated && <span className="text-amber-600">· capped at {totals.shown.toLocaleString()} for performance — use search/filters to narrow</span>}
       </div>
 
@@ -275,7 +278,7 @@ export default function MasterAccountsPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((a) => (
+              {visible.map((a) => (
                 <tr key={a.rootKey} className="hover:bg-slate-50/70 transition-colors">
                   <td className="px-4 py-3 border-b border-slate-100 w-[230px] max-w-[230px]">
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -310,6 +313,13 @@ export default function MasterAccountsPage() {
               ))}
             </tbody>
           </table>
+        )}
+        {filtered.length > visible.length && (
+          <div className="flex justify-center py-4">
+            <button onClick={() => setRenderLimit((n) => n + 300)} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold text-[#6800FF] bg-[#6800FF]/5 hover:bg-[#6800FF]/10 rounded-lg">
+              Show more ({(filtered.length - visible.length).toLocaleString()} more)
+            </button>
+          </div>
         )}
       </div>
     </div>
