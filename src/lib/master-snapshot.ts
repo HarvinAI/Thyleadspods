@@ -3,20 +3,14 @@ import AccountsSheet from "@/lib/models/accounts-sheet";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import Project from "@/lib/models/project";
 import ClientCampaign from "@/lib/models/client-campaign";
+import ProjectAccount from "@/lib/models/project-account";
+import AccountLeadLink from "@/lib/models/account-lead-link";
 import MasterSnapshot from "@/lib/models/master-snapshot";
 import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
-import { accountDemoScore } from "@/lib/account-score";
-import { runOnce } from "@/lib/background-sync";
 
-const MAX_ROWS = 1500;
-const STALE_MS = 10 * 60_000;
+const MAX_ROWS = 3000;
 
 type ColumnConfig = { key: string; label: string; type: "text" | "number" | "url"; system?: boolean };
-type StoredRow = { domain: string; company: string; dnc?: boolean; rootKey?: string; extras?: Record<string, string> };
-
-const ACCT_EXCLUDE = new Set(["business_motion", "fit_score", "intent_score", "why_new_score", "reach_score", "final_score", "added_on", "technologies", "in_campaign"]);
-const ACCT_ALIAS: Record<string, string> = { industry: "category", location: "geography" };
-const acctCanonical = (key: string): string => ACCT_ALIAS[key] || key;
 
 export type MasterAccount = {
   rootKey: string;
@@ -30,103 +24,6 @@ export type MasterAccount = {
   score: number;
 };
 
-export async function buildMasterAccounts(): Promise<{ rows: MasterAccount[]; columns: ColumnConfig[]; totals: Record<string, number> }> {
-  await connectDB();
-  const [sheets, projects, clientCampaigns, leadsSheets] = await Promise.all([
-    AccountsSheet.find({}).select("projectId rows columns").lean<Array<{ projectId: string; rows?: StoredRow[]; columns?: ColumnConfig[] }>>(),
-    Project.find({}).select("id clientName").lean<Array<{ id: string; clientName?: string }>>(),
-    ClientCampaign.find({ status: "active", archived: { $ne: true } }).select("projectId name").lean<Array<{ projectId: string; name: string }>>(),
-    LeadsSheet.find({}).select("rows").lean<Array<{ rows?: Array<{ extras?: Record<string, string> }> }>>(),
-  ]);
-
-  const leadCountByRoot = new Map<string, number>();
-  for (const ls of leadsSheets) {
-    for (const lr of ls.rows || []) {
-      const e = lr.extras || {};
-      const site = (e.website || e.domain || e.company_website || e.url || "").trim();
-      const key = rootKeyFor(normalizeDomain(site));
-      if (!key) continue;
-      leadCountByRoot.set(key, (leadCountByRoot.get(key) || 0) + 1);
-    }
-  }
-
-  const clientNameById = new Map<string, string>();
-  for (const p of projects) clientNameById.set(p.id, p.clientName || p.id);
-
-  const campaignsByProject = new Map<string, string[]>();
-  for (const c of clientCampaigns) {
-    const name = (c.name || "").trim();
-    if (!name) continue;
-    const arr = campaignsByProject.get(c.projectId);
-    if (arr) { if (!arr.includes(name)) arr.push(name); } else campaignsByProject.set(c.projectId, [name]);
-  }
-
-  const columnMap = new Map<string, ColumnConfig>();
-  for (const sheet of sheets) {
-    for (const c of sheet.columns || []) {
-      if (c.system) continue;
-      if (ACCT_EXCLUDE.has(c.key) || ACCT_ALIAS[c.key]) continue;
-      if (!columnMap.has(c.key)) columnMap.set(c.key, { key: c.key, label: c.label, type: c.type });
-    }
-  }
-  const columns = Array.from(columnMap.values());
-
-  const byRoot = new Map<string, MasterAccount>();
-  for (const sheet of sheets) {
-    const clientName = clientNameById.get(sheet.projectId) || sheet.projectId;
-    const seenInProject = new Set<string>();
-    for (const r of sheet.rows || []) {
-      if (r.dnc) continue;
-      const domain = normalizeDomain(r.domain);
-      if (!domain) continue;
-      const key = r.rootKey || rootKeyFor(domain) || domain;
-      let acc = byRoot.get(key);
-      if (!acc) {
-        acc = { rootKey: key, displayDomain: domain, company: r.company || "", extras: {}, clients: [], clientCount: 0, campaigns: [], leadCount: 0, score: 0 };
-        byRoot.set(key, acc);
-      }
-      if (!acc.company && r.company) acc.company = r.company;
-      if (domain.length < acc.displayDomain.length) acc.displayDomain = domain;
-      for (const [k, v] of Object.entries(r.extras || {})) {
-        if (!v || ACCT_EXCLUDE.has(k)) continue;
-        const target = acctCanonical(k);
-        if (!acc.extras[target]) acc.extras[target] = v;
-      }
-      if (!seenInProject.has(key)) {
-        seenInProject.add(key);
-        acc.clients.push({ projectId: sheet.projectId, clientName });
-        acc.clientCount++;
-      }
-    }
-  }
-
-  const all = Array.from(byRoot.values());
-  for (const a of all) {
-    a.clients.sort((x, y) => x.clientName.localeCompare(y.clientName));
-    const names: string[] = [];
-    for (const c of a.clients) for (const n of campaignsByProject.get(c.projectId) || []) if (!names.includes(n)) names.push(n);
-    a.campaigns = names;
-    a.leadCount = leadCountByRoot.get(a.rootKey) || 0;
-    a.score = accountDemoScore({ mau: a.extras.mau, category: a.extras.category, subCategory: a.extras.sub_category, leadCount: a.leadCount });
-  }
-  all.sort((a, b) => b.score - a.score || b.clientCount - a.clientCount || a.displayDomain.localeCompare(b.displayDomain));
-
-  const totalAccounts = all.length;
-  const rows = all.slice(0, MAX_ROWS);
-  const clientsRepresented = new Set(all.flatMap((a) => a.clients.map((c) => c.projectId))).size;
-  const sharedAccounts = all.filter((a) => a.clientCount > 1).length;
-
-  return { rows, columns, totals: { accounts: totalAccounts, shown: rows.length, clientsRepresented, sharedAccounts } };
-}
-
-const LEAD_SYSTEM = new Set(["actions", "status"]);
-const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-
-function pick(extras: Record<string, string>, keys: string[]): string {
-  for (const k of keys) { const v = (extras[k] || "").trim(); if (v) return v; }
-  return "";
-}
-
 export type MasterLead = {
   email: string;
   name: string;
@@ -136,104 +33,24 @@ export type MasterLead = {
   clientCount: number;
 };
 
-export async function buildMasterLeads(): Promise<{ rows: MasterLead[]; columns: ColumnConfig[]; totals: Record<string, number> }> {
-  await connectDB();
-  const [sheets, projects] = await Promise.all([
-    LeadsSheet.find({}).select("projectId rows columns").lean<Array<{ projectId: string; rows?: Array<{ extras?: Record<string, string> }>; columns?: ColumnConfig[] }>>(),
-    Project.find({}).select("id clientName").lean<Array<{ id: string; clientName?: string }>>(),
-  ]);
-
-  const clientNameById = new Map<string, string>();
-  for (const p of projects) clientNameById.set(p.id, p.clientName || p.id);
-
-  const columnMap = new Map<string, ColumnConfig>();
-  for (const sheet of sheets) {
-    for (const c of sheet.columns || []) {
-      if (c.system || LEAD_SYSTEM.has(c.key)) continue;
-      if (!columnMap.has(c.key)) columnMap.set(c.key, { key: c.key, label: c.label, type: c.type });
-    }
-  }
-  const columns = Array.from(columnMap.values());
-
-  const byKey = new Map<string, MasterLead>();
-  let idx = 0;
-  for (const sheet of sheets) {
-    const clientName = clientNameById.get(sheet.projectId) || sheet.projectId;
-    const seenInProject = new Set<string>();
-    for (const r of sheet.rows || []) {
-      const extras = r.extras || {};
-      let email = pick(extras, ["email", "email_address", "work_email"]).toLowerCase();
-      if (!email) {
-        for (const v of Object.values(extras)) { const s = (v || "").trim().toLowerCase(); if (EMAIL_RE.test(s)) { email = s; break; } }
-      }
-      const name = pick(extras, ["name", "full_name", "contact_name"]) || [pick(extras, ["first_name", "firstname"]), pick(extras, ["last_name", "lastname"])].filter(Boolean).join(" ");
-      const company = pick(extras, ["company", "company_name", "organization", "account"]);
-      const key = email || `row:${sheet.projectId}:${idx++}`;
-      let lead = byKey.get(key);
-      if (!lead) {
-        lead = { email, name, company, extras: {}, clients: [], clientCount: 0 };
-        byKey.set(key, lead);
-      }
-      if (!lead.name && name) lead.name = name;
-      if (!lead.company && company) lead.company = company;
-      for (const [k, v] of Object.entries(extras)) { if (v && !lead.extras[k]) lead.extras[k] = v; }
-      const pk = `${key}|${sheet.projectId}`;
-      if (!seenInProject.has(pk)) {
-        seenInProject.add(pk);
-        if (!lead.clients.some((c) => c.projectId === sheet.projectId)) {
-          lead.clients.push({ projectId: sheet.projectId, clientName });
-          lead.clientCount++;
-        }
-      }
-    }
-  }
-
-  const all = Array.from(byKey.values());
-  all.sort((a, b) => b.clientCount - a.clientCount || (a.company || "").localeCompare(b.company || ""));
-  const total = all.length;
-  const rows = all.slice(0, MAX_ROWS);
-  const clientsRepresented = new Set(all.flatMap((a) => a.clients.map((c) => c.projectId))).size;
-  return { rows, columns, totals: { leads: total, shown: rows.length, clientsRepresented } };
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+function pick(extras: Record<string, string>, keys: string[]): string {
+  for (const k of keys) { const v = (extras[k] || "").trim(); if (v) return v; }
+  return "";
 }
 
-export async function rebuildMasterSnapshot(kind: "accounts" | "leads", actor = ""): Promise<void> {
-  const built = kind === "accounts" ? await buildMasterAccounts() : await buildMasterLeads();
-  await MasterSnapshot.updateOne(
-    { kind },
-    { $set: { kind, rows: built.rows, columns: built.columns, totals: built.totals, builtAt: new Date(), builtBy: actor, cleared: false, clearedAt: null } },
-    { upsert: true },
-  );
-}
+type SnapshotDoc = { rows?: unknown[]; columns?: ColumnConfig[]; totals?: Record<string, number>; builtAt?: Date | null };
 
-type SnapshotDoc = { rows?: unknown[]; columns?: unknown[]; totals?: Record<string, number>; builtAt?: Date | null; cleared?: boolean };
-
-export async function getMasterSnapshot(kind: "accounts" | "leads", opts: { force?: boolean; actor?: string } = {}): Promise<{ rows: unknown[]; columns: unknown[]; totals: Record<string, number>; builtAt: Date | null; cleared: boolean; building: boolean }> {
+export async function getMasterSnapshot(kind: "accounts" | "leads"): Promise<{ rows: unknown[]; columns: unknown[]; totals: Record<string, number>; builtAt: Date | null; cleared: boolean; building: boolean }> {
   await connectDB();
-  const syncKey = `master-snapshot:${kind}`;
-  if (opts.force) {
-    await rebuildMasterSnapshot(kind, opts.actor);
-  }
-  let doc = await MasterSnapshot.findOne({ kind }).lean<SnapshotDoc>();
-  let building = false;
-
-  if (!doc || !(doc.rows || []).length) {
-    await rebuildMasterSnapshot(kind, opts.actor);
-    doc = await MasterSnapshot.findOne({ kind }).lean<SnapshotDoc>();
-  } else {
-    const age = doc.builtAt ? Date.now() - new Date(doc.builtAt).getTime() : Infinity;
-    if (age > STALE_MS) {
-      building = true;
-      runOnce(syncKey, STALE_MS, () => rebuildMasterSnapshot(kind, opts.actor));
-    }
-  }
-
+  const doc = await MasterSnapshot.findOne({ kind }).lean<SnapshotDoc>();
   return {
     rows: doc?.rows || [],
     columns: doc?.columns || [],
     totals: doc?.totals || {},
     builtAt: doc?.builtAt || null,
     cleared: false,
-    building,
+    building: false,
   };
 }
 
@@ -243,8 +60,124 @@ export async function clearMasterSnapshot(actor = ""): Promise<void> {
   for (const kind of ["accounts", "leads"] as const) {
     await MasterSnapshot.updateOne(
       { kind },
-      { $set: { kind, rows: [], totals: {}, cleared: true, clearedAt: now, clearedBy: actor } },
+      { $set: { kind, rows: [], columns: [], totals: {}, cleared: true, clearedAt: now, clearedBy: actor } },
       { upsert: true },
     );
   }
+}
+
+export async function pushVerifiedAccounts(projectId: string, actor = ""): Promise<{ pushed: number; total: number }> {
+  await connectDB();
+  const [verifiedAccts, project, campaigns, sheet, snap] = await Promise.all([
+    ProjectAccount.find({ projectId, verified: true }).select("domain company rootKey extras leadCount score").lean<Array<{ domain?: string; company?: string; rootKey?: string; extras?: Record<string, string>; leadCount?: number; score?: number }>>(),
+    Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string }>(),
+    ClientCampaign.find({ projectId, status: "active", archived: { $ne: true } }).select("name").lean<Array<{ name?: string }>>(),
+    AccountsSheet.findOne({ projectId }).select("columns").lean<{ columns?: ColumnConfig[] }>(),
+    MasterSnapshot.findOne({ kind: "accounts" }).lean<{ rows?: MasterAccount[]; columns?: ColumnConfig[] }>(),
+  ]);
+
+  const clientName = project?.clientName || projectId;
+  const campNames = Array.from(new Set(campaigns.map((c) => (c.name || "").trim()).filter(Boolean)));
+
+  const byRoot = new Map<string, MasterAccount>();
+  for (const r of snap?.rows || []) if (r.rootKey) byRoot.set(r.rootKey, r);
+
+  let pushed = 0;
+  for (const a of verifiedAccts) {
+    const domain = normalizeDomain(a.domain || "");
+    if (!domain) continue;
+    const rootKey = a.rootKey || rootKeyFor(domain) || domain;
+    let m = byRoot.get(rootKey);
+    if (!m) { m = { rootKey, displayDomain: domain, company: a.company || "", extras: {}, clients: [], clientCount: 0, campaigns: [], leadCount: 0, score: 0 }; byRoot.set(rootKey, m); }
+    if (!m.company && a.company) m.company = a.company;
+    if (domain.length < m.displayDomain.length) m.displayDomain = domain;
+    for (const [k, v] of Object.entries(a.extras || {})) if (v && !m.extras[k]) m.extras[k] = v;
+    if (!m.clients.some((c) => c.projectId === projectId)) { m.clients.push({ projectId, clientName }); m.clientCount = m.clients.length; }
+    for (const cn of campNames) if (!m.campaigns.includes(cn)) m.campaigns.push(cn);
+    m.leadCount = Math.max(m.leadCount || 0, a.leadCount || 0);
+    m.score = Math.max(m.score || 0, a.score || 0);
+    pushed++;
+  }
+
+  const rows = Array.from(byRoot.values())
+    .sort((a, b) => (b.score || 0) - (a.score || 0) || (b.clientCount - a.clientCount) || a.displayDomain.localeCompare(b.displayDomain))
+    .slice(0, MAX_ROWS);
+
+  const colMap = new Map<string, ColumnConfig>();
+  for (const c of snap?.columns || []) colMap.set(c.key, c);
+  for (const c of sheet?.columns || []) if (!c.system && !colMap.has(c.key)) colMap.set(c.key, { key: c.key, label: c.label, type: c.type });
+  const columns = Array.from(colMap.values());
+
+  const totals = {
+    accounts: rows.length,
+    shown: rows.length,
+    clientsRepresented: new Set(rows.flatMap((r) => r.clients.map((c) => c.projectId))).size,
+    sharedAccounts: rows.filter((r) => r.clientCount > 1).length,
+  };
+
+  await MasterSnapshot.updateOne(
+    { kind: "accounts" },
+    { $set: { kind: "accounts", rows, columns, totals, builtAt: new Date(), builtBy: actor, cleared: false, clearedAt: null } },
+    { upsert: true },
+  );
+  return { pushed, total: rows.length };
+}
+
+export async function pushVerifiedLeads(projectId: string, actor = ""): Promise<{ pushed: number; total: number }> {
+  await connectDB();
+  const [links, leadsSheet, project, snap] = await Promise.all([
+    AccountLeadLink.find({ projectId, verified: true }).select("leadRowId name").lean<Array<{ leadRowId?: string; name?: string }>>(),
+    LeadsSheet.findOne({ projectId }).select("rows columns").lean<{ rows?: Array<{ id: string; extras?: Record<string, string> }>; columns?: ColumnConfig[] }>(),
+    Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string }>(),
+    MasterSnapshot.findOne({ kind: "leads" }).lean<{ rows?: MasterLead[]; columns?: ColumnConfig[] }>(),
+  ]);
+
+  const clientName = project?.clientName || projectId;
+  const rowById = new Map<string, Record<string, string>>();
+  for (const r of leadsSheet?.rows || []) rowById.set(r.id, r.extras || {});
+
+  const byKey = new Map<string, MasterLead>();
+  let seq = 0;
+  for (const l of snap?.rows || []) byKey.set(l.email || `seed:${seq++}`, l);
+
+  let pushed = 0;
+  for (const link of links) {
+    const extras = rowById.get(link.leadRowId || "") || {};
+    if (!Object.keys(extras).length) continue;
+    let email = pick(extras, ["email", "email_address", "work_email"]).toLowerCase();
+    if (!email) for (const v of Object.values(extras)) { const s = (v || "").trim().toLowerCase(); if (EMAIL_RE.test(s)) { email = s; break; } }
+    const name = pick(extras, ["name", "full_name", "contact_name"]) || [pick(extras, ["first_name", "firstname"]), pick(extras, ["last_name", "lastname"])].filter(Boolean).join(" ") || link.name || "";
+    const company = pick(extras, ["company", "company_name", "organization", "account"]);
+    const key = email || `row:${projectId}:${link.leadRowId}`;
+    let m = byKey.get(key);
+    if (!m) { m = { email, name, company, extras: {}, clients: [], clientCount: 0 }; byKey.set(key, m); }
+    if (!m.name && name) m.name = name;
+    if (!m.company && company) m.company = company;
+    for (const [k, v] of Object.entries(extras)) if (v && !m.extras[k]) m.extras[k] = v;
+    if (!m.clients.some((c) => c.projectId === projectId)) { m.clients.push({ projectId, clientName }); m.clientCount = m.clients.length; }
+    pushed++;
+  }
+
+  const rows = Array.from(byKey.values())
+    .sort((a, b) => (b.clientCount - a.clientCount) || (a.company || "").localeCompare(b.company || ""))
+    .slice(0, MAX_ROWS);
+
+  const LEAD_SYSTEM = new Set(["actions", "status"]);
+  const colMap = new Map<string, ColumnConfig>();
+  for (const c of snap?.columns || []) colMap.set(c.key, c);
+  for (const c of leadsSheet?.columns || []) if (!c.system && !LEAD_SYSTEM.has(c.key) && !colMap.has(c.key)) colMap.set(c.key, { key: c.key, label: c.label, type: c.type });
+  const columns = Array.from(colMap.values());
+
+  const totals = {
+    leads: rows.length,
+    shown: rows.length,
+    clientsRepresented: new Set(rows.flatMap((r) => r.clients.map((c) => c.projectId))).size,
+  };
+
+  await MasterSnapshot.updateOne(
+    { kind: "leads" },
+    { $set: { kind: "leads", rows, columns, totals, builtAt: new Date(), builtBy: actor, cleared: false, clearedAt: null } },
+    { upsert: true },
+  );
+  return { pushed, total: rows.length };
 }

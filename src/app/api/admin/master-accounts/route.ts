@@ -21,8 +21,7 @@ export async function GET(req: NextRequest) {
   if (role !== "superadmin" && role !== "admin" && role !== "pod") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const force = req.nextUrl.searchParams.get("refresh") === "1";
-  const snap = await getMasterSnapshot("accounts", { force, actor });
+  const snap = await getMasterSnapshot("accounts");
   const totals = snap.totals || {};
   return NextResponse.json({
     accounts: snap.rows,

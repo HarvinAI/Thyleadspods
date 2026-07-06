@@ -94,7 +94,7 @@ export default function MasterLeadsView({ actorEmail, header }: { actorEmail: st
         ) : error ? (
           <div className="m-6 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
         ) : filtered.length === 0 ? (
-          <div className="text-center py-20 text-sm text-slate-400"><Users size={22} className="text-slate-300 mx-auto mb-2" />{data?.cleared ? "Master data cleared. Click the refresh icon to rebuild from client data." : leads.length > 0 ? "No leads match your search." : "No leads found across clients yet."}</div>
+          <div className="text-center py-20 text-sm text-slate-400"><Users size={22} className="text-slate-300 mx-auto mb-2" />{leads.length > 0 ? "No leads match your search." : "No leads in Master yet. Open a client's Verified Database → Verified Leads → “Push to Master Lead”."}</div>
         ) : (
           <table className="w-full text-[12.5px] border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
             <thead className="sticky top-0 z-10 bg-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-wider">

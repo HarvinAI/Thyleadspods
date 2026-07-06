@@ -1409,13 +1409,18 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {project && isPod && mountedTabs.has("verified-accounts") && (
           <div style={{ display: activeTab === "verified-accounts" ? undefined : "none" }} className="space-y-3">
-            <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
-              <button onClick={() => setVerifiedDbView("accounts")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${verifiedDbView === "accounts" ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
-                <Building2 size={14} /> Verified Accounts
-              </button>
-              <button onClick={() => setVerifiedDbView("leads")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${verifiedDbView === "leads" ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
-                <Users size={14} /> Verified Leads
-              </button>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
+                <button onClick={() => setVerifiedDbView("accounts")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${verifiedDbView === "accounts" ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+                  <Building2 size={14} /> Verified Accounts
+                </button>
+                <button onClick={() => setVerifiedDbView("leads")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${verifiedDbView === "leads" ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+                  <Users size={14} /> Verified Leads
+                </button>
+              </div>
+              {isPod && (
+                <PushToMasterButton projectId={project.id} actorEmail={user?.email || ""} kind={verifiedDbView === "leads" ? "leads" : "accounts"} />
+              )}
             </div>
             <div style={{ display: verifiedDbView === "accounts" ? undefined : "none" }}>
               <MemoLeadAccountsSection projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} onOpenLead={openLeadFromAccounts} isAdmin={isAdmin} verifiedOnly hideStats readOnly={!canWriteThis} />
@@ -5056,3 +5061,46 @@ function ComingSoonSection({ icon: Icon, title, description }: { icon: React.Com
   );
 }
 
+
+function PushToMasterButton({ projectId, actorEmail, kind }: { projectId: string; actorEmail: string; kind: "accounts" | "leads" }) {
+  const [busy, setBusy] = useState(false);
+  const [flash, setFlash] = useState("");
+  const label = kind === "accounts" ? "Master Account" : "Master Lead";
+
+  async function push() {
+    if (busy) return;
+    if (!window.confirm(`Push this client's verified ${kind} to the ${label} database? They are merged (deduped) into Master.`)) return;
+    setBusy(true);
+    setFlash("");
+    try {
+      const res = await fetch("/api/admin/master-push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, kind }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { setFlash(j.error || "Push failed"); return; }
+      setFlash(`Pushed ${j.pushed} · ${j.total} in Master`);
+      setTimeout(() => setFlash(""), 6000);
+    } catch {
+      setFlash("Network error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      {flash && <span className="text-[11.5px] font-semibold text-emerald-700">{flash}</span>}
+      <button
+        onClick={push}
+        disabled={busy}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 rounded-lg transition-colors"
+        title={`Push verified ${kind} to the ${label} database`}
+      >
+        {busy ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />}
+        Push to {label}
+      </button>
+    </div>
+  );
+}
