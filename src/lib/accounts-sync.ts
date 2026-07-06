@@ -155,7 +155,12 @@ export async function syncFromGoogleSheet(args: {
   const uniqueDomains = new Set(parsed.map((r) => r.rootKey)).size;
 
   type ParsedRow = (typeof parsed)[number];
-  const existing = await AccountsSheet.findOne({ projectId: args.projectId }).select("_id googleSheet.connectedAt googleSheet.sheetUrl columns totals rows").lean<{ _id: unknown; googleSheet?: { connectedAt?: Date | null; sheetUrl?: string }; columns?: AccountColumn[]; totals?: { uploaded?: number }; rows?: ParsedRow[] }>();
+  type SheetConn = { sheetUrl?: string; spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; connectedAt?: Date | null; connectedBy?: string; lastSyncAt?: Date | null; lastSyncError?: string; domainColumn?: string; companyColumn?: string; lastRowCount?: number };
+  const existing = await AccountsSheet.findOne({ projectId: args.projectId }).select("_id googleSheet.connectedAt googleSheet.sheetUrl googleSheets columns totals rows").lean<{ _id: unknown; googleSheet?: { connectedAt?: Date | null; sheetUrl?: string }; googleSheets?: SheetConn[]; columns?: AccountColumn[]; totals?: { uploaded?: number }; rows?: ParsedRow[] }>();
+  const sheetConnKey = (s: { spreadsheetId?: string; tabSheetId?: number | null; tabTitle?: string }) => `${s.spreadsheetId || ""}:${s.tabSheetId ?? s.tabTitle ?? ""}`;
+  const thisKey = sheetConnKey({ spreadsheetId: args.spreadsheetId, tabSheetId: typeof args.tabSheetId === "number" ? args.tabSheetId : null, tabTitle: args.tabTitle });
+  const existingConns: SheetConn[] = existing?.googleSheets || [];
+  const priorConn = existingConns.find((s) => sheetConnKey(s) === thisKey);
 
   // Shrink guard: a Google Sheets read should return ALL rows regardless of any
   // basic filter (values.get is filter-agnostic), but a sheet-side filter that hides
@@ -163,30 +168,42 @@ export async function syncFromGoogleSheet(args: {
   // short — and overwriting with it would silently shrink the dashboard's account
   // list. If a read returns far fewer rows than the last good sync, abort WITHOUT
   // touching the stored data so nothing is lost; the next full read recovers.
-  const recentSnapshots = await AccountsDailySnapshot.find({ projectId: args.projectId })
-    .sort({ date: -1 })
-    .limit(30)
-    .select("totalRows")
-    .lean<{ totalRows?: number }[]>();
-  const snapshotMax = recentSnapshots.reduce((m, s) => Math.max(m, s.totalRows || 0), 0);
-  const baseline = Math.max(existing?.totals?.uploaded || 0, snapshotMax);
-  if (baseline >= 50 && parsed.length < baseline * 0.6) {
-    const msg = `Sheet read returned ${parsed.length} accounts, far fewer than the ${baseline} previously synced — skipped to avoid wiping accounts. Remove any filter/hidden rows on the sheet (or check sharing) and re-sync.`;
+  const perSheetBaseline = priorConn?.lastRowCount || 0;
+  if (perSheetBaseline >= 50 && parsed.length < perSheetBaseline * 0.6) {
+    const msg = `Sheet "${args.tabTitle}" read returned ${parsed.length} accounts, far fewer than the ${perSheetBaseline} previously synced from it — skipped to avoid wiping accounts. Remove any filter/hidden rows on the sheet (or check sharing) and re-sync.`;
     await recordSyncError(args.projectId, msg).catch(() => {});
     throw new Error(msg);
   }
 
-  const googleSheetDoc = {
-    sheetUrl: args.sheetUrl || existing?.googleSheet?.sheetUrl || "",
+  const thisConn: SheetConn = {
+    sheetUrl: args.sheetUrl || priorConn?.sheetUrl || "",
     spreadsheetId: args.spreadsheetId,
     tabTitle: args.tabTitle,
     tabSheetId: typeof args.tabSheetId === "number" ? args.tabSheetId : null,
-    connectedAt: existing?.googleSheet?.connectedAt || new Date(),
-    connectedBy: args.actor?.toLowerCase() || "",
+    connectedAt: priorConn?.connectedAt || new Date(),
+    connectedBy: args.actor?.toLowerCase() || priorConn?.connectedBy || "",
     lastSyncAt: new Date(),
     lastSyncError: "",
     domainColumn: domainCol,
     companyColumn: companyCol || "",
+    lastRowCount: parsed.length,
+  };
+  const priorIdx = existingConns.findIndex((s) => sheetConnKey(s) === thisKey);
+  const googleSheets: SheetConn[] = priorIdx >= 0
+    ? existingConns.map((c, i) => (i === priorIdx ? thisConn : c))
+    : [...existingConns, thisConn];
+  const primary = googleSheets[0] || thisConn;
+  const googleSheetDoc = {
+    sheetUrl: primary.sheetUrl || "",
+    spreadsheetId: primary.spreadsheetId || "",
+    tabTitle: primary.tabTitle || "",
+    tabSheetId: primary.tabSheetId ?? null,
+    connectedAt: primary.connectedAt || null,
+    connectedBy: primary.connectedBy || "",
+    lastSyncAt: primary.lastSyncAt || null,
+    lastSyncError: primary.lastSyncError || "",
+    domainColumn: primary.domainColumn || "",
+    companyColumn: primary.companyColumn || "",
   };
 
   const existingColsMap = new Map<string, AccountColumn>();
@@ -222,6 +239,7 @@ export async function syncFromGoogleSheet(args: {
     columnOverrides: overrides,
     source: "google-sheet",
     googleSheet: googleSheetDoc,
+    googleSheets,
     originalFileName: `${args.tabTitle} · ${args.spreadsheetId.slice(0, 8)}…`,
     uploadedHeaders: headers,
     updatedAt: new Date(),
@@ -256,6 +274,31 @@ export async function syncFromGoogleSheet(args: {
     companyColumn: companyCol,
     headers,
   };
+}
+
+export async function resyncAllSheets(projectId: string, actor?: string): Promise<void> {
+  const doc = await AccountsSheet.findOne({ projectId }).select("googleSheets googleSheet").lean<{
+    googleSheets?: Array<{ spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; sheetUrl?: string }>;
+    googleSheet?: { spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; sheetUrl?: string };
+  }>();
+  const conns = (doc?.googleSheets && doc.googleSheets.length > 0)
+    ? doc.googleSheets
+    : (doc?.googleSheet?.spreadsheetId ? [doc.googleSheet] : []);
+  for (const c of conns) {
+    if (!c.spreadsheetId || !c.tabTitle) continue;
+    try {
+      await syncFromGoogleSheet({
+        projectId,
+        spreadsheetId: c.spreadsheetId,
+        tabTitle: c.tabTitle,
+        tabSheetId: c.tabSheetId ?? null,
+        sheetUrl: c.sheetUrl,
+        actor,
+      });
+    } catch (e) {
+      await recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {});
+    }
+  }
 }
 
 export async function recordSyncError(projectId: string, message: string): Promise<void> {

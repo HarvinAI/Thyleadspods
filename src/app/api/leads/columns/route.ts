@@ -5,7 +5,7 @@ import Project from "@/lib/models/project";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { defaultLeadColumns, isDefaultLeadKey, slugifyLeadKey, type LeadColumn } from "@/lib/leads-columns";
-import { syncLeadsFromGoogleSheet, recordLeadsSyncError } from "@/lib/leads-sync";
+import { resyncAllLeadSheets, recordLeadsSyncError } from "@/lib/leads-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
 
 async function actorRole(email: string): Promise<string> {
@@ -105,14 +105,7 @@ export async function POST(req: NextRequest) {
   let resynced = false;
   if (gs?.spreadsheetId && gs.tabTitle && isApiKeyConfigured()) {
     try {
-      await syncLeadsFromGoogleSheet({
-        projectId,
-        spreadsheetId: gs.spreadsheetId,
-        tabTitle: gs.tabTitle,
-        tabSheetId: gs.tabSheetId ?? null,
-        sheetUrl: gs.sheetUrl,
-        actor,
-      });
+      await resyncAllLeadSheets(projectId, actor);
       resynced = true;
     } catch (e) {
       await recordLeadsSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {});

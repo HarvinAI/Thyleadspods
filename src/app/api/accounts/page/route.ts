@@ -11,7 +11,7 @@ import { accountKeyFor } from "@/lib/accounts-domain";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { ensureProjectAccounts } from "@/lib/accounts-collection";
 import { isDemoProject, demoAccountsList, demoAccountItems, demoWatchlistDomains } from "@/lib/demo-data";
-import { syncFromGoogleSheet, recordSyncError } from "@/lib/accounts-sync";
+import { resyncAllSheets, recordSyncError } from "@/lib/accounts-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
 import { runOnceAwait } from "@/lib/background-sync";
 import { clientOwnsProject } from "@/lib/portal-access";
@@ -117,16 +117,7 @@ export async function GET(req: NextRequest) {
     const gs = sheetMeta?.googleSheet;
     if (gs?.spreadsheetId && gs.tabTitle && isApiKeyConfigured()) {
       try {
-        await runOnceAwait(`acct-sync:${projectId}`, ACCT_SYNC_TTL_MS, () =>
-          syncFromGoogleSheet({
-            projectId,
-            spreadsheetId: gs.spreadsheetId!,
-            tabTitle: gs.tabTitle!,
-            tabSheetId: gs.tabSheetId ?? null,
-            sheetUrl: gs.sheetUrl,
-            actor,
-          }),
-        );
+        await runOnceAwait(`acct-sync:${projectId}`, ACCT_SYNC_TTL_MS, () => resyncAllSheets(projectId, actor));
       } catch (e) {
         await recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {});
       }

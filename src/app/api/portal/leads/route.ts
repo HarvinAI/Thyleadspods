@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
 import LeadsSheet from "@/lib/models/leads-sheet";
-import { syncLeadsFromGoogleSheet, recordLeadsSyncError } from "@/lib/leads-sync";
+import { resyncAllLeadSheets, recordLeadsSyncError } from "@/lib/leads-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
 import { defaultLeadColumns, mergeWithDefaults, sortForDisplay, isDefaultLeadKey, type LeadColumn } from "@/lib/leads-columns";
 
@@ -46,25 +46,13 @@ export async function GET(req: NextRequest) {
     const hasUnmappedDefaultCol = (snapshot?.columns || []).some((c) => isDefaultLeadKey(c.key) && !c.sourceHeader);
     if (isFirstSync || hasUnmappedDefaultCol) {
       try {
-        await syncLeadsFromGoogleSheet({
-          projectId,
-          spreadsheetId: gs.spreadsheetId,
-          tabTitle: gs.tabTitle,
-          tabSheetId: gs.tabSheetId ?? null,
-          sheetUrl: gs.sheetUrl,
-        });
+        await resyncAllLeadSheets(projectId);
         snapshot = await LeadsSheet.findOne({ projectId }).lean<typeof snapshot>();
       } catch (e) {
         await recordLeadsSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {});
       }
     } else if (Date.now() - lastSyncMs > STALE_MS) {
-      void syncLeadsFromGoogleSheet({
-        projectId,
-        spreadsheetId: gs.spreadsheetId,
-        tabTitle: gs.tabTitle,
-        tabSheetId: gs.tabSheetId ?? null,
-        sheetUrl: gs.sheetUrl,
-      }).catch(() => {});
+      void resyncAllLeadSheets(projectId).catch(() => {});
     }
   }
 

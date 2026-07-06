@@ -10,7 +10,7 @@ import InboxThread from "@/lib/models/inbox-thread";
 import { buildAccountLeadLinks } from "@/lib/account-lead-map";
 import { normalizeCategory } from "@/lib/lead-status";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { syncLeadsFromGoogleSheet, recordLeadsSyncError } from "@/lib/leads-sync";
+import { resyncAllLeadSheets, recordLeadsSyncError } from "@/lib/leads-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
 import { clientOwnsProject } from "@/lib/portal-access";
 import { runOnce } from "@/lib/background-sync";
@@ -87,16 +87,7 @@ export async function GET(req: NextRequest) {
 
   const gs = snapshot?.googleSheet;
   if (gs?.spreadsheetId && gs.tabTitle && isApiKeyConfigured()) {
-    runOnce(`leads-sync:${projectId}`, LEADS_SYNC_TTL_MS, () =>
-      syncLeadsFromGoogleSheet({
-        projectId,
-        spreadsheetId: gs.spreadsheetId!,
-        tabTitle: gs.tabTitle!,
-        tabSheetId: gs.tabSheetId ?? null,
-        sheetUrl: gs.sheetUrl,
-        actor,
-      }).catch((e) => recordLeadsSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {})),
-    );
+    runOnce(`leads-sync:${projectId}`, LEADS_SYNC_TTL_MS, () => resyncAllLeadSheets(projectId, actor));
   }
 
   if (!snapshot) {

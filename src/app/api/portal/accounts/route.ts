@@ -3,7 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import { normalizeDomain, rootKeyFor, groupAccountRows, pickDisplayDomain } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
-import { syncFromGoogleSheet, recordSyncError } from "@/lib/accounts-sync";
+import { resyncAllSheets, recordSyncError } from "@/lib/accounts-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
 
 type StoredRow = { domain: string; company: string; dnc: boolean; rootKey: string; extras?: Record<string, string> };
@@ -61,25 +61,13 @@ export async function GET(req: NextRequest) {
 
     if (isFirstSync) {
       try {
-        await syncFromGoogleSheet({
-          projectId,
-          spreadsheetId: gs.spreadsheetId,
-          tabTitle: gs.tabTitle,
-          tabSheetId: gs.tabSheetId ?? null,
-          sheetUrl: gs.sheetUrl,
-        });
+        await resyncAllSheets(projectId);
         snapshot = await AccountsSheet.findOne({ projectId }).lean<typeof snapshot>();
       } catch (e) {
         await recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed");
       }
     } else if (isStale) {
-      void syncFromGoogleSheet({
-        projectId,
-        spreadsheetId: gs.spreadsheetId,
-        tabTitle: gs.tabTitle,
-        tabSheetId: gs.tabSheetId ?? null,
-        sheetUrl: gs.sheetUrl,
-      }).catch((e) => recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {}));
+      void resyncAllSheets(projectId).catch((e) => recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {}));
     }
   }
 

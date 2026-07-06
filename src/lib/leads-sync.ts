@@ -63,14 +63,20 @@ export async function syncLeadsFromGoogleSheet(args: {
 
   const headers = Object.keys(rawRows[0] || {});
 
-  const existing = await LeadsSheet.findOne({ projectId: args.projectId }).select("_id columns hiddenDefaultKeys totals googleSheet.connectedAt googleSheet.sheetUrl rows").lean<{
+  type LeadSheetConn = { sheetUrl?: string; spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; connectedAt?: Date | null; connectedBy?: string; lastSyncAt?: Date | null; lastSyncError?: string; detectedHeaders?: string[]; lastRowCount?: number };
+  const existing = await LeadsSheet.findOne({ projectId: args.projectId }).select("_id columns hiddenDefaultKeys totals googleSheet.connectedAt googleSheet.sheetUrl googleSheets rows").lean<{
     _id: unknown;
     columns?: LeadColumn[];
     hiddenDefaultKeys?: string[];
     totals?: { uploaded?: number };
     googleSheet?: { connectedAt?: Date | null; sheetUrl?: string };
+    googleSheets?: LeadSheetConn[];
     rows?: { id: string; extras: Record<string, string> }[];
   }>();
+  const leadSheetKey = (s: { spreadsheetId?: string; tabSheetId?: number | null; tabTitle?: string }) => `${s.spreadsheetId || ""}:${s.tabSheetId ?? s.tabTitle ?? ""}`;
+  const thisKey = leadSheetKey({ spreadsheetId: args.spreadsheetId, tabSheetId: typeof args.tabSheetId === "number" ? args.tabSheetId : null, tabTitle: args.tabTitle });
+  const existingConns: LeadSheetConn[] = existing?.googleSheets || [];
+  const priorConn = existingConns.find((s) => leadSheetKey(s) === thisKey);
 
   const headerSet = new Set(headers);
   const overrides = args.columnOverrides || {};
@@ -99,23 +105,40 @@ export async function syncLeadsFromGoogleSheet(args: {
 
   const parsed = rowsFromTabular(rawRows, resolved);
 
-  const prevUploaded = existing?.totals?.uploaded || 0;
-  if (prevUploaded >= 50 && parsed.length < prevUploaded * 0.6) {
-    const msg = `Sheet read returned ${parsed.length} leads, far fewer than the ${prevUploaded} previously synced — skipped to avoid wiping leads. Remove any filter/hidden rows on the sheet and re-sync.`;
+  const perSheetBaseline = priorConn?.lastRowCount || 0;
+  if (perSheetBaseline >= 50 && parsed.length < perSheetBaseline * 0.6) {
+    const msg = `Sheet "${args.tabTitle}" read returned ${parsed.length} leads, far fewer than the ${perSheetBaseline} previously synced from it — skipped to avoid wiping leads. Remove any filter/hidden rows on the sheet and re-sync.`;
     await recordLeadsSyncError(args.projectId, msg).catch(() => {});
     throw new Error(msg);
   }
 
-  const googleSheetDoc = {
-    sheetUrl: args.sheetUrl || existing?.googleSheet?.sheetUrl || "",
+  const thisConn: LeadSheetConn = {
+    sheetUrl: args.sheetUrl || priorConn?.sheetUrl || "",
     spreadsheetId: args.spreadsheetId,
     tabTitle: args.tabTitle,
     tabSheetId: typeof args.tabSheetId === "number" ? args.tabSheetId : null,
-    connectedAt: existing?.googleSheet?.connectedAt || new Date(),
-    connectedBy: args.actor?.toLowerCase() || "",
+    connectedAt: priorConn?.connectedAt || new Date(),
+    connectedBy: args.actor?.toLowerCase() || priorConn?.connectedBy || "",
     lastSyncAt: new Date(),
     lastSyncError: "",
     detectedHeaders: headers,
+    lastRowCount: parsed.length,
+  };
+  const priorIdx = existingConns.findIndex((s) => leadSheetKey(s) === thisKey);
+  const googleSheets: LeadSheetConn[] = priorIdx >= 0
+    ? existingConns.map((c, i) => (i === priorIdx ? thisConn : c))
+    : [...existingConns, thisConn];
+  const primary = googleSheets[0] || thisConn;
+  const googleSheetDoc = {
+    sheetUrl: primary.sheetUrl || "",
+    spreadsheetId: primary.spreadsheetId || "",
+    tabTitle: primary.tabTitle || "",
+    tabSheetId: primary.tabSheetId ?? null,
+    connectedAt: primary.connectedAt || null,
+    connectedBy: primary.connectedBy || "",
+    lastSyncAt: primary.lastSyncAt || null,
+    lastSyncError: primary.lastSyncError || "",
+    detectedHeaders: primary.detectedHeaders || headers,
   };
 
   const mergedLeadsMap = new Map<string, { extras: Record<string, string> }>();
@@ -134,6 +157,7 @@ export async function syncLeadsFromGoogleSheet(args: {
     totals: { uploaded: mergedLeadRows.length },
     source: "google-sheet",
     googleSheet: googleSheetDoc,
+    googleSheets,
     columns: resolved,
     originalFileName: `${args.tabTitle} · ${args.spreadsheetId.slice(0, 8)}…`,
     updatedAt: new Date(),
@@ -154,6 +178,31 @@ export async function syncLeadsFromGoogleSheet(args: {
     headers,
     detectedColumns: resolved.filter((c) => c.sourceHeader).map((c) => ({ key: c.key, sourceHeader: c.sourceHeader || "" })),
   };
+}
+
+export async function resyncAllLeadSheets(projectId: string, actor?: string): Promise<void> {
+  const doc = await LeadsSheet.findOne({ projectId }).select("googleSheets googleSheet").lean<{
+    googleSheets?: Array<{ spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; sheetUrl?: string }>;
+    googleSheet?: { spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; sheetUrl?: string };
+  }>();
+  const conns = (doc?.googleSheets && doc.googleSheets.length > 0)
+    ? doc.googleSheets
+    : (doc?.googleSheet?.spreadsheetId ? [doc.googleSheet] : []);
+  for (const c of conns) {
+    if (!c.spreadsheetId || !c.tabTitle) continue;
+    try {
+      await syncLeadsFromGoogleSheet({
+        projectId,
+        spreadsheetId: c.spreadsheetId,
+        tabTitle: c.tabTitle,
+        tabSheetId: c.tabSheetId ?? null,
+        sheetUrl: c.sheetUrl,
+        actor,
+      });
+    } catch (e) {
+      await recordLeadsSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {});
+    }
+  }
 }
 
 export async function recordLeadsSyncError(projectId: string, message: string): Promise<void> {

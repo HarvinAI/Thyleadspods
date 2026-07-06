@@ -13,7 +13,7 @@ import {
   slugifyColumnKey,
   isReservedKey,
 } from "@/lib/accounts-columns";
-import { syncFromGoogleSheet, recordSyncError } from "@/lib/accounts-sync";
+import { resyncAllSheets, recordSyncError } from "@/lib/accounts-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
 import { reExtractFromRawExtras } from "@/lib/accounts-extract";
 
@@ -137,14 +137,7 @@ export async function POST(req: NextRequest) {
 
   if (gs?.spreadsheetId && gs.tabTitle && isApiKeyConfigured()) {
     try {
-      await syncFromGoogleSheet({
-        projectId,
-        spreadsheetId: gs.spreadsheetId,
-        tabTitle: gs.tabTitle,
-        tabSheetId: gs.tabSheetId ?? null,
-        sheetUrl: gs.sheetUrl,
-        actor,
-      });
+      await resyncAllSheets(projectId, actor);
       resynced = true;
     } catch (e) {
       await recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {});

@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight, GripVertical } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
+import LinkedSheets from "@/components/client/linked-sheets";
 import { accountDemoScore } from "@/lib/account-score";
 import { groupAccountRows, pickDisplayDomain, normalizeDomain } from "@/lib/accounts-domain";
 import { useCachedFetch, prefetch } from "@/lib/use-cached-fetch";
@@ -2220,6 +2221,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [uploadFlash, setUploadFlash] = useState("");
   const [uploadError, setUploadError] = useState("");
   const [sheetModalOpen, setSheetModalOpen] = useState(false);
+  const [sheetsRefreshKey, setSheetsRefreshKey] = useState(0);
   const [dncModalOpen, setDncModalOpen] = useState(false);
   const [columnsModalOpen, setColumnsModalOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -3029,27 +3031,15 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                   <button onClick={() => { fileRef.current?.click(); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
                     <UploadCloud size={12} className="text-slate-500" /> Upload XLSX / CSV
                   </button>
-                  <button onClick={() => { setSheetModalOpen(true); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
-                    <Link2 size={12} className="text-slate-500" /> {data?.googleSheet ? "Change Google Sheet" : "Connect Google Sheet"}
-                  </button>
-                  {data?.googleSheet && (
-                    <button
-                      onClick={async () => {
-                        setAddAccountsMenuOpen(false);
-                        if (!confirm("Disconnect this Google Sheet? Synced rows stay; only the live link is removed.")) return;
-                        const res = await fetch("/api/accounts/disconnect-sheet", {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ actor: actorEmail, projectId }),
-                        });
-                        if (!res.ok) { const j = await res.json().catch(() => ({})); alert(j.error || "Disconnect failed"); return; }
-                        await fetchData();
-                      }}
-                      className="w-full text-left px-3 py-2 text-[12px] text-rose-700 hover:bg-rose-50 inline-flex items-center gap-2"
-                    >
-                      <X size={12} /> Disconnect sheet
-                    </button>
-                  )}
+                  <LinkedSheets
+                    projectId={projectId}
+                    kind="accounts"
+                    actorEmail={actorEmail}
+                    canManage={isAdmin}
+                    refreshKey={sheetsRefreshKey}
+                    onAdd={() => { setSheetModalOpen(true); setAddAccountsMenuOpen(false); }}
+                    onChanged={fetchData}
+                  />
                   <div className="border-t border-slate-100 my-1" />
                   <button onClick={() => { setColumnsModalOpen(true); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
                     <Settings2 size={12} className="text-slate-500" /> Manage columns ({columns.length})
@@ -3522,7 +3512,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
           projectId={projectId}
           current={data?.googleSheet || null}
           onClose={() => setSheetModalOpen(false)}
-          onConnected={async () => { setSheetModalOpen(false); await fetchData(); }}
+          onConnected={async () => { setSheetModalOpen(false); setSheetsRefreshKey((k) => k + 1); await fetchData(); }}
         />
       )}
 

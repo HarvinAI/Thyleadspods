@@ -5,6 +5,7 @@ import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { useAuth } from "@/lib/auth-context";
 import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap, Ban, Filter } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
+import LinkedSheets from "@/components/client/linked-sheets";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
 import AccountsFiltersModal, { type AccountFilterGroup } from "@/components/client/accounts-filters-modal";
 import CampaignSetupWizard, { type LeadInput } from "@/components/client/campaign-setup-wizard";
@@ -126,6 +127,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const { user: authUser } = useAuth();
   const canRemoveVerified = authUser?.role === "superadmin";
   const isSuperadmin = authUser?.role === "superadmin";
+  const canManageSheets = ["pod", "admin", "superadmin"].includes(authUser?.role || "");
   const { data, loading, refreshing, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -146,6 +148,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [uploadFlash, setUploadFlash] = useState("");
   const [uploadError, setUploadError] = useState("");
   const [sheetModalOpen, setSheetModalOpen] = useState(false);
+  const [sheetsRefreshKey, setSheetsRefreshKey] = useState(0);
   const [columnsModalOpen, setColumnsModalOpen] = useState(false);
   const [addLeadsMenuOpen, setAddLeadsMenuOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -721,9 +724,15 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     <button onClick={() => { fileRef.current?.click(); setAddLeadsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
                       <UploadCloud size={12} className="text-slate-500" /> Upload XLSX / CSV
                     </button>
-                    <button onClick={() => { setSheetModalOpen(true); setAddLeadsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
-                      <Link2 size={12} className="text-slate-500" /> {data?.googleSheet ? "Change Google Sheet" : "Connect Google Sheet"}
-                    </button>
+                    <LinkedSheets
+                      projectId={projectId}
+                      kind="leads"
+                      actorEmail={actorEmail}
+                      canManage={canManageSheets}
+                      refreshKey={sheetsRefreshKey}
+                      onAdd={() => { setSheetModalOpen(true); setAddLeadsMenuOpen(false); }}
+                      onChanged={fetchData}
+                    />
                     <button onClick={() => { setColumnsModalOpen(true); setAddLeadsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
                       <Settings2 size={12} className="text-slate-500" /> Manage columns ({columns.length})
                     </button>
@@ -1132,7 +1141,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           projectId={projectId}
           current={data?.googleSheet || null}
           onClose={() => setSheetModalOpen(false)}
-          onConnected={async () => { setSheetModalOpen(false); await fetchData(); }}
+          onConnected={async () => { setSheetModalOpen(false); setSheetsRefreshKey((k) => k + 1); await fetchData(); }}
         />
       )}
 

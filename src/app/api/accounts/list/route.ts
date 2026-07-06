@@ -9,7 +9,7 @@ import { isDemoProject, demoAccountsList } from "@/lib/demo-data";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { normalizeDomain, rootKeyFor, groupAccountRows, pickDisplayDomain } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
-import { syncFromGoogleSheet, recordSyncError } from "@/lib/accounts-sync";
+import { resyncAllSheets, recordSyncError } from "@/lib/accounts-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
 import { runOnce } from "@/lib/background-sync";
 
@@ -110,16 +110,7 @@ export async function GET(req: NextRequest) {
   const syncError = "";
   const gs = snapshot?.googleSheet;
   if (gs?.spreadsheetId && gs.tabTitle && isApiKeyConfigured()) {
-    runOnce(`acct-sync:${projectId}`, ACCT_SYNC_TTL_MS, () =>
-      syncFromGoogleSheet({
-        projectId,
-        spreadsheetId: gs.spreadsheetId!,
-        tabTitle: gs.tabTitle!,
-        tabSheetId: gs.tabSheetId ?? null,
-        sheetUrl: gs.sheetUrl,
-        actor,
-      }).catch((e) => recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {})),
-    );
+    runOnce(`acct-sync:${projectId}`, ACCT_SYNC_TTL_MS, () => resyncAllSheets(projectId, actor));
   }
 
   if (!snapshot) {
