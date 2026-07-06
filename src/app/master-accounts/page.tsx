@@ -4,9 +4,10 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/auth-context";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
-import { Building2, Search, Loader2, RefreshCw, Filter, ChevronDown, ChevronUp, Megaphone } from "lucide-react";
+import { Building2, Search, Loader2, RefreshCw, Filter, ChevronDown, ChevronUp, Megaphone, Trash2 } from "lucide-react";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
+import MasterLeadsView from "@/components/client/master-leads-view";
 
 type ClientLink = { projectId: string; clientName: string };
 type Column = { key: string; label: string; type: "text" | "number" | "url" };
@@ -34,6 +35,9 @@ type Response = {
   columns: Column[];
   totals: { accounts: number; shown: number; clientsRepresented: number; sharedAccounts: number };
   truncated: boolean;
+  builtAt?: string | null;
+  cleared?: boolean;
+  building?: boolean;
 };
 
 function CompanyAvatar({ domain, company, size = 32 }: { domain: string; company?: string; size?: number }) {
@@ -100,10 +104,26 @@ export default function MasterAccountsPage() {
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [sharedOnly, setSharedOnly] = useState(false);
   const [channel, setChannel] = useState<Channel>("email");
+  const [subTab, setSubTab] = useState<"accounts" | "leads">("accounts");
+  const isSuperadmin = user?.role === "superadmin";
 
   const fetchKey = canAccess && user?.email ? `/api/admin/master-accounts?actor=${encodeURIComponent(user.email)}` : null;
   const { data, loading, error, refresh } = useCachedFetch<Response>(fetchKey);
-  const fetchData = refresh;
+
+  const rebuildAccounts = useCallback(async () => {
+    if (!user?.email) return;
+    await fetch(`/api/admin/master-accounts?actor=${encodeURIComponent(user.email)}&refresh=1`);
+    await refresh();
+  }, [user?.email, refresh]);
+
+  const deleteMaster = useCallback(async () => {
+    if (!isSuperadmin || !user?.email) return;
+    const typed = window.prompt("This clears the Master tab's Accounts + Leads snapshot. Client data (accounts, leads, campaigns) is NOT affected — Master stays empty until you click Refresh.\n\nType DELETE to confirm:");
+    if (typed !== "DELETE") return;
+    const res = await fetch("/api/admin/master-reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: user.email, confirm: "DELETE" }) });
+    if (!res.ok) { const j = await res.json().catch(() => ({})); alert(j.error || "Failed to clear master data"); return; }
+    await refresh();
+  }, [isSuperadmin, user?.email, refresh]);
 
   const columns = useMemo<Column[]>(() => data?.columns || [], [data?.columns]);
   const accounts = useMemo<MasterAccount[]>(() => data?.accounts || [], [data?.accounts]);
@@ -136,6 +156,25 @@ export default function MasterAccountsPage() {
   if (!hydrated) return <div className="p-6 text-sm text-slate-500">Loading…</div>;
   if (!canAccess) return <div className="p-8"><p className="text-sm text-slate-600">You don&apos;t have access to Master Accounts.</p></div>;
 
+  const controls = (
+    <>
+      <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden text-[11.5px] font-semibold">
+        <button onClick={() => setSubTab("accounts")} className={subTab === "accounts" ? "px-3 py-1.5 bg-[#6800FF] text-white" : "px-3 py-1.5 bg-white text-slate-600 hover:bg-slate-50"}>Accounts</button>
+        <button onClick={() => setSubTab("leads")} className={subTab === "leads" ? "px-3 py-1.5 bg-[#6800FF] text-white" : "px-3 py-1.5 bg-white text-slate-600 hover:bg-slate-50"}>Leads</button>
+      </div>
+      <ChannelToggle value={channel} onChange={setChannel} />
+      {isSuperadmin && (
+        <button onClick={deleteMaster} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg" title="Clear the master snapshot — client data is not affected">
+          <Trash2 size={12} /> Delete master data
+        </button>
+      )}
+    </>
+  );
+
+  if (channel === "email" && subTab === "leads") {
+    return <MasterLeadsView actorEmail={user?.email || ""} header={controls} />;
+  }
+
   if (channel === "linkedin") {
     return (
       <div className="h-full flex flex-col bg-[#F8F9FA]">
@@ -164,7 +203,7 @@ export default function MasterAccountsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <ChannelToggle value={channel} onChange={setChannel} />
+          {controls}
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
             <input
@@ -177,7 +216,7 @@ export default function MasterAccountsPage() {
           <button onClick={() => setFiltersOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
             {filtersOpen ? <ChevronUp size={12} /> : <Filter size={12} />} Filters
           </button>
-          <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Refresh">
+          <button onClick={rebuildAccounts} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Rebuild from clients">
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
           </button>
         </div>
@@ -226,7 +265,7 @@ export default function MasterAccountsPage() {
         ) : error ? (
           <div className="m-6 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
         ) : filtered.length === 0 ? (
-          <div className="text-center py-20 text-sm text-slate-400"><Building2 size={22} className="text-slate-300 mx-auto mb-2" />{accounts.length > 0 ? "No accounts match your filters." : "No accounts found across clients yet."}</div>
+          <div className="text-center py-20 text-sm text-slate-400"><Building2 size={22} className="text-slate-300 mx-auto mb-2" />{data?.cleared ? "Master data cleared. Click the refresh icon to rebuild from client data." : accounts.length > 0 ? "No accounts match your filters." : "No accounts found across clients yet."}</div>
         ) : (
           <table className="w-full text-[12.5px] border-separate border-spacing-0 [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
             <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur text-slate-500 text-[10px] font-bold uppercase tracking-wider">
