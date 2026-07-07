@@ -1098,17 +1098,30 @@ export async function addLeadsToCampaign(
   },
 ): Promise<AddLeadsResult> {
   if (!leads.length) return { ok: true, upload_count: 0, total_leads: 0 };
-  const payload = {
-    lead_list: leads,
-    settings: {
-      ignore_global_block_list: settings?.ignore_global_block_list ?? false,
-      ignore_unsubscribe_list: settings?.ignore_unsubscribe_list ?? false,
-      ignore_duplicate_leads_in_other_campaign: settings?.ignore_duplicate_leads_in_other_campaign ?? false,
-    },
+  const settingsPayload = {
+    ignore_global_block_list: settings?.ignore_global_block_list ?? false,
+    ignore_unsubscribe_list: settings?.ignore_unsubscribe_list ?? false,
+    ignore_duplicate_leads_in_other_campaign: settings?.ignore_duplicate_leads_in_other_campaign ?? false,
   };
-  const res = await smartleadPost<AddLeadsResult>(`/campaigns/${encodeURIComponent(campaignId)}/leads`, payload);
+
+  const BATCH = 1000;
+  const SUM_KEYS = ["upload_count", "total_leads", "already_added_to_campaign", "invalid_email_count", "duplicate_count", "unsubscribed_leads", "block_list_leads", "bounce_count"] as const;
+  const agg: AddLeadsResult = { ok: true };
+  for (const k of SUM_KEYS) agg[k] = 0;
+  const raws: unknown[] = [];
+
+  for (let i = 0; i < leads.length; i += BATCH) {
+    const chunk = leads.slice(i, i + BATCH);
+    const res = await smartleadPost<AddLeadsResult>(`/campaigns/${encodeURIComponent(campaignId)}/leads`, { lead_list: chunk, settings: settingsPayload });
+    raws.push(res);
+    if (res) {
+      for (const k of SUM_KEYS) agg[k] = (agg[k] || 0) + (res[k] || 0);
+      if (res.is_lead_imported_to_campaign) agg.is_lead_imported_to_campaign = true;
+    }
+  }
+
   void invalidateSmartleadCache(`/campaigns/${campaignId}/leads`).catch(() => undefined);
-  return { ok: true, raw: res, ...(res || {}) };
+  return { ...agg, raw: raws.length === 1 ? raws[0] : raws };
 }
 
 export async function assignEmailAccountsToCampaign(
