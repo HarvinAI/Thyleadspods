@@ -2244,6 +2244,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [statusFilter, setStatusFilter] = useState<"all" | "unverified" | "verified" | "high" | "in_campaign" | "dnc" | "junk">("all");
   const [jobRoleFilter, setJobRoleFilter] = useState<string[]>([]);
   const [leadStatusFilter, setLeadStatusFilter] = useState<string[]>([]);
+  const [hasEmailFilter, setHasEmailFilter] = useState<string[]>([]);
   const [campaignFilter, setCampaignFilter] = useState<string[]>([]);
   const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
@@ -2645,6 +2646,11 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         const matchesNone = leadStatusFilter.includes("none") && ls.length === 0;
         if (!matchesNone && !ls.some((s) => leadStatusFilter.includes(s))) return false;
       }
+      if (hasEmailFilter.length) {
+        const RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        const has = Object.values(r.extras || {}).some((v) => RE.test(String(v || "").trim()));
+        if (!((hasEmailFilter.includes("has") && has) || (hasEmailFilter.includes("none") && !has))) return false;
+      }
       if (campaignFilter.length) {
         const cs = r.campaigns || [];
         const matchesNone = campaignFilter.includes("__none") && cs.length === 0;
@@ -2686,7 +2692,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       }
       return true;
     });
-  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, campaignFilter]);
+  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, hasEmailFilter, campaignFilter]);
 
   const sorted = useMemo(() => {
     const out = [...filtered];
@@ -2817,6 +2823,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     setStatusFilter("all");
     setJobRoleFilter([]);
     setLeadStatusFilter([]);
+    setHasEmailFilter([]);
     setCampaignFilter([]);
   }
 
@@ -2960,6 +2967,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   if (allTags.length > 0) filterGroups.push({ key: "tag", label: "Tag", kind: "select", icon: "tag", values: tagFilter, options: allTags.map((t) => ({ value: t, label: t })), onToggle: (v) => setTagFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setTagFilter([]) });
   if (allLeadTitles.length > 0) filterGroups.push({ key: "leadrole", label: "Job Role", kind: "select", icon: "text", values: jobRoleFilter, options: allLeadTitles.map((t) => ({ value: t, label: t })), onToggle: (v) => setJobRoleFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setJobRoleFilter([]) });
   if (allLeadStatuses.length > 0) filterGroups.push({ key: "leadstatus", label: "Status", kind: "select", icon: "tag", values: leadStatusFilter, options: [...allLeadStatuses.map((k) => ({ value: k, label: humanizeStatus(k) })), { value: "none", label: "No reply" }], onToggle: (v) => setLeadStatusFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setLeadStatusFilter([]) });
+  filterGroups.push({ key: "has_email", label: "Email", kind: "select", icon: "text", values: hasEmailFilter, options: [{ value: "has", label: "Has email" }, { value: "none", label: "No email" }], onToggle: (v) => setHasEmailFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setHasEmailFilter([]) });
   if (allCampaigns.length > 0) filterGroups.push({ key: "campaign", label: "Campaign", kind: "select", icon: "tag", values: campaignFilter, options: [...allCampaigns.map((c) => ({ value: c, label: c })), { value: "__none", label: "Not in a campaign" }], onToggle: (v) => setCampaignFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setCampaignFilter([]) });
   for (const fc of categoricalFilters) {
     filterGroups.push({ key: `cat:${fc.detectedKey}`, label: fc.label, kind: "select", icon: "text", values: getFilterValues(fc.detectedKey), options: distinctValuesFor(fc.detectedKey).map((v) => ({ value: v, label: v })), onToggle: (v) => toggleFilterValue(fc.detectedKey, v), onClear: () => clearFilterKey(fc.detectedKey) });

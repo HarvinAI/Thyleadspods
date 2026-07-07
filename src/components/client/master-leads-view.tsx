@@ -26,6 +26,7 @@ type Response = {
 
 export default function MasterLeadsView({ actorEmail, header }: { actorEmail: string; header: React.ReactNode }) {
   const [search, setSearch] = useState("");
+  const [emailFilter, setEmailFilter] = useState<"all" | "has" | "none">("all");
   const [renderLimit, setRenderLimit] = useState(100);
   const [rebuilding, setRebuilding] = useState(false);
   const fetchKey = actorEmail ? `/api/admin/master-leads?actor=${encodeURIComponent(actorEmail)}` : null;
@@ -37,9 +38,13 @@ export default function MasterLeadsView({ actorEmail, header }: { actorEmail: st
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return leads;
-    return leads.filter((l) => [l.email, l.name, l.company, ...l.clients.map((c) => c.clientName), ...Object.values(l.extras)].join(" ").toLowerCase().includes(q));
-  }, [leads, search]);
+    return leads.filter((l) => {
+      if (emailFilter === "has" && !l.email) return false;
+      if (emailFilter === "none" && l.email) return false;
+      if (q && ![l.email, l.name, l.company, ...l.clients.map((c) => c.clientName), ...Object.values(l.extras)].join(" ").toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [leads, search, emailFilter]);
 
   const visible = useMemo(() => filtered.slice(0, renderLimit), [filtered, renderLimit]);
 
@@ -76,6 +81,11 @@ export default function MasterLeadsView({ actorEmail, header }: { actorEmail: st
               className="w-72 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
             />
           </div>
+          <select value={emailFilter} onChange={(e) => setEmailFilter(e.target.value as "all" | "has" | "none")} className="px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" title="Filter by email">
+            <option value="all">All</option>
+            <option value="has">Has email</option>
+            <option value="none">No email</option>
+          </select>
           <button onClick={rebuild} disabled={rebuilding || loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Rebuild from clients">
             <RefreshCw size={13} className={rebuilding || loading ? "animate-spin" : ""} />
           </button>

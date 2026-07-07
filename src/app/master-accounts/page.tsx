@@ -103,6 +103,7 @@ export default function MasterAccountsPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [sharedOnly, setSharedOnly] = useState(false);
+  const [emailFilter, setEmailFilter] = useState<"all" | "has" | "none">("all");
   const [channel, setChannel] = useState<Channel>("email");
   const [subTab, setSubTab] = useState<"accounts" | "leads">("accounts");
   const [renderLimit, setRenderLimit] = useState(100);
@@ -138,8 +139,14 @@ export default function MasterAccountsPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return accounts.filter((a) => {
       if (sharedOnly && a.clientCount < 2) return false;
+      if (emailFilter !== "all") {
+        const has = Object.values(a.extras || {}).some((v) => RE.test(String(v || "").trim()));
+        if (emailFilter === "has" && !has) return false;
+        if (emailFilter === "none" && has) return false;
+      }
       if (q) {
         const hay = [a.displayDomain, a.company, ...a.clients.map((c) => c.clientName), ...a.campaigns, ...Object.values(a.extras)].join(" ").toLowerCase();
         if (!hay.includes(q)) return false;
@@ -150,11 +157,11 @@ export default function MasterAccountsPage() {
       }
       return true;
     });
-  }, [accounts, search, filters, sharedOnly]);
+  }, [accounts, search, filters, sharedOnly, emailFilter]);
 
   const visible = useMemo(() => filtered.slice(0, renderLimit), [filtered, renderLimit]);
 
-  function clearFilters() { setSearch(""); setFilters({}); setSharedOnly(false); setRenderLimit(100); }
+  function clearFilters() { setSearch(""); setFilters({}); setSharedOnly(false); setEmailFilter("all"); setRenderLimit(100); }
 
   if (!hydrated) return <div className="p-6 text-sm text-slate-500">Loading…</div>;
   if (!canAccess) return <div className="p-8"><p className="text-sm text-slate-600">You don&apos;t have access to Master Accounts.</p></div>;
@@ -245,6 +252,14 @@ export default function MasterAccountsPage() {
               <select value={sharedOnly ? "shared" : "all"} onChange={(e) => setSharedOnly(e.target.value === "shared")} className="px-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]">
                 <option value="all">All accounts</option>
                 <option value="shared">Shared by 2+ clients</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Email</span>
+              <select value={emailFilter} onChange={(e) => setEmailFilter(e.target.value as "all" | "has" | "none")} className="px-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]">
+                <option value="all">All</option>
+                <option value="has">Has email</option>
+                <option value="none">No email</option>
               </select>
             </label>
           </div>
