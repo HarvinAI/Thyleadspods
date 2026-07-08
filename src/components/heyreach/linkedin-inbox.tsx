@@ -208,7 +208,7 @@ export function LinkedInInbox({ actorEmail }: { actorEmail: string }) {
   }
 
   return (
-    <div className="h-full flex min-h-0">
+    <div className="h-full flex min-h-0 w-full overflow-hidden">
       {/* Conversation list */}
       <aside className="w-80 shrink-0 border-r border-slate-200 bg-white flex flex-col min-h-0">
         <div className="p-3 border-b border-slate-100 shrink-0 flex items-center gap-2">
@@ -264,7 +264,7 @@ export function LinkedInInbox({ actorEmail }: { actorEmail: string }) {
       </aside>
 
       {/* Conversation detail */}
-      <section className="flex-1 flex flex-col min-h-0 bg-slate-50/40">
+      <section className="flex-1 min-w-0 flex flex-col min-h-0 bg-slate-50/40">
         {!selected ? (
           <div className="flex-1 flex flex-col items-center justify-center text-slate-400 gap-2">
             <MessageSquare size={30} className="text-slate-300" />
