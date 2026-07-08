@@ -1095,11 +1095,38 @@ function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, set
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [tab, setTab] = useState<"general" | "accounts" | "webhooks" | "reply">("general");
+  const [tab, setTab] = useState<"general" | "accounts">("general");
   const [stopOn, setStopOn] = useState<StopCondition>("REPLY");
-  const [distribution, setDistribution] = useState<Distribution>("PATTERN");
   const [draftName, setDraftName] = useState(name);
   const [saving, setSaving] = useState(false);
+  const [plainText, setPlainText] = useState(false);
+  const [espMatch, setEspMatch] = useState(false);
+  const [noTrackOpen, setNoTrackOpen] = useState(false);
+  const [noTrackClick, setNoTrackClick] = useState(false);
+  const [followUpPct, setFollowUpPct] = useState(100);
+  const [addUnsub, setAddUnsub] = useState(false);
+  const [unsubText, setUnsubText] = useState("");
+
+  useEffect(() => {
+    let ignore = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/settings?actor=${encodeURIComponent(actorEmail)}`);
+        const d = await res.json();
+        if (ignore || !res.ok || !d.settings) return;
+        const s = d.settings;
+        setStopOn(s.stop_lead_settings === "CLICK_ON_A_LINK" ? "CLICK" : s.stop_lead_settings === "OPEN_AN_EMAIL" ? "OPEN" : "REPLY");
+        setPlainText(!!s.send_as_plain_text);
+        setEspMatch(!!s.enable_ai_esp_matching);
+        setNoTrackOpen(Array.isArray(s.track_settings) && s.track_settings.includes("DONT_TRACK_EMAIL_OPEN"));
+        setNoTrackClick(Array.isArray(s.track_settings) && s.track_settings.includes("DONT_TRACK_LINK_CLICK"));
+        setFollowUpPct(typeof s.follow_up_percentage === "number" ? s.follow_up_percentage : 100);
+        setAddUnsub(!!s.add_unsubscribe_tag || !!(s.unsubscribe_text || "").trim());
+        setUnsubText(s.unsubscribe_text || "");
+      } catch { /* ignore */ }
+    })();
+    return () => { ignore = true; };
+  }, [smartleadCampaignId, actorEmail]);
 
   async function saveGeneral() {
     setSaving(true);
@@ -1112,6 +1139,24 @@ function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, set
         }).catch(() => undefined);
         setName(draftName.trim());
       }
+      const track_settings: string[] = [];
+      if (noTrackOpen) track_settings.push("DONT_TRACK_EMAIL_OPEN");
+      if (noTrackClick) track_settings.push("DONT_TRACK_LINK_CLICK");
+      const settings = {
+        stop_lead_settings: stopOn === "CLICK" ? "CLICK_ON_A_LINK" : stopOn === "OPEN" ? "OPEN_AN_EMAIL" : "REPLY_TO_AN_EMAIL",
+        track_settings,
+        send_as_plain_text: plainText,
+        enable_ai_esp_matching: espMatch,
+        follow_up_percentage: followUpPct,
+        add_unsubscribe_tag: addUnsub,
+        unsubscribe_text: addUnsub ? unsubText : "",
+      };
+      const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/settings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, settings }),
+      });
+      if (!res.ok) { const j = await res.json().catch(() => ({})); alert(j.error || "Failed to save settings"); return; }
       onSaved();
       onClose();
     } finally {
@@ -1120,10 +1165,8 @@ function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, set
   }
 
   const TABS = [
-    { key: "general" as const, label: "General" },
+    { key: "general" as const, label: "Campaign Settings" },
     { key: "accounts" as const, label: "Email Accounts" },
-    { key: "webhooks" as const, label: "Webhooks" },
-    { key: "reply" as const, label: "Reply Agent" },
   ];
 
   return (
@@ -1163,29 +1206,33 @@ function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, set
               </div>
               <div className="border-t border-slate-100" />
               <div>
-                <h3 className="text-[14px] font-bold text-slate-900 mb-1">Email Variant and Spintax Distribution Mode</h3>
-                <p className="text-[12.5px] text-slate-500 mb-3">Choose how your email variants and Spintax content are sent across your campaign.</p>
-                <div className="space-y-3">
-                  {([["PATTERN", "Pattern-Based"], ["RANDOM", "Randomized"]] as [Distribution, string][]).map(([v, label]) => (
-                    <label key={v} className="flex items-center gap-3 cursor-pointer">
-                      <Radio checked={distribution === v} onChange={() => setDistribution(v)} />
-                      <span className="text-[13.5px] text-slate-700">{label}</span>
-                    </label>
-                  ))}
+                <h3 className="text-[14px] font-bold text-slate-900 mb-1">Follow-up Priority</h3>
+                <p className="text-[12.5px] text-slate-500 mb-3">How sending is split between new leads and follow-ups. {followUpPct}% follow-ups.</p>
+                <input type="range" min={0} max={100} step={10} value={followUpPct} onChange={(e) => setFollowUpPct(Number(e.target.value))} className="w-full accent-[#6800FF]" />
+                <div className="flex justify-between text-[11px] text-slate-400 mt-1"><span>New leads</span><span>Follow-ups</span></div>
+              </div>
+              <div className="border-t border-slate-100" />
+              <div>
+                <h3 className="text-[14px] font-bold text-slate-900 mb-3">Delivery Optimization</h3>
+                <div className="space-y-2.5">
+                  <SettingRow title="Plain Text Mode" sub="Send emails as plain text (no HTML)" checked={plainText} onChange={setPlainText} />
+                  <SettingRow title="ESP Matching" sub="Match sender provider to the lead's provider — improves deliverability" checked={espMatch} onChange={setEspMatch} />
+                  <SettingRow title="Don't track email opens" checked={noTrackOpen} onChange={setNoTrackOpen} />
+                  <SettingRow title="Don't track link clicks" checked={noTrackClick} onChange={setNoTrackClick} />
                 </div>
-                <div className="mt-3 bg-[#F4F2FF] rounded-lg px-4 py-2.5 text-[12.5px] italic text-slate-500">Note: The distribution mode cannot be changed once the campaign is active.</div>
+              </div>
+              <div className="border-t border-slate-100" />
+              <div>
+                <h3 className="text-[14px] font-bold text-slate-900 mb-3">Unsubscribe</h3>
+                <SettingRow title="Add an unsubscribe message to all emails" checked={addUnsub} onChange={setAddUnsub} />
+                {addUnsub && (
+                  <input value={unsubText} onChange={(e) => setUnsubText(e.target.value)} className={`${inputCls} mt-2.5`} placeholder="e.g. Reply STOP to unsubscribe" />
+                )}
               </div>
             </div>
           )}
           {tab === "accounts" && (
             <EmailAccountsTable smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} saveLabel="Save & Close" onSaved={() => { onSaved(); onClose(); }} />
-          )}
-          {(tab === "webhooks" || tab === "reply") && (
-            <div className="px-6 py-16 text-center">
-              <div className="h-12 w-12 rounded-2xl bg-violet-50 flex items-center justify-center mx-auto mb-3">{tab === "webhooks" ? <Zap size={20} className="text-[#6800FF]" /> : <Mail size={20} className="text-[#6800FF]" />}</div>
-              <p className="text-[14px] font-bold text-slate-900">{tab === "webhooks" ? "Webhooks" : "Reply Agent"}</p>
-              <p className="text-[12.5px] text-slate-500 mt-1">Available in a later update.</p>
-            </div>
           )}
         </div>
 
@@ -1206,6 +1253,26 @@ function Radio({ checked, onChange }: { checked: boolean; onChange: () => void }
     <button type="button" onClick={onChange} className={`h-5 w-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${checked ? "border-[#6800FF]" : "border-slate-300"}`}>
       {checked && <span className="h-2.5 w-2.5 rounded-full bg-[#6800FF]" />}
     </button>
+  );
+}
+
+function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" onClick={() => onChange(!checked)} className={`relative h-6 w-11 rounded-full transition-colors flex-shrink-0 ${checked ? "bg-[#6800FF]" : "bg-slate-300"}`}>
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-0.5"}`} />
+    </button>
+  );
+}
+
+function SettingRow({ title, sub, checked, onChange }: { title: string; sub?: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-4 px-4 py-3 border border-slate-200 rounded-xl">
+      <div className="min-w-0">
+        <p className="text-[13.5px] font-semibold text-slate-800">{title}</p>
+        {sub && <p className="text-[12px] text-slate-500 mt-0.5">{sub}</p>}
+      </div>
+      <Toggle checked={checked} onChange={onChange} />
+    </div>
   );
 }
 

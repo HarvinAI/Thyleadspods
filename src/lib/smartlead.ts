@@ -1154,6 +1154,51 @@ export async function updateCampaignSchedule(
   return { ok: true };
 }
 
+export type StopLeadSetting = "REPLY_TO_AN_EMAIL" | "CLICK_ON_A_LINK" | "OPEN_AN_EMAIL";
+export type TrackSetting = "DONT_TRACK_EMAIL_OPEN" | "DONT_TRACK_LINK_CLICK" | "DONT_TRACK_REPLY_TO_AN_EMAIL";
+
+export interface CampaignGeneralSettings {
+  stop_lead_settings?: StopLeadSetting;
+  track_settings?: TrackSetting[];
+  send_as_plain_text?: boolean;
+  follow_up_percentage?: number;
+  enable_ai_esp_matching?: boolean;
+  unsubscribe_text?: string;
+  add_unsubscribe_tag?: boolean;
+}
+
+export async function fetchCampaignGeneralSettings(campaignId: number | string): Promise<CampaignGeneralSettings> {
+  const c = await fetchCampaign(String(campaignId)) as unknown as Record<string, unknown> | null;
+  if (!c) return {};
+  const track = Array.isArray(c.track_settings) ? (c.track_settings as TrackSetting[]) : [];
+  return {
+    stop_lead_settings: (typeof c.stop_lead_settings === "string" ? c.stop_lead_settings : "REPLY_TO_AN_EMAIL") as StopLeadSetting,
+    track_settings: track,
+    send_as_plain_text: !!c.send_as_plain_text,
+    follow_up_percentage: typeof c.follow_up_percentage === "number" ? c.follow_up_percentage : 100,
+    enable_ai_esp_matching: !!c.enable_ai_esp_matching,
+    unsubscribe_text: typeof c.unsubscribe_text === "string" ? c.unsubscribe_text : "",
+    add_unsubscribe_tag: !!c.add_unsubscribe_tag,
+  };
+}
+
+export async function updateCampaignGeneralSettings(
+  campaignId: number | string,
+  settings: CampaignGeneralSettings,
+): Promise<{ ok: true }> {
+  const payload: Record<string, unknown> = {};
+  if (settings.stop_lead_settings) payload.stop_lead_settings = settings.stop_lead_settings;
+  if (settings.track_settings) payload.track_settings = settings.track_settings;
+  if (typeof settings.send_as_plain_text === "boolean") payload.send_as_plain_text = settings.send_as_plain_text;
+  if (typeof settings.follow_up_percentage === "number") payload.follow_up_percentage = settings.follow_up_percentage;
+  if (typeof settings.enable_ai_esp_matching === "boolean") payload.enable_ai_esp_matching = settings.enable_ai_esp_matching;
+  if (typeof settings.unsubscribe_text === "string") payload.unsubscribe_text = settings.unsubscribe_text;
+  if (typeof settings.add_unsubscribe_tag === "boolean") payload.add_unsubscribe_tag = settings.add_unsubscribe_tag;
+  await smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/settings`, payload);
+  void invalidateSmartleadCache(`/campaigns/${campaignId}`).catch(() => undefined);
+  return { ok: true };
+}
+
 export type SmartleadCampaignAction = "START" | "PAUSED" | "STOPPED";
 
 async function rawSmartleadPost(path: string, body: unknown): Promise<{ status: number; bodyText: string; bodyJson: unknown }> {
