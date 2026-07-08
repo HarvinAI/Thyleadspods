@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import Attendance from "@/lib/models/attendance";
+import UserModel from "@/lib/models/user";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { SEED_USERS, REMOVED_SEED_EMAILS } from "@/lib/seed-users";
 
@@ -112,6 +113,12 @@ export async function GET(req: NextRequest) {
 
   const all = req.nextUrl.searchParams.get("all");
   if (all === "true") {
+    const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
+    const actorDoc = actor
+      ? await UserModel.findOne({ email: actor }).select("role canViewAllAttendance").lean<{ role?: string; canViewAllAttendance?: boolean }>()
+      : null;
+    const allowed = !!actorDoc && (actorDoc.role === "admin" || actorDoc.role === "superadmin" || !!actorDoc.canViewAllAttendance);
+    if (!allowed) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     await autoClosePastSessions({});
     const dateFilter = req.nextUrl.searchParams.get("dateFilter");
     const query = dateFilter ? { date: dateFilter } : {};

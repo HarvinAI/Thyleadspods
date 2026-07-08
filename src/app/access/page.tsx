@@ -14,6 +14,7 @@ type AccessUser = {
   projectId: string;
   accessTabs: string[] | null;
   clientAccess: Record<string, string>;
+  canViewAllAttendance: boolean;
 };
 type ProjectLite = { id: string; clientName: string; clientPortalTabs: string[] | null };
 
@@ -71,7 +72,7 @@ export default function AccessControlPage() {
 
   const selected = users.find((u) => u.email === selectedEmail) || null;
 
-  const saveUser = useCallback(async (target: AccessUser, patch: { accessTabs?: string[] | null; clientAccess?: Record<string, string> }) => {
+  const saveUser = useCallback(async (target: AccessUser, patch: { accessTabs?: string[] | null; clientAccess?: Record<string, string>; canViewAllAttendance?: boolean }) => {
     setSavingEmail(target.email);
     setUsers((prev) => prev.map((u) => (u.email === target.email ? { ...u, ...patch } : u)));
     try {
@@ -289,6 +290,20 @@ export default function AccessControlPage() {
                         })}
                       </div>
                     )}
+                  </div>
+                )}
+
+                {!isClientUser && selected.role !== "superadmin" && (
+                  <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+                    <h3 className="text-[14px] font-bold text-slate-900 mb-1">Attendance Visibility</h3>
+                    <p className="text-[11.5px] text-slate-500 mb-3">Let this member open the <span className="font-semibold">Member Attendance</span> view and see everyone&apos;s punch-in/out — not just their own.</p>
+                    <button
+                      onClick={() => void saveUser(selected, { canViewAllAttendance: !selected.canViewAllAttendance })}
+                      className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-colors w-full ${selected.canViewAllAttendance ? "border-[#6800FF]/40 bg-[#6800FF]/5" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+                    >
+                      <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${selected.canViewAllAttendance ? "bg-[#6800FF] text-white" : "bg-slate-100 text-transparent"}`}><Check size={13} /></span>
+                      <span className={`text-[13px] font-medium ${selected.canViewAllAttendance ? "text-slate-900" : "text-slate-500"}`}>Can view all members&apos; attendance</span>
+                    </button>
                   </div>
                 )}
               </>

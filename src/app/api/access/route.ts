@@ -22,9 +22,9 @@ export async function GET(req: NextRequest) {
   await connectDB();
   const [users, projects] = await Promise.all([
     UserModel.find({ status: { $ne: "rejected" } })
-      .select("name email role projectId accessTabs clientAccess")
+      .select("name email role projectId accessTabs clientAccess canViewAllAttendance")
       .sort({ role: 1, name: 1 })
-      .lean<Array<{ name?: string; email?: string; role?: string; projectId?: string; accessTabs?: string[]; clientAccess?: Record<string, string> }>>(),
+      .lean<Array<{ name?: string; email?: string; role?: string; projectId?: string; accessTabs?: string[]; clientAccess?: Record<string, string>; canViewAllAttendance?: boolean }>>(),
     Project.find({}).select("id clientName clientPortalTabs").sort({ clientName: 1 }).lean<Array<{ id: string; clientName?: string; clientPortalTabs?: string[] }>>(),
   ]);
 
@@ -36,6 +36,7 @@ export async function GET(req: NextRequest) {
       projectId: u.projectId || "",
       accessTabs: Array.isArray(u.accessTabs) ? u.accessTabs : null,
       clientAccess: u.clientAccess && typeof u.clientAccess === "object" ? u.clientAccess : {},
+      canViewAllAttendance: !!u.canViewAllAttendance,
     })),
     projects: projects.map((p) => ({ id: p.id, clientName: p.clientName || p.id, clientPortalTabs: Array.isArray(p.clientPortalTabs) ? p.clientPortalTabs : null })),
   });
@@ -64,6 +65,9 @@ export async function POST(req: NextRequest) {
       if (v === "read" || v === "none" || v === "write") clean[pid] = v;
     }
     set.clientAccess = clean;
+  }
+  if (typeof body.canViewAllAttendance === "boolean") {
+    set.canViewAllAttendance = body.canViewAllAttendance;
   }
   if (Object.keys(set).length === 0) return NextResponse.json({ ok: true, unchanged: true });
 

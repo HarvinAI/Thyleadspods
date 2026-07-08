@@ -8,6 +8,7 @@ import {
   fetchCampaignAnalyticsByDate,
   fetchCampaignSequences,
   getCampaignReplyMetrics,
+  deleteSmartleadCampaign,
 } from "@/lib/smartlead";
 import { isDemoCampaignLocalId, demoCampaignIntel } from "@/lib/demo-data";
 
@@ -261,7 +262,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await connectDB();
   const { id } = await params;
-  const res = await ClientCampaign.deleteOne({ id });
-  if (res.deletedCount === 0) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json({ ok: true });
+  const campaign = await ClientCampaign.findOne({ id }).select("smartleadCampaignId").lean<{ smartleadCampaignId?: number | null }>();
+  if (!campaign) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  let smartlead: { ok: boolean; error?: string } = { ok: true };
+  if (campaign.smartleadCampaignId) {
+    smartlead = await deleteSmartleadCampaign(campaign.smartleadCampaignId).catch((e) => ({ ok: false, error: e instanceof Error ? e.message : "Smartlead delete error" }));
+  }
+  await ClientCampaign.deleteOne({ id });
+  await CampaignSnapshot.deleteOne({ localId: id }).catch(() => undefined);
+  return NextResponse.json({ ok: true, smartleadDeleted: smartlead.ok, smartleadError: smartlead.ok ? undefined : smartlead.error });
 }

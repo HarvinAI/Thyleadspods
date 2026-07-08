@@ -313,6 +313,7 @@ export default function AttendancePage() {
 
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
   const isSuperadmin = user?.role === "superadmin";
+  const canViewAll = isAdmin || !!user?.canViewAllAttendance;
 
   const fetchAdminRequests = useCallback(async () => {
     if (!isAdmin || !userId) return;
@@ -333,17 +334,17 @@ export default function AttendancePage() {
   }, [fetchAdminRequests]);
 
   const fetchPodAttendance = useCallback(async (dateStr: string) => {
-    if (!isAdmin || !dateStr) return;
+    if (!canViewAll || !dateStr) return;
     try {
-      const res = await fetch(`/api/attendance?all=true&dateFilter=${dateStr}`);
+      const res = await fetch(`/api/attendance?all=true&dateFilter=${dateStr}&actor=${encodeURIComponent(user?.email || "")}`);
       const data = await res.json();
       setPodAttendanceRecords(data.records || []);
       setRemovedTokens((data.removedTokens || []).map((t: string) => (t || "").toLowerCase()));
     } catch {}
-  }, [isAdmin]);
+  }, [canViewAll, user?.email]);
 
   useEffect(() => {
-    if (!podViewMode || !isAdmin) return;
+    if (!podViewMode || !canViewAll) return;
     let ignore = false;
     const target = podAttendanceDate || todayDate;
     (async () => {
@@ -353,7 +354,7 @@ export default function AttendancePage() {
       if (!ignore) setPodAttendanceLoading(false);
     })();
     return () => { ignore = true; };
-  }, [podViewMode, isAdmin, podAttendanceDate, todayDate, fetchPodAttendance]);
+  }, [podViewMode, canViewAll, podAttendanceDate, todayDate, fetchPodAttendance]);
 
   const fetchMyLeaveRequests = useCallback(async () => {
     if (!userId) return;
@@ -632,7 +633,7 @@ export default function AttendancePage() {
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] p-4 lg:p-6 font-sans text-slate-900">
-      {isAdmin && (
+      {canViewAll && (
         <div className="max-w-350 mx-auto mb-4 flex items-center justify-end gap-2">
           {podViewMode && (
             <input
@@ -657,7 +658,7 @@ export default function AttendancePage() {
         </div>
       )}
 
-      {isAdmin && podViewMode && selectedMember ? (
+      {canViewAll && podViewMode && selectedMember ? (
         <div className="max-w-350 mx-auto">
           {(() => {
             const monthStr = memberMonth || `${calYear}-${String(calMonth + 1).padStart(2, "0")}`;
@@ -1145,7 +1146,7 @@ export default function AttendancePage() {
             );
           })()}
         </div>
-      ) : isAdmin && podViewMode ? (
+      ) : canViewAll && podViewMode ? (
         <div className="max-w-350 mx-auto">
           <div className="bg-white rounded-4xl p-6 lg:p-8 shadow-sm">
             {(() => {

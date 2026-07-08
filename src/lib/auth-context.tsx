@@ -17,6 +17,7 @@ export interface User {
   clientAccess?: Record<string, string>;
   orgId?: string;
   orgRole?: "org_admin" | "member" | "";
+  canViewAllAttendance?: boolean;
 }
 
 interface AuthContextType {
@@ -88,6 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             (prev.approverId || "") !== (fresh.approverId || "") ||
             (prev.avatarUrl || "") !== (fresh.avatarUrl || "") ||
             JSON.stringify(prev.accessTabs ?? null) !== JSON.stringify(fresh.accessTabs ?? null) ||
+            (!!prev.canViewAllAttendance !== !!fresh.canViewAllAttendance) ||
             JSON.stringify(prev.clientAccess ?? {}) !== JSON.stringify(fresh.clientAccess ?? {});
           if (!changed) return prev;
           return {
@@ -100,6 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             approverId: fresh.approverId,
             accessTabs: fresh.accessTabs ?? null,
             clientAccess: fresh.clientAccess ?? {},
+            canViewAllAttendance: !!fresh.canViewAllAttendance,
           };
         });
       } catch {}

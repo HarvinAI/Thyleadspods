@@ -341,7 +341,9 @@ export default function CampaignDetails({
     if (!confirm(`Delete "${c.name}"? This can't be undone.`)) return;
     try {
       const res = await fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Delete failed");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Delete failed");
+      if (data.smartleadError) alert(`Deleted here, but couldn't delete from the sending platform: ${data.smartleadError}`);
       await load();
     } catch (e) {
       alert(e instanceof Error ? e.message : "Delete error");

@@ -20,6 +20,7 @@ export async function GET(req: NextRequest) {
     clientAccess?: Record<string, string>;
     orgId?: string;
     orgRole?: string;
+    canViewAllAttendance?: boolean;
   }>();
 
   if (!doc) return NextResponse.json({ error: "not-found" }, { status: 404 });
@@ -38,6 +39,7 @@ export async function GET(req: NextRequest) {
       clientAccess: doc.clientAccess && typeof doc.clientAccess === "object" ? doc.clientAccess : {},
       orgId: doc.orgId || "",
       orgRole: doc.orgRole || "",
+      canViewAllAttendance: !!doc.canViewAllAttendance,
     },
   });
 }

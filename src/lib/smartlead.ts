@@ -1261,6 +1261,32 @@ export async function updateCampaignGeneralSettings(
   return { ok: true };
 }
 
+export async function deleteSmartleadCampaign(campaignId: number | string): Promise<{ ok: boolean; error?: string }> {
+  const key = apiKey();
+  const url = `${BASE_URL}/campaigns/${encodeURIComponent(campaignId)}?api_key=${encodeURIComponent(key)}`;
+  await waitForRateBudget();
+  await acquireSlot();
+  let res: Response;
+  try {
+    res = await fetch(url, { method: "DELETE", cache: "no-store" });
+  } finally {
+    releaseSlot();
+  }
+  if (res.ok || res.status === 404) {
+    void invalidateSmartleadCache(`/campaigns/${campaignId}`).catch(() => undefined);
+    void invalidateSmartleadCache(`/campaigns`).catch(() => undefined);
+    return { ok: true };
+  }
+  const text = await res.text().catch(() => "");
+  if (res.status === 429) {
+    const retryAfter = Number(res.headers.get("Retry-After")) || 0;
+    const cooldown = Math.min(Math.max(retryAfter * 1000 || 10_000, 5_000), 60_000);
+    tripGlobalCooldown(cooldown, `DELETE /campaigns/${campaignId} 429`);
+    return { ok: false, error: "Smartlead rate limited — try again shortly" };
+  }
+  return { ok: false, error: `Smartlead ${res.status}: ${text.slice(0, 200)}` };
+}
+
 export type SmartleadCampaignAction = "START" | "PAUSED" | "STOPPED";
 
 async function rawSmartleadPost(path: string, body: unknown): Promise<{ status: number; bodyText: string; bodyJson: unknown }> {

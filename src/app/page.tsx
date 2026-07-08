@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { hasTabAccess, firstAccessibleHref } from "@/lib/admin-tabs";
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
 import ProjectTable from "@/components/project-table";
@@ -49,7 +50,13 @@ export default function Dashboard() {
     return Array.from(years).sort((a, b) => b - a);
   }, [details]);
 
+  const dashboardHidden = !!user && !hasTabAccess(user.role, user.accessTabs, "dashboard");
+  useEffect(() => {
+    if (user && dashboardHidden) router.replace(firstAccessibleHref(user.role, user.accessTabs));
+  }, [user, dashboardHidden, router]);
+
   if (!user) return null;
+  if (dashboardHidden) return null;
 
   // Every member (pod role) gets the member dashboard — only their assigned
   // projects, with an empty state if none — never the admin Project Overview.

@@ -35,6 +35,26 @@ export function isTabVisible(role: string, key: string, accessTabs?: string[] | 
   return true;
 }
 
+const TAB_HREFS: Record<string, string> = Object.fromEntries(ADMIN_TABS.map((t) => [t.key, t.href]));
+TAB_HREFS.organizations = "/organizations";
+TAB_HREFS.access = "/access";
+
+export function hasTabAccess(role: string, accessTabs: string[] | null | undefined, key: string): boolean {
+  if (Array.isArray(accessTabs)) return accessTabs.includes(key);
+  const tab = ADMIN_TABS.find((t) => t.key === key);
+  return !!tab && (tab.roles as string[]).includes(role);
+}
+
+export function firstAccessibleHref(role: string, accessTabs: string[] | null | undefined): string {
+  const order = [...ADMIN_TABS.map((t) => t.key), "organizations", "access"];
+  if (Array.isArray(accessTabs)) {
+    const first = order.find((k) => accessTabs.includes(k)) || accessTabs[0];
+    return (first && TAB_HREFS[first]) || "/attendance";
+  }
+  const roleTabs = tabsForRole(role);
+  return roleTabs[0]?.href || "/";
+}
+
 export function clientAccessLevel(clientAccess: Record<string, string> | null | undefined, projectId: string): ClientAccessLevel {
   const v = clientAccess?.[projectId];
   if (v === "read" || v === "none" || v === "write") return v;
