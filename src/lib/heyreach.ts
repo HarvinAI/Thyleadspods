@@ -77,6 +77,26 @@ export async function heyreachOverallStats(body: Record<string, unknown> = {}): 
   return withTimeout(hr("/stats/GetOverallStats", { method: "POST", body }), 12_000, null);
 }
 
+// Send a reply into an existing LinkedIn conversation. HeyReach identifies the
+// thread by its conversationId; we also pass the sender account + correspondent
+// profile so the call still resolves if only those are available.
+export async function heyreachSendMessage(input: {
+  conversationId?: string | number;
+  accountId?: number | string;
+  profileUrl?: string;
+  message: string;
+}): Promise<unknown> {
+  const body: Record<string, unknown> = { message: input.message };
+  if (input.conversationId !== undefined && input.conversationId !== null && input.conversationId !== "") {
+    body.conversationId = input.conversationId;
+  }
+  if (input.accountId !== undefined && input.accountId !== null && input.accountId !== "") {
+    body.linkedInAccountId = input.accountId;
+  }
+  if (input.profileUrl) body.profileUrl = input.profileUrl;
+  return hrWrite("/inbox/SendMessage", body);
+}
+
 export async function heyreachLists({ offset = 0, limit = 50 }: Paged = {}): Promise<unknown> {
   return withTimeout(hr("/list/GetAll", { method: "POST", body: { offset, limit } }), 9_000, { items: [], totalCount: 0 });
 }

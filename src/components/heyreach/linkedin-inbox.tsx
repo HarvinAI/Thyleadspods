@@ -1,0 +1,345 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, Search, Send, ExternalLink, RefreshCw, MessageSquare } from "lucide-react";
+
+type Raw = Record<string, unknown>;
+
+function str(o: Raw | undefined | null, keys: string[]): string {
+  if (!o) return "";
+  for (const k of keys) {
+    const v = o[k];
+    if (typeof v === "string" && v.trim()) return v.trim();
+    if (typeof v === "number") return String(v);
+  }
+  return "";
+}
+
+function bool(o: Raw, keys: string[]): boolean | null {
+  for (const k of keys) {
+    const v = o[k];
+    if (typeof v === "boolean") return v;
+  }
+  return null;
+}
+
+function firstArray(o: Raw, keys: string[]): Raw[] {
+  for (const k of keys) {
+    const v = o[k];
+    if (Array.isArray(v)) return v as Raw[];
+  }
+  return [];
+}
+
+type Msg = { id: string; body: string; mine: boolean; at: string };
+
+function fmtTime(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const now = Date.now();
+  const diff = now - d.getTime();
+  if (diff < 60_000) return "just now";
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h`;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function corrOf(c: Raw): Raw {
+  return (c.correspondentProfile || c.lead || c.profile || {}) as Raw;
+}
+function nameOf(c: Raw): string {
+  const corr = corrOf(c);
+  const full = str(corr, ["name", "fullName"]);
+  if (full) return full;
+  const fl = [str(corr, ["firstName"]), str(corr, ["lastName"])].filter(Boolean).join(" ").trim();
+  return fl || str(c, ["name", "leadName"]) || "LinkedIn contact";
+}
+function convoId(c: Raw): string {
+  return str(c, ["id", "conversationId", "threadId", "chatId"]);
+}
+function profileUrlOf(c: Raw): string {
+  return str(corrOf(c), ["profileUrl", "linkedinUrl", "linkedInUrl", "url", "publicProfileUrl"]);
+}
+function accountIdOf(c: Raw): string {
+  return str(c, ["linkedInAccountId", "linkedinAccountId", "accountId", "senderId"]);
+}
+
+// HeyReach V2 conversations carry the full message list. Field names vary, so
+// pull them defensively and decide direction from whatever the payload exposes.
+function messagesOf(c: Raw): Msg[] {
+  const raw = firstArray(c, ["messages", "conversationMessages", "chatMessages", "messageList"]);
+  if (raw.length === 0) {
+    // Fallback for payloads that only carry the latest message on the summary.
+    const last = str(c, ["lastMessageText", "lastMessage", "message", "snippet"]);
+    if (!last) return [];
+    return [{ id: "last", body: last, mine: false, at: str(c, ["lastMessageAt", "lastMessageDate", "updatedAt"]) }];
+  }
+  const corrUrl = profileUrlOf(c).toLowerCase();
+  const acctId = accountIdOf(c);
+  return raw.map((m, i) => {
+    const body = str(m, ["body", "text", "message", "messageText", "content", "snippet"]);
+    const at = str(m, ["createdAt", "time", "timestamp", "sentAt", "date", "dateTime"]);
+    let mine: boolean | null = bool(m, ["isFromMe", "fromMe", "isSender", "mine", "outbound"]);
+    if (mine === null) {
+      const senderObj = (m.sender || m.from || m.author) as Raw | undefined;
+      const senderUrl = (str(m, ["senderProfileUrl", "fromProfileUrl"]) || str(senderObj, ["profileUrl", "url", "linkedinUrl"])).toLowerCase();
+      const senderAcct = str(m, ["senderId", "accountId", "linkedInAccountId"]) || str(senderObj, ["id", "accountId"]);
+      if (corrUrl && senderUrl) mine = senderUrl !== corrUrl;
+      else if (acctId && senderAcct) mine = senderAcct === acctId;
+    }
+    if (mine === null) {
+      const hint = str(m, ["sender", "from", "direction", "senderType", "type", "side"]).toLowerCase();
+      if (/correspond|them|received|incoming|lead|recipient/.test(hint)) mine = false;
+      else if (/\b(me|mine|user|self|sender|sent|outgoing|account)\b/.test(hint)) mine = true;
+    }
+    return { id: str(m, ["id", "messageId"]) || `m${i}`, body, mine: mine === true, at };
+  }).filter((m) => m.body);
+}
+
+function Avatar({ name, size = 40, blue = true }: { name: string; size?: number; blue?: boolean }) {
+  return (
+    <span
+      className={`rounded-full flex items-center justify-center font-bold shrink-0 ${blue ? "bg-[#0a66c2]/10 text-[#0a66c2]" : "bg-[#6800FF]/10 text-[#6800FF]"}`}
+      style={{ width: size, height: size, fontSize: size * 0.38 }}
+    >
+      {(name || "?").charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+export function LinkedInInbox({ actorEmail }: { actorEmail: string }) {
+  const [convos, setConvos] = useState<Raw[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [selectedId, setSelectedId] = useState<string>("");
+  const [q, setQ] = useState("");
+  const [reply, setReply] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sendErr, setSendErr] = useState("");
+  const [localMsgs, setLocalMsgs] = useState<Record<string, Msg[]>>({});
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/heyreach/inbox?actor=${encodeURIComponent(actorEmail)}&limit=100`, { cache: "no-store" });
+      const j = await r.json();
+      if (j.configured === false) { setError("notconfigured"); setConvos([]); return; }
+      const items = Array.isArray(j.items) ? (j.items as Raw[]) : [];
+      setConvos(items);
+      setError(items.length === 0 && j.error ? "loaderror" : "");
+    } catch {
+      setError("loaderror");
+    } finally {
+      setLoading(false);
+    }
+  }, [actorEmail]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return convos;
+    return convos.filter((c) => {
+      const name = nameOf(c).toLowerCase();
+      const last = str(c, ["lastMessageText", "lastMessage", "message", "snippet"]).toLowerCase();
+      const camp = str(c, ["campaignName"]).toLowerCase();
+      return name.includes(needle) || last.includes(needle) || camp.includes(needle);
+    });
+  }, [convos, q]);
+
+  const selected = useMemo(() => convos.find((c) => convoId(c) === selectedId) || null, [convos, selectedId]);
+
+  useEffect(() => {
+    if (!selectedId && filtered.length > 0) setSelectedId(convoId(filtered[0]));
+  }, [filtered, selectedId]);
+
+  const messages = useMemo(() => {
+    if (!selected) return [];
+    const base = messagesOf(selected);
+    const extra = localMsgs[selectedId] || [];
+    return [...base, ...extra];
+  }, [selected, localMsgs, selectedId]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length, selectedId]);
+
+  async function sendReply() {
+    const text = reply.trim();
+    if (!text || !selected || sending) return;
+    setSending(true);
+    setSendErr("");
+    try {
+      const res = await fetch("/api/heyreach/inbox/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          actor: actorEmail,
+          conversationId: convoId(selected),
+          accountId: accountIdOf(selected),
+          profileUrl: profileUrlOf(selected),
+          message: text,
+        }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || "Couldn't send the message.");
+      setLocalMsgs((prev) => ({
+        ...prev,
+        [selectedId]: [...(prev[selectedId] || []), { id: `local-${Date.now()}`, body: text, mine: true, at: new Date().toISOString() }],
+      }));
+      setReply("");
+    } catch (e) {
+      setSendErr(e instanceof Error ? e.message : "Couldn't send the message.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (error === "notconfigured") {
+    return (
+      <div className="h-full flex items-center justify-center p-8">
+        <div className="max-w-md rounded-2xl border border-amber-200 bg-amber-50 p-5 text-[13px] text-amber-800">
+          The LinkedIn channel isn&apos;t connected yet. Add the API key on the server to load conversations.
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-full flex min-h-0">
+      {/* Conversation list */}
+      <aside className="w-80 shrink-0 border-r border-slate-200 bg-white flex flex-col min-h-0">
+        <div className="p-3 border-b border-slate-100 shrink-0 flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search conversations…"
+              className="w-full pl-8 pr-2 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#0a66c2]"
+            />
+          </div>
+          <button onClick={() => void load()} title="Refresh" className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 shrink-0">
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto">
+          {loading && convos.length === 0 ? (
+            <div className="py-10 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading conversations…</div>
+          ) : filtered.length === 0 ? (
+            <p className="text-[12.5px] text-slate-400 py-10 text-center px-4">{error === "loaderror" ? "Couldn't load LinkedIn conversations right now." : "No conversations yet."}</p>
+          ) : (
+            <ul>
+              {filtered.map((c, i) => {
+                const id = convoId(c) || `i${i}`;
+                const name = nameOf(c);
+                const last = str(c, ["lastMessageText", "lastMessage", "message", "snippet"]);
+                const camp = str(c, ["campaignName"]);
+                const when = str(c, ["lastMessageAt", "lastMessageDate", "updatedAt", "lastActivityAt"]);
+                const active = id === selectedId;
+                return (
+                  <li key={id}>
+                    <button
+                      onClick={() => { setSelectedId(id); setSendErr(""); }}
+                      className={`w-full text-left px-3.5 py-3 border-b border-slate-50 flex items-start gap-2.5 transition-colors ${active ? "bg-[#eaf3fb]" : "hover:bg-slate-50"}`}
+                    >
+                      <Avatar name={name} size={38} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className={`text-[13px] font-semibold truncate ${active ? "text-[#0a66c2]" : "text-slate-900"}`}>{name}</p>
+                          {when && <span className="text-[10.5px] text-slate-400 shrink-0 ml-auto tabular-nums">{fmtTime(when)}</span>}
+                        </div>
+                        {camp && <p className="text-[10.5px] text-slate-400 truncate">{camp}</p>}
+                        {last && <p className="text-[12px] text-slate-500 truncate mt-0.5">{last}</p>}
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </aside>
+
+      {/* Conversation detail */}
+      <section className="flex-1 flex flex-col min-h-0 bg-slate-50/40">
+        {!selected ? (
+          <div className="flex-1 flex flex-col items-center justify-center text-slate-400 gap-2">
+            <MessageSquare size={30} className="text-slate-300" />
+            <p className="text-[13px]">Select a conversation to read and reply.</p>
+          </div>
+        ) : (
+          <>
+            <div className="bg-white border-b border-slate-200 px-6 py-3 flex items-center gap-3 shrink-0">
+              <Avatar name={nameOf(selected)} size={40} />
+              <div className="min-w-0 flex-1">
+                <p className="text-[15px] font-bold text-slate-900 truncate">{nameOf(selected)}</p>
+                <p className="text-[11.5px] text-slate-500 truncate">
+                  {str(corrOf(selected), ["headline", "occupation", "position"]) || "LinkedIn"}
+                  {str(selected, ["campaignName"]) && <span className="text-slate-300"> · {str(selected, ["campaignName"])}</span>}
+                </p>
+              </div>
+              {profileUrlOf(selected) && (
+                <a
+                  href={profileUrlOf(selected)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#0a66c2] hover:underline shrink-0"
+                >
+                  Profile <ExternalLink size={12} />
+                </a>
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-6 py-6">
+              <div className="max-w-2xl mx-auto space-y-3">
+                {messages.length === 0 ? (
+                  <div className="text-center py-10 text-[13px] text-slate-400">No messages in this conversation yet.</div>
+                ) : (
+                  messages.map((m) => (
+                    <div key={m.id} className={`flex items-end gap-2 ${m.mine ? "justify-end" : "justify-start"}`}>
+                      {!m.mine && <Avatar name={nameOf(selected)} size={28} />}
+                      <div className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap break-words ${m.mine ? "bg-[#6800FF] text-white rounded-br-md" : "bg-white border border-slate-200 text-slate-800 rounded-bl-md"}`}>
+                        {m.body}
+                        {m.at && <span className={`block text-[10px] mt-1 ${m.mine ? "text-white/70" : "text-slate-400"}`}>{fmtTime(m.at)}</span>}
+                      </div>
+                    </div>
+                  ))
+                )}
+                <div ref={bottomRef} />
+              </div>
+            </div>
+
+            <div className="bg-white border-t border-slate-200 px-6 py-3 shrink-0">
+              <div className="max-w-2xl mx-auto">
+                {sendErr && <p className="text-[11.5px] text-rose-600 mb-1.5">{sendErr}</p>}
+                <div className="flex items-end gap-2">
+                  <textarea
+                    value={reply}
+                    onChange={(e) => setReply(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void sendReply(); } }}
+                    rows={1}
+                    placeholder={`Message ${nameOf(selected)}…`}
+                    className="flex-1 resize-none max-h-32 px-3.5 py-2.5 text-[13px] bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0a66c2] focus:bg-white"
+                    style={{ minHeight: 42 }}
+                  />
+                  <button
+                    onClick={() => void sendReply()}
+                    disabled={sending || !reply.trim()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-semibold text-white bg-[#0a66c2] hover:bg-[#08528f] rounded-xl transition-colors disabled:opacity-50 shrink-0"
+                  >
+                    {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                    Send
+                  </button>
+                </div>
+                <p className="text-[10.5px] text-slate-400 mt-1.5">Press ⌘/Ctrl + Enter to send</p>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

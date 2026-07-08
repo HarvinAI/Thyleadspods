@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { Inbox, Search, RefreshCw, Loader2, Mail, MailOpen, Megaphone, ChevronDown, ChevronRight, Check, Star, Send, FileText, Clock, Bell, CalendarClock, Archive, MailQuestion, ArrowUpDown, Filter } from "lucide-react";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
-import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
+import { LinkedInInbox } from "@/components/heyreach/linkedin-inbox";
 import { InboxConversation } from "@/components/inbox/inbox-conversation";
 
 type Thread = {
@@ -460,13 +460,13 @@ export default function MasterInboxPage() {
             <div className="w-8 h-8 rounded-lg bg-[#0a66c2]/10 text-[#0a66c2] flex items-center justify-center"><Inbox size={16} /></div>
             <div>
               <h1 className="text-base font-bold text-slate-900">LinkedIn Inbox</h1>
-              <p className="text-[11px] text-slate-500">LinkedIn conversations via HeyReach</p>
+              <p className="text-[11px] text-slate-500">Read &amp; reply to LinkedIn conversations across your sender accounts</p>
             </div>
           </div>
           <ChannelToggle value={channel} onChange={setChannel} />
         </header>
-        <div className="flex-1 overflow-auto px-6 py-4">
-          <HeyReachPanel section="inbox" actorEmail={user?.email || ""} />
+        <div className="flex-1 min-h-0">
+          <LinkedInInbox actorEmail={user?.email || ""} />
         </div>
       </div>
     );
