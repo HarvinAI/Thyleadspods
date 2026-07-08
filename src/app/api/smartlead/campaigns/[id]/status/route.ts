@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import ClientCampaign from "@/lib/models/client-campaign";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { fetchCampaign, fetchCampaignAnalytics, invalidateSmartleadCache, updateCampaignStatus, type SmartleadCampaignAction } from "@/lib/smartlead";
+import { canActorWriteCampaign } from "@/lib/campaign-access";
 
 type LocalCampaignStatus = "planning" | "active" | "paused" | "completed" | "archived";
 
@@ -97,8 +98,7 @@ function statusFromLocal(local: LocalCampaignStatus): string {
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const actor = req.nextUrl.searchParams.get("actor") || "";
-  const role = await actorRole(actor);
-  if (!["superadmin", "admin", "pod"].includes(role)) {
+  if (!(await canActorWriteCampaign(actor, id))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const wantFresh = req.nextUrl.searchParams.get("fresh") === "1";
@@ -131,8 +131,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
   const actor = (body.actor as string) || "";
-  const role = await actorRole(actor);
-  if (!["superadmin", "admin", "pod"].includes(role)) {
+  if (!(await canActorWriteCampaign(actor, id))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const status = String(body.status || "").toUpperCase() as SmartleadCampaignAction;

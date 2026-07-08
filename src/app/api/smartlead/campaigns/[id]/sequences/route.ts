@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { addSmartleadSequences, fetchCampaignSequences, invalidateSmartleadCache } from "@/lib/smartlead";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
+import { canActorWriteCampaign } from "@/lib/campaign-access";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -17,8 +18,7 @@ async function actorRole(email: string): Promise<string> {
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const actor = req.nextUrl.searchParams.get("actor") || "";
-  const role = await actorRole(actor);
-  if (!["superadmin", "admin", "pod"].includes(role)) {
+  if (!(await canActorWriteCampaign(actor, id))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   try {
@@ -33,8 +33,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
   const actor = (body.actor as string) || "";
-  const role = await actorRole(actor);
-  if (!["superadmin", "admin", "pod"].includes(role)) {
+  if (!(await canActorWriteCampaign(actor, id))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const steps = Array.isArray(body.steps) ? body.steps : [];

@@ -88,6 +88,7 @@ function dedupe(rows: LeadInput[]): LeadInput[] {
 type SeqStep = { subject: string; body: string; delayDays: number };
 type ReviewLead = { email: string; first_name: string; last_name: string; company_name: string };
 type SetupState = { sender: boolean; schedule: boolean; settings: boolean };
+type DraftShape = { step?: StepKey; name?: string; done?: StepKey[]; seqSteps?: SeqStep[] | null; importedLeads?: ReviewLead[]; setupDone?: SetupState };
 
 const MERGE_TAGS = [
   { tag: "{{first_name}}", label: "First name" },
@@ -191,13 +192,39 @@ export default function CampaignSetupWizard({
   onDone?: () => void;
 }) {
   const isEdit = !!((initialSequences && initialSequences.length) || (initialLeads && initialLeads.length));
-  const [step, setStep] = useState<StepKey>("leads");
-  const [name, setName] = useState(campaignName || "Untitled Campaign");
-  const [done, setDone] = useState<Set<StepKey>>(() => isEdit ? new Set(STEPS.map((s) => s.key)) : new Set());
-  const [seqSteps, setSeqSteps] = useState<SeqStep[] | null>(initialSequences && initialSequences.length ? initialSequences : null);
-  const [importedLeads, setImportedLeads] = useState<ReviewLead[]>(initialLeads || []);
-  const [setupDone, setSetupDone] = useState<SetupState>(() => isEdit ? { sender: true, schedule: true, settings: true } : { sender: false, schedule: false, settings: false });
+  const draftKey = isEdit ? `campaign-draft:v1:edit:${smartleadCampaignId}` : `campaign-draft:v1:new:${projectId}`;
+  const draft = useMemo<DraftShape | null>(() => {
+    if (typeof window === "undefined") return null;
+    try { const raw = window.localStorage.getItem(draftKey); return raw ? (JSON.parse(raw) as DraftShape) : null; } catch { return null; }
+  }, [draftKey]);
+  const [step, setStep] = useState<StepKey>(() => draft?.step || "leads");
+  const [name, setName] = useState(() => draft?.name ?? (campaignName || "Untitled Campaign"));
+  const [done, setDone] = useState<Set<StepKey>>(() => draft?.done ? new Set(draft.done) : (isEdit ? new Set(STEPS.map((s) => s.key)) : new Set()));
+  const [seqSteps, setSeqSteps] = useState<SeqStep[] | null>(() => draft?.seqSteps !== undefined ? draft.seqSteps : (initialSequences && initialSequences.length ? initialSequences : null));
+  const [importedLeads, setImportedLeads] = useState<ReviewLead[]>(() => draft?.importedLeads ?? (initialLeads || []));
+  const [setupDone, setSetupDone] = useState<SetupState>(() => draft?.setupDone ?? (isEdit ? { sender: true, schedule: true, settings: true } : { sender: false, schedule: false, settings: false }));
   const stepIndex = STEPS.findIndex((s) => s.key === step);
+
+  const [draftRestored, setDraftRestored] = useState(!!draft && (!!(draft.seqSteps && draft.seqSteps.some((s) => s.subject || s.body)) || (draft.importedLeads?.length || 0) > 0));
+  const clearDraft = useCallback(() => { try { if (typeof window !== "undefined") window.localStorage.removeItem(draftKey); } catch {} }, [draftKey]);
+  const discardDraft = useCallback(() => {
+    clearDraft();
+    setDraftRestored(false);
+    setStep("leads");
+    setName(campaignName || "Untitled Campaign");
+    setDone(isEdit ? new Set(STEPS.map((s) => s.key)) : new Set());
+    setSeqSteps(initialSequences && initialSequences.length ? initialSequences : null);
+    setImportedLeads(initialLeads || []);
+    setSetupDone(isEdit ? { sender: true, schedule: true, settings: true } : { sender: false, schedule: false, settings: false });
+  }, [clearDraft, campaignName, isEdit, initialSequences, initialLeads]);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const payload: DraftShape = { step, name, done: Array.from(done), seqSteps, importedLeads, setupDone };
+      const s = JSON.stringify(payload);
+      window.localStorage.setItem(draftKey, s.length < 2_000_000 ? s : JSON.stringify({ ...payload, importedLeads: importedLeads.slice(0, 500) }));
+    } catch {}
+  }, [draftKey, step, name, done, seqSteps, importedLeads, setupDone]);
 
   const markDone = useCallback((k: StepKey) => setDone((p) => new Set(p).add(k)), []);
   const goNext = useCallback(() => {
@@ -233,7 +260,14 @@ export default function CampaignSetupWizard({
         <div className="flex-1 flex items-center justify-center">
           <Stepper step={step} done={done} onJump={(k) => setStep(k)} />
         </div>
-        <div className="w-[300px] max-w-[36vw]" />
+        <div className="w-[300px] max-w-[36vw] flex items-center justify-end">
+          {draftRestored && (
+            <span className="inline-flex items-center gap-2 text-[11.5px] text-slate-500">
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-700 font-semibold"><Clock size={11} /> Draft restored</span>
+              <button onClick={discardDraft} className="text-slate-400 hover:text-rose-500 font-semibold">Discard</button>
+            </span>
+          )}
+        </div>
       </header>
 
       <div className="flex-1 overflow-y-auto">
@@ -241,13 +275,13 @@ export default function CampaignSetupWizard({
           <ImportLeadsStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} importedLeads={importedLeads} initialStagedLeads={initialStagedLeads} onImported={addImported} onNext={goNext} />
         )}
         {step === "sequences" && (
-          <SequencesStep smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} value={seqSteps} importedLeads={importedLeads} onChange={setSeqSteps} onBack={goBack} onNext={goNext} />
+          <SequencesStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} value={seqSteps} importedLeads={importedLeads} onChange={setSeqSteps} onBack={goBack} onNext={goNext} />
         )}
         {step === "setup" && (
           <SetupStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} name={name} setName={setName} actorEmail={actorEmail} setupDone={setupDone} setSetupDone={setSetupDone} onBack={goBack} onNext={goNext} />
         )}
         {step === "review" && (
-          <FinalReviewStep smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} name={name} seqSteps={seqSteps || []} importedLeads={importedLeads} onBack={goBack} onDone={() => { onDone?.(); onClose(); }} />
+          <FinalReviewStep smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} name={name} seqSteps={seqSteps || []} importedLeads={importedLeads} onBack={goBack} onDone={() => { clearDraft(); onDone?.(); onClose(); }} />
         )}
       </div>
     </div>
@@ -394,14 +428,35 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
   );
 }
 
-function SequencesStep({ smartleadCampaignId, actorEmail, value, importedLeads, onChange, onBack, onNext }: { smartleadCampaignId: number; actorEmail: string; value: SeqStep[] | null; importedLeads: ReviewLead[]; onChange: (s: SeqStep[]) => void; onBack: () => void; onNext: () => void }) {
+function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, importedLeads, onChange, onBack, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; value: SeqStep[] | null; importedLeads: ReviewLead[]; onChange: (s: SeqStep[]) => void; onBack: () => void; onNext: () => void }) {
   const [steps, setSteps] = useState<SeqStep[]>(value && value.length ? value : [{ subject: "", body: "", delayDays: 0 }]);
   const [active, setActive] = useState(0);
   const [saving, setSaving] = useState(false);
   const [focusField, setFocusField] = useState<"subject" | "body">("body");
   const [preview, setPreview] = useState(false);
+  const [tplOpen, setTplOpen] = useState(false);
+  const [templates, setTemplates] = useState<Array<{ id: string; name: string; subject: string; body: string }>>([]);
+  const [tplLoading, setTplLoading] = useState(false);
+  const [tplLoaded, setTplLoaded] = useState(false);
 
   useEffect(() => { onChange(steps); }, [steps, onChange]);
+
+  async function loadTemplates() {
+    if (tplLoaded) return;
+    setTplLoading(true);
+    try {
+      const res = await fetch(`/api/templates?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`);
+      const data = await res.json();
+      const list = Array.isArray(data.templates) ? data.templates : [];
+      setTemplates(list.map((t: { id?: string; name?: string; subject?: string; body?: string }) => ({ id: String(t.id || ""), name: t.name || "Untitled", subject: t.subject || "", body: t.body || "" })));
+      setTplLoaded(true);
+    } catch { /* ignore */ } finally { setTplLoading(false); }
+  }
+
+  function applyTemplate(t: { subject: string; body: string }) {
+    update(active, { subject: t.subject, body: t.body });
+    setTplOpen(false);
+  }
 
   function update(i: number, patch: Partial<SeqStep>) {
     setSteps((prev) => prev.map((s, idx) => idx === i ? { ...s, ...patch } : s));
@@ -467,6 +522,26 @@ function SequencesStep({ smartleadCampaignId, actorEmail, value, importedLeads, 
             <div className="flex items-center justify-between">
               <h2 className="text-[15px] font-bold text-slate-900">Email {active + 1}</h2>
               <div className="flex items-center gap-3">
+                <div className="relative">
+                  <button onClick={() => { setTplOpen((o) => !o); void loadTemplates(); }} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#6800FF] hover:text-[#5800DD]"><Layers size={13} /> Use template</button>
+                  {tplOpen && (
+                    <>
+                      <div className="fixed inset-0 z-20" onClick={() => setTplOpen(false)} />
+                      <div className="absolute right-0 top-full mt-1 z-30 w-[320px] max-h-[360px] overflow-auto bg-white border border-slate-200 rounded-xl shadow-lg py-1">
+                        {tplLoading ? (
+                          <div className="px-3 py-3 text-[12px] text-slate-400 flex items-center gap-2"><Loader2 size={12} className="animate-spin" /> Loading templates…</div>
+                        ) : templates.length === 0 ? (
+                          <div className="px-3 py-3 text-[12px] text-slate-400">No templates yet. Create them in the Templates tab.</div>
+                        ) : templates.map((t) => (
+                          <button key={t.id} onClick={() => applyTemplate(t)} className="w-full text-left px-3 py-2 hover:bg-slate-50">
+                            <div className="text-[12.5px] font-semibold text-slate-800 truncate">{t.name}</div>
+                            <div className="text-[11px] text-slate-400 truncate">{t.subject || "(no subject)"}</div>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
                 <button onClick={() => setPreview(true)} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#6800FF] hover:text-[#5800DD]"><Play size={13} /> Preview</button>
                 {steps.length > 1 && <button onClick={() => removeStep(active)} className="text-[12px] font-semibold text-rose-500 hover:text-rose-600">Remove step</button>}
               </div>
