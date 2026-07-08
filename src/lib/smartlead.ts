@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import SmartleadCache from "@/lib/models/smartlead-cache";
 import InboxAttachment from "@/lib/models/inbox-attachment";
+import { getRedis } from "@/lib/redis";
 
 const BASE_URL = "https://server.smartlead.ai/api/v1";
 
@@ -111,6 +112,44 @@ export class SmartleadRateLimitedError extends Error {
 
 const RATE_MAX_WAIT_MS = 1200;
 
+const SHARED_RATE_KEY = "sl:rate:global";
+const SHARED_RATE_LIMIT = 175;
+let evalSeq = 0;
+const SLIDING_LUA = `
+local key = KEYS[1]
+local now = tonumber(ARGV[1])
+local window = tonumber(ARGV[2])
+local limit = tonumber(ARGV[3])
+local member = ARGV[4]
+redis.call('ZREMRANGEBYSCORE', key, 0, now - window)
+local count = redis.call('ZCARD', key)
+if count < limit then
+  redis.call('ZADD', key, now, member)
+  redis.call('PEXPIRE', key, window + 5000)
+  return {1, 0}
+end
+local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+local retry = 1000
+if oldest[2] then retry = (tonumber(oldest[2]) + window) - now end
+return {0, retry}
+`;
+
+async function sharedRateAcquire(): Promise<{ ok: boolean; retryMs: number } | null> {
+  const r = getRedis();
+  if (!r) return null;
+  try {
+    const now = Date.now();
+    evalSeq = (evalSeq + 1) % 1_000_000;
+    const member = `${now}:${evalSeq}`;
+    const res = (await (r as unknown as { eval: (script: string, numKeys: number, ...args: string[]) => Promise<unknown> }).eval(
+      SLIDING_LUA, 1, SHARED_RATE_KEY, String(now), String(RATE_WINDOW_MS), String(SHARED_RATE_LIMIT), member,
+    )) as [number, number];
+    return { ok: Number(res?.[0]) === 1, retryMs: Number(res?.[1]) || 0 };
+  } catch {
+    return null;
+  }
+}
+
 async function waitForRateBudget() {
   // A Smartlead call must NEVER hang a request. On an active cooldown, fail fast
   // so callers fall back to cached/stale data (the webhook keeps data fresh). If
@@ -121,6 +160,14 @@ async function waitForRateBudget() {
     const now = Date.now();
     if (globalCooldownUntil > now) {
       throw new SmartleadRateLimitedError(globalCooldownUntil - now);
+    }
+    const shared = await sharedRateAcquire();
+    if (shared) {
+      if (shared.ok) { rateTimestamps.push(now); return; }
+      const wait = Math.min((shared.retryMs || 500) + 50, 500);
+      if (Date.now() + wait > deadline) throw new SmartleadRateLimitedError(shared.retryMs || 1000);
+      await sleep(wait);
+      continue;
     }
     while (rateTimestamps.length > 0 && rateTimestamps[0] < now - RATE_WINDOW_MS) rateTimestamps.shift();
     if (rateTimestamps.length < RATE_MAX) {
