@@ -1084,7 +1084,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                   ref={(el) => { if (el && r.id) rowRefs.current.set(r.id, el); }}
                   className={`group transition-colors ${isFocused ? "bg-violet-50 ring-2 ring-inset ring-[#6800FF]" : isSelected ? "bg-violet-50/40" : "hover:bg-slate-50/70"} ${noLinkedin ? "opacity-55" : ""}`}
                 >
-                  <td className={`sticky left-0 z-10 w-10 px-3 py-2.5 text-center border-b border-r border-slate-100 border-r-slate-200 ${isSelected ? "bg-violet-50/40" : "bg-white group-hover:bg-slate-50/70"}`}>
+                  <td className={`sticky left-0 z-10 w-10 px-3 py-2.5 text-center border-b border-r border-slate-100 border-r-slate-200 ${isSelected || isFocused ? "bg-violet-50" : "bg-white group-hover:bg-slate-50"}`}>
                     {!readOnly && (
                     <input
                       type="checkbox"
@@ -1103,7 +1103,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       const st = effectiveLeadStatus(r);
                       return (
                         <Fragment key={c.key}>
-                        <td className={`sticky left-10 z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[230px] min-w-[230px] max-w-[230px] ${isSelected ? "bg-violet-50/40" : "bg-white group-hover:bg-slate-50/70"}`}>
+                        <td className={`sticky left-10 z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[230px] min-w-[230px] max-w-[230px] ${isSelected || isFocused ? "bg-violet-50" : "bg-white group-hover:bg-slate-50"}`}>
                           <div className="flex items-center gap-2.5 min-w-0">
                             <LeadAvatar name={v} />
                             <div className="min-w-0">
@@ -1117,7 +1117,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                             </div>
                           </div>
                         </td>
-                        <td className={`sticky left-[270px] z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[124px] min-w-[124px] max-w-[124px] ${isSelected ? "bg-violet-50/40" : "bg-white group-hover:bg-slate-50/70"}`}>
+                        <td className={`sticky left-[270px] z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[124px] min-w-[124px] max-w-[124px] ${isSelected || isFocused ? "bg-violet-50" : "bg-white group-hover:bg-slate-50"}`}>
                           <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${st.cls}`} title={r.replyStatus?.repliedAt ? `${st.label} · ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : st.label}>
                             <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} /> {st.label}
                           </span>
