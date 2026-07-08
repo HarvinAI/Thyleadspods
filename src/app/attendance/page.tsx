@@ -181,6 +181,15 @@ interface PodAttendanceRow {
   rePunchCount?: number;
 }
 
+interface RosterMember {
+  name: string;
+  email: string;
+  role: string;
+  podId: string;
+  status: string;
+  createdAt: string;
+}
+
 export default function AttendancePage() {
   const { user } = useAuth();
   const { pods } = usePods();
@@ -219,6 +228,7 @@ export default function AttendancePage() {
   const [sessionStartAt, setSessionStartAt] = useState<{ date: string; punchIn: string; at: number } | null>(null);
   const [podViewMode, setPodViewMode] = useState(false);
   const [podAttendanceRecords, setPodAttendanceRecords] = useState<PodAttendanceRow[]>([]);
+  const [rosterMembers, setRosterMembers] = useState<RosterMember[]>([]);
   const [removedTokens, setRemovedTokens] = useState<string[]>([]);
   const [podAttendanceDate, setPodAttendanceDate] = useState<string>("");
   const [podAttendanceLoading, setPodAttendanceLoading] = useState(false);
@@ -343,6 +353,16 @@ export default function AttendancePage() {
     } catch {}
   }, [canViewAll, user?.email]);
 
+  const fetchRoster = useCallback(async () => {
+    if (!canViewAll || !user?.email) return;
+    try {
+      const res = await fetch(`/api/users?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      setRosterMembers(Array.isArray(data.users) ? data.users : []);
+    } catch {}
+  }, [canViewAll, user?.email]);
+
   useEffect(() => {
     if (!podViewMode || !canViewAll) return;
     let ignore = false;
@@ -350,11 +370,11 @@ export default function AttendancePage() {
     (async () => {
       if (ignore) return;
       setPodAttendanceLoading(true);
-      await fetchPodAttendance(target);
+      await Promise.all([fetchPodAttendance(target), fetchRoster()]);
       if (!ignore) setPodAttendanceLoading(false);
     })();
     return () => { ignore = true; };
-  }, [podViewMode, canViewAll, podAttendanceDate, todayDate, fetchPodAttendance]);
+  }, [podViewMode, canViewAll, podAttendanceDate, todayDate, fetchPodAttendance, fetchRoster]);
 
   const fetchMyLeaveRequests = useCallback(async () => {
     if (!userId) return;
@@ -1233,6 +1253,43 @@ export default function AttendancePage() {
                   status,
                 });
                 seenNames.add(firstToken(u.name));
+              }
+
+              // 2b. Every added member (any staff user) from their join date onward,
+              // even if they aren't assigned to any pod yet.
+              const viewedDate = podAttendanceDate || todayDate;
+              for (const m of rosterMembers) {
+                if (m.role !== "pod" && m.role !== "admin" && m.role !== "superadmin") continue;
+                if (m.status === "rejected" || m.status === "pending") continue;
+                const key = firstToken(m.name);
+                if (!key) continue;
+                if (removedSet.has(key)) continue;
+                if (seenNames.has(key)) continue;
+                const joinedDate = m.createdAt ? istParts(new Date(m.createdAt)).date : "";
+                if (joinedDate && joinedDate > viewedDate) continue;
+                const rec = podAttendanceRecords.find((r) => firstToken(r.userName) === key);
+                const isWfh = !!(rec && rec.isWfh);
+                const status: Row["status"] = isWfh
+                  ? "wfh"
+                  : rec?.status === "present" ? "present"
+                  : rec?.status === "half-day" ? "half-day"
+                  : rec?.status === "leave" ? "leave"
+                  : "absent";
+                const pod = m.podId ? pods.find((p) => p.id === m.podId) : undefined;
+                const label = pod ? pod.name : m.role === "superadmin" ? "Super admin" : m.role === "admin" ? "Admin" : "Unassigned";
+                const color = pod ? pod.color : m.role === "superadmin" ? "bg-[#6800FF]" : m.role === "admin" ? "bg-indigo-500" : "bg-slate-400";
+                rows.push({
+                  key: `member:${m.email || key}`,
+                  userName: rec?.userName || m.name,
+                  userId: rec?.userId || getUserId(m.name),
+                  podId: m.podId || "",
+                  podName: label,
+                  podColor: color,
+                  roleLabel: label,
+                  rec,
+                  status,
+                });
+                seenNames.add(key);
               }
 
               // 3. Any attendance records for people we still haven't listed.
