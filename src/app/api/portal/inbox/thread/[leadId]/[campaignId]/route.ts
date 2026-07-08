@@ -176,7 +176,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
 
     let history;
     try {
-      history = await fetchLeadMessageHistory(String(campaignId), String(leadId), { force: true });
+      history = await fetchLeadMessageHistory(String(campaignId), String(leadId), { force: true, interactive: true });
     } catch (e) {
       if (e instanceof SmartleadRateLimitedError) {
         return NextResponse.json({ error: "Smartlead is rate-limited. Try again in a moment." }, { status: 429 });

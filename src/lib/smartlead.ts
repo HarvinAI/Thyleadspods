@@ -111,9 +111,13 @@ export class SmartleadRateLimitedError extends Error {
 }
 
 const RATE_MAX_WAIT_MS = 1200;
+// A user-initiated action (send reply, set category, create campaign, add leads)
+// is allowed to WAIT patiently for rate budget instead of erroring out. It never
+// holds a concurrency slot while waiting, so it can't freeze other requests.
+const INTERACTIVE_MAX_WAIT_MS = 30_000;
 
 const SHARED_RATE_KEY = "sl:rate:global";
-const SHARED_RATE_LIMIT = 175;
+const SHARED_RATE_LIMIT = 150;
 let evalSeq = 0;
 const SLIDING_LUA = `
 local key = KEYS[1]
@@ -165,21 +169,28 @@ export async function sharedRateCount(): Promise<number | null> {
 
 export function sharedRateLimit(): number { return SHARED_RATE_LIMIT; }
 
-async function waitForRateBudget() {
-  // A Smartlead call must NEVER hang a request. On an active cooldown, fail fast
-  // so callers fall back to cached/stale data (the webhook keeps data fresh). If
-  // the per-minute budget is momentarily full, wait only a short bounded time
-  // before giving up — never the full 30-60s cooldown that froze the app.
-  const deadline = Date.now() + RATE_MAX_WAIT_MS;
+async function waitForRateBudget(interactive = false) {
+  // Background/read calls must NEVER hang a request: on an active cooldown or a
+  // momentarily-full budget they fail fast so callers fall back to cached/stale
+  // data (the webhook keeps data fresh). Interactive (user-initiated) calls
+  // instead wait patiently up to INTERACTIVE_MAX_WAIT_MS so the action succeeds
+  // rather than showing a rate-limit error — they never hold a concurrency slot
+  // while waiting, so they can't freeze other requests.
+  const deadline = Date.now() + (interactive ? INTERACTIVE_MAX_WAIT_MS : RATE_MAX_WAIT_MS);
   while (true) {
     const now = Date.now();
     if (globalCooldownUntil > now) {
-      throw new SmartleadRateLimitedError(globalCooldownUntil - now);
+      const remaining = globalCooldownUntil - now;
+      if (!interactive) throw new SmartleadRateLimitedError(remaining);
+      const wait = Math.min(remaining, 1000);
+      if (now + wait > deadline) throw new SmartleadRateLimitedError(remaining);
+      await sleep(wait);
+      continue;
     }
     const shared = await sharedRateAcquire();
     if (shared) {
       if (shared.ok) { rateTimestamps.push(now); return; }
-      const wait = Math.min((shared.retryMs || 500) + 50, 500);
+      const wait = Math.min((shared.retryMs || 500) + 50, interactive ? 1000 : 500);
       if (Date.now() + wait > deadline) throw new SmartleadRateLimitedError(shared.retryMs || 1000);
       await sleep(wait);
       continue;
@@ -228,14 +239,16 @@ export async function mapLimited<T, R>(items: T[], fn: (item: T) => Promise<R>):
 
 const REFRESH_LOCK_MS = 30_000;
 
-async function liveFetch<T>(path: string): Promise<T> {
+async function liveFetch<T>(path: string, opts?: { interactive?: boolean }): Promise<T> {
+  const interactive = !!opts?.interactive;
   const key = apiKey();
   const sep = path.includes("?") ? "&" : "?";
   const url = `${BASE_URL}${path}${sep}api_key=${encodeURIComponent(key)}`;
+  const deadline = Date.now() + INTERACTIVE_MAX_WAIT_MS;
   let attempt = 0;
   let lastError = "";
   while (attempt < 3) {
-    await waitForRateBudget();
+    await waitForRateBudget(interactive);
     await acquireSlot();
     let res: Response;
     try {
@@ -251,9 +264,11 @@ async function liveFetch<T>(path: string): Promise<T> {
       const backoff = retryAfter > 0 ? retryAfter * 1000 : 10_000;
       const cooldown = Math.min(Math.max(backoff, 5_000), 60_000);
       tripGlobalCooldown(cooldown, `liveFetch ${path}`);
-      // Do NOT sleep-and-retry on the request path — that is exactly what froze
-      // the app. Throw immediately; cached/stale data is served and the
-      // background refresh retries once the cooldown clears.
+      // Background/read calls must NOT sleep-and-retry on the request path — that
+      // is what froze the app. Throw immediately so cached/stale data is served
+      // and the background refresh retries once the cooldown clears. Interactive
+      // calls instead wait out the cooldown and retry so the user's action works.
+      if (interactive && Date.now() < deadline) { await sleep(Math.min(cooldown, 1500)); continue; }
       throw new SmartleadRateLimitedError(cooldown);
     }
     throw new Error(lastError);
@@ -309,7 +324,7 @@ async function refreshInBackground<T>(path: string, ttl: number) {
   inFlight.set(path, p);
 }
 
-async function smartleadFetch<T>(path: string, opts?: { force?: boolean }): Promise<T> {
+async function smartleadFetch<T>(path: string, opts?: { force?: boolean; interactive?: boolean }): Promise<T> {
   const ttl = ttlFor(path);
   const now = Date.now();
 
@@ -343,7 +358,7 @@ async function smartleadFetch<T>(path: string, opts?: { force?: boolean }): Prom
   // Cold cache — must fetch.
   const exec = (async () => {
     try {
-      const data = await liveFetch<T>(path);
+      const data = await liveFetch<T>(path, { interactive: opts?.interactive });
       setMemory(path, data, ttl);
       await persistToCache(path, data);
       return data;
@@ -738,7 +753,7 @@ export interface SmartleadMessageHistoryItem {
   click_count?: number;
 }
 
-export async function fetchLeadMessageHistory(campaignId: string, leadId: string, opts?: { force?: boolean }): Promise<SmartleadMessageHistoryItem[]> {
+export async function fetchLeadMessageHistory(campaignId: string, leadId: string, opts?: { force?: boolean; interactive?: boolean }): Promise<SmartleadMessageHistoryItem[]> {
   const data = await smartleadFetch<SmartleadMessageHistoryItem[] | { history?: SmartleadMessageHistoryItem[] }>(
     `/campaigns/${encodeURIComponent(campaignId)}/leads/${encodeURIComponent(leadId)}/message-history`,
     opts,
@@ -1021,36 +1036,44 @@ export function aggregateAnalytics(rows: SmartleadAnalytics[]) {
   };
 }
 
-async function smartleadPost<T>(path: string, body: unknown): Promise<T> {
+async function smartleadPost<T>(path: string, body: unknown, opts?: { interactive?: boolean }): Promise<T> {
+  // Mutations (reply, add leads, create/edit campaign, set status/category) are
+  // user-initiated, so they default to patient mode: wait out rate budget and
+  // retry a 429 instead of surfacing a rate-limit error to the user.
+  const interactive = opts?.interactive !== false;
   const key = apiKey();
   const sep = path.includes("?") ? "&" : "?";
   const url = `${BASE_URL}${path}${sep}api_key=${encodeURIComponent(key)}`;
-  await waitForRateBudget();
-  await acquireSlot();
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      cache: "no-store",
-    });
-  } finally {
-    releaseSlot();
+  const deadline = Date.now() + INTERACTIVE_MAX_WAIT_MS;
+  while (true) {
+    await waitForRateBudget(interactive);
+    await acquireSlot();
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        cache: "no-store",
+      });
+    } finally {
+      releaseSlot();
+    }
+    if (res.ok) {
+      const text = await res.text();
+      if (!text) return undefined as unknown as T;
+      try { return JSON.parse(text) as T; } catch { return text as unknown as T; }
+    }
+    const text = await res.text().catch(() => "");
+    if (res.status === 429) {
+      const retryAfter = Number(res.headers.get("Retry-After")) || 0;
+      const cooldown = Math.min(Math.max(retryAfter * 1000 || 10_000, 5_000), 60_000);
+      tripGlobalCooldown(cooldown, `POST ${path} 429`);
+      if (interactive && Date.now() < deadline) { await sleep(Math.min(cooldown, 1500)); continue; }
+      throw new SmartleadRateLimitedError(cooldown);
+    }
+    throw new Error(`Smartlead ${res.status}: ${text.slice(0, 240) || res.statusText}`);
   }
-  if (res.ok) {
-    const text = await res.text();
-    if (!text) return undefined as unknown as T;
-    try { return JSON.parse(text) as T; } catch { return text as unknown as T; }
-  }
-  const text = await res.text().catch(() => "");
-  if (res.status === 429) {
-    const retryAfter = Number(res.headers.get("Retry-After")) || 0;
-    const cooldown = Math.min(Math.max(retryAfter * 1000 || 10_000, 5_000), 60_000);
-    tripGlobalCooldown(cooldown, `POST ${path} 429`);
-    throw new SmartleadRateLimitedError(cooldown);
-  }
-  throw new Error(`Smartlead ${res.status}: ${text.slice(0, 240) || res.statusText}`);
 }
 
 export interface ReplyToThreadParams {
@@ -1264,27 +1287,32 @@ export async function updateCampaignGeneralSettings(
 export async function deleteSmartleadCampaign(campaignId: number | string): Promise<{ ok: boolean; error?: string }> {
   const key = apiKey();
   const url = `${BASE_URL}/campaigns/${encodeURIComponent(campaignId)}?api_key=${encodeURIComponent(key)}`;
-  await waitForRateBudget();
-  await acquireSlot();
-  let res: Response;
-  try {
-    res = await fetch(url, { method: "DELETE", cache: "no-store" });
-  } finally {
-    releaseSlot();
+  const deadline = Date.now() + INTERACTIVE_MAX_WAIT_MS;
+  while (true) {
+    try { await waitForRateBudget(true); }
+    catch { return { ok: false, error: "Smartlead rate limited — try again shortly" }; }
+    await acquireSlot();
+    let res: Response;
+    try {
+      res = await fetch(url, { method: "DELETE", cache: "no-store" });
+    } finally {
+      releaseSlot();
+    }
+    if (res.ok || res.status === 404) {
+      void invalidateSmartleadCache(`/campaigns/${campaignId}`).catch(() => undefined);
+      void invalidateSmartleadCache(`/campaigns`).catch(() => undefined);
+      return { ok: true };
+    }
+    const text = await res.text().catch(() => "");
+    if (res.status === 429) {
+      const retryAfter = Number(res.headers.get("Retry-After")) || 0;
+      const cooldown = Math.min(Math.max(retryAfter * 1000 || 10_000, 5_000), 60_000);
+      tripGlobalCooldown(cooldown, `DELETE /campaigns/${campaignId} 429`);
+      if (Date.now() < deadline) { await sleep(Math.min(cooldown, 1500)); continue; }
+      return { ok: false, error: "Smartlead rate limited — try again shortly" };
+    }
+    return { ok: false, error: `Smartlead ${res.status}: ${text.slice(0, 200)}` };
   }
-  if (res.ok || res.status === 404) {
-    void invalidateSmartleadCache(`/campaigns/${campaignId}`).catch(() => undefined);
-    void invalidateSmartleadCache(`/campaigns`).catch(() => undefined);
-    return { ok: true };
-  }
-  const text = await res.text().catch(() => "");
-  if (res.status === 429) {
-    const retryAfter = Number(res.headers.get("Retry-After")) || 0;
-    const cooldown = Math.min(Math.max(retryAfter * 1000 || 10_000, 5_000), 60_000);
-    tripGlobalCooldown(cooldown, `DELETE /campaigns/${campaignId} 429`);
-    return { ok: false, error: "Smartlead rate limited — try again shortly" };
-  }
-  return { ok: false, error: `Smartlead ${res.status}: ${text.slice(0, 200)}` };
 }
 
 export type SmartleadCampaignAction = "START" | "PAUSED" | "STOPPED";
@@ -1293,7 +1321,7 @@ async function rawSmartleadPost(path: string, body: unknown): Promise<{ status: 
   const key = apiKey();
   const sep = path.includes("?") ? "&" : "?";
   const url = `${BASE_URL}${path}${sep}api_key=${encodeURIComponent(key)}`;
-  await waitForRateBudget();
+  await waitForRateBudget(true);
   await acquireSlot();
   let res: Response;
   try {
