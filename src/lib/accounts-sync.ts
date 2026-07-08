@@ -4,6 +4,7 @@ import { fetchTabRows } from "@/lib/google-sheets";
 import { normalizeDomain, rootKeyFor, accountKeyFor } from "@/lib/accounts-domain";
 import { CATALOG_COLUMNS, detectHeader, type AccountColumn } from "@/lib/accounts-columns";
 import { buildRawExtras, extractExtras, resolveColumnHeaders } from "@/lib/accounts-extract";
+import { collapseColumns, foldRowExtras } from "@/lib/header-normalize";
 import { rebuildProjectAccounts } from "@/lib/accounts-collection";
 
 function todayKey(d: Date = new Date()): string {
@@ -242,6 +243,14 @@ export async function syncFromGoogleSheet(args: {
     if (key) mergedMap.set(key, r);
   }
   const mergedRows = Array.from(mergedMap.values());
+
+  // Two sheets can spell the same field differently — "Sub Category" vs
+  // "Sub-Category". Collapse columns whose labels are equal ignoring case,
+  // spaces, hyphens and underscores into ONE column and fold their row values
+  // together, so the dashboard shows a single column instead of duplicates.
+  const { columns: collapsedColumns, remap: colRemap } = collapseColumns(updatedColumns);
+  foldRowExtras(mergedRows, colRemap);
+
   const mergedDomainsList = Array.from(new Set(mergedRows.map((r) => r.rootKey)));
   const mergedUniqueDomains = mergedDomainsList.length;
 
@@ -256,7 +265,7 @@ export async function syncFromGoogleSheet(args: {
     uploadedHeaders: headers,
     updatedAt: new Date(),
   };
-  if (updatedColumns.length > 0) $set.columns = updatedColumns;
+  if (collapsedColumns.length > 0) $set.columns = collapsedColumns;
   if (args.actor) $set.uploadedBy = args.actor.toLowerCase();
 
   if (existing) {

@@ -1,6 +1,7 @@
 import LeadsSheet from "@/lib/models/leads-sheet";
 import { fetchTabRows } from "@/lib/google-sheets";
 import { defaultLeadColumns, detectLeadHeader, mergeWithDefaults, type LeadColumn } from "@/lib/leads-columns";
+import { collapseColumns, foldRowExtras, resolveHeaderCanonically } from "@/lib/header-normalize";
 
 function coerceValue(raw: unknown): string {
   if (raw === null || raw === undefined) return "";
@@ -82,10 +83,18 @@ export async function syncLeadsFromGoogleSheet(args: {
   const overrides = args.columnOverrides || {};
   let resolved: LeadColumn[];
   if (args.userColumns && args.userColumns.length > 0) {
-    // Free-form: the user's chosen sheet columns are the lead fields.
+    // Free-form: the user's chosen sheet columns are the lead fields. Match each
+    // selected column to a real sheet header CANONICALLY (ignoring case, spaces,
+    // hyphens, underscores) so a column the user picked — e.g. Email — is never
+    // dropped just because its header is spelled slightly differently.
     resolved = args.userColumns
-      .filter((c) => c.sourceHeader && headerSet.has(c.sourceHeader))
-      .map((c) => ({ key: c.key, label: c.label, type: c.type, needles: [c.label.toLowerCase()], custom: false, system: false, sourceHeader: c.sourceHeader || "" }));
+      .map((c) => {
+        const actual = (c.sourceHeader && headerSet.has(c.sourceHeader))
+          ? c.sourceHeader
+          : resolveHeaderCanonically(c.sourceHeader || c.label, headers);
+        return { key: c.key, label: c.label, type: c.type, needles: [c.label.toLowerCase()], custom: false, system: false, sourceHeader: actual };
+      })
+      .filter((c) => !!c.sourceHeader);
   } else {
     const baseCols: LeadColumn[] = (existing?.columns && existing.columns.length > 0)
       ? mergeWithDefaults(existing.columns)
@@ -164,13 +173,25 @@ export async function syncLeadsFromGoogleSheet(args: {
   }
   const mergedLeadRows = Array.from(mergedLeadsMap.values()).map((r, i) => ({ id: `r${i + 1}`, extras: r.extras }));
 
+  // Union columns across ALL linked sheets (don't overwrite with just this
+  // sheet's) so a field like Email that only exists on one sheet keeps its
+  // definition — otherwise syncing a second sheet would drop the Email column
+  // even though its data is still in the rows. Then collapse any columns whose
+  // labels are the same ignoring case/spaces/hyphens.
+  const colByKey = new Map<string, LeadColumn>();
+  for (const c of (existing?.columns || [])) colByKey.set(c.key, c);
+  for (const c of resolved) colByKey.set(c.key, c);
+  const unionColumns = Array.from(colByKey.values());
+  const { columns: collapsedColumns, remap: colRemap } = collapseColumns(unionColumns);
+  foldRowExtras(mergedLeadRows, colRemap);
+
   const $set: Record<string, unknown> = {
     rows: mergedLeadRows,
     totals: { uploaded: mergedLeadRows.length },
     source: "google-sheet",
     googleSheet: googleSheetDoc,
     googleSheets,
-    columns: resolved,
+    columns: collapsedColumns,
     originalFileName: `${args.tabTitle} · ${args.spreadsheetId.slice(0, 8)}…`,
     updatedAt: new Date(),
   };
