@@ -150,6 +150,21 @@ async function sharedRateAcquire(): Promise<{ ok: boolean; retryMs: number } | n
   }
 }
 
+export async function sharedRateCount(): Promise<number | null> {
+  const r = getRedis();
+  if (!r) return null;
+  try {
+    const now = Date.now();
+    await (r as unknown as { zremrangebyscore: (k: string, min: number, max: number) => Promise<unknown> }).zremrangebyscore(SHARED_RATE_KEY, 0, now - RATE_WINDOW_MS);
+    const n = await (r as unknown as { zcard: (k: string) => Promise<number> }).zcard(SHARED_RATE_KEY);
+    return Number(n) || 0;
+  } catch {
+    return null;
+  }
+}
+
+export function sharedRateLimit(): number { return SHARED_RATE_LIMIT; }
+
 async function waitForRateBudget() {
   // A Smartlead call must NEVER hang a request. On an active cooldown, fail fast
   // so callers fall back to cached/stale data (the webhook keeps data fresh). If
