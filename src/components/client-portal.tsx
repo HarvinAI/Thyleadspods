@@ -282,6 +282,10 @@ export default function ClientPortal() {
     if (teamEnabled && isOrgAdmin) front.push("orgmembers");
     return [...front, ...rest];
   }, [project, user?.orgRole]);
+  // The "Assign to member" control in Meeting Details is only meaningful for an
+  // Org Admin who can actually see BOTH the Dashboard and Members tabs — a client
+  // without those tabs can't manage members, so they must not see Assign either.
+  const canAssignMembers = user?.orgRole === "org_admin" && visibleTabs.includes("team") && visibleTabs.includes("orgmembers");
   // Derive the active tab synchronously so a tab the client can't see (e.g. the
   // default "meetings") never flashes on hard refresh before the effect runs.
   const safeTab = useMemo<PortalTab>(() => (visibleTabs.includes(activeTab) ? activeTab : (visibleTabs[0] || activeTab)), [visibleTabs, activeTab]);
@@ -738,7 +742,7 @@ export default function ClientPortal() {
             clientName={project?.clientName || ""}
             monthlyTarget={project?.monthlyTargetInternal || 0}
             showOutcome={user?.orgRole === "org_admin" || user?.orgRole === "member"}
-            orgAssign={user?.orgRole === "org_admin" ? { members: orgMembersList, overrides: assignOverride, onAssign: orgAssignMeeting, onOpenMember: (email, name) => setMemberDetail({ email, name }) } : undefined}
+            orgAssign={canAssignMembers ? { members: orgMembersList, overrides: assignOverride, onAssign: orgAssignMeeting, onOpenMember: (email, name) => setMemberDetail({ email, name }) } : undefined}
           />
         )}
 
