@@ -4,7 +4,6 @@ import UserModel from "@/lib/models/user";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { REMOVED_SEED_EMAILS, getSeedUser } from "@/lib/seed-users";
-import { purgeProject } from "@/lib/purge-project";
 
 const REMOVED_EMAIL_SET = new Set(REMOVED_SEED_EMAILS.map((e) => e.toLowerCase()));
 
@@ -83,11 +82,11 @@ export async function DELETE(req: NextRequest) {
     );
   }
 
-  if (target.role === "client" && (target.projectId || "").trim()) {
-    const purge = await purgeProject(String(target.projectId).trim(), actor);
-    return NextResponse.json({ ok: true, deletedEmail: target.email || "", purgedProject: purge.projectId, purge: purge.deleted });
-  }
-
+  // Deleting a USER only removes that user — never the client's project or data.
+  // A client portal can have several users (owner + invited members); removing one
+  // (e.g. a member who left) must NOT wipe the whole client. Purging a project's
+  // data is a separate, deliberate action (DELETE /api/projects), not a side effect
+  // of removing a person.
   await UserModel.findByIdAndDelete(id);
 
   return NextResponse.json({ ok: true, deletedEmail: target.email || "" });
