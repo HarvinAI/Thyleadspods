@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import SmartleadCache from "@/lib/models/smartlead-cache";
 import Template from "@/lib/models/template";
 import { recordPipelineLead, isTrackedPipelineCategory } from "@/lib/pipeline-leads";
+import { fetchCampaignLeads } from "@/lib/smartlead";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
 export const dynamic = "force-dynamic";
@@ -92,6 +93,57 @@ export async function POST(req: NextRequest) {
       }
     }
     out.pipeline = { campaignsScanned: campaignIds.length, categorizedLeads: tracked, meetingsRecorded: recorded, skipped: reasons };
+  }
+
+  // ── Pipeline LIVE: page a single campaign's leads from Smartlead for full
+  //     category coverage (the cache only holds partial pages). Loop the 38
+  //     campaign ids from the caller, one per request, to avoid timeouts. ──
+  if (only === "pipeline-live") {
+    const cid = Number(body.campaign || 0);
+    if (!cid) return NextResponse.json({ error: "campaign id required" }, { status: 400 });
+    const catDoc = await SmartleadCache.findOne({ path: "/leads/fetch-categories" }).lean<{ data?: Array<{ id?: number; name?: string }> }>();
+    const catMap = new Map<number, string>();
+    for (const c of catDoc?.data || []) if (c.id != null && c.name) catMap.set(Number(c.id), String(c.name));
+
+    let total = 0, scanned = 0, tracked = 0, recorded = 0;
+    const reasons: Record<string, number> = {};
+    const seen = new Set<string>();
+    for (let offset = 0; offset < 20000; offset += 100) {
+      const resp = await fetchCampaignLeads(String(cid), { limit: 100, offset, force: true }).catch(() => ({ total_leads: 0, data: [] }));
+      total = resp.total_leads || total;
+      const rows = resp.data || [];
+      if (rows.length === 0) break;
+      for (const row of rows) {
+        scanned++;
+        const catId = Number(row.campaign_lead_map?.lead_category_id ?? row.lead_category_id ?? 0);
+        if (!catId) continue;
+        const catName = catMap.get(catId) || "";
+        if (!isTrackedPipelineCategory(catName)) continue;
+        const lead = (row.lead || {}) as Record<string, unknown>;
+        const email = String(lead.email || "").toLowerCase();
+        if (!email || seen.has(email)) continue;
+        seen.add(email);
+        tracked++;
+        const r = await recordPipelineLead({
+          leadId: Number(lead.id) || 0,
+          campaignId: cid,
+          category: catName,
+          lead: {
+            first_name: String(lead.first_name || ""),
+            last_name: String(lead.last_name || ""),
+            email,
+            company_name: String(lead.company_name || ""),
+            job_title: titleByEmail.get(email) || String(lead.job_title || ""),
+            phone_number: String(lead.phone_number || ""),
+          },
+          source: "refresh",
+        });
+        if (r.recorded) recorded++;
+        else reasons[r.reason || "?"] = (reasons[r.reason || "?"] || 0) + 1;
+      }
+      if (offset + 100 >= total) break;
+    }
+    out.pipelineLive = { campaign: cid, totalLeads: total, scanned, categorized: tracked, meetingsRecorded: recorded, skipped: reasons };
   }
 
   // ── Templates: restore p1's template library from the cached snapshot ──
