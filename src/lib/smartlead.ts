@@ -169,6 +169,46 @@ export async function sharedRateCount(): Promise<number | null> {
 
 export function sharedRateLimit(): number { return SHARED_RATE_LIMIT; }
 
+// Diagnostic: read Smartlead's own rate-limit headers from a single lightweight
+// call (bypasses our limiter — one request only). Lets us confirm the real
+// per-minute cap Smartlead enforces without probing/bursting the API.
+export async function probeSmartleadRateHeaders(path = "/campaigns?offset=0&limit=1"): Promise<{ status: number; headers: Record<string, string> }> {
+  const key = apiKey();
+  const sep = path.includes("?") ? "&" : "?";
+  const url = `${BASE_URL}${path}${sep}api_key=${encodeURIComponent(key)}`;
+  const res = await fetch(url, { cache: "no-store" });
+  const headers: Record<string, string> = {};
+  res.headers.forEach((v, k) => { headers[k] = v; });
+  await res.text().catch(() => "");
+  return { status: res.status, headers };
+}
+
+// Diagnostic: a BOUNDED burst probe to empirically find the 429 threshold when
+// Smartlead exposes no rate headers. Fires `count` (capped) rapid requests and
+// reports how many succeeded before the first 429. Bypasses our limiter on
+// purpose. Superadmin-triggered only — it deliberately consumes budget.
+export async function probeSmartleadBurst(count: number): Promise<{ sent: number; ok: number; first429At: number | null; retryAfter: number | null; sampleHeaders: Record<string, string> }> {
+  const key = apiKey();
+  const url = `${BASE_URL}/campaigns?offset=0&limit=1&api_key=${encodeURIComponent(key)}`;
+  const n = Math.max(1, Math.min(count || 0, 260));
+  let ok = 0;
+  let first429At: number | null = null;
+  let retryAfter: number | null = null;
+  let sampleHeaders: Record<string, string> = {};
+  for (let i = 0; i < n; i++) {
+    const res = await fetch(url, { cache: "no-store" });
+    if (i === 0) res.headers.forEach((v, k) => { sampleHeaders[k] = v; });
+    if (res.status === 429) {
+      if (first429At === null) { first429At = i + 1; retryAfter = Number(res.headers.get("Retry-After")) || null; sampleHeaders = {}; res.headers.forEach((v, k) => { sampleHeaders[k] = v; }); }
+      await res.text().catch(() => "");
+      break;
+    }
+    if (res.ok) ok++;
+    await res.text().catch(() => "");
+  }
+  return { sent: ok + (first429At ? 1 : 0), ok, first429At, retryAfter, sampleHeaders };
+}
+
 async function waitForRateBudget(interactive = false) {
   // Background/read calls must NEVER hang a request: on an active cooldown or a
   // momentarily-full budget they fail fast so callers fall back to cached/stale
