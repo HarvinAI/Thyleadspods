@@ -123,7 +123,11 @@ export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
       if (d) domains.add(d);
       const status = String(map.status || r.status || "");
       statusCounts[status || "in_sequence"] = (statusCounts[status || "in_sequence"] || 0) + 1;
-      return { email, firstName: String(lead.first_name || ""), lastName: String(lead.last_name || ""), company: String(lead.company_name || ""), title: String(lead.job_title || ""), status, lastRepliedAt: (map.last_replied_at as string) || null, repliedCount: Number(map.total_replied_count) || 0, domain: d };
+      const sentCount = Number(map.sent_count ?? map.sent_time_count ?? 0) || 0;
+      const lastSeqSent = Number(map.last_email_sequence_sent ?? map.email_sequence_step ?? 0) || 0;
+      const openCount = Number(map.open_count ?? 0) || 0;
+      const source = String((lead as Record<string, unknown>).source || map.upload_type || map.source || "").trim();
+      return { email, firstName: String(lead.first_name || ""), lastName: String(lead.last_name || ""), company: String(lead.company_name || ""), title: String(lead.job_title || ""), status, lastRepliedAt: (map.last_replied_at as string) || null, repliedCount: Number(map.total_replied_count) || 0, domain: d, sentCount, lastSeqSent, openCount, source };
     });
 
     // Never let a transient Smartlead failure (rate limit, timeout) wipe good

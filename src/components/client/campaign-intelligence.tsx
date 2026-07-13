@@ -64,12 +64,14 @@ type CampaignAccount = {
 type CampaignLead = {
   email: string; firstName: string; lastName: string; company: string; title: string;
   status: string; lastRepliedAt: string | null; repliedCount: number; domain: string;
+  sentCount?: number; lastSeqSent?: number; openCount?: number; source?: string;
 };
 type Audience = {
   configured: boolean;
   syncing?: boolean;
   totalLeads: number;
   leadsShown: number;
+  sequenceSteps?: number;
   leads: CampaignLead[];
   accounts: CampaignAccount[];
   coverage: { accountsInCampaign: number; accountsMatched: number; accountsWithSignals: number; leadsTotal: number };
@@ -1010,37 +1012,113 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
 }
 
 // ── Lead List: the leads running in the campaign (rich cards) ──
+const LEAD_CAT_META: Record<string, { label: string; pill: string; bar: string }> = {
+  active: { label: "Active", pill: "bg-blue-50 text-blue-700", bar: "bg-blue-500" },
+  not_contacted: { label: "Not Contacted", pill: "bg-slate-100 text-slate-600", bar: "bg-slate-300" },
+  completed: { label: "Completed", pill: "bg-emerald-50 text-emerald-700", bar: "bg-emerald-500" },
+  replied: { label: "Replied", pill: "bg-violet-50 text-violet-700", bar: "bg-violet-500" },
+  paused: { label: "Paused", pill: "bg-amber-50 text-amber-700", bar: "bg-amber-400" },
+  stopped: { label: "Stopped", pill: "bg-rose-50 text-rose-700", bar: "bg-rose-400" },
+};
+const LEAD_CAT_ORDER = ["active", "not_contacted", "completed", "replied", "paused", "stopped"];
+
+function leadCategory(l: CampaignLead): string {
+  const s = (l.status || "").toLowerCase();
+  if (l.repliedCount > 0 || /repl|interest|positiv|meet/.test(s)) return "replied";
+  if (/complet|finish/.test(s)) return "completed";
+  if (/paus|hold/.test(s)) return "paused";
+  if (/block|stop|bounc|unsub|fail|dnc|revok/.test(s)) return "stopped";
+  if (/progress|start|active|running|sent|sequence/.test(s) || (l.sentCount || 0) > 0 || (l.lastSeqSent || 0) > 0) return "active";
+  return "not_contacted";
+}
+
+const AVATAR_COLORS = ["#6800FF", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6"];
+function avatarColor(seed: string): string {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}
+function leadInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 function LeadListTab({ audience, loading }: { audience: Audience | null; loading: boolean }) {
   const [q, setQ] = useState("");
+  const [tab, setTab] = useState("all");
   if (loading || !audience) return <TabLoading />;
   if (!audience.configured) return <Empty text="Link a campaign to see its leads." />;
   if (audience.leads.length === 0) return <Empty text={audience.syncing ? "Syncing campaign leads — they appear within ~30s." : "No leads in this campaign yet."} />;
+  const steps = audience.sequenceSteps || 0;
+  const withCat = audience.leads.map((l) => ({ l, cat: leadCategory(l) }));
+  const counts = withCat.reduce((m, { cat }) => { m[cat] = (m[cat] || 0) + 1; return m; }, {} as Record<string, number>);
+  const tabs = [{ key: "all", label: "All Leads", n: withCat.length }, ...LEAD_CAT_ORDER.filter((k) => counts[k]).map((k) => ({ key: k, label: LEAD_CAT_META[k].label, n: counts[k] }))];
   const ql = q.trim().toLowerCase();
-  const rows = ql ? audience.leads.filter((l) => `${l.firstName} ${l.lastName} ${l.email} ${l.company}`.toLowerCase().includes(ql)) : audience.leads;
+  const rows = withCat.filter(({ l, cat }) => (tab === "all" || cat === tab) && (!ql || `${l.firstName} ${l.lastName} ${l.email} ${l.company}`.toLowerCase().includes(ql)));
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-[12px] text-slate-500">{audience.totalLeads.toLocaleString()} leads · showing {audience.leadsShown}</p>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search lead…" className="text-[12.5px] border border-slate-200 rounded-lg px-3 py-1.5 w-56" />
-      </div>
-      <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
-        {rows.map((l, i) => (
-          <div key={l.email + i} className="px-4 py-3 grid grid-cols-1 md:grid-cols-3 gap-3 hover:bg-slate-50/50">
-            <div>
-              <div className="font-bold text-slate-900">{[l.firstName, l.lastName].filter(Boolean).join(" ") || "—"}</div>
-              <div className="text-[12px] text-[#6800FF]">{l.email}</div>
-            </div>
-            <div className="text-[12px] text-slate-600 space-y-0.5">
-              {l.company && <div>🏢 {l.company}</div>}
-              {l.title && <div className="text-slate-500">{l.title}</div>}
-              {l.domain && <div className="text-slate-400">{l.domain}</div>}
-            </div>
-            <div className="md:text-right">
-              <span className={`inline-flex text-[11px] font-semibold px-2 py-0.5 rounded ${/repl|interest|meet|positiv/i.test(l.status) ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{l.status || "In sequence"}</span>
-              {l.repliedCount > 0 && <div className="text-[11px] text-slate-400 mt-1">{l.repliedCount} repl{l.repliedCount === 1 ? "y" : "ies"}{l.lastRepliedAt ? ` · ${new Date(l.lastRepliedAt).toLocaleDateString()}` : ""}</div>}
-            </div>
-          </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {tabs.map((t) => (
+          <button key={t.key} onClick={() => setTab(t.key)} className={`text-[12.5px] font-medium px-3 py-1.5 rounded-lg border transition ${tab === t.key ? "bg-[#6800FF] text-white border-[#6800FF]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}>
+            {t.label} <span className={tab === t.key ? "opacity-90" : "text-slate-400"}>({t.n})</span>
+          </button>
         ))}
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[12px] text-slate-500">{audience.totalLeads.toLocaleString()} total{audience.leadsShown < audience.totalLeads ? ` · ${audience.leadsShown.toLocaleString()} synced` : ""} · showing {rows.length.toLocaleString()}</p>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search leads by name, email…" className="text-[12.5px] border border-slate-200 rounded-lg px-3 py-1.5 w-64" />
+      </div>
+      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="max-h-[560px] overflow-auto">
+          <table className="w-full text-[12.5px]">
+            <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 bg-slate-50 z-10"><tr>
+              <th className="text-left px-4 py-2.5">Lead</th>
+              <th className="text-left px-4 py-2.5">Company</th>
+              <th className="text-left px-4 py-2.5 w-52">Sequence Progress</th>
+              <th className="text-left px-4 py-2.5 w-32">Status</th>
+              <th className="text-center px-4 py-2.5 w-24">Engagement</th>
+            </tr></thead>
+            <tbody>
+              {rows.map(({ l, cat }, i) => {
+                const m = LEAD_CAT_META[cat];
+                const reachedRaw = l.lastSeqSent || l.sentCount || 0;
+                const reached = cat === "completed" && steps > 0 ? steps : reachedRaw;
+                const pct = cat === "completed" ? 100 : steps > 0 ? Math.min(100, Math.round((reached / steps) * 100)) : reached > 0 ? 100 : 0;
+                const name = [l.firstName, l.lastName].filter(Boolean).join(" ") || l.email.split("@")[0];
+                return (
+                  <tr key={l.email + i} className="border-t border-slate-50 hover:bg-slate-50/60">
+                    <td className="px-4 py-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <span className="shrink-0 w-8 h-8 rounded-full grid place-items-center text-[11px] font-bold text-white" style={{ background: avatarColor(l.email) }}>{leadInitials(name)}</span>
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900 truncate max-w-[180px]">{name}</div>
+                          <div className="text-[11.5px] text-[#6800FF] truncate max-w-[180px]">{l.email}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <div className="text-slate-700 truncate max-w-[160px]">{l.company || "—"}</div>
+                      {l.title && <div className="text-[11px] text-slate-400 truncate max-w-[160px]">{l.title}</div>}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${m.bar}`} style={{ width: `${pct}%` }} /></div>
+                        <span className="text-[11px] font-semibold text-slate-500 tabular-nums w-9 text-right">{pct}%</span>
+                      </div>
+                      {steps > 0 && <div className="text-[10.5px] text-slate-400 mt-1">Step {Math.min(reached, steps)} of {steps}</div>}
+                    </td>
+                    <td className="px-4 py-2.5"><span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ${m.pill}`}><span className="w-1.5 h-1.5 rounded-full bg-current opacity-70" />{m.label}</span></td>
+                    <td className="px-4 py-2.5 text-center text-[11px] text-slate-500">
+                      {l.repliedCount > 0 ? <span className="text-emerald-600 font-semibold">{l.repliedCount} repl{l.repliedCount === 1 ? "y" : "ies"}</span> : (l.openCount || 0) > 0 ? <span>{l.openCount} open{l.openCount === 1 ? "" : "s"}</span> : <span className="text-slate-300">—</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

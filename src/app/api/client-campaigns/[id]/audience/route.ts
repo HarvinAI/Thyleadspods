@@ -8,7 +8,7 @@ import { isDemoCampaignLocalId, demoCampaignAudience } from "@/lib/demo-data";
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
 
-type Lead = { email: string; firstName: string; lastName: string; company: string; title: string; status: string; lastRepliedAt: string | null; repliedCount: number; domain: string };
+type Lead = { email: string; firstName: string; lastName: string; company: string; title: string; status: string; lastRepliedAt: string | null; repliedCount: number; domain: string; sentCount?: number; lastSeqSent?: number; openCount?: number; source?: string };
 
 // DB-only: campaign leads (from the snapshot) + the accounts they cover + each
 // account's buyer signals (from ProjectAccount). No Smartlead on the request path.
@@ -16,7 +16,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   if (isDemoCampaignLocalId(id)) return NextResponse.json(demoCampaignAudience(id));
   await connectDB();
-  const snap = await CampaignSnapshot.findOne({ localId: id }).select("projectId leadSample totalLeads coverageDomains syncedAt").lean<{ projectId?: string; leadSample?: Lead[]; totalLeads?: number; coverageDomains?: string[]; syncedAt?: Date } | null>();
+  const snap = await CampaignSnapshot.findOne({ localId: id }).select("projectId leadSample totalLeads coverageDomains syncedAt sequences").lean<{ projectId?: string; leadSample?: Lead[]; totalLeads?: number; coverageDomains?: string[]; syncedAt?: Date; sequences?: unknown[] } | null>();
 
   if (!snap?.syncedAt) {
     const campaign = await ClientCampaign.findOne({ id }).select("smartleadCampaignId projectId").lean<{ smartleadCampaignId?: number | null; projectId?: string } | null>();
@@ -38,6 +38,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     syncing: false,
     totalLeads: snap.totalLeads || leads.length,
     leadsShown: leads.length,
+    sequenceSteps: Array.isArray(snap.sequences) ? snap.sequences.length : 0,
     leads,
     accounts,
     coverage: { accountsInCampaign: domainList.length, accountsMatched: accounts.length, accountsWithSignals: withSignals, leadsTotal: snap.totalLeads || leads.length },
