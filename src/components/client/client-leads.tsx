@@ -285,8 +285,11 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     const matchesCampaign = (r: LeadRow): boolean => {
       if (campaignFilter.size === 0) return true;
       const cs = r.campaigns || [];
-      if (campaignFilter.has("__none") && cs.length === 0) return true;
-      return cs.some((c) => campaignFilter.has(c));
+      const inSel = (campaignFilter.has("__none") && cs.length === 0) || cs.some((c) => campaignFilter.has(c));
+      if (!inSel) return false;
+      // When filtering by campaign, never include DNC or Not Interested leads.
+      if (r.leadDnc || r.accountDnc || r.inboxDnc || r.replyStatus?.key === "dnc" || r.replyStatus?.key === "not_interested") return false;
+      return true;
     };
     const acctSelEntries = Object.entries(acctFilters).filter(([, set]) => set.size > 0);
     const acctNumEntries = Object.entries(acctNumFilters).filter(([, r]) => (r.min && r.min.trim()) || (r.max && r.max.trim()));

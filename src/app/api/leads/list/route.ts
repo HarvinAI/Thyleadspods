@@ -7,6 +7,7 @@ import AccountLeadLink from "@/lib/models/account-lead-link";
 import ProjectAccount from "@/lib/models/project-account";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import InboxThread from "@/lib/models/inbox-thread";
+import ClientCampaign from "@/lib/models/client-campaign";
 import { buildAccountLeadLinks } from "@/lib/account-lead-map";
 import { normalizeCategory } from "@/lib/lead-status";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
@@ -121,14 +122,24 @@ export async function GET(req: NextRequest) {
   };
   const rowEmail = new Map(baseRows.map((r) => [r.id, emailOf(r.extras)]));
   const emails = Array.from(new Set([...rowEmail.values()].filter(Boolean)));
+  // Map each campaign's Smartlead id to its name so a lead that has an inbox reply
+  // (No Reply / Interested / Meeting / Bounced / Out of Office / DNC …) is joined to
+  // the campaign it replied from, even if it isn't in the master-leads snapshot.
+  const ccs = await ClientCampaign.find({ projectId }).select("smartleadCampaignId name").lean<{ smartleadCampaignId?: number; name?: string }[]>();
+  const campNameBySlId = new Map<number, string>();
+  for (const c of ccs) if (c.smartleadCampaignId) campNameBySlId.set(Number(c.smartleadCampaignId), (c.name || `Campaign ${c.smartleadCampaignId}`).trim());
+
   const statusByEmail = new Map<string, { key: string; label: string; tone: string; repliedAt: string | null }>();
+  const threadCampaignsByEmail = new Map<string, Set<string>>();
   if (emails.length > 0) {
-    const threads = await InboxThread.find({ leadEmail: { $in: emails } }).select("leadEmail category lastReplyAt").lean<{ leadEmail?: string; category?: string; lastReplyAt?: Date | null }[]>();
+    const threads = await InboxThread.find({ leadEmail: { $in: emails } }).select("leadEmail category lastReplyAt campaignId").lean<{ leadEmail?: string; category?: string; lastReplyAt?: Date | null; campaignId?: number }[]>();
     for (const t of threads) {
       const em = (t.leadEmail || "").toLowerCase();
       if (!em) continue;
       const s = normalizeCategory(t.category || "");
       statusByEmail.set(em, { key: s.key, label: s.label, tone: s.tone, repliedAt: t.lastReplyAt ? new Date(t.lastReplyAt).toISOString() : null });
+      const nm = t.campaignId ? campNameBySlId.get(Number(t.campaignId)) : "";
+      if (nm) { const set = threadCampaignsByEmail.get(em) || new Set<string>(); set.add(nm); threadCampaignsByEmail.set(em, set); }
     }
   }
 
@@ -172,7 +183,8 @@ export async function GET(req: NextRequest) {
       || (emDom && leadName ? campaignsByDomainName.get(`${emDom}|${leadName}`) : undefined)
       || (acctDom && leadName ? campaignsByDomainName.get(`${acctDom}|${leadName}`) : undefined)
       || [];
-    const campaigns = Array.from(new Set([...linkCampaigns, ...liveCampaigns]));
+    const threadCamps = Array.from(threadCampaignsByEmail.get(email) || []);
+    const campaigns = Array.from(new Set([...linkCampaigns, ...liveCampaigns, ...threadCamps]));
     const inCampaign = (l?.campaignIds?.length ?? 0) > 0 || campaigns.length > 0;
     return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (campaigns[0] || "Campaign") : "", campaigns, replyStatus: status, stage, leadVerified: !!l?.verified, leadDnc: !!l?.dnc };
   });
