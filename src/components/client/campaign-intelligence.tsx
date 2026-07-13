@@ -64,7 +64,7 @@ type CampaignAccount = {
 type CampaignLead = {
   email: string; firstName: string; lastName: string; company: string; title: string;
   status: string; lastRepliedAt: string | null; repliedCount: number; domain: string;
-  sentCount?: number; lastSeqSent?: number; openCount?: number; source?: string;
+  sentCount?: number; lastSeqSent?: number; opened?: boolean; lastMessage?: string;
 };
 type Audience = {
   configured: boolean;
@@ -1083,9 +1083,9 @@ function LeadListTab({ audience, loading }: { audience: Audience | null; loading
             <tbody>
               {rows.map(({ l, cat }, i) => {
                 const m = LEAD_CAT_META[cat];
-                const reachedRaw = l.lastSeqSent || l.sentCount || 0;
-                const reached = cat === "completed" && steps > 0 ? steps : reachedRaw;
-                const pct = cat === "completed" ? 100 : steps > 0 ? Math.min(100, Math.round((reached / steps) * 100)) : reached > 0 ? 100 : 0;
+                const known = l.lastSeqSent || l.sentCount || 0;
+                const reached = cat === "completed" ? (steps > 0 ? steps : Math.max(known, 1)) : cat === "not_contacted" ? 0 : Math.max(known, 1);
+                const pct = cat === "completed" ? 100 : cat === "not_contacted" ? 0 : steps > 0 ? Math.min(100, Math.round((reached / steps) * 100)) : 50;
                 const name = [l.firstName, l.lastName].filter(Boolean).join(" ") || l.email.split("@")[0];
                 return (
                   <tr key={l.email + i} className="border-t border-slate-50 hover:bg-slate-50/60">
@@ -1107,11 +1107,11 @@ function LeadListTab({ audience, loading }: { audience: Audience | null; loading
                         <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${m.bar}`} style={{ width: `${pct}%` }} /></div>
                         <span className="text-[11px] font-semibold text-slate-500 tabular-nums w-9 text-right">{pct}%</span>
                       </div>
-                      {steps > 0 && <div className="text-[10.5px] text-slate-400 mt-1">Step {Math.min(reached, steps)} of {steps}</div>}
+                      <div className="text-[10.5px] text-slate-400 mt-1">{steps > 0 ? `Step ${Math.min(reached, steps)} of ${steps}` : cat === "completed" ? "Completed" : cat === "not_contacted" ? "Not contacted" : "In progress"}</div>
                     </td>
                     <td className="px-4 py-2.5"><span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ${m.pill}`}><span className="w-1.5 h-1.5 rounded-full bg-current opacity-70" />{m.label}</span></td>
                     <td className="px-4 py-2.5 text-center text-[11px] text-slate-500">
-                      {l.repliedCount > 0 ? <span className="text-emerald-600 font-semibold">{l.repliedCount} repl{l.repliedCount === 1 ? "y" : "ies"}</span> : (l.openCount || 0) > 0 ? <span>{l.openCount} open{l.openCount === 1 ? "" : "s"}</span> : <span className="text-slate-300">—</span>}
+                      {l.repliedCount > 0 ? <span className="text-emerald-600 font-semibold">{l.repliedCount} repl{l.repliedCount === 1 ? "y" : "ies"}</span> : l.opened ? <span className="text-slate-500">Opened</span> : <span className="text-slate-300">—</span>}
                     </td>
                   </tr>
                 );

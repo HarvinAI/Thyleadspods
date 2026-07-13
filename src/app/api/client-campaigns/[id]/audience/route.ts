@@ -8,7 +8,7 @@ import { isDemoCampaignLocalId, demoCampaignAudience } from "@/lib/demo-data";
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
 
-type Lead = { email: string; firstName: string; lastName: string; company: string; title: string; status: string; lastRepliedAt: string | null; repliedCount: number; domain: string; sentCount?: number; lastSeqSent?: number; openCount?: number; source?: string };
+type Lead = { email: string; firstName: string; lastName: string; company: string; title: string; status: string; lastRepliedAt: string | null; repliedCount: number; domain: string; sentCount?: number; lastSeqSent?: number; opened?: boolean; lastMessage?: string };
 
 // DB-only: campaign leads (from the snapshot) + the accounts they cover + each
 // account's buyer signals (from ProjectAccount). No Smartlead on the request path.

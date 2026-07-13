@@ -75,6 +75,7 @@ export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
     // ── sequence breakup + daily reach from /statistics (parallel batches, bounded)
     const seq = new Map<number, { step: number; sent: number; opened: number; replied: number; bounced: number; unsubscribed: number }>();
     const days = new Map<string, { date: string; sent: number; replied: number }>();
+    const perLead = new Map<string, { step: number; subject: string; sentAt: string; opened: boolean; replied: boolean }>();
     let statsSampled = false;
     const SBATCH = 3, SMAX = 12;
     for (let base = 0; base < SMAX; base += SBATCH) {
@@ -93,6 +94,17 @@ export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
           if (r.reply_time) s.replied++;
           if (r.is_bounced) s.bounced++;
           if (r.is_unsubscribed) s.unsubscribed++;
+          const le = String(r.lead_email || "").toLowerCase();
+          if (le) {
+            const cur = perLead.get(le);
+            const opened = (cur?.opened || false) || !!r.open_time;
+            const replied = (cur?.replied || false) || !!r.reply_time;
+            if (!cur || step >= cur.step) {
+              perLead.set(le, { step, subject: String(r.email_subject || cur?.subject || ""), sentAt: String(r.sent_time || cur?.sentAt || ""), opened, replied });
+            } else {
+              cur.opened = opened; cur.replied = replied;
+            }
+          }
           const dk = r.sent_time ? new Date(String(r.sent_time)).toISOString().slice(0, 10) : "";
           if (dk) { if (!days.has(dk)) days.set(dk, { date: dk, sent: 0, replied: 0 }); const d = days.get(dk)!; d.sent++; if (r.reply_time) d.replied++; }
         }
@@ -123,11 +135,11 @@ export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
       if (d) domains.add(d);
       const status = String(map.status || r.status || "");
       statusCounts[status || "in_sequence"] = (statusCounts[status || "in_sequence"] || 0) + 1;
-      const sentCount = Number(map.sent_count ?? map.sent_time_count ?? 0) || 0;
-      const lastSeqSent = Number(map.last_email_sequence_sent ?? map.email_sequence_step ?? 0) || 0;
-      const openCount = Number(map.open_count ?? 0) || 0;
-      const source = String((lead as Record<string, unknown>).source || map.upload_type || map.source || "").trim();
-      return { email, firstName: String(lead.first_name || ""), lastName: String(lead.last_name || ""), company: String(lead.company_name || ""), title: String(lead.job_title || ""), status, lastRepliedAt: (map.last_replied_at as string) || null, repliedCount: Number(map.total_replied_count) || 0, domain: d, sentCount, lastSeqSent, openCount, source };
+      const pl = perLead.get(email.toLowerCase());
+      const lastSeqSent = pl?.step || 0;
+      const opened = pl?.opened || false;
+      const title = String(lead.job_title || (lead.custom_fields as Record<string, unknown> | undefined)?.title || "");
+      return { email, firstName: String(lead.first_name || ""), lastName: String(lead.last_name || ""), company: String(lead.company_name || ""), title, status, lastRepliedAt: (map.last_replied_at as string) || null, repliedCount: Number(map.total_replied_count) || 0, domain: d, sentCount: lastSeqSent, lastSeqSent, opened, lastMessage: pl?.subject || "" };
     });
 
     // Never let a transient Smartlead failure (rate limit, timeout) wipe good
