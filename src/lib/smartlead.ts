@@ -172,15 +172,15 @@ export function sharedRateLimit(): number { return SHARED_RATE_LIMIT; }
 // Diagnostic: read Smartlead's own rate-limit headers from a single lightweight
 // call (bypasses our limiter — one request only). Lets us confirm the real
 // per-minute cap Smartlead enforces without probing/bursting the API.
-export async function probeSmartleadRateHeaders(path = "/campaigns?offset=0&limit=1"): Promise<{ status: number; headers: Record<string, string> }> {
+export async function probeSmartleadRateHeaders(path = "/campaigns?offset=0&limit=1"): Promise<{ status: number; headers: Record<string, string>; bodySnippet: string }> {
   const key = apiKey();
   const sep = path.includes("?") ? "&" : "?";
   const url = `${BASE_URL}${path}${sep}api_key=${encodeURIComponent(key)}`;
   const res = await fetch(url, { cache: "no-store" });
   const headers: Record<string, string> = {};
   res.headers.forEach((v, k) => { headers[k] = v; });
-  await res.text().catch(() => "");
-  return { status: res.status, headers };
+  const body = await res.text().catch(() => "");
+  return { status: res.status, headers, bodySnippet: body.slice(0, 800) };
 }
 
 // Diagnostic: a BOUNDED burst probe to empirically find the 429 threshold when

@@ -27,11 +27,12 @@ export async function GET(req: NextRequest) {
       const result = await probeSmartleadBurst(burst);
       return NextResponse.json({ ok: true, mode: "burst", result });
     }
-    const { status, headers } = await probeSmartleadRateHeaders();
+    const path = req.nextUrl.searchParams.get("path") || undefined;
+    const { status, headers, bodySnippet } = await probeSmartleadRateHeaders(path);
     const rateHeaders = Object.fromEntries(
       Object.entries(headers).filter(([k]) => /ratelimit|rate-limit|retry|quota|x-rate/i.test(k)),
     );
-    return NextResponse.json({ ok: true, mode: "headers", status, rateHeaders, allHeaders: headers });
+    return NextResponse.json({ ok: true, mode: "headers", status, rateHeaders, bodySnippet, allHeaders: headers });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "probe failed" }, { status: 502 });
   }
