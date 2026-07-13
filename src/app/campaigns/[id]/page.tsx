@@ -24,6 +24,11 @@ type SequenceStep = {
   seq_number?: number;
   seq_delay_details?: { delay_in_days?: number };
   variant_distribution_type?: string;
+  sequence_variants?: {
+    variant_label?: string;
+    subject?: string;
+    email_body?: string;
+  }[];
   seq_variants?: {
     variant_label?: string;
     subject?: string;
@@ -254,7 +259,8 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
               <p className="text-sm text-slate-400 text-center py-12">No sequences configured.</p>
             ) : (
               (data.sequences || []).map((s, idx) => {
-                const variants = s.seq_variants && s.seq_variants.length > 0 ? s.seq_variants : [{ subject: s.subject, email_body: s.email_body, variant_label: "" }];
+                const variantList = (s.sequence_variants?.length ? s.sequence_variants : s.seq_variants) || [];
+                const variants = variantList.length > 0 ? variantList : [{ subject: s.subject, email_body: s.email_body, variant_label: "" }];
                 const delay = s.seq_delay_details?.delay_in_days ?? 0;
                 return (
                   <div key={s.id ?? idx} className="bg-white border border-slate-200 rounded-xl overflow-hidden">

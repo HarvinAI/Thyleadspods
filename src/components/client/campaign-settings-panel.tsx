@@ -20,6 +20,7 @@ type SmartleadSequenceRaw = {
   seq_delay_details?: { delay_in_days?: number } | null;
   subject?: string;
   email_body?: string;
+  sequence_variants?: Array<{ subject?: string; email_body?: string }>;
   seq_variants?: Array<{ subject?: string; email_body?: string }>;
 };
 
@@ -249,7 +250,7 @@ function SequenceTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
         if (!res.ok) { setError(data.error || "Failed to load sequence"); setLoading(false); return; }
         const raw: SmartleadSequenceRaw[] = Array.isArray(data.sequences) ? data.sequences : [];
         const mapped: SequenceStep[] = raw.map((s, i) => {
-          const variant = s.seq_variants?.[0];
+          const variant = s.sequence_variants?.[0] || s.seq_variants?.[0];
           return {
             step: s.seq_number || i + 1,
             delayDays: s.seq_delay_details?.delay_in_days ?? 0,

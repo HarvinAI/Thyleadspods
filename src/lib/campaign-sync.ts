@@ -44,9 +44,12 @@ export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
 
     const sequences = (sequencesRaw || [])
       .map((s) => {
-        const variant = Array.isArray((s as { seq_variants?: Array<{ subject?: string; email_body?: string }> }).seq_variants)
-          ? (s as { seq_variants?: Array<{ subject?: string; email_body?: string }> }).seq_variants![0]
-          : undefined;
+        // Smartlead's GET returns the content under `sequence_variants` (the
+        // top-level subject/email_body are empty when variants are used). Read
+        // that first so multi-variant sequences aren't dropped as empty.
+        const variant = (Array.isArray(s.sequence_variants) && s.sequence_variants[0])
+          || (Array.isArray((s as { seq_variants?: Array<{ subject?: string; email_body?: string }> }).seq_variants) ? (s as { seq_variants?: Array<{ subject?: string; email_body?: string }> }).seq_variants![0] : undefined)
+          || undefined;
         return {
           step: s.seq_number || 0,
           delayDays: s.seq_delay_details?.delay_in_days || 0,

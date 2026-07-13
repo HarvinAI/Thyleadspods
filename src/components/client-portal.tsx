@@ -1287,6 +1287,7 @@ type CampaignDetail = {
     id?: number;
     seq_number?: number;
     seq_delay_details?: { delay_in_days?: number };
+    sequence_variants?: Array<{ variant_label?: string; subject?: string; email_body?: string }>;
     seq_variants?: Array<{ variant_label?: string; subject?: string; email_body?: string }>;
     subject?: string;
     email_body?: string;
@@ -1607,8 +1608,9 @@ function CampaignDetailFullView({
             ) : (
               <div className="space-y-2">
                 {sequences.map((s, idx) => {
-                  const variants = s.seq_variants && s.seq_variants.length > 0
-                    ? s.seq_variants
+                  const variantList = (s.sequence_variants?.length ? s.sequence_variants : s.seq_variants) || [];
+                  const variants = variantList.length > 0
+                    ? variantList
                     : [{ subject: s.subject, email_body: s.email_body, variant_label: "" }];
                   const delay = s.seq_delay_details?.delay_in_days ?? 0;
                   return (
