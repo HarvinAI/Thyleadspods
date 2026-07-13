@@ -8,6 +8,7 @@ import ProjectAccount from "@/lib/models/project-account";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import InboxThread from "@/lib/models/inbox-thread";
 import ClientCampaign from "@/lib/models/client-campaign";
+import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import { buildAccountLeadLinks } from "@/lib/account-lead-map";
 import { normalizeCategory } from "@/lib/lead-status";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
@@ -129,6 +130,23 @@ export async function GET(req: NextRequest) {
   const campNameBySlId = new Map<number, string>();
   for (const c of ccs) if (c.smartleadCampaignId) campNameBySlId.set(Number(c.smartleadCampaignId), (c.name || `Campaign ${c.smartleadCampaignId}`).trim());
 
+  // Non-repliers that ran in a campaign (status "No reply") still need their
+  // campaign shown. The synced campaign snapshots list every sampled lead — join
+  // by email so any lead that was actually sent in a campaign gets tagged.
+  const snapCampaignsByEmail = new Map<string, Set<string>>();
+  const snaps = await CampaignSnapshot.find({ projectId }).select("smartleadCampaignId leadSample").lean<{ smartleadCampaignId?: number; leadSample?: Array<{ email?: string }> }[]>();
+  for (const sn of snaps) {
+    const nm = sn.smartleadCampaignId ? campNameBySlId.get(Number(sn.smartleadCampaignId)) : "";
+    if (!nm) continue;
+    for (const l of sn.leadSample || []) {
+      const em = (l.email || "").trim().toLowerCase();
+      if (!em) continue;
+      const set = snapCampaignsByEmail.get(em) || new Set<string>();
+      set.add(nm);
+      snapCampaignsByEmail.set(em, set);
+    }
+  }
+
   const statusByEmail = new Map<string, { key: string; label: string; tone: string; repliedAt: string | null }>();
   const threadCampaignsByEmail = new Map<string, Set<string>>();
   if (emails.length > 0) {
@@ -184,7 +202,8 @@ export async function GET(req: NextRequest) {
       || (acctDom && leadName ? campaignsByDomainName.get(`${acctDom}|${leadName}`) : undefined)
       || [];
     const threadCamps = Array.from(threadCampaignsByEmail.get(email) || []);
-    const campaigns = Array.from(new Set([...linkCampaigns, ...liveCampaigns, ...threadCamps]));
+    const snapCamps = Array.from(snapCampaignsByEmail.get(email) || []);
+    const campaigns = Array.from(new Set([...linkCampaigns, ...liveCampaigns, ...threadCamps, ...snapCamps]));
     const inCampaign = (l?.campaignIds?.length ?? 0) > 0 || campaigns.length > 0;
     return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (campaigns[0] || "Campaign") : "", campaigns, replyStatus: status, stage, leadVerified: !!l?.verified, leadDnc: !!l?.dnc };
   });

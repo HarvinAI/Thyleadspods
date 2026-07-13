@@ -256,7 +256,11 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     const matchesStatus = (r: LeadRow): boolean => {
       if (statusFilter.size === 0) return true;
       for (const s of statusFilter) {
-        if (s === "in_campaign") { if (r.inCampaign) return true; continue; }
+        if (s === "in_campaign") {
+          // "In Campaign" means actively in a campaign — never DNC or Not Interested.
+          if (r.inCampaign && !r.leadDnc && !r.accountDnc && !r.inboxDnc && r.replyStatus?.key !== "dnc" && r.replyStatus?.key !== "not_interested") return true;
+          continue;
+        }
         if (s === "none") { if (!r.replyStatus && !r.inCampaign && !r.inboxDnc && !r.accountDnc) return true; continue; }
         if (effectiveLeadStatus(r).key === s) return true;
       }
