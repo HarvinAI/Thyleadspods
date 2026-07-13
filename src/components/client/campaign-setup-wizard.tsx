@@ -723,7 +723,7 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorE
   onNext: () => void;
 }) {
   const [modal, setModal] = useState<null | "sender" | "schedule" | "settings">(null);
-  const [senders, setSenders] = useState<Array<{ fromEmail?: string; from_email?: string; fromName?: string }>>([]);
+  const [senders, setSenders] = useState<Array<{ fromEmail?: string; from_email?: string; fromName?: string; from_name?: string }>>([]);
   const [schedule, setSchedule] = useState<Record<string, unknown> | null>(null);
 
   useEffect(() => {
@@ -786,7 +786,7 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorE
 
       {modal === "sender" && (
         <Modal title="Choose Sender Accounts" onClose={() => setModal(null)} wide>
-          <EmailAccountsTable smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} saveLabel="Save Sender Accounts" onSaved={() => { setSetupDone((p) => ({ ...p, sender: true })); setModal(null); }} />
+          <EmailAccountsTable smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} saveLabel="Save Sender Accounts" onSaved={(accts) => { if (accts) setSenders(accts); setSetupDone((p) => ({ ...p, sender: (accts?.length ?? 0) > 0 })); setModal(null); }} />
         </Modal>
       )}
       {modal === "schedule" && (
@@ -837,7 +837,7 @@ function Modal({ title, children, onClose, wide }: { title: string; children: Re
   );
 }
 
-function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSaved }: { smartleadCampaignId: number; actorEmail: string; saveLabel: string; onSaved: () => void }) {
+function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSaved }: { smartleadCampaignId: number; actorEmail: string; saveLabel: string; onSaved: (accounts?: EmailAccount[]) => void }) {
   const [accounts, setAccounts] = useState<EmailAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -903,7 +903,8 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
     const desired = Array.from(selected);
     const toAdd = desired.filter((id) => !assignedIds.has(id));
     const toRemove = Array.from(assignedIds).filter((id) => !selected.has(id));
-    if (toAdd.length === 0 && toRemove.length === 0) { onSaved(); return; }
+    const chosen = accounts.filter((a) => selected.has(a.id));
+    if (toAdd.length === 0 && toRemove.length === 0) { onSaved(chosen); return; }
     setSaving(true);
     try {
       const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/email-accounts`, {
@@ -914,7 +915,7 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Assign failed");
       setAssignedIds(new Set(desired));
-      onSaved();
+      onSaved(chosen);
     } catch (e) {
       alert(e instanceof Error ? e.message : "Failed to save mailboxes");
     } finally {

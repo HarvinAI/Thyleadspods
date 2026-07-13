@@ -807,6 +807,11 @@ export async function fetchLeadMessageHistory(campaignId: string, leadId: string
 
 export async function invalidateSmartleadCache(pathPrefix?: string): Promise<number> {
   await connectDB();
+  // Clear the in-memory L1 cache too, otherwise the same instance keeps serving
+  // stale data (e.g. old assigned sender accounts) until the memory TTL expires.
+  for (const path of Array.from(responseCache.keys())) {
+    if (!pathPrefix || path.startsWith(pathPrefix)) { responseCache.delete(path); inFlight.delete(path); }
+  }
   const filter = pathPrefix ? { path: { $regex: `^${pathPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}` } } : {};
   const r = await SmartleadCache.deleteMany(filter);
   return r.deletedCount || 0;
