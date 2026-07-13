@@ -24,7 +24,8 @@ type LocalLite = { id: string; smartleadCampaignId?: number | null; projectId?: 
 
 // Pull a campaign's Smartlead data into its snapshot. Runs on the WORKER only —
 // never on a page request. Bounded so a huge campaign can't run forever.
-export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
+export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boolean } = {}): Promise<boolean> {
+  const force = !!opts.force;
   if (!local.smartleadCampaignId) return false;
   const cid = String(local.smartleadCampaignId);
   await connectDB();
@@ -79,7 +80,7 @@ export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
     let statsSampled = false;
     const SBATCH = 3, SMAX = 12;
     for (let base = 0; base < SMAX; base += SBATCH) {
-      if (isSmartleadRateLimited() || smartleadUsageInWindow() > LIVE_RESERVE) { statsSampled = true; break; }
+      if (isSmartleadRateLimited() || (!force && smartleadUsageInWindow() > LIVE_RESERVE)) { statsSampled = true; break; }
       const pages = await Promise.all(Array.from({ length: SBATCH }, (_, i) => fetchCampaignStatistics(cid, { limit: 100, offset: (base + i) * 100 }).catch(() => null)));
       let anyFull = false;
       for (const resp of pages) {
@@ -121,7 +122,7 @@ export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
     const first = await fetchCampaignLeads(cid, { limit: 100, offset: 0 }).catch(() => null);
     totalLeads = first?.total_leads || 0;
     leadRows.push(...((first?.data as Array<Record<string, unknown>>) || []));
-    if ((first?.data?.length || 0) === 100 && !isSmartleadRateLimited() && smartleadUsageInWindow() <= LIVE_RESERVE) {
+    if ((first?.data?.length || 0) === 100 && !isSmartleadRateLimited() && (force || smartleadUsageInWindow() <= LIVE_RESERVE)) {
       const more = await Promise.all([1, 2, 3, 4].map((p) => fetchCampaignLeads(cid, { limit: 100, offset: p * 100 }).catch(() => null)));
       for (const m of more) leadRows.push(...((m?.data as Array<Record<string, unknown>>) || []));
     }

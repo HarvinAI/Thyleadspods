@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   const results: Array<Record<string, unknown>> = [];
   for (const c of campaigns) {
     if (!c.smartleadCampaignId) { results.push({ id: c.id, name: c.name, ok: false, reason: "not linked" }); continue; }
-    const ok = await syncCampaignSnapshot({ id: c.id, smartleadCampaignId: c.smartleadCampaignId, projectId: c.projectId || "" }).catch(() => false);
+    const ok = await syncCampaignSnapshot({ id: c.id, smartleadCampaignId: c.smartleadCampaignId, projectId: c.projectId || "" }, { force: true }).catch(() => false);
     const snap = await CampaignSnapshot.findOne({ localId: c.id }).select("totalLeads leadSample sequences").lean<{ totalLeads?: number; leadSample?: Array<{ lastSeqSent?: number }>; sequences?: unknown[] } | null>();
     const leads = snap?.leadSample || [];
     results.push({
