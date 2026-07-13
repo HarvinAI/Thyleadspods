@@ -126,10 +126,23 @@ export async function syncCampaignSnapshot(local: LocalLite): Promise<boolean> {
       return { email, firstName: String(lead.first_name || ""), lastName: String(lead.last_name || ""), company: String(lead.company_name || ""), title: String(lead.job_title || ""), status, lastRepliedAt: (map.last_replied_at as string) || null, repliedCount: Number(map.total_replied_count) || 0, domain: d };
     });
 
+    // Never let a transient Smartlead failure (rate limit, timeout) wipe good
+    // data: if a fetch came back empty, keep whatever the snapshot already has.
+    const prev = await CampaignSnapshot.findOne({ localId: local.id })
+      .select("emailAccounts sequences analytics")
+      .lean<{ emailAccounts?: unknown[]; sequences?: unknown[]; analytics?: unknown } | null>();
+    const safeEmailAccounts = emailAccounts.length > 0
+      ? emailAccounts
+      : (Array.isArray(prev?.emailAccounts) && prev!.emailAccounts.length > 0 ? prev!.emailAccounts : emailAccounts);
+    const safeSequences = sequences.length > 0
+      ? sequences
+      : (Array.isArray(prev?.sequences) && prev!.sequences.length > 0 ? prev!.sequences : sequences);
+    const safeAnalytics = analytics || prev?.analytics || analytics;
+
     await CampaignSnapshot.updateOne(
       { localId: local.id },
       { $set: {
-        analytics, sequences, emailAccounts, schedule: scheduleRaw, sequenceBreakup, dailyReach,
+        analytics: safeAnalytics, sequences: safeSequences, emailAccounts: safeEmailAccounts, schedule: scheduleRaw, sequenceBreakup, dailyReach,
         leadSample: leadSample.slice(0, 500), totalLeads: totalLeads || leadSample.length,
         leadStatusCounts: statusCounts, coverageDomains: Array.from(domains),
         uniqueReplies: replyMetrics.uniqueReplyCount, positiveReplies: replyMetrics.positiveReplyCount,
