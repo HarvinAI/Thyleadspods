@@ -26,10 +26,16 @@ export async function POST(req: NextRequest) {
   await connectDB();
 
   const localId = String(body.localId || "").trim();
+  const idPrefix = String(body.idPrefix || "").trim();
+  const slId = Number(body.slId) || 0;
   const projectId = String(body.projectId || "").trim();
   const limit = Math.min(Number(body.limit) || 8, 20);
 
-  const query = localId ? { id: localId } : projectId ? { projectId, smartleadCampaignId: { $ne: null } } : { smartleadCampaignId: { $ne: null } };
+  const query = localId ? { id: localId }
+    : slId ? { smartleadCampaignId: slId }
+    : idPrefix ? { id: { $regex: `^${idPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}` } }
+    : projectId ? { projectId, smartleadCampaignId: { $ne: null } }
+    : { smartleadCampaignId: { $ne: null } };
   const campaigns = await ClientCampaign.find(query)
     .select("id smartleadCampaignId projectId name")
     .limit(localId ? 1 : limit)
