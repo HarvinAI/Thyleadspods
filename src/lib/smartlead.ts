@@ -114,7 +114,7 @@ const RATE_MAX_WAIT_MS = 1200;
 // A user-initiated action (send reply, set category, create campaign, add leads)
 // is allowed to WAIT patiently for rate budget instead of erroring out. It never
 // holds a concurrency slot while waiting, so it can't freeze other requests.
-const INTERACTIVE_MAX_WAIT_MS = 30_000;
+const INTERACTIVE_MAX_WAIT_MS = 10_000;
 
 const SHARED_RATE_KEY = "sl:rate:global";
 const SHARED_RATE_LIMIT = 150;
@@ -533,7 +533,7 @@ const ALL_ACCOUNTS_PATH = "/_meta/all-email-accounts";
 const ALL_ACCOUNTS_TTL_MS = 10 * 60_000;
 const ALL_ACCOUNTS_MAX_PAGES = 8;
 const ALL_ACCOUNTS_PAGE_SIZE = 100;
-const ALL_ACCOUNTS_DEADLINE_MS = 12_000;
+const ALL_ACCOUNTS_DEADLINE_MS = 4_000;
 
 async function fetchEmailAccountsPage(offset: number): Promise<SmartleadEmailAccount[]> {
   const data = await liveFetch<SmartleadEmailAccount[] | { email_accounts: SmartleadEmailAccount[] }>(

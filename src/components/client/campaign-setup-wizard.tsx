@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
+import { htmlToReadableText, readableTextToHtml } from "@/lib/templates-helpers";
 import dynamic from "next/dynamic";
 
 const ClientLeadsPicker = dynamic(() => import("@/components/client/client-leads"), { ssr: false });
@@ -357,12 +358,19 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor: actorEmail, leads: stagedLeads }),
       });
-      const data = await res.json();
+      const text = await res.text();
+      let data: { error?: string; background?: boolean; submitted?: number; result?: Record<string, number> } = {};
+      try { data = JSON.parse(text); } catch { throw new Error(res.ok ? "Unexpected server response" : `Server error (${res.status})`); }
       if (!res.ok) throw new Error(data.error || "Push failed");
-      const r = data.result || {};
-      const added = r.upload_count ?? r.total_leads ?? data.submitted ?? 0;
-      const dupes = r.already_added_to_campaign ?? r.duplicate_count ?? 0;
-      setResult(`Added ${added} · ${dupes} duplicates`);
+      if (data.background) {
+        const n = data.submitted ?? stagedLeads.length;
+        setResult(`Importing ${n} lead${n === 1 ? "" : "s"} — syncing to the sending platform…`);
+      } else {
+        const r = data.result || {};
+        const added = r.upload_count ?? r.total_leads ?? data.submitted ?? 0;
+        const dupes = r.already_added_to_campaign ?? r.duplicate_count ?? 0;
+        setResult(`Added ${added} · ${dupes} duplicates`);
+      }
       onImported(stagedLeads.map((l) => ({ email: l.email, first_name: l.first_name || "", last_name: l.last_name || "", company_name: l.company_name || "" })));
       setStagedLeads([]);
       return true;
@@ -454,7 +462,10 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
   }
 
   function applyTemplate(t: { subject: string; body: string }) {
-    update(active, { subject: t.subject, body: t.body });
+    // Templates are stored as HTML (<div>…</div><br>). Show them as clean,
+    // readable text in the editor instead of raw tags; round-tripped back to
+    // HTML when the sequence is pushed to the sending platform.
+    update(active, { subject: htmlToReadableText(t.subject), body: htmlToReadableText(t.body) });
     setTplOpen(false);
   }
 
@@ -604,7 +615,9 @@ function SequencePreview({ smartleadCampaignId, actorEmail, subject, body, stepL
   const [sending, setSending] = useState(false);
   const lead = useMemo(() => leads.find((l) => l.email === selectedEmail) || leads[0] || null, [leads, selectedEmail]);
   const renderedSubject = renderPreview(subject, lead);
-  const renderedBody = sanitizeEmailHtml(renderPreview(body, lead));
+  // Body is edited as readable text (newlines) — render it to HTML so line breaks
+  // show as separate lines in the preview instead of collapsing into one block.
+  const renderedBody = sanitizeEmailHtml(readableTextToHtml(renderPreview(htmlToReadableText(body), lead)));
 
   async function sendTest() {
     const to = window.prompt("Send a test of this email to which address?", actorEmail || "");
@@ -615,7 +628,7 @@ function SequencePreview({ smartleadCampaignId, actorEmail, subject, body, stepL
       const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/test-email`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor: actorEmail, to: to.trim(), subject: renderedSubject, body: renderPreview(body, lead) }),
+        body: JSON.stringify({ actor: actorEmail, to: to.trim(), subject: renderedSubject, body: renderedBody }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to send");

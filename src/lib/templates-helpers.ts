@@ -145,6 +145,23 @@ export function readableTextToHtml(text: string): string {
     .join("");
 }
 
+// Normalize a subject/body before pushing to the sending platform. The platform
+// only fills standard {{merge_tags}} — it does NOT resolve spintax {a|b|c}, the
+// {{sl_time_of_day}} token, or %sender-name%, so those would otherwise arrive
+// literally in the recipient's inbox. Here we: collapse spintax to one clean
+// option, replace {{sl_time_of_day}} + %sender-name% with real values, strip any
+// other %tokens%, and keep {{first_name}} etc. for the platform to personalize.
+export function normalizeForSending(raw: string, opts: { senderName?: string; asHtml?: boolean } = {}): string {
+  if (!raw) return "";
+  let s = htmlToReadableText(raw);            // flatten HTML so token processing is reliable
+  s = expandSpintax(s);                       // { a | b | c } -> "a"
+  s = s.replace(/\{\{\s*sl_time_of_day\s*\}\}/gi, "day");
+  s = s.replace(/%sender[-_ ]?name%/gi, (opts.senderName || "").trim());
+  s = s.replace(/%[a-zA-Z][a-zA-Z0-9_-]*%/g, "");
+  if (opts.asHtml) return readableTextToHtml(s);
+  return s.replace(/\s*\n\s*/g, " ").trim();
+}
+
 export function htmlToPlainPreview(html: string, maxChars = 180): string {
   const stripped = html
     .replace(/<style[\s\S]*?<\/style>/gi, "")

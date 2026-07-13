@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { addSmartleadSequences, fetchCampaignSequences, invalidateSmartleadCache } from "@/lib/smartlead";
+import { addSmartleadSequences, fetchCampaignSequences, fetchCampaignEmailAccounts, invalidateSmartleadCache } from "@/lib/smartlead";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import { canActorWriteCampaign } from "@/lib/campaign-access";
+import { normalizeForSending } from "@/lib/templates-helpers";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -36,13 +37,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!(await canActorWriteCampaign(actor, id))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  // Resolve the campaign's sender name so %sender-name% in the body maps to a
+  // real person instead of arriving literally in the recipient's inbox.
+  let senderName = "";
+  try {
+    const accts = (await fetchCampaignEmailAccounts(id)) as Array<Record<string, unknown>>;
+    const a = accts[0] || {};
+    senderName = String(a.from_name || a.fromName || [a.first_name, a.last_name].filter(Boolean).join(" ") || "").trim();
+  } catch { /* best-effort — falls back to blank */ }
+
   const steps = Array.isArray(body.steps) ? body.steps : [];
   const cleaned = steps
     .map((s: Record<string, unknown>, i: number) => ({
       step: Number(s.step) || i + 1,
       delayDays: Math.max(0, Number(s.delayDays) || 0),
-      subject: String(s.subject || "").trim(),
-      body: String(s.body || "").trim(),
+      subject: normalizeForSending(String(s.subject || ""), { senderName, asHtml: false }),
+      body: normalizeForSending(String(s.body || ""), { senderName, asHtml: true }),
     }))
     .filter((s: { subject: string; body: string }) => s.subject || s.body);
   if (cleaned.length === 0) {
