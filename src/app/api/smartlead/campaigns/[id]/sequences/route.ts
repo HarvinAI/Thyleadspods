@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { addSmartleadSequences, fetchCampaignSequences, fetchCampaignEmailAccounts, invalidateSmartleadCache } from "@/lib/smartlead";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
+import ClientCampaign from "@/lib/models/client-campaign";
 import { canActorWriteCampaign } from "@/lib/campaign-access";
 import { buildSendVariants } from "@/lib/templates-helpers";
 
@@ -69,7 +70,25 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     void invalidateSmartleadCache(`/campaigns/${id}/sequences`).catch(() => undefined);
     try {
       await connectDB();
-      await CampaignSnapshot.updateOne({ smartleadCampaignId: Number(id) }, { $set: { requestedAt: new Date() } });
+      // Write the just-saved sequences straight into the snapshot so the template
+      // shows INSTANTLY in Campaign Details / Intelligence (no ~30s worker wait).
+      // requestedAt is set slightly ahead of syncedAt so the worker still re-syncs
+      // the rest (analytics, senders) shortly after.
+      const now = Date.now();
+      const cc = await ClientCampaign.findOne({ smartleadCampaignId: Number(id) }).select("id projectId").lean<{ id?: string; projectId?: string } | null>();
+      if (cc?.id) {
+        await CampaignSnapshot.updateOne(
+          { localId: cc.id },
+          { $set: {
+            smartleadCampaignId: Number(id),
+            projectId: cc.projectId || "",
+            sequences: cleaned.map((s: { step: number; delayDays: number; subject: string; body: string }) => ({ step: s.step, delayDays: s.delayDays, subject: s.subject, body: s.body })),
+            syncedAt: new Date(now),
+            requestedAt: new Date(now + 3000),
+          } },
+          { upsert: true },
+        );
+      }
     } catch { /* snapshot re-sync is best-effort */ }
     return NextResponse.json({ ok: true, saved: cleaned.length });
   } catch (e) {

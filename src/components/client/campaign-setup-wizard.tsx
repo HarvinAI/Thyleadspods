@@ -271,6 +271,18 @@ export default function CampaignSetupWizard({
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
+          onBlur={() => {
+            // Persist the name so it survives reload / Start (it was only kept in
+            // local state before, so it reverted to "Untitled").
+            const nm = name.trim();
+            if (localCampaignId && nm) {
+              void fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: nm }),
+              }).catch(() => undefined);
+            }
+          }}
           className="w-[300px] max-w-[36vw] px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
           placeholder="Untitled Campaign"
         />
@@ -298,7 +310,7 @@ export default function CampaignSetupWizard({
           <SetupStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} name={name} setName={setName} actorEmail={actorEmail} setupDone={setupDone} setSetupDone={setSetupDone} onBack={goBack} onNext={goNext} />
         )}
         {step === "review" && (
-          <FinalReviewStep smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} name={name} seqSteps={seqSteps || []} importedLeads={importedLeads} onBack={goBack} onDone={() => { clearDraft(); onDone?.(); onClose(); }} />
+          <FinalReviewStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} actorEmail={actorEmail} name={name} seqSteps={seqSteps || []} importedLeads={importedLeads} onBack={goBack} onDone={() => { clearDraft(); onDone?.(); onClose(); }} />
         )}
       </div>
     </div>
@@ -1312,7 +1324,7 @@ function SettingRow({ title, sub, checked, onChange }: { title: string; sub?: st
   );
 }
 
-function FinalReviewStep({ onBack, onDone, smartleadCampaignId, actorEmail, name, seqSteps, importedLeads }: { smartleadCampaignId: number; actorEmail: string; name: string; seqSteps: SeqStep[]; importedLeads: ReviewLead[]; onBack: () => void; onDone: () => void }) {
+function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId, actorEmail, name, seqSteps, importedLeads }: { smartleadCampaignId: number; localCampaignId?: string; actorEmail: string; name: string; seqSteps: SeqStep[]; importedLeads: ReviewLead[]; onBack: () => void; onDone: () => void }) {
   const [fetchedLeads, setFetchedLeads] = useState<ReviewLead[]>([]);
   const [loading, setLoading] = useState(importedLeads.length === 0);
   const [selectedEmail, setSelectedEmail] = useState<string>(importedLeads[0]?.email || "");
@@ -1387,6 +1399,13 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, actorEmail, name
     if (!confirm(`Start campaign "${name}" now? Emails will begin sending per your schedule.`)) return;
     setStarting(true);
     try {
+      // Make sure the chosen name is saved before starting (so it doesn't revert to Untitled).
+      if (localCampaignId && name.trim()) {
+        await fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: name.trim() }),
+        }).catch(() => undefined);
+      }
       const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
