@@ -898,17 +898,22 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
   }
 
   async function save() {
-    const toAssign = Array.from(selected).filter((id) => !assignedIds.has(id));
-    if (toAssign.length === 0) { onSaved(); return; }
+    // Send the EXACT desired set so the server can add the newly-selected AND
+    // remove the deselected accounts — otherwise a deselected sender would stay.
+    const desired = Array.from(selected);
+    const toAdd = desired.filter((id) => !assignedIds.has(id));
+    const toRemove = Array.from(assignedIds).filter((id) => !selected.has(id));
+    if (toAdd.length === 0 && toRemove.length === 0) { onSaved(); return; }
     setSaving(true);
     try {
       const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/email-accounts`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor: actorEmail, email_account_ids: toAssign }),
+        body: JSON.stringify({ actor: actorEmail, email_account_ids: desired }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Assign failed");
+      setAssignedIds(new Set(desired));
       onSaved();
     } catch (e) {
       alert(e instanceof Error ? e.message : "Failed to save mailboxes");

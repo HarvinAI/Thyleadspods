@@ -1076,11 +1076,12 @@ export function aggregateAnalytics(rows: SmartleadAnalytics[]) {
   };
 }
 
-async function smartleadPost<T>(path: string, body: unknown, opts?: { interactive?: boolean }): Promise<T> {
+async function smartleadPost<T>(path: string, body: unknown, opts?: { interactive?: boolean; method?: "POST" | "DELETE" | "PUT" }): Promise<T> {
   // Mutations (reply, add leads, create/edit campaign, set status/category) are
   // user-initiated, so they default to patient mode: wait out rate budget and
   // retry a 429 instead of surfacing a rate-limit error to the user.
   const interactive = opts?.interactive !== false;
+  const method = opts?.method || "POST";
   const key = apiKey();
   const sep = path.includes("?") ? "&" : "?";
   const url = `${BASE_URL}${path}${sep}api_key=${encodeURIComponent(key)}`;
@@ -1091,7 +1092,7 @@ async function smartleadPost<T>(path: string, body: unknown, opts?: { interactiv
     let res: Response;
     try {
       res = await fetch(url, {
-        method: "POST",
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
         cache: "no-store",
@@ -1258,6 +1259,36 @@ export async function assignEmailAccountsToCampaign(
   });
   void invalidateSmartleadCache(`/campaigns/${campaignId}/email-accounts`).catch(() => undefined);
   return { ok: true };
+}
+
+export async function removeEmailAccountsFromCampaign(
+  campaignId: number | string,
+  emailAccountIds: number[],
+): Promise<{ ok: true }> {
+  if (emailAccountIds.length === 0) return { ok: true };
+  await smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/email-accounts`, {
+    email_account_ids: emailAccountIds,
+  }, { method: "DELETE" });
+  void invalidateSmartleadCache(`/campaigns/${campaignId}/email-accounts`).catch(() => undefined);
+  return { ok: true };
+}
+
+// Set a campaign's sender accounts to EXACTLY `emailAccountIds` — adds the ones
+// that are newly selected and removes the ones that were deselected, so changing
+// the sender actually replaces the previous one instead of stacking on top.
+export async function setCampaignEmailAccounts(
+  campaignId: number | string,
+  emailAccountIds: number[],
+): Promise<{ ok: true; added: number[]; removed: number[] }> {
+  const current = await fetchCampaignEmailAccounts(String(campaignId)).catch(() => [] as SmartleadEmailAccount[]);
+  const currentIds = new Set(current.map((a) => Number((a as { id?: number }).id)).filter((n) => Number.isFinite(n)));
+  const desired = new Set(emailAccountIds.map(Number).filter((n) => Number.isFinite(n)));
+  const toAdd = [...desired].filter((id) => !currentIds.has(id));
+  const toRemove = [...currentIds].filter((id) => !desired.has(id));
+  if (toAdd.length) await assignEmailAccountsToCampaign(campaignId, toAdd);
+  if (toRemove.length) await removeEmailAccountsFromCampaign(campaignId, toRemove);
+  void invalidateSmartleadCache(`/campaigns/${campaignId}/email-accounts`).catch(() => undefined);
+  return { ok: true, added: toAdd, removed: toRemove };
 }
 
 export interface ScheduleUpdate {

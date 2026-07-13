@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { assignEmailAccountsToCampaign, fetchCampaignEmailAccounts } from "@/lib/smartlead";
+import { setCampaignEmailAccounts, fetchCampaignEmailAccounts } from "@/lib/smartlead";
 import { canActorWriteCampaign } from "@/lib/campaign-access";
 
 async function actorRole(email: string): Promise<string> {
@@ -42,8 +42,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "email_account_ids required" }, { status: 400 });
   }
   try {
-    await assignEmailAccountsToCampaign(id, ids);
-    return NextResponse.json({ ok: true, assigned: ids });
+    // Replace the campaign's senders with EXACTLY this set (adds newly selected,
+    // removes deselected) so changing the sender actually takes effect instead of
+    // keeping the previous account.
+    const result = await setCampaignEmailAccounts(id, ids);
+    return NextResponse.json({ ok: true, assigned: ids, added: result.added, removed: result.removed });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error" }, { status: 502 });
   }
