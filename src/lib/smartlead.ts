@@ -536,8 +536,11 @@ const ALL_ACCOUNTS_PAGE_SIZE = 100;
 const ALL_ACCOUNTS_DEADLINE_MS = 12_000;
 
 async function fetchEmailAccountsPage(offset: number): Promise<SmartleadEmailAccount[]> {
+  // Patient/interactive: this feeds the Choose-Sender-Accounts picker, so wait out
+  // a transient rate limit instead of failing fast (which returned an empty list).
   const data = await liveFetch<SmartleadEmailAccount[] | { email_accounts: SmartleadEmailAccount[] }>(
-    `/email-accounts/?limit=${ALL_ACCOUNTS_PAGE_SIZE}&offset=${offset}`
+    `/email-accounts/?limit=${ALL_ACCOUNTS_PAGE_SIZE}&offset=${offset}`,
+    { interactive: true },
   ).catch(() => [] as SmartleadEmailAccount[]);
   if (Array.isArray(data)) return data;
   if (data && Array.isArray((data as { email_accounts: SmartleadEmailAccount[] }).email_accounts)) {
@@ -551,8 +554,10 @@ async function refreshAllEmailAccounts(): Promise<SmartleadEmailAccount[]> {
   const first = await fetchEmailAccountsPage(0);
   out.push(...first);
   // Publish the first page immediately so callers that hit the deadline still get
-  // real accounts (not just the one already assigned) while the rest paginate.
-  setMemory(ALL_ACCOUNTS_PATH, [...out], 30_000);
+  // real accounts — but only if we actually got some (an empty result is almost
+  // always a transient rate-limit/error, not "0 mailboxes"; caching it would hide
+  // every sender for the full TTL).
+  if (out.length > 0) setMemory(ALL_ACCOUNTS_PATH, [...out], 30_000);
   if (first.length >= ALL_ACCOUNTS_PAGE_SIZE) {
     const offsets: number[] = [];
     for (let i = 1; i < ALL_ACCOUNTS_MAX_PAGES; i++) offsets.push(i * ALL_ACCOUNTS_PAGE_SIZE);
@@ -564,8 +569,11 @@ async function refreshAllEmailAccounts(): Promise<SmartleadEmailAccount[]> {
       if (page.length < ALL_ACCOUNTS_PAGE_SIZE) stop = true;
     }
   }
-  setMemory(ALL_ACCOUNTS_PATH, out, ALL_ACCOUNTS_TTL_MS);
-  await persistToCache(ALL_ACCOUNTS_PATH, out);
+  // Never persist an empty list — keep retrying instead of hiding all mailboxes.
+  if (out.length > 0) {
+    setMemory(ALL_ACCOUNTS_PATH, out, ALL_ACCOUNTS_TTL_MS);
+    await persistToCache(ALL_ACCOUNTS_PATH, out);
+  }
   return out;
 }
 
@@ -582,7 +590,9 @@ export async function fetchAllEmailAccounts(opts?: { force?: boolean }): Promise
     return Promise.race([refresh, deadline]);
   }
   const mem = responseCache.get(ALL_ACCOUNTS_PATH);
-  if (mem && mem.expiresAt > now) return mem.value as SmartleadEmailAccount[];
+  // Treat an empty cached value as a miss — a prior transient failure must not
+  // hide every mailbox for the whole TTL.
+  if (mem && mem.expiresAt > now && (mem.value as SmartleadEmailAccount[])?.length > 0) return mem.value as SmartleadEmailAccount[];
 
   let stored: { data: unknown; fetchedAt: Date } | null = null;
   try {
@@ -590,7 +600,7 @@ export async function fetchAllEmailAccounts(opts?: { force?: boolean }): Promise
     stored = await SmartleadCache.findOne({ path: ALL_ACCOUNTS_PATH }).lean<{ data: unknown; fetchedAt: Date }>();
   } catch {}
 
-  if (stored && (now - new Date(stored.fetchedAt).getTime()) < ALL_ACCOUNTS_TTL_MS) {
+  if (stored && Array.isArray(stored.data) && stored.data.length > 0 && (now - new Date(stored.fetchedAt).getTime()) < ALL_ACCOUNTS_TTL_MS) {
     setMemory(ALL_ACCOUNTS_PATH, stored.data, ALL_ACCOUNTS_TTL_MS - (now - new Date(stored.fetchedAt).getTime()));
     return stored.data as SmartleadEmailAccount[];
   }
