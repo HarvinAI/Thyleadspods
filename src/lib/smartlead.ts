@@ -533,7 +533,7 @@ const ALL_ACCOUNTS_PATH = "/_meta/all-email-accounts";
 const ALL_ACCOUNTS_TTL_MS = 10 * 60_000;
 const ALL_ACCOUNTS_MAX_PAGES = 8;
 const ALL_ACCOUNTS_PAGE_SIZE = 100;
-const ALL_ACCOUNTS_DEADLINE_MS = 4_000;
+const ALL_ACCOUNTS_DEADLINE_MS = 12_000;
 
 async function fetchEmailAccountsPage(offset: number): Promise<SmartleadEmailAccount[]> {
   const data = await liveFetch<SmartleadEmailAccount[] | { email_accounts: SmartleadEmailAccount[] }>(
@@ -550,6 +550,9 @@ async function refreshAllEmailAccounts(): Promise<SmartleadEmailAccount[]> {
   const out: SmartleadEmailAccount[] = [];
   const first = await fetchEmailAccountsPage(0);
   out.push(...first);
+  // Publish the first page immediately so callers that hit the deadline still get
+  // real accounts (not just the one already assigned) while the rest paginate.
+  setMemory(ALL_ACCOUNTS_PATH, [...out], 30_000);
   if (first.length >= ALL_ACCOUNTS_PAGE_SIZE) {
     const offsets: number[] = [];
     for (let i = 1; i < ALL_ACCOUNTS_MAX_PAGES; i++) offsets.push(i * ALL_ACCOUNTS_PAGE_SIZE);
@@ -574,7 +577,7 @@ export async function fetchAllEmailAccounts(opts?: { force?: boolean }): Promise
     const refresh = refreshAllEmailAccounts().finally(() => inFlight.delete(ALL_ACCOUNTS_PATH));
     inFlight.set(ALL_ACCOUNTS_PATH, refresh);
     const deadline = new Promise<SmartleadEmailAccount[]>((resolve) => {
-      setTimeout(() => resolve([]), ALL_ACCOUNTS_DEADLINE_MS * 2);
+      setTimeout(() => resolve((responseCache.get(ALL_ACCOUNTS_PATH)?.value as SmartleadEmailAccount[]) || []), ALL_ACCOUNTS_DEADLINE_MS * 2);
     });
     return Promise.race([refresh, deadline]);
   }
@@ -608,7 +611,7 @@ export async function fetchAllEmailAccounts(opts?: { force?: boolean }): Promise
     return p;
   })();
   const deadline = new Promise<SmartleadEmailAccount[]>((resolve) => {
-    setTimeout(() => resolve([]), ALL_ACCOUNTS_DEADLINE_MS);
+    setTimeout(() => resolve((responseCache.get(ALL_ACCOUNTS_PATH)?.value as SmartleadEmailAccount[]) || []), ALL_ACCOUNTS_DEADLINE_MS);
   });
   return Promise.race([refresh, deadline]);
 }
