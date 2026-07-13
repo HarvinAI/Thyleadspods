@@ -25,6 +25,7 @@ const TRACKED_CATEGORIES = new Set([
 const DEFAULT_GEO = "India";
 const DEFAULT_SALES_REP = "Shruti";
 const SALES_REP_BY_CLIENT_TOKEN: Array<{ token: string; rep: string }> = [
+  { token: "thyleads", rep: "Bharath" },
   { token: "onecap", rep: "Krishna" },
   { token: "mynd", rep: "Krishna" },
   { token: "actyv", rep: "Krishna" },
@@ -39,7 +40,7 @@ const SALES_REP_BY_CLIENT_TOKEN: Array<{ token: string; rep: string }> = [
   { token: "infeedo", rep: "Sandeep" },
 ];
 
-function salesRepForClient(clientName: string): string {
+export function salesRepForClient(clientName: string): string {
   const n = (clientName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   if (!n) return DEFAULT_SALES_REP;
   for (const { token, rep } of SALES_REP_BY_CLIENT_TOKEN) {
