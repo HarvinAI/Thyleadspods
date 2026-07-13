@@ -1358,6 +1358,20 @@ export async function fetchCampaignGeneralSettings(campaignId: number | string):
   };
 }
 
+// Rename the campaign on the sending platform so its dashboard name matches the
+// name the user chose (otherwise it stays "Untitled Campaign" on Smartlead).
+export async function renameSmartleadCampaign(campaignId: number | string, name: string): Promise<{ ok: boolean; error?: string }> {
+  const nm = (name || "").trim();
+  if (!nm) return { ok: false, error: "empty name" };
+  try {
+    await smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/settings`, { name: nm });
+    void invalidateSmartleadCache(`/campaigns/${campaignId}`).catch(() => undefined);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "rename failed" };
+  }
+}
+
 export async function updateCampaignGeneralSettings(
   campaignId: number | string,
   settings: CampaignGeneralSettings,

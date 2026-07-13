@@ -5,6 +5,7 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { addSmartleadSequences, fetchCampaignSequences, fetchCampaignEmailAccounts, invalidateSmartleadCache } from "@/lib/smartlead";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import ClientCampaign from "@/lib/models/client-campaign";
+import { syncCampaignSnapshot } from "@/lib/campaign-sync";
 import { canActorWriteCampaign } from "@/lib/campaign-access";
 import { buildSendVariants } from "@/lib/templates-helpers";
 
@@ -88,6 +89,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           } },
           { upsert: true },
         );
+        // Kick off a FULL snapshot sync in the background so analytics + lead
+        // counts (sent / to-send) fill in within seconds instead of showing empty.
+        void syncCampaignSnapshot({ id: cc.id, smartleadCampaignId: Number(id), projectId: cc.projectId || "" })
+          .catch((e) => console.error(`[sequences] snapshot sync failed for ${cc.id}:`, e instanceof Error ? e.message : e));
       }
     } catch { /* snapshot re-sync is best-effort */ }
     return NextResponse.json({ ok: true, saved: cleaned.length });

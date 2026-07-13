@@ -10,6 +10,7 @@ import {
   getCampaignReplyMetrics,
   deleteSmartleadCampaign,
   createSmartleadCampaign,
+  renameSmartleadCampaign,
 } from "@/lib/smartlead";
 import { isDemoCampaignLocalId, demoCampaignIntel } from "@/lib/demo-data";
 
@@ -269,6 +270,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     { new: true },
   ).lean<LeanCampaign | null>();
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  // Keep the sending-platform campaign name in sync so it isn't stuck as "Untitled".
+  if ("name" in update && updated.smartleadCampaignId && String(update.name || "").trim()) {
+    void renameSmartleadCampaign(updated.smartleadCampaignId, String(update.name)).catch(() => undefined);
+  }
 
   const { _id, __v, ...rest } = updated as Record<string, unknown>;
   void _id; void __v;

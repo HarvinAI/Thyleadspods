@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import ClientCampaign from "@/lib/models/client-campaign";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { fetchCampaign, fetchCampaignAnalytics, invalidateSmartleadCache, updateCampaignStatus, type SmartleadCampaignAction } from "@/lib/smartlead";
+import { syncCampaignSnapshot } from "@/lib/campaign-sync";
 import { canActorWriteCampaign } from "@/lib/campaign-access";
 
 type LocalCampaignStatus = "planning" | "active" | "paused" | "completed" | "archived";
@@ -143,6 +144,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const mappedLocal = mapActionToLocal(status);
     const modifiedCount = await writeLocalStatus(id, mappedLocal);
     await invalidateSmartleadCache(`/campaigns/${id}`).catch(() => undefined);
+    // On start/pause, refresh the snapshot so Campaign Intelligence shows analytics
+    // and lead counts (sent / to-send) instead of an empty screen.
+    try {
+      const cc = await ClientCampaign.findOne({ smartleadCampaignId: Number(id) }).select("id projectId").lean<{ id?: string; projectId?: string } | null>();
+      if (cc?.id) void syncCampaignSnapshot({ id: cc.id, smartleadCampaignId: Number(id), projectId: cc.projectId || "" }).catch(() => undefined);
+    } catch { /* best-effort */ }
     const live = await readLiveStatus(id).catch(() => ({ status: "", updatedAt: null }));
     return NextResponse.json({
       ok: true,
