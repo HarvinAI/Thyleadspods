@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
-import { htmlToReadableText, readableTextToHtml } from "@/lib/templates-helpers";
+import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeTokens } from "@/lib/templates-helpers";
 import dynamic from "next/dynamic";
 
 const ClientLeadsPicker = dynamic(() => import("@/components/client/client-leads"), { ssr: false });
@@ -117,21 +117,37 @@ function fillMergeTags(text: string, lead: ReviewLead | null): string {
   });
 }
 
-function renderPreview(text: string, lead: ReviewLead | null): string {
+function renderPreview(text: string, lead: ReviewLead | null, senderName = "Your Name"): string {
   if (!text) return "";
-  let out = fillMergeTags(text, lead);
-  out = out.replace(/\{\{\s*sl_time_of_day\s*\}\}/gi, "morning");
-  out = out.replace(/\{\{[^{}]+\}\}/g, "");
-  out = out.replace(/%sender[-_ ]?name%/gi, "Your Name");
+  let out = expandSpintax(text);                 // robustly collapse spintax { a | b | c }
+  out = fillMergeTags(out, lead);                // {{first_name}} etc. from the lead
+  out = resolveTimeTokens(out, new Date());      // {{sl_time_of_day}} / {{sl_day_of_week}}
+  out = out.replace(/%sender[-_ ]?name%/gi, senderName);
   out = out.replace(/%[^%\n]+%/g, "");
-  let prev = "";
-  let guard = 0;
-  while (out !== prev && guard < 12) {
-    prev = out;
-    out = out.replace(/\{([^{}]*\|[^{}]*)\}/g, (_m, g: string) => (g.split("|")[0] || "").trim());
-    guard++;
-  }
+  out = out.replace(/\{\{[^{}]+\}\}/g, "");       // drop any remaining unknown merge tags
   return out;
+}
+
+// Resolve %sender-name% in previews/tests to the campaign's actual sender account
+// name (the person the email sends from), falling back to "Your Name".
+function useSenderName(smartleadCampaignId: number, actorEmail: string): string {
+  const [name, setName] = useState("Your Name");
+  useEffect(() => {
+    if (!smartleadCampaignId) return;
+    let cancel = false;
+    (async () => {
+      try {
+        const r = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/email-accounts?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+        if (!r.ok) return;
+        const d = await r.json();
+        const a = (Array.isArray(d.accounts) ? d.accounts : [])[0] as Record<string, unknown> | undefined;
+        const nm = a ? String(a.from_name || [a.first_name, a.last_name].filter(Boolean).join(" ") || "").trim() : "";
+        if (!cancel && nm) setName(nm);
+      } catch { /* keep fallback */ }
+    })();
+    return () => { cancel = true; };
+  }, [smartleadCampaignId, actorEmail]);
+  return name;
 }
 
 const DAY_ABBR = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -614,10 +630,11 @@ function SequencePreview({ smartleadCampaignId, actorEmail, subject, body, stepL
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [sending, setSending] = useState(false);
   const lead = useMemo(() => leads.find((l) => l.email === selectedEmail) || leads[0] || null, [leads, selectedEmail]);
-  const renderedSubject = renderPreview(subject, lead);
+  const senderName = useSenderName(smartleadCampaignId, actorEmail);
+  const renderedSubject = renderPreview(subject, lead, senderName);
   // Body is edited as readable text (newlines) — render it to HTML so line breaks
   // show as separate lines in the preview instead of collapsing into one block.
-  const renderedBody = sanitizeEmailHtml(readableTextToHtml(renderPreview(htmlToReadableText(body), lead)));
+  const renderedBody = sanitizeEmailHtml(readableTextToHtml(renderPreview(htmlToReadableText(body), lead, senderName)));
 
   async function sendTest() {
     const to = window.prompt("Send a test of this email to which address?", actorEmail || "");
@@ -1322,6 +1339,7 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, actorEmail, name
 
   const leads = importedLeads.length > 0 ? importedLeads : fetchedLeads;
   const steps = seqSteps;
+  const senderName = useSenderName(smartleadCampaignId, actorEmail);
   const lead = useMemo(() => leads.find((l) => l.email === selectedEmail) || leads[0] || null, [leads, selectedEmail]);
   const step = steps[stepIdx];
   const filteredLeads = useMemo(() => {
@@ -1340,7 +1358,7 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, actorEmail, name
       const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/test-email`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor: actorEmail, to: to.trim(), subject: fillMergeTags(step.subject, lead), body: fillMergeTags(step.body, lead) }),
+        body: JSON.stringify({ actor: actorEmail, to: to.trim(), subject: renderPreview(step.subject, lead, senderName), body: sanitizeEmailHtml(readableTextToHtml(renderPreview(htmlToReadableText(step.body), lead, senderName))) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to send");
@@ -1424,10 +1442,10 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, actorEmail, name
             </div>
             <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-3">
               <span className="text-[12px] text-slate-400 w-16">Subject:</span>
-              <span className="text-[14px] font-semibold text-slate-900">{step ? fillMergeTags(step.subject, lead) || "(no subject)" : "No sequence yet"}</span>
+              <span className="text-[14px] font-semibold text-slate-900">{step ? renderPreview(step.subject, lead, senderName) || "(no subject)" : "No sequence yet"}</span>
             </div>
             <div className="px-5 py-5 prose prose-sm max-w-none text-[13.5px] leading-[1.7] text-slate-700 [&_a]:text-[#6800FF] [&_p]:my-2 min-h-[200px]"
-              dangerouslySetInnerHTML={{ __html: step ? (sanitizeEmailHtml(fillMergeTags(step.body, lead)) || "<p class='text-slate-400'>This email has no body yet — add one in the Sequences step.</p>") : "<p class='text-slate-400'>No sequence configured. Go back to the Sequences step to write your emails.</p>" }} />
+              dangerouslySetInnerHTML={{ __html: step ? (sanitizeEmailHtml(readableTextToHtml(renderPreview(htmlToReadableText(step.body), lead, senderName))) || "<p class='text-slate-400'>This email has no body yet — add one in the Sequences step.</p>") : "<p class='text-slate-400'>No sequence configured. Go back to the Sequences step to write your emails.</p>" }} />
           </div>
         </div>
       </div>

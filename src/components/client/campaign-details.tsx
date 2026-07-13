@@ -114,7 +114,6 @@ export default function CampaignDetails({
   const [smartleadCampaigns, setSmartleadCampaigns] = useState<SmartleadCampaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [showForm, setShowForm] = useState(false);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<LocalCampaign | null>(null);
   const [linkingFor, setLinkingFor] = useState<SmartleadCampaign | null>(null);
@@ -215,8 +214,27 @@ export default function CampaignDetails({
   }, [campaigns, smartleadCampaigns, surfacedIds]);
 
   async function editInWizard(c: LocalCampaign) {
-    if (!c.smartleadCampaignId) { setEditing(c); setShowForm(true); return; }
     setCreating(true);
+    // Unlinked campaigns get pushed to the sending platform first so everything
+    // opens in the single create/edit wizard (no separate legacy form).
+    if (!c.smartleadCampaignId) {
+      try {
+        const res = await fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pushToSmartlead: true }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.campaign?.smartleadCampaignId) throw new Error(data.error || "Couldn't open the campaign builder.");
+        await load();
+        setSetupWizard({ smartleadCampaignId: Number(data.campaign.smartleadCampaignId), campaignName: c.name || "Campaign", localCampaignId: c.id });
+      } catch (e) {
+        alert(e instanceof Error ? e.message : "Couldn't open the campaign builder.");
+      } finally {
+        setCreating(false);
+      }
+      return;
+    }
     try {
       let initialSequences: Array<{ subject: string; body: string; delayDays: number }> | undefined;
       let initialLeads: Array<{ email: string; first_name: string; last_name: string; company_name: string }> | undefined;
@@ -304,7 +322,6 @@ export default function CampaignDetails({
         });
         if (!res.ok) throw new Error("Update failed");
         const data = await res.json();
-        setShowForm(false);
         setEditing(null);
         await load();
         return data.campaign?.id || editing.id;
@@ -316,7 +333,6 @@ export default function CampaignDetails({
         });
         if (!res.ok) throw new Error("Create failed");
         const data = await res.json();
-        setShowForm(false);
         setEditing(null);
         setLinkingFor(null);
         await load();
@@ -394,13 +410,6 @@ export default function CampaignDetails({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => { setEditing(null); setShowForm(true); }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg transition-colors"
-            >
-              Advanced
-            </button>
-            <button
-              type="button"
               onClick={startNewCampaign}
               disabled={creating}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors"
@@ -436,16 +445,6 @@ export default function CampaignDetails({
             />
           ))}
         </div>
-      )}
-
-      {showForm && (
-        <CampaignForm
-          initial={editing}
-          clientName={clientName || ""}
-          ownerDefault={user?.name || ""}
-          onCancel={() => { setShowForm(false); setEditing(null); }}
-          onSave={async (p) => { await handleSave(p); }}
-        />
       )}
 
       {linkingFor && (
@@ -578,228 +577,6 @@ function LiveMini({ label, value, sub }: { label: string; value: number; sub?: s
       <p className={`text-[13px] font-bold tabular-nums leading-none mt-0.5 ${muted ? "text-slate-400" : "text-slate-900"}`}>{value.toLocaleString()}</p>
       {sub && !muted && <p className="text-[9px] text-slate-400 mt-0.5 tabular-nums">{sub}</p>}
     </div>
-  );
-}
-
-function CampaignForm({
-  initial,
-  clientName,
-  ownerDefault,
-  onCancel,
-  onSave,
-}: {
-  initial: LocalCampaign | null;
-  clientName: string;
-  ownerDefault: string;
-  onCancel: () => void;
-  onSave: (payload: Partial<LocalCampaign> & { pushToSmartlead?: boolean }) => void;
-}) {
-  const now = new Date();
-  const [name, setName] = useState(initial?.name || "");
-  const [month, setMonth] = useState(initial?.month || MONTHS[now.getMonth()]);
-  const [year, setYear] = useState<number>(initial?.year || now.getFullYear());
-  const [status, setStatus] = useState<LocalCampaign["status"]>(initial?.status || "planning");
-  const [owner, setOwner] = useState(initial?.owner || ownerDefault);
-  const [description, setDescription] = useState(initial?.description || "");
-  const [targetLeads, setTargetLeads] = useState<number>(initial?.targetLeads || 0);
-  const [targetMeetings, setTargetMeetings] = useState<number>(initial?.targetMeetings || 0);
-  const [targetSignups, setTargetSignups] = useState<number>(initial?.targetSignups || 0);
-  const [angles, setAngles] = useState<string>((initial?.angles || []).join(", "));
-  const [workingNotes, setWorkingNotes] = useState(initial?.workingNotes || "");
-  const [notWorkingNotes, setNotWorkingNotes] = useState(initial?.notWorkingNotes || "");
-  const [smartleadId, setSmartleadId] = useState<string>(initial?.smartleadCampaignId ? String(initial.smartleadCampaignId) : "");
-  const [pushToSmartlead, setPushToSmartlead] = useState<boolean>(!initial);
-  const [sequenceSteps, setSequenceSteps] = useState<Array<{ step: number; delayDays: number; subject: string; body: string }>>(
-    initial?.sequenceSteps?.length
-      ? initial.sequenceSteps.map((s, i) => ({ step: s.step || i + 1, delayDays: s.delayDays || 0, subject: s.subject || "", body: s.body || "" }))
-      : [{ step: 1, delayDays: 0, subject: "", body: "" }],
-  );
-
-  const canPush = !initial && !smartleadId.trim();
-
-  function updateStep(i: number, patch: Partial<{ step: number; delayDays: number; subject: string; body: string }>) {
-    setSequenceSteps((prev) => prev.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
-  }
-  function addStep() {
-    setSequenceSteps((prev) => [...prev, { step: prev.length + 1, delayDays: 2, subject: "", body: "" }]);
-  }
-  function removeStep(i: number) {
-    setSequenceSteps((prev) => prev.filter((_, idx) => idx !== i).map((s, idx) => ({ ...s, step: idx + 1 })));
-  }
-
-  function submit() {
-    if (!name.trim()) { alert("Campaign name is required"); return; }
-    const cleaned = sequenceSteps
-      .map((s, i) => ({ step: i + 1, delayDays: s.delayDays || 0, subject: s.subject.trim(), body: s.body.trim() }))
-      .filter((s) => s.subject || s.body);
-    onSave({
-      name: name.trim(),
-      month,
-      year,
-      status,
-      owner,
-      description,
-      targetLeads,
-      targetMeetings,
-      targetSignups,
-      angles: angles.split(",").map((a) => a.trim()).filter(Boolean),
-      workingNotes,
-      notWorkingNotes,
-      smartleadCampaignId: smartleadId.trim() ? Number(smartleadId.trim()) : null,
-      sequenceSteps: cleaned,
-      pushToSmartlead: canPush && pushToSmartlead,
-    });
-  }
-
-  return (
-    <>
-      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onCancel} />
-      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-          <div>
-            <h3 className="text-lg font-bold text-slate-900">{initial ? "Edit Campaign" : "New Campaign"}</h3>
-            <p className="text-[11.5px] text-slate-500 mt-0.5">{clientName}</p>
-          </div>
-          <button onClick={onCancel} className="text-slate-400 hover:text-slate-600 text-xl leading-none">×</button>
-        </div>
-
-        <div className="p-6 space-y-4">
-          <Field label="Campaign Name *">
-            <input value={name} onChange={(e) => setName(e.target.value)} className={inputCls} placeholder="e.g., Expansion Focus" />
-          </Field>
-
-          <div className="grid grid-cols-3 gap-3">
-            <Field label="Month">
-              <select value={month} onChange={(e) => setMonth(e.target.value)} className={inputCls}>
-                <option value="">—</option>
-                {MONTHS.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
-            </Field>
-            <Field label="Year">
-              <input type="number" value={year} onChange={(e) => setYear(Number(e.target.value) || 0)} className={inputCls} />
-            </Field>
-            <Field label="Status">
-              <select value={status} onChange={(e) => setStatus(e.target.value as LocalCampaign["status"])} className={inputCls}>
-                <option value="planning">Planning</option>
-                <option value="active">Active</option>
-                <option value="paused">Paused</option>
-                <option value="completed">Completed</option>
-                <option value="archived">Archived</option>
-              </select>
-            </Field>
-          </div>
-
-          <Field label="Owner">
-            <input value={owner} onChange={(e) => setOwner(e.target.value)} className={inputCls} placeholder="Owner name" />
-          </Field>
-
-          <Field label="Description">
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} className={`${inputCls} resize-none`} placeholder="Campaign theme, audience, goals..." />
-          </Field>
-
-          <div className="grid grid-cols-3 gap-3">
-            <Field label="Target Leads">
-              <input type="number" value={targetLeads} onChange={(e) => setTargetLeads(Number(e.target.value) || 0)} className={inputCls} />
-            </Field>
-            <Field label="Target Meetings">
-              <input type="number" value={targetMeetings} onChange={(e) => setTargetMeetings(Number(e.target.value) || 0)} className={inputCls} />
-            </Field>
-            <Field label="Target Signups">
-              <input type="number" value={targetSignups} onChange={(e) => setTargetSignups(Number(e.target.value) || 0)} className={inputCls} />
-            </Field>
-          </div>
-
-          <Field label="Angles (comma-separated)">
-            <input value={angles} onChange={(e) => setAngles(e.target.value)} className={inputCls} placeholder="Compliance, Operational Efficiency, Cost Savings" />
-          </Field>
-
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="What's Working">
-              <textarea value={workingNotes} onChange={(e) => setWorkingNotes(e.target.value)} rows={3} className={`${inputCls} resize-none`} placeholder="Insights, winning approaches..." />
-            </Field>
-            <Field label="What's Not Working">
-              <textarea value={notWorkingNotes} onChange={(e) => setNotWorkingNotes(e.target.value)} rows={3} className={`${inputCls} resize-none`} placeholder="Issues, drop-offs..." />
-            </Field>
-          </div>
-
-          <Field label="Campaign ID (optional)">
-            <input value={smartleadId} onChange={(e) => setSmartleadId(e.target.value)} className={inputCls} placeholder="Link to a campaign for live metrics" disabled={!initial && pushToSmartlead} />
-            {!initial && pushToSmartlead && (
-              <p className="text-[10.5px] text-slate-400 mt-1">Auto-filled after the campaign is created.</p>
-            )}
-          </Field>
-
-          <div className="border-t border-slate-100 pt-4 -mx-6 px-6">
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <p className="text-[12px] font-bold text-slate-900">Email Sequence</p>
-                <p className="text-[10.5px] text-slate-500">Each step is a follow-up email with a delay from the previous one.</p>
-              </div>
-              <button type="button" onClick={addStep} className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#6800FF] hover:bg-[#f0e6ff] rounded">
-                <Plus size={11} /> Add step
-              </button>
-            </div>
-            <div className="space-y-3">
-              {sequenceSteps.map((s, i) => (
-                <div key={i} className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-[11px] font-bold text-slate-700">Step {i + 1}</p>
-                    {sequenceSteps.length > 1 && (
-                      <button type="button" onClick={() => removeStep(i)} className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-white">
-                        <Trash2 size={11} />
-                      </button>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-[80px_1fr] gap-2 mb-2 items-center">
-                    <input
-                      type="number"
-                      min={0}
-                      value={s.delayDays}
-                      onChange={(e) => updateStep(i, { delayDays: Number(e.target.value) || 0 })}
-                      className={inputCls}
-                      placeholder="days"
-                    />
-                    <input
-                      value={s.subject}
-                      onChange={(e) => updateStep(i, { subject: e.target.value })}
-                      className={inputCls}
-                      placeholder={i === 0 ? "Subject line" : "Subject (or empty for inline reply)"}
-                    />
-                  </div>
-                  <textarea
-                    value={s.body}
-                    onChange={(e) => updateStep(i, { body: e.target.value })}
-                    rows={3}
-                    className={`${inputCls} resize-none`}
-                    placeholder="Email body... use {{first_name}} for personalization tokens."
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {canPush && (
-            <label className="flex items-start gap-2 cursor-pointer select-none bg-violet-50 border border-violet-200 rounded-lg p-3">
-              <input
-                type="checkbox"
-                checked={pushToSmartlead}
-                onChange={(e) => setPushToSmartlead(e.target.checked)}
-                className="mt-0.5 w-4 h-4 accent-[#6800FF]"
-              />
-              <div>
-                <p className="text-[12.5px] font-semibold text-slate-900">Also publish this campaign live</p>
-                <p className="text-[11px] text-slate-600 mt-0.5">Pushes the campaign name and sequence steps to the sending engine. You&apos;ll still need to add leads, email accounts, and a schedule before it can send.</p>
-              </div>
-            </label>
-          )}
-        </div>
-
-        <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-end gap-2">
-          <button onClick={onCancel} className="px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
-          <button onClick={submit} className="px-4 py-2 text-sm font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">{initial ? "Save changes" : (pushToSmartlead && canPush ? "Create & publish live" : "Create campaign")}</button>
-        </div>
-      </div>
-    </>
   );
 }
 

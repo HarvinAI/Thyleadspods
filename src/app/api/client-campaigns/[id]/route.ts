@@ -9,6 +9,7 @@ import {
   fetchCampaignSequences,
   getCampaignReplyMetrics,
   deleteSmartleadCampaign,
+  createSmartleadCampaign,
 } from "@/lib/smartlead";
 import { isDemoCampaignLocalId, demoCampaignIntel } from "@/lib/demo-data";
 
@@ -245,6 +246,21 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if ("targetSignups" in update) update.targetSignups = Number(update.targetSignups) || 0;
   if ("smartleadCampaignId" in update) {
     update.smartleadCampaignId = update.smartleadCampaignId ? Number(update.smartleadCampaignId) : null;
+  }
+
+  // Push an unlinked campaign to the sending platform so it can open in the
+  // single create/edit wizard (no separate legacy form).
+  if (body.pushToSmartlead) {
+    const existing = await ClientCampaign.findOne({ id }).select("smartleadCampaignId name").lean<{ smartleadCampaignId?: number | null; name?: string }>();
+    if (existing && !existing.smartleadCampaignId) {
+      try {
+        const created = await createSmartleadCampaign(String(update.name || existing.name || "Untitled Campaign"));
+        if (created?.id) update.smartleadCampaignId = Number(created.id);
+        else throw new Error("no campaign id returned");
+      } catch (e) {
+        return NextResponse.json({ error: e instanceof Error ? e.message : "Couldn't create the campaign on the sending platform" }, { status: 502 });
+      }
+    }
   }
 
   const updated = await ClientCampaign.findOneAndUpdate(

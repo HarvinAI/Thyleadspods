@@ -53,13 +53,31 @@ export function expandSpintax(text: string): string {
   let s = text.replace(/\{\{[^{}]*\}\}/g, (m) => { vars.push(m); return SENT + (vars.length - 1) + SENT; });
   let prev = "";
   let guard = 0;
-  while (prev !== s && guard < 60) {
+  // Collapse innermost brace groups repeatedly. A group with "|" picks its first
+  // option; a group WITHOUT a pipe (e.g. a stray/mismatched wrapper the user
+  // pasted) just has its braces dropped so no literal { } ever reaches the inbox.
+  while (prev !== s && guard < 100) {
     prev = s;
-    s = s.replace(/\{([^{}]*)\}/g, (full, inner: string) => (inner.includes("|") ? inner.split("|")[0].trim() : full));
+    s = s.replace(/\{([^{}]*)\}/g, (_full, inner: string) => (inner.includes("|") ? (inner.split("|")[0] || "").trim() : inner.trim()));
     guard++;
   }
+  // Strip any leftover unmatched single braces so spintax always resolves cleanly,
+  // no matter how malformed the user's input was.
+  s = s.replace(/[{}]/g, "");
   s = s.replace(RESTORE_RE, (_, i: string) => vars[Number(i)] || "");
   return s;
+}
+
+// Smartlead-style time tokens {{sl_time_of_day}} / {{sl_day_of_week}} — resolve
+// them to real values so they never arrive literally in the inbox.
+export function resolveTimeTokens(text: string, when: Date): string {
+  if (!text) return text;
+  const h = when.getHours();
+  const tod = h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
+  const dow = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][when.getDay()];
+  return text
+    .replace(/\{\{\s*sl_time_of_day\s*\}\}/gi, tod)
+    .replace(/\{\{\s*sl_day_of_week\s*\}\}/gi, dow);
 }
 
 const SAMPLE_VALUES: Record<string, string> = {
@@ -154,8 +172,8 @@ export function readableTextToHtml(text: string): string {
 export function normalizeForSending(raw: string, opts: { senderName?: string; asHtml?: boolean } = {}): string {
   if (!raw) return "";
   let s = htmlToReadableText(raw);            // flatten HTML so token processing is reliable
-  s = expandSpintax(s);                       // { a | b | c } -> "a"
-  s = s.replace(/\{\{\s*sl_time_of_day\s*\}\}/gi, "day");
+  s = expandSpintax(s);                       // { a | b | c } -> "a" (robust, no literal braces)
+  s = resolveTimeTokens(s, new Date());       // {{sl_time_of_day}} / {{sl_day_of_week}}
   s = s.replace(/%sender[-_ ]?name%/gi, (opts.senderName || "").trim());
   s = s.replace(/%[a-zA-Z][a-zA-Z0-9_-]*%/g, "");
   if (opts.asHtml) return readableTextToHtml(s);
