@@ -47,25 +47,44 @@ export function parseEmailFile(content: string, ext: string): { subject: string;
 const SENT = String.fromCharCode(1);
 const RESTORE_RE = new RegExp(SENT + "(\\d+)" + SENT, "g");
 
-export function expandSpintax(text: string): string {
+// Collapse spintax with a caller-supplied option picker. A group with "|" is
+// resolved via pick(); a group WITHOUT a pipe (a stray/mismatched wrapper the
+// user pasted) just has its braces dropped so no literal { } ever reaches the
+// inbox. {{double-brace}} merge tags are protected first.
+function resolveSpintaxWith(text: string, pick: (opts: string[]) => string): string {
   if (!text) return text;
   const vars: string[] = [];
   let s = text.replace(/\{\{[^{}]*\}\}/g, (m) => { vars.push(m); return SENT + (vars.length - 1) + SENT; });
   let prev = "";
   let guard = 0;
-  // Collapse innermost brace groups repeatedly. A group with "|" picks its first
-  // option; a group WITHOUT a pipe (e.g. a stray/mismatched wrapper the user
-  // pasted) just has its braces dropped so no literal { } ever reaches the inbox.
   while (prev !== s && guard < 100) {
     prev = s;
-    s = s.replace(/\{([^{}]*)\}/g, (_full, inner: string) => (inner.includes("|") ? (inner.split("|")[0] || "").trim() : inner.trim()));
+    s = s.replace(/\{([^{}]*)\}/g, (_full, inner: string) => (inner.includes("|") ? (pick(inner.split("|").map((o) => o.trim())) || "") : inner.trim()));
     guard++;
   }
-  // Strip any leftover unmatched single braces so spintax always resolves cleanly,
-  // no matter how malformed the user's input was.
   s = s.replace(/[{}]/g, "");
   s = s.replace(RESTORE_RE, (_, i: string) => vars[Number(i)] || "");
   return s;
+}
+
+export function expandSpintax(text: string): string {
+  return resolveSpintaxWith(text, (opts) => opts[0] || "");
+}
+
+// Expand spintax into up to `max` DISTINCT variations so the sending platform can
+// rotate them across recipients — {Regards|Best|Warm Regards} yields a different
+// sign-off per lead instead of everyone getting the first option.
+export function expandSpintaxVariants(text: string, max = 6): string[] {
+  if (!text) return [""];
+  if (!/\{[^{}]*\|[^{}]*\}/.test(text)) return [expandSpintax(text)];
+  const set = new Set<string>();
+  set.add(resolveSpintaxWith(text, (opts) => opts[0] || ""));   // first — deterministic
+  let tries = 0;
+  while (set.size < max && tries < max * 10) {
+    tries++;
+    set.add(resolveSpintaxWith(text, (opts) => opts[Math.floor(Math.random() * opts.length)] || ""));
+  }
+  return Array.from(set);
 }
 
 // Smartlead-style time tokens {{sl_time_of_day}} / {{sl_day_of_week}} — resolve
@@ -178,6 +197,28 @@ export function normalizeForSending(raw: string, opts: { senderName?: string; as
   s = s.replace(/%[a-zA-Z][a-zA-Z0-9_-]*%/g, "");
   if (opts.asHtml) return readableTextToHtml(s);
   return s.replace(/\s*\n\s*/g, " ").trim();
+}
+
+// Build up to `max` send-ready {subject, body(HTML)} variants: each is a distinct
+// spintax resolution with time tokens + %sender-name% filled and line breaks as
+// HTML. The sending platform rotates these variants across leads, so spintax
+// like {Regards|Best|Warm Regards} actually varies from email to email.
+export function buildSendVariants(subject: string, body: string, opts: { senderName?: string } = {}, max = 6): Array<{ subject: string; body: string }> {
+  const when = new Date();
+  const finalize = (raw: string, asHtml: boolean): string => {
+    let t = resolveTimeTokens(raw, when);
+    t = t.replace(/%sender[-_ ]?name%/gi, (opts.senderName || "").trim());
+    t = t.replace(/%[a-zA-Z][a-zA-Z0-9_-]*%/g, "");
+    return asHtml ? readableTextToHtml(t) : t.replace(/\s*\n\s*/g, " ").trim();
+  };
+  const subjVars = expandSpintaxVariants(htmlToReadableText(subject || ""), max);
+  const bodyVars = expandSpintaxVariants(htmlToReadableText(body || ""), max);
+  const n = Math.max(subjVars.length, bodyVars.length, 1);
+  const out: Array<{ subject: string; body: string }> = [];
+  for (let i = 0; i < n; i++) {
+    out.push({ subject: finalize(subjVars[i % subjVars.length] || "", false), body: finalize(bodyVars[i % bodyVars.length] || "", true) });
+  }
+  return out;
 }
 
 export function htmlToPlainPreview(html: string, maxChars = 180): string {

@@ -1184,6 +1184,8 @@ export interface PushSequenceStep {
   delayDays: number;
   subject: string;
   body: string;
+  // Optional spintax-expanded variants; the platform rotates them across leads.
+  variants?: Array<{ subject: string; body: string }>;
 }
 
 export interface SmartleadLeadInput {
@@ -1464,19 +1466,21 @@ export async function updateCampaignStatus(
 
 export async function addSmartleadSequences(campaignId: number, steps: PushSequenceStep[]): Promise<void> {
   if (!steps.length) return;
+  const LABELS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
   const payload = {
-    sequences: steps.map((s) => ({
-      seq_number: s.step,
-      seq_delay_details: { delay_in_days: Math.max(0, s.delayDays || 0) },
-      variant_distribution_type: "MANUAL_EQUAL",
-      seq_variants: [
-        {
-          variant_label: "A",
-          subject: s.subject || "",
-          email_body: s.body || "",
-        },
-      ],
-    })),
+    sequences: steps.map((s) => {
+      const vs = (s.variants && s.variants.length ? s.variants : [{ subject: s.subject || "", body: s.body || "" }]).slice(0, LABELS.length);
+      return {
+        seq_number: s.step,
+        seq_delay_details: { delay_in_days: Math.max(0, s.delayDays || 0) },
+        variant_distribution_type: "MANUAL_EQUAL",
+        seq_variants: vs.map((v, i) => ({
+          variant_label: LABELS[i] || `V${i + 1}`,
+          subject: v.subject || "",
+          email_body: v.body || "",
+        })),
+      };
+    }),
   };
   await smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/sequences`, payload);
 }

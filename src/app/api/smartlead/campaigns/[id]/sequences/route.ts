@@ -5,7 +5,7 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { addSmartleadSequences, fetchCampaignSequences, fetchCampaignEmailAccounts, invalidateSmartleadCache } from "@/lib/smartlead";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import { canActorWriteCampaign } from "@/lib/campaign-access";
-import { normalizeForSending } from "@/lib/templates-helpers";
+import { buildSendVariants } from "@/lib/templates-helpers";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -48,12 +48,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const steps = Array.isArray(body.steps) ? body.steps : [];
   const cleaned = steps
-    .map((s: Record<string, unknown>, i: number) => ({
-      step: Number(s.step) || i + 1,
-      delayDays: Math.max(0, Number(s.delayDays) || 0),
-      subject: normalizeForSending(String(s.subject || ""), { senderName, asHtml: false }),
-      body: normalizeForSending(String(s.body || ""), { senderName, asHtml: true }),
-    }))
+    .map((s: Record<string, unknown>, i: number) => {
+      // Expand spintax into multiple variants so the platform rotates them across
+      // leads ({Regards|Best|Warm Regards} → a different sign-off per email).
+      const variants = buildSendVariants(String(s.subject || ""), String(s.body || ""), { senderName });
+      return {
+        step: Number(s.step) || i + 1,
+        delayDays: Math.max(0, Number(s.delayDays) || 0),
+        subject: variants[0]?.subject || "",
+        body: variants[0]?.body || "",
+        variants,
+      };
+    })
     .filter((s: { subject: string; body: string }) => s.subject || s.body);
   if (cleaned.length === 0) {
     return NextResponse.json({ error: "At least one sequence step with subject or body is required" }, { status: 400 });
