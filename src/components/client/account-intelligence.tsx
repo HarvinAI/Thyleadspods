@@ -390,10 +390,11 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
               const Icon = s.icon;
               return (
                 <div key={s.key}>
-                  <div className="flex items-center gap-2 mb-2.5 px-3 py-2 rounded-lg border-l-[5px]" style={{ borderColor: s.color, background: `${s.color}14` }}>
-                    <span style={{ color: s.color }} className="inline-flex"><Icon size={15} /></span>
-                    <span className="text-[13.5px] font-extrabold tracking-tight" style={{ color: s.color }}>{s.label}</span>
-                    <span className="text-[11px] font-medium text-slate-500">· {signalStats[s.key].news} news · {signalStats[s.key].accounts} accounts</span>
+                  <div className="flex items-center gap-2.5 mb-3">
+                    <span className="w-6 h-6 rounded-md flex items-center justify-center shrink-0" style={{ background: `${s.color}14`, color: s.color }}><Icon size={13} /></span>
+                    <h4 className="text-[13px] font-bold text-slate-900 shrink-0">{s.label}</h4>
+                    <span className="text-[11px] text-slate-400 shrink-0">{signalStats[s.key].news} news · {signalStats[s.key].accounts} accounts</span>
+                    <span className="flex-1 h-px bg-slate-100" />
                   </div>
                   <div className="space-y-1.5">
                     {list.map((a, i) => {
@@ -623,7 +624,7 @@ function AccountDetailModal({ acct, onClose, onOpenAccount, onWatchlist }: { acc
             const sig = SIGNALS.find((s) => s.cat === it.category);
             const amt = extractAmount(`${it.title} ${it.snippet}`);
             return (
-              <a key={i} href={it.url} target="_blank" rel="noopener noreferrer" className="block rounded-xl border border-slate-200 border-l-4 bg-slate-50/80 p-3.5 hover:bg-white hover:shadow-sm hover:border-[#6800FF]/40 transition-all group" style={{ borderLeftColor: sig ? sig.color : "#cbd5e1" }}>
+              <a key={i} href={it.url} target="_blank" rel="noopener noreferrer" className="block rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 hover:bg-white hover:shadow-sm hover:border-[#6800FF]/40 transition-all group">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   {sig ? (
                     <span className="inline-flex items-center gap-1 text-[10.5px] font-bold px-1.5 py-0.5 rounded" style={{ color: sig.color, background: `${sig.color}12` }}>{sig.label}</span>
