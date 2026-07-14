@@ -390,11 +390,10 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
               const Icon = s.icon;
               return (
                 <div key={s.key}>
-                  <div className="flex items-center gap-2.5 mb-3">
-                    <span className="w-6 h-6 rounded-md flex items-center justify-center shrink-0" style={{ background: `${s.color}14`, color: s.color }}><Icon size={13} /></span>
-                    <h4 className="text-[13px] font-bold text-slate-900 shrink-0">{s.label}</h4>
-                    <span className="text-[11px] text-slate-400 shrink-0">{signalStats[s.key].news} news · {signalStats[s.key].accounts} accounts</span>
-                    <span className="flex-1 h-px bg-slate-100" />
+                  <div className="flex items-center gap-2.5 mb-3 px-3 py-2 rounded-lg" style={{ background: `${s.color}12` }}>
+                    <span className="w-6 h-6 rounded-md flex items-center justify-center shrink-0" style={{ background: `${s.color}22`, color: s.color }}><Icon size={13} /></span>
+                    <h4 className="text-[13px] font-bold shrink-0" style={{ color: s.color }}>{s.label}</h4>
+                    <span className="text-[11px] font-medium text-slate-500 shrink-0">{signalStats[s.key].news} news · {signalStats[s.key].accounts} accounts</span>
                   </div>
                   <div className="space-y-1.5">
                     {list.map((a, i) => {
