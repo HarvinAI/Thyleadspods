@@ -107,6 +107,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
   const [batch, setBatch] = useState<null | { current: number; total: number }>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [wlDomains, setWlDomains] = useState<string[] | null>(null);
+  const [detailAcct, setDetailAcct] = useState<AcctScore | null>(null);
   const [panelFilterOpen, setPanelFilterOpen] = useState(false);
   const [panelSignals, setPanelSignals] = useState<Set<SignalKey>>(new Set(FILTER_SIGNALS));
   const [geoFilter, setGeoFilter] = useState<string>("all");
@@ -283,7 +284,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
     if (activeFilter) {
       const cat = SIGNAL_BY_KEY[activeFilter].cat;
       list = list.filter((a) => (a.perCat[cat] || []).length > 0);
-      list.sort((x, y) => (y.perCat[cat] || []).length - (x.perCat[cat] || []).length || y.score - x.score);
+      list.sort((x, y) => y.score - x.score || (y.perCat[cat] || []).length - (x.perCat[cat] || []).length);
     } else {
       list.sort((x, y) => y.score - x.score);
     }
@@ -435,17 +436,18 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
               )}
             </div>
           </div>
-          <div className="p-4 flex-1 flex flex-col items-center justify-center gap-4">
+          <div className="p-5 flex-1 flex flex-col items-center justify-center gap-6">
             <NewsDonut data={donutData} />
-            <div className="w-full space-y-1.5">
+            <div className="w-full">
               {donutData.length === 0 ? (
                 <p className="text-[11.5px] text-slate-400 text-center py-4">No news in this window.</p>
               ) : donutData.map((d) => (
-                <div key={d.key} className="flex items-center gap-2 text-[12px]">
-                  <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: d.color }} />
-                  <span className="text-slate-700 flex-1 truncate">{d.label}</span>
-                  <span className="font-bold text-slate-900 tabular-nums">{d.value}</span>
-                  <span className="text-slate-400 text-[10.5px]">news</span>
+                <div key={d.key} className="flex items-center gap-2.5 text-[13px] py-2.5 border-t border-slate-100 first:border-t-0">
+                  <span className="w-3 h-3 rounded-sm shrink-0" style={{ background: d.color }} />
+                  <span className="text-slate-700 font-medium flex-1 truncate">{d.label}</span>
+                  <span className="text-slate-400 text-[11px]">{d.accounts} acct</span>
+                  <span className="font-extrabold text-slate-900 tabular-nums w-8 text-right">{d.value}</span>
+                  <span className="text-slate-400 text-[11px] w-8">news</span>
                 </div>
               ))}
             </div>
@@ -461,11 +463,13 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search brands…" className="w-full pl-9 pr-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
-            {FILTER_SIGNALS.map((k) => {
-              const s = SIGNAL_BY_KEY[k];
-              const on = activeFilter === k;
+            <button onClick={() => setActiveFilter(null)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${activeFilter === null ? "text-white bg-[#6800FF] border-transparent" : "text-slate-700 bg-white border-slate-200 hover:bg-slate-50"}`}>
+              All
+            </button>
+            {SIGNALS.map((s) => {
+              const on = activeFilter === s.key;
               return (
-                <button key={k} onClick={() => setActiveFilter(on ? null : k)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${on ? "text-white border-transparent" : "text-slate-700 bg-white border-slate-200 hover:bg-slate-50"}`} style={on ? { background: s.color } : undefined}>
+                <button key={s.key} onClick={() => setActiveFilter(on ? null : s.key)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${on ? "text-white border-transparent" : "text-slate-700 bg-white border-slate-200 hover:bg-slate-50"}`} style={on ? { background: s.color } : undefined}>
                   {s.label}
                 </button>
               );
@@ -504,22 +508,22 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                 const ev = evidenceFor(a);
                 const amt = ev ? extractAmount(`${ev.title} ${ev.snippet}`) : "";
                 return (
-                  <tr key={a.account.domain} className="border-b border-slate-50 hover:bg-slate-50/60">
-                    <td className="px-4 py-2.5"><input type="checkbox" checked={checked} onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(a.account.domain)) n.delete(a.account.domain); else n.add(a.account.domain); return n; })} className="h-4 w-4 accent-[#6800FF]" /></td>
-                    <td className="px-3 py-2.5">
-                      <div className="flex items-center gap-2.5">
+                  <tr key={a.account.domain} onClick={() => setDetailAcct(a)} className="border-b border-slate-50 hover:bg-violet-50/40 cursor-pointer">
+                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={checked} onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(a.account.domain)) n.delete(a.account.domain); else n.add(a.account.domain); return n; })} className="h-4 w-4 accent-[#6800FF]" /></td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-3">
                         <span className="text-[11px] font-bold text-slate-400 tabular-nums w-4 shrink-0">{idx + 1}</span>
-                        <CompanyAvatar domain={a.account.domain} company={a.account.company} size={26} />
-                        <button onClick={() => openAccount(a.account.domain)} className="min-w-0 text-left group">
-                          <p className="font-semibold text-slate-900 truncate group-hover:text-[#6800FF] group-hover:underline">{a.account.company || a.account.domain}</p>
-                          <p className="text-[11px] text-slate-400 truncate">{a.account.domain}</p>
-                        </button>
+                        <CompanyAvatar domain={a.account.domain} company={a.account.company} size={34} />
+                        <div className="min-w-0">
+                          <p className="text-[15px] font-bold text-slate-900 truncate group-hover:text-[#6800FF]">{a.account.company || a.account.domain}</p>
+                          <p className="text-[11.5px] text-slate-400 truncate">{a.account.domain}</p>
+                        </div>
                       </div>
                     </td>
-                    <td className="px-3 py-2.5 text-right">
-                      <span className={`text-[14px] font-extrabold tabular-nums ${a.score < 0 ? "text-rose-600" : a.score >= 60 ? "text-emerald-600" : "text-slate-900"}`}>{a.score}</span>
+                    <td className="px-3 py-3 text-right">
+                      <span className={`text-[16px] font-extrabold tabular-nums ${a.score < 0 ? "text-rose-600" : a.score >= 60 ? "text-emerald-600" : "text-slate-900"}`}>{a.score}</span>
                     </td>
-                    <td className="px-3 py-2.5">
+                    <td className="px-3 py-3">
                       <div className="flex flex-wrap gap-1">
                         {(activeFilter ? a.signals.filter((k) => k === activeFilter) : a.signals).length === 0 ? <span className="text-slate-300">—</span> : (activeFilter ? a.signals.filter((k) => k === activeFilter) : a.signals).map((k) => {
                           const s = SIGNAL_BY_KEY[k];
@@ -527,15 +531,12 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                         })}
                       </div>
                     </td>
-                    <td className="px-3 py-2.5">
+                    <td className="px-3 py-3">
                       {ev ? (
-                        <a href={ev.url} target="_blank" rel="noopener noreferrer" className="group flex items-start gap-1.5 min-w-0">
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-[12px] text-slate-700 group-hover:text-[#6800FF] line-clamp-1">{amt ? <span className="font-bold text-[#6800FF] mr-1">{amt}</span> : null}{ev.title}</span>
-                            <span className="block text-[10.5px] text-slate-400 truncate">{ev.source}{ev.publishedAt ? ` · ${fmtDate(ev.publishedAt)}` : ""}</span>
-                          </span>
-                          <ExternalLink size={11} className="text-slate-300 group-hover:text-[#6800FF] mt-0.5 shrink-0" />
-                        </a>
+                        <div className="min-w-0">
+                          <p className="text-[14px] font-medium text-slate-800 line-clamp-2 leading-snug">{amt ? <span className="font-extrabold text-[#6800FF] mr-1">{amt}</span> : null}{ev.title}</p>
+                          <p className="text-[11.5px] text-slate-400 truncate mt-0.5">{ev.source}{ev.publishedAt ? ` · ${fmtDate(ev.publishedAt)}` : ""}</p>
+                        </div>
                       ) : <span className="text-slate-300">No news yet</span>}
                     </td>
                   </tr>
@@ -549,6 +550,15 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
           Scored from Google News in the last {windowDays} days using the editable signal weights above — higher weight ranks an account higher; use a negative weight (e.g. Firing) to penalise.
         </div>
       </div>
+
+      {detailAcct && (
+        <AccountDetailModal
+          acct={detailAcct}
+          onClose={() => setDetailAcct(null)}
+          onOpenAccount={openAccount}
+          onWatchlist={readOnly ? undefined : () => { setWlDomains([detailAcct.account.domain]); setDetailAcct(null); }}
+        />
+      )}
 
       {wlDomains && (
         <WatchlistPicker
@@ -564,10 +574,74 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
   );
 }
 
+function AccountDetailModal({ acct, onClose, onOpenAccount, onWatchlist }: { acct: AcctScore; onClose: () => void; onOpenAccount: (domain: string) => void; onWatchlist?: () => void }) {
+  const a = acct.account;
+  const news = [...a.items].sort((x, y) => Date.parse(y.publishedAt || "") - Date.parse(x.publishedAt || ""));
+  const scoreColor = acct.score < 0 ? "#e11d48" : acct.score >= 60 ? "#10b981" : "#0f172a";
+  return (
+    <>
+      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl max-h-[86vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <CompanyAvatar domain={a.domain} company={a.company} size={46} />
+            <div className="min-w-0">
+              <h3 className="text-[19px] font-extrabold text-slate-900 truncate">{a.company || a.domain}</h3>
+              <p className="text-[12px] text-slate-400 truncate">{a.domain}{a.industry ? ` · ${a.industry}` : ""}{a.geo ? ` · ${a.geo}` : ""}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="text-right">
+              <div className="text-[24px] font-extrabold leading-none" style={{ color: scoreColor }}>{acct.score}</div>
+              <div className="text-[10px] text-slate-400">signal score</div>
+            </div>
+            <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><X size={18} /></button>
+          </div>
+        </div>
+        <div className="px-5 py-3 border-b border-slate-100 flex flex-wrap gap-1.5">
+          {SIGNALS.filter((s) => (acct.perCat[s.cat] || []).length > 0).length === 0 ? (
+            <span className="text-[12px] text-slate-400">No buyer signals detected in this window.</span>
+          ) : SIGNALS.filter((s) => (acct.perCat[s.cat] || []).length > 0).map((s) => {
+            const Icon = s.icon;
+            return <span key={s.key} className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg" style={{ color: s.color, background: `${s.color}12` }}><Icon size={12} /> {s.label} · {(acct.perCat[s.cat] || []).length}</span>;
+          })}
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2.5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{news.length} news item{news.length === 1 ? "" : "s"}</p>
+          {news.length === 0 ? (
+            <p className="text-[12.5px] text-slate-400 py-6 text-center">No news found for this account yet.</p>
+          ) : news.map((it, i) => {
+            const sig = SIGNALS.find((s) => s.cat === it.category);
+            const amt = extractAmount(`${it.title} ${it.snippet}`);
+            return (
+              <a key={i} href={it.url} target="_blank" rel="noopener noreferrer" className="block rounded-xl border border-slate-200 p-3.5 hover:shadow-sm hover:border-[#6800FF]/40 transition-all group">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  {sig ? (
+                    <span className="inline-flex items-center gap-1 text-[10.5px] font-bold px-1.5 py-0.5 rounded" style={{ color: sig.color, background: `${sig.color}12` }}>{sig.label}</span>
+                  ) : <span className="inline-flex items-center gap-1 text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">News</span>}
+                  <span className="text-[10.5px] text-slate-400 shrink-0">{it.source}{it.publishedAt ? ` · ${fmtDate(it.publishedAt)}` : ""}</span>
+                </div>
+                <p className="text-[14px] font-semibold text-slate-800 leading-snug group-hover:text-[#6800FF]">{amt && <span className="text-[#6800FF] font-extrabold mr-1">{amt}</span>}{it.title}</p>
+                {it.snippet && <p className="text-[12px] text-slate-500 line-clamp-2 mt-1">{it.snippet}</p>}
+              </a>
+            );
+          })}
+        </div>
+        <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between gap-2">
+          {onWatchlist ? (
+            <button onClick={onWatchlist} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-amber-700 bg-white border border-amber-200 hover:bg-amber-50 rounded-lg"><Star size={13} /> Add to watchlist</button>
+          ) : <span />}
+          <button onClick={() => onOpenAccount(a.domain)} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">Open account page <ExternalLink size={13} /></button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function NewsDonut({ data }: { data: Array<{ key: string; label: string; color: string; value: number }> }) {
   const [hover, setHover] = useState<number | null>(null);
   const total = data.reduce((s, d) => s + d.value, 0);
-  const size = 176, stroke = 28, r = (size - stroke) / 2, cx = size / 2, cy = size / 2;
+  const size = 240, stroke = 36, r = (size - stroke) / 2, cx = size / 2, cy = size / 2;
   const circ = 2 * Math.PI * r;
   let acc = 0;
   const segs = total > 0 ? data.map((d) => {
@@ -590,14 +664,14 @@ function NewsDonut({ data }: { data: Array<{ key: string; label: string; color: 
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
         {active ? (
           <>
-            <span className="text-[20px] font-extrabold leading-none" style={{ color: active.color }}>{active.value}</span>
-            <span className="text-[10px] font-medium text-slate-500 mt-0.5 text-center px-2">{active.label}</span>
-            <span className="text-[9.5px] text-slate-400">{Math.round(active.frac * 100)}%</span>
+            <span className="text-[30px] font-extrabold leading-none" style={{ color: active.color }}>{active.value}</span>
+            <span className="text-[12px] font-medium text-slate-600 mt-1 text-center px-4">{active.label}</span>
+            <span className="text-[11px] text-slate-400">{Math.round(active.frac * 100)}%</span>
           </>
         ) : (
           <>
-            <span className="text-[24px] font-extrabold text-slate-900 leading-none">{total}</span>
-            <span className="text-[10.5px] text-slate-400 mt-0.5">total news</span>
+            <span className="text-[38px] font-extrabold text-slate-900 leading-none">{total}</span>
+            <span className="text-[12px] text-slate-400 mt-1">total news</span>
           </>
         )}
       </div>
