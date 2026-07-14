@@ -30,6 +30,21 @@ function titleOf(extras: Record<string, string>): string {
   const keyed = Object.entries(extras).find(([k]) => /(job.?title|designation|position|^title$|^role$)/i.test(k));
   return keyed ? String(keyed[1] || "").trim() : "";
 }
+function normLi(v: string): string {
+  let s = String(v || "").trim();
+  if (!s) return "";
+  if (!/^https?:\/\//i.test(s) && /linkedin\.com/i.test(s)) s = "https://" + s.replace(/^\/+/, "");
+  return s;
+}
+function linkedinOf(extras: Record<string, string>): string {
+  const entries = Object.entries(extras);
+  const isProfile = (v: string) => /linkedin\.com\/(in|pub)\//i.test(v);
+  const isCompany = (v: string) => /linkedin\.com\/company\//i.test(v);
+  for (const [k, v] of entries) { if (/linkedin/i.test(k) && !/company/i.test(k)) { const s = normLi(v); if (isProfile(s)) return s; } }
+  for (const [, v] of entries) { const s = normLi(v); if (isProfile(s)) return s; }
+  for (const [k, v] of entries) { if (/linkedin/i.test(k) && !/company/i.test(k)) { const s = normLi(v); if (s && !isCompany(s)) return s; } }
+  return "";
+}
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -63,6 +78,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       name: l.name || "",
       title: (l.title && l.title.trim()) || titleOf(extras),
       email: (l.email && l.email.trim()) || emailOf(extras),
+      linkedin: linkedinOf(extras),
       accountDomain: l.accountDomain || "",
       company: companyByKey.get(l.accountDomain || "") || l.accountDomain || "",
     };

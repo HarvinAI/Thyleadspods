@@ -4,7 +4,7 @@ import { use, useState, useMemo, useRef, useCallback, useEffect, useTransition, 
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight, GripVertical } from "lucide-react";
+import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight, GripVertical, ExternalLink } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import LinkedSheets from "@/components/client/linked-sheets";
 import { accountDemoScore } from "@/lib/account-score";
@@ -4695,7 +4695,8 @@ const WIZARD_STEPS = [
   { n: 3, label: "Decision Makers" },
 ];
 
-type WLContact = { leadId: string; name: string; title: string; email: string; accountDomain: string; company: string };
+type WLContact = { leadId: string; name: string; title: string; email: string; linkedin: string; accountDomain: string; company: string };
+const wlLeadKey = (c: WLContact) => c.email || (c.linkedin ? `li:${c.linkedin}` : c.leadId || "");
 
 // Predefined decision-maker ICP personas, so the ICP step always has roles to pick even
 // when the imported leads have no job-title data. Each maps to keywords matched against a
@@ -4743,6 +4744,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
   const [icpSearch, setIcpSearch] = useState("");
   const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set());
   const [campaignOpen, setCampaignOpen] = useState(false);
+  const [linkedinOpen, setLinkedinOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!actorEmail) return;
@@ -4831,22 +4833,25 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
       return false;
     });
   }, [contacts, icpRoles, icpTitles, hasAnyTitle, anyIcp]);
-  const matchedWithEmail = useMemo(() => matched.filter((c) => c.email), [matched]);
+  const matchedSelectable = useMemo(() => matched.filter((c) => c.email || c.linkedin), [matched]);
 
   const goToIcp = () => { if (!selectedId) return; void loadContacts(selectedId); setIcpTitles(new Set()); setIcpRoles(new Set()); setStep(2); };
   const toggleIcp = (v: string) => setIcpTitles((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; });
   const toggleRole = (v: string) => setIcpRoles((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; });
   const stepReachable = (n: number) => n === 1 ? true : !selectedId ? false : n === 2 ? true : anyIcp;
   const goToLeads = () => { setSelectedLeads(new Set()); setStep(3); };
-  const toggleLead = (email: string) => setSelectedLeads((prev) => { const n = new Set(prev); if (n.has(email)) n.delete(email); else n.add(email); return n; });
-  const allLeadsSelected = matchedWithEmail.length > 0 && selectedLeads.size === matchedWithEmail.length;
-  const toggleAllLeads = () => setSelectedLeads(allLeadsSelected ? new Set() : new Set(matchedWithEmail.map((c) => c.email)));
-  const selectedDomainsForPush = Array.from(new Set(matched.filter((c) => selectedLeads.has(c.email)).map((c) => c.accountDomain).filter(Boolean)));
+  const toggleLead = (key: string) => setSelectedLeads((prev) => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+  const allLeadsSelected = matchedSelectable.length > 0 && selectedLeads.size === matchedSelectable.length;
+  const toggleAllLeads = () => setSelectedLeads(allLeadsSelected ? new Set() : new Set(matchedSelectable.map(wlLeadKey)));
+  const selectedContacts = useMemo(() => matched.filter((c) => selectedLeads.has(wlLeadKey(c))), [matched, selectedLeads]);
+  const selectedEmailsForPush = Array.from(new Set(selectedContacts.map((c) => c.email).filter(Boolean)));
+  const selectedDomainsForPush = Array.from(new Set(selectedContacts.map((c) => c.accountDomain).filter(Boolean)));
+  const selectedLinkedinLeads = selectedContacts.filter((c) => c.linkedin).map((c) => ({ name: c.name, url: c.linkedin }));
 
   const exportContacts = () => {
-    const head = ["Name", "Title", "Company", "Email", "Domain"];
+    const head = ["Name", "Title", "Company", "Email", "LinkedIn", "Domain"];
     const esc = (s: string) => /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    const csv = [head.join(","), ...matched.map((c) => [c.name, c.title, c.company, c.email, c.accountDomain].map((v) => esc(String(v ?? ""))).join(","))].join("\r\n");
+    const csv = [head.join(","), ...matched.map((c) => [c.name, c.title, c.company, c.email, c.linkedin, c.accountDomain].map((v) => esc(String(v ?? ""))).join(","))].join("\r\n");
     const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -5004,7 +5009,8 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
             <div className="flex items-center gap-2">
               <button onClick={() => setStep(2)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><ArrowLeft size={12} /> Edit ICP</button>
               <button onClick={exportContacts} disabled={matched.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50"><Download size={12} /> Export</button>
-              <button onClick={() => setCampaignOpen(true)} disabled={selectedLeads.size === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50"><Zap size={12} /> Push to Campaign{selectedLeads.size > 0 ? ` (${selectedLeads.size})` : ""}</button>
+              <button onClick={() => setLinkedinOpen(true)} disabled={selectedLinkedinLeads.length === 0} title={selectedLinkedinLeads.length === 0 ? "Select leads that have a LinkedIn profile" : ""} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#0a66c2] hover:bg-[#075299] rounded-lg disabled:opacity-50"><Users size={12} /> LinkedIn Campaign{selectedLinkedinLeads.length > 0 ? ` (${selectedLinkedinLeads.length})` : ""}</button>
+              <button onClick={() => setCampaignOpen(true)} disabled={selectedEmailsForPush.length === 0} title={selectedEmailsForPush.length === 0 ? "Select leads that have an email" : ""} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50"><Zap size={12} /> Email Campaign{selectedEmailsForPush.length > 0 ? ` (${selectedEmailsForPush.length})` : ""}</button>
             </div>
           </div>
           {matched.length === 0 ? (
@@ -5016,20 +5022,27 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
                   <th className="w-10 px-3 py-2.5 text-center border-b border-slate-200">
                     <input type="checkbox" checked={allLeadsSelected} ref={(el) => { if (el) el.indeterminate = selectedLeads.size > 0 && !allLeadsSelected; }} onChange={toggleAllLeads} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />
                   </th>
-                  {["Contact", "Title", "Company", "Email"].map((h) => <th key={h} className="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 whitespace-nowrap">{h}</th>)}
+                  {["Contact", "Title", "Company", "Email", "LinkedIn"].map((h) => <th key={h} className="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 whitespace-nowrap">{h}</th>)}
                 </tr></thead>
                 <tbody>
                   {matched.map((c, i) => {
-                    const sel = !!c.email && selectedLeads.has(c.email);
+                    const key = wlLeadKey(c);
+                    const selectable = !!(c.email || c.linkedin);
+                    const sel = selectable && selectedLeads.has(key);
                     return (
-                      <tr key={c.leadId || i} className={`${sel ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}>
+                      <tr key={c.leadId || key || i} className={`${sel ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}>
                         <td className="w-10 px-3 py-2 text-center border-b border-slate-100">
-                          <input type="checkbox" disabled={!c.email} checked={sel} onChange={() => c.email && toggleLead(c.email)} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF] disabled:opacity-30" />
+                          <input type="checkbox" disabled={!selectable} checked={sel} onChange={() => selectable && toggleLead(key)} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF] disabled:opacity-30" />
                         </td>
                         <td className="px-4 py-2 border-b border-slate-100"><span className="font-semibold text-slate-800">{c.name || "—"}</span></td>
                         <td className="px-4 py-2 border-b border-slate-100 text-slate-600">{c.title || "—"}</td>
                         <td className="px-4 py-2 border-b border-slate-100 text-slate-600">{c.company || c.accountDomain || "—"}</td>
                         <td className="px-4 py-2 border-b border-slate-100 text-[#6800FF]">{c.email || <span className="text-slate-300">no email</span>}</td>
+                        <td className="px-4 py-2 border-b border-slate-100">
+                          {c.linkedin
+                            ? <a href={c.linkedin} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-[#0a66c2] hover:underline font-medium"><ExternalLink size={12} /> View</a>
+                            : <span className="text-slate-300">—</span>}
+                        </td>
                       </tr>
                     );
                   })}
@@ -5045,12 +5058,104 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
           projectId={projectId}
           actorEmail={actorEmail}
           selectedDomains={selectedDomainsForPush}
-          selectedEmails={Array.from(selectedLeads)}
+          selectedEmails={selectedEmailsForPush}
           onClose={() => setCampaignOpen(false)}
           onSuccess={() => { setCampaignOpen(false); setSelectedLeads(new Set()); }}
         />
       )}
+      {linkedinOpen && (
+        <WatchlistLinkedInPushModal
+          projectId={projectId}
+          actorEmail={actorEmail}
+          leads={selectedLinkedinLeads}
+          onClose={() => setLinkedinOpen(false)}
+          onSuccess={() => { setLinkedinOpen(false); setSelectedLeads(new Set()); }}
+        />
+      )}
     </div>
+  );
+}
+
+function WatchlistLinkedInPushModal({ projectId, actorEmail, leads, onClose, onSuccess }: { projectId: string; actorEmail: string; leads: Array<{ name: string; url: string }>; onClose: () => void; onSuccess: () => void }) {
+  const [campaigns, setCampaigns] = useState<Array<{ id: number; name: string; status: string }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [pushing, setPushing] = useState(false);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [result, setResult] = useState<string>("");
+  const [err, setErr] = useState<string>("");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/heyreach/client/summary?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+        const data = await res.json();
+        if (cancelled) return;
+        const items = Array.isArray(data?.topCampaigns) ? data.topCampaigns : [];
+        setCampaigns(items.map((c: { id: number; name: string; status?: string }) => ({ id: c.id, name: c.name, status: c.status || "" })));
+      } catch { /* noop */ }
+      finally { if (!cancelled) setLoading(false); }
+    })();
+    return () => { cancelled = true; };
+  }, [projectId, actorEmail]);
+
+  async function push() {
+    if (picked == null || pushing) return;
+    setPushing(true); setResult(""); setErr("");
+    try {
+      const res = await fetch(`/api/heyreach/campaign/${picked}/add-leads`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, leads }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setErr(data.error || "Push failed"); return; }
+      const added = data.addedLeadsCount ?? 0;
+      const updated = data.updatedLeadsCount ?? 0;
+      const failed = data.failedLeadsCount ?? 0;
+      setResult(`Added ${added} lead${added === 1 ? "" : "s"}${updated ? `, ${updated} updated` : ""}${failed ? `, ${failed} failed` : ""}${data.invalidCount ? `, ${data.invalidCount} without a valid profile URL` : ""}.`);
+      setTimeout(onSuccess, 1400);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Failed");
+    } finally { setPushing(false); }
+  }
+
+  return (
+    <>
+      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2"><Users size={17} className="text-[#0a66c2]" /> Run a LinkedIn campaign</h3>
+            <p className="text-[11.5px] text-slate-500 mt-0.5">{leads.length} contact{leads.length === 1 ? "" : "s"} with a LinkedIn profile · added to the campaign&apos;s lead list.</p>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded text-slate-400 hover:bg-slate-100"><X size={16} /></button>
+        </div>
+        <div className="px-5 py-4 max-h-[46vh] overflow-auto">
+          {loading ? (
+            <div className="py-8 text-center text-slate-400"><Loader2 size={18} className="animate-spin inline" /></div>
+          ) : campaigns.length === 0 ? (
+            <p className="py-8 text-center text-[12.5px] text-slate-400">No LinkedIn campaigns assigned to this client yet. Create one in the LinkedIn tab first.</p>
+          ) : (
+            <div className="space-y-1.5">
+              {campaigns.map((c) => (
+                <button key={c.id} onClick={() => setPicked(c.id)} className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border text-left transition ${picked === c.id ? "border-[#0a66c2] bg-[#0a66c2]/5" : "border-slate-200 hover:bg-slate-50"}`}>
+                  <span className="text-[13px] font-semibold text-slate-800 truncate">{c.name || `Campaign ${c.id}`}</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{c.status}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="px-5 py-3.5 border-t border-slate-100 flex items-center justify-between gap-3">
+          <span className={`text-[11.5px] font-medium ${err ? "text-rose-600" : "text-emerald-700"}`}>{err || result}</span>
+          <div className="flex items-center gap-2">
+            <button onClick={onClose} className="px-3 py-1.5 text-[12px] font-semibold text-slate-600 hover:bg-slate-50 rounded-lg">Cancel</button>
+            <button onClick={push} disabled={picked == null || pushing} className="inline-flex items-center gap-1.5 px-4 py-1.5 text-[12px] font-semibold text-white bg-[#0a66c2] hover:bg-[#075299] rounded-lg disabled:opacity-50">{pushing ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />} Add to campaign</button>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 
