@@ -39,6 +39,34 @@ type SyncSummary = { created: number; updated: number; total: number; campaigns:
 
 type SmartleadCampaignLite = { id: number; name: string; status: string };
 
+// Persona/category rules — derive a "shelf" from the template's tags or name so
+// the library groups templates the way a bookshelf groups books (e.g. CEO).
+const CATEGORY_RULES: Array<{ label: string; re: RegExp }> = [
+  { label: "CEO", re: /\bceo\b|chief executive/i },
+  { label: "Founder", re: /\bfounders?\b|co-?founder/i },
+  { label: "CTO / Engineering", re: /\bcto\b|chief technology|engineering|vp eng|head of eng|\bdevelopers?\b/i },
+  { label: "CFO / Finance", re: /\bcfo\b|chief financial|\bfinance\b|controller|\baccounts?\b/i },
+  { label: "CMO / Marketing", re: /\bcmo\b|marketing|growth|demand gen|\bbrand\b/i },
+  { label: "Sales / Revenue", re: /\bsales\b|revenue|\bcro\b|account exec|\bae\b|\bsdr\b|\bbdr\b|business development/i },
+  { label: "Product", re: /\bproduct\b|\bcpo\b|\bpm\b/i },
+  { label: "HR / People", re: /\bhr\b|human resource|people ops|\btalent\b|recruit|\bchro\b/i },
+  { label: "Operations", re: /\boperations?\b|\bcoo\b|\bops\b|supply chain/i },
+  { label: "IT / Security", re: /\bciso\b|\bcio\b|\bit\b|security|infosec/i },
+  { label: "Leadership / C-Suite", re: /\bleadership|executive|c-?suite|\bvp\b|\bdirector\b|head of|\bmanager\b/i },
+];
+function titleCaseTag(s: string): string {
+  return s.trim().split(/\s+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+function personaFromText(text: string): string | null {
+  for (const r of CATEGORY_RULES) if (r.re.test(text)) return r.label;
+  return null;
+}
+function shelfOf(t: TemplateRow): string {
+  if (t.tags && t.tags.length > 0) return titleCaseTag(t.tags[0]);
+  return personaFromText(`${t.name} ${t.subject}`) || "General";
+}
+const isCatchAllShelf = (label: string) => /general|not linked|uncategor/i.test(label);
+
 export default function ClientTemplates({ projectId, clientName, actorEmail }: { projectId: string; clientName: string; actorEmail: string }) {
   const { data, loading, error, refresh: fetchData } = useCachedFetch<TemplatesResponse>(
     actorEmail ? templatesKey(projectId, actorEmail) : null,
@@ -51,6 +79,8 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
   const [statusFilter, setStatusFilter] = useState<"all" | Status>("all");
   const [tempFilter, setTempFilter] = useState<"all" | Temperature>("all");
   const [lifecycleFilter, setLifecycleFilter] = useState<"all" | Lifecycle>("all");
+  const [groupBy, setGroupBy] = useState<"category" | "campaign">("category");
+  const [activeShelf, setActiveShelf] = useState<string | null>(null);
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<TemplateRow | null>(null);
@@ -88,6 +118,30 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
     });
   }, [templates, search, statusFilter, tempFilter, lifecycleFilter]);
 
+  // Group the filtered templates into library "shelves".
+  const shelves = useMemo<Array<[string, TemplateRow[]]>>(() => {
+    const m = new Map<string, TemplateRow[]>();
+    const add = (k: string, t: TemplateRow) => { if (!m.has(k)) m.set(k, []); m.get(k)!.push(t); };
+    for (const t of filtered) {
+      if (groupBy === "campaign") {
+        if (!t.linkedCampaigns || t.linkedCampaigns.length === 0) add("Not linked to a campaign", t);
+        else for (const c of t.linkedCampaigns) add(c.name || `Campaign ${c.id}`, t);
+      } else {
+        add(shelfOf(t), t);
+      }
+    }
+    const entries = [...m.entries()];
+    entries.sort((a, b) => {
+      const aLast = isCatchAllShelf(a[0]) ? 1 : 0;
+      const bLast = isCatchAllShelf(b[0]) ? 1 : 0;
+      if (aLast !== bLast) return aLast - bLast;
+      return b[1].length - a[1].length || a[0].localeCompare(b[0]);
+    });
+    return entries;
+  }, [filtered, groupBy]);
+
+  const visibleShelves = useMemo(() => activeShelf ? shelves.filter(([label]) => label === activeShelf) : shelves, [shelves, activeShelf]);
+
   const counts = useMemo(() => ({
     total: templates.length,
     active: templates.filter((t) => t.status === "active").length,
@@ -112,9 +166,9 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
     <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3 flex-wrap">
         <div className="min-w-0">
-          <h2 className="text-[14px] font-semibold text-slate-800">Templates</h2>
+          <h2 className="text-[14px] font-semibold text-slate-800">Template Library</h2>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            {counts.total} total · {counts.active} active · {counts.paused} paused · {counts.draft} draft for {clientName}
+            {counts.total} templates on {shelves.length} shelf{shelves.length === 1 ? "" : "s"} · organized by {groupBy === "campaign" ? "campaign" : "persona"} for {clientName}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -205,6 +259,28 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
         })}
       </div>
 
+      {filtered.length > 0 && (
+        <div className="px-4 py-2.5 border-b border-slate-200 bg-white flex items-center gap-2 flex-wrap">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">Library</span>
+          <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden mr-2">
+            {(["category", "campaign"] as const).map((g) => (
+              <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-2.5 py-1 text-[11px] font-semibold transition-colors ${groupBy === g ? "bg-[#6800FF] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}>
+                {g === "category" ? "By persona" : "By campaign"}
+              </button>
+            ))}
+          </div>
+          <button onClick={() => setActiveShelf(null)} className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 transition-all ${activeShelf === null ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>
+            All shelves <span className={`tabular-nums text-[10px] ${activeShelf === null ? "text-white/70" : "text-slate-400"}`}>{shelves.length}</span>
+          </button>
+          {shelves.map(([label, items]) => (
+            <button key={label} onClick={() => setActiveShelf(activeShelf === label ? null : label)} className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 transition-all ${activeShelf === label ? "bg-[#6800FF] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>
+              <span className="truncate max-w-[160px]">{label}</span>
+              <span className={`tabular-nums text-[10px] ${activeShelf === label ? "text-white/80" : "text-slate-400"}`}>{items.length}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="min-h-[calc(100vh-260px)] max-h-[calc(100vh-200px)] overflow-auto p-4">
         {loading && templates.length === 0 ? (
           <div className="flex items-center justify-center py-16 text-sm text-slate-400">
@@ -225,11 +301,22 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
             )}
           </div>
         ) : (
-          <ul className="grid gap-3 grid-cols-1 lg:grid-cols-2">
-            {filtered.map((t) => (
-              <TemplateCard key={t.id} t={t} onEdit={() => { setEditing(t); setEditorOpen(true); }} onDelete={() => deleteTemplate(t)} />
+          <div className="space-y-6">
+            {visibleShelves.map(([label, items]) => (
+              <div key={label}>
+                <div className="flex items-center gap-2.5 mb-3">
+                  <h3 className="text-[13.5px] font-bold text-slate-900 shrink-0">{label}</h3>
+                  <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 rounded-full px-2 py-0.5 shrink-0">{items.length} template{items.length === 1 ? "" : "s"}</span>
+                  <span className="flex-1 h-px bg-slate-200" />
+                </div>
+                <ul className="grid gap-3 grid-cols-1 lg:grid-cols-2">
+                  {items.map((t) => (
+                    <TemplateCard key={t.id} t={t} onEdit={() => { setEditing(t); setEditorOpen(true); }} onDelete={() => deleteTemplate(t)} />
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         )}
       </div>
 
