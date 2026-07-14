@@ -223,6 +223,14 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     }
   }, []);
   useEffect(() => { markTabMounted(activeTab); }, [activeTab, markTabMounted]);
+  // Opening an accounts-scored tab soft-refreshes it so it reflects the latest
+  // signal scores (e.g. after a re-rank), instead of stale in-memory data.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (["accounts", "verified-accounts", "watchlist"].includes(activeTab) && project?.id) {
+      try { window.dispatchEvent(new CustomEvent("accounts-scores-updated", { detail: { projectId: project.id } })); } catch { /* noop */ }
+    }
+  }, [activeTab, project?.id]);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const tabParam = activeTab === "lead-building" ? leadBuildingView : activeTab;
@@ -2202,8 +2210,10 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
   // Accounts / Verified tables show the new score without a full reload.
   useEffect(() => {
     const onScores = (e: Event) => {
-      const pid = (e as CustomEvent).detail?.projectId;
-      if (!pid || pid === projectId) { ACCOUNTS_CACHE.delete(cacheKey); void load(); }
+      const detail = (e as CustomEvent).detail || {};
+      if (detail.projectId && detail.projectId !== projectId) return;
+      if (detail.hard) ACCOUNTS_CACHE.delete(cacheKey);
+      void load();
     };
     window.addEventListener("accounts-scores-updated", onScores as EventListener);
     return () => window.removeEventListener("accounts-scores-updated", onScores as EventListener);

@@ -141,7 +141,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
         setWeightsDirty(false);
         setRefreshMsg("Weights saved — accounts re-ranked (updated in Data Building & Verified)");
         setTimeout(() => setRefreshMsg(""), 4000);
-        try { window.dispatchEvent(new CustomEvent("accounts-scores-updated", { detail: { projectId } })); } catch { /* noop */ }
+        try { window.dispatchEvent(new CustomEvent("accounts-scores-updated", { detail: { projectId, hard: true } })); } catch { /* noop */ }
       }
       else { const j = await res.json().catch(() => ({})); setRefreshMsg(j.error || "Save failed"); setTimeout(() => setRefreshMsg(""), 4000); }
     } finally { setSavingWeights(false); }
