@@ -7,7 +7,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight, GripVertical, ExternalLink } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import LinkedSheets from "@/components/client/linked-sheets";
-import { accountDemoScore } from "@/lib/account-score";
 import { groupAccountRows, pickDisplayDomain, normalizeDomain } from "@/lib/accounts-domain";
 import { useCachedFetch, prefetch } from "@/lib/use-cached-fetch";
 import { meetingsKey, tabPrefetchKeys } from "@/lib/tab-endpoints";
@@ -1741,7 +1740,7 @@ type LeadAccountGroup = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; replyStatus?: ReplyStatus | null; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; verified?: boolean; dnc?: boolean; junk?: boolean; leadStatuses?: string[]; leadTitles?: string[]; campaigns?: string[] }[];
+  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; replyStatus?: ReplyStatus | null; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; score?: number | null; verified?: boolean; dnc?: boolean; junk?: boolean; leadStatuses?: string[]; leadTitles?: string[]; campaigns?: string[] }[];
   extras?: Record<string, string>;
   leads?: number;
   tags?: string[];
@@ -1799,6 +1798,7 @@ type AccountRow = {
   leadCount: number;
   leadList: LeadRef[];
   tags: string[];
+  score?: number | null;
   verified?: boolean;
   dnc?: boolean;
   variantDomains?: string[];
@@ -2110,7 +2110,7 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
     const entries = [...members]
       .sort((a, b) => a.domain.localeCompare(b.domain))
-      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", campaignName: (r.campaignIds && r.campaignIds.length > 0) ? (Object.values(r.campaignNames || {})[0] || "Campaign") : "", replyStatus: r.replyStatus || null, extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], verified: r.verified || false, dnc: r.dnc || false, junk: r.junk || false, leadStatuses: r.leadStatuses || [], leadTitles: r.leadTitles || [], campaigns: (Object.values(r.campaignNames || {}) as string[]).map((c) => String(c || "").trim()).filter(Boolean) }));
+      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", campaignName: (r.campaignIds && r.campaignIds.length > 0) ? (Object.values(r.campaignNames || {})[0] || "Campaign") : "", replyStatus: r.replyStatus || null, extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], score: r.score ?? null, verified: r.verified || false, dnc: r.dnc || false, junk: r.junk || false, leadStatuses: r.leadStatuses || [], leadTitles: r.leadTitles || [], campaigns: (Object.values(r.campaignNames || {}) as string[]).map((c) => String(c || "").trim()).filter(Boolean) }));
     const extras: Record<string, string> = {};
     const tags: string[] = [];
     let company = "";
@@ -2501,6 +2501,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       let verified = false;
       let dnc = false;
       let junk = false;
+      let score: number | null = null;
       for (const d of members) {
         leadCount += d.leadCount ?? 0;
         if (d.leadList) leadList.push(...d.leadList);
@@ -2511,6 +2512,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         if (d.verified) verified = true;
         if (d.dnc) dnc = true;
         if (d.junk) junk = true;
+        if (typeof d.score === "number") score = Math.max(score ?? 0, d.score);
       }
       for (const l of leadList) { const t = String(l.title || "").trim(); if (t) leadTitlesSet.add(t); }
       rows.push({
@@ -2524,6 +2526,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         leadCount,
         leadList,
         tags,
+        score,
         verified,
         dnc,
         junk,
@@ -2599,20 +2602,10 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     return { mau: find(/\bmau\b|monthly.?active|active.?users/i), subCategory: find(/sub.?categor/i), category };
   }, [columns, flatRows, data?.columns]);
 
-  const demoEnabled = !detected.finalScore && !!(demoKeys.mau || demoKeys.category);
-
-  const demoScoreFor = useCallback((extras: Record<string, string>, leadCount: number): number => {
-    return accountDemoScore({
-      mau: demoKeys.mau ? extras[demoKeys.mau] : undefined,
-      category: demoKeys.category ? extras[demoKeys.category] : undefined,
-      subCategory: demoKeys.subCategory ? extras[demoKeys.subCategory] : undefined,
-      leadCount,
-    });
-  }, [demoKeys]);
-
   const enriched = useMemo(() => flatRows.map((r) => {
-    const realFinal = parseScore(detected.finalScore ? r.extras[detected.finalScore] : undefined);
-    const finalScore = realFinal != null ? realFinal : (demoEnabled ? demoScoreFor(r.extras, r.leadCount) : null);
+    // Account score = the Account Intelligence signal score (unified across Data
+    // Building, Verified & account details); never the sheet column or lead count.
+    const finalScore = typeof r.score === "number" ? r.score : null;
     return {
       ...r,
       finalScore,
@@ -2629,7 +2622,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       motion: detected.motion ? r.extras[detected.motion] : "",
       technologies: detected.technologies ? r.extras[detected.technologies] : "",
     };
-  }), [flatRows, detected, demoEnabled, demoScoreFor]);
+  }), [flatRows, detected]);
 
   function getFilterValues(key: string | undefined): string[] {
     if (!key) return [];
@@ -2958,8 +2951,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     .filter((c) => colFilterKind(c) === "num")
     .map((c) => ({ label: c.label, key: c.key }));
   const hasSubScores = !!(detected.fitScore || detected.intentScore || detected.whyNewScore || detected.reachScore);
-  const hasFinal = !!detected.finalScore || demoEnabled;
-  const isDemoScore = demoEnabled && !detected.finalScore;
+  const hasFinal = true;
+  const isDemoScore = false;
   const hasLeadCounts = true;
   const hasAdded = !!detected.addedOn;
 
