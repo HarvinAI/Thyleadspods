@@ -4695,7 +4695,7 @@ const WIZARD_STEPS = [
   { n: 3, label: "Decision Makers" },
 ];
 
-type WLContact = { leadId: string; name: string; title: string; email: string; linkedin: string; accountDomain: string; company: string };
+type WLContact = { leadId: string; name: string; firstName: string; lastName: string; title: string; email: string; linkedin: string; accountDomain: string; company: string };
 const wlLeadKey = (c: WLContact) => c.email || (c.linkedin ? `li:${c.linkedin}` : c.leadId || "");
 
 // Predefined decision-maker ICP personas, so the ICP step always has roles to pick even
@@ -4849,9 +4849,9 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
   const selectedLinkedinLeads = selectedContacts.filter((c) => c.linkedin).map((c) => ({ name: c.name, url: c.linkedin }));
 
   const exportContacts = () => {
-    const head = ["Name", "Title", "Company", "Email", "LinkedIn", "Domain"];
+    const head = ["Full Name", "First Name", "Last Name", "Title", "Company", "Email", "LinkedIn", "Domain"];
     const esc = (s: string) => /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    const csv = [head.join(","), ...matched.map((c) => [c.name, c.title, c.company, c.email, c.linkedin, c.accountDomain].map((v) => esc(String(v ?? ""))).join(","))].join("\r\n");
+    const csv = [head.join(","), ...matched.map((c) => [c.name, c.firstName, c.lastName, c.title, c.company, c.email, c.linkedin, c.accountDomain].map((v) => esc(String(v ?? ""))).join(","))].join("\r\n");
     const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -5022,7 +5022,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
                   <th className="w-10 px-3 py-2.5 text-center border-b border-slate-200">
                     <input type="checkbox" checked={allLeadsSelected} ref={(el) => { if (el) el.indeterminate = selectedLeads.size > 0 && !allLeadsSelected; }} onChange={toggleAllLeads} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />
                   </th>
-                  {["Contact", "Title", "Company", "Email", "LinkedIn"].map((h) => <th key={h} className="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 whitespace-nowrap">{h}</th>)}
+                  {["Full Name", "First Name", "Last Name", "Title", "Company", "Email", "LinkedIn"].map((h) => <th key={h} className="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 whitespace-nowrap">{h}</th>)}
                 </tr></thead>
                 <tbody>
                   {matched.map((c, i) => {
@@ -5035,6 +5035,8 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
                           <input type="checkbox" disabled={!selectable} checked={sel} onChange={() => selectable && toggleLead(key)} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF] disabled:opacity-30" />
                         </td>
                         <td className="px-4 py-2 border-b border-slate-100"><span className="font-semibold text-slate-800">{c.name || "—"}</span></td>
+                        <td className="px-4 py-2 border-b border-slate-100 text-slate-600">{c.firstName || "—"}</td>
+                        <td className="px-4 py-2 border-b border-slate-100 text-slate-600">{c.lastName || "—"}</td>
                         <td className="px-4 py-2 border-b border-slate-100 text-slate-600">{c.title || "—"}</td>
                         <td className="px-4 py-2 border-b border-slate-100 text-slate-600">{c.company || c.accountDomain || "—"}</td>
                         <td className="px-4 py-2 border-b border-slate-100 text-[#6800FF]">{c.email || <span className="text-slate-300">no email</span>}</td>

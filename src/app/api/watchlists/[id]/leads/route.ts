@@ -45,6 +45,19 @@ function linkedinOf(extras: Record<string, string>): string {
   for (const [k, v] of entries) { if (/linkedin/i.test(k) && !/company/i.test(k)) { const s = normLi(v); if (s && !isCompany(s)) return s; } }
   return "";
 }
+function fieldOf(extras: Record<string, string>, re: RegExp): string {
+  const keyed = Object.entries(extras).find(([k, v]) => re.test(k) && String(v || "").trim());
+  return keyed ? String(keyed[1]).trim() : "";
+}
+function nameParts(full: string, extras: Record<string, string>): { firstName: string; lastName: string } {
+  const first = fieldOf(extras, /^(first.?name|f.?name|given.?name)$/i) || fieldOf(extras, /first.?name/i);
+  const last = fieldOf(extras, /^(last.?name|l.?name|surname|family.?name)$/i) || fieldOf(extras, /last.?name|surname/i);
+  if (first || last) return { firstName: first, lastName: last };
+  const parts = String(full || "").trim().replace(/\s+/g, " ").split(" ").filter(Boolean);
+  if (parts.length === 0) return { firstName: "", lastName: "" };
+  if (parts.length === 1) return { firstName: parts[0], lastName: "" };
+  return { firstName: parts[0], lastName: parts.slice(1).join(" ") };
+}
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -73,9 +86,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const contacts = links.map((l) => {
     const extras = extrasByRow.get(l.leadRowId || "") || {};
+    const full = l.name || "";
+    const { firstName, lastName } = nameParts(full, extras);
     return {
       leadId: l.leadId || "",
-      name: l.name || "",
+      name: full || [firstName, lastName].filter(Boolean).join(" "),
+      firstName,
+      lastName,
       title: (l.title && l.title.trim()) || titleOf(extras),
       email: (l.email && l.email.trim()) || emailOf(extras),
       linkedin: linkedinOf(extras),
