@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
-import { Loader2, RefreshCw, ExternalLink, Search, DollarSign, Users as UsersIcon, TrendingUp, Briefcase, AlertTriangle, X, Newspaper, Plus, Star, Check, ChevronDown, Save, Flame, Clock, ArrowUpRight, Radio } from "lucide-react";
+import { Loader2, RefreshCw, ExternalLink, Search, DollarSign, Users as UsersIcon, TrendingUp, Briefcase, AlertTriangle, X, Newspaper, Plus, Star, Check, ChevronDown, Save } from "lucide-react";
 
 type WindowDays = 7 | 14 | 30 | 60;
 const BATCH_SIZE = 40;
@@ -90,26 +90,6 @@ type AcctScore = {
   latest: NewsItem | null;
 };
 
-type FeedItem = {
-  account: AccountWithNews;
-  item: NewsItem;
-  sig: (typeof SIGNALS)[number];
-  score: number;
-  ts: number;
-};
-
-function timeAgo(ms: number): string {
-  if (!ms) return "";
-  const diff = Date.now() - ms;
-  const mins = Math.floor(diff / 60000);
-  if (mins < 60) return mins <= 1 ? "just now" : `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d ago`;
-  const wks = Math.floor(days / 7);
-  return `${wks}w ago`;
-}
 
 export default function AccountIntelligence({ projectId, actorEmail, readOnly = false }: { projectId: string; actorEmail: string; readOnly?: boolean }) {
   const { data, loading, error, refresh: load } = useCachedFetch<Payload>(actorEmail ? `/api/accounts/intelligence?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}` : null);
@@ -123,8 +103,6 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
   const [wlDomains, setWlDomains] = useState<string[] | null>(null);
   const [panelFilterOpen, setPanelFilterOpen] = useState(false);
   const [panelSignals, setPanelSignals] = useState<Set<SignalKey>>(new Set(FILTER_SIGNALS));
-  const [chartSignal, setChartSignal] = useState<SignalKey | "all">("all");
-  const [chartFilterOpen, setChartFilterOpen] = useState(false);
   const [geoFilter, setGeoFilter] = useState<string>("all");
   const [weights, setWeights] = useState<Record<WeightKey, number>>(DEFAULT_WEIGHTS);
   const [weightsDirty, setWeightsDirty] = useState(false);
@@ -278,32 +256,18 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
       out[s.key] = scopedScored
         .filter((a) => (a.perCat[s.cat] || []).length > 0)
         .sort((x, y) => (y.perCat[s.cat] || []).length - (x.perCat[s.cat] || []).length || (Date.parse((y.perCat[s.cat]?.[0]?.publishedAt) || "") - Date.parse((x.perCat[s.cat]?.[0]?.publishedAt) || "")))
-        .slice(0, 2);
+        .slice(0, 3);
     }
     return out;
   }, [scopedScored]);
 
-  // Live news feed — every in-window signal, newest first, with its account +
-  // signal metadata. Drives the redesigned attention-grabbing feed & ticker.
-  const feed = useMemo<FeedItem[]>(() => {
-    const catToSig = new Map(SIGNALS.map((s) => [s.cat, s]));
-    const cat = chartSignal === "all" ? null : SIGNAL_BY_KEY[chartSignal].cat;
-    const out: FeedItem[] = [];
-    for (const a of scopedScored) {
-      for (const it of a.account.items) {
-        if (!isInWindow(it.publishedAt)) continue;
-        if (cat && it.category !== cat) continue;
-        const sig = catToSig.get(it.category);
-        if (!sig) continue;
-        out.push({ account: a.account, item: it, sig, score: a.score, ts: Date.parse(it.publishedAt || "") || 0 });
-      }
-    }
-    out.sort((x, y) => y.ts - x.ts);
-    return out;
-  }, [scopedScored, isInWindow, chartSignal]);
-
-  // Newest headlines for the breaking-news ticker.
-  const ticker = useMemo(() => feed.slice(0, 12), [feed]);
+  // News mix by signal category — powers the donut on the right.
+  const donutData = useMemo(() => {
+    return SIGNALS
+      .filter((s) => panelSignals.has(s.key))
+      .map((s) => ({ key: s.key, label: s.label, color: s.color, value: signalStats[s.key].news, accounts: signalStats[s.key].accounts }))
+      .filter((d) => d.value > 0);
+  }, [signalStats, panelSignals]);
 
   // Bottom table rows: search + active signal filter, ranked by score.
   const rows = useMemo(() => {
@@ -367,109 +331,90 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
       {refreshMsg && <div className="text-[11.5px] text-slate-500">{refreshMsg}</div>}
 
       <style>{`
-@keyframes aiMarquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
-.ai-marquee { animation: aiMarquee 42s linear infinite; }
-.ai-marquee:hover { animation-play-state: paused; }
-@keyframes aiFlash { 0% { box-shadow: 0 0 0 0 rgba(104,0,255,0.40); } 70% { box-shadow: 0 0 0 7px rgba(104,0,255,0); } 100% { box-shadow: 0 0 0 0 rgba(104,0,255,0); } }
-.ai-flash { animation: aiFlash 2.1s ease-out 2; }
-@keyframes aiPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
-.ai-pulse { animation: aiPulse 1.3s ease-in-out infinite; }
+@keyframes aiPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+.ai-pulse { animation: aiPulse 1.4s ease-in-out infinite; }
 `}</style>
 
-      {/* ── Breaking-news ticker ── */}
-      {ticker.length > 0 && (
-        <div className="relative overflow-hidden rounded-xl bg-slate-900 shadow-sm">
-          <div className="absolute left-0 top-0 bottom-0 z-10 flex items-center gap-1.5 px-3 bg-gradient-to-r from-rose-600 to-rose-500 text-white text-[11px] font-bold uppercase tracking-wide">
-            <Radio size={12} className="ai-pulse" /> Breaking
-          </div>
-          <div className="pointer-events-none absolute right-0 top-0 bottom-0 z-10 w-12 bg-gradient-to-l from-slate-900 to-transparent" />
-          <div className="ai-marquee flex items-center gap-9 py-2 pl-32 whitespace-nowrap w-max">
-            {[...ticker, ...ticker].map((f, i) => (
-              <a key={i} href={f.item.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-[12px] hover:opacity-100 opacity-90">
-                <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: f.sig.color }} />
-                <span className="font-bold text-white">{f.account.company || f.account.domain}</span>
-                <span className="text-slate-300 truncate max-w-[420px]">{f.item.title}</span>
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* ── Signal weightage cards ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {SIGNALS.map((s) => {
+          const st = signalStats[s.key];
+          const Icon = s.icon;
+          return (
+            <div key={s.key} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: `${s.color}14`, color: s.color }}><Icon size={14} /></span>
+                <input
+                  type="number"
+                  value={weights[s.wkey] ?? s.def}
+                  disabled={readOnly}
+                  onChange={(e) => { const v = Math.round(Number(e.target.value)); setWeights((w) => ({ ...w, [s.wkey]: Number.isFinite(v) ? v : 0 })); setWeightsDirty(true); }}
+                  className="w-16 text-center text-[13px] font-bold rounded-lg border border-slate-200 py-1 focus:outline-none focus:border-[#6800FF] disabled:bg-slate-50 disabled:text-slate-500"
+                  style={{ color: s.color }}
+                  title="Signal weight — higher means more important for ranking"
+                />
+              </div>
+              <p className="text-[12px] font-bold text-slate-900 mt-2 leading-tight">{s.label}</p>
+              <p className="text-[10.5px] text-slate-500 mt-0.5">{st.accounts} acct · {st.news} news</p>
+            </div>
+          );
+        })}
+      </div>
 
-      {/* ── Top: weightage cards + graph (left) · Top-Accounts (right) ── */}
+      {/* ── Top News (left) · News Mix donut (right) ── */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
-        <div className="xl:col-span-2 flex flex-col gap-4">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            {SIGNALS.map((s) => {
-              const st = signalStats[s.key];
+        <div className="xl:col-span-2 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
+          <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500" />
+            </span>
+            <h3 className="text-[14px] font-bold text-slate-900">Top News</h3>
+            <span className="text-[11px] text-slate-400">last {windowDays} days</span>
+          </div>
+          <div className="p-3.5 space-y-4 max-h-[600px] overflow-y-auto">
+            {SIGNALS.filter((s) => panelSignals.has(s.key) && topBySignal[s.key].length > 0).length === 0 ? (
+              <div className="py-14 flex flex-col items-center gap-2 text-center"><Newspaper size={26} className="text-slate-300" /><p className="text-[12.5px] text-slate-400">No news in this window — hit <span className="font-semibold text-slate-500">Refresh news</span> to pull the latest.</p></div>
+            ) : SIGNALS.filter((s) => panelSignals.has(s.key)).map((s) => {
+              const list = topBySignal[s.key];
+              if (list.length === 0) return null;
               const Icon = s.icon;
               return (
-                <div key={s.key} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: `${s.color}14`, color: s.color }}><Icon size={14} /></span>
-                    <input
-                      type="number"
-                      value={weights[s.wkey] ?? s.def}
-                      disabled={readOnly}
-                      onChange={(e) => { const v = Math.round(Number(e.target.value)); setWeights((w) => ({ ...w, [s.wkey]: Number.isFinite(v) ? v : 0 })); setWeightsDirty(true); }}
-                      className="w-16 text-center text-[13px] font-bold rounded-lg border border-slate-200 py-1 focus:outline-none focus:border-[#6800FF] disabled:bg-slate-50 disabled:text-slate-500"
-                      style={{ color: s.color }}
-                      title="Signal weight — higher means more important for ranking"
-                    />
+                <div key={s.key}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-bold px-2.5 py-1 rounded-lg" style={{ color: s.color, background: `${s.color}12` }}><Icon size={13} /> {s.label}</span>
+                    <span className="text-[10.5px] text-slate-400">{signalStats[s.key].news} news · {signalStats[s.key].accounts} accounts</span>
                   </div>
-                  <p className="text-[12px] font-bold text-slate-900 mt-2 leading-tight">{s.label}</p>
-                  <p className="text-[10.5px] text-slate-500 mt-0.5">{st.accounts} acct · {st.news} news</p>
+                  <div className="space-y-1.5">
+                    {list.map((a, i) => {
+                      const ev = a.perCat[s.cat]?.[0];
+                      return (
+                        <div key={a.account.domain} className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg border border-slate-100 hover:border-[#6800FF]/30 hover:bg-violet-50/40 transition-colors">
+                          <span className="w-5 h-5 rounded-md bg-slate-100 text-[11px] font-extrabold text-slate-500 flex items-center justify-center shrink-0">{i + 1}</span>
+                          <CompanyAvatar domain={a.account.domain} company={a.account.company} size={26} />
+                          <button onClick={() => openAccount(a.account.domain)} className="min-w-0 flex-1 text-left group">
+                            <p className="text-[13px] font-semibold text-slate-800 truncate group-hover:text-[#6800FF] group-hover:underline">{a.account.company || a.account.domain}</p>
+                            {ev && <p className="text-[11px] text-slate-500 truncate">{ev.title}</p>}
+                          </button>
+                          <span className="text-[13px] font-extrabold tabular-nums shrink-0 w-9 text-right" style={{ color: s.color }}>{a.score}</span>
+                          {ev ? (
+                            <a href={ev.url} target="_blank" rel="noopener noreferrer" title="Open article" className="shrink-0 w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:text-[#6800FF] hover:border-[#6800FF]/40"><ExternalLink size={14} /></a>
+                          ) : <span className="w-8 shrink-0" />}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })}
           </div>
-
-          <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-2">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500" />
-                </span>
-                <h3 className="text-[13px] font-bold text-slate-900">Live Signal Feed</h3>
-                <span className="text-[11px] text-slate-400 hidden sm:inline">{feed.length} signals · last {windowDays}d</span>
-              </div>
-              <div className="relative">
-                <button onClick={() => setChartFilterOpen((v) => !v)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">{chartSignal === "all" ? "All signals" : SIGNAL_BY_KEY[chartSignal].label} <ChevronDown size={12} /></button>
-                {chartFilterOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setChartFilterOpen(false)} />
-                    <div className="absolute right-0 top-9 z-50 w-48 bg-white border border-slate-200 rounded-lg shadow-xl py-1">
-                      <button onClick={() => { setChartSignal("all"); setChartFilterOpen(false); }} className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-slate-50 ${chartSignal === "all" ? "text-[#6800FF] font-semibold" : "text-slate-700"}`}>All signals</button>
-                      {SIGNALS.map((s) => (
-                        <button key={s.key} onClick={() => { setChartSignal(s.key); setChartFilterOpen(false); }} className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-slate-50 inline-flex items-center gap-2 ${chartSignal === s.key ? "font-semibold" : "text-slate-700"}`} style={chartSignal === s.key ? { color: s.color } : undefined}>
-                          <span className="w-2 h-2 rounded-full" style={{ background: s.color }} /> {s.label}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-            {feed.length === 0 ? (
-              <div className="h-[300px] flex flex-col items-center justify-center gap-2 text-center px-6">
-                <Newspaper size={26} className="text-slate-300" />
-                <p className="text-[12.5px] text-slate-400">No signals in this window yet — hit <span className="font-semibold text-slate-500">Refresh news</span> to pull the latest.</p>
-              </div>
-            ) : (
-              <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[560px] overflow-y-auto">
-                {feed.slice(0, 60).map((f, i) => (
-                  <FeedCard key={`${f.account.domain}-${i}`} f={f} fresh={Date.now() - f.ts < 72 * 3600 * 1000} onOpen={openAccount} />
-                ))}
-              </div>
-            )}
-          </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col min-h-0">
+        <div className="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col">
           <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-            <h3 className="text-[13px] font-bold text-slate-900">Top Accounts</h3>
+            <h3 className="text-[14px] font-bold text-slate-900">News Mix</h3>
             <div className="relative">
-              <button onClick={() => setPanelFilterOpen((v) => !v)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Filters <ChevronDown size={12} /></button>
+              <button onClick={() => setPanelFilterOpen((v) => !v)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Filter <ChevronDown size={12} /></button>
               {panelFilterOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setPanelFilterOpen(false)} />
@@ -488,35 +433,20 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
               )}
             </div>
           </div>
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-3 max-h-[520px]">
-            {SIGNALS.filter((s) => panelSignals.has(s.key)).map((s) => {
-              const list = topBySignal[s.key];
-              return (
-                <div key={s.key}>
-                  <p className="text-[11px] font-bold text-slate-700 mb-1.5">{s.label} <span className="font-normal text-slate-400">— {signalStats[s.key].news} news</span></p>
-                  {list.length === 0 ? (
-                    <p className="text-[11px] text-slate-400 px-1 py-1.5">No accounts with this signal.</p>
-                  ) : (
-                    <div className="space-y-1">
-                      {list.map((a, i) => {
-                        const ev = a.perCat[s.cat]?.[0];
-                        return (
-                          <button key={a.account.domain} onClick={() => openAccount(a.account.domain)} className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg border border-slate-100 bg-slate-50/40 hover:border-[#6800FF]/30 hover:bg-violet-50/40 text-left">
-                            <span className="w-4 h-4 rounded-full bg-white border border-slate-200 text-[9px] font-bold text-slate-500 flex items-center justify-center shrink-0">{i + 1}</span>
-                            <CompanyAvatar domain={a.account.domain} company={a.account.company} size={22} />
-                            <div className="min-w-0 flex-1">
-                              <p className="text-[12px] font-semibold text-slate-800 truncate">{a.account.company || a.account.domain}</p>
-                              {ev && <p className="text-[10.5px] text-slate-500 truncate">{ev.title}</p>}
-                            </div>
-                            <span className="text-[11px] font-bold tabular-nums shrink-0" style={{ color: s.color }}>{a.score}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+          <div className="p-4 flex flex-col items-center gap-4">
+            <NewsDonut data={donutData} />
+            <div className="w-full space-y-1.5">
+              {donutData.length === 0 ? (
+                <p className="text-[11.5px] text-slate-400 text-center py-4">No news in this window.</p>
+              ) : donutData.map((d) => (
+                <div key={d.key} className="flex items-center gap-2 text-[12px]">
+                  <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: d.color }} />
+                  <span className="text-slate-700 flex-1 truncate">{d.label}</span>
+                  <span className="font-bold text-slate-900 tabular-nums">{d.value}</span>
+                  <span className="text-slate-400 text-[10.5px]">news</span>
                 </div>
-              );
-            })}
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -632,33 +562,42 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
   );
 }
 
-function FeedCard({ f, fresh, onOpen }: { f: FeedItem; fresh: boolean; onOpen: (domain: string) => void }) {
-  const s = f.sig;
-  const Icon = s.icon;
-  const amt = extractAmount(`${f.item.title} ${f.item.snippet}`);
+function NewsDonut({ data }: { data: Array<{ key: string; label: string; color: string; value: number }> }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const total = data.reduce((s, d) => s + d.value, 0);
+  const size = 176, stroke = 28, r = (size - stroke) / 2, cx = size / 2, cy = size / 2;
+  const circ = 2 * Math.PI * r;
+  let acc = 0;
+  const segs = total > 0 ? data.map((d) => {
+    const frac = d.value / total;
+    const seg = { ...d, frac, dash: frac * circ, gap: circ - frac * circ, off: acc };
+    acc += frac * circ;
+    return seg;
+  }) : [];
+  const active = hover != null ? segs[hover] : null;
   return (
-    <div className={`group relative rounded-xl border bg-white overflow-hidden transition-all hover:shadow-md hover:-translate-y-0.5 ${fresh ? "ai-flash" : ""}`} style={{ borderColor: `${s.color}26` }}>
-      <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: s.color }} />
-      <div className="pl-3.5 pr-3 py-2.5">
-        <div className="flex items-center justify-between gap-2 mb-1.5">
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ color: s.color, background: `${s.color}12` }}><Icon size={11} /> {s.label}</span>
-          <span className="inline-flex items-center gap-1.5 shrink-0">
-            {fresh && <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-rose-600 bg-rose-50 border border-rose-100 px-1 py-0.5 rounded ai-pulse"><Flame size={9} /> NEW</span>}
-            <span className="inline-flex items-center gap-1 text-[10px] text-slate-400"><Clock size={10} /> {timeAgo(f.ts)}</span>
-          </span>
-        </div>
-        <a href={f.item.url} target="_blank" rel="noopener noreferrer" className="block">
-          <p className="text-[12.5px] font-semibold text-slate-800 leading-snug line-clamp-2 group-hover:text-[#6800FF]">{amt && <span className="text-[#6800FF] font-extrabold mr-1">{amt}</span>}{f.item.title}</p>
-        </a>
-        <div className="flex items-center gap-2 mt-2">
-          <button onClick={() => onOpen(f.account.domain)} className="flex items-center gap-1.5 min-w-0 group/acct">
-            <CompanyAvatar domain={f.account.domain} company={f.account.company} size={18} />
-            <span className="text-[11px] font-medium text-slate-600 truncate max-w-[140px] group-hover/acct:text-[#6800FF]">{f.account.company || f.account.domain}</span>
-          </button>
-          <span className="text-[10px] text-slate-300">·</span>
-          <span className="text-[10px] text-slate-400 truncate min-w-0">{f.item.source}</span>
-          <ArrowUpRight size={12} className="ml-auto text-slate-300 group-hover:text-[#6800FF] shrink-0" />
-        </div>
+    <div className="relative" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: "rotate(-90deg)" }}>
+        <circle cx={cx} cy={cy} r={r} fill="none" stroke="#f1f5f9" strokeWidth={stroke} />
+        {segs.map((s, i) => (
+          <circle key={s.key} cx={cx} cy={cy} r={r} fill="none" stroke={s.color} strokeWidth={hover === i ? stroke + 4 : stroke}
+            strokeDasharray={`${Math.max(0, s.dash - 1.5)} ${s.gap + 1.5}`} strokeDashoffset={-s.off}
+            className="transition-all cursor-pointer" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} />
+        ))}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+        {active ? (
+          <>
+            <span className="text-[20px] font-extrabold leading-none" style={{ color: active.color }}>{active.value}</span>
+            <span className="text-[10px] font-medium text-slate-500 mt-0.5 text-center px-2">{active.label}</span>
+            <span className="text-[9.5px] text-slate-400">{Math.round(active.frac * 100)}%</span>
+          </>
+        ) : (
+          <>
+            <span className="text-[24px] font-extrabold text-slate-900 leading-none">{total}</span>
+            <span className="text-[10.5px] text-slate-400 mt-0.5">total news</span>
+          </>
+        )}
       </div>
     </div>
   );
