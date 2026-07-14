@@ -74,11 +74,23 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
   const stores = useMemo(() => distinctValues(accounts, dimCol.stores), [accounts, dimCol.stores]);
 
   function runSearch() {
-    const d = norm(input);
-    if (!d) return;
-    setSeedDomain(d);
+    const raw = input.trim();
+    if (!raw) return;
+    const d = norm(raw);
+    // Resolve the seed by domain first, then fall back to matching the account
+    // (company) name — exact, then starts-with, then contains.
+    let s = byDomain.get(d);
+    if (!s) {
+      const q = raw.toLowerCase();
+      const nameOf = (a: Acct) => (a.company || "").trim().toLowerCase();
+      s = accounts.find((a) => nameOf(a) === q)
+        || accounts.find((a) => nameOf(a).startsWith(q))
+        || accounts.find((a) => nameOf(a).includes(q))
+        || accounts.find((a) => norm(a.domain).includes(d));
+    }
+    const resolved = s ? norm(s.domain) : d;
+    setSeedDomain(resolved);
     setSelected(new Set());
-    const s = byDomain.get(d);
     setNotFound(!s);
     setCatFilter(s && dimCol.category ? String(s.extras?.[dimCol.category] ?? "").trim() : "");
     setSubCatFilter(""); setRegionFilter(""); setModelFilter(""); setAppFilter(""); setStoreFilter("");
@@ -134,7 +146,7 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") runSearch(); }}
-              placeholder="Enter domain (e.g. nykaa.com)"
+              placeholder="Enter account name or domain"
               className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-3 text-[15px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
             />
           </div>

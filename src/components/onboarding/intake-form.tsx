@@ -422,11 +422,11 @@ function SectionA({ clientName, onClientNameChange, a, set, disabled }: { client
     >
       <div>
         <FieldLabel id="a1" label="A1. Company name" impact="critical" hint="Used as the canonical client identifier across all artifacts." />
-        <Text id="a1" value={clientName} onChange={onClientNameChange} placeholder="e.g. Volopay" disabled={disabled} />
+        <Text id="a1" value={clientName} onChange={onClientNameChange} placeholder="Company name" disabled={disabled} />
       </div>
       <div>
         <FieldLabel id="a2" label="A2. Company website" impact="critical" hint="Full URL with https://" />
-        <Text id="a2" value={a.companyWebsite} onChange={(v) => set("companyWebsite", v)} placeholder="https://www.volopay.com/" type="url" disabled={disabled} />
+        <Text id="a2" value={a.companyWebsite} onChange={(v) => set("companyWebsite", v)} placeholder="https://www.example.com" type="url" disabled={disabled} />
       </div>
       <div>
         <FieldLabel id="a3" label="A3. Primary product segment" impact="critical" hint="Maps to the Thyleads per-product scoring template." />
@@ -485,11 +485,11 @@ function SectionA({ clientName, onClientNameChange, a, set, disabled }: { client
       <div className="grid grid-cols-2 gap-3">
         <div>
           <FieldLabel id="a6a" label="A6. Your name" impact="critical" />
-          <Text id="a6a" value={a.yourName} onChange={(v) => set("yourName", v)} placeholder="Soumya Ranjan Patra" disabled={disabled} />
+          <Text id="a6a" value={a.yourName} onChange={(v) => set("yourName", v)} placeholder="Full name" disabled={disabled} />
         </div>
         <div>
           <FieldLabel id="a6b" label="Your role" impact="critical" />
-          <Text id="a6b" value={a.yourRole} onChange={(v) => set("yourRole", v)} placeholder="Lead Sales Ops" disabled={disabled} />
+          <Text id="a6b" value={a.yourRole} onChange={(v) => set("yourRole", v)} placeholder="Job title" disabled={disabled} />
         </div>
         <div>
           <FieldLabel id="a7a" label="A7. Your email" impact="critical" />
@@ -506,7 +506,7 @@ function SectionA({ clientName, onClientNameChange, a, set, disabled }: { client
           label="A8. Describe your product and the key problem it solves in plain English (1-2 sentences)"
           impact="critical"
           hint="Avoid jargon. Write how a customer would describe it, not how the deck describes it."
-          example={`Example: "Volopay helps Indian finance teams stop chasing receipts and reconciling spreadsheets…"  ❌ Bad: "Spend management platform that empowers visibility and control"`}
+          example={`Example: "We help finance teams stop chasing receipts and reconciling spreadsheets…"  ❌ Bad: "Spend management platform that empowers visibility and control"`}
         />
         <TextArea id="a8" value={a.productDescription} onChange={(v) => set("productDescription", v)} rows={4} disabled={disabled} />
       </div>
