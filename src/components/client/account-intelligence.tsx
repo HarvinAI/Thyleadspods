@@ -340,6 +340,12 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
       <style>{`
 @keyframes aiPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
 .ai-pulse { animation: aiPulse 1.4s ease-in-out infinite; }
+@keyframes aiRise { 0% { opacity: 0; transform: translateY(7px); } 100% { opacity: 1; transform: translateY(0); } }
+.ai-rise { animation: aiRise 0.5s cubic-bezier(0.22,1,0.36,1) both; }
+@keyframes aiPop { 0% { opacity: 0; transform: scale(0.82); } 100% { opacity: 1; transform: scale(1); } }
+.ai-pop { animation: aiPop 0.55s cubic-bezier(0.22,1,0.36,1) both; }
+@keyframes aiSpin { from { transform: rotate(-90deg) scale(0.94); opacity: 0; } to { transform: rotate(-90deg) scale(1); opacity: 1; } }
+.ai-spin-in { animation: aiSpin 0.6s ease-out both; }
 `}</style>
 
       {/* ── Signal weightage cards ── */}
@@ -436,13 +442,15 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
               )}
             </div>
           </div>
-          <div className="p-5 flex-1 flex flex-col items-center justify-center gap-6">
-            <NewsDonut data={donutData} />
-            <div className="w-full">
+          <div className="p-5 flex-1 flex flex-col">
+            <div className="flex-1 flex items-center justify-center min-h-[240px]">
+              <NewsDonut data={donutData} />
+            </div>
+            <div className="w-full mt-2">
               {donutData.length === 0 ? (
                 <p className="text-[11.5px] text-slate-400 text-center py-4">No news in this window.</p>
-              ) : donutData.map((d) => (
-                <div key={d.key} className="flex items-center gap-2.5 text-[13px] py-2.5 border-t border-slate-100 first:border-t-0">
+              ) : donutData.map((d, i) => (
+                <div key={d.key} className="ai-rise flex items-center gap-2.5 text-[13px] py-2.5 border-t border-slate-100 first:border-t-0 hover:bg-slate-50/70 rounded-lg px-1.5 -mx-1.5 transition-colors" style={{ animationDelay: `${0.15 + i * 0.08}s` }}>
                   <span className="w-3 h-3 rounded-sm shrink-0" style={{ background: d.color }} />
                   <span className="text-slate-700 font-medium flex-1 truncate">{d.label}</span>
                   <span className="text-slate-400 text-[11px]">{d.accounts} acct</span>
@@ -640,6 +648,8 @@ function AccountDetailModal({ acct, onClose, onOpenAccount, onWatchlist }: { acc
 
 function NewsDonut({ data }: { data: Array<{ key: string; label: string; color: string; value: number }> }) {
   const [hover, setHover] = useState<number | null>(null);
+  const [drawn, setDrawn] = useState(false);
+  const [disp, setDisp] = useState(0);
   const total = data.reduce((s, d) => s + d.value, 0);
   const size = 240, stroke = 36, r = (size - stroke) / 2, cx = size / 2, cy = size / 2;
   const circ = 2 * Math.PI * r;
@@ -651,28 +661,56 @@ function NewsDonut({ data }: { data: Array<{ key: string; label: string; color: 
     return seg;
   }) : [];
   const active = hover != null ? segs[hover] : null;
+
+  // Draw the ring segments in (staggered) whenever the data changes.
+  useEffect(() => {
+    setDrawn(false);
+    const t = setTimeout(() => setDrawn(true), 40);
+    return () => clearTimeout(t);
+  }, [total, data.length]);
+
+  // Count the centre number up to the total.
+  useEffect(() => {
+    let raf = 0;
+    const startVal = 0;
+    const startTs = performance.now();
+    const dur = 900;
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - startTs) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisp(Math.round(startVal + (total - startVal) * eased));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [total]);
+
   return (
     <div className="relative" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: "rotate(-90deg)" }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="ai-spin-in" style={{ transform: "rotate(-90deg)" }}>
         <circle cx={cx} cy={cy} r={r} fill="none" stroke="#f1f5f9" strokeWidth={stroke} />
         {segs.map((s, i) => (
-          <circle key={s.key} cx={cx} cy={cy} r={r} fill="none" stroke={s.color} strokeWidth={hover === i ? stroke + 4 : stroke}
-            strokeDasharray={`${Math.max(0, s.dash - 1.5)} ${s.gap + 1.5}`} strokeDashoffset={-s.off}
-            className="transition-all cursor-pointer" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} />
+          <circle key={s.key} cx={cx} cy={cy} r={r} fill="none" stroke={s.color}
+            strokeWidth={hover === i ? stroke + 5 : stroke}
+            strokeDasharray={drawn ? `${Math.max(0, s.dash - 1.5)} ${s.gap + 1.5}` : `0 ${circ}`}
+            strokeDashoffset={-s.off}
+            className="cursor-pointer"
+            style={{ transition: `stroke-dasharray 0.85s cubic-bezier(0.22,1,0.36,1) ${i * 0.09}s, stroke-width 0.18s ease`, filter: hover === i ? `drop-shadow(0 2px 6px ${s.color}66)` : "none" }}
+            onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} />
         ))}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
         {active ? (
-          <>
-            <span className="text-[30px] font-extrabold leading-none" style={{ color: active.color }}>{active.value}</span>
-            <span className="text-[12px] font-medium text-slate-600 mt-1 text-center px-4">{active.label}</span>
-            <span className="text-[11px] text-slate-400">{Math.round(active.frac * 100)}%</span>
-          </>
+          <div key={active.key} className="ai-pop flex flex-col items-center">
+            <span className="text-[32px] font-extrabold leading-none" style={{ color: active.color }}>{active.value}</span>
+            <span className="text-[12px] font-semibold text-slate-600 mt-1.5 text-center px-4">{active.label}</span>
+            <span className="text-[11px] text-slate-400 mt-0.5">{Math.round(active.frac * 100)}% of news</span>
+          </div>
         ) : (
-          <>
-            <span className="text-[38px] font-extrabold text-slate-900 leading-none">{total}</span>
-            <span className="text-[12px] text-slate-400 mt-1">total news</span>
-          </>
+          <div className="flex flex-col items-center">
+            <span className="text-[40px] font-extrabold text-slate-900 leading-none tabular-nums">{disp}</span>
+            <span className="text-[12px] text-slate-400 mt-1.5">total news</span>
+          </div>
         )}
       </div>
     </div>
