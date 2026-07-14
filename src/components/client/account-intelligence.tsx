@@ -129,15 +129,15 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
     })();
   }, [projectId, actorEmail]);
 
-  async function saveWeights() {
+  async function saveWeights(accountScores?: Array<{ domain: string; score: number }>) {
     setSavingWeights(true);
     try {
       const res = await fetch(`/api/accounts/signal-weights`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor: actorEmail, projectId, weights }),
+        body: JSON.stringify({ actor: actorEmail, projectId, weights, accountScores: accountScores || [] }),
       });
-      if (res.ok) { setWeightsDirty(false); setRefreshMsg("Weights saved — accounts re-ranked"); setTimeout(() => setRefreshMsg(""), 4000); }
+      if (res.ok) { setWeightsDirty(false); setRefreshMsg("Weights saved — accounts re-ranked (updated in Data Building & Verified)"); setTimeout(() => setRefreshMsg(""), 4000); }
       else { const j = await res.json().catch(() => ({})); setRefreshMsg(j.error || "Save failed"); setTimeout(() => setRefreshMsg(""), 4000); }
     } finally { setSavingWeights(false); }
   }
@@ -215,12 +215,16 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
       const inWin = a.items.filter((it) => isInWindow(it.publishedAt)).sort((x, y) => Date.parse(y.publishedAt || "") - Date.parse(x.publishedAt || ""));
       const perCat: Record<string, NewsItem[]> = {};
       for (const it of inWin) (perCat[it.category] ||= []).push(it);
-      let score = 0;
+      let raw = 0;
+      let maxPos = 0;
       const signals: SignalKey[] = [];
       for (const s of SIGNALS) {
+        const w = weights[s.wkey] ?? s.def;
+        if (w > 0) maxPos += w * 2;
         const arr = perCat[s.cat] || [];
-        if (arr.length) { score += (weights[s.wkey] ?? s.def) * Math.min(arr.length, 2); signals.push(s.key); }
+        if (arr.length) { raw += w * Math.min(arr.length, 2); signals.push(s.key); }
       }
+      const score = maxPos > 0 ? Math.round(Math.max(0, Math.min(100, (raw / maxPos) * 100))) : 0;
       return { account: a, perCat, score, signals, latest: inWin[0] || null };
     });
   }, [data, isInWindow, weights]);
@@ -338,7 +342,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
             <option value={60}>Last 60 days</option>
           </select>
           {!readOnly && weightsDirty && (
-            <button onClick={() => void saveWeights()} disabled={savingWeights} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-50">{savingWeights ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save &amp; re-rank</button>
+            <button onClick={() => void saveWeights(scored.map((a) => ({ domain: a.account.domain, score: a.score })))} disabled={savingWeights} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-50">{savingWeights ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save &amp; re-rank</button>
           )}
           {!readOnly && (batch ? (
             <button onClick={() => { cancelRef.current = true; }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg"><X size={12} /> Stop ({batch.current}/{batch.total})</button>

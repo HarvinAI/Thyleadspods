@@ -42,14 +42,38 @@ export async function rescoreProjectSignals(
   for (const a of accts) {
     const signalScore = computeSignalScore(a.signals, w);
     if (signalScore > 0) withSignals++;
-    ops.push({ updateOne: { filter: { projectId, domain: a.domain }, update: { $set: { signalScore } } } });
+    ops.push({ updateOne: { filter: { projectId, domain: a.domain }, update: { $set: { signalScore, score: signalScore } } } });
   }
   if (ops.length) {
     for (let i = 0; i < ops.length; i += 1000) {
       await ProjectAccount.bulkWrite(ops.slice(i, i + 1000), { ordered: false });
     }
   }
+  // Accounts with no extracted signals score 0 — the account score now depends
+  // ONLY on Account Intelligence signals, never on lead count.
+  await ProjectAccount.updateMany(
+    { projectId, $or: [{ signals: null }, { signals: { $exists: false } }] },
+    { $set: { signalScore: 0, score: 0 } },
+  ).catch(() => undefined);
   return { updated: ops.length, withSignals };
+}
+
+// Persist explicit per-account scores from the Account Intelligence re-rank so
+// Data Building + Verified show the exact same number the user sees there.
+export async function applyAccountScores(projectId: string, scores: Array<{ domain: string; score: number }>): Promise<number> {
+  await connectDB();
+  const ops = scores
+    .filter((s) => s.domain)
+    .map((s) => {
+      const v = Math.round(Math.max(0, Math.min(100, Number(s.score) || 0)));
+      return { updateOne: { filter: { projectId, domain: s.domain }, update: { $set: { score: v, signalScore: v } } } };
+    });
+  let updated = 0;
+  for (let i = 0; i < ops.length; i += 1000) {
+    const res = await ProjectAccount.bulkWrite(ops.slice(i, i + 1000), { ordered: false });
+    updated += res.modifiedCount || 0;
+  }
+  return updated;
 }
 
 // EXPENSIVE — extract structured signals from stored news via Claude (falls back
@@ -79,7 +103,7 @@ export async function extractProjectSignals(
       extracted++;
       await ProjectAccount.updateOne(
         { projectId, domain: n.domain },
-        { $set: { signals, signalScore, signalsRefreshedAt: new Date() } },
+        { $set: { signals, signalScore, score: signalScore, signalsRefreshedAt: new Date() } },
       ).catch(() => undefined);
     }
   }

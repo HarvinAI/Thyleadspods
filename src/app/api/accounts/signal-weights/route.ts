@@ -3,7 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { DEFAULT_SIGNAL_WEIGHTS, SIGNAL_KEYS, SIGNAL_LABELS, mergeWeights, type SignalWeights } from "@/lib/account-signals";
-import { getProjectWeights, setProjectWeights, rescoreProjectSignals } from "@/lib/account-signals-store";
+import { getProjectWeights, setProjectWeights, rescoreProjectSignals, applyAccountScores } from "@/lib/account-signals-store";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +41,19 @@ export async function PUT(req: NextRequest) {
   const incoming = (body.weights || {}) as Partial<SignalWeights>;
   const weights = mergeWeights(incoming);
   await setProjectWeights(projectId, weights);
+
+  // When the Account Intelligence view sends the exact per-account scores it is
+  // showing, persist those verbatim so Data Building + Verified show the same
+  // number. Otherwise re-score from already-stored signals.
+  const accountScores = Array.isArray(body.accountScores)
+    ? (body.accountScores as Array<{ domain?: unknown; score?: unknown }>)
+        .map((s) => ({ domain: String(s.domain || "").trim(), score: Number(s.score) || 0 }))
+        .filter((s) => s.domain)
+    : [];
+  if (accountScores.length > 0) {
+    const applied = await applyAccountScores(projectId, accountScores);
+    return NextResponse.json({ ok: true, weights, rescored: applied, source: "explicit" });
+  }
   // Re-score every account from already-stored news — cheap, no external API.
   const { updated, withSignals } = await rescoreProjectSignals(projectId, weights);
   return NextResponse.json({ ok: true, weights, rescored: updated, withSignals });

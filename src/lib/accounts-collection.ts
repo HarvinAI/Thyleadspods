@@ -1,6 +1,5 @@
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import ProjectAccount from "@/lib/models/project-account";
-import { accountDemoScore } from "@/lib/account-score";
 import { normalizeDomain, rootKeyFor, accountKeyFor } from "@/lib/accounts-domain";
 
 type StoredRow = { domain: string; company: string; dnc: boolean; rootKey: string; extras?: Record<string, string> };
@@ -34,12 +33,6 @@ function detectScoreKeys(columns: ColumnConfig[], sampleExtras: Record<string, s
   };
 }
 
-function parseScore(raw: string | undefined): number | null {
-  if (raw == null) return null;
-  const n = Number(String(raw).replace(/[^0-9.]/g, ""));
-  return Number.isFinite(n) ? n : null;
-}
-
 async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
   const snapshot = await AccountsSheet.findOne({ projectId }).lean<{
     rows?: StoredRow[];
@@ -70,7 +63,6 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
   const junkSet = new Set((snapshot.junkDomains || []).map((d) => normalizeDomain(d)).filter(Boolean));
 
   const keys = detectScoreKeys(columns, rows[0]?.extras || {});
-  const demoEnabled = !keys.finalScore && !!(keys.mau || keys.category);
 
   const leadsFor = (acctKey: string, domain: string): LeadRef[] => {
     const refs = linksMap[acctKey] || linksMap[domain] || linksMap[normalizeDomain(domain)];
@@ -87,17 +79,6 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
     const acctKey = accountKeyFor(r.domain, r.company);
     const leadList = leadsFor(acctKey, r.domain);
     const leadCount = leadList.length;
-    const realFinal = parseScore(keys.finalScore ? extras[keys.finalScore] : undefined);
-    const score = realFinal != null
-      ? realFinal
-      : (demoEnabled
-        ? accountDemoScore({
-            mau: keys.mau ? extras[keys.mau] : undefined,
-            category: keys.category ? extras[keys.category] : undefined,
-            subCategory: keys.subCategory ? extras[keys.subCategory] : undefined,
-            leadCount,
-          })
-        : null);
     const dnc = r.dnc
       || manualDnc.has(r.domain)
       || manualDnc.has(normalizeDomain(r.domain))
@@ -117,13 +98,13 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
             tags: tagsFor(r.domain),
             leadCount,
             leadList,
-            score,
             verified: verified.has(r.domain) || verified.has(normalizeDomain(r.domain)),
             junk: junkSet.has(r.domain) || junkSet.has(normalizeDomain(r.domain)),
             inSheet: sheetKeys.has(acctKey),
             addedOn: keys.addedOn ? String(extras[keys.addedOn] || "") : "",
             syncedAt: now,
           },
+          $setOnInsert: { score: 0 },
         },
         upsert: true,
       },
