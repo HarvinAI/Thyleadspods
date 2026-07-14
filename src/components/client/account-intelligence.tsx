@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
-import { Loader2, RefreshCw, ExternalLink, Search, DollarSign, Users as UsersIcon, TrendingUp, Briefcase, AlertTriangle, X, Newspaper, Plus, Star, Check, ChevronDown, Save } from "lucide-react";
+import { Loader2, RefreshCw, ExternalLink, Search, DollarSign, Users as UsersIcon, TrendingUp, Briefcase, AlertTriangle, X, Newspaper, Plus, Star, Check, ChevronDown, Save, Flame, Clock, ArrowUpRight, Radio } from "lucide-react";
 
 type WindowDays = 7 | 14 | 30 | 60;
 const BATCH_SIZE = 40;
@@ -82,11 +82,6 @@ function fmtDate(iso: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-function dayStamp(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 type AcctScore = {
   account: AccountWithNews;
   perCat: Record<string, NewsItem[]>;
@@ -94,6 +89,27 @@ type AcctScore = {
   signals: SignalKey[];
   latest: NewsItem | null;
 };
+
+type FeedItem = {
+  account: AccountWithNews;
+  item: NewsItem;
+  sig: (typeof SIGNALS)[number];
+  score: number;
+  ts: number;
+};
+
+function timeAgo(ms: number): string {
+  if (!ms) return "";
+  const diff = Date.now() - ms;
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return mins <= 1 ? "just now" : `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 7) return `${days}d ago`;
+  const wks = Math.floor(days / 7);
+  return `${wks}w ago`;
+}
 
 export default function AccountIntelligence({ projectId, actorEmail, readOnly = false }: { projectId: string; actorEmail: string; readOnly?: boolean }) {
   const { data, loading, error, refresh: load } = useCachedFetch<Payload>(actorEmail ? `/api/accounts/intelligence?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}` : null);
@@ -267,35 +283,27 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
     return out;
   }, [scopedScored]);
 
-  // Daily news-count series for the top-3 accounts (graph). When a chart filter
-  // is active, rank + count only that signal's news.
-  const chart = useMemo(() => {
+  // Live news feed — every in-window signal, newest first, with its account +
+  // signal metadata. Drives the redesigned attention-grabbing feed & ticker.
+  const feed = useMemo<FeedItem[]>(() => {
+    const catToSig = new Map(SIGNALS.map((s) => [s.cat, s]));
     const cat = chartSignal === "all" ? null : SIGNAL_BY_KEY[chartSignal].cat;
-    const pool = cat ? scopedScored.filter((a) => (a.perCat[cat] || []).length > 0) : scopedScored.filter((a) => a.score > 0);
-    const top = [...pool].sort((a, b) => (cat ? (b.perCat[cat] || []).length - (a.perCat[cat] || []).length : b.score - a.score)).slice(0, 3);
-    const points = Math.min(windowDays, 30);
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const start = today.getTime() - (points - 1) * 86_400_000;
-    const labels: string[] = [];
-    const dayKeys: string[] = [];
-    for (let i = 0; i < points; i++) {
-      const ms = start + i * 86_400_000;
-      dayKeys.push(dayStamp(ms));
-      const d = new Date(ms);
-      labels.push(`${d.getMonth() + 1}/${d.getDate()}`);
-    }
-    const series = top.map((a, idx) => {
-      const counts = new Map<string, number>();
+    const out: FeedItem[] = [];
+    for (const a of scopedScored) {
       for (const it of a.account.items) {
         if (!isInWindow(it.publishedAt)) continue;
         if (cat && it.category !== cat) continue;
-        const k = dayStamp(Date.parse(it.publishedAt));
-        counts.set(k, (counts.get(k) || 0) + 1);
+        const sig = catToSig.get(it.category);
+        if (!sig) continue;
+        out.push({ account: a.account, item: it, sig, score: a.score, ts: Date.parse(it.publishedAt || "") || 0 });
       }
-      return { name: a.account.company || a.account.domain, color: ["#6800FF", "#0ea5e9", "#e11d48"][idx] || "#64748b", values: dayKeys.map((k) => counts.get(k) || 0) };
-    });
-    return { labels, series };
-  }, [scopedScored, windowDays, isInWindow, chartSignal]);
+    }
+    out.sort((x, y) => y.ts - x.ts);
+    return out;
+  }, [scopedScored, isInWindow, chartSignal]);
+
+  // Newest headlines for the breaking-news ticker.
+  const ticker = useMemo(() => feed.slice(0, 12), [feed]);
 
   // Bottom table rows: search + active signal filter, ranked by score.
   const rows = useMemo(() => {
@@ -358,6 +366,35 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
       </div>
       {refreshMsg && <div className="text-[11.5px] text-slate-500">{refreshMsg}</div>}
 
+      <style>{`
+@keyframes aiMarquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+.ai-marquee { animation: aiMarquee 42s linear infinite; }
+.ai-marquee:hover { animation-play-state: paused; }
+@keyframes aiFlash { 0% { box-shadow: 0 0 0 0 rgba(104,0,255,0.40); } 70% { box-shadow: 0 0 0 7px rgba(104,0,255,0); } 100% { box-shadow: 0 0 0 0 rgba(104,0,255,0); } }
+.ai-flash { animation: aiFlash 2.1s ease-out 2; }
+@keyframes aiPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+.ai-pulse { animation: aiPulse 1.3s ease-in-out infinite; }
+`}</style>
+
+      {/* ── Breaking-news ticker ── */}
+      {ticker.length > 0 && (
+        <div className="relative overflow-hidden rounded-xl bg-slate-900 shadow-sm">
+          <div className="absolute left-0 top-0 bottom-0 z-10 flex items-center gap-1.5 px-3 bg-gradient-to-r from-rose-600 to-rose-500 text-white text-[11px] font-bold uppercase tracking-wide">
+            <Radio size={12} className="ai-pulse" /> Breaking
+          </div>
+          <div className="pointer-events-none absolute right-0 top-0 bottom-0 z-10 w-12 bg-gradient-to-l from-slate-900 to-transparent" />
+          <div className="ai-marquee flex items-center gap-9 py-2 pl-32 whitespace-nowrap w-max">
+            {[...ticker, ...ticker].map((f, i) => (
+              <a key={i} href={f.item.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-[12px] hover:opacity-100 opacity-90">
+                <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: f.sig.color }} />
+                <span className="font-bold text-white">{f.account.company || f.account.domain}</span>
+                <span className="text-slate-300 truncate max-w-[420px]">{f.item.title}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* ── Top: weightage cards + graph (left) · Top-Accounts (right) ── */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
         <div className="xl:col-span-2 flex flex-col gap-4">
@@ -386,34 +423,45 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
             })}
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-            <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
-              <h3 className="text-[13px] font-bold text-slate-900">Top accounts — signal activity</h3>
-              <div className="flex items-center gap-3">
-                <div className="hidden sm:flex items-center gap-3 text-[10.5px]">
-                  {chart.series.map((s) => <span key={s.name} className="inline-flex items-center gap-1 text-slate-600"><span className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} /><span className="truncate max-w-[110px]">{s.name}</span></span>)}
-                </div>
-                <div className="relative">
-                  <button onClick={() => setChartFilterOpen((v) => !v)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">{chartSignal === "all" ? "Filters" : SIGNAL_BY_KEY[chartSignal].label} <ChevronDown size={12} /></button>
-                  {chartFilterOpen && (
-                    <>
-                      <div className="fixed inset-0 z-40" onClick={() => setChartFilterOpen(false)} />
-                      <div className="absolute right-0 top-9 z-50 w-48 bg-white border border-slate-200 rounded-lg shadow-xl py-1">
-                        <button onClick={() => { setChartSignal("all"); setChartFilterOpen(false); }} className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-slate-50 ${chartSignal === "all" ? "text-[#6800FF] font-semibold" : "text-slate-700"}`}>All signals</button>
-                        {SIGNALS.map((s) => (
-                          <button key={s.key} onClick={() => { setChartSignal(s.key); setChartFilterOpen(false); }} className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-slate-50 inline-flex items-center gap-2 ${chartSignal === s.key ? "font-semibold" : "text-slate-700"}`} style={chartSignal === s.key ? { color: s.color } : undefined}>
-                            <span className="w-2 h-2 rounded-full" style={{ background: s.color }} /> {s.label}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
+          <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
+            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500" />
+                </span>
+                <h3 className="text-[13px] font-bold text-slate-900">Live Signal Feed</h3>
+                <span className="text-[11px] text-slate-400 hidden sm:inline">{feed.length} signals · last {windowDays}d</span>
+              </div>
+              <div className="relative">
+                <button onClick={() => setChartFilterOpen((v) => !v)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">{chartSignal === "all" ? "All signals" : SIGNAL_BY_KEY[chartSignal].label} <ChevronDown size={12} /></button>
+                {chartFilterOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setChartFilterOpen(false)} />
+                    <div className="absolute right-0 top-9 z-50 w-48 bg-white border border-slate-200 rounded-lg shadow-xl py-1">
+                      <button onClick={() => { setChartSignal("all"); setChartFilterOpen(false); }} className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-slate-50 ${chartSignal === "all" ? "text-[#6800FF] font-semibold" : "text-slate-700"}`}>All signals</button>
+                      {SIGNALS.map((s) => (
+                        <button key={s.key} onClick={() => { setChartSignal(s.key); setChartFilterOpen(false); }} className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-slate-50 inline-flex items-center gap-2 ${chartSignal === s.key ? "font-semibold" : "text-slate-700"}`} style={chartSignal === s.key ? { color: s.color } : undefined}>
+                          <span className="w-2 h-2 rounded-full" style={{ background: s.color }} /> {s.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
-            <div className="mt-1">
-              <SignalLineChart labels={chart.labels} series={chart.series} />
-            </div>
+            {feed.length === 0 ? (
+              <div className="h-[300px] flex flex-col items-center justify-center gap-2 text-center px-6">
+                <Newspaper size={26} className="text-slate-300" />
+                <p className="text-[12.5px] text-slate-400">No signals in this window yet — hit <span className="font-semibold text-slate-500">Refresh news</span> to pull the latest.</p>
+              </div>
+            ) : (
+              <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[560px] overflow-y-auto">
+                {feed.slice(0, 60).map((f, i) => (
+                  <FeedCard key={`${f.account.domain}-${i}`} f={f} fresh={Date.now() - f.ts < 72 * 3600 * 1000} onOpen={openAccount} />
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -584,71 +632,35 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
   );
 }
 
-function SignalLineChart({ labels, series }: { labels: string[]; series: Array<{ name: string; color: string; values: number[] }> }) {
-  const [hovered, setHovered] = useState<number | null>(null);
-  if (series.length === 0 || labels.length === 0) {
-    return <div className="h-[320px] flex items-center justify-center text-[12px] text-slate-400">No signal activity in this window yet — click “Refresh news”.</div>;
-  }
-  const w = 720, h = 320, padL = 26, padR = 12, padT = 10, padB = 26;
-  const innerW = w - padL - padR, innerH = h - padT - padB;
-  const max = Math.max(1, ...series.flatMap((s) => s.values));
-  const n = labels.length;
-  const xFor = (i: number) => padL + (i / Math.max(1, n - 1)) * innerW;
-  const yFor = (v: number) => padT + innerH - (v / max) * innerH;
-  const path = (arr: number[]) => arr.map((v, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(v).toFixed(1)}`).join(" ");
-  const areaPath = (arr: number[]) => `${path(arr)} L${xFor(n - 1).toFixed(1)},${(padT + innerH).toFixed(1)} L${xFor(0).toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
-  const ticks = 4;
-  const band = innerW / Math.max(1, n - 1);
-  const dayTotal = (i: number) => series.reduce((s, ser) => s + (ser.values[i] || 0), 0);
-  const maxTotal = Math.max(1, ...labels.map((_, i) => dayTotal(i)));
-  const rate = (i: number) => { const t = dayTotal(i); return t === 0 ? "Quiet" : t >= 0.66 * maxTotal ? "Hot" : t >= 0.33 * maxTotal ? "Warm" : "Light"; };
-  const tw = 156, rowH = 14, th = 22 + (series.length + 1) * rowH;
-  const tx = hovered === null ? 0 : Math.min(Math.max(xFor(hovered) + 10, padL), w - tw - 4);
-  const ty = padT + 2;
+function FeedCard({ f, fresh, onOpen }: { f: FeedItem; fresh: boolean; onOpen: (domain: string) => void }) {
+  const s = f.sig;
+  const Icon = s.icon;
+  const amt = extractAmount(`${f.item.title} ${f.item.snippet}`);
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto" onMouseLeave={() => setHovered(null)}>
-      <defs>
-        {series.map((s, idx) => (
-          <linearGradient key={s.name} id={`sig-${idx}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={s.color} stopOpacity="0.16" />
-            <stop offset="100%" stopColor={s.color} stopOpacity="0" />
-          </linearGradient>
-        ))}
-      </defs>
-      {Array.from({ length: ticks + 1 }, (_, i) => {
-        const y = padT + (i / ticks) * innerH;
-        const value = Math.round(max - (i / ticks) * max);
-        return (
-          <g key={i}>
-            <line x1={padL} x2={padL + innerW} y1={y} y2={y} stroke="#e2e8f0" strokeDasharray="2 3" />
-            <text x={padL - 5} y={y + 3} textAnchor="end" fontSize="9" fill="#94a3b8">{value}</text>
-          </g>
-        );
-      })}
-      {labels.map((lbl, i) => (i % Math.ceil(n / 8 || 1) === 0 ? <text key={i} x={xFor(i)} y={padT + innerH + 14} fontSize="8.5" fill={hovered === i ? "#0f172a" : "#94a3b8"} fontWeight={hovered === i ? 700 : 400} textAnchor="middle">{lbl}</text> : null))}
-      {series.map((s, idx) => <path key={`a-${s.name}`} d={areaPath(s.values)} fill={`url(#sig-${idx})`} stroke="none" />)}
-      {series.map((s) => <path key={s.name} d={path(s.values)} fill="none" stroke={s.color} strokeWidth={1.8} strokeLinejoin="round" />)}
-      {series.map((s) => s.values.map((v, i) => v > 0 ? <circle key={`${s.name}-${i}`} cx={xFor(i)} cy={yFor(v)} r={2.4} fill="#fff" stroke={s.color} strokeWidth={1.5} /> : null))}
-      {hovered !== null && (
-        <g>
-          <line x1={xFor(hovered)} x2={xFor(hovered)} y1={padT} y2={padT + innerH} stroke="#cbd5e1" strokeDasharray="3 3" />
-          {series.map((s) => <circle key={`hv-${s.name}`} cx={xFor(hovered)} cy={yFor(s.values[hovered])} r={3.6} fill={s.color} stroke="#fff" strokeWidth={1.5} />)}
-          <rect x={tx} y={ty} width={tw} height={th} rx={7} fill="#0f172a" opacity="0.93" />
-          <text x={tx + 9} y={ty + 14} fontSize="9.5" fontWeight={700} fill="#fff">{labels[hovered]}</text>
-          <text x={tx + tw - 9} y={ty + 14} fontSize="8.5" fontWeight={700} fill={dayTotal(hovered) >= 0.66 * maxTotal ? "#34d399" : dayTotal(hovered) >= 0.33 * maxTotal ? "#fbbf24" : "#94a3b8"} textAnchor="end">{rate(hovered)}</text>
-          {series.map((s, si) => (
-            <g key={`tt-${s.name}`}>
-              <circle cx={tx + 12} cy={ty + 24 + si * rowH} r={3} fill={s.color} />
-              <text x={tx + 20} y={ty + 27 + si * rowH} fontSize="9" fill="#cbd5e1">{s.name}</text>
-              <text x={tx + tw - 9} y={ty + 27 + si * rowH} fontSize="9.5" fontWeight={700} fill="#fff" textAnchor="end">{s.values[hovered]}</text>
-            </g>
-          ))}
-          <text x={tx + 9} y={ty + 27 + series.length * rowH} fontSize="9" fill="#94a3b8">Total signals</text>
-          <text x={tx + tw - 9} y={ty + 27 + series.length * rowH} fontSize="9.5" fontWeight={700} fill="#fff" textAnchor="end">{dayTotal(hovered)}</text>
-        </g>
-      )}
-      {labels.map((_, i) => <rect key={`band-${i}`} x={xFor(i) - band / 2} y={padT} width={band} height={innerH} fill="transparent" onMouseEnter={() => setHovered(i)} />)}
-    </svg>
+    <div className={`group relative rounded-xl border bg-white overflow-hidden transition-all hover:shadow-md hover:-translate-y-0.5 ${fresh ? "ai-flash" : ""}`} style={{ borderColor: `${s.color}26` }}>
+      <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: s.color }} />
+      <div className="pl-3.5 pr-3 py-2.5">
+        <div className="flex items-center justify-between gap-2 mb-1.5">
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ color: s.color, background: `${s.color}12` }}><Icon size={11} /> {s.label}</span>
+          <span className="inline-flex items-center gap-1.5 shrink-0">
+            {fresh && <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-rose-600 bg-rose-50 border border-rose-100 px-1 py-0.5 rounded ai-pulse"><Flame size={9} /> NEW</span>}
+            <span className="inline-flex items-center gap-1 text-[10px] text-slate-400"><Clock size={10} /> {timeAgo(f.ts)}</span>
+          </span>
+        </div>
+        <a href={f.item.url} target="_blank" rel="noopener noreferrer" className="block">
+          <p className="text-[12.5px] font-semibold text-slate-800 leading-snug line-clamp-2 group-hover:text-[#6800FF]">{amt && <span className="text-[#6800FF] font-extrabold mr-1">{amt}</span>}{f.item.title}</p>
+        </a>
+        <div className="flex items-center gap-2 mt-2">
+          <button onClick={() => onOpen(f.account.domain)} className="flex items-center gap-1.5 min-w-0 group/acct">
+            <CompanyAvatar domain={f.account.domain} company={f.account.company} size={18} />
+            <span className="text-[11px] font-medium text-slate-600 truncate max-w-[140px] group-hover/acct:text-[#6800FF]">{f.account.company || f.account.domain}</span>
+          </button>
+          <span className="text-[10px] text-slate-300">·</span>
+          <span className="text-[10px] text-slate-400 truncate min-w-0">{f.item.source}</span>
+          <ArrowUpRight size={12} className="ml-auto text-slate-300 group-hover:text-[#6800FF] shrink-0" />
+        </div>
+      </div>
+    </div>
   );
 }
 
