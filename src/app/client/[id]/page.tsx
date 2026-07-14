@@ -2198,6 +2198,16 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
       window.removeEventListener("focus", onVisible);
     };
   }, [load]);
+  // Re-rank in Account Intelligence changes account scores — refetch so the
+  // Accounts / Verified tables show the new score without a full reload.
+  useEffect(() => {
+    const onScores = (e: Event) => {
+      const pid = (e as CustomEvent).detail?.projectId;
+      if (!pid || pid === projectId) { ACCOUNTS_CACHE.delete(cacheKey); void load(); }
+    };
+    window.addEventListener("accounts-scores-updated", onScores as EventListener);
+    return () => window.removeEventListener("accounts-scores-updated", onScores as EventListener);
+  }, [load, cacheKey, projectId]);
   return { data, loading, refreshing, error, refresh: load, setData };
 }
 

@@ -137,7 +137,12 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor: actorEmail, projectId, weights, accountScores: accountScores || [] }),
       });
-      if (res.ok) { setWeightsDirty(false); setRefreshMsg("Weights saved — accounts re-ranked (updated in Data Building & Verified)"); setTimeout(() => setRefreshMsg(""), 4000); }
+      if (res.ok) {
+        setWeightsDirty(false);
+        setRefreshMsg("Weights saved — accounts re-ranked (updated in Data Building & Verified)");
+        setTimeout(() => setRefreshMsg(""), 4000);
+        try { window.dispatchEvent(new CustomEvent("accounts-scores-updated", { detail: { projectId } })); } catch { /* noop */ }
+      }
       else { const j = await res.json().catch(() => ({})); setRefreshMsg(j.error || "Save failed"); setTimeout(() => setRefreshMsg(""), 4000); }
     } finally { setSavingWeights(false); }
   }
