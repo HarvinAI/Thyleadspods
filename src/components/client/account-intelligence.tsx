@@ -62,16 +62,22 @@ function extractAmount(text: string): string {
 }
 
 function CompanyAvatar({ domain, company, size = 28 }: { domain: string; company?: string; size?: number }) {
-  const [errored, setErrored] = useState(false);
+  // Try the crisp Clearbit logo first, fall back to Google's favicon service
+  // (which resolves an icon for almost any domain), and only then to initials.
+  const [stage, setStage] = useState(0);
+  useEffect(() => { setStage(0); }, [domain]);
   const letter = (company || domain || "?").trim().charAt(0).toUpperCase();
-  if (errored || !domain) {
+  if (!domain || stage >= 2) {
     return (
       <span className="inline-flex items-center justify-center rounded-md bg-[#f0e6ff] text-[#6800FF] font-bold shrink-0" style={{ width: size, height: size, fontSize: size * 0.42 }}>{letter}</span>
     );
   }
+  const src = stage === 0
+    ? `https://logo.clearbit.com/${domain}`
+    : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={`https://logo.clearbit.com/${domain}`} alt="" width={size} height={size} className="rounded-md object-contain bg-white border border-slate-100 shrink-0" onError={() => setErrored(true)} />
+    <img key={stage} src={src} alt="" width={size} height={size} className="rounded-md object-contain bg-white border border-slate-100 shrink-0" onError={() => setStage((s) => s + 1)} />
   );
 }
 
@@ -362,13 +368,9 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
       </div>
 
       {/* ── Top News (left) · News Mix donut (right) ── */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-stretch">
         <div className="xl:col-span-2 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
           <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500" />
-            </span>
             <h3 className="text-[14px] font-bold text-slate-900">Top News</h3>
             <span className="text-[11px] text-slate-400">last {windowDays} days</span>
           </div>
@@ -410,7 +412,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col">
+        <div className="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col h-full">
           <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
             <h3 className="text-[14px] font-bold text-slate-900">News Mix</h3>
             <div className="relative">
@@ -433,7 +435,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
               )}
             </div>
           </div>
-          <div className="p-4 flex flex-col items-center gap-4">
+          <div className="p-4 flex-1 flex flex-col items-center justify-center gap-4">
             <NewsDonut data={donutData} />
             <div className="w-full space-y-1.5">
               {donutData.length === 0 ? (
