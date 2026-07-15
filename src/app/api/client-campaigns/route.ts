@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
+import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import { createSmartleadCampaign, addSmartleadSequences } from "@/lib/smartlead";
 import { isDemoProject, demoClientCampaigns } from "@/lib/demo-data";
 import UserModel from "@/lib/models/user";
@@ -29,10 +30,15 @@ export async function GET(req: NextRequest) {
   const filter: Record<string, unknown> = { projectId };
   if (!includeArchived) filter.archived = { $ne: true };
   const campaigns = await ClientCampaign.find(filter).sort({ createdAt: -1 }).lean();
+  const localIds = campaigns.map((c) => c.id as string).filter(Boolean);
+  const snaps = localIds.length
+    ? await CampaignSnapshot.find({ localId: { $in: localIds } }).select("localId totalLeads").lean<Array<{ localId: string; totalLeads?: number }>>()
+    : [];
+  const leadsByLocal = new Map(snaps.map((s) => [s.localId, s.totalLeads || 0]));
   const sanitized = campaigns.map((c: Record<string, unknown>) => {
     const { _id, __v, ...rest } = c;
     void _id; void __v;
-    return rest;
+    return { ...rest, snapshotLeads: leadsByLocal.get(c.id as string) || 0 };
   });
   return NextResponse.json({ campaigns: sanitized });
 }

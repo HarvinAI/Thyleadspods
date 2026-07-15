@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { X, Loader2, Pencil, Download, ArrowLeft, ChevronRight, Send, MessageSquare, Calendar, CheckCircle2, ThumbsUp, ThumbsDown, Activity, Layers, Users, BarChart3, FileText, Sparkles, Settings, ThumbsUp as PositiveIcon } from "lucide-react";
+import { X, Loader2, Pencil, Download, ArrowLeft, ChevronRight, Send, MessageSquare, Calendar, CheckCircle2, ThumbsUp, ThumbsDown, Activity, Layers, Users, BarChart3, FileText, Sparkles, Settings, ThumbsUp as PositiveIcon, Building2, Globe, Briefcase, Mail } from "lucide-react";
 import type { LocalCampaign } from "@/components/client/campaign-details";
 import CampaignSettingsPanel from "@/components/client/campaign-settings-panel";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
@@ -61,17 +61,23 @@ type CampaignAccount = {
   signals?: Record<SignalKey, SignalDetail> | null;
   leadCount?: number;
 };
+type LeadActivity = { step: number; sentAt: string; subject: string; opened: boolean; replied: boolean };
 type CampaignLead = {
   email: string; firstName: string; lastName: string; company: string; title: string;
   status: string; lastRepliedAt: string | null; repliedCount: number; domain: string;
   sentCount?: number; lastSeqSent?: number; opened?: boolean; lastMessage?: string;
+  activities?: LeadActivity[];
 };
+type AudienceSequence = { step: number; delayDays?: number; subject?: string; body?: string };
+type AudienceSender = { fromName?: string; fromEmail?: string };
 type Audience = {
   configured: boolean;
   syncing?: boolean;
   totalLeads: number;
   leadsShown: number;
   sequenceSteps?: number;
+  sequences?: AudienceSequence[];
+  emailAccounts?: AudienceSender[];
   leads: CampaignLead[];
   accounts: CampaignAccount[];
   coverage: { accountsInCampaign: number; accountsMatched: number; accountsWithSignals: number; leadsTotal: number };
@@ -874,9 +880,10 @@ function TemplatesTab({ sequences, fallback, syncing }: { sequences: SeqStep[]; 
 // ── Performance: campaign completion + lead breakdown + sender accounts ──
 function PerformanceTab({ sl, slLoading, campaign, analytics }: { sl: SmartleadDetail | null; slLoading: boolean; campaign: LocalCampaign; analytics: { sent: number; uniqueOpens: number; uniqueReplies: number; positive: number; bounces: number; total: number; meetingsBooked: number; signups: number } }) {
   const a = analytics;
+  const isCompleted = campaign.status === "completed" || campaign.status === "archived";
   const total = a.total || campaign.targetLeads || 0;
   const contacted = a.sent;
-  const completion = total ? Math.min(100, Math.round((contacted / total) * 100)) : 0;
+  const completion = isCompleted ? 100 : (total ? Math.min(100, Math.round((contacted / total) * 100)) : 0);
   const rate = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : "—");
   const accts = sl?.emailAccounts || [];
   const blocked = accts.filter((x) => x.blocked).length;
@@ -895,7 +902,7 @@ function PerformanceTab({ sl, slLoading, campaign, analytics }: { sl: SmartleadD
             <Row label="Replied" value={a.uniqueReplies.toLocaleString()} />
             <Row label="Positive Replies" value={a.positive.toLocaleString()} />
             <Row label="Meetings Booked" value={a.meetingsBooked.toLocaleString()} />
-            <Row label="Yet to be Contacted" value={Math.max(0, total - contacted).toLocaleString()} />
+            <Row label="Yet to be Contacted" value={(isCompleted ? 0 : Math.max(0, total - contacted)).toLocaleString()} />
           </div>
         </div>
         {/* Email reach */}
@@ -1048,6 +1055,7 @@ function leadInitials(name: string): string {
 function LeadListTab({ audience, loading }: { audience: Audience | null; loading: boolean }) {
   const [q, setQ] = useState("");
   const [tab, setTab] = useState("all");
+  const [detailLead, setDetailLead] = useState<CampaignLead | null>(null);
   if (loading || !audience) return <TabLoading />;
   if (!audience.configured) return <Empty text="Link a campaign to see its leads." />;
   if (audience.leads.length === 0) return <Empty text={audience.syncing ? "Syncing campaign leads — they appear within ~30s." : "No leads in this campaign yet."} />;
@@ -1088,7 +1096,7 @@ function LeadListTab({ audience, loading }: { audience: Audience | null; loading
                 const pct = cat === "completed" ? 100 : cat === "not_contacted" ? 0 : steps > 0 ? Math.min(100, Math.round((reached / steps) * 100)) : 50;
                 const name = [l.firstName, l.lastName].filter(Boolean).join(" ") || l.email.split("@")[0];
                 return (
-                  <tr key={l.email + i} className="border-t border-slate-50 hover:bg-slate-50/60">
+                  <tr key={l.email + i} onClick={() => setDetailLead(l)} className="border-t border-slate-50 hover:bg-violet-50/50 cursor-pointer">
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
                         <span className="shrink-0 w-8 h-8 rounded-full grid place-items-center text-[11px] font-bold text-white" style={{ background: avatarColor(l.email) }}>{leadInitials(name)}</span>
@@ -1120,7 +1128,130 @@ function LeadListTab({ audience, loading }: { audience: Audience | null; loading
           </table>
         </div>
       </div>
+      {detailLead && (
+        <LeadDetailPanel lead={detailLead} sequences={audience.sequences || []} senders={audience.emailAccounts || []} steps={steps} onClose={() => setDetailLead(null)} />
+      )}
     </div>
+  );
+}
+
+function LeadDetailPanel({ lead, sequences, senders, steps, onClose }: { lead: CampaignLead; sequences: AudienceSequence[]; senders: AudienceSender[]; steps: number; onClose: () => void }) {
+  const [tab, setTab] = useState<"timeline" | "sequence" | "log" | "senders">("timeline");
+  const name = [lead.firstName, lead.lastName].filter(Boolean).join(" ") || lead.email.split("@")[0];
+  const cat = leadCategory(lead);
+  const done = cat === "completed";
+  const reached = done && steps > 0 ? steps : (lead.lastSeqSent || lead.sentCount || 0);
+  const acts = (lead.activities && lead.activities.length > 0)
+    ? [...lead.activities].sort((a, b) => (a.step - b.step) || Date.parse(a.sentAt || "") - Date.parse(b.sentAt || ""))
+    : Array.from({ length: reached }, (_, i) => ({ step: i + 1, sentAt: "", subject: sequences.find((s) => s.step === i + 1)?.subject || "", opened: false, replied: false }));
+  const fmtTs = (iso: string) => { if (!iso) return ""; const d = new Date(iso); return Number.isFinite(d.getTime()) ? d.toLocaleString("en-US", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : ""; };
+  const seqPct = steps > 0 ? Math.min(100, Math.round((reached / steps) * 100)) : (done ? 100 : 0);
+  const sender = senders[0];
+  const tabs = [{ k: "timeline", label: "Activity Timeline" }, { k: "sequence", label: "Sequence Details" }, { k: "log", label: "Activity Log" }, { k: "senders", label: "Sender Accounts" }] as const;
+  return (
+    <>
+      <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[1px]" onClick={onClose} />
+      <div className="fixed z-50 top-0 right-0 h-full w-full max-w-xl bg-white shadow-2xl border-l border-slate-200 flex flex-col">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="shrink-0 w-11 h-11 rounded-full grid place-items-center text-[14px] font-bold text-white" style={{ background: avatarColor(lead.email) }}>{leadInitials(name)}</span>
+            <div className="min-w-0">
+              <h3 className="text-[17px] font-extrabold text-slate-900 truncate">{name}</h3>
+              <p className="text-[12.5px] text-[#6800FF] truncate">{lead.email}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><X size={18} /></button>
+        </div>
+        <div className="px-5 py-2.5 border-b border-slate-100 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-slate-500">
+          {lead.company && <span className="inline-flex items-center gap-1"><Building2 size={12} /> {lead.company}</span>}
+          {lead.domain && <span className="inline-flex items-center gap-1"><Globe size={12} /> {lead.domain}</span>}
+          {lead.title && <span className="inline-flex items-center gap-1"><Briefcase size={12} /> {lead.title}</span>}
+        </div>
+        <div className="px-5 border-b border-slate-100 flex items-center gap-4 text-[12.5px] font-semibold overflow-x-auto">
+          {tabs.map((t) => (
+            <button key={t.k} onClick={() => setTab(t.k)} className={`py-2.5 border-b-2 whitespace-nowrap transition-colors ${tab === t.k ? "border-[#6800FF] text-[#6800FF]" : "border-transparent text-slate-500 hover:text-slate-800"}`}>{t.label}</button>
+          ))}
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          {tab === "timeline" && (
+            acts.length === 0 ? <Empty text="No activity recorded for this lead yet." /> : (
+              <div className="relative pl-6">
+                <span className="absolute left-[7px] top-1 bottom-1 w-px bg-slate-200" />
+                {[...acts].reverse().map((a, i) => (
+                  <div key={i} className="relative mb-4 last:mb-0">
+                    <span className="absolute -left-6 top-0.5 w-3.5 h-3.5 rounded-full bg-[#6800FF]/15 border-2 border-[#6800FF] grid place-items-center"><Send size={7} className="text-[#6800FF]" /></span>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[12.5px] font-bold text-slate-900">{a.step === 1 ? "Initial email sent" : "Follow-up email sent"}</p>
+                      {a.sentAt && <span className="text-[10.5px] text-slate-400 shrink-0">{fmtTs(a.sentAt)}</span>}
+                    </div>
+                    <p className="text-[11px] text-slate-400">Email sequence {a.step}</p>
+                    <div className="mt-1.5 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
+                      <div className="flex items-center gap-2 text-[11px] text-slate-500 mb-1">{sender && <span className="font-medium text-slate-700">{sender.fromEmail}</span>}<span>→ {lead.email}</span></div>
+                      {a.subject && <p className="text-[12.5px] font-semibold text-slate-800">{a.subject}</p>}
+                      {(a.opened || a.replied) && <div className="mt-1 flex gap-2 text-[10.5px]">{a.opened && <span className="text-sky-600 font-semibold">Opened</span>}{a.replied && <span className="text-emerald-600 font-semibold">Replied</span>}</div>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          )}
+          {tab === "sequence" && (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-slate-200 p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-[13px] font-bold text-slate-900">{done ? "Completed" : cat === "not_contacted" ? "Not started" : "In progress"} ({seqPct}%)</span>
+                  <span className="text-[11.5px] text-slate-500">{Math.min(reached, steps || reached)} / {steps || reached} sequences {done ? "completed" : "sent"}</span>
+                </div>
+                <div className="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${seqPct}%` }} /></div>
+              </div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Sequence Steps</p>
+              {(sequences.length > 0 ? sequences : Array.from({ length: steps }, (_, i) => ({ step: i + 1, subject: "" }))).map((s) => {
+                const a = acts.find((x) => x.step === s.step);
+                const sent = !!a;
+                return (
+                  <div key={s.step} className="flex items-start gap-3">
+                    <span className={`mt-0.5 w-6 h-6 rounded-lg grid place-items-center shrink-0 ${sent ? "bg-emerald-50 text-emerald-600" : "bg-slate-100 text-slate-400"}`}>{sent ? <CheckCircle2 size={14} /> : <Mail size={13} />}</span>
+                    <div className="min-w-0">
+                      <p className="text-[12.5px] font-semibold text-slate-800">Step {s.step}: Email</p>
+                      <p className="text-[11.5px] text-slate-400">{sent ? (a?.sentAt ? `Sent on ${fmtTs(a.sentAt)}` : "Sent") : "Not sent yet"}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {tab === "log" && (
+            <div className="space-y-3">
+              <p className="text-[12.5px] font-bold text-slate-800">Lead Activity Log ({acts.length})</p>
+              {acts.length === 0 ? <Empty text="No activity yet." /> : [...acts].reverse().map((a, i) => (
+                <div key={i} className="flex items-start gap-2.5">
+                  <span className="mt-0.5 w-6 h-6 rounded-lg bg-[#6800FF]/10 text-[#6800FF] grid place-items-center shrink-0"><Mail size={12} /></span>
+                  <div>
+                    <p className="text-[12.5px] font-semibold text-slate-800">Lead Email Sent</p>
+                    <p className="text-[11.5px] text-slate-500">Email sent to lead — {lead.email}</p>
+                    {a.sentAt && <p className="text-[11px] text-slate-400">{fmtTs(a.sentAt)}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {tab === "senders" && (
+            <div>
+              <p className="text-[12.5px] text-slate-500 mb-3">Sender accounts through which this lead was contacted.</p>
+              {senders.length === 0 ? <Empty text="No sender accounts on record." /> : senders.map((s, i) => (
+                <div key={i} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 mb-2">
+                  <span className="w-9 h-9 rounded-lg bg-[#6800FF]/10 text-[#6800FF] grid place-items-center shrink-0"><Mail size={16} /></span>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Email account</p>
+                    <p className="text-[13px] font-semibold text-slate-800 truncate">{s.fromEmail || s.fromName || "—"}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </>
   );
 }
 

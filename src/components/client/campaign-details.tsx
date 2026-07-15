@@ -22,6 +22,7 @@ export type LocalCampaign = {
   targetLeads: number;
   targetMeetings: number;
   targetSignups: number;
+  snapshotLeads?: number;
   angles: string[];
   workingNotes: string;
   notWorkingNotes: string;
@@ -488,7 +489,8 @@ function CampaignCard({
   const liveTotal = row.liveTotal || 0;
   const liveReplies = row.liveReplies || 0;
   const liveBounces = row.liveBounces || 0;
-  const targetLeads = row.local?.targetLeads || 0;
+  const snapshotLeads = row.local?.snapshotLeads || 0;
+  const targetLeads = snapshotLeads || row.local?.targetLeads || 0;
   const targetMeetings = row.local?.targetMeetings || 0;
   const targetSignups = row.local?.targetSignups || 0;
 
@@ -517,7 +519,7 @@ function CampaignCard({
 
       {row.smartlead ? (
         <div className="mt-3 grid grid-cols-4 gap-1.5">
-          <LiveMini label="Leads" value={liveTotal} />
+          <LiveMini label="Leads" value={liveTotal || snapshotLeads} />
           <LiveMini label="Sent" value={liveSent} sub={liveTotal ? pct(liveSent, liveTotal) : undefined} />
           <LiveMini label="Replies" value={liveReplies} sub={liveSent ? pct(liveReplies, liveSent) : undefined} />
           <LiveMini label="Bounces" value={liveBounces} sub={liveSent ? pct(liveBounces, liveSent) : undefined} />
