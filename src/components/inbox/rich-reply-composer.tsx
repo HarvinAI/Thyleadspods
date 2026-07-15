@@ -7,6 +7,15 @@ const TIMEZONES = ["UTC", "America/New_York", "America/Chicago", "America/Denver
 
 export type ReplyAttachment = { name: string; type: string; dataBase64: string };
 
+// Normalise the editor's HTML so the recipient sees the same single paragraph gaps
+// the composer shows: drop stray empty lines, then put ONE blank line between
+// consecutive paragraph blocks.
+function spacedHtml(html: string): string {
+  if (!html) return "";
+  const cleaned = html.replace(/<(div|p)\b[^>]*>(?:\s|&nbsp;|<br\s*\/?>)*<\/\1>/gi, "");
+  return cleaned.replace(/<\/(div|p)>\s*(?=<(?:div|p)\b)/gi, "</$1><div><br></div>");
+}
+
 function ToolBtn({ onClick, title, children }: { onClick: () => void; title: string; children: React.ReactNode }) {
   return (
     <button type="button" title={title} onMouseDown={(e) => e.preventDefault()} onClick={onClick} className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors">
@@ -114,7 +123,7 @@ export function RichReplyComposer({
 
   async function scheduleSend() {
     if (!onSchedule || scheduling) return;
-    const html = editorRef.current?.innerHTML || "";
+    const html = spacedHtml(editorRef.current?.innerHTML || "");
     const text = editorRef.current?.textContent?.trim() || "";
     if (!text) { setError("Write a message before scheduling."); return; }
     if (!schedDate) { setError("Pick a date to schedule."); return; }
@@ -137,7 +146,7 @@ export function RichReplyComposer({
   }
 
   async function send() {
-    const html = editorRef.current?.innerHTML || "";
+    const html = spacedHtml(editorRef.current?.innerHTML || "");
     const text = editorRef.current?.textContent?.trim() || "";
     if (!text || sending) return;
     if (isForward && !toAddr.trim()) { setError("Add a recipient to forward to."); return; }
@@ -232,7 +241,7 @@ export function RichReplyComposer({
               suppressContentEditableWarning
               onInput={() => setEmpty(!editorRef.current?.textContent?.trim())}
               onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); void send(); } }}
-              className={`reply-editor px-4 py-3 text-[13.5px] text-slate-800 leading-relaxed overflow-y-auto focus:outline-none ${inline ? "flex-1 min-h-0" : "min-h-[200px] max-h-[420px]"}`}
+              className={`reply-editor px-4 py-3 text-[13.5px] text-slate-800 leading-relaxed overflow-y-auto focus:outline-none [&>div]:mt-4 [&>div:first-child]:mt-0 [&>p]:my-4 [&>p:first-child]:mt-0 ${inline ? "flex-1 min-h-0" : "min-h-[200px] max-h-[420px]"}`}
             />
             {empty && <span className="absolute left-4 top-3 text-[13.5px] text-slate-300 pointer-events-none">{isForward ? "Add a note…" : "Write your reply…"}</span>}
           </div>
