@@ -8,7 +8,7 @@ import { isDemoCampaignLocalId, demoCampaignAudience } from "@/lib/demo-data";
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
 
-type LeadActivity = { step: number; sentAt: string; subject: string; opened: boolean; replied: boolean };
+type LeadActivity = { step: number; sentAt: string; subject: string; body?: string; opened: boolean; replied: boolean };
 type Lead = { email: string; firstName: string; lastName: string; company: string; title: string; status: string; lastRepliedAt: string | null; repliedCount: number; domain: string; sentCount?: number; lastSeqSent?: number; opened?: boolean; lastMessage?: string; activities?: LeadActivity[] };
 
 // DB-only: campaign leads (from the snapshot) + the accounts they cover + each

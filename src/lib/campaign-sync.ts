@@ -76,7 +76,7 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
     // ── sequence breakup + daily reach from /statistics (parallel batches, bounded)
     const seq = new Map<number, { step: number; sent: number; opened: number; replied: number; bounced: number; unsubscribed: number }>();
     const days = new Map<string, { date: string; sent: number; replied: number }>();
-    const perLead = new Map<string, { step: number; subject: string; sentAt: string; opened: boolean; replied: boolean; activities: Array<{ step: number; sentAt: string; subject: string; opened: boolean; replied: boolean }> }>();
+    const perLead = new Map<string, { step: number; subject: string; sentAt: string; opened: boolean; replied: boolean; activities: Array<{ step: number; sentAt: string; subject: string; body: string; opened: boolean; replied: boolean }> }>();
     let statsSampled = false;
     const SBATCH = 3, SMAX = 12;
     for (let base = 0; base < SMAX; base += SBATCH) {
@@ -100,7 +100,7 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
             let cur = perLead.get(le);
             if (!cur) { cur = { step: 0, subject: "", sentAt: "", opened: false, replied: false, activities: [] }; perLead.set(le, cur); }
             const opened = !!r.open_time, replied = !!r.reply_time;
-            cur.activities.push({ step, sentAt: String(r.sent_time || ""), subject: String(r.email_subject || ""), opened, replied });
+            cur.activities.push({ step, sentAt: String(r.sent_time || ""), subject: String(r.email_subject || ""), body: String(r.email_message || "").slice(0, 6000), opened, replied });
             cur.opened = cur.opened || opened;
             cur.replied = cur.replied || replied;
             if (step >= cur.step) { cur.step = step; cur.subject = String(r.email_subject || cur.subject); cur.sentAt = String(r.sent_time || cur.sentAt); }
@@ -140,7 +140,9 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
       const opened = pl?.opened || false;
       const title = String(lead.job_title || (lead.custom_fields as Record<string, unknown> | undefined)?.title || "");
       const activities = (pl?.activities || []).slice().sort((x, y) => (x.step - y.step) || Date.parse(x.sentAt || "") - Date.parse(y.sentAt || ""));
-      return { email, firstName: String(lead.first_name || ""), lastName: String(lead.last_name || ""), company: String(lead.company_name || ""), title, status, lastRepliedAt: (map.last_replied_at as string) || null, repliedCount: Number(map.total_replied_count) || 0, domain: d, sentCount: lastSeqSent, lastSeqSent, opened, lastMessage: pl?.subject || "", activities };
+      const repliedFromActs = activities.filter((x) => x.replied).length;
+      const repliedCount = Number(map.total_replied_count) || repliedFromActs || 0;
+      return { email, firstName: String(lead.first_name || ""), lastName: String(lead.last_name || ""), company: String(lead.company_name || ""), title, status, lastRepliedAt: (map.last_replied_at as string) || null, repliedCount, replied: repliedCount > 0 || !!pl?.replied, domain: d, sentCount: lastSeqSent, lastSeqSent, opened, lastMessage: pl?.subject || "", activities };
     });
 
     // Never let a transient Smartlead failure (rate limit, timeout) wipe good

@@ -61,7 +61,7 @@ type CampaignAccount = {
   signals?: Record<SignalKey, SignalDetail> | null;
   leadCount?: number;
 };
-type LeadActivity = { step: number; sentAt: string; subject: string; opened: boolean; replied: boolean };
+type LeadActivity = { step: number; sentAt: string; subject: string; body?: string; opened: boolean; replied: boolean };
 type CampaignLead = {
   email: string; firstName: string; lastName: string; company: string; title: string;
   status: string; lastRepliedAt: string | null; repliedCount: number; domain: string;
@@ -1119,7 +1119,7 @@ function LeadListTab({ audience, loading }: { audience: Audience | null; loading
                     </td>
                     <td className="px-4 py-2.5"><span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ${m.pill}`}><span className="w-1.5 h-1.5 rounded-full bg-current opacity-70" />{m.label}</span></td>
                     <td className="px-4 py-2.5 text-center text-[11px] text-slate-500">
-                      {l.repliedCount > 0 ? <span className="text-emerald-600 font-semibold">{l.repliedCount} repl{l.repliedCount === 1 ? "y" : "ies"}</span> : l.opened ? <span className="text-slate-500">Opened</span> : <span className="text-slate-300">—</span>}
+                      {l.repliedCount > 0 ? <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold"><MessageSquare size={11} /> {l.repliedCount} repl{l.repliedCount === 1 ? "y" : "ies"}</span> : l.opened ? <span className="text-sky-600 font-medium">Opened</span> : <span className="text-slate-300">No reply</span>}
                     </td>
                   </tr>
                 );
@@ -1178,19 +1178,7 @@ function LeadDetailPanel({ lead, sequences, senders, steps, onClose }: { lead: C
               <div className="relative pl-6">
                 <span className="absolute left-[7px] top-1 bottom-1 w-px bg-slate-200" />
                 {[...acts].reverse().map((a, i) => (
-                  <div key={i} className="relative mb-4 last:mb-0">
-                    <span className="absolute -left-6 top-0.5 w-3.5 h-3.5 rounded-full bg-[#6800FF]/15 border-2 border-[#6800FF] grid place-items-center"><Send size={7} className="text-[#6800FF]" /></span>
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[12.5px] font-bold text-slate-900">{a.step === 1 ? "Initial email sent" : "Follow-up email sent"}</p>
-                      {a.sentAt && <span className="text-[10.5px] text-slate-400 shrink-0">{fmtTs(a.sentAt)}</span>}
-                    </div>
-                    <p className="text-[11px] text-slate-400">Email sequence {a.step}</p>
-                    <div className="mt-1.5 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
-                      <div className="flex items-center gap-2 text-[11px] text-slate-500 mb-1">{sender && <span className="font-medium text-slate-700">{sender.fromEmail}</span>}<span>→ {lead.email}</span></div>
-                      {a.subject && <p className="text-[12.5px] font-semibold text-slate-800">{a.subject}</p>}
-                      {(a.opened || a.replied) && <div className="mt-1 flex gap-2 text-[10.5px]">{a.opened && <span className="text-sky-600 font-semibold">Opened</span>}{a.replied && <span className="text-emerald-600 font-semibold">Replied</span>}</div>}
-                    </div>
-                  </div>
+                  <TimelineActivity key={i} a={a} senderEmail={sender?.fromEmail || ""} leadEmail={lead.email} fmtTs={fmtTs} />
                 ))}
               </div>
             )
@@ -1252,6 +1240,36 @@ function LeadDetailPanel({ lead, sequences, senders, steps, onClose }: { lead: C
         </div>
       </div>
     </>
+  );
+}
+
+function TimelineActivity({ a, senderEmail, leadEmail, fmtTs }: { a: LeadActivity; senderEmail: string; leadEmail: string; fmtTs: (iso: string) => string }) {
+  const [open, setOpen] = useState(false);
+  const html = sanitizeEmailHtml(a.body || "");
+  return (
+    <div className="relative mb-4 last:mb-0">
+      <span className="absolute -left-6 top-0.5 w-3.5 h-3.5 rounded-full bg-[#6800FF]/15 border-2 border-[#6800FF] grid place-items-center"><Send size={7} className="text-[#6800FF]" /></span>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[12.5px] font-bold text-slate-900">{a.step === 1 ? "Initial email sent" : "Follow-up email sent"}</p>
+        {a.sentAt && <span className="text-[10.5px] text-slate-400 shrink-0">{fmtTs(a.sentAt)}</span>}
+      </div>
+      <p className="text-[11px] text-slate-400">Email sequence {a.step}</p>
+      <div className="mt-1.5 rounded-lg border border-slate-200 bg-slate-50/70 overflow-hidden">
+        <div className="px-3 py-2">
+          <div className="flex items-center gap-2 text-[11px] text-slate-500 mb-1">{senderEmail && <span className="font-medium text-slate-700">{senderEmail}</span>}<span>→ {leadEmail}</span></div>
+          {a.subject && <p className="text-[12.5px] font-semibold text-slate-800">{a.subject}</p>}
+          {(a.opened || a.replied) && <div className="mt-1 flex gap-2 text-[10.5px]">{a.opened && <span className="text-sky-600 font-semibold">Opened</span>}{a.replied && <span className="text-emerald-600 font-semibold">Replied</span>}</div>}
+        </div>
+        {open && html && (
+          <div className="px-3 py-2.5 border-t border-slate-200 bg-white prose prose-sm max-w-none text-[12.5px] leading-[1.6] text-slate-700 [&_a]:text-[#6800FF] [&_p]:my-1.5" dangerouslySetInnerHTML={{ __html: html }} />
+        )}
+        {html ? (
+          <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center justify-center gap-1 px-3 py-1.5 text-[11.5px] font-semibold text-slate-600 hover:bg-slate-100 border-t border-slate-200">
+            {open ? "Hide message" : "Show full message"} <ChevronRight size={12} className={`transition-transform ${open ? "rotate-90" : ""}`} />
+          </button>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
