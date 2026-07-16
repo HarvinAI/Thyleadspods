@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, Flame, Snowflake, Thermometer, CircleDot, ExternalLink, RefreshCw, Save } from "lucide-react";
+import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, RefreshCw, Save, ChevronRight, ChevronDown, LayoutGrid, List as ListIcon, Mail } from "lucide-react";
 import { htmlToPlainPreview, parseEmailFile, templateBodyToHtml, htmlToReadableText, readableTextToHtml, type Temperature } from "@/lib/templates-helpers";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { templatesKey } from "@/lib/tab-endpoints";
@@ -35,7 +35,6 @@ type TemplateRow = {
   lastSeenInSmartleadAt: string | null;
 };
 
-type SyncSummary = { created: number; updated: number; total: number; campaigns: number } | null;
 
 type SmartleadCampaignLite = { id: number; name: string; status: string };
 
@@ -73,14 +72,14 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
   );
   const templates = useMemo<TemplateRow[]>(() => data?.templates || [], [data]);
   const smartleadConfigured = !!data?.smartleadConfigured;
-  const [syncSummary] = useState<SyncSummary>(null);
   const [syncError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | Status>("all");
-  const [tempFilter, setTempFilter] = useState<"all" | Temperature>("all");
-  const [lifecycleFilter, setLifecycleFilter] = useState<"all" | Lifecycle>("all");
   const [groupBy, setGroupBy] = useState<"category" | "campaign">("category");
   const [activeShelf, setActiveShelf] = useState<string | null>(null);
+  const [sourceFilter, setSourceFilter] = useState<"all" | "manual" | "upload" | "smartlead-import">("all");
+  const [tagFilter, setTagFilter] = useState<string>("all");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<TemplateRow | null>(null);
@@ -108,15 +107,24 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
     const q = search.trim().toLowerCase();
     return templates.filter((t) => {
       if (statusFilter !== "all" && t.status !== statusFilter) return false;
-      if (tempFilter !== "all" && t.temperature !== tempFilter) return false;
-      if (lifecycleFilter !== "all" && t.lifecycle !== lifecycleFilter) return false;
+      if (sourceFilter !== "all" && t.source !== sourceFilter) return false;
+      if (tagFilter !== "all" && !(t.tags || []).map((x) => x.toLowerCase()).includes(tagFilter.toLowerCase())) return false;
       if (q) {
         const hay = `${t.name} ${t.subject} ${t.description} ${t.tags.join(" ")} ${htmlToPlainPreview(t.body, 500)}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [templates, search, statusFilter, tempFilter, lifecycleFilter]);
+  }, [templates, search, statusFilter, sourceFilter, tagFilter]);
+
+  // Newest templates for the "Freshly Published" row.
+  const freshly = useMemo(() => {
+    const ts = (t: TemplateRow) => Date.parse(t.createdAt || t.updatedAt || "") || 0;
+    return [...filtered].sort((a, b) => ts(b) - ts(a)).slice(0, 8);
+  }, [filtered]);
+
+  const personaOptions = useMemo(() => Array.from(new Set(templates.map((t) => shelfOf(t)))).sort(), [templates]);
+  const tagOptions = useMemo(() => Array.from(new Set(templates.flatMap((t) => t.tags || []).map((x) => x.trim()).filter(Boolean))).sort(), [templates]);
 
   // Group the filtered templates into library "shelves".
   const shelves = useMemo<Array<[string, TemplateRow[]]>>(() => {
@@ -142,19 +150,6 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
 
   const visibleShelves = useMemo(() => activeShelf ? shelves.filter(([label]) => label === activeShelf) : shelves, [shelves, activeShelf]);
 
-  const counts = useMemo(() => ({
-    total: templates.length,
-    active: templates.filter((t) => t.status === "active").length,
-    paused: templates.filter((t) => t.status === "paused").length,
-    draft: templates.filter((t) => t.status === "draft").length,
-    hot: templates.filter((t) => t.temperature === "hot").length,
-    mild: templates.filter((t) => t.temperature === "mild").length,
-    cold: templates.filter((t) => t.temperature === "cold").length,
-    running: templates.filter((t) => t.lifecycle === "running").length,
-    past: templates.filter((t) => t.lifecycle === "past").length,
-    managed: templates.filter((t) => t.lifecycle === "managed").length,
-  }), [templates]);
-
   async function deleteTemplate(t: TemplateRow) {
     if (!confirm(`Delete template "${t.name}"? This can't be undone.`)) return;
     const res = await fetch(`/api/templates?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&id=${encodeURIComponent(t.id)}`, { method: "DELETE" });
@@ -162,163 +157,86 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
     await fetchData();
   }
 
+  const openEdit = (t: TemplateRow) => { setEditing(t); setEditorOpen(true); };
+  const gridCls = "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+
   return (
-    <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3 flex-wrap">
-        <div className="min-w-0">
-          <h2 className="text-[14px] font-semibold text-slate-800">Template Library</h2>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            {counts.total} templates on {shelves.length} shelf{shelves.length === 1 ? "" : "s"} · organized by {groupBy === "campaign" ? "campaign" : "persona"} for {clientName}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search…"
-              className="w-44 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
-            />
+    <div className="space-y-6">
+      {/* ── Hero ── */}
+      <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-r from-violet-50 via-white to-amber-50 px-6 py-9">
+        <div className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 hidden xl:block opacity-70"><PaperMock tilt="-8deg" /></div>
+        <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 hidden xl:block opacity-70"><PaperMock tilt="8deg" /></div>
+        <div className="relative max-w-3xl mx-auto text-center">
+          <h1 className="text-[23px] font-extrabold text-slate-900">Welcome to the Template Library! 🎉</h1>
+          <p className="text-[13px] text-slate-500 mt-2">Browse {clientName}&apos;s campaign email templates. Search by persona, tag, or content — or create a fresh one.</p>
+          <div className="mt-6 flex items-center gap-1 bg-white border border-slate-200 rounded-2xl shadow-sm p-1.5 max-w-2xl mx-auto">
+            <select value={activeShelf ?? "all"} onChange={(e) => { setGroupBy("category"); setActiveShelf(e.target.value === "all" ? null : e.target.value); }} className="shrink-0 text-[12.5px] font-medium text-slate-600 bg-transparent px-2.5 py-2 rounded-lg hover:bg-slate-50 focus:outline-none border-r border-slate-100 max-w-[120px]">
+              <option value="all">Persona</option>
+              {personaOptions.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+            <select value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} className="shrink-0 text-[12.5px] font-medium text-slate-600 bg-transparent px-2.5 py-2 rounded-lg hover:bg-slate-50 focus:outline-none border-r border-slate-100 max-w-[110px]">
+              <option value="all">Tag</option>
+              {tagOptions.map((tg) => <option key={tg} value={tg}>{tg}</option>)}
+            </select>
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, subject, or content" className="flex-1 min-w-0 px-3 py-2 text-[13px] bg-transparent focus:outline-none" />
+            <button className="shrink-0 w-10 h-10 rounded-xl bg-[#f97316] hover:bg-[#ea6a0c] text-white flex items-center justify-center transition-colors"><Search size={17} /></button>
           </div>
-          <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
-            <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-          </button>
-          <button
-            onClick={() => { setEditing(null); setEditorOpen(true); }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors"
-          >
-            <Plus size={12} /> New Template
-          </button>
         </div>
       </div>
 
-      {syncSummary && syncSummary.campaigns > 0 && (
-        <div className="mx-4 mt-3 px-3 py-2 rounded-lg bg-violet-50 border border-violet-200 text-[11.5px] text-violet-900 flex items-center gap-1.5">
-          <Megaphone size={12} className="shrink-0" />
-          Synced <span className="font-semibold">{syncSummary.total}</span> unique templates from <span className="font-semibold">{syncSummary.campaigns}</span> campaign{syncSummary.campaigns === 1 ? "" : "s"}
-          {(syncSummary.created > 0 || syncSummary.updated > 0) && (
-            <span className="text-violet-700">· {syncSummary.created} new, {syncSummary.updated} updated</span>
-          )}
-        </div>
-      )}
-      {syncError && (
-        <div className="mx-4 mt-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11.5px] text-amber-900">
-          Sync error: {syncError}
-        </div>
-      )}
+      {syncError && <div className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11.5px] text-amber-900">Sync error: {syncError}</div>}
 
-      <div className="px-4 py-2.5 border-b border-slate-200 bg-white flex items-center gap-2 flex-wrap">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">Lifecycle</span>
-        {(["all", "running", "past", "managed"] as const).map((s) => {
-          const active = lifecycleFilter === s;
-          const lbl = s === "all" ? "All" : s.charAt(0).toUpperCase() + s.slice(1);
-          const count = s === "all" ? counts.total : counts[s];
-          return (
-            <button
-              key={s}
-              onClick={() => setLifecycleFilter(s)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 transition-all ${active ? "bg-[#6800FF] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-            >
-              <span>{lbl}</span>
-              <span className={`tabular-nums text-[10px] ${active ? "text-white/80" : "text-slate-400"}`}>{count}</span>
-            </button>
-          );
-        })}
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 ml-3 mr-1">Status</span>
-        {(["all", "active", "paused", "draft"] as const).map((s) => {
-          const active = statusFilter === s;
-          const lbl = s === "all" ? "All" : s.charAt(0).toUpperCase() + s.slice(1);
-          const count = s === "all" ? counts.total : counts[s];
-          return (
-            <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 transition-all ${active ? "bg-[#6800FF] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-            >
-              <span>{lbl}</span>
-              <span className={`tabular-nums text-[10px] ${active ? "text-white/80" : "text-slate-400"}`}>{count}</span>
-            </button>
-          );
-        })}
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 ml-3 mr-1">Temperature</span>
-        {(["all", "hot", "mild", "cold"] as const).map((s) => {
-          const active = tempFilter === s;
-          const lbl = s === "all" ? "All" : s.charAt(0).toUpperCase() + s.slice(1);
-          const count = s === "all" ? counts.total : counts[s as "hot" | "mild" | "cold"];
-          return (
-            <button
-              key={s}
-              onClick={() => setTempFilter(s)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 transition-all ${active ? "bg-[#6800FF] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-            >
-              <span>{lbl}</span>
-              <span className={`tabular-nums text-[10px] ${active ? "text-white/80" : "text-slate-400"}`}>{count}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {filtered.length > 0 && (
-        <div className="px-4 py-2.5 border-b border-slate-200 bg-white flex items-center gap-2 flex-wrap">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">Library</span>
-          <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden mr-2">
+      {/* ── Filter row ── */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          <FilterSelect value={sourceFilter} onChange={(v) => setSourceFilter(v as typeof sourceFilter)} options={[["all", "Creation Type"], ["manual", "Manually created"], ["upload", "Uploaded"], ["smartlead-import", "Imported"]]} />
+          <FilterSelect value={statusFilter} onChange={(v) => setStatusFilter(v as typeof statusFilter)} options={[["all", "Status"], ["active", "Active"], ["paused", "Paused"], ["draft", "Draft"]]} />
+          <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden">
             {(["category", "campaign"] as const).map((g) => (
-              <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-2.5 py-1 text-[11px] font-semibold transition-colors ${groupBy === g ? "bg-[#6800FF] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}>
-                {g === "category" ? "By persona" : "By campaign"}
-              </button>
+              <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-3 py-1.5 text-[12px] font-semibold transition-colors ${groupBy === g ? "bg-[#6800FF] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}>{g === "category" ? "By persona" : "By campaign"}</button>
             ))}
           </div>
-          <button onClick={() => setActiveShelf(null)} className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 transition-all ${activeShelf === null ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>
-            All shelves <span className={`tabular-nums text-[10px] ${activeShelf === null ? "text-white/70" : "text-slate-400"}`}>{shelves.length}</span>
-          </button>
-          {shelves.map(([label, items]) => (
-            <button key={label} onClick={() => setActiveShelf(activeShelf === label ? null : label)} className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 transition-all ${activeShelf === label ? "bg-[#6800FF] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>
-              <span className="truncate max-w-[160px]">{label}</span>
-              <span className={`tabular-nums text-[10px] ${activeShelf === label ? "text-white/80" : "text-slate-400"}`}>{items.length}</span>
-            </button>
+          {activeShelf && <button onClick={() => setActiveShelf(null)} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">{activeShelf} <X size={12} /></button>}
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="inline-flex items-center gap-0.5 border border-slate-200 rounded-lg p-0.5">
+            <button onClick={() => setViewMode("grid")} title="Grid" className={`w-8 h-8 rounded-md flex items-center justify-center ${viewMode === "grid" ? "bg-slate-800 text-white" : "text-slate-500 hover:bg-slate-100"}`}><LayoutGrid size={14} /></button>
+            <button onClick={() => setViewMode("list")} title="List" className={`w-8 h-8 rounded-md flex items-center justify-center ${viewMode === "list" ? "bg-slate-800 text-white" : "text-slate-500 hover:bg-slate-100"}`}><ListIcon size={14} /></button>
+          </div>
+          <button onClick={fetchData} disabled={loading} title="Refresh" className="w-9 h-9 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center disabled:opacity-60"><RefreshCw size={14} className={loading ? "animate-spin" : ""} /></button>
+          <button onClick={() => { setEditing(null); setEditorOpen(true); }} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"><Plus size={14} /> New Template</button>
+        </div>
+      </div>
+
+      {/* ── Content ── */}
+      {loading && templates.length === 0 ? (
+        <div className="flex items-center justify-center py-20 text-sm text-slate-400"><Loader2 size={14} className="animate-spin mr-2" /> Loading templates…</div>
+      ) : error ? (
+        <div className="p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
+      ) : filtered.length === 0 ? (
+        <div className="text-center py-24 text-sm text-slate-400"><FileText size={30} className="text-slate-300 mx-auto mb-3" />{templates.length === 0 ? <>No templates yet for this client.<br /><span className="text-[11.5px]">Click <span className="font-semibold text-[#6800FF]">New Template</span> to paste, upload, or import one.</span></> : "No templates match your filters."}</div>
+      ) : (
+        <div className="space-y-8">
+          {!activeShelf && freshly.length > 0 && (
+            <section>
+              <div className="flex items-center gap-1.5"><h3 className="text-[16px] font-bold text-slate-900">Freshly Published</h3><ChevronRight size={16} className="text-slate-400" /></div>
+              <p className="text-[12.5px] text-slate-500 mb-3 mt-0.5">Your newest templates, hot off the press.</p>
+              {viewMode === "grid"
+                ? <div className={gridCls}>{freshly.map((t) => <TemplatePreviewCard key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} />)}</div>
+                : <div className="space-y-2">{freshly.map((t) => <TemplateListRow key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} />)}</div>}
+            </section>
+          )}
+          {visibleShelves.map(([label, items]) => (
+            <section key={label}>
+              <div className="flex items-center gap-1.5"><h3 className="text-[16px] font-bold text-slate-900">{label}</h3><ChevronRight size={16} className="text-slate-400" /><span className="text-[12px] font-semibold text-slate-400">{items.length}</span></div>
+              <p className="text-[12.5px] text-slate-500 mb-3 mt-0.5">{groupBy === "campaign" ? "Templates used in this campaign." : `Templates for ${label} outreach.`}</p>
+              {viewMode === "grid"
+                ? <div className={gridCls}>{items.map((t) => <TemplatePreviewCard key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} />)}</div>
+                : <div className="space-y-2">{items.map((t) => <TemplateListRow key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} />)}</div>}
+            </section>
           ))}
         </div>
       )}
-
-      <div className="min-h-[calc(100vh-260px)] max-h-[calc(100vh-200px)] overflow-auto p-4">
-        {loading && templates.length === 0 ? (
-          <div className="flex items-center justify-center py-16 text-sm text-slate-400">
-            <Loader2 size={14} className="animate-spin mr-2" /> Loading templates…
-          </div>
-        ) : error ? (
-          <div className="p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
-        ) : filtered.length === 0 ? (
-          <div className="text-center py-20 text-sm text-slate-400">
-            <FileText size={28} className="text-slate-300 mx-auto mb-2" />
-            {templates.length === 0 ? (
-              <>
-                No templates yet for this client.<br />
-                <span className="text-[11px] text-slate-400">Click <span className="font-semibold text-[#6800FF]">New Template</span> to paste one, upload an .html/.eml file, or import from a campaign sequence.</span>
-              </>
-            ) : (
-              "No templates match your filters."
-            )}
-          </div>
-        ) : (
-          <div className="space-y-6">
-            {visibleShelves.map(([label, items]) => (
-              <div key={label}>
-                <div className="flex items-center gap-2.5 mb-3">
-                  <h3 className="text-[13.5px] font-bold text-slate-900 shrink-0">{label}</h3>
-                  <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 rounded-full px-2 py-0.5 shrink-0">{items.length} template{items.length === 1 ? "" : "s"}</span>
-                  <span className="flex-1 h-px bg-slate-200" />
-                </div>
-                <ul className="grid gap-3 grid-cols-1 lg:grid-cols-2">
-                  {items.map((t) => (
-                    <TemplateCard key={t.id} t={t} onEdit={() => { setEditing(t); setEditorOpen(true); }} onDelete={() => deleteTemplate(t)} />
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
 
       {editorOpen && (
         <TemplateEditor
@@ -331,134 +249,97 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
           onSaved={async () => { setEditorOpen(false); await fetchData(); }}
         />
       )}
-    </section>
+    </div>
   );
 }
 
-function TemplateCard({ t, onEdit, onDelete }: { t: TemplateRow; onEdit: () => void; onDelete: () => void }) {
-  const tempStyle = temperatureStyle(t.temperature);
-  const statusStyle = statusBadgeStyle(t.status);
-  const lifecycleSty = lifecycleStyle(t.lifecycle);
-  const preview = htmlToPlainPreview(templateBodyToHtml(t.body, "sample"), 220) || (t.subject ? "" : "(empty body)");
-  const isFromSmartlead = t.source === "smartlead-import";
-
+function PaperMock({ tilt }: { tilt: string }) {
   return (
-    <li className="bg-white border border-slate-200 rounded-xl p-4 hover:border-slate-300 transition-colors flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <h3 className="text-[14px] font-semibold text-slate-900 truncate" title={t.name}>{t.name}</h3>
-            <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${lifecycleSty.cls}`} title={lifecycleSty.hint}>
-              {lifecycleSty.icon}
-              {t.lifecycle}
-            </span>
-            <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${statusStyle.cls}`}>
-              {statusStyle.dot}
-              {t.status}
-            </span>
-            {isFromSmartlead && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-violet-700" title="Discovered from a campaign sequence">
-                <Megaphone size={9} /> from Campaign
-              </span>
-            )}
-          </div>
-          {t.subject && <p className="text-[12px] text-slate-700 mt-1 truncate font-medium" title={t.subject}>Subject: {t.subject}</p>}
-        </div>
-        <div className="flex items-center gap-0.5 shrink-0">
-          <button onClick={onEdit} className="p-1.5 rounded text-slate-400 hover:text-[#6800FF] hover:bg-slate-100" title="Edit">
-            <Pencil size={13} />
-          </button>
-          <button onClick={onDelete} className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="Delete">
-            <Trash2 size={13} />
-          </button>
-        </div>
-      </div>
-
-      {preview && (
-        <p className="text-[11.5px] text-slate-500 leading-relaxed line-clamp-3">{preview}</p>
-      )}
-
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className={`inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${tempStyle.cls}`}>
-          {tempStyle.icon}
-          {t.temperature}
-        </span>
-        {t.stats.sent > 0 ? (
-          <span className="text-[10.5px] text-slate-500 tabular-nums">
-            <span className="font-semibold text-slate-700">{t.stats.positive}</span>/{t.stats.sent.toLocaleString()} positive <span className="text-slate-400">· {t.stats.positiveRate.toFixed(2)}%</span>
-          </span>
-        ) : (
-          <span className="text-[10.5px] text-slate-400 italic">No campaign data yet</span>
-        )}
-      </div>
-
-      {t.linkedCampaigns.length > 0 && (
-        <div className="border-t border-slate-100 pt-2.5">
-          <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Linked campaigns ({t.linkedCampaigns.length})</p>
-          <ul className="space-y-1">
-            {t.linkedCampaigns.slice(0, 3).map((c) => (
-              <li key={c.id} className="flex items-center gap-1.5 text-[11px]">
-                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${c.status === "active" ? "bg-emerald-500" : c.status === "paused" ? "bg-amber-500" : "bg-slate-300"}`} />
-                <a
-                  href={`https://app.smartlead.ai/app/email-campaign/${c.id}/analytics`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-slate-700 hover:text-[#6800FF] hover:underline truncate flex-1 min-w-0"
-                  title={c.name}
-                >
-                  {c.name}
-                </a>
-                <span className="text-slate-400 tabular-nums text-[10.5px] shrink-0">{c.positive}/{c.sent.toLocaleString()}</span>
-                <ExternalLink size={9} className="text-slate-300 shrink-0" />
-              </li>
-            ))}
-            {t.linkedCampaigns.length > 3 && (
-              <li className="text-[10.5px] text-slate-400 pl-3">+{t.linkedCampaigns.length - 3} more</li>
-            )}
-          </ul>
-        </div>
-      )}
-
-      {t.tags.length > 0 && (
-        <div className="flex items-center gap-1 flex-wrap">
-          {t.tags.map((tag) => (
-            <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{tag}</span>
-          ))}
-        </div>
-      )}
-    </li>
+    <div className="w-40 h-52 rounded-lg bg-white border border-slate-200 shadow-sm p-3.5" style={{ transform: `rotate(${tilt})` }}>
+      <p className="text-[10px] font-semibold text-slate-300">Email</p>
+      <div className="mt-2.5 space-y-1.5">{Array.from({ length: 9 }).map((_, i) => <div key={i} className="h-1.5 rounded bg-slate-100" style={{ width: `${55 + ((i * 17) % 42)}%` }} />)}</div>
+    </div>
   );
 }
 
-function temperatureStyle(t: Temperature): { cls: string; icon: React.ReactElement } {
-  if (t === "hot") return { cls: "bg-rose-50 text-rose-700 border-rose-200", icon: <Flame size={10} /> };
-  if (t === "mild") return { cls: "bg-amber-50 text-amber-700 border-amber-200", icon: <Thermometer size={10} /> };
-  if (t === "cold") return { cls: "bg-sky-50 text-sky-700 border-sky-200", icon: <Snowflake size={10} /> };
-  return { cls: "bg-slate-100 text-slate-500 border-slate-200", icon: <CircleDot size={10} /> };
+function FilterSelect({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: Array<[string, string]> }) {
+  return (
+    <div className="relative">
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="appearance-none text-[12.5px] font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg pl-3 pr-8 py-1.5 hover:bg-slate-50 focus:outline-none focus:border-[#6800FF] cursor-pointer">
+        {options.map(([val, lbl]) => <option key={val} value={val}>{lbl}</option>)}
+      </select>
+      <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+    </div>
+  );
 }
+
+function publishedLabel(iso: string | null): string {
+  if (!iso) return "Draft";
+  const d = new Date(iso);
+  const t = d.getTime();
+  if (!Number.isFinite(t)) return "";
+  const days = Math.floor((Date.now() - t) / 86_400_000);
+  if (days <= 0) return "Published today";
+  if (days === 1) return "Published yesterday";
+  if (days < 7) return `Published ${days} days ago`;
+  return `Published ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+}
+
+function TemplatePreviewCard({ t, onEdit, onDelete }: { t: TemplateRow; onEdit: () => void; onDelete: () => void }) {
+  const preview = htmlToPlainPreview(templateBodyToHtml(t.body, "sample"), 300);
+  const statusStyle = statusBadgeStyle(t.status);
+  return (
+    <div onClick={onEdit} className="group relative rounded-xl border border-slate-200 bg-slate-50/60 p-3 hover:shadow-md hover:border-[#6800FF]/30 hover:-translate-y-0.5 transition-all cursor-pointer">
+      <div className="rounded-lg bg-white border border-slate-100 shadow-sm px-3.5 py-3 h-44 overflow-hidden">
+        <p className="text-[11.5px] font-bold text-slate-800 line-clamp-2 leading-snug">{t.subject || "(no subject)"}</p>
+        <div className="mt-2 h-px bg-slate-100" />
+        <p className="mt-2 text-[9.5px] text-slate-400 leading-[1.7] line-clamp-6">{preview || "(empty body)"}</p>
+      </div>
+      <div className="mt-2.5 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[13.5px] font-bold text-slate-900 truncate">{t.name}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">{publishedLabel(t.createdAt)}</p>
+        </div>
+        <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 shrink-0 transition-opacity" onClick={(e) => e.stopPropagation()}>
+          <button onClick={onEdit} title="Edit" className="w-7 h-7 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center"><Pencil size={13} /></button>
+          <button onClick={onDelete} title="Delete" className="w-7 h-7 rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center"><Trash2 size={13} /></button>
+        </div>
+      </div>
+      <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+        <span className={`inline-flex items-center gap-1 text-[9.5px] font-bold px-1.5 py-0.5 rounded ${statusStyle.cls}`}>{statusStyle.dot}{t.status}</span>
+        {t.linkedCampaigns.length > 0 && <span className="text-[9.5px] text-slate-400 inline-flex items-center gap-1"><Megaphone size={9} /> {t.linkedCampaigns.length}</span>}
+        {(t.tags || []).slice(0, 2).map((tag) => <span key={tag} className="text-[9.5px] text-slate-500 bg-slate-100 rounded px-1.5 py-0.5">{tag}</span>)}
+      </div>
+    </div>
+  );
+}
+
+function TemplateListRow({ t, onEdit, onDelete }: { t: TemplateRow; onEdit: () => void; onDelete: () => void }) {
+  const preview = htmlToPlainPreview(templateBodyToHtml(t.body, "sample"), 160);
+  const statusStyle = statusBadgeStyle(t.status);
+  return (
+    <div onClick={onEdit} className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 hover:border-[#6800FF]/30 hover:shadow-sm cursor-pointer transition-all">
+      <div className="w-10 h-12 rounded bg-slate-50 border border-slate-100 shrink-0 flex items-center justify-center"><Mail size={16} className="text-slate-300" /></div>
+      <div className="min-w-0 flex-1">
+        <p className="text-[13.5px] font-bold text-slate-900 truncate">{t.name}</p>
+        <p className="text-[11.5px] text-slate-500 truncate">{t.subject || preview || "(empty)"}</p>
+      </div>
+      {(t.tags || []).slice(0, 2).map((tag) => <span key={tag} className="hidden md:inline text-[10px] text-slate-500 bg-slate-100 rounded px-1.5 py-0.5 shrink-0">{tag}</span>)}
+      <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${statusStyle.cls}`}>{t.status}</span>
+      <span className="text-[11px] text-slate-400 shrink-0 hidden sm:block">{publishedLabel(t.createdAt)}</span>
+      <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 shrink-0 transition-opacity" onClick={(e) => e.stopPropagation()}>
+        <button onClick={onEdit} title="Edit" className="w-7 h-7 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center"><Pencil size={13} /></button>
+        <button onClick={onDelete} title="Delete" className="w-7 h-7 rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center"><Trash2 size={13} /></button>
+      </div>
+    </div>
+  );
+}
+
 
 function statusBadgeStyle(s: Status): { cls: string; dot: React.ReactElement } {
   if (s === "active") return { cls: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> };
   if (s === "paused") return { cls: "bg-amber-50 text-amber-700 border-amber-200", dot: <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> };
   return { cls: "bg-slate-100 text-slate-600 border-slate-200", dot: <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> };
-}
-
-function lifecycleStyle(l: Lifecycle): { cls: string; icon: React.ReactElement; hint: string } {
-  if (l === "running") return {
-    cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    icon: <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />,
-    hint: "At least one linked campaign is currently active",
-  };
-  if (l === "past") return {
-    cls: "bg-slate-100 text-slate-600 border-slate-200",
-    icon: <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />,
-    hint: "Was used in campaigns that are now paused or completed",
-  };
-  return {
-    cls: "bg-violet-50 text-violet-700 border-violet-200",
-    icon: <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />,
-    hint: "Managed template — not yet linked to a campaign",
-  };
 }
 
 function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, smartleadConfigured, onClose, onSaved }: {
