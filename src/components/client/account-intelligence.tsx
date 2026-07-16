@@ -354,21 +354,21 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
           const st = signalStats[s.key];
           const Icon = s.icon;
           return (
-            <div key={s.key} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+            <div key={s.key} className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${s.color}14`, color: s.color }}><Icon size={22} /></span>
+                <span className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ background: `${s.color}14`, color: s.color }}><Icon size={18} /></span>
                 <input
                   type="number"
                   value={weights[s.wkey] ?? s.def}
                   disabled={readOnly}
                   onChange={(e) => { const v = Math.round(Number(e.target.value)); setWeights((w) => ({ ...w, [s.wkey]: Number.isFinite(v) ? v : 0 })); setWeightsDirty(true); }}
-                  className="w-20 text-center text-[18px] font-bold rounded-lg border border-slate-200 py-1.5 focus:outline-none focus:border-[#6800FF] disabled:bg-slate-50 disabled:text-slate-500"
+                  className="w-16 text-center text-[15px] font-bold rounded-lg border border-slate-200 py-1 focus:outline-none focus:border-[#6800FF] disabled:bg-slate-50 disabled:text-slate-500"
                   style={{ color: s.color }}
                   title="Signal weight — higher means more important for ranking"
                 />
               </div>
-              <p className="text-[18px] font-bold text-slate-900 mt-3.5 leading-tight">{s.label}</p>
-              <p className="text-[14px] text-slate-500 mt-1.5">{st.accounts} acct · {st.news} news</p>
+              <p className="text-[15px] font-bold text-slate-900 mt-2.5 leading-tight">{s.label}</p>
+              <p className="text-[12.5px] text-slate-500 mt-0.5">{st.accounts} acct · {st.news} news</p>
             </div>
           );
         })}
