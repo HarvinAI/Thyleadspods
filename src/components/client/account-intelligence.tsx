@@ -396,11 +396,10 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                     <span className="text-[11px] font-medium text-slate-500 shrink-0">{signalStats[s.key].news} news · {signalStats[s.key].accounts} accounts</span>
                   </div>
                   <div className="space-y-1.5">
-                    {list.map((a, i) => {
+                    {list.map((a) => {
                       const ev = a.perCat[s.cat]?.[0];
                       return (
                         <div key={a.account.domain} className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg border border-slate-100 hover:border-[#6800FF]/30 hover:bg-violet-50/40 transition-colors">
-                          <span className="w-5 h-5 rounded-md bg-slate-100 text-[11px] font-extrabold text-slate-500 flex items-center justify-center shrink-0">{i + 1}</span>
                           <CompanyAvatar domain={a.account.domain} company={a.account.company} size={26} />
                           <button onClick={() => openAccount(a.account.domain)} className="min-w-0 flex-1 text-left group">
                             <p className="text-[15px] font-semibold text-slate-800 truncate group-hover:text-[#6800FF] group-hover:underline">{a.account.company || a.account.domain}</p>
@@ -512,7 +511,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
             <tbody>
               {rows.length === 0 ? (
                 <tr><td colSpan={5} className="px-4 py-12 text-center text-[12.5px] text-slate-400">{data.totals.accounts === 0 ? "Add accounts to this client to start scoring." : "No accounts match — try the Refresh news button or clear the filter."}</td></tr>
-              ) : rows.map((a, idx) => {
+              ) : rows.map((a) => {
                 const checked = selected.has(a.account.domain);
                 const ev = evidenceFor(a);
                 const amt = ev ? extractAmount(`${ev.title} ${ev.snippet}`) : "";
@@ -521,7 +520,6 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                     <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={checked} onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(a.account.domain)) n.delete(a.account.domain); else n.add(a.account.domain); return n; })} className="h-4 w-4 accent-[#6800FF]" /></td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-3">
-                        <span className="text-[11px] font-bold text-slate-400 tabular-nums w-4 shrink-0">{idx + 1}</span>
                         <CompanyAvatar domain={a.account.domain} company={a.account.company} size={34} />
                         <div className="min-w-0">
                           <p className="text-[15px] font-bold text-slate-900 truncate group-hover:text-[#6800FF]">{a.account.company || a.account.domain}</p>
