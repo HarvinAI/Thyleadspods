@@ -37,6 +37,8 @@ export async function GET(req: NextRequest) {
     lastSyncAt: s.lastSyncAt || null,
     lastSyncError: s.lastSyncError || "",
     rowCount: s.lastRowCount || 0,
+    rawRowCount: (s as { rawRowCount?: number }).rawRowCount ?? null,
+    skippedNoDomain: (s as { skippedNoDomain?: number }).skippedNoDomain ?? null,
   }));
   return NextResponse.json({ sheets });
 }

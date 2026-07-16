@@ -105,6 +105,9 @@ export async function syncFromGoogleSheet(args: {
     throw err;
   }
   const companyCol = overrideOf("company", detectColumn(headers, COMPANY_NEEDLES) || detectColumn(headers, COMPANY_NAME_ONLY_NEEDLES));
+  // Fallback source for the domain: if a row's Domain cell is blank, derive it from
+  // a Website/URL column so accounts entered with only a website still sync.
+  const websiteCol = headers.find((h) => h !== domainCol && /website|^url$|web\s*site|company.?site/i.test(h)) || "";
 
   let userCols: AccountColumn[];
   if (args.userColumns && args.userColumns.length > 0) {
@@ -151,7 +154,8 @@ export async function syncFromGoogleSheet(args: {
   let skippedNoDomain = 0;
 
   for (const r of rawRows) {
-    const rawDomain = String(r[domainCol] ?? "").trim();
+    let rawDomain = String(r[domainCol] ?? "").trim();
+    if (!rawDomain && websiteCol) rawDomain = String(r[websiteCol] ?? "").trim();
     const domain = normalizeDomain(rawDomain);
     if (!domain) { skippedNoDomain++; continue; }
     const company = companyCol ? String(r[companyCol] ?? "").trim() : "";
@@ -168,7 +172,7 @@ export async function syncFromGoogleSheet(args: {
   const uniqueDomains = new Set(parsed.map((r) => r.rootKey)).size;
 
   type ParsedRow = (typeof parsed)[number];
-  type SheetConn = { sheetUrl?: string; spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; connectedAt?: Date | null; connectedBy?: string; lastSyncAt?: Date | null; lastSyncError?: string; domainColumn?: string; companyColumn?: string; lastRowCount?: number };
+  type SheetConn = { sheetUrl?: string; spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; connectedAt?: Date | null; connectedBy?: string; lastSyncAt?: Date | null; lastSyncError?: string; domainColumn?: string; companyColumn?: string; lastRowCount?: number; rawRowCount?: number; skippedNoDomain?: number };
   const existing = await AccountsSheet.findOne({ projectId: args.projectId }).select("_id googleSheet.connectedAt googleSheet.sheetUrl googleSheets columns totals rows").lean<{ _id: unknown; googleSheet?: { connectedAt?: Date | null; sheetUrl?: string }; googleSheets?: SheetConn[]; columns?: AccountColumn[]; totals?: { uploaded?: number }; rows?: ParsedRow[] }>();
   const sheetConnKey = (s: { spreadsheetId?: string; tabSheetId?: number | null; tabTitle?: string }) => `${s.spreadsheetId || ""}:${s.tabSheetId ?? s.tabTitle ?? ""}`;
   const thisKey = sheetConnKey({ spreadsheetId: args.spreadsheetId, tabSheetId: typeof args.tabSheetId === "number" ? args.tabSheetId : null, tabTitle: args.tabTitle });
@@ -200,6 +204,8 @@ export async function syncFromGoogleSheet(args: {
     domainColumn: domainCol,
     companyColumn: companyCol || "",
     lastRowCount: parsed.length,
+    rawRowCount: rawRows.length,
+    skippedNoDomain,
   };
   const priorIdx = existingConns.findIndex((s) => sheetConnKey(s) === thisKey);
   const googleSheets: SheetConn[] = priorIdx >= 0
