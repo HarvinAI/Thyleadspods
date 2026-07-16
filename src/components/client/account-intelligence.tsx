@@ -354,21 +354,21 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
           const st = signalStats[s.key];
           const Icon = s.icon;
           return (
-            <div key={s.key} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+            <div key={s.key} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style={{ background: `${s.color}14`, color: s.color }}><Icon size={14} /></span>
+                <span className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${s.color}14`, color: s.color }}><Icon size={22} /></span>
                 <input
                   type="number"
                   value={weights[s.wkey] ?? s.def}
                   disabled={readOnly}
                   onChange={(e) => { const v = Math.round(Number(e.target.value)); setWeights((w) => ({ ...w, [s.wkey]: Number.isFinite(v) ? v : 0 })); setWeightsDirty(true); }}
-                  className="w-16 text-center text-[13px] font-bold rounded-lg border border-slate-200 py-1 focus:outline-none focus:border-[#6800FF] disabled:bg-slate-50 disabled:text-slate-500"
+                  className="w-20 text-center text-[18px] font-bold rounded-lg border border-slate-200 py-1.5 focus:outline-none focus:border-[#6800FF] disabled:bg-slate-50 disabled:text-slate-500"
                   style={{ color: s.color }}
                   title="Signal weight — higher means more important for ranking"
                 />
               </div>
-              <p className="text-[12px] font-bold text-slate-900 mt-2 leading-tight">{s.label}</p>
-              <p className="text-[10.5px] text-slate-500 mt-0.5">{st.accounts} acct · {st.news} news</p>
+              <p className="text-[15px] font-bold text-slate-900 mt-3.5 leading-tight">{s.label}</p>
+              <p className="text-[12.5px] text-slate-500 mt-1">{st.accounts} acct · {st.news} news</p>
             </div>
           );
         })}
@@ -378,8 +378,8 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-stretch">
         <div className="xl:col-span-2 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
           <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2">
-            <h3 className="text-[14px] font-bold text-slate-900">Top News</h3>
-            <span className="text-[11px] text-slate-400">last {windowDays} days</span>
+            <h3 className="text-[19px] font-extrabold text-slate-900">Top News</h3>
+            <span className="text-[12px] text-slate-400">last {windowDays} days</span>
           </div>
           <div className="p-3.5 space-y-4 max-h-[600px] overflow-y-auto">
             {SIGNALS.filter((s) => panelSignals.has(s.key) && topBySignal[s.key].length > 0).length === 0 ? (
@@ -422,7 +422,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
 
         <div className="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col h-full">
           <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-            <h3 className="text-[14px] font-bold text-slate-900">News Mix</h3>
+            <h3 className="text-[19px] font-extrabold text-slate-900">News Mix</h3>
             <div className="relative">
               <button onClick={() => setPanelFilterOpen((v) => !v)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Filter <ChevronDown size={12} /></button>
               {panelFilterOpen && (
