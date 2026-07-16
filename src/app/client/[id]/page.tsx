@@ -1785,6 +1785,7 @@ type LeadListResponse = {
   updatedAt: string | null;
   dncCount?: number;
   hiddenDefaultKeys?: string[];
+  processing?: boolean;
 };
 
 type AccountRow = {
@@ -2140,6 +2141,7 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
     dncCount: m.stats?.dnc || 0,
     hiddenDefaultKeys: m.hiddenDefaultKeys || [],
     syncError: "",
+    processing: !!(m as { processing?: boolean }).processing,
   };
 }
 
@@ -2218,6 +2220,13 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
     window.addEventListener("accounts-scores-updated", onScores as EventListener);
     return () => window.removeEventListener("accounts-scores-updated", onScores as EventListener);
   }, [load, cacheKey, projectId]);
+  // While a sheet sync / lead-mapping is running on the server, poll every few
+  // seconds so lead counts fill in on their own when the mapping finishes.
+  useEffect(() => {
+    if (!data?.processing) return;
+    const t = setInterval(() => { ACCOUNTS_CACHE.delete(cacheKey); void load(); }, 4000);
+    return () => clearInterval(t);
+  }, [data?.processing, load, cacheKey]);
   return { data, loading, refreshing, error, refresh: load, setData };
 }
 
@@ -3029,6 +3038,11 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search account, domain, industry…" className="w-60 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
             </div>
+            {data?.processing && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#6800FF] bg-violet-50 border border-violet-200 rounded-lg" title="The linked sheet is syncing and leads are being mapped to accounts. This view updates automatically when it finishes.">
+                <Loader2 size={12} className="animate-spin" /> Syncing &amp; mapping leads…
+              </span>
+            )}
             <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Refresh">
               <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
             </button>

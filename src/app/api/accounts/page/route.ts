@@ -9,11 +9,12 @@ import Watchlist from "@/lib/models/watchlist";
 import { bestStatus, normalizeCategory } from "@/lib/lead-status";
 import { accountKeyFor } from "@/lib/accounts-domain";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { ensureProjectAccounts } from "@/lib/accounts-collection";
+import { ensureProjectAccounts, rebuildProjectAccounts } from "@/lib/accounts-collection";
+import { buildAccountLeadLinks } from "@/lib/account-lead-map";
 import { isDemoProject, demoAccountsList, demoAccountItems, demoWatchlistDomains } from "@/lib/demo-data";
 import { resyncAllSheets, recordSyncError } from "@/lib/accounts-sync";
 import { isApiKeyConfigured } from "@/lib/google-sheets";
-import { runOnceAwait } from "@/lib/background-sync";
+import { runOnce, isRunning } from "@/lib/background-sync";
 import { clientOwnsProject } from "@/lib/portal-access";
 
 const ACCT_SYNC_TTL_MS = 60_000;
@@ -116,11 +117,18 @@ export async function GET(req: NextRequest) {
       .lean<{ googleSheet?: { spreadsheetId?: string; tabTitle?: string; tabSheetId?: number | null; sheetUrl?: string }; rows?: unknown[] }>();
     const gs = sheetMeta?.googleSheet;
     if (gs?.spreadsheetId && gs.tabTitle && isApiKeyConfigured()) {
-      try {
-        await runOnceAwait(`acct-sync:${projectId}`, ACCT_SYNC_TTL_MS, () => resyncAllSheets(projectId, actor));
-      } catch (e) {
-        await recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => {});
-      }
+      // Sync + map in the BACKGROUND so the accounts table loads instantly instead
+      // of blocking on a full sheet re-read. A "processing" flag lets the UI show a
+      // "Syncing…" indicator and auto-refresh when it finishes.
+      runOnce(`acct-sync:${projectId}`, ACCT_SYNC_TTL_MS, async () => {
+        try {
+          await resyncAllSheets(projectId, actor);
+          await buildAccountLeadLinks(projectId);
+          await rebuildProjectAccounts(projectId);
+        } catch (e) {
+          await recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => undefined);
+        }
+      });
     }
   }
 
@@ -237,6 +245,7 @@ export async function GET(req: NextRequest) {
 
   const out: Record<string, unknown> = { items: itemsWithCode, total, nextCursor };
   if (includeMeta) {
+    out.processing = isRunning(`acct-sync:${projectId}`) || isRunning(`acct-links:${projectId}`);
     const s = (statsAgg && statsAgg[0]) || { total: 0, high: 0, good: 0, needs: 0, low: 0, verified: 0 };
     out.stats = { total: s.total, high: s.high, good: s.good, needs: s.needs, low: s.low, verified: s.verified || 0, dnc: dncCount || 0, junk: junkCount || 0 };
     out.columns = (meta?.columns || []).map((c) => { const col = c as { custom?: boolean; sourceHeader?: string }; return { ...col, custom: !!col.custom && !col.sourceHeader }; });
