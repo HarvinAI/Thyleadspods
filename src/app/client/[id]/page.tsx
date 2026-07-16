@@ -2227,6 +2227,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const isSuperadmin = authUser?.role === "superadmin";
   const canVerify = isAdmin;
   const canRemoveVerified = isSuperadmin;
+  // Pod members (not just admins) may link Google Sheets and manage the DNC list.
+  const canManage = ["pod", "admin", "superadmin"].includes(authUser?.role || "") && !readOnly;
   const [sheetOnly, setSheetOnly] = useState(false);
   const accountsRouter = useRouter();
   const accountsScrollRef = useRef<HTMLDivElement | null>(null);
@@ -3030,7 +3032,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
             <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Refresh">
               <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
             </button>
-            {isAdmin && !scoped && !readOnly && (
+            {canManage && !scoped && (
               <button
                 onClick={() => setSheetOnly((v) => !v)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${sheetOnly ? "bg-[#6800FF] text-white border-[#6800FF]" : "text-slate-700 bg-white border-slate-200 hover:bg-slate-50"}`}
@@ -3061,7 +3063,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                     projectId={projectId}
                     kind="accounts"
                     actorEmail={actorEmail}
-                    canManage={isAdmin}
+                    canManage={canManage}
                     refreshKey={sheetsRefreshKey}
                     onAdd={() => { setSheetModalOpen(true); setAddAccountsMenuOpen(false); }}
                     onChanged={fetchData}
@@ -3070,7 +3072,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                   <button onClick={() => { setColumnsModalOpen(true); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
                     <Settings2 size={12} className="text-slate-500" /> Manage columns ({columns.length})
                   </button>
-                  {isAdmin && (
+                  {canManage && (
                   <button onClick={() => { setDncModalOpen(true); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-rose-700 hover:bg-rose-50 inline-flex items-center gap-2">
                     <Ban size={12} /> Do-not-contact ({data?.totals?.manualDnc ?? 0})
                   </button>
