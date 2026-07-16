@@ -367,8 +367,8 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                   title="Signal weight — higher means more important for ranking"
                 />
               </div>
-              <p className="text-[15px] font-bold text-slate-900 mt-3.5 leading-tight">{s.label}</p>
-              <p className="text-[12.5px] text-slate-500 mt-1">{st.accounts} acct · {st.news} news</p>
+              <p className="text-[18px] font-bold text-slate-900 mt-3.5 leading-tight">{s.label}</p>
+              <p className="text-[14px] text-slate-500 mt-1.5">{st.accounts} acct · {st.news} news</p>
             </div>
           );
         })}
