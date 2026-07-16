@@ -403,7 +403,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                           <CompanyAvatar domain={a.account.domain} company={a.account.company} size={26} />
                           <button onClick={() => openAccount(a.account.domain)} className="min-w-0 flex-1 text-left group">
                             <p className="text-[15px] font-semibold text-slate-800 truncate group-hover:text-[#6800FF] group-hover:underline">{a.account.company || a.account.domain}</p>
-                            {ev && <p className="text-[12.5px] text-slate-500 truncate">{ev.title}</p>}
+                            {ev && <p className="text-[11px] text-slate-500 truncate mt-0.5">{ev.title}</p>}
                           </button>
                           <span className="text-[15px] font-extrabold tabular-nums shrink-0 w-9 text-right" style={{ color: s.color }}>{a.score}</span>
                           {ev ? (
