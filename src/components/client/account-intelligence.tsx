@@ -403,10 +403,10 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                           <span className="w-5 h-5 rounded-md bg-slate-100 text-[11px] font-extrabold text-slate-500 flex items-center justify-center shrink-0">{i + 1}</span>
                           <CompanyAvatar domain={a.account.domain} company={a.account.company} size={26} />
                           <button onClick={() => openAccount(a.account.domain)} className="min-w-0 flex-1 text-left group">
-                            <p className="text-[13px] font-semibold text-slate-800 truncate group-hover:text-[#6800FF] group-hover:underline">{a.account.company || a.account.domain}</p>
-                            {ev && <p className="text-[11px] text-slate-500 truncate">{ev.title}</p>}
+                            <p className="text-[15px] font-semibold text-slate-800 truncate group-hover:text-[#6800FF] group-hover:underline">{a.account.company || a.account.domain}</p>
+                            {ev && <p className="text-[12.5px] text-slate-500 truncate">{ev.title}</p>}
                           </button>
-                          <span className="text-[13px] font-extrabold tabular-nums shrink-0 w-9 text-right" style={{ color: s.color }}>{a.score}</span>
+                          <span className="text-[15px] font-extrabold tabular-nums shrink-0 w-9 text-right" style={{ color: s.color }}>{a.score}</span>
                           {ev ? (
                             <a href={ev.url} target="_blank" rel="noopener noreferrer" title="Open article" className="shrink-0 w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-400 hover:text-[#6800FF] hover:border-[#6800FF]/40"><ExternalLink size={14} /></a>
                           ) : <span className="w-8 shrink-0" />}
