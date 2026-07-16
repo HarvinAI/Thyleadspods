@@ -6,6 +6,9 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { isApiKeyConfigured, parseSpreadsheetId } from "@/lib/google-sheets";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
 import { syncFromGoogleSheet } from "@/lib/accounts-sync";
+import { buildAccountLeadLinks } from "@/lib/account-lead-map";
+import { rebuildProjectAccounts } from "@/lib/accounts-collection";
+import { runOnce } from "@/lib/background-sync";
 
 export const maxDuration = 120;
 
@@ -71,6 +74,11 @@ export async function POST(req: NextRequest) {
       columnOverrides,
       userColumns: Array.isArray(body.userColumns) ? body.userColumns : undefined,
     });
+    // Map leads↔accounts immediately in the background so lead counts are ready by
+    // the time the user views the list (dedupes with the list-load trigger).
+    runOnce(`acct-links:${projectId}`, 60_000, () =>
+      buildAccountLeadLinks(projectId).then(() => { void rebuildProjectAccounts(projectId).catch(() => undefined); }).catch(() => undefined),
+    );
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Sync failed";

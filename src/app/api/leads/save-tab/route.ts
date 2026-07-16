@@ -5,6 +5,9 @@ import Project from "@/lib/models/project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { isApiKeyConfigured, parseSpreadsheetId } from "@/lib/google-sheets";
 import { syncLeadsFromGoogleSheet } from "@/lib/leads-sync";
+import { buildAccountLeadLinks } from "@/lib/account-lead-map";
+import { rebuildProjectAccounts } from "@/lib/accounts-collection";
+import { runOnce } from "@/lib/background-sync";
 
 export const maxDuration = 120;
 
@@ -70,6 +73,12 @@ export async function POST(req: NextRequest) {
       actor,
       columnOverrides,
     });
+    // Kick off the account↔lead mapping immediately in the background so it's ready
+    // by the time the user opens the list — instead of waiting for a later list load.
+    // runOnce registers the shared key so the list-load trigger won't run it again.
+    runOnce(`acct-links:${projectId}`, 60_000, () =>
+      buildAccountLeadLinks(projectId).then(() => { void rebuildProjectAccounts(projectId).catch(() => undefined); }).catch(() => undefined),
+    );
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Sync failed";
