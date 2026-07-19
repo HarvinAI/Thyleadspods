@@ -62,8 +62,17 @@ function personaFromText(text: string): string | null {
   for (const r of CATEGORY_RULES) if (r.re.test(text)) return r.label;
   return null;
 }
+const HIDDEN_LABEL = /smart\s*lead/i;
+function scrubVendor(s: string): string {
+  return (s || "").replace(/smart\s*lead/gi, "Campaign").replace(/\s{2,}/g, " ").trim();
+}
+function firstMeaningfulTag(tags: string[] | undefined): string | null {
+  const tag = (tags || []).map((x) => x.trim()).find((x) => x && !HIDDEN_LABEL.test(x));
+  return tag || null;
+}
 function shelfOf(t: TemplateRow): string {
-  if (t.tags && t.tags.length > 0) return titleCaseTag(t.tags[0]);
+  const tag = firstMeaningfulTag(t.tags);
+  if (tag) return titleCaseTag(tag);
   return personaFromText(`${t.name} ${t.subject}`) || "General";
 }
 const isCatchAllShelf = (label: string) => /general|not linked|uncategor|unassigned/i.test(label);
@@ -72,16 +81,17 @@ const isCatchAllShelf = (label: string) => /general|not linked|uncategor|unassig
 // heuristic shelf so older templates still slot somewhere sensible.
 function personaOf(t: TemplateRow): string {
   const p = (t.persona || "").trim();
-  if (p) return titleCaseTag(p);
+  if (p && !HIDDEN_LABEL.test(p)) return titleCaseTag(p);
   return shelfOf(t);
 }
 function segmentOf(t: TemplateRow): string {
   const s = (t.segment || "").trim();
-  return s ? titleCaseTag(s) : "Unassigned";
+  return s && !HIDDEN_LABEL.test(s) ? titleCaseTag(s) : "Unassigned";
 }
 function authorLabel(email: string): string {
   const e = (email || "").trim();
   if (!e) return "Unknown";
+  if (HIDDEN_LABEL.test(e)) return "Auto Sync";
   const local = e.split("@")[0] || e;
   return local.split(/[._-]+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 }
@@ -357,7 +367,7 @@ function FilterChip({ label, onClear }: { label: string; onClear: () => void }) 
 }
 
 function TemplatePreviewCard({ t, onEdit, onDelete }: { t: TemplateRow; onEdit: () => void; onDelete: () => void }) {
-  const preview = htmlToPlainPreview(templateBodyToHtml(t.body, "sample"), 300);
+  const preview = scrubVendor(htmlToPlainPreview(templateBodyToHtml(t.body, "sample"), 300));
   const statusStyle = statusBadgeStyle(t.status);
   const persona = personaOf(t);
   const segment = segmentOf(t);
@@ -368,13 +378,13 @@ function TemplatePreviewCard({ t, onEdit, onDelete }: { t: TemplateRow; onEdit: 
           <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5"><UserSquare size={9} />{persona}</span>
           {segment !== "Unassigned" && <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-sky-700 bg-sky-50 rounded px-1.5 py-0.5"><LayoutGrid size={9} />{segment}</span>}
         </div>
-        <p className="text-[11.5px] font-bold text-slate-800 line-clamp-2 leading-snug">{t.subject || "(no subject)"}</p>
+        <p className="text-[11.5px] font-bold text-slate-800 line-clamp-2 leading-snug">{scrubVendor(t.subject) || "(no subject)"}</p>
         <div className="mt-2 h-px bg-slate-100" />
         <p className="mt-2 text-[9.5px] text-slate-400 leading-[1.7] line-clamp-4">{preview || "(empty body)"}</p>
       </div>
       <div className="mt-2.5 flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[13.5px] font-bold text-slate-900 truncate">{t.name}</p>
+          <p className="text-[13.5px] font-bold text-slate-900 truncate">{scrubVendor(t.name)}</p>
           <div className="flex items-center gap-1.5 mt-1">
             <span className={`inline-flex items-center gap-1 text-[9.5px] font-bold px-1.5 py-0.5 rounded border ${statusStyle.cls}`}>{statusStyle.dot}{t.status}</span>
             {t.linkedCampaigns.length > 0 && <span className="text-[9.5px] text-slate-400 inline-flex items-center gap-1"><Megaphone size={9} /> {t.linkedCampaigns.length}</span>}
@@ -397,15 +407,15 @@ function TemplatePreviewCard({ t, onEdit, onDelete }: { t: TemplateRow; onEdit: 
 }
 
 function TemplateListRow({ t, onEdit, onDelete }: { t: TemplateRow; onEdit: () => void; onDelete: () => void }) {
-  const preview = htmlToPlainPreview(templateBodyToHtml(t.body, "sample"), 160);
+  const preview = scrubVendor(htmlToPlainPreview(templateBodyToHtml(t.body, "sample"), 160));
   const statusStyle = statusBadgeStyle(t.status);
   const persona = personaOf(t);
   return (
     <div onClick={onEdit} className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 hover:border-[#6800FF]/40 hover:shadow-sm cursor-pointer transition-all">
       <div className="w-10 h-12 rounded-lg bg-gradient-to-b from-[#f6f0ff] to-white border border-slate-100 shrink-0 flex items-center justify-center"><Mail size={16} className="text-[#6800FF]/50" /></div>
       <div className="min-w-0 flex-1">
-        <p className="text-[13.5px] font-bold text-slate-900 truncate">{t.name}</p>
-        <p className="text-[11.5px] text-slate-500 truncate">{t.subject || preview || "(empty)"}</p>
+        <p className="text-[13.5px] font-bold text-slate-900 truncate">{scrubVendor(t.name)}</p>
+        <p className="text-[11.5px] text-slate-500 truncate">{scrubVendor(t.subject) || preview || "(empty)"}</p>
       </div>
       <span className="hidden lg:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5 shrink-0"><UserSquare size={10} />{persona}</span>
       <div className="hidden md:flex items-center gap-1.5 shrink-0 w-32" title={t.createdBy || undefined}>
@@ -444,7 +454,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
   const [subject, setSubject] = useState(editing?.subject || "");
   const [body, setBody] = useState(htmlToReadableText(editing?.body || ""));
   const [description, setDescription] = useState(editing?.description || "");
-  const [tagsInput, setTagsInput] = useState((editing?.tags || []).join(", "));
+  const [tagsInput, setTagsInput] = useState((editing?.tags || []).filter((x) => !HIDDEN_LABEL.test(x)).join(", "));
   const [segment, setSegment] = useState(editing?.segment || "");
   const [persona, setPersona] = useState(editing?.persona || "");
   const [status, setStatus] = useState<Status>(editing?.status || "draft");
