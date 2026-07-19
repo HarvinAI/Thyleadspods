@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useRouter } from "next/navigation";
-import { Search, Loader2, RefreshCw, FileText, ExternalLink, Megaphone, Flame, Snowflake, Thermometer, CircleDot, ArrowUpDown, ChevronDown, ChevronRight, Building2, UserSquare, UserRound, LayoutGrid, CalendarDays } from "lucide-react";
+import { Search, Loader2, RefreshCw, FileText, Megaphone, ChevronRight, ChevronDown, Building2, UserSquare, UserRound, LayoutGrid, CalendarDays, Mail, List as ListIcon, X } from "lucide-react";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
-import { htmlToPlainPreview, type Temperature } from "@/lib/templates-helpers";
+import { htmlToPlainPreview, templateBodyToHtml, type Temperature } from "@/lib/templates-helpers";
 
 type Lifecycle = "running" | "past" | "managed";
 type Status = "active" | "paused" | "draft";
@@ -34,6 +34,14 @@ type LibraryTemplate = {
   createdBy: string;
   createdAt: string | null;
   updatedAt: string | null;
+};
+
+type LibraryResponse = {
+  templates: LibraryTemplate[];
+  clients: { id: string; clientName: string; count: number }[];
+  smartleadConfigured: boolean;
+  warming?: boolean;
+  fetchedAt?: string | null;
 };
 
 const PERSONA_RULES: Array<{ label: string; re: RegExp }> = [
@@ -83,16 +91,12 @@ function authorHue(email: string): string {
   for (let i = 0; i < email.length; i++) h = (h * 31 + email.charCodeAt(i)) >>> 0;
   return AUTHOR_HUES[h % AUTHOR_HUES.length];
 }
-
-type LibraryResponse = {
-  templates: LibraryTemplate[];
-  clients: { id: string; clientName: string; count: number }[];
-  smartleadConfigured: boolean;
-  warming?: boolean;
-  fetchedAt?: string | null;
-};
-
-type SortMode = "engagement" | "reply-rate" | "sent" | "recency";
+const isCatchAllShelf = (label: string) => /general|unassigned|not linked|uncategor/i.test(label);
+function statusBadgeStyle(s: Status): { cls: string; dot: React.ReactElement } {
+  if (s === "active") return { cls: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> };
+  if (s === "paused") return { cls: "bg-amber-50 text-amber-700 border-amber-200", dot: <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> };
+  return { cls: "bg-slate-100 text-slate-600 border-slate-200", dot: <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> };
+}
 
 export default function TemplateLibraryPage() {
   const { user, hydrated } = useAuth();
@@ -103,13 +107,12 @@ export default function TemplateLibraryPage() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [clientFilter, setClientFilter] = useState<string>("all");
-  const [lifecycleFilter, setLifecycleFilter] = useState<"all" | Lifecycle>("all");
-  const [tempFilter, setTempFilter] = useState<"all" | Temperature>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | Status>("all");
   const [segmentFilter, setSegmentFilter] = useState<string>("all");
   const [personaFilter, setPersonaFilter] = useState<string>("all");
   const [authorFilter, setAuthorFilter] = useState<string>("all");
-  const [sortMode, setSortMode] = useState<SortMode>("engagement");
-  const [groupByClient, setGroupByClient] = useState(false);
+  const [groupBy, setGroupBy] = useState<"persona" | "segment" | "client">("persona");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [channel, setChannel] = useState<Channel>("email");
 
   const canAccess = !!user && ["admin", "superadmin"].includes(user.role);
@@ -144,8 +147,7 @@ export default function TemplateLibraryPage() {
     const q = search.trim().toLowerCase();
     return data.templates.filter((t) => {
       if (clientFilter !== "all" && t.projectId !== clientFilter) return false;
-      if (lifecycleFilter !== "all" && t.lifecycle !== lifecycleFilter) return false;
-      if (tempFilter !== "all" && t.temperature !== tempFilter) return false;
+      if (statusFilter !== "all" && t.status !== statusFilter) return false;
       if (segmentFilter !== "all" && segmentOf(t) !== segmentFilter) return false;
       if (personaFilter !== "all" && personaOf(t) !== personaFilter) return false;
       if (authorFilter !== "all" && (t.createdBy || "").toLowerCase() !== authorFilter.toLowerCase()) return false;
@@ -155,7 +157,12 @@ export default function TemplateLibraryPage() {
       }
       return true;
     });
-  }, [data, search, clientFilter, lifecycleFilter, tempFilter, segmentFilter, personaFilter, authorFilter]);
+  }, [data, search, clientFilter, statusFilter, segmentFilter, personaFilter, authorFilter]);
+
+  const freshly = useMemo(() => {
+    const ts = (t: LibraryTemplate) => Date.parse(t.createdAt || t.updatedAt || "") || 0;
+    return [...filtered].sort((a, b) => ts(b) - ts(a)).slice(0, 8);
+  }, [filtered]);
 
   const segmentOptions = useMemo(() => Array.from(new Set((data?.templates || []).map((t) => segmentOf(t)))).sort(), [data]);
   const personaOptions = useMemo(() => Array.from(new Set((data?.templates || []).map((t) => personaOf(t)))).sort(), [data]);
@@ -165,50 +172,27 @@ export default function TemplateLibraryPage() {
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [data]);
 
-  const sorted = useMemo(() => {
-    const rows = [...filtered];
-    if (sortMode === "engagement") {
-      rows.sort((a, b) => {
-        if (a.stats.sent === 0 && b.stats.sent === 0) return 0;
-        if (a.stats.sent === 0) return 1;
-        if (b.stats.sent === 0) return -1;
-        return b.stats.positiveRate - a.stats.positiveRate || b.stats.sent - a.stats.sent;
-      });
-    } else if (sortMode === "reply-rate") {
-      rows.sort((a, b) => b.stats.replyRate - a.stats.replyRate || b.stats.sent - a.stats.sent);
-    } else if (sortMode === "sent") {
-      rows.sort((a, b) => b.stats.sent - a.stats.sent);
-    } else {
-      rows.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+  const shelves = useMemo<Array<[string, LibraryTemplate[]]>>(() => {
+    const m = new Map<string, LibraryTemplate[]>();
+    const add = (k: string, t: LibraryTemplate) => { if (!m.has(k)) m.set(k, []); m.get(k)!.push(t); };
+    for (const t of filtered) {
+      if (groupBy === "client") add(t.clientName || t.projectId, t);
+      else if (groupBy === "segment") add(segmentOf(t), t);
+      else add(personaOf(t), t);
     }
-    return rows;
-  }, [filtered, sortMode]);
+    const entries = [...m.entries()];
+    entries.sort((a, b) => {
+      const aLast = isCatchAllShelf(a[0]) ? 1 : 0;
+      const bLast = isCatchAllShelf(b[0]) ? 1 : 0;
+      if (aLast !== bLast) return aLast - bLast;
+      return b[1].length - a[1].length || a[0].localeCompare(b[0]);
+    });
+    return entries;
+  }, [filtered, groupBy]);
 
-  const grouped = useMemo(() => {
-    if (!groupByClient) return null;
-    const map = new Map<string, LibraryTemplate[]>();
-    for (const t of sorted) {
-      const arr = map.get(t.projectId) || [];
-      arr.push(t);
-      map.set(t.projectId, arr);
-    }
-    return Array.from(map.entries()).map(([projectId, items]) => ({
-      projectId,
-      clientName: items[0]?.clientName || projectId,
-      items,
-      bestRate: Math.max(0, ...items.filter((i) => i.stats.sent > 0).map((i) => i.stats.positiveRate)),
-      totalSent: items.reduce((acc, i) => acc + i.stats.sent, 0),
-      totalPositive: items.reduce((acc, i) => acc + i.stats.positive, 0),
-    })).sort((a, b) => b.bestRate - a.bestRate || b.totalSent - a.totalSent);
-  }, [sorted, groupByClient]);
-
-  const totals = useMemo(() => ({
-    templates: filtered.length,
-    sent: filtered.reduce((a, t) => a + t.stats.sent, 0),
-    positive: filtered.reduce((a, t) => a + t.stats.positive, 0),
-    hot: filtered.filter((t) => t.temperature === "hot").length,
-    running: filtered.filter((t) => t.lifecycle === "running").length,
-  }), [filtered]);
+  const activeFilters = clientFilter !== "all" || statusFilter !== "all" || segmentFilter !== "all" || personaFilter !== "all" || authorFilter !== "all";
+  const clearAll = () => { setClientFilter("all"); setStatusFilter("all"); setSegmentFilter("all"); setPersonaFilter("all"); setAuthorFilter("all"); };
+  const gridCls = "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 
   if (!hydrated) return <div className="p-6 text-sm text-slate-500">Loading…</div>;
   if (!canAccess) {
@@ -238,286 +222,185 @@ export default function TemplateLibraryPage() {
 
   return (
     <div className="h-full flex flex-col bg-[#F8F9FA]">
-      <header className="px-6 pt-6 pb-3 bg-white border-b border-slate-200">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">Template Library</h1>
-            <p className="text-xs text-slate-500 mt-0.5">Every template across every client — sorted by engagement.</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <ChannelToggle value={channel} onChange={setChannel} />
-            <div className="flex items-center gap-3 text-[11px] text-slate-500">
-              <span><b className="text-slate-800 tabular-nums">{totals.templates}</b> templates</span>
-              <span className="text-slate-300">·</span>
-              <span><b className="text-slate-800 tabular-nums">{totals.running}</b> running</span>
-              <span className="text-slate-300">·</span>
-              <span><b className="text-rose-700 tabular-nums">{totals.hot}</b> hot</span>
-              <span className="text-slate-300">·</span>
-              <span><b className="text-slate-800 tabular-nums">{totals.positive.toLocaleString()}</b>/{totals.sent.toLocaleString()} pos</span>
+      <div className="flex-1 overflow-auto px-6 py-6">
+        <div className="space-y-6 max-w-[1400px] mx-auto">
+          {/* ── Hero ── */}
+          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-[#f5f0ff] via-white to-[#fff4ec] px-6 py-9">
+            <div className="pointer-events-none absolute inset-0 opacity-[0.55]" style={{ backgroundImage: "radial-gradient(circle at 18% 20%, rgba(104,0,255,0.10), transparent 45%), radial-gradient(circle at 85% 80%, rgba(249,115,22,0.10), transparent 45%)" }} />
+            <div className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 hidden xl:block opacity-70"><PaperMock tilt="-8deg" /></div>
+            <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 hidden xl:block opacity-70"><PaperMock tilt="8deg" /></div>
+            <div className="absolute top-4 right-4 z-10"><ChannelToggle value={channel} onChange={setChannel} /></div>
+            <div className="relative max-w-3xl mx-auto text-center">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6800FF] bg-white/70 border border-[#6800FF]/15 rounded-full px-3 py-1 mb-3"><FileText size={12} /> Template Library</span>
+              <h1 className="text-[25px] font-extrabold text-slate-900 tracking-tight">Every email, across every client — organized by who it&apos;s for.</h1>
+              <p className="text-[13px] text-slate-500 mt-2">Browse all campaign templates by segment, persona, author, or client.</p>
+              <div className="mt-6 flex items-center gap-1 bg-white border border-slate-200 rounded-2xl shadow-sm p-1.5 max-w-2xl mx-auto">
+                <select value={segmentFilter} onChange={(e) => setSegmentFilter(e.target.value)} className="shrink-0 text-[12.5px] font-medium text-slate-600 bg-transparent px-2.5 py-2 rounded-lg hover:bg-slate-50 focus:outline-none border-r border-slate-100 max-w-[130px]">
+                  <option value="all">All segments</option>
+                  {segmentOptions.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+                <select value={personaFilter} onChange={(e) => setPersonaFilter(e.target.value)} className="shrink-0 text-[12.5px] font-medium text-slate-600 bg-transparent px-2.5 py-2 rounded-lg hover:bg-slate-50 focus:outline-none border-r border-slate-100 max-w-[130px]">
+                  <option value="all">All personas</option>
+                  {personaOptions.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, subject, client, or content" className="flex-1 min-w-0 px-3 py-2 text-[13px] bg-transparent focus:outline-none" />
+                <button className="shrink-0 w-10 h-10 rounded-xl bg-[#f97316] hover:bg-[#ea6a0c] text-white flex items-center justify-center transition-colors"><Search size={17} /></button>
+              </div>
             </div>
-            <button
-              onClick={() => fetchData(true)}
-              disabled={refreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60"
-            >
-              <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} /> Refresh
-            </button>
           </div>
+
+          {/* ── Filter row ── */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <FilterSelect value={clientFilter} onChange={setClientFilter} icon="client" options={[["all", "All clients"], ...(data?.clients || []).map((c) => [c.id, `${c.clientName} (${c.count})`] as [string, string])]} />
+              <FilterSelect value={segmentFilter} onChange={setSegmentFilter} icon="segment" options={[["all", "All segments"], ...segmentOptions.map((s) => [s, s] as [string, string])]} />
+              <FilterSelect value={personaFilter} onChange={setPersonaFilter} icon="persona" options={[["all", "All personas"], ...personaOptions.map((p) => [p, p] as [string, string])]} />
+              <FilterSelect value={authorFilter} onChange={setAuthorFilter} icon="author" options={[["all", "All authors"], ...authorOptions.map(([e, l]) => [e, l] as [string, string])]} />
+              <FilterSelect value={statusFilter} onChange={(v) => setStatusFilter(v as typeof statusFilter)} options={[["all", "Any status"], ["active", "Active"], ["paused", "Paused"], ["draft", "Draft"]]} />
+              {activeFilters && <button onClick={clearAll} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg">Clear <X size={12} /></button>}
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden">
+                {(["persona", "segment", "client"] as const).map((g) => (
+                  <button key={g} onClick={() => setGroupBy(g)} className={`px-2.5 py-1.5 text-[12px] font-semibold transition-colors capitalize ${groupBy === g ? "bg-[#6800FF] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}>{g}</button>
+                ))}
+              </div>
+              <div className="inline-flex items-center gap-0.5 border border-slate-200 rounded-lg p-0.5">
+                <button onClick={() => setViewMode("grid")} title="Grid" className={`w-8 h-8 rounded-md flex items-center justify-center ${viewMode === "grid" ? "bg-slate-800 text-white" : "text-slate-500 hover:bg-slate-100"}`}><LayoutGrid size={14} /></button>
+                <button onClick={() => setViewMode("list")} title="List" className={`w-8 h-8 rounded-md flex items-center justify-center ${viewMode === "list" ? "bg-slate-800 text-white" : "text-slate-500 hover:bg-slate-100"}`}><ListIcon size={14} /></button>
+              </div>
+              <button onClick={() => fetchData(true)} disabled={refreshing} title="Refresh" className="w-9 h-9 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center disabled:opacity-60"><RefreshCw size={14} className={refreshing ? "animate-spin" : ""} /></button>
+            </div>
+          </div>
+
+          {data?.warming && (
+            <div className="flex items-center gap-2 text-[12px] text-slate-500"><Loader2 size={13} className="animate-spin" /> Warming engagement data — refreshing shortly…</div>
+          )}
+
+          {/* ── Content ── */}
+          {loading ? (
+            <div className="flex items-center justify-center py-20 text-sm text-slate-400"><Loader2 size={14} className="animate-spin mr-2" /> Loading library…</div>
+          ) : error ? (
+            <div className="p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
+          ) : filtered.length === 0 ? (
+            <div className="text-center py-20 text-sm text-slate-400"><FileText size={26} className="text-slate-300 mx-auto mb-2" />No templates match your filters.</div>
+          ) : (
+            <div className="space-y-8">
+              {freshly.length > 0 && (
+                <section>
+                  <div className="flex items-center gap-1.5"><h3 className="text-[16px] font-bold text-slate-900">Freshly Published</h3><ChevronRight size={16} className="text-slate-400" /></div>
+                  <p className="text-[12.5px] text-slate-500 mb-3 mt-0.5">The newest templates across all clients.</p>
+                  {viewMode === "grid"
+                    ? <div className={gridCls}>{freshly.map((t) => <TemplatePreviewCard key={t.id} t={t} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>
+                    : <div className="space-y-2">{freshly.map((t) => <TemplateListRow key={t.id} t={t} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>}
+                </section>
+              )}
+              {shelves.map(([label, items]) => (
+                <section key={label}>
+                  <div className="flex items-center gap-2.5 mb-3">
+                    <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#f0e6ff] to-[#e8dcff] text-[#6800FF] flex items-center justify-center shrink-0">
+                      {groupBy === "client" ? <Building2 size={17} /> : groupBy === "segment" ? <LayoutGrid size={17} /> : <FileText size={17} />}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-[16px] font-bold text-slate-900 truncate">{label}</h3>
+                        <span className="text-[11px] font-bold text-[#6800FF] bg-[#f0e6ff] rounded-full px-2 py-0.5 shrink-0">{items.length}</span>
+                      </div>
+                      <p className="text-[12px] text-slate-500 mt-0.5">{groupBy === "client" ? `Templates for ${label}.` : groupBy === "segment" ? `Templates for the ${label} segment.` : `Templates for ${label} outreach.`}</p>
+                    </div>
+                  </div>
+                  {viewMode === "grid"
+                    ? <div className={gridCls}>{items.map((t) => <TemplatePreviewCard key={t.id} t={t} hideClient={groupBy === "client"} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>
+                    : <div className="space-y-2">{items.map((t) => <TemplateListRow key={t.id} t={t} hideClient={groupBy === "client"} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>}
+                </section>
+              ))}
+            </div>
+          )}
         </div>
-
-        <div className="flex items-center gap-2 mt-4 flex-wrap">
-          <select
-            value={clientFilter}
-            onChange={(e) => setClientFilter(e.target.value)}
-            className="px-3 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
-          >
-            <option value="all">All clients ({data?.clients.reduce((a, c) => a + c.count, 0) || 0})</option>
-            {(data?.clients || []).map((c) => (
-              <option key={c.id} value={c.id}>{c.clientName} ({c.count})</option>
-            ))}
-          </select>
-
-          <LibFilterSelect value={segmentFilter} onChange={setSegmentFilter} icon="segment" options={[["all", "All segments"], ...segmentOptions.map((s) => [s, s] as [string, string])]} />
-          <LibFilterSelect value={personaFilter} onChange={setPersonaFilter} icon="persona" options={[["all", "All personas"], ...personaOptions.map((p) => [p, p] as [string, string])]} />
-          <LibFilterSelect value={authorFilter} onChange={setAuthorFilter} icon="author" options={[["all", "All authors"], ...authorOptions.map(([e, l]) => [e, l] as [string, string])]} />
-
-          <div className="inline-flex items-center bg-slate-100 rounded-md p-0.5">
-            {(["all", "running", "past", "managed"] as const).map((s) => {
-              const active = lifecycleFilter === s;
-              return (
-                <button
-                  key={s}
-                  onClick={() => setLifecycleFilter(s)}
-                  className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors ${active ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
-                >
-                  {s === "all" ? "All" : s.charAt(0).toUpperCase() + s.slice(1)}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="inline-flex items-center bg-slate-100 rounded-md p-0.5">
-            {(["all", "hot", "mild", "cold"] as const).map((s) => {
-              const active = tempFilter === s;
-              return (
-                <button
-                  key={s}
-                  onClick={() => setTempFilter(s)}
-                  className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors ${active ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
-                >
-                  {s === "all" ? "All" : s.charAt(0).toUpperCase() + s.slice(1)}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-1 text-[11px] text-slate-500">
-            <ArrowUpDown size={11} />
-            <select
-              value={sortMode}
-              onChange={(e) => setSortMode(e.target.value as SortMode)}
-              className="px-2 py-1 text-[11.5px] bg-white border border-slate-200 rounded focus:outline-none focus:border-[#6800FF]"
-            >
-              <option value="engagement">Best engagement (positive rate)</option>
-              <option value="reply-rate">Reply rate</option>
-              <option value="sent">Most sent</option>
-              <option value="recency">Last edited</option>
-            </select>
-          </div>
-
-          <label className="inline-flex items-center gap-1.5 text-[11.5px] text-slate-600 ml-auto cursor-pointer">
-            <input type="checkbox" checked={groupByClient} onChange={(e) => setGroupByClient(e.target.checked)} className="accent-[#6800FF]" />
-            Group by client
-          </label>
-
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search templates / clients…"
-              className="w-64 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
-            />
-          </div>
-        </div>
-      </header>
-
-      <div className="flex-1 overflow-auto px-6 py-4">
-        {loading ? (
-          <div className="flex items-center justify-center py-20 text-sm text-slate-400">
-            <Loader2 size={14} className="animate-spin mr-2" /> Loading library…
-          </div>
-        ) : error ? (
-          <div className="p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
-        ) : sorted.length === 0 ? (
-          <div className="text-center py-20 text-sm text-slate-400">
-            <FileText size={26} className="text-slate-300 mx-auto mb-2" />
-            No templates match your filters.
-          </div>
-        ) : grouped ? (
-          <div className="space-y-6">
-            {grouped.map((g) => (
-              <ClientGroup key={g.projectId} g={g} router={router} />
-            ))}
-          </div>
-        ) : (
-          <ul className="grid gap-3 grid-cols-1 xl:grid-cols-2">
-            {sorted.map((t, idx) => (
-              <TemplateCard key={t.id} t={t} rank={sortMode === "engagement" ? idx + 1 : null} onOpen={() => router.push(`/client/${t.projectId}`)} />
-            ))}
-          </ul>
-        )}
       </div>
     </div>
   );
 }
 
-function LibFilterSelect({ value, onChange, options, icon }: { value: string; onChange: (v: string) => void; options: Array<[string, string]>; icon: "segment" | "persona" | "author" }) {
+function PaperMock({ tilt }: { tilt: string }) {
+  return (
+    <div className="w-40 h-52 rounded-lg bg-white border border-slate-200 shadow-sm p-3.5" style={{ transform: `rotate(${tilt})` }}>
+      <p className="text-[10px] font-semibold text-slate-300">Email</p>
+      <div className="mt-2.5 space-y-1.5">{Array.from({ length: 9 }).map((_, i) => <div key={i} className="h-1.5 rounded bg-slate-100" style={{ width: `${55 + ((i * 17) % 42)}%` }} />)}</div>
+    </div>
+  );
+}
+
+function FilterSelect({ value, onChange, options, icon }: { value: string; onChange: (v: string) => void; options: Array<[string, string]>; icon?: "segment" | "persona" | "author" | "client" }) {
   const active = value !== "all";
-  const LeadIcon = icon === "segment" ? LayoutGrid : icon === "persona" ? UserSquare : UserRound;
+  const LeadIcon = icon === "segment" ? LayoutGrid : icon === "persona" ? UserSquare : icon === "author" ? UserRound : icon === "client" ? Building2 : null;
   return (
     <div className="relative">
-      <LeadIcon size={12} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#6800FF]" : "text-slate-400"}`} />
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={`appearance-none text-[12px] font-medium rounded-lg pl-7 pr-7 py-1.5 focus:outline-none cursor-pointer transition-colors ${active ? "text-[#6800FF] bg-[#f6f0ff] border border-[#6800FF]/30" : "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 focus:border-[#6800FF]"}`}>
+      {LeadIcon && <LeadIcon size={13} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#6800FF]" : "text-slate-400"}`} />}
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={`appearance-none text-[12.5px] font-semibold rounded-lg ${LeadIcon ? "pl-8" : "pl-3"} pr-8 py-1.5 focus:outline-none cursor-pointer transition-colors ${active ? "text-[#6800FF] bg-[#f6f0ff] border border-[#6800FF]/30" : "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 focus:border-[#6800FF]"}`}>
         {options.map(([val, lbl]) => <option key={val} value={val}>{lbl}</option>)}
       </select>
-      <ChevronDown size={12} className={`absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#6800FF]" : "text-slate-400"}`} />
+      <ChevronDown size={13} className={`absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#6800FF]" : "text-slate-400"}`} />
     </div>
   );
 }
 
-function ClientGroup({ g, router }: { g: { projectId: string; clientName: string; items: LibraryTemplate[]; bestRate: number; totalSent: number; totalPositive: number }; router: ReturnType<typeof useRouter> }) {
-  const [open, setOpen] = useState(true);
-  const aggRate = g.totalSent > 0 ? (g.totalPositive / g.totalSent) * 100 : 0;
+function TemplatePreviewCard({ t, hideClient, onOpen }: { t: LibraryTemplate; hideClient?: boolean; onOpen: () => void }) {
+  const preview = htmlToPlainPreview(templateBodyToHtml(t.body, "sample"), 300);
+  const statusStyle = statusBadgeStyle(t.status);
+  const persona = personaOf(t);
+  const segment = segmentOf(t);
   return (
-    <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="flex items-center gap-2.5 min-w-0 flex-1 text-left hover:opacity-80 transition-opacity"
-        >
-          {open ? <ChevronDown size={14} className="text-slate-500 shrink-0" /> : <ChevronRight size={14} className="text-slate-500 shrink-0" />}
-          <div className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center shrink-0"><Building2 size={14} /></div>
-          <div className="min-w-0">
-            <p className="text-[13.5px] font-semibold text-slate-900 truncate">{g.clientName}</p>
-            <p className="text-[11px] text-slate-500 mt-0.5">{g.items.length} template{g.items.length === 1 ? "" : "s"} · {g.totalSent.toLocaleString()} sent · <span className="font-semibold text-slate-700">{g.totalPositive.toLocaleString()} positive ({aggRate.toFixed(2)}%)</span></p>
-          </div>
-        </button>
-        <button
-          type="button"
-          onClick={() => router.push(`/client/${g.projectId}`)}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-md shrink-0"
-        >
-          Open client <ExternalLink size={10} />
-        </button>
+    <div onClick={onOpen} className="group relative rounded-2xl border border-slate-200 bg-white p-3 hover:shadow-lg hover:shadow-slate-200/60 hover:border-[#6800FF]/40 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col">
+      <div className="rounded-xl bg-gradient-to-b from-slate-50 to-white border border-slate-100 px-3.5 py-3 h-40 overflow-hidden relative">
+        <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
+          <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5"><UserSquare size={9} />{persona}</span>
+          {segment !== "Unassigned" && <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-sky-700 bg-sky-50 rounded px-1.5 py-0.5"><LayoutGrid size={9} />{segment}</span>}
+        </div>
+        <p className="text-[11.5px] font-bold text-slate-800 line-clamp-2 leading-snug">{t.subject || "(no subject)"}</p>
+        <div className="mt-2 h-px bg-slate-100" />
+        <p className="mt-2 text-[9.5px] text-slate-400 leading-[1.7] line-clamp-4">{preview || "(empty body)"}</p>
       </div>
-      {open && (
-        <ul className="grid gap-3 grid-cols-1 xl:grid-cols-2 p-4">
-          {g.items.map((t, idx) => (
-            <TemplateCard key={t.id} t={t} rank={idx + 1} hideClient onOpen={() => router.push(`/client/${t.projectId}`)} />
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function TemplateCard({ t, rank, hideClient, onOpen }: { t: LibraryTemplate; rank: number | null; hideClient?: boolean; onOpen: () => void }) {
-  const ts = tempStyle(t.temperature);
-  const ls = lifecycleStyle(t.lifecycle);
-  const preview = htmlToPlainPreview(t.body, 180);
-  return (
-    <li className="bg-white border border-slate-200 rounded-xl p-4 hover:border-slate-300 transition-colors flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          {!hideClient && (
-            <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#6800FF] mb-1">{t.clientName}</p>
-          )}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {rank !== null && (
-              <span className={`inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-bold ${rank <= 3 ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}>#{rank}</span>
-            )}
-            <h3 className="text-[13.5px] font-semibold text-slate-900 truncate" title={t.name}>{t.name}</h3>
-            <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${ls.cls}`}>
-              {ls.icon}{t.lifecycle}
-            </span>
-            <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${ts.cls}`}>
-              {ts.icon}{t.temperature}
-            </span>
-          </div>
-          {t.subject && <p className="text-[12px] text-slate-700 mt-1 truncate font-medium" title={t.subject}>Subject: {t.subject}</p>}
-          <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
-            <span className="inline-flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wide text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5"><UserSquare size={9} />{personaOf(t)}</span>
-            {segmentOf(t) !== "Unassigned" && <span className="inline-flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wide text-sky-700 bg-sky-50 rounded px-1.5 py-0.5"><LayoutGrid size={9} />{segmentOf(t)}</span>}
+      <div className="mt-2.5 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          {!hideClient && <p className="text-[10px] font-bold uppercase tracking-wide text-[#6800FF] inline-flex items-center gap-1 mb-0.5"><Building2 size={9} />{t.clientName}</p>}
+          <p className="text-[13.5px] font-bold text-slate-900 truncate">{t.name}</p>
+          <div className="flex items-center gap-1.5 mt-1">
+            <span className={`inline-flex items-center gap-1 text-[9.5px] font-bold px-1.5 py-0.5 rounded border ${statusStyle.cls}`}>{statusStyle.dot}{t.status}</span>
+            {t.linkedCampaigns.length > 0 && <span className="text-[9.5px] text-slate-400 inline-flex items-center gap-1"><Megaphone size={9} /> {t.linkedCampaigns.length}</span>}
           </div>
         </div>
       </div>
-
-      {preview && <p className="text-[11.5px] text-slate-500 leading-relaxed line-clamp-2">{preview}</p>}
-
-      <div className="grid grid-cols-4 gap-2 rounded-lg bg-slate-50/70 border border-slate-200 p-2.5">
-        <Stat label="Sent" value={t.stats.sent} />
-        <Stat label="Replied" value={t.stats.replies} sub={t.stats.sent > 0 ? `${t.stats.replyRate.toFixed(1)}%` : undefined} />
-        <Stat label="Positive" value={t.stats.positive} sub={t.stats.sent > 0 ? `${t.stats.positiveRate.toFixed(2)}%` : undefined} tone="violet" />
-        <Stat label="Campaigns" value={t.stats.campaignCount} />
-      </div>
-
-      {t.linkedCampaigns.length > 0 ? (
-        <div className="border-t border-slate-100 pt-2">
-          <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Used in</p>
-          <ul className="space-y-1">
-            {t.linkedCampaigns.slice(0, 2).map((c) => (
-              <li key={c.id} className="flex items-center gap-1.5 text-[11px]">
-                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${c.status === "active" ? "bg-emerald-500" : c.status === "paused" ? "bg-amber-500" : "bg-slate-300"}`} />
-                <span className="text-slate-700 truncate flex-1 min-w-0" title={c.name}>{c.name}</span>
-                <span className="text-slate-400 tabular-nums text-[10.5px] shrink-0">{c.positive}/{c.sent.toLocaleString()}</span>
-              </li>
-            ))}
-            {t.linkedCampaigns.length > 2 && <li className="text-[10.5px] text-slate-400 pl-3">+{t.linkedCampaigns.length - 2} more</li>}
-          </ul>
-        </div>
-      ) : (
-        <p className="text-[10.5px] text-slate-400 italic border-t border-slate-100 pt-2 flex items-center gap-1"><Megaphone size={10} /> Not yet linked to any Smartlead campaign</p>
-      )}
-
-      <div className="border-t border-slate-100 pt-2.5 flex items-center justify-between gap-2">
+      <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0" title={t.createdBy || undefined}>
           <span className="w-5 h-5 rounded-full flex items-center justify-center text-[8.5px] font-bold text-white shrink-0" style={{ backgroundColor: authorHue(t.createdBy || "") }}>{authorInitials(t.createdBy || "")}</span>
           <span className="text-[10.5px] font-medium text-slate-500 truncate">{authorLabel(t.createdBy || "")}</span>
-          <span className="inline-flex items-center gap-1 text-[10px] text-slate-400 shrink-0"><CalendarDays size={10} />{exactDate(t.createdAt) || "—"}</span>
         </div>
-        <button
-          onClick={onOpen}
-          className="text-[11px] font-semibold text-[#6800FF] hover:underline self-start shrink-0"
-        >
-          Open →
-        </button>
+        <span className="inline-flex items-center gap-1 text-[10px] text-slate-400 shrink-0"><CalendarDays size={10} />{exactDate(t.createdAt) || "—"}</span>
       </div>
-    </li>
-  );
-}
-
-function Stat({ label, value, sub, tone }: { label: string; value: number; sub?: string; tone?: "violet" }) {
-  const accent = tone === "violet" ? "text-[#6800FF]" : "text-slate-900";
-  return (
-    <div>
-      <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
-      <p className={`text-[15px] font-bold tabular-nums leading-tight mt-0.5 ${accent}`}>{value.toLocaleString()}</p>
-      {sub && <p className="text-[10px] text-slate-500 tabular-nums">{sub}</p>}
     </div>
   );
 }
 
-function tempStyle(t: Temperature): { cls: string; icon: React.ReactElement } {
-  if (t === "hot") return { cls: "bg-rose-50 text-rose-700 border-rose-200", icon: <Flame size={10} /> };
-  if (t === "mild") return { cls: "bg-amber-50 text-amber-700 border-amber-200", icon: <Thermometer size={10} /> };
-  if (t === "cold") return { cls: "bg-sky-50 text-sky-700 border-sky-200", icon: <Snowflake size={10} /> };
-  return { cls: "bg-slate-100 text-slate-500 border-slate-200", icon: <CircleDot size={10} /> };
-}
-
-function lifecycleStyle(l: Lifecycle): { cls: string; icon: React.ReactElement } {
-  if (l === "running") return { cls: "bg-emerald-50 text-emerald-700 border-emerald-200", icon: <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> };
-  if (l === "past") return { cls: "bg-slate-100 text-slate-600 border-slate-200", icon: <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> };
-  return { cls: "bg-violet-50 text-violet-700 border-violet-200", icon: <Megaphone size={9} /> };
+function TemplateListRow({ t, hideClient, onOpen }: { t: LibraryTemplate; hideClient?: boolean; onOpen: () => void }) {
+  const preview = htmlToPlainPreview(templateBodyToHtml(t.body, "sample"), 160);
+  const statusStyle = statusBadgeStyle(t.status);
+  const persona = personaOf(t);
+  return (
+    <div onClick={onOpen} className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 hover:border-[#6800FF]/40 hover:shadow-sm cursor-pointer transition-all">
+      <div className="w-10 h-12 rounded-lg bg-gradient-to-b from-[#f6f0ff] to-white border border-slate-100 shrink-0 flex items-center justify-center"><Mail size={16} className="text-[#6800FF]/50" /></div>
+      <div className="min-w-0 flex-1">
+        <p className="text-[13.5px] font-bold text-slate-900 truncate">{t.name}</p>
+        <p className="text-[11.5px] text-slate-500 truncate">{t.subject || preview || "(empty)"}</p>
+      </div>
+      {!hideClient && <span className="hidden lg:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5 shrink-0"><Building2 size={10} />{t.clientName}</span>}
+      <span className="hidden lg:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-sky-700 bg-sky-50 rounded px-1.5 py-0.5 shrink-0"><UserSquare size={10} />{persona}</span>
+      <div className="hidden md:flex items-center gap-1.5 shrink-0 w-32" title={t.createdBy || undefined}>
+        <span className="w-5 h-5 rounded-full flex items-center justify-center text-[8.5px] font-bold text-white shrink-0" style={{ backgroundColor: authorHue(t.createdBy || "") }}>{authorInitials(t.createdBy || "")}</span>
+        <span className="text-[11px] font-medium text-slate-500 truncate">{authorLabel(t.createdBy || "")}</span>
+      </div>
+      <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${statusStyle.cls}`}>{t.status}</span>
+      <span className="text-[11px] text-slate-400 shrink-0 hidden sm:flex items-center gap-1 w-24 justify-end"><CalendarDays size={10} />{exactDate(t.createdAt) || "—"}</span>
+    </div>
+  );
 }

@@ -861,7 +861,7 @@ function TemplatesTab({ sequences, fallback, syncing }: { sequences: SeqStep[]; 
     <div className="space-y-3">
       <p className="text-[12px] text-slate-500">{steps.length} email template{steps.length === 1 ? "" : "s"} running in this campaign.</p>
       {steps.length === 0 ? (
-        <Empty text={syncing ? "Syncing campaign templates from Smartlead — they appear within ~30s." : "No email templates configured for this campaign."} />
+        <Empty text={syncing ? "Syncing campaign templates — they appear within ~30s." : "No email templates configured for this campaign."} />
       ) : steps.map((s) => (
         <div key={s.step} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-slate-50/60">
@@ -1280,7 +1280,7 @@ function Legend2({ c, l }: { c: string; l: string }) { return <span className="i
 // ── Account Coverage: which accounts (companies) this campaign touches ──
 function CoverageTab({ audience, loading }: { audience: Audience | null; loading: boolean }) {
   if (loading || !audience) return <TabLoading />;
-  if (!audience.configured) return <Empty text="Link a Smartlead campaign to see account coverage." />;
+  if (!audience.configured) return <Empty text="Link a campaign to see account coverage." />;
   const c = audience.coverage;
   return (
     <div className="space-y-4">

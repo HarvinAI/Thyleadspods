@@ -52,7 +52,7 @@ export default function OutboundDashboard() {
             </div>
             <div>
               <h1 className="text-2xl font-bold text-slate-900">Outbound Pipeline</h1>
-              <p className="text-sm text-slate-500 mt-0.5">VWO India outbound pilot. 11 phases from raw target list to a Smartlead-ready CSV.</p>
+              <p className="text-sm text-slate-500 mt-0.5">VWO India outbound pilot. 11 phases from raw target list to a campaign-ready CSV.</p>
             </div>
           </div>
           {canEdit && (

@@ -178,7 +178,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                   href={`https://app.smartlead.ai/app/email-campaign/${c.id}/analytics`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title="Open in Smartlead"
+                  title="Open in sending platform"
                   className="text-slate-400 hover:text-[#6800FF]"
                 >
                   <ExternalLink size={12} />

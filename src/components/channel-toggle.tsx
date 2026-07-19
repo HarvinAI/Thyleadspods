@@ -11,7 +11,7 @@ export function ChannelToggle({ value, onChange, size = "md" }: { value: Channel
     { key: "linkedin", label: "LinkedIn", Icon: Users, on: "bg-white text-[#0a66c2] shadow-sm" },
   ];
   return (
-    <div className="inline-flex items-center gap-0.5 bg-slate-100 rounded-lg p-0.5 shrink-0" title="Switch channel: Email (Smartlead) / LinkedIn (HeyReach)">
+    <div className="inline-flex items-center gap-0.5 bg-slate-100 rounded-lg p-0.5 shrink-0" title="Switch channel: Email / LinkedIn">
       {opts.map((o) => {
         const active = value === o.key;
         const Icon = o.Icon;

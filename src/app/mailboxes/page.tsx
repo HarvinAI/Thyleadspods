@@ -306,10 +306,10 @@ export default function MasterMailboxesPage() {
               onClick={() => fetchData({ force: true })}
               disabled={loading || forceRefreshing}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-[#6800FF] to-[#8b3dff] hover:from-[#5800DD] hover:to-[#7a2eee] disabled:from-slate-300 disabled:to-slate-300 rounded-lg shadow-sm transition-all"
-              title="Bypass cache and pull the latest from Smartlead"
+              title="Bypass cache and pull the latest from the sending platform"
             >
               {forceRefreshing ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
-              {forceRefreshing ? "Syncing…" : "Sync Smartlead"}
+              {forceRefreshing ? "Syncing…" : "Sync"}
             </button>
             <button
               onClick={() => fetchData()}
@@ -323,7 +323,7 @@ export default function MasterMailboxesPage() {
               <button
                 onClick={() => { clearLocalOverrides(); void fetchData({ force: true }); }}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors"
-                title={`Forget ${unblockedIds.size} locally-unblocked + ${Object.keys(notifiedAt).length} notified marks (e.g. from prior Retry clicks). The Banned tab will reflect Smartlead's real state again.`}
+                title={`Forget ${unblockedIds.size} locally-unblocked + ${Object.keys(notifiedAt).length} notified marks (e.g. from prior Retry clicks). The Banned tab will reflect the sending platform's real state again.`}
               >
                 Reset local marks ({unblockedIds.size + Object.keys(notifiedAt).length})
               </button>
@@ -336,7 +336,7 @@ export default function MasterMailboxesPage() {
         <div className="px-6 py-5 space-y-4">
           {data && data.configured === false && (
             <div className="p-3 text-[12px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2">
-              <AlertTriangle size={13} /> Smartlead is not configured on the server.
+              <AlertTriangle size={13} /> The sending platform is not configured on the server.
             </div>
           )}
 
@@ -778,16 +778,16 @@ function MailboxTable({ mailboxes, actorEmail, onAfterUnblock, notifiedAt, onAft
   async function unblock(m: AdminMailbox) {
     const id = String(m.id);
     if (!id || id === "undefined") {
-      setFlash({ type: "err", msg: "Missing Smartlead id for this mailbox." });
+      setFlash({ type: "err", msg: "Missing platform id for this mailbox." });
       return;
     }
     if (!confirm(
       `Retry connection for ${m.fromEmail}?\n\n` +
-      `This asks Smartlead to re-attempt the SMTP/IMAP connection using the credentials it already has on file. ` +
+      `This asks the sending platform to re-attempt the SMTP/IMAP connection using the credentials it already has on file. ` +
       `It works for transient failures (rate limits, brief outages).\n\n` +
       `It will NOT work if the provider (Google / Microsoft) is requiring OAuth re-consent or an OTP — ` +
-      `that flow can only be completed inside Smartlead's UI by the mailbox owner. ` +
-      `If retry doesn't clear the status, use "Open in Smartlead" to finish the verification there.`
+      `that flow can only be completed inside the sending platform's UI by the mailbox owner. ` +
+      `If retry doesn't clear the status, use "Open in the sending platform" to finish the verification there.`
     )) return;
     setUnblockingId(id);
     setFlash(null);
@@ -799,10 +799,10 @@ function MailboxTable({ mailboxes, actorEmail, onAfterUnblock, notifiedAt, onAft
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Retry failed");
-      const note = data.message ? ` Smartlead: ${data.message}` : "";
+      const note = data.message ? ` Platform: ${data.message}` : "";
       setFlash({
         type: "ok",
-        msg: `↻ Reconnect queued for ${m.fromEmail}. If the mailbox needs OAuth re-consent or an OTP, open it in Smartlead to finish the verification — the API can't complete that flow.${note}`,
+        msg: `↻ Reconnect queued for ${m.fromEmail}. If the mailbox needs OAuth re-consent or an OTP, open it in the sending platform to finish the verification — the API can't complete that flow.${note}`,
       });
       onAfterUnblock();
     } catch (e) {
@@ -986,7 +986,7 @@ function UnblockActions({ m, unblocking, onRetry, actorEmail, onNotified }: { m:
         onClick={onRetry}
         disabled={unblocking}
         className="inline-flex items-center gap-1 px-2 py-1 text-[10.5px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-60 border border-emerald-200 rounded-md transition-colors"
-        title="Ask Smartlead to retry SMTP/IMAP with stored credentials"
+        title="Ask the sending platform to retry SMTP/IMAP with stored credentials"
       >
         {unblocking ? <Loader2 size={11} className="animate-spin" /> : <Unlock size={11} />}
         {unblocking ? "Retrying…" : "Retry"}
@@ -995,7 +995,7 @@ function UnblockActions({ m, unblocking, onRetry, actorEmail, onNotified }: { m:
         onClick={notifyOwner}
         disabled={notifyBusy}
         className="inline-flex items-center gap-1 px-2 py-1 text-[10.5px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 disabled:opacity-60 border border-amber-200 rounded-md transition-colors"
-        title="Send yourself an in-app reminder to reconnect this mailbox in Smartlead"
+        title="Send yourself an in-app reminder to reconnect this mailbox in the sending platform"
       >
         {notifyBusy ? <Loader2 size={11} className="animate-spin" /> : <AlertTriangle size={11} />}
         {notifyBusy ? "Notifying…" : "Notify member"}
@@ -1005,9 +1005,9 @@ function UnblockActions({ m, unblocking, onRetry, actorEmail, onNotified }: { m:
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex items-center gap-1 px-2 py-1 text-[10.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-md transition-colors"
-        title="Open this mailbox in Smartlead"
+        title="Open this mailbox in the sending platform"
       >
-        <ExternalLink size={10} /> Smartlead
+        <ExternalLink size={10} /> Open
       </a>
     </div>
   );

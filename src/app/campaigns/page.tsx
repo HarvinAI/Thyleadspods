@@ -320,7 +320,7 @@ export default function CampaignsPage() {
                             href={`https://app.smartlead.ai/app/email-campaign/${c.id}/analytics`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            title="Open in Smartlead"
+                            title="Open in sending platform"
                             onClick={(e) => e.stopPropagation()}
                             className="text-slate-400 hover:text-[#6800FF] shrink-0"
                           >

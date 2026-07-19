@@ -24,7 +24,7 @@ const PHASE_TITLES: Record<string, { title: string; agent: string; description: 
   research:    { number: 8,  title: "Per-account research",   agent: "research-agent",    description: "One observable thing per lead for the body 1 opener." },
   draft:       { number: 9,  title: "Compile Claude prompts", agent: "prompt-builder",    description: "Build per-lead Claude prompts from research. Paste each into Claude Pro to draft." },
   validate:    { number: 10, title: "Validation",             agent: "validate-agent",    description: "Check every lead has a prompt + email ready." },
-  export:      { number: 11, title: "Smartlead CSV",          agent: "export-agent",      description: "The final Smartlead-ready CSV." },
+  export:      { number: 11, title: "Campaign CSV",          agent: "export-agent",      description: "The final campaign-ready CSV." },
 };
 
 type Tab = "pipeline" | "inputs" | "brief" | "config" | "skill" | "accounts" | "leads" | "testAccounts" | "testLeads" | "calibration";

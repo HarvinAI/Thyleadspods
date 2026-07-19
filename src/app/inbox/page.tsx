@@ -520,7 +520,7 @@ export default function MasterInboxPage() {
                     <span className="font-semibold text-slate-700">{refreshing ? "Pulling new replies…" : "Finding new threads…"}</span>
                     {total > 0 && <span className="text-slate-400 tabular-nums">{done}/{total}</span>}
                     {!refreshing && (p.threadsPersisted || 0) > 0 && <span className="text-slate-400">· {p.threadsPersisted} new</span>}
-                    {rateMs > 1500 && <span className="text-amber-600">· waiting on Smartlead</span>}
+                    {rateMs > 1500 && <span className="text-amber-600">· syncing…</span>}
                   </div>
                   {total > 0 && (
                     <div className="h-1 mt-1 bg-slate-100 rounded-full overflow-hidden">
@@ -850,7 +850,7 @@ export default function MasterInboxPage() {
                                     (e.currentTarget as HTMLElement).click();
                                   }}
                                   className="ml-0.5 w-4 h-4 rounded-full hover:bg-white/60 flex items-center justify-center text-[12px] leading-none cursor-pointer"
-                                  title="Remove category — syncs to Smartlead"
+                                  title="Remove category — syncs to the sending platform"
                                   aria-label="Remove category"
                                 >
                                   ×
@@ -905,7 +905,7 @@ export default function MasterInboxPage() {
                   });
                   if (!res.ok) {
                     const j = await res.json().catch(() => ({}));
-                    throw new Error(j.error || "Failed to update Smartlead");
+                    throw new Error(j.error || "Failed to update the sending platform");
                   }
                 } catch (e) {
                   applyCategory(selectedKey, prevCat);
@@ -925,7 +925,7 @@ export default function MasterInboxPage() {
                   });
                   if (!res.ok) {
                     const j = await res.json().catch(() => ({}));
-                    throw new Error(j.error || "Failed to clear in Smartlead");
+                    throw new Error(j.error || "Failed to clear in the sending platform");
                   }
                 } catch (e) {
                   applyCategory(selectedKey, prevCat);
