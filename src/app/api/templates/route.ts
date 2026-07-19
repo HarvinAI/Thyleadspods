@@ -123,6 +123,8 @@ export async function GET(req: NextRequest) {
       description: t.description || "",
       tags: t.tags || [],
       status: (t.status || "draft") as Status,
+      segment: (t as unknown as { segment?: string }).segment || "",
+      persona: (t as unknown as { persona?: string }).persona || "",
       linkedCampaignIds: t.linkedCampaignIds || [],
       linkedCampaigns: linked.map((c) => ({ id: c.id, name: c.name, status: c.status, sent: c.sent, positive: c.positive })),
       stats: { sent, positive, replies, positiveRate, replyRate },
@@ -171,6 +173,8 @@ export async function POST(req: NextRequest) {
     description?: string;
     tags?: string[];
     status?: string;
+    segment?: string;
+    persona?: string;
     linkedCampaignIds?: unknown;
     source?: string;
     sourceMeta?: Record<string, unknown>;
@@ -204,6 +208,8 @@ export async function POST(req: NextRequest) {
     description: String(body.description || ""),
     tags: Array.isArray(body.tags) ? body.tags.map((t) => String(t).trim()).filter(Boolean) : [],
     status: parseStatus(body.status),
+    segment: String(body.segment || "").trim(),
+    persona: String(body.persona || "").trim(),
     linkedCampaignIds: parseLinkedIds(body.linkedCampaignIds),
     createdBy: actor.toLowerCase(),
     source,
@@ -225,6 +231,8 @@ export async function PUT(req: NextRequest) {
     description?: string;
     tags?: string[];
     status?: string;
+    segment?: string;
+    persona?: string;
     linkedCampaignIds?: unknown;
   };
   try { body = await req.json(); }
@@ -248,6 +256,8 @@ export async function PUT(req: NextRequest) {
   if (typeof body.description === "string") $set.description = body.description;
   if (Array.isArray(body.tags)) $set.tags = body.tags.map((t) => String(t).trim()).filter(Boolean);
   if (typeof body.status === "string") $set.status = parseStatus(body.status);
+  if (typeof body.segment === "string") $set.segment = body.segment.trim();
+  if (typeof body.persona === "string") $set.persona = body.persona.trim();
   if (body.linkedCampaignIds !== undefined) $set.linkedCampaignIds = parseLinkedIds(body.linkedCampaignIds);
 
   const res = await Template.updateOne({ id, projectId }, { $set });

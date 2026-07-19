@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, RefreshCw, Save, ChevronRight, ChevronDown, LayoutGrid, List as ListIcon, Mail } from "lucide-react";
+import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, RefreshCw, Save, ChevronRight, ChevronDown, LayoutGrid, List as ListIcon, Mail, UserSquare, UserRound, CalendarDays } from "lucide-react";
 import { htmlToPlainPreview, parseEmailFile, templateBodyToHtml, htmlToReadableText, readableTextToHtml, type Temperature } from "@/lib/templates-helpers";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { templatesKey } from "@/lib/tab-endpoints";
@@ -22,6 +22,8 @@ type TemplateRow = {
   description: string;
   tags: string[];
   status: Status;
+  segment: string;
+  persona: string;
   linkedCampaignIds: number[];
   linkedCampaigns: LinkedCampaign[];
   stats: { sent: number; positive: number; replies: number; positiveRate: number; replyRate: number };
@@ -64,7 +66,42 @@ function shelfOf(t: TemplateRow): string {
   if (t.tags && t.tags.length > 0) return titleCaseTag(t.tags[0]);
   return personaFromText(`${t.name} ${t.subject}`) || "General";
 }
-const isCatchAllShelf = (label: string) => /general|not linked|uncategor/i.test(label);
+const isCatchAllShelf = (label: string) => /general|not linked|uncategor|unassigned/i.test(label);
+
+// Explicit persona/segment fields take priority; otherwise fall back to the
+// heuristic shelf so older templates still slot somewhere sensible.
+function personaOf(t: TemplateRow): string {
+  const p = (t.persona || "").trim();
+  if (p) return titleCaseTag(p);
+  return shelfOf(t);
+}
+function segmentOf(t: TemplateRow): string {
+  const s = (t.segment || "").trim();
+  return s ? titleCaseTag(s) : "Unassigned";
+}
+function authorLabel(email: string): string {
+  const e = (email || "").trim();
+  if (!e) return "Unknown";
+  const local = e.split("@")[0] || e;
+  return local.split(/[._-]+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+function authorInitials(email: string): string {
+  const label = authorLabel(email);
+  const parts = label.split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "?";
+}
+function exactDate(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "";
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+const AUTHOR_HUES = ["#6800FF", "#0ea5e9", "#f97316", "#10b981", "#e11d48", "#8b5cf6", "#f59e0b", "#0891b2"];
+function authorHue(email: string): string {
+  let h = 0;
+  for (let i = 0; i < email.length; i++) h = (h * 31 + email.charCodeAt(i)) >>> 0;
+  return AUTHOR_HUES[h % AUTHOR_HUES.length];
+}
 
 export default function ClientTemplates({ projectId, clientName, actorEmail }: { projectId: string; clientName: string; actorEmail: string }) {
   const { data, loading, error, refresh: fetchData } = useCachedFetch<TemplatesResponse>(
@@ -75,10 +112,11 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
   const [syncError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | Status>("all");
-  const [groupBy, setGroupBy] = useState<"category" | "campaign">("category");
+  const [groupBy, setGroupBy] = useState<"persona" | "segment" | "campaign">("persona");
   const [activeShelf, setActiveShelf] = useState<string | null>(null);
-  const [sourceFilter, setSourceFilter] = useState<"all" | "manual" | "upload" | "smartlead-import">("all");
-  const [tagFilter, setTagFilter] = useState<string>("all");
+  const [segmentFilter, setSegmentFilter] = useState<string>("all");
+  const [personaFilter, setPersonaFilter] = useState<string>("all");
+  const [authorFilter, setAuthorFilter] = useState<string>("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
   const [editorOpen, setEditorOpen] = useState(false);
@@ -107,15 +145,16 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
     const q = search.trim().toLowerCase();
     return templates.filter((t) => {
       if (statusFilter !== "all" && t.status !== statusFilter) return false;
-      if (sourceFilter !== "all" && t.source !== sourceFilter) return false;
-      if (tagFilter !== "all" && !(t.tags || []).map((x) => x.toLowerCase()).includes(tagFilter.toLowerCase())) return false;
+      if (segmentFilter !== "all" && segmentOf(t) !== segmentFilter) return false;
+      if (personaFilter !== "all" && personaOf(t) !== personaFilter) return false;
+      if (authorFilter !== "all" && (t.createdBy || "").toLowerCase() !== authorFilter.toLowerCase()) return false;
       if (q) {
         const hay = `${t.name} ${t.subject} ${t.description} ${t.tags.join(" ")} ${htmlToPlainPreview(t.body, 500)}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [templates, search, statusFilter, sourceFilter, tagFilter]);
+  }, [templates, search, statusFilter, segmentFilter, personaFilter, authorFilter]);
 
   // Newest templates for the "Freshly Published" row.
   const freshly = useMemo(() => {
@@ -123,8 +162,13 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
     return [...filtered].sort((a, b) => ts(b) - ts(a)).slice(0, 8);
   }, [filtered]);
 
-  const personaOptions = useMemo(() => Array.from(new Set(templates.map((t) => shelfOf(t)))).sort(), [templates]);
-  const tagOptions = useMemo(() => Array.from(new Set(templates.flatMap((t) => t.tags || []).map((x) => x.trim()).filter(Boolean))).sort(), [templates]);
+  const personaOptions = useMemo(() => Array.from(new Set(templates.map((t) => personaOf(t)))).sort(), [templates]);
+  const segmentOptions = useMemo(() => Array.from(new Set(templates.map((t) => segmentOf(t)))).sort(), [templates]);
+  const authorOptions = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const t of templates) { const e = (t.createdBy || "").toLowerCase(); if (e && !m.has(e)) m.set(e, authorLabel(e)); }
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [templates]);
 
   // Group the filtered templates into library "shelves".
   const shelves = useMemo<Array<[string, TemplateRow[]]>>(() => {
@@ -134,8 +178,10 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
       if (groupBy === "campaign") {
         if (!t.linkedCampaigns || t.linkedCampaigns.length === 0) add("Not linked to a campaign", t);
         else for (const c of t.linkedCampaigns) add(c.name || `Campaign ${c.id}`, t);
+      } else if (groupBy === "segment") {
+        add(segmentOf(t), t);
       } else {
-        add(shelfOf(t), t);
+        add(personaOf(t), t);
       }
     }
     const entries = [...m.entries()];
@@ -163,20 +209,22 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
   return (
     <div className="space-y-6">
       {/* ── Hero ── */}
-      <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-r from-violet-50 via-white to-amber-50 px-6 py-9">
+      <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-[#f5f0ff] via-white to-[#fff4ec] px-6 py-9">
+        <div className="pointer-events-none absolute inset-0 opacity-[0.55]" style={{ backgroundImage: "radial-gradient(circle at 18% 20%, rgba(104,0,255,0.10), transparent 45%), radial-gradient(circle at 85% 80%, rgba(249,115,22,0.10), transparent 45%)" }} />
         <div className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 hidden xl:block opacity-70"><PaperMock tilt="-8deg" /></div>
         <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 hidden xl:block opacity-70"><PaperMock tilt="8deg" /></div>
         <div className="relative max-w-3xl mx-auto text-center">
-          <h1 className="text-[23px] font-extrabold text-slate-900">Welcome to the Template Library! 🎉</h1>
-          <p className="text-[13px] text-slate-500 mt-2">Browse {clientName}&apos;s campaign email templates. Search by persona, tag, or content — or create a fresh one.</p>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6800FF] bg-white/70 border border-[#6800FF]/15 rounded-full px-3 py-1 mb-3"><FileText size={12} /> Template Library</span>
+          <h1 className="text-[25px] font-extrabold text-slate-900 tracking-tight">Every email, organized by who it&apos;s for.</h1>
+          <p className="text-[13px] text-slate-500 mt-2">Browse {clientName}&apos;s templates by segment, persona, or author — or write a fresh one.</p>
           <div className="mt-6 flex items-center gap-1 bg-white border border-slate-200 rounded-2xl shadow-sm p-1.5 max-w-2xl mx-auto">
-            <select value={activeShelf ?? "all"} onChange={(e) => { setGroupBy("category"); setActiveShelf(e.target.value === "all" ? null : e.target.value); }} className="shrink-0 text-[12.5px] font-medium text-slate-600 bg-transparent px-2.5 py-2 rounded-lg hover:bg-slate-50 focus:outline-none border-r border-slate-100 max-w-[120px]">
-              <option value="all">Persona</option>
-              {personaOptions.map((p) => <option key={p} value={p}>{p}</option>)}
+            <select value={segmentFilter} onChange={(e) => setSegmentFilter(e.target.value)} className="shrink-0 text-[12.5px] font-medium text-slate-600 bg-transparent px-2.5 py-2 rounded-lg hover:bg-slate-50 focus:outline-none border-r border-slate-100 max-w-[130px]">
+              <option value="all">All segments</option>
+              {segmentOptions.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-            <select value={tagFilter} onChange={(e) => setTagFilter(e.target.value)} className="shrink-0 text-[12.5px] font-medium text-slate-600 bg-transparent px-2.5 py-2 rounded-lg hover:bg-slate-50 focus:outline-none border-r border-slate-100 max-w-[110px]">
-              <option value="all">Tag</option>
-              {tagOptions.map((tg) => <option key={tg} value={tg}>{tg}</option>)}
+            <select value={personaFilter} onChange={(e) => setPersonaFilter(e.target.value)} className="shrink-0 text-[12.5px] font-medium text-slate-600 bg-transparent px-2.5 py-2 rounded-lg hover:bg-slate-50 focus:outline-none border-r border-slate-100 max-w-[130px]">
+              <option value="all">All personas</option>
+              {personaOptions.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, subject, or content" className="flex-1 min-w-0 px-3 py-2 text-[13px] bg-transparent focus:outline-none" />
             <button className="shrink-0 w-10 h-10 rounded-xl bg-[#f97316] hover:bg-[#ea6a0c] text-white flex items-center justify-center transition-colors"><Search size={17} /></button>
@@ -189,16 +237,20 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
       {/* ── Filter row ── */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">
-          <FilterSelect value={sourceFilter} onChange={(v) => setSourceFilter(v as typeof sourceFilter)} options={[["all", "Creation Type"], ["manual", "Manually created"], ["upload", "Uploaded"], ["smartlead-import", "Imported"]]} />
-          <FilterSelect value={statusFilter} onChange={(v) => setStatusFilter(v as typeof statusFilter)} options={[["all", "Status"], ["active", "Active"], ["paused", "Paused"], ["draft", "Draft"]]} />
-          <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden">
-            {(["category", "campaign"] as const).map((g) => (
-              <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-3 py-1.5 text-[12px] font-semibold transition-colors ${groupBy === g ? "bg-[#6800FF] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}>{g === "category" ? "By persona" : "By campaign"}</button>
-            ))}
-          </div>
-          {activeShelf && <button onClick={() => setActiveShelf(null)} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">{activeShelf} <X size={12} /></button>}
+          <FilterSelect value={segmentFilter} onChange={setSegmentFilter} icon="segment" options={[["all", "All segments"], ...segmentOptions.map((s) => [s, s] as [string, string])]} />
+          <FilterSelect value={personaFilter} onChange={setPersonaFilter} icon="persona" options={[["all", "All personas"], ...personaOptions.map((p) => [p, p] as [string, string])]} />
+          <FilterSelect value={authorFilter} onChange={setAuthorFilter} icon="author" options={[["all", "All authors"], ...authorOptions.map(([e, l]) => [e, l] as [string, string])]} />
+          <FilterSelect value={statusFilter} onChange={(v) => setStatusFilter(v as typeof statusFilter)} options={[["all", "Any status"], ["active", "Active"], ["paused", "Paused"], ["draft", "Draft"]]} />
+          {(segmentFilter !== "all" || personaFilter !== "all" || authorFilter !== "all" || statusFilter !== "all") && (
+            <button onClick={() => { setSegmentFilter("all"); setPersonaFilter("all"); setAuthorFilter("all"); setStatusFilter("all"); }} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg">Clear <X size={12} /></button>
+          )}
         </div>
         <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden">
+            {(["persona", "segment", "campaign"] as const).map((g) => (
+              <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-2.5 py-1.5 text-[12px] font-semibold transition-colors capitalize ${groupBy === g ? "bg-[#6800FF] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}>{g}</button>
+            ))}
+          </div>
           <div className="inline-flex items-center gap-0.5 border border-slate-200 rounded-lg p-0.5">
             <button onClick={() => setViewMode("grid")} title="Grid" className={`w-8 h-8 rounded-md flex items-center justify-center ${viewMode === "grid" ? "bg-slate-800 text-white" : "text-slate-500 hover:bg-slate-100"}`}><LayoutGrid size={14} /></button>
             <button onClick={() => setViewMode("list")} title="List" className={`w-8 h-8 rounded-md flex items-center justify-center ${viewMode === "list" ? "bg-slate-800 text-white" : "text-slate-500 hover:bg-slate-100"}`}><ListIcon size={14} /></button>
@@ -207,6 +259,15 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
           <button onClick={() => { setEditing(null); setEditorOpen(true); }} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"><Plus size={14} /> New Template</button>
         </div>
       </div>
+
+      {/* ── Active filter chips ── */}
+      {(segmentFilter !== "all" || personaFilter !== "all" || authorFilter !== "all") && (
+        <div className="flex items-center gap-1.5 flex-wrap -mt-3">
+          {segmentFilter !== "all" && <FilterChip label={`Segment: ${segmentFilter}`} onClear={() => setSegmentFilter("all")} />}
+          {personaFilter !== "all" && <FilterChip label={`Persona: ${personaFilter}`} onClear={() => setPersonaFilter("all")} />}
+          {authorFilter !== "all" && <FilterChip label={`Author: ${authorLabel(authorFilter)}`} onClear={() => setAuthorFilter("all")} />}
+        </div>
+      )}
 
       {/* ── Content ── */}
       {loading && templates.length === 0 ? (
@@ -228,8 +289,18 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
           )}
           {visibleShelves.map(([label, items]) => (
             <section key={label}>
-              <div className="flex items-center gap-1.5"><h3 className="text-[16px] font-bold text-slate-900">{label}</h3><ChevronRight size={16} className="text-slate-400" /><span className="text-[12px] font-semibold text-slate-400">{items.length}</span></div>
-              <p className="text-[12.5px] text-slate-500 mb-3 mt-0.5">{groupBy === "campaign" ? "Templates used in this campaign." : `Templates for ${label} outreach.`}</p>
+              <div className="flex items-center gap-2.5 mb-3">
+                <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#f0e6ff] to-[#e8dcff] text-[#6800FF] flex items-center justify-center shrink-0">
+                  {groupBy === "campaign" ? <Megaphone size={17} /> : groupBy === "segment" ? <LayoutGrid size={17} /> : <FileText size={17} />}
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-[16px] font-bold text-slate-900 truncate">{label}</h3>
+                    <span className="text-[11px] font-bold text-[#6800FF] bg-[#f0e6ff] rounded-full px-2 py-0.5 shrink-0">{items.length}</span>
+                  </div>
+                  <p className="text-[12px] text-slate-500 mt-0.5">{groupBy === "campaign" ? "Templates used in this campaign." : groupBy === "segment" ? `Templates for the ${label} segment.` : `Templates for ${label} outreach.`}</p>
+                </div>
+              </div>
               {viewMode === "grid"
                 ? <div className={gridCls}>{items.map((t) => <TemplatePreviewCard key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} />)}</div>
                 : <div className="space-y-2">{items.map((t) => <TemplateListRow key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} />)}</div>}
@@ -262,53 +333,64 @@ function PaperMock({ tilt }: { tilt: string }) {
   );
 }
 
-function FilterSelect({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: Array<[string, string]> }) {
+function FilterSelect({ value, onChange, options, icon }: { value: string; onChange: (v: string) => void; options: Array<[string, string]>; icon?: "segment" | "persona" | "author" }) {
+  const active = value !== "all";
+  const LeadIcon = icon === "segment" ? LayoutGrid : icon === "persona" ? UserSquare : icon === "author" ? UserRound : null;
   return (
     <div className="relative">
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="appearance-none text-[12.5px] font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg pl-3 pr-8 py-1.5 hover:bg-slate-50 focus:outline-none focus:border-[#6800FF] cursor-pointer">
+      {LeadIcon && <LeadIcon size={13} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#6800FF]" : "text-slate-400"}`} />}
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={`appearance-none text-[12.5px] font-semibold rounded-lg ${LeadIcon ? "pl-8" : "pl-3"} pr-8 py-1.5 focus:outline-none cursor-pointer transition-colors ${active ? "text-[#6800FF] bg-[#f6f0ff] border border-[#6800FF]/30" : "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 focus:border-[#6800FF]"}`}>
         {options.map(([val, lbl]) => <option key={val} value={val}>{lbl}</option>)}
       </select>
-      <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+      <ChevronDown size={13} className={`absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#6800FF]" : "text-slate-400"}`} />
     </div>
   );
 }
 
-function publishedLabel(iso: string | null): string {
-  if (!iso) return "Draft";
-  const d = new Date(iso);
-  const t = d.getTime();
-  if (!Number.isFinite(t)) return "";
-  const days = Math.floor((Date.now() - t) / 86_400_000);
-  if (days <= 0) return "Published today";
-  if (days === 1) return "Published yesterday";
-  if (days < 7) return `Published ${days} days ago`;
-  return `Published ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#6800FF] bg-[#f0e6ff] border border-[#6800FF]/20 rounded-full pl-2.5 pr-1.5 py-1">
+      {label}
+      <button onClick={onClear} className="w-4 h-4 rounded-full hover:bg-[#6800FF]/15 flex items-center justify-center"><X size={11} /></button>
+    </span>
+  );
 }
 
 function TemplatePreviewCard({ t, onEdit, onDelete }: { t: TemplateRow; onEdit: () => void; onDelete: () => void }) {
   const preview = htmlToPlainPreview(templateBodyToHtml(t.body, "sample"), 300);
   const statusStyle = statusBadgeStyle(t.status);
+  const persona = personaOf(t);
+  const segment = segmentOf(t);
   return (
-    <div onClick={onEdit} className="group relative rounded-xl border border-slate-200 bg-slate-50/60 p-3 hover:shadow-md hover:border-[#6800FF]/30 hover:-translate-y-0.5 transition-all cursor-pointer">
-      <div className="rounded-lg bg-white border border-slate-100 shadow-sm px-3.5 py-3 h-44 overflow-hidden">
+    <div onClick={onEdit} className="group relative rounded-2xl border border-slate-200 bg-white p-3 hover:shadow-lg hover:shadow-slate-200/60 hover:border-[#6800FF]/40 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col">
+      <div className="rounded-xl bg-gradient-to-b from-slate-50 to-white border border-slate-100 px-3.5 py-3 h-40 overflow-hidden relative">
+        <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
+          <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5"><UserSquare size={9} />{persona}</span>
+          {segment !== "Unassigned" && <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-sky-700 bg-sky-50 rounded px-1.5 py-0.5"><LayoutGrid size={9} />{segment}</span>}
+        </div>
         <p className="text-[11.5px] font-bold text-slate-800 line-clamp-2 leading-snug">{t.subject || "(no subject)"}</p>
         <div className="mt-2 h-px bg-slate-100" />
-        <p className="mt-2 text-[9.5px] text-slate-400 leading-[1.7] line-clamp-6">{preview || "(empty body)"}</p>
+        <p className="mt-2 text-[9.5px] text-slate-400 leading-[1.7] line-clamp-4">{preview || "(empty body)"}</p>
       </div>
       <div className="mt-2.5 flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[13.5px] font-bold text-slate-900 truncate">{t.name}</p>
-          <p className="text-[11px] text-slate-400 mt-0.5">{publishedLabel(t.createdAt)}</p>
+          <div className="flex items-center gap-1.5 mt-1">
+            <span className={`inline-flex items-center gap-1 text-[9.5px] font-bold px-1.5 py-0.5 rounded border ${statusStyle.cls}`}>{statusStyle.dot}{t.status}</span>
+            {t.linkedCampaigns.length > 0 && <span className="text-[9.5px] text-slate-400 inline-flex items-center gap-1"><Megaphone size={9} /> {t.linkedCampaigns.length}</span>}
+          </div>
         </div>
         <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 shrink-0 transition-opacity" onClick={(e) => e.stopPropagation()}>
           <button onClick={onEdit} title="Edit" className="w-7 h-7 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center"><Pencil size={13} /></button>
           <button onClick={onDelete} title="Delete" className="w-7 h-7 rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center"><Trash2 size={13} /></button>
         </div>
       </div>
-      <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-        <span className={`inline-flex items-center gap-1 text-[9.5px] font-bold px-1.5 py-0.5 rounded ${statusStyle.cls}`}>{statusStyle.dot}{t.status}</span>
-        {t.linkedCampaigns.length > 0 && <span className="text-[9.5px] text-slate-400 inline-flex items-center gap-1"><Megaphone size={9} /> {t.linkedCampaigns.length}</span>}
-        {(t.tags || []).slice(0, 2).map((tag) => <span key={tag} className="text-[9.5px] text-slate-500 bg-slate-100 rounded px-1.5 py-0.5">{tag}</span>)}
+      <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0" title={t.createdBy || undefined}>
+          <span className="w-5 h-5 rounded-full flex items-center justify-center text-[8.5px] font-bold text-white shrink-0" style={{ backgroundColor: authorHue(t.createdBy || "") }}>{authorInitials(t.createdBy || "")}</span>
+          <span className="text-[10.5px] font-medium text-slate-500 truncate">{authorLabel(t.createdBy || "")}</span>
+        </div>
+        <span className="inline-flex items-center gap-1 text-[10px] text-slate-400 shrink-0"><CalendarDays size={10} />{exactDate(t.createdAt) || "—"}</span>
       </div>
     </div>
   );
@@ -317,16 +399,21 @@ function TemplatePreviewCard({ t, onEdit, onDelete }: { t: TemplateRow; onEdit: 
 function TemplateListRow({ t, onEdit, onDelete }: { t: TemplateRow; onEdit: () => void; onDelete: () => void }) {
   const preview = htmlToPlainPreview(templateBodyToHtml(t.body, "sample"), 160);
   const statusStyle = statusBadgeStyle(t.status);
+  const persona = personaOf(t);
   return (
-    <div onClick={onEdit} className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 hover:border-[#6800FF]/30 hover:shadow-sm cursor-pointer transition-all">
-      <div className="w-10 h-12 rounded bg-slate-50 border border-slate-100 shrink-0 flex items-center justify-center"><Mail size={16} className="text-slate-300" /></div>
+    <div onClick={onEdit} className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 hover:border-[#6800FF]/40 hover:shadow-sm cursor-pointer transition-all">
+      <div className="w-10 h-12 rounded-lg bg-gradient-to-b from-[#f6f0ff] to-white border border-slate-100 shrink-0 flex items-center justify-center"><Mail size={16} className="text-[#6800FF]/50" /></div>
       <div className="min-w-0 flex-1">
         <p className="text-[13.5px] font-bold text-slate-900 truncate">{t.name}</p>
         <p className="text-[11.5px] text-slate-500 truncate">{t.subject || preview || "(empty)"}</p>
       </div>
-      {(t.tags || []).slice(0, 2).map((tag) => <span key={tag} className="hidden md:inline text-[10px] text-slate-500 bg-slate-100 rounded px-1.5 py-0.5 shrink-0">{tag}</span>)}
-      <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${statusStyle.cls}`}>{t.status}</span>
-      <span className="text-[11px] text-slate-400 shrink-0 hidden sm:block">{publishedLabel(t.createdAt)}</span>
+      <span className="hidden lg:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5 shrink-0"><UserSquare size={10} />{persona}</span>
+      <div className="hidden md:flex items-center gap-1.5 shrink-0 w-32" title={t.createdBy || undefined}>
+        <span className="w-5 h-5 rounded-full flex items-center justify-center text-[8.5px] font-bold text-white shrink-0" style={{ backgroundColor: authorHue(t.createdBy || "") }}>{authorInitials(t.createdBy || "")}</span>
+        <span className="text-[11px] font-medium text-slate-500 truncate">{authorLabel(t.createdBy || "")}</span>
+      </div>
+      <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${statusStyle.cls}`}>{t.status}</span>
+      <span className="text-[11px] text-slate-400 shrink-0 hidden sm:flex items-center gap-1 w-24 justify-end"><CalendarDays size={10} />{exactDate(t.createdAt) || "—"}</span>
       <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 shrink-0 transition-opacity" onClick={(e) => e.stopPropagation()}>
         <button onClick={onEdit} title="Edit" className="w-7 h-7 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center"><Pencil size={13} /></button>
         <button onClick={onDelete} title="Delete" className="w-7 h-7 rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center"><Trash2 size={13} /></button>
@@ -358,6 +445,8 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
   const [body, setBody] = useState(htmlToReadableText(editing?.body || ""));
   const [description, setDescription] = useState(editing?.description || "");
   const [tagsInput, setTagsInput] = useState((editing?.tags || []).join(", "));
+  const [segment, setSegment] = useState(editing?.segment || "");
+  const [persona, setPersona] = useState(editing?.persona || "");
   const [status, setStatus] = useState<Status>(editing?.status || "draft");
   const [linkedIds, setLinkedIds] = useState<number[]>(editing?.linkedCampaignIds || []);
   const [previewMode, setPreviewMode] = useState<"readable" | "example">("readable");
@@ -429,6 +518,8 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
         description,
         tags,
         status,
+        segment: segment.trim(),
+        persona: persona.trim(),
         linkedCampaignIds: linkedIds,
         source: isEdit ? undefined : (mode === "upload" ? "upload" : mode === "smartlead" ? "smartlead-import" : "manual"),
       };
@@ -612,6 +703,24 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                   ? "Type normally — line breaks become paragraphs on save. {{variables}} show as chips; { A | B } spintax is collapsed to its first option in the preview."
                   : "Right pane rendered with sample contact values. Actual sends use each lead's real data."}
               </p>
+            </div>
+            <div>
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Segment <span className="text-slate-400 font-normal normal-case">(who it targets)</span></label>
+              <input
+                value={segment}
+                onChange={(e) => setSegment(e.target.value)}
+                placeholder="e.g. Enterprise SaaS"
+                className="mt-1 w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Persona <span className="text-slate-400 font-normal normal-case">(the role)</span></label>
+              <input
+                value={persona}
+                onChange={(e) => setPersona(e.target.value)}
+                placeholder="e.g. CEO, VP Sales"
+                className="mt-1 w-full px-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+              />
             </div>
             <div>
               <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Status</label>

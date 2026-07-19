@@ -11,6 +11,8 @@ const TemplateSchema = new Schema({
   description: { type: String, default: "" },
   tags: { type: [String], default: [] },
   status: { type: String, enum: ["active", "paused", "draft"], default: "draft" },
+  segment: { type: String, default: "" },
+  persona: { type: String, default: "" },
   linkedCampaignIds: { type: [Number], default: [] },
   createdBy: { type: String, default: "" },
   source: { type: String, enum: ["manual", "upload", "smartlead-import"], default: "manual" },

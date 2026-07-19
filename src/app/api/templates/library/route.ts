@@ -62,8 +62,11 @@ type TemplateDoc = {
   description?: string;
   tags?: string[];
   status?: "active" | "paused" | "draft";
+  segment?: string;
+  persona?: string;
   linkedCampaignIds?: number[];
   source?: "manual" | "upload" | "smartlead-import";
+  createdBy?: string;
   createdAt?: Date;
   updatedAt?: Date;
 };
@@ -120,6 +123,8 @@ async function composeTemplateLibrary(): Promise<TemplateLibraryPayload> {
       description: t.description || "",
       tags: t.tags || [],
       status: (t.status || "draft"),
+      segment: (t as unknown as { segment?: string }).segment || "",
+      persona: (t as unknown as { persona?: string }).persona || "",
       linkedCampaignIds: t.linkedCampaignIds || [],
       linkedCampaigns: linked.map((c) => ({ id: c.id, name: c.name, status: c.status, sent: c.sent, positive: c.positive })),
       stats: { sent, positive, replies, positiveRate, replyRate, campaignCount: linked.length },
@@ -127,6 +132,7 @@ async function composeTemplateLibrary(): Promise<TemplateLibraryPayload> {
       anyCampaignActive,
       lifecycle,
       source: t.source || "manual",
+      createdBy: t.createdBy || "",
       createdAt: t.createdAt?.toISOString?.() || null,
       updatedAt: t.updatedAt?.toISOString?.() || null,
     };

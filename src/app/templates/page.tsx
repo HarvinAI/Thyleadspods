@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useRouter } from "next/navigation";
-import { Search, Loader2, RefreshCw, FileText, ExternalLink, Megaphone, Flame, Snowflake, Thermometer, CircleDot, ArrowUpDown, ChevronDown, ChevronRight, Building2 } from "lucide-react";
+import { Search, Loader2, RefreshCw, FileText, ExternalLink, Megaphone, Flame, Snowflake, Thermometer, CircleDot, ArrowUpDown, ChevronDown, ChevronRight, Building2, UserSquare, UserRound, LayoutGrid, CalendarDays } from "lucide-react";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 import { htmlToPlainPreview, type Temperature } from "@/lib/templates-helpers";
@@ -22,6 +22,8 @@ type LibraryTemplate = {
   description: string;
   tags: string[];
   status: Status;
+  segment: string;
+  persona: string;
   linkedCampaignIds: number[];
   linkedCampaigns: { id: number; name: string; status: string; sent: number; positive: number }[];
   stats: { sent: number; positive: number; replies: number; positiveRate: number; replyRate: number; campaignCount: number };
@@ -29,9 +31,58 @@ type LibraryTemplate = {
   anyCampaignActive: boolean;
   lifecycle: Lifecycle;
   source: "manual" | "upload" | "smartlead-import";
+  createdBy: string;
   createdAt: string | null;
   updatedAt: string | null;
 };
+
+const PERSONA_RULES: Array<{ label: string; re: RegExp }> = [
+  { label: "CEO", re: /\bceo\b|chief executive/i },
+  { label: "Founder", re: /\bfounders?\b|co-?founder/i },
+  { label: "CTO / Engineering", re: /\bcto\b|chief technology|engineering|vp eng|head of eng|\bdevelopers?\b/i },
+  { label: "CFO / Finance", re: /\bcfo\b|chief financial|\bfinance\b|controller/i },
+  { label: "CMO / Marketing", re: /\bcmo\b|marketing|growth|demand gen|\bbrand\b/i },
+  { label: "Sales / Revenue", re: /\bsales\b|revenue|\bcro\b|account exec|\bsdr\b|\bbdr\b/i },
+  { label: "Product", re: /\bproduct\b|\bcpo\b|\bpm\b/i },
+  { label: "HR / People", re: /\bhr\b|human resource|people ops|\btalent\b|recruit|\bchro\b/i },
+  { label: "Leadership / C-Suite", re: /\bleadership|executive|c-?suite|\bvp\b|\bdirector\b|head of|\bmanager\b/i },
+];
+function titleCaseTag(s: string): string {
+  return s.trim().split(/\s+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+function personaOf(t: LibraryTemplate): string {
+  const p = (t.persona || "").trim();
+  if (p) return titleCaseTag(p);
+  if (t.tags && t.tags.length > 0) return titleCaseTag(t.tags[0]);
+  for (const r of PERSONA_RULES) if (r.re.test(`${t.name} ${t.subject}`)) return r.label;
+  return "General";
+}
+function segmentOf(t: LibraryTemplate): string {
+  const s = (t.segment || "").trim();
+  return s ? titleCaseTag(s) : "Unassigned";
+}
+function authorLabel(email: string): string {
+  const e = (email || "").trim();
+  if (!e) return "Unknown";
+  const local = e.split("@")[0] || e;
+  return local.split(/[._-]+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+function authorInitials(email: string): string {
+  const parts = authorLabel(email).split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "?";
+}
+function exactDate(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "";
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+const AUTHOR_HUES = ["#6800FF", "#0ea5e9", "#f97316", "#10b981", "#e11d48", "#8b5cf6", "#f59e0b", "#0891b2"];
+function authorHue(email: string): string {
+  let h = 0;
+  for (let i = 0; i < email.length; i++) h = (h * 31 + email.charCodeAt(i)) >>> 0;
+  return AUTHOR_HUES[h % AUTHOR_HUES.length];
+}
 
 type LibraryResponse = {
   templates: LibraryTemplate[];
@@ -54,6 +105,9 @@ export default function TemplateLibraryPage() {
   const [clientFilter, setClientFilter] = useState<string>("all");
   const [lifecycleFilter, setLifecycleFilter] = useState<"all" | Lifecycle>("all");
   const [tempFilter, setTempFilter] = useState<"all" | Temperature>("all");
+  const [segmentFilter, setSegmentFilter] = useState<string>("all");
+  const [personaFilter, setPersonaFilter] = useState<string>("all");
+  const [authorFilter, setAuthorFilter] = useState<string>("all");
   const [sortMode, setSortMode] = useState<SortMode>("engagement");
   const [groupByClient, setGroupByClient] = useState(false);
   const [channel, setChannel] = useState<Channel>("email");
@@ -92,13 +146,24 @@ export default function TemplateLibraryPage() {
       if (clientFilter !== "all" && t.projectId !== clientFilter) return false;
       if (lifecycleFilter !== "all" && t.lifecycle !== lifecycleFilter) return false;
       if (tempFilter !== "all" && t.temperature !== tempFilter) return false;
+      if (segmentFilter !== "all" && segmentOf(t) !== segmentFilter) return false;
+      if (personaFilter !== "all" && personaOf(t) !== personaFilter) return false;
+      if (authorFilter !== "all" && (t.createdBy || "").toLowerCase() !== authorFilter.toLowerCase()) return false;
       if (q) {
         const hay = `${t.name} ${t.subject} ${t.description} ${t.clientName} ${t.tags.join(" ")} ${htmlToPlainPreview(t.body, 400)}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [data, search, clientFilter, lifecycleFilter, tempFilter]);
+  }, [data, search, clientFilter, lifecycleFilter, tempFilter, segmentFilter, personaFilter, authorFilter]);
+
+  const segmentOptions = useMemo(() => Array.from(new Set((data?.templates || []).map((t) => segmentOf(t)))).sort(), [data]);
+  const personaOptions = useMemo(() => Array.from(new Set((data?.templates || []).map((t) => personaOf(t)))).sort(), [data]);
+  const authorOptions = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const t of data?.templates || []) { const e = (t.createdBy || "").toLowerCase(); if (e && !m.has(e)) m.set(e, authorLabel(e)); }
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [data]);
 
   const sorted = useMemo(() => {
     const rows = [...filtered];
@@ -212,6 +277,10 @@ export default function TemplateLibraryPage() {
             ))}
           </select>
 
+          <LibFilterSelect value={segmentFilter} onChange={setSegmentFilter} icon="segment" options={[["all", "All segments"], ...segmentOptions.map((s) => [s, s] as [string, string])]} />
+          <LibFilterSelect value={personaFilter} onChange={setPersonaFilter} icon="persona" options={[["all", "All personas"], ...personaOptions.map((p) => [p, p] as [string, string])]} />
+          <LibFilterSelect value={authorFilter} onChange={setAuthorFilter} icon="author" options={[["all", "All authors"], ...authorOptions.map(([e, l]) => [e, l] as [string, string])]} />
+
           <div className="inline-flex items-center bg-slate-100 rounded-md p-0.5">
             {(["all", "running", "past", "managed"] as const).map((s) => {
               const active = lifecycleFilter === s;
@@ -303,6 +372,20 @@ export default function TemplateLibraryPage() {
   );
 }
 
+function LibFilterSelect({ value, onChange, options, icon }: { value: string; onChange: (v: string) => void; options: Array<[string, string]>; icon: "segment" | "persona" | "author" }) {
+  const active = value !== "all";
+  const LeadIcon = icon === "segment" ? LayoutGrid : icon === "persona" ? UserSquare : UserRound;
+  return (
+    <div className="relative">
+      <LeadIcon size={12} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#6800FF]" : "text-slate-400"}`} />
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={`appearance-none text-[12px] font-medium rounded-lg pl-7 pr-7 py-1.5 focus:outline-none cursor-pointer transition-colors ${active ? "text-[#6800FF] bg-[#f6f0ff] border border-[#6800FF]/30" : "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 focus:border-[#6800FF]"}`}>
+        {options.map(([val, lbl]) => <option key={val} value={val}>{lbl}</option>)}
+      </select>
+      <ChevronDown size={12} className={`absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#6800FF]" : "text-slate-400"}`} />
+    </div>
+  );
+}
+
 function ClientGroup({ g, router }: { g: { projectId: string; clientName: string; items: LibraryTemplate[]; bestRate: number; totalSent: number; totalPositive: number }; router: ReturnType<typeof useRouter> }) {
   const [open, setOpen] = useState(true);
   const aggRate = g.totalSent > 0 ? (g.totalPositive / g.totalSent) * 100 : 0;
@@ -364,6 +447,10 @@ function TemplateCard({ t, rank, hideClient, onOpen }: { t: LibraryTemplate; ran
             </span>
           </div>
           {t.subject && <p className="text-[12px] text-slate-700 mt-1 truncate font-medium" title={t.subject}>Subject: {t.subject}</p>}
+          <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+            <span className="inline-flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wide text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5"><UserSquare size={9} />{personaOf(t)}</span>
+            {segmentOf(t) !== "Unassigned" && <span className="inline-flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wide text-sky-700 bg-sky-50 rounded px-1.5 py-0.5"><LayoutGrid size={9} />{segmentOf(t)}</span>}
+          </div>
         </div>
       </div>
 
@@ -394,12 +481,19 @@ function TemplateCard({ t, rank, hideClient, onOpen }: { t: LibraryTemplate; ran
         <p className="text-[10.5px] text-slate-400 italic border-t border-slate-100 pt-2 flex items-center gap-1"><Megaphone size={10} /> Not yet linked to any Smartlead campaign</p>
       )}
 
-      <button
-        onClick={onOpen}
-        className="text-[11.5px] font-semibold text-[#6800FF] hover:underline self-start"
-      >
-        Open in {t.clientName} →
-      </button>
+      <div className="border-t border-slate-100 pt-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0" title={t.createdBy || undefined}>
+          <span className="w-5 h-5 rounded-full flex items-center justify-center text-[8.5px] font-bold text-white shrink-0" style={{ backgroundColor: authorHue(t.createdBy || "") }}>{authorInitials(t.createdBy || "")}</span>
+          <span className="text-[10.5px] font-medium text-slate-500 truncate">{authorLabel(t.createdBy || "")}</span>
+          <span className="inline-flex items-center gap-1 text-[10px] text-slate-400 shrink-0"><CalendarDays size={10} />{exactDate(t.createdAt) || "—"}</span>
+        </div>
+        <button
+          onClick={onOpen}
+          className="text-[11px] font-semibold text-[#6800FF] hover:underline self-start shrink-0"
+        >
+          Open →
+        </button>
+      </div>
     </li>
   );
 }
