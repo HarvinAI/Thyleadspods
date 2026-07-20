@@ -569,7 +569,8 @@ function FolderPicker({ template, folders, onToggle, onCreate }: {
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const memberIds = useMemo(() => new Set(folders.filter((f) => f.templateIds.includes(template.id)).map((f) => f.id)), [folders, template.id]);
   const inAny = memberIds.size > 0;
-  const MENU_W = 224;
+  const templateName = scrubVendor(template.name) || scrubVendor(template.subject) || "Untitled template";
+  const MENU_W = 240;
   const MENU_H = 300;
 
   const place = useCallback(() => {
@@ -596,7 +597,7 @@ function FolderPicker({ template, folders, onToggle, onCreate }: {
       <button
         ref={btnRef}
         onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
-        title="Save to folder"
+        title={`Save “${templateName}” to a folder`}
         className={`w-7 h-7 rounded-md flex items-center justify-center ${inAny ? "text-[#6800FF] hover:bg-[#f0e6ff]" : "text-slate-400 hover:bg-slate-100 hover:text-[#6800FF]"}`}
       >
         <FolderPlus size={13} />
@@ -604,7 +605,13 @@ function FolderPicker({ template, folders, onToggle, onCreate }: {
       {open && pos && createPortal(
         <div className="fixed inset-0 z-[70]" onClick={(e) => { e.stopPropagation(); setOpen(false); }}>
           <div className="fixed bg-white border border-slate-200 rounded-xl shadow-xl p-1.5" style={{ top: pos.top, left: pos.left, width: MENU_W }} onClick={(e) => e.stopPropagation()}>
-            <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Save to folder</p>
+            <div className="px-2 pt-1 pb-2 mb-1 border-b border-slate-100">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Save to folder</p>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <FileText size={12} className="text-[#6800FF] shrink-0" />
+                <p className="text-[12px] font-semibold text-slate-800 truncate" title={templateName}>{templateName}</p>
+              </div>
+            </div>
             <div className="max-h-52 overflow-y-auto">
               {folders.length === 0 && <p className="px-2 py-2 text-[11.5px] text-slate-400">No folders yet — create one below.</p>}
               {folders.map((f) => {
