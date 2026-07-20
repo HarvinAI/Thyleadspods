@@ -148,6 +148,7 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
   // ── Personal folders (created by the current user, per client) ──
   const [folders, setFolders] = useState<Folder[]>([]);
   const [folderFilter, setFolderFilter] = useState<string>("all"); // "all" | "unfiled" | folderId
+  const [folderModal, setFolderModal] = useState<{ open: boolean; templateId: string | null }>({ open: false, templateId: null });
 
   const loadFolders = useCallback(async () => {
     if (!actorEmail) return;
@@ -171,23 +172,6 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
     return () => { cancelled = true; };
   }, [actorEmail, projectId]);
 
-  const createFolder = useCallback(async (name: string): Promise<Folder | null> => {
-    const res = await fetch("/api/templates/folders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ actor: actorEmail, projectId, name }),
-    });
-    const json = await res.json();
-    if (!res.ok) { alert(json.error || "Could not create folder"); return null; }
-    await loadFolders();
-    return json.folder as Folder;
-  }, [actorEmail, projectId, loadFolders]);
-
-  const handleNewFolder = useCallback(async () => {
-    const name = window.prompt("New folder name")?.trim();
-    if (name) await createFolder(name);
-  }, [createFolder]);
-
   const deleteFolder = useCallback(async (id: string) => {
     if (!confirm("Delete this folder? The templates inside stay in your library.")) return;
     await fetch(`/api/templates/folders?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&id=${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -209,12 +193,19 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
     await loadFolders();
   }, [actorEmail, projectId, loadFolders]);
 
-  const createFolderWith = useCallback(async (templateId: string) => {
-    const name = window.prompt("New folder name")?.trim();
-    if (!name) return;
-    const folder = await createFolder(name);
-    if (folder) await toggleTemplateInFolder(folder.id, templateId, true);
-  }, [createFolder, toggleTemplateInFolder]);
+  // Create a folder from the modal. Returns an error string (shown inline) or null.
+  const submitNewFolder = useCallback(async (name: string, templateId: string | null): Promise<string | null> => {
+    const res = await fetch("/api/templates/folders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actor: actorEmail, projectId, name }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return json.error || "Could not create folder";
+    await loadFolders();
+    if (templateId && json.folder?.id) await toggleTemplateInFolder(json.folder.id, templateId, true);
+    return null;
+  }, [actorEmail, projectId, loadFolders, toggleTemplateInFolder]);
 
   useEffect(() => {
     let cancelled = false;
@@ -315,7 +306,7 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
 
   const openEdit = (t: TemplateRow) => { setEditing(t); setEditorOpen(true); };
   const gridCls = "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
-  const folderProps = { folders, onToggleFolder: toggleTemplateInFolder, onCreateFolderWith: createFolderWith };
+  const folderProps = { folders, onToggleFolder: toggleTemplateInFolder, onCreateFolderWith: (templateId: string) => setFolderModal({ open: true, templateId }) };
 
   return (
     <div className="space-y-6">
@@ -395,7 +386,7 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
           />
         ))}
         <FolderTab active={folderFilter === "unfiled"} label="Unfiled" muted onClick={() => setFolderFilter("unfiled")} />
-        <button onClick={handleNewFolder} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] font-semibold text-[#6800FF] border border-dashed border-[#6800FF]/40 hover:bg-[#f6f0ff] rounded-lg">
+        <button onClick={() => setFolderModal({ open: true, templateId: null })} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#6800FF] bg-[#f6f0ff] border border-[#6800FF]/25 hover:bg-[#efe6ff] hover:border-[#6800FF]/40 rounded-lg transition-colors">
           <FolderPlus size={13} /> New folder
         </button>
       </div>
@@ -451,6 +442,64 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
           onSaved={async () => { setEditorOpen(false); await fetchData(); }}
         />
       )}
+
+      {folderModal.open && (
+        <FolderNameModal
+          onClose={() => setFolderModal({ open: false, templateId: null })}
+          onSubmit={(name) => submitNewFolder(name, folderModal.templateId)}
+        />
+      )}
+    </div>
+  );
+}
+
+function FolderNameModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (name: string) => Promise<string | null> }) {
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState("");
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => { inputRef.current?.focus(); }, []);
+
+  async function submit() {
+    const n = name.trim();
+    if (!n) { setErr("Please enter a folder name"); return; }
+    setSaving(true); setErr("");
+    const error = await onSubmit(n);
+    setSaving(false);
+    if (error) { setErr(error); return; }
+    onClose();
+  }
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="px-5 pt-5 pb-4">
+          <div className="flex items-center gap-2.5 mb-3.5">
+            <span className="w-9 h-9 rounded-xl bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center shrink-0"><FolderPlus size={17} /></span>
+            <div className="min-w-0">
+              <h3 className="text-[15px] font-bold text-slate-900">New folder</h3>
+              <p className="text-[12px] text-slate-500">Organize your templates your way.</p>
+            </div>
+          </div>
+          <input
+            ref={inputRef}
+            value={name}
+            onChange={(e) => { setName(e.target.value); if (err) setErr(""); }}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void submit(); } if (e.key === "Escape") onClose(); }}
+            placeholder="e.g. Q3 Outbound, Favorites…"
+            maxLength={60}
+            className="w-full px-3.5 py-2.5 text-[13.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+          />
+          {err && <p className="mt-2 text-[12px] text-rose-600">{err}</p>}
+        </div>
+        <div className="px-5 py-3 bg-slate-50/70 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button onClick={onClose} className="px-3.5 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button onClick={submit} disabled={saving || !name.trim()} className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg">
+            {saving ? <Loader2 size={14} className="animate-spin" /> : <FolderPlus size={14} />} Create folder
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
