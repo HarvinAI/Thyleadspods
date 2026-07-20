@@ -565,22 +565,27 @@ function FolderPicker({ template, folders, onToggle, onCreate }: {
   onCreate: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; maxH: number } | null>(null);
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const memberIds = useMemo(() => new Set(folders.filter((f) => f.templateIds.includes(template.id)).map((f) => f.id)), [folders, template.id]);
   const inAny = memberIds.size > 0;
   const templateName = scrubVendor(template.name) || scrubVendor(template.subject) || "Untitled template";
   const MENU_W = 240;
-  const MENU_H = 300;
 
   const place = useCallback(() => {
     const el = btnRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const left = Math.max(8, Math.min(r.right - MENU_W, window.innerWidth - MENU_W - 8));
-    let top = r.bottom + 6;
-    if (top + MENU_H > window.innerHeight - 8) top = Math.max(8, r.top - MENU_H - 6);
-    setPos({ top, left });
+    const m = 8, gap = 6;
+    const left = Math.round(Math.min(Math.max(m, r.left), window.innerWidth - MENU_W - m));
+    const spaceBelow = window.innerHeight - r.bottom - m;
+    const openUp = spaceBelow < 220 && r.top - m > spaceBelow;
+    setPos({
+      left,
+      top: openUp ? undefined : Math.round(r.bottom + gap),
+      bottom: openUp ? Math.round(window.innerHeight - r.top + gap) : undefined,
+      maxH: Math.round((openUp ? r.top - m : spaceBelow) - gap),
+    });
   }, []);
 
   useEffect(() => {
@@ -604,15 +609,15 @@ function FolderPicker({ template, folders, onToggle, onCreate }: {
       </button>
       {open && pos && createPortal(
         <div className="fixed inset-0 z-[70]" onClick={(e) => { e.stopPropagation(); setOpen(false); }}>
-          <div className="fixed bg-white border border-slate-200 rounded-xl shadow-xl p-1.5" style={{ top: pos.top, left: pos.left, width: MENU_W }} onClick={(e) => e.stopPropagation()}>
-            <div className="px-2 pt-1 pb-2 mb-1 border-b border-slate-100">
+          <div className="fixed bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 flex flex-col" style={{ left: pos.left, top: pos.top, bottom: pos.bottom, width: MENU_W, maxHeight: pos.maxH }} onClick={(e) => e.stopPropagation()}>
+            <div className="px-2 pt-1 pb-2 mb-1 border-b border-slate-100 shrink-0">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Save to folder</p>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <FileText size={12} className="text-[#6800FF] shrink-0" />
                 <p className="text-[12px] font-semibold text-slate-800 truncate" title={templateName}>{templateName}</p>
               </div>
             </div>
-            <div className="max-h-52 overflow-y-auto">
+            <div className="flex-1 min-h-0 overflow-y-auto">
               {folders.length === 0 && <p className="px-2 py-2 text-[11.5px] text-slate-400">No folders yet — create one below.</p>}
               {folders.map((f) => {
                 const on = memberIds.has(f.id);
@@ -625,7 +630,7 @@ function FolderPicker({ template, folders, onToggle, onCreate }: {
                 );
               })}
             </div>
-            <button onClick={() => { setOpen(false); onCreate(); }} className="w-full flex items-center gap-1.5 px-2 py-1.5 mt-1 border-t border-slate-100 text-[12px] font-semibold text-[#6800FF] hover:bg-[#f6f0ff] rounded-md">
+            <button onClick={() => { setOpen(false); onCreate(); }} className="w-full flex items-center gap-1.5 px-2 py-1.5 mt-1 border-t border-slate-100 text-[12px] font-semibold text-[#6800FF] hover:bg-[#f6f0ff] rounded-md shrink-0">
               <FolderPlus size={12} /> New folder…
             </button>
           </div>
