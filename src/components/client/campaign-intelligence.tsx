@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth-context";
 import { X, Loader2, Pencil, Download, ArrowLeft, ChevronRight, Send, MessageSquare, Calendar, CheckCircle2, ThumbsUp, ThumbsDown, Activity, Layers, Users, BarChart3, FileText, Sparkles, Settings, ThumbsUp as PositiveIcon, Building2, Globe, Briefcase, Mail } from "lucide-react";
 import type { LocalCampaign } from "@/components/client/campaign-details";
 import CampaignSettingsPanel from "@/components/client/campaign-settings-panel";
+import { PageLoader } from "@/components/page-loader";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 
 type Tab = "performance" | "analytics" | "leads" | "signals" | "templates";
@@ -336,9 +337,7 @@ export default function CampaignIntelligence({
   const bodyContent = (
     <div className="px-6 py-5">
       {loading ? (
-        <div className="flex items-center justify-center py-20 text-sm text-slate-500">
-          <Loader2 size={14} className="animate-spin mr-2" /> Loading campaign intelligence…
-        </div>
+        <PageLoader label="Loading campaign intelligence" sublabel="Crunching performance, leads & signals" />
       ) : error ? (
         <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">{error}</div>
       ) : !resolvedCampaign ? (

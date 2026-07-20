@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useRouter } from "next/navigation";
 import { Search, Loader2, ExternalLink, RefreshCw, Megaphone, Pause, Check } from "lucide-react";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
+import { PageLoader } from "@/components/page-loader";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 
 type CampaignRow = {
@@ -273,9 +274,7 @@ export default function CampaignsPage() {
 
       <div className="flex-1 overflow-auto px-6 py-4">
         {loading ? (
-          <div className="flex items-center justify-center py-20 text-sm text-slate-400">
-            <Loader2 size={14} className="animate-spin mr-2" /> Loading campaigns…
-          </div>
+          <PageLoader label="Loading campaigns" sublabel="Fetching the latest performance across clients" />
         ) : error ? (
           <div className="p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
         ) : filtered.length === 0 ? (

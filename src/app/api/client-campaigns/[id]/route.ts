@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import ClientDetail from "@/lib/models/client-detail";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
+import Template from "@/lib/models/template";
 import {
   fetchCampaignAnalytics,
   fetchCampaignAnalyticsByDate,
@@ -208,6 +209,29 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     } else {
       syncing = true;
       await CampaignSnapshot.updateOne({ localId: id }, { $set: { requestedAt: new Date(), smartleadCampaignId: campaign.smartleadCampaignId, projectId: campaign.projectId || "" } }, { upsert: true }).catch(() => undefined);
+    }
+  }
+
+  // Fallback: if the Smartlead snapshot has no sequences yet (not synced, rate
+  // limited, or all steps filtered out), surface the templates the team linked to
+  // this campaign from the library so "Templates" never shows an empty 0 for a
+  // campaign that is actually running email steps.
+  if (smartleadSequences.length === 0 && campaign.smartleadCampaignId) {
+    const linkedTemplates = await Template.find({
+      projectId: campaign.projectId,
+      linkedCampaignIds: campaign.smartleadCampaignId,
+    })
+      .select("name subject body createdAt")
+      .sort({ createdAt: 1 })
+      .lean<Array<{ name?: string; subject?: string; body?: string }>>();
+    if (linkedTemplates.length > 0) {
+      smartleadSequences = linkedTemplates.map((t, i) => ({
+        step: i + 1,
+        delayDays: 0,
+        subject: t.subject || t.name || "",
+        body: t.body || "",
+      }));
+      if (syncing) syncing = false;
     }
   }
 

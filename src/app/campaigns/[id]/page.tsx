@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState, use } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
-import { ArrowLeft, ExternalLink, Loader2, Megaphone, Mail, Users, Send, Layers, Settings, RefreshCw } from "lucide-react";
+import { PageLoader } from "@/components/page-loader";
+import { ArrowLeft, ExternalLink, Megaphone, Mail, Users, Send, Layers, Settings, RefreshCw } from "lucide-react";
 
 type Analytics = {
   campaign_id: number;
@@ -129,11 +130,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
     return <div className="p-8 text-sm text-slate-600">You don&apos;t have access to this campaign.</div>;
   }
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-20 text-sm text-slate-400">
-        <Loader2 size={14} className="animate-spin mr-2" /> Loading campaign…
-      </div>
-    );
+    return <PageLoader label="Loading campaign" sublabel="Pulling the latest numbers together" />;
   }
   if (error || !data) {
     return (

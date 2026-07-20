@@ -28,6 +28,7 @@ import ReportsOverview from "@/components/reports/reports-overview";
 import ClientLeads from "@/components/client/client-leads";
 import { LeadAccountsSection } from "@/app/client/[id]/page";
 import ClientTemplatesPortal from "@/components/client/client-templates-portal";
+import { PageLoader } from "@/components/page-loader";
 import IntakeForm, { emptyAnswers, type IntakeAnswers } from "@/components/onboarding/intake-form";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 
@@ -595,8 +596,8 @@ export default function ClientPortal() {
 
   if (!projectLoaded) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-400">
-        <Loader2 size={18} className="animate-spin mr-2" /> Loading your portal…
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <PageLoader label="Loading your portal" sublabel="Setting up your workspace" />
       </div>
     );
   }

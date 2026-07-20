@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useRouter } from "next/navigation";
 import { Search, Loader2, RefreshCw, FileText, Megaphone, ChevronRight, ChevronDown, Building2, UserSquare, UserRound, LayoutGrid, CalendarDays, Mail, List as ListIcon, X } from "lucide-react";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
+import { PageLoader } from "@/components/page-loader";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 import { htmlToPlainPreview, templateBodyToHtml, type Temperature } from "@/lib/templates-helpers";
 
@@ -285,7 +286,7 @@ export default function TemplateLibraryPage() {
 
           {/* ── Content ── */}
           {loading ? (
-            <div className="flex items-center justify-center py-20 text-sm text-slate-400"><Loader2 size={14} className="animate-spin mr-2" /> Loading library…</div>
+            <PageLoader label="Building your library" sublabel="Gathering templates across every client" />
           ) : error ? (
             <div className="p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
           ) : filtered.length === 0 ? (

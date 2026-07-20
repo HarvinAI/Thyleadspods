@@ -4,8 +4,9 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/auth-context";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
-import { Building2, Search, Loader2, RefreshCw, Filter, ChevronDown, ChevronUp, Megaphone, Trash2 } from "lucide-react";
+import { Building2, Search, RefreshCw, Filter, ChevronDown, ChevronUp, Megaphone, Trash2 } from "lucide-react";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
+import { PageLoader } from "@/components/page-loader";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
 import MasterLeadsView from "@/components/client/master-leads-view";
 
@@ -274,7 +275,7 @@ export default function MasterAccountsPage() {
 
       <div className="flex-1 overflow-auto">
         {loading && accounts.length === 0 ? (
-          <div className="flex items-center justify-center py-20 text-sm text-slate-400"><Loader2 size={14} className="animate-spin mr-2" /> Loading accounts…</div>
+          <PageLoader label="Loading accounts" sublabel="Assembling the master account list" />
         ) : error ? (
           <div className="m-6 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
         ) : filtered.length === 0 ? (
