@@ -1741,7 +1741,7 @@ type LeadAccountGroup = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; replyStatus?: ReplyStatus | null; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; score?: number | null; verified?: boolean; dnc?: boolean; junk?: boolean; leadStatuses?: string[]; leadTitles?: string[]; campaigns?: string[] }[];
+  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; replyStatus?: ReplyStatus | null; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; score?: number | null; verified?: boolean; dnc?: boolean; junk?: boolean; leadStatuses?: string[]; leadTitles?: string[]; campaigns?: string[]; addedOn?: string; createdAt?: string }[];
   extras?: Record<string, string>;
   leads?: number;
   tags?: string[];
@@ -1809,6 +1809,8 @@ type AccountRow = {
   leadStatuses?: string[];
   leadTitles?: string[];
   campaigns?: string[];
+  addedOn?: string;
+  createdAt?: string;
 };
 
 type DetectedKeys = {
@@ -2098,6 +2100,7 @@ type PagedAccount = {
   leadList?: LeadRef[];
   score?: number | null;
   addedOn?: string;
+  createdAt?: string;
   verified?: boolean;
   dnc?: boolean;
   junk?: boolean;
@@ -2514,9 +2517,15 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       let dnc = false;
       let junk = false;
       let score: number | null = null;
+      let addedOnDb = "";
+      let createdAtDb = "";
       for (const d of members) {
         leadCount += d.leadCount ?? 0;
         if (d.leadList) leadList.push(...d.leadList);
+        const dAdded = String(d.addedOn || "").trim();
+        if (dAdded && (!addedOnDb || dAdded < addedOnDb)) addedOnDb = dAdded;
+        const dCreated = String(d.createdAt || "").trim();
+        if (dCreated && (!createdAtDb || dCreated < createdAtDb)) createdAtDb = dCreated;
         for (const t of (d.tags || [])) if (!tags.includes(t)) tags.push(t);
         for (const s of (d.leadStatuses || [])) leadStatusesSet.add(s);
         for (const t of (d.leadTitles || [])) leadTitlesSet.add(t);
@@ -2547,6 +2556,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         leadStatuses: Array.from(leadStatusesSet),
         leadTitles: Array.from(leadTitlesSet),
         campaigns: Array.from(campaignsSet),
+        addedOn: addedOnDb,
+        createdAt: createdAtDb,
       });
     }
     return rows;
@@ -2618,6 +2629,13 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     // Account score = the Account Intelligence signal score (unified across Data
     // Building, Verified & account details); never the sheet column or lead count.
     const finalScore = typeof r.score === "number" ? r.score : null;
+    // "Added" date resolves sheet column → DB addedOn → DB createdAt so sorting and
+    // the card date always have a real, parseable value.
+    const sheetAdded = detected.addedOn ? (r.extras[detected.addedOn] || "") : "";
+    const resolvedAdded = sheetAdded || r.addedOn || r.createdAt || "";
+    let addedTs = Date.parse(resolvedAdded);
+    if (!Number.isFinite(addedTs)) { const f = formatAddedOn(resolvedAdded); addedTs = f ? Date.parse(f.iso) : NaN; }
+    if (!Number.isFinite(addedTs)) addedTs = 0;
     return {
       ...r,
       finalScore,
@@ -2627,7 +2645,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       reachScore: parseScore(detected.reachScore ? r.extras[detected.reachScore] : undefined),
       band: scoreBand(finalScore).key,
       inCampaign: (detected.inCampaign ? Boolean((r.extras[detected.inCampaign] || "").trim()) : false) || !!r.campaignName,
-      addedOn: detected.addedOn ? r.extras[detected.addedOn] : "",
+      addedOn: resolvedAdded,
+      addedTs,
       industry: detected.industry ? r.extras[detected.industry] : "",
       employees: detected.employees ? r.extras[detected.employees] : "",
       location: detected.location ? r.extras[detected.location] : "",
@@ -2750,10 +2769,10 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         out.sort((a, b) => (a.company || "").localeCompare(b.company || ""));
         break;
       case "added_desc":
-        out.sort((a, b) => (b.addedOn || "").localeCompare(a.addedOn || ""));
+        out.sort((a, b) => (b.addedTs || 0) - (a.addedTs || 0) || a.domain.localeCompare(b.domain));
         break;
       case "added_asc":
-        out.sort((a, b) => (a.addedOn || "").localeCompare(b.addedOn || ""));
+        out.sort((a, b) => (a.addedTs || 0) - (b.addedTs || 0) || a.domain.localeCompare(b.domain));
         break;
       case "leads_desc":
         out.sort((a, b) => (b.leadCount || 0) - (a.leadCount || 0));
