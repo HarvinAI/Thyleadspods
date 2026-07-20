@@ -34,6 +34,7 @@ import FlipStats from "@/components/flip-stats";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
 import AccountsFiltersModal, { type AccountFilterGroup, isAccountGroupApplied } from "@/components/client/accounts-filters-modal";
 import ClientTemplates from "@/components/client/client-templates";
+import { PageLoader } from "@/components/page-loader";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboarding from "@/components/client/client-onboarding";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
@@ -3248,9 +3249,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
           ) : (
             <div ref={accountsScrollRef} className="overflow-auto" style={{ maxHeight: hideStats ? "calc(100vh - 210px)" : "calc(100vh - 300px)" }}>
               {loading && flatRows.length === 0 ? (
-                <div className="flex items-center justify-center py-16 text-sm text-slate-400">
-                  <Loader2 size={14} className="animate-spin mr-2" /> Loading accounts…
-                </div>
+                <PageLoader label="Loading accounts" />
               ) : error ? (
                 <div className="m-4 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
               ) : sorted.length === 0 ? (

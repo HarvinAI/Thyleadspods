@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Search, Loader2, RefreshCw, Users } from "lucide-react";
+import { PageLoader } from "@/components/page-loader";
+import { Search, RefreshCw, Users } from "lucide-react";
 
 type LeadColumn = {
   key: string;
@@ -84,9 +85,7 @@ export default function ClientLeadsPortal({ projectId, clientName }: { projectId
 
       <div className="min-h-[calc(100vh-220px)] max-h-[calc(100vh-160px)] overflow-auto">
         {loading && rows.length === 0 ? (
-          <div className="flex items-center justify-center py-16 text-sm text-slate-400">
-            <Loader2 size={14} className="animate-spin mr-2" /> Loading leads…
-          </div>
+          <PageLoader label="Loading leads" />
         ) : error ? (
           <div className="m-4 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
         ) : filtered.length === 0 ? (

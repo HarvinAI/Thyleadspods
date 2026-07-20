@@ -1,12 +1,7 @@
 "use client";
 
-import { FileText } from "lucide-react";
-
-// A branded, animated loading state used in place of plain "Loading …" text.
-// Two floating email-card mocks with shimmering lines flank a rotating gradient
-// ring, so the wait reads as "your emails are being prepared" rather than a stall.
 export function PageLoader({
-  label = "Loading",
+  label,
   sublabel,
   size = "md",
   className = "",
@@ -16,44 +11,45 @@ export function PageLoader({
   size?: "sm" | "md";
   className?: string;
 }) {
-  const pad = size === "sm" ? "py-10" : "py-20";
+  const pad = size === "sm" ? "py-10" : "py-16";
   return (
-    <div className={`flex flex-col items-center justify-center ${pad} select-none ${className}`} role="status" aria-live="polite">
-      <div className="relative flex items-center justify-center h-16 w-40">
-        <MiniCard className="crm-loader-card absolute left-1 top-2 opacity-70" />
-        <MiniCard className="crm-loader-card-alt absolute right-1 top-1 opacity-70" />
-        <div className="crm-loader-ring relative w-14 h-14 rounded-full bg-white shadow-sm border border-slate-100 flex items-center justify-center z-10">
-          <span className="w-9 h-9 rounded-full bg-gradient-to-br from-[#6800FF] to-[#8b3bff] flex items-center justify-center text-white shadow-inner">
-            <FileText size={16} />
-          </span>
-        </div>
-      </div>
-      <p className="mt-5 text-[13px] font-semibold text-slate-600">
-        <span className="crm-loader-ellipsis">{label}</span>
-      </p>
-      {sublabel ? (
-        <p className="mt-1 text-[11.5px] text-slate-400">{sublabel}</p>
-      ) : (
-        <div className="mt-2 flex items-center gap-1">
-          <span className="crm-loader-dot w-1.5 h-1.5 rounded-full bg-[#6800FF]" style={{ animationDelay: "0ms" }} />
-          <span className="crm-loader-dot w-1.5 h-1.5 rounded-full bg-[#8b3bff]" style={{ animationDelay: "150ms" }} />
-          <span className="crm-loader-dot w-1.5 h-1.5 rounded-full bg-[#f97316]" style={{ animationDelay: "300ms" }} />
-        </div>
-      )}
-      <span className="sr-only">{label}</span>
+    <div className={`flex flex-col items-center justify-center ${pad} ${className}`} role="status" aria-live="polite">
+      <span className="w-7 h-7 rounded-full border-[2.5px] border-slate-200 border-t-[#6800FF] animate-spin" aria-hidden />
+      {label && <p className="mt-3.5 text-[13px] font-semibold text-slate-600">{label}</p>}
+      {sublabel && <p className="mt-1 text-[11.5px] text-slate-400">{sublabel}</p>}
+      <span className="sr-only">{label || "Loading"}</span>
     </div>
   );
 }
 
-function MiniCard({ className = "" }: { className?: string }) {
+export function SkeletonCards({ count = 8, className = "" }: { count?: number; className?: string }) {
   return (
-    <div className={`w-11 h-14 rounded-lg bg-white border border-slate-200 shadow-sm p-1.5 ${className}`}>
-      <div className="crm-loader-line h-1 w-1/2 rounded mb-1.5" />
-      <div className="space-y-1">
-        <div className="crm-loader-line h-1 w-full rounded" />
-        <div className="crm-loader-line h-1 w-5/6 rounded" />
-        <div className="crm-loader-line h-1 w-4/6 rounded" />
-      </div>
+    <div className={`grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 ${className}`} role="status" aria-live="polite">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="rounded-2xl border border-slate-200 bg-white p-3">
+          <div className="rounded-xl border border-slate-100 bg-slate-50/40 h-40 p-3.5 overflow-hidden">
+            <div className="flex gap-1.5 mb-3">
+              <div className="skln h-3 w-16 rounded" />
+              <div className="skln h-3 w-12 rounded" />
+            </div>
+            <div className="skln h-3 w-3/4 rounded" />
+            <div className="mt-3.5 space-y-2">
+              <div className="skln h-2 w-full rounded" />
+              <div className="skln h-2 w-5/6 rounded" />
+              <div className="skln h-2 w-4/6 rounded" />
+            </div>
+          </div>
+          <div className="mt-3 space-y-2.5">
+            <div className="skln h-3.5 w-2/3 rounded" />
+            <div className="skln h-3 w-1/3 rounded" />
+          </div>
+          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
+            <div className="skln h-3 w-24 rounded" />
+            <div className="skln h-3 w-12 rounded" />
+          </div>
+        </div>
+      ))}
+      <span className="sr-only">Loading</span>
     </div>
   );
 }

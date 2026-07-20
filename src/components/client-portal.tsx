@@ -2759,9 +2759,7 @@ function AccountsSection({ groups, columns, loading, error }: { groups: ClientAc
       <div className="flex-1 min-h-0 m-3 rounded-lg border border-slate-300 bg-white overflow-hidden flex flex-col">
         <div className="flex-1 min-h-0 overflow-auto">
           {loading ? (
-            <div className="flex items-center justify-center py-20 text-sm text-slate-400">
-              <Loader2 size={14} className="animate-spin mr-2" /> Loading accounts…
-            </div>
+            <PageLoader label="Loading accounts" />
           ) : error ? (
             <div className="m-4 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
           ) : filtered.length === 0 ? (
@@ -2877,7 +2875,7 @@ function PortalWatchlistView({ projectId, actorEmail }: { projectId: string; act
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         {acctLoading && accounts.length === 0 ? (
-          <div className="py-16 text-center text-[13px] text-slate-400"><Loader2 size={14} className="animate-spin inline mr-2" /> Loading accounts…</div>
+          <PageLoader label="Loading accounts" />
         ) : accounts.length === 0 ? (
           <div className="py-16 text-center text-[13px] text-slate-400">No accounts in this watchlist yet.</div>
         ) : (

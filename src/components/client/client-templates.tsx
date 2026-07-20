@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, RefreshCw, Save, ChevronRight, ChevronDown, LayoutGrid, List as ListIcon, Mail, UserSquare, UserRound, CalendarDays, Folder, FolderPlus, FolderOpen, Check } from "lucide-react";
 import { htmlToPlainPreview, parseEmailFile, templateBodyToHtml, htmlToReadableText, readableTextToHtml, type Temperature } from "@/lib/templates-helpers";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { templatesKey } from "@/lib/tab-endpoints";
-import { PageLoader } from "@/components/page-loader";
+import { SkeletonCards } from "@/components/page-loader";
 
 type TemplatesResponse = { templates: TemplateRow[]; smartleadConfigured: boolean };
 
@@ -393,7 +394,7 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
 
       {/* ── Content ── */}
       {loading && templates.length === 0 ? (
-        <PageLoader label="Loading templates" sublabel={`Pulling ${clientName}'s email library together`} />
+        <SkeletonCards count={8} />
       ) : error ? (
         <div className="p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
       ) : filtered.length === 0 ? (
@@ -564,21 +565,45 @@ function FolderPicker({ template, folders, onToggle, onCreate }: {
   onCreate: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
   const memberIds = useMemo(() => new Set(folders.filter((f) => f.templateIds.includes(template.id)).map((f) => f.id)), [folders, template.id]);
   const inAny = memberIds.size > 0;
+  const MENU_W = 224;
+  const MENU_H = 300;
+
+  const place = useCallback(() => {
+    const el = btnRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const left = Math.max(8, Math.min(r.right - MENU_W, window.innerWidth - MENU_W - 8));
+    let top = r.bottom + 6;
+    if (top + MENU_H > window.innerHeight - 8) top = Math.max(8, r.top - MENU_H - 6);
+    setPos({ top, left });
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    place();
+    const onMove = () => place();
+    window.addEventListener("scroll", onMove, true);
+    window.addEventListener("resize", onMove);
+    return () => { window.removeEventListener("scroll", onMove, true); window.removeEventListener("resize", onMove); };
+  }, [open, place]);
+
   return (
-    <div className="relative">
+    <>
       <button
+        ref={btnRef}
         onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
         title="Save to folder"
         className={`w-7 h-7 rounded-md flex items-center justify-center ${inAny ? "text-[#6800FF] hover:bg-[#f0e6ff]" : "text-slate-400 hover:bg-slate-100 hover:text-[#6800FF]"}`}
       >
         <FolderPlus size={13} />
       </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setOpen(false); }} />
-          <div className="absolute right-0 top-8 z-50 w-56 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5" onClick={(e) => e.stopPropagation()}>
+      {open && pos && createPortal(
+        <div className="fixed inset-0 z-[70]" onClick={(e) => { e.stopPropagation(); setOpen(false); }}>
+          <div className="fixed bg-white border border-slate-200 rounded-xl shadow-xl p-1.5" style={{ top: pos.top, left: pos.left, width: MENU_W }} onClick={(e) => e.stopPropagation()}>
             <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Save to folder</p>
             <div className="max-h-52 overflow-y-auto">
               {folders.length === 0 && <p className="px-2 py-2 text-[11.5px] text-slate-400">No folders yet — create one below.</p>}
@@ -597,9 +622,10 @@ function FolderPicker({ template, folders, onToggle, onCreate }: {
               <FolderPlus size={12} /> New folder…
             </button>
           </div>
-        </>
+        </div>,
+        document.body,
       )}
-    </div>
+    </>
   );
 }
 

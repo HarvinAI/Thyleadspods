@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { useAuth } from "@/lib/auth-context";
+import { PageLoader } from "@/components/page-loader";
 import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap, Ban, Filter } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import LinkedSheets from "@/components/client/linked-sheets";
@@ -1016,9 +1017,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       <>
       <div className={pickMode ? "min-h-[320px] max-h-[58vh] overflow-auto" : "min-h-[calc(100vh-240px)] max-h-[calc(100vh-150px)] overflow-auto"}>
         {loading && rows.length === 0 ? (
-          <div className="flex items-center justify-center py-16 text-sm text-slate-400">
-            <Loader2 size={14} className="animate-spin mr-2" /> Loading leads…
-          </div>
+          <PageLoader label="Loading leads" />
         ) : error ? (
           <div className="m-4 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
         ) : filtered.length === 0 ? (

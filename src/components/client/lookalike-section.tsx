@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PageLoader } from "@/components/page-loader";
 import { Layers, Loader2, Search, Code2, Smartphone, Store, Briefcase, Globe, Filter, Check, Star, X, Plus } from "lucide-react";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 
@@ -163,7 +164,7 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
           <p className="text-[13px] text-slate-500 mt-2 max-w-md mx-auto leading-relaxed">Enter any brand domain above to find similar accounts based on category, sub-category, tech stack, business model, app presence, store count, or region.</p>
         </div>
       ) : loading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white py-20 text-center text-slate-400 shadow-sm"><Loader2 size={16} className="animate-spin inline mr-2" /> Loading accounts…</div>
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm"><PageLoader label="Loading accounts" /></div>
       ) : notFound ? (
         <div className="rounded-2xl border border-slate-200 bg-white py-20 px-6 text-center shadow-sm">
           <Search size={32} className="mx-auto text-slate-300 mb-3" />

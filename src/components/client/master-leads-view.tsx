@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
-import { Users, Search, Loader2, RefreshCw } from "lucide-react";
+import { PageLoader } from "@/components/page-loader";
+import { Users, Search, RefreshCw } from "lucide-react";
 
 type ClientLink = { projectId: string; clientName: string };
 type Column = { key: string; label: string; type: "text" | "number" | "url" };
@@ -100,7 +101,7 @@ export default function MasterLeadsView({ actorEmail, header }: { actorEmail: st
 
       <div className="flex-1 overflow-auto">
         {loading && leads.length === 0 ? (
-          <div className="flex items-center justify-center py-20 text-sm text-slate-400"><Loader2 size={14} className="animate-spin mr-2" /> Loading leads…</div>
+          <PageLoader label="Loading leads" />
         ) : error ? (
           <div className="m-6 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
         ) : filtered.length === 0 ? (

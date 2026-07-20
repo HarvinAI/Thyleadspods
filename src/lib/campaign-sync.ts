@@ -13,7 +13,7 @@ import {
   smartleadUsageInWindow,
 } from "./smartlead";
 
-const LIVE_RESERVE = 55;
+const LIVE_RESERVE = 110;
 
 function domainOf(email: string): string {
   const d = (email || "").toLowerCase().trim().split("@")[1] || "";
