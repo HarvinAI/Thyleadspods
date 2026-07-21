@@ -10,6 +10,7 @@ import { fetchAllCampaigns, updateLeadCategory, SmartleadRateLimitedError, reply
 import { syncPipelineForCategory } from "@/lib/pipeline-leads";
 import { enqueueCategoryUpdate } from "@/lib/category-queue";
 import { llm } from "@/lib/onboarding/llm";
+import { sendHtmlEmail, isSmtpConfigured } from "@/lib/mailer";
 import ScheduledSend from "@/lib/models/scheduled-send";
 import { zonedTimeToUtc } from "@/lib/scheduled-send";
 import Notification from "@/lib/models/notification";
@@ -354,6 +355,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
       } : null,
     }).catch(() => ({ action: "noop" as const }));
     return NextResponse.json({ ok: true, category: categoryName, pushed, queued, pushError, pipelineAction: pipelineSync.action });
+  }
+  if (body.action === "forward") {
+    const to = String(body.to || "").trim();
+    if (!to) return NextResponse.json({ error: "A recipient (To) is required to forward." }, { status: 400 });
+    if (!isSmtpConfigured()) return NextResponse.json({ error: "Forwarding needs SMTP configured (SMTP_USER / SMTP_PASS)." }, { status: 503 });
+    const html = String(body.body || "");
+    if (!stripHtml(html)) return NextResponse.json({ error: "Message body is required." }, { status: 400 });
+    const subject = String(body.subject || "Fwd: conversation");
+    const extra = [String(body.cc || ""), String(body.bcc || "")].join(",").split(/[,;]/).map((s) => s.trim()).filter(Boolean);
+    const recipients = [to, ...extra];
+    const sent = await sendHtmlEmail({ to: recipients, subject, html });
+    if (!sent.ok) return NextResponse.json({ error: sent.error || "Failed to forward." }, { status: 502 });
+    return NextResponse.json({ ok: true });
   }
   return NextResponse.json({ error: "unknown action" }, { status: 400 });
 }
