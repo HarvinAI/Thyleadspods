@@ -66,6 +66,14 @@ body {
   100% { background-color: transparent; }
 }
 
+@keyframes chipPop {
+  0% { transform: scale(0.8); opacity: 0; }
+  60% { transform: scale(1.05); }
+  100% { transform: scale(1); opacity: 1; }
+}
+.chip-pop { animation: chipPop 0.18s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@media (prefers-reduced-motion: reduce) { .chip-pop { animation: none; } }
+
 @keyframes sklnShimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }

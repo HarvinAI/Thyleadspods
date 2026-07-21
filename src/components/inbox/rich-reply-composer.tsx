@@ -1,11 +1,88 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Loader2, Send, X, Check, Bold, Italic, Underline, Strikethrough, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, Link2, Paperclip, RemoveFormatting, Sparkles, CalendarClock } from "lucide-react";
 
 const TIMEZONES = ["UTC", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney"];
 
 export type ReplyAttachment = { name: string; type: string; dataBase64: string };
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function splitEmails(s: string): string[] {
+  return (s || "").split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+}
+
+type ChipsHandle = { getEmails: () => string[]; clear: () => void; focus: () => void };
+
+const RecipientChips = forwardRef<ChipsHandle, { initial?: string; placeholder?: string; autoFocus?: boolean }>(
+  function RecipientChips({ initial = "", placeholder, autoFocus }, ref) {
+    const [chips, setChips] = useState<string[]>(() => splitEmails(initial));
+    const [input, setInput] = useState("");
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    useImperativeHandle(ref, () => ({
+      getEmails: () => {
+        const t = input.trim();
+        const all = t ? [...chips, ...splitEmails(t)] : chips;
+        return all.filter((e) => EMAIL_RE.test(e));
+      },
+      clear: () => { setChips([]); setInput(""); },
+      focus: () => inputRef.current?.focus(),
+    }), [chips, input]);
+
+    useEffect(() => { if (autoFocus) inputRef.current?.focus(); }, [autoFocus]);
+
+    function addTokens(text: string) {
+      const toks = splitEmails(text);
+      if (!toks.length) return;
+      setChips((prev) => {
+        const seen = new Set(prev.map((x) => x.toLowerCase()));
+        const next = [...prev];
+        for (const tk of toks) { const k = tk.toLowerCase(); if (!seen.has(k)) { seen.add(k); next.push(tk); } }
+        return next;
+      });
+    }
+    function commit() { const t = input.trim(); if (t) { addTokens(t); setInput(""); } }
+
+    return (
+      <div className="flex-1 flex flex-wrap items-center gap-1.5 min-w-0 cursor-text" onClick={() => inputRef.current?.focus()}>
+        {chips.map((email) => {
+          const invalid = !EMAIL_RE.test(email);
+          return (
+            <span key={email} title={email} className={`chip-pop inline-flex items-center gap-1.5 pl-1 pr-1 py-0.5 rounded-full border text-[12px] max-w-[220px] ${invalid ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-slate-100 border-slate-200 text-slate-700"}`}>
+              <span className={`w-4 h-4 rounded-full text-white text-[8px] font-bold flex items-center justify-center shrink-0 ${invalid ? "bg-rose-400" : "bg-[#6800FF]"}`}>{(email[0] || "?").toUpperCase()}</span>
+              <span className="truncate">{email}</span>
+              <button type="button" onClick={(e) => { e.stopPropagation(); setChips((prev) => prev.filter((x) => x !== email)); }} className="w-3.5 h-3.5 rounded-full hover:bg-black/10 flex items-center justify-center shrink-0"><X size={10} /></button>
+            </span>
+          );
+        })}
+        <input
+          ref={inputRef}
+          value={input}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v.endsWith(" ")) {
+              const base = v.trimEnd();
+              if (base && EMAIL_RE.test(base)) { addTokens(base); setInput(""); return; }
+            }
+            setInput(v);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === "," || e.key === ";" || e.key === "Tab") {
+              if (input.trim()) { e.preventDefault(); commit(); }
+            } else if (e.key === "Backspace" && !input && chips.length) {
+              setChips((prev) => prev.slice(0, -1));
+            }
+          }}
+          onBlur={commit}
+          onPaste={(e) => { const txt = e.clipboardData.getData("text"); if (/[,;\s]/.test(txt)) { e.preventDefault(); addTokens(txt); } }}
+          placeholder={chips.length ? "" : placeholder}
+          className="flex-1 min-w-[120px] text-[12.5px] focus:outline-none placeholder:text-slate-300 bg-transparent py-0.5"
+        />
+      </div>
+    );
+  },
+);
 
 // Normalise the editor's HTML so the recipient sees the same single paragraph gaps
 // the composer shows: drop stray empty lines, then put ONE blank line between
@@ -56,9 +133,9 @@ export function RichReplyComposer({
   const isForward = mode === "forward";
   const editorRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [toAddr, setToAddr] = useState(initialTo);
-  const [cc, setCc] = useState("");
-  const [bcc, setBcc] = useState("");
+  const toRef = useRef<ChipsHandle>(null);
+  const ccRef = useRef<ChipsHandle>(null);
+  const bccRef = useRef<ChipsHandle>(null);
   const [showCc, setShowCc] = useState(false);
   const [showBcc, setShowBcc] = useState(false);
   const [attachments, setAttachments] = useState<File[]>([]);
@@ -132,7 +209,9 @@ export function RichReplyComposer({
     setScheduling(true);
     try {
       const atts = await Promise.all(attachments.map(fileToB64));
-      await onSchedule(html, whenISO, schedTz, cc.trim(), bcc.trim(), atts);
+      const ccVal = (ccRef.current?.getEmails() || []).join(", ");
+      const bccVal = (bccRef.current?.getEmails() || []).join(", ");
+      await onSchedule(html, whenISO, schedTz, ccVal, bccVal, atts);
       setScheduleOpen(false);
       if (editorRef.current) editorRef.current.innerHTML = "";
       setEmpty(true); setAttachments([]);
@@ -149,18 +228,22 @@ export function RichReplyComposer({
     const html = spacedHtml(editorRef.current?.innerHTML || "");
     const text = editorRef.current?.textContent?.trim() || "";
     if (!text || sending) return;
-    if (isForward && !toAddr.trim()) { setError("Add a recipient to forward to."); return; }
+    const to = (toRef.current?.getEmails() || []).join(", ");
+    const ccVal = (ccRef.current?.getEmails() || []).join(", ");
+    const bccVal = (bccRef.current?.getEmails() || []).join(", ");
+    if (isForward && !to) { setError("Add a recipient to forward to."); return; }
     setError("");
     setSending(true);
     try {
       const atts = await Promise.all(attachments.map(fileToB64));
       if (isForward && onForward) {
-        await onForward(html, toAddr.trim(), cc.trim(), bcc.trim(), atts);
+        await onForward(html, to, ccVal, bccVal, atts);
       } else {
-        await onReply(html, cc.trim(), bcc.trim(), atts);
+        await onReply(html, ccVal, bccVal, atts);
       }
       if (editorRef.current) editorRef.current.innerHTML = "";
-      setCc(""); setBcc(""); setShowCc(false); setShowBcc(false); setAttachments([]); setEmpty(true);
+      toRef.current?.clear(); ccRef.current?.clear(); bccRef.current?.clear();
+      setShowCc(false); setShowBcc(false); setAttachments([]); setEmpty(true);
       setSent(true);
       setTimeout(() => { setSent(false); onClose?.(); }, 1400);
     } catch (e) {
@@ -190,28 +273,30 @@ export function RichReplyComposer({
           </div>
         )}
         <div className={`bg-white flex flex-col ${inline ? "flex-1 min-h-0" : "border border-slate-200 rounded-xl shadow-sm overflow-hidden"}`}>
-          <div className="flex items-center gap-2 px-3 py-2 border-b border-slate-100 text-[12.5px]">
-            <span className="text-slate-400 w-8 shrink-0">To</span>
+          <div className="flex items-start gap-2 px-3 py-2 border-b border-slate-100 text-[12.5px]">
+            <span className="text-slate-400 w-8 shrink-0 pt-1">To</span>
             {isForward ? (
-              <input value={toAddr} onChange={(e) => setToAddr(e.target.value)} placeholder="recipient@example.com" className="flex-1 text-[12.5px] focus:outline-none placeholder:text-slate-300" />
+              <RecipientChips ref={toRef} initial={initialTo} placeholder="recipient@example.com" autoFocus />
             ) : (
-              <span className="flex-1 text-slate-700 truncate">{leadName ? `${leadName} <${leadEmail}>` : leadEmail}</span>
+              <span className="flex-1 text-slate-700 truncate pt-0.5">{leadName ? `${leadName} <${leadEmail}>` : leadEmail}</span>
             )}
-            {!showCc && <button onClick={() => setShowCc(true)} className="text-[12px] font-semibold text-[#6800FF] hover:underline">Cc</button>}
-            {!showBcc && <button onClick={() => setShowBcc(true)} className="text-[12px] font-semibold text-[#6800FF] hover:underline">Bcc</button>}
+            <div className="flex items-center gap-2 shrink-0 pt-0.5">
+              {!showCc && <button onClick={() => setShowCc(true)} className="text-[12px] font-semibold text-[#6800FF] hover:underline">Cc</button>}
+              {!showBcc && <button onClick={() => setShowBcc(true)} className="text-[12px] font-semibold text-[#6800FF] hover:underline">Bcc</button>}
+            </div>
           </div>
           {showCc && (
-            <div className="flex items-center gap-2 px-3 py-1.5 border-b border-slate-100">
-              <span className="text-slate-400 w-8 shrink-0 text-[12.5px]">Cc</span>
-              <input value={cc} onChange={(e) => setCc(e.target.value)} placeholder="cc@example.com, …" className="flex-1 text-[12.5px] focus:outline-none placeholder:text-slate-300" />
-              <button onClick={() => { setShowCc(false); setCc(""); }} className="text-slate-300 hover:text-slate-500"><X size={13} /></button>
+            <div className="flex items-start gap-2 px-3 py-1.5 border-b border-slate-100">
+              <span className="text-slate-400 w-8 shrink-0 text-[12.5px] pt-1">Cc</span>
+              <RecipientChips ref={ccRef} placeholder="cc@example.com" />
+              <button onClick={() => { setShowCc(false); ccRef.current?.clear(); }} className="text-slate-300 hover:text-slate-500 shrink-0 pt-1"><X size={13} /></button>
             </div>
           )}
           {showBcc && (
-            <div className="flex items-center gap-2 px-3 py-1.5 border-b border-slate-100">
-              <span className="text-slate-400 w-8 shrink-0 text-[12.5px]">Bcc</span>
-              <input value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="bcc@example.com, …" className="flex-1 text-[12.5px] focus:outline-none placeholder:text-slate-300" />
-              <button onClick={() => { setShowBcc(false); setBcc(""); }} className="text-slate-300 hover:text-slate-500"><X size={13} /></button>
+            <div className="flex items-start gap-2 px-3 py-1.5 border-b border-slate-100">
+              <span className="text-slate-400 w-8 shrink-0 text-[12.5px] pt-1">Bcc</span>
+              <RecipientChips ref={bccRef} placeholder="bcc@example.com" />
+              <button onClick={() => { setShowBcc(false); bccRef.current?.clear(); }} className="text-slate-300 hover:text-slate-500 shrink-0 pt-1"><X size={13} /></button>
             </div>
           )}
 
