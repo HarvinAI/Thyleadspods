@@ -145,6 +145,7 @@ const statusStyle: Record<string, { bg: string; text: string; label: string }> =
   noShow: { bg: "bg-slate-100", text: "text-slate-700", label: MEETING_STATUS_LABELS.noShow },
   signupInitiated: { bg: "bg-indigo-50", text: "text-indigo-700", label: MEETING_STATUS_LABELS.signupInitiated },
   signupCompleted: { bg: "bg-violet-50", text: "text-violet-700", label: MEETING_STATUS_LABELS.signupCompleted },
+  demoLinkShared: { bg: "bg-cyan-50", text: "text-cyan-700", label: MEETING_STATUS_LABELS.demoLinkShared },
   firstTransactionDone: { bg: "bg-fuchsia-50", text: "text-fuchsia-700", label: MEETING_STATUS_LABELS.firstTransactionDone },
 };
 
@@ -2477,7 +2478,7 @@ function PortalRecentActivityCard({ meetings, onOpen }: { meetings: ClientDetail
             const dotMap: Record<MeetingStatus, string> = {
               done: "bg-emerald-500", scheduled: "bg-amber-500", pipeline: "bg-indigo-500",
               notInterested: "bg-rose-500", noShow: "bg-slate-500",
-              signupInitiated: "bg-indigo-500", signupCompleted: "bg-violet-500", firstTransactionDone: "bg-fuchsia-500",
+              signupInitiated: "bg-indigo-500", signupCompleted: "bg-violet-500", demoLinkShared: "bg-cyan-500", firstTransactionDone: "bg-fuchsia-500",
               postMeetingFollowups: "bg-sky-500", opportunity: "bg-indigo-500", meetingNurture: "bg-violet-500",
               contractSent: "bg-fuchsia-500", dealWon: "bg-emerald-600", dealLost: "bg-rose-500",
               accountsReached: "bg-sky-500", prospectsReached: "bg-indigo-500", interested: "bg-emerald-500",

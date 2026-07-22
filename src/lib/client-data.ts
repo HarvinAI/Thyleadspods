@@ -6,6 +6,7 @@ export type MeetingStatus =
   | "noShow"
   | "signupInitiated"
   | "signupCompleted"
+  | "demoLinkShared"
   | "firstTransactionDone"
   | "postMeetingFollowups"
   | "opportunity"
@@ -41,6 +42,13 @@ export const THYLEADS_PIPELINE_STATUSES: MeetingStatus[] = [
   "noShow",
 ];
 
+export const CLEVERTAP_PIPELINE_STATUSES: MeetingStatus[] = [
+  "pipeline",
+  "signupInitiated",
+  "signupCompleted",
+  "demoLinkShared",
+];
+
 export const LOCATE365_PIPELINE_STATUSES: MeetingStatus[] = [
   "accountsReached",
   "prospectsReached",
@@ -58,6 +66,7 @@ export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
   noShow: "No Show",
   signupInitiated: "Signup Initiated",
   signupCompleted: "Signup Completed",
+  demoLinkShared: "Demo Link Shared",
   firstTransactionDone: "First Transaction Done",
   postMeetingFollowups: "Post Meeting Followups",
   opportunity: "Opportunity",
@@ -94,6 +103,13 @@ export function isThyLeadsClient(clientName?: string | null): boolean {
 
 export function isLocate365Client(clientName?: string | null): boolean {
   return !!clientName && clientName.trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "locate365";
+}
+
+export const CLEVERTAP_C4S_PROJECT_ID = "p1783678680746";
+export function isClevertapC4sClient(clientName?: string | null, projectId?: string | null): boolean {
+  if (projectId && projectId === CLEVERTAP_C4S_PROJECT_ID) return true;
+  const s = (clientName || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  return s === "clevertapc4s" || s === "ctc4s";
 }
 
 export function meetingIdPrefix(clientName?: string | null): string {

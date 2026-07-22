@@ -18,7 +18,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
 import { usePods } from "@/lib/pod-context";
 import { useSidebar } from "@/lib/sidebar-context";
-import { isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
+import { isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, isClevertapC4sClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, CLEVERTAP_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { PipelineStepper } from "@/components/pipeline-stepper";
 import { canWriteClient } from "@/lib/admin-tabs";
@@ -155,8 +155,13 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const records = useMemo(() => details[id] ?? [], [details, id]);
   const clientName = project?.clientName ?? records[0]?.clientName ?? "Unknown Client";
   const isPazo = isPazoClient(clientName);
+  const isClevertap = isClevertapC4sClient(clientName, id);
   const contactCols = useMemo(() => {
-    const cols = [...BASE_CONTACT_COLS];
+    let cols = [...BASE_CONTACT_COLS];
+    if (isClevertap) {
+      const hidden = new Set(["Meeting Date", "Meeting Time", "Meeting Link"]);
+      cols = cols.filter((c) => !hidden.has(c.label));
+    }
     if (isPazo) {
       const repIdx = cols.findIndex((c) => c.label === "Thyleads Rep");
       cols.splice(repIdx + 1, 0, { label: "Pazo Rep", short: "Pazo Rep", bp: 110, w: 140 });
@@ -165,7 +170,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       cols.push({ label: "Amount", short: "Amt", bp: 90, w: 130 });
     }
     return cols;
-  }, [isPazo, clientName]);
+  }, [isPazo, isClevertap, clientName]);
   const contactResize = useResizableCols(contactCols.map((c) => c.w));
   const podLabel = project?.assignedPod ? (podMap[project.assignedPod]?.name ?? "") : "";
 
@@ -423,6 +428,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       noShow: scope.filter((r) => r.meetingStatus === "noShow").length,
       signupInitiated: scope.filter((r) => r.meetingStatus === "signupInitiated").length,
       signupCompleted: scope.filter((r) => r.meetingStatus === "signupCompleted").length,
+      demoLinkShared: scope.filter((r) => r.meetingStatus === "demoLinkShared").length,
       firstTransactionDone: scope.filter((r) => r.meetingStatus === "firstTransactionDone").length,
       postMeetingFollowups: scope.filter((r) => r.meetingStatus === "postMeetingFollowups").length,
       opportunity: scope.filter((r) => r.meetingStatus === "opportunity").length,
@@ -967,7 +973,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
               >
                 <option value="all">All Statuses</option>
-                {(isLocate365 ? LOCATE365_PIPELINE_STATUSES : isThyLeads ? THYLEADS_PIPELINE_STATUSES : isWise ? WISE_PIPELINE_STATUSES : (["pipeline", "scheduled", "done"] as MeetingStatus[])).map((s) => (
+                {(isClevertap ? CLEVERTAP_PIPELINE_STATUSES : isLocate365 ? LOCATE365_PIPELINE_STATUSES : isThyLeads ? THYLEADS_PIPELINE_STATUSES : isWise ? WISE_PIPELINE_STATUSES : (["pipeline", "scheduled", "done"] as MeetingStatus[])).map((s) => (
                   <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
                 ))}
               </select>
@@ -1035,6 +1041,22 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     { status: "dealLost", label: MEETING_STATUS_LABELS.dealLost, short: "Lost", value: monthCounts.dealLost },
                     { status: "notInterested", label: MEETING_STATUS_LABELS.notInterested, short: "Not Int.", value: monthCounts.notInterested },
                     { status: "noShow", label: MEETING_STATUS_LABELS.noShow, short: "No Show", value: monthCounts.noShow },
+                  ]}
+                  activeStatus={statusFilter}
+                  onSelect={(s) => setStatusFilter(s)}
+                  total={monthCounts.total}
+                  totalSub={(monthFilters.length ? monthFilters.join(", ") : "All months")}
+                />
+              );
+            }
+            if (isClevertap) {
+              return (
+                <PipelineFunnel
+                  stages={[
+                    { status: "pipeline", label: MEETING_STATUS_LABELS.pipeline, value: monthCounts.pipeline, sub: "Being qualified" },
+                    { status: "signupInitiated", label: "Signup Initiated", value: monthCounts.signupInitiated, sub: "Started signup" },
+                    { status: "signupCompleted", label: "Signup Done", value: monthCounts.signupCompleted, sub: "Signed up" },
+                    { status: "demoLinkShared", label: "Demo Link Shared", value: monthCounts.demoLinkShared, sub: "Demo sent" },
                   ]}
                   activeStatus={statusFilter}
                   onSelect={(s) => setStatusFilter(s)}
@@ -1132,10 +1154,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 {isPazo && (
                   <input placeholder="Pazo Rep" value={detailForm.accountManager} onChange={(e) => setDetailForm({ ...detailForm, accountManager: e.target.value })} className={inputClass} />
                 )}
-                <input type="date" value={detailForm.meetingDate} onChange={(e) => setDetailForm({ ...detailForm, meetingDate: e.target.value })} className={inputClass} />
-                <input type="time" value={detailForm.meetingTime} onChange={(e) => setDetailForm({ ...detailForm, meetingTime: e.target.value })} className={inputClass} />
+                {!isClevertap && <input type="date" value={detailForm.meetingDate} onChange={(e) => setDetailForm({ ...detailForm, meetingDate: e.target.value })} className={inputClass} />}
+                {!isClevertap && <input type="time" value={detailForm.meetingTime} onChange={(e) => setDetailForm({ ...detailForm, meetingTime: e.target.value })} className={inputClass} />}
                 <select value={detailForm.meetingStatus} onChange={(e) => setDetailForm({ ...detailForm, meetingStatus: e.target.value as MeetingStatus })} className={inputClass}>
-                  {(isLocate365 ? LOCATE365_PIPELINE_STATUSES : isThyLeads ? THYLEADS_PIPELINE_STATUSES : isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline", "notInterested", "noShow"] as MeetingStatus[])).map((s) => (
+                  {(isClevertap ? CLEVERTAP_PIPELINE_STATUSES : isLocate365 ? LOCATE365_PIPELINE_STATUSES : isThyLeads ? THYLEADS_PIPELINE_STATUSES : isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline", "notInterested", "noShow"] as MeetingStatus[])).map((s) => (
                     <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
                   ))}
                 </select>
@@ -1144,7 +1166,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <option key={s} value={s}>{OUTREACH_STATUS_LABELS[s]}</option>
                   ))}
                 </select>
-                <input placeholder="Meeting Link" value={detailForm.meetingLink} onChange={(e) => setDetailForm({ ...detailForm, meetingLink: e.target.value })} className={inputClass} />
+                {!isClevertap && <input placeholder="Meeting Link" value={detailForm.meetingLink} onChange={(e) => setDetailForm({ ...detailForm, meetingLink: e.target.value })} className={inputClass} />}
                 <input placeholder="Company Name" value={detailForm.companyName} onChange={(e) => setDetailForm({ ...detailForm, companyName: e.target.value })} className={inputClass} />
                 <input placeholder="Contact Name" value={detailForm.contactName} onChange={(e) => setDetailForm({ ...detailForm, contactName: e.target.value })} className={inputClass} />
                 <input placeholder="Contact Title" value={detailForm.contactTitle} onChange={(e) => setDetailForm({ ...detailForm, contactTitle: e.target.value })} className={inputClass} />
@@ -1199,8 +1221,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                       })()}
                     </td>
                     <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.month}</td>
-                    <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingDate}</td>
-                    <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingTime}</td>
+                    {!isClevertap && <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingDate}</td>}
+                    {!isClevertap && <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingTime}</td>}
                     <td className="px-4 py-3 overflow-hidden"><span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 truncate">{r.geo}</span></td>
                     <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.salesRep}</td>
                     {isPazo && <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.accountManager || "—"}</td>}
@@ -1242,7 +1264,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                             style={{ backgroundImage: "url(\"data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E\")" }}
                             title="Update meeting status"
                           >
-                            {(isLocate365 ? LOCATE365_PIPELINE_STATUSES : isThyLeads ? THYLEADS_PIPELINE_STATUSES : isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline", "notInterested", "noShow"] as MeetingStatus[])).map((s) => (
+                            {(isClevertap ? CLEVERTAP_PIPELINE_STATUSES : isLocate365 ? LOCATE365_PIPELINE_STATUSES : isThyLeads ? THYLEADS_PIPELINE_STATUSES : isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline", "notInterested", "noShow"] as MeetingStatus[])).map((s) => (
                               <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
                             ))}
                           </select>
@@ -1256,9 +1278,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 overflow-hidden">
-                      {r.meetingLink ? <a href={r.meetingLink} target="_blank" rel="noopener noreferrer" className="text-[#6800FF] hover:text-indigo-800 text-xs font-medium">Join</a> : <span className="text-slate-300">—</span>}
-                    </td>
+                    {!isClevertap && (
+                      <td className="px-4 py-3 overflow-hidden">
+                        {r.meetingLink ? <a href={r.meetingLink} target="_blank" rel="noopener noreferrer" className="text-[#6800FF] hover:text-indigo-800 text-xs font-medium">Join</a> : <span className="text-slate-300">—</span>}
+                      </td>
+                    )}
                     <td className="px-4 py-3 font-medium text-slate-900 overflow-hidden truncate">{r.contactName}</td>
                     <td className="px-4 py-3 text-slate-500 overflow-hidden truncate">{r.contactTitle}</td>
                     <td className="px-4 py-3 overflow-hidden truncate"><a href={`mailto:${r.contactEmail}`} className="text-[#6800FF] hover:text-indigo-800">{r.contactEmail}</a></td>
@@ -1644,6 +1668,7 @@ const STATUS_BADGE_CLASS: Record<MeetingStatus, string> = {
   noShow: "bg-slate-100 text-slate-700",
   signupInitiated: "bg-indigo-50 text-indigo-700",
   signupCompleted: "bg-violet-50 text-violet-700",
+  demoLinkShared: "bg-cyan-50 text-cyan-700",
   firstTransactionDone: "bg-fuchsia-50 text-fuchsia-700",
   postMeetingFollowups: "bg-sky-50 text-sky-700",
   opportunity: "bg-indigo-50 text-indigo-700",
