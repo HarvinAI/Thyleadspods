@@ -31,23 +31,29 @@ type PortalUserRow = {
   projectId?: string | null;
 };
 
-/**
- * Ensure a `role: "client"` user exists for the given project with the
- * canonical email `<clientNameSlug>@thyleads.com` (e.g. `wise@thyleads.com`).
- *
- * The function aggressively claims the clean email:
- *   - Duplicate portal users for the same project are de-duped.
- *   - Stale orphan rows (no projectId, or already linked to this project) that
- *     hold the desired email get deleted before the rename.
- *   - Only a real cross-project conflict (another project's portal user OR an
- *     admin/pod with the same handle) falls back to a `-{idSlug}` suffix.
- */
 export async function ensureClientPortalUser(project: {
   id: string;
   clientName?: string;
   clientId?: string;
 }, opts: { reviveTombstoned?: boolean } = {}): Promise<{ created: boolean; email: string } | null> {
   if (!project?.id || !project.clientName) return null;
+
+  // Only the Org Admin (or a legacy client without an orgRole) is the portal
+  // login. Invited team members are also role:"client" on this project — they
+  // must be excluded from the de-dupe or they'd be deleted as "duplicates".
+  const linked = await UserModel.find({ projectId: project.id, role: "client", orgRole: { $ne: "member" } })
+    .select("_id email role orgRole projectId")
+    .lean<PortalUserRow[]>();
+
+  if (linked.length > 0) {
+    const sorted = [...linked].sort((a, b) => a._id.toString().localeCompare(b._id.toString()));
+    const keep = sorted.find((u) => u.orgRole === "org_admin") || sorted[0];
+    if (linked.length > 1) {
+      const dupes = sorted.filter((u) => u._id.toString() !== keep._id.toString()).map((u) => u._id);
+      if (dupes.length > 0) await UserModel.deleteMany({ _id: { $in: dupes } });
+    }
+    return { created: false, email: keep.email };
+  }
 
   const desired = desiredEmail(project);
 
@@ -60,43 +66,7 @@ export async function ensureClientPortalUser(project: {
     return null;
   }
 
-  // Only the Org Admin (or a legacy client without an orgRole) is the portal
-  // login. Invited team members are also role:"client" on this project — they
-  // must be excluded from the de-dupe or they'd be deleted as "duplicates".
-  const linked = await UserModel.find({ projectId: project.id, role: "client", orgRole: { $ne: "member" } })
-    .select("_id email role orgRole projectId")
-    .lean<PortalUserRow[]>();
-
-  if (linked.length === 0) {
-    return await createPortalUser(project, desired);
-  }
-
-  const keep: PortalUserRow = linked.find((u) => u.email === desired) || linked[0];
-  if (linked.length > 1) {
-    const dupes = linked.filter((u) => u._id.toString() !== keep._id.toString()).map((u) => u._id);
-    if (dupes.length > 0) await UserModel.deleteMany({ _id: { $in: dupes } });
-  }
-
-  if (keep.email === desired) {
-    return { created: false, email: desired };
-  }
-
-  const cleared = await tryClearCollision(desired, project.id, keep._id);
-  if (cleared) {
-    await UserModel.updateOne({ _id: keep._id }, { $set: { email: desired } });
-    return { created: false, email: desired };
-  }
-
-  const suffix = slug(project.clientId || "") || slug(project.id) || Date.now().toString(36);
-  const fallback = desired.replace("@thyleads.com", `-${suffix}@thyleads.com`);
-  if (keep.email !== fallback) {
-    const fallbackCollide = await UserModel.findOne({ email: fallback, _id: { $ne: keep._id } }).lean();
-    if (!fallbackCollide) {
-      await UserModel.updateOne({ _id: keep._id }, { $set: { email: fallback } });
-      return { created: false, email: fallback };
-    }
-  }
-  return { created: false, email: keep.email };
+  return await createPortalUser(project, desired);
 }
 
 async function createPortalUser(project: { id: string; clientName?: string; clientId?: string }, desired: string): Promise<{ created: true; email: string } | null> {
