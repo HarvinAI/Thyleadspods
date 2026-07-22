@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useRouter } from "next/navigation";
-import { Search, Loader2, RefreshCw, FileText, Megaphone, ChevronRight, ChevronDown, Building2, UserSquare, UserRound, LayoutGrid, CalendarDays, Mail, List as ListIcon, X } from "lucide-react";
+import { Search, Loader2, RefreshCw, FileText, Megaphone, ChevronRight, ChevronDown, Building2, UserSquare, UserRound, LayoutGrid, CalendarDays, Mail, List as ListIcon, X, TrendingUp } from "lucide-react";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { SkeletonCards } from "@/components/page-loader";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
@@ -171,6 +171,18 @@ export default function TemplateLibraryPage() {
     return [...filtered].sort((a, b) => ts(b) - ts(a)).slice(0, 8);
   }, [filtered]);
 
+  const topPerformers = useMemo(() => {
+    const withData = filtered.filter((t) => (t.stats?.sent || 0) > 0);
+    const meaningful = withData.filter((t) => t.stats.sent >= 10);
+    const pool = meaningful.length >= 4 ? meaningful : withData;
+    return [...pool].sort((a, b) =>
+      (b.stats.positiveRate - a.stats.positiveRate)
+      || (b.stats.positive - a.stats.positive)
+      || (b.stats.replyRate - a.stats.replyRate)
+      || (b.stats.sent - a.stats.sent),
+    ).slice(0, 8);
+  }, [filtered]);
+
   const segmentOptions = useMemo(() => Array.from(new Set((data?.templates || []).map((t) => segmentOf(t)))).sort(), [data]);
   const personaOptions = useMemo(() => Array.from(new Set((data?.templates || []).map((t) => personaOf(t)))).sort(), [data]);
   const authorOptions = useMemo(() => {
@@ -293,6 +305,13 @@ export default function TemplateLibraryPage() {
             <div className="text-center py-20 text-sm text-slate-400"><FileText size={26} className="text-slate-300 mx-auto mb-2" />No templates match your filters.</div>
           ) : (
             <div className="space-y-8">
+              {topPerformers.length > 0 && (
+                <section>
+                  <div className="flex items-center gap-1.5"><TrendingUp size={16} className="text-emerald-600" /><h3 className="text-[16px] font-bold text-slate-900">Top Performing</h3></div>
+                  <p className="text-[12.5px] text-slate-500 mb-3 mt-0.5">Best templates by positive-reply rate — sent, replies, and positives with rates.</p>
+                  <div className={gridCls}>{topPerformers.map((t, i) => <TopTemplateCard key={t.id} t={t} rank={i + 1} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>
+                </section>
+              )}
               {freshly.length > 0 && (
                 <section>
                   <div className="flex items-center gap-1.5"><h3 className="text-[16px] font-bold text-slate-900">Freshly Published</h3><ChevronRight size={16} className="text-slate-400" /></div>
@@ -384,6 +403,48 @@ function TemplatePreviewCard({ t, hideClient, onOpen }: { t: LibraryTemplate; hi
           <span className="text-[10.5px] font-medium text-slate-500 truncate">{authorLabel(t.createdBy || "")}</span>
         </div>
         <span className="inline-flex items-center gap-1 text-[10px] text-slate-400 shrink-0"><CalendarDays size={10} />{exactDate(t.createdAt) || "—"}</span>
+      </div>
+    </div>
+  );
+}
+
+function fmtPct(v: number): string {
+  if (!Number.isFinite(v) || v <= 0) return "0%";
+  return `${v >= 10 ? Math.round(v) : v.toFixed(1)}%`;
+}
+
+function TemplateMetric({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "emerald" | "violet" | "slate" }) {
+  const subCls = tone === "emerald" ? "text-emerald-600" : tone === "violet" ? "text-[#6800FF]" : "text-slate-400";
+  return (
+    <div>
+      <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+      <p className="text-[15px] font-bold text-slate-900 tabular-nums leading-tight mt-0.5">{value}</p>
+      {sub !== undefined && <p className={`text-[10px] font-semibold ${subCls}`}>{sub}</p>}
+    </div>
+  );
+}
+
+function TopTemplateCard({ t, rank, onOpen }: { t: LibraryTemplate; rank: number; onOpen: () => void }) {
+  const persona = personaOf(t);
+  const segment = segmentOf(t);
+  const s = t.stats;
+  const fmt = (n: number) => (n || 0).toLocaleString();
+  return (
+    <div onClick={onOpen} className="group relative rounded-2xl border border-slate-200 bg-white p-3.5 hover:shadow-lg hover:shadow-slate-200/60 hover:border-[#6800FF]/40 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col">
+      <div className="flex items-start justify-between gap-2 mb-2">
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+          <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5"><UserSquare size={9} />{persona}</span>
+          {segment !== "Unassigned" && <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-sky-700 bg-sky-50 rounded px-1.5 py-0.5"><LayoutGrid size={9} />{segment}</span>}
+        </div>
+        <span className={`shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full text-white text-[10px] font-bold ${rank <= 3 ? "bg-gradient-to-br from-[#6800FF] to-[#8b3bff]" : "bg-slate-300"}`}>{rank}</span>
+      </div>
+      <p className="text-[13px] font-bold text-slate-900 truncate">{scrubVendor(t.name)}</p>
+      <p className="text-[11px] text-slate-500 truncate mt-0.5">{scrubVendor(t.subject) || "(no subject)"}</p>
+      <p className="text-[10px] font-bold uppercase tracking-wide text-[#6800FF] inline-flex items-center gap-1 mt-1.5"><Building2 size={9} />{t.clientName}</p>
+      <div className="mt-2.5 pt-2.5 border-t border-slate-100 grid grid-cols-3 gap-2 text-center">
+        <TemplateMetric label="Sent" value={fmt(s.sent)} />
+        <TemplateMetric label="Replies" value={fmt(s.replies)} sub={fmtPct(s.replyRate)} tone="emerald" />
+        <TemplateMetric label="Positive" value={fmt(s.positive)} sub={fmtPct(s.positiveRate)} tone="violet" />
       </div>
     </div>
   );
