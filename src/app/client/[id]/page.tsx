@@ -201,6 +201,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "look-a-like" | "intelligence" | "templates" | "reports" | "mailboxes" | "onboarding" | "linkedin">(initialTab);
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
+  const focusMeetingId = searchParams.get("meeting");
+  const [highlightMeetingId, setHighlightMeetingId] = useState<string | null>(null);
+  const focusMeetingHandledRef = useRef(false);
   const [focusLeadId, setFocusLeadId] = useState<string | null>(null);
   const [leadBuildingView, setLeadBuildingView] = useState<"accounts" | "leads">(() => searchParams.get("tab") === "leads" ? "leads" : "accounts");
   const [leadsSubMounted, setLeadsSubMounted] = useState<boolean>(() => searchParams.get("tab") === "leads");
@@ -228,6 +231,20 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     }
   }, []);
   useEffect(() => { markTabMounted(activeTab); }, [activeTab, markTabMounted]);
+  useEffect(() => {
+    if (!focusMeetingId || focusMeetingHandledRef.current) return;
+    const rec = records.find((r) => r.id === focusMeetingId);
+    if (!rec) return;
+    focusMeetingHandledRef.current = true;
+    if (rec.month) setMonthFilters((prev) => (prev.includes(rec.month) ? prev : [...prev, rec.month]));
+    setActiveTab("meetings");
+    setHighlightMeetingId(focusMeetingId);
+    const scrollT = setTimeout(() => {
+      document.getElementById(`meeting-row-${focusMeetingId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 350);
+    const clearT = setTimeout(() => setHighlightMeetingId(null), 4500);
+    return () => { clearTimeout(scrollT); clearTimeout(clearT); };
+  }, [focusMeetingId, records]);
   // Opening an accounts-scored tab soft-refreshes it so it reflects the latest
   // signal scores (e.g. after a re-rank), instead of stale in-memory data.
   useEffect(() => {
@@ -1184,7 +1201,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             const renderRows = (rows: ClientDetail[], emptyText: string) => (
               <tbody className="divide-y divide-slate-100">
                 {rows.map((r) => (
-                  <tr key={r.id} className={`hover:bg-slate-50/80 transition-colors group ${selectedMeetings.has(r.id) ? "bg-[#f6f0ff]" : ""}`}>
+                  <tr key={r.id} id={`meeting-row-${r.id}`} className={`hover:bg-slate-50/80 transition-colors group ${highlightMeetingId === r.id ? "ring-2 ring-inset ring-[#6800FF] bg-[#f6f0ff]" : selectedMeetings.has(r.id) ? "bg-[#f6f0ff]" : ""}`}>
                     {isSuperadmin && (
                       <td className="px-2 py-3 text-center">
                         <input

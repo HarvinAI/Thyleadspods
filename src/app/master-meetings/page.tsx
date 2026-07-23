@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { MEETING_STATUS_LABELS, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
@@ -71,6 +72,7 @@ type MasterMeeting = ClientDetail & { projectId: string; clientLabel: string };
 export default function MasterMeetingsPage() {
   const { user, hydrated } = useAuth();
   const { projects, details } = useData();
+  const router = useRouter();
   const [day, setDay] = useState<string>(todayKey());
   const [clientFilter, setClientFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -203,7 +205,12 @@ export default function MasterMeetingsPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100 [&>tr>td]:px-3 [&>tr>td]:py-2.5">
                   {filtered.map((m) => (
-                    <tr key={`${m.projectId}-${m.id}`} className="hover:bg-slate-50/60">
+                    <tr
+                      key={`${m.projectId}-${m.id}`}
+                      onClick={() => router.push(`/client/${m.projectId}?tab=meetings&meeting=${encodeURIComponent(m.id)}`)}
+                      className="hover:bg-[#f6f0ff] cursor-pointer transition-colors"
+                      title={`Open in ${m.clientLabel}`}
+                    >
                       <td><span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold text-[#6800FF] bg-[#f0e6ff]">{m.clientLabel}</span></td>
                       <td className="font-medium text-slate-900 max-w-[200px] truncate" title={m.companyName}>{m.companyName || "—"}</td>
                       <td className="text-slate-600">{m.month || "—"}</td>
@@ -213,10 +220,10 @@ export default function MasterMeetingsPage() {
                       <td className="text-slate-700">{m.salesRep || "—"}</td>
                       <td className="text-slate-600">{OUTREACH_STATUS_LABELS[(m.outreachStatus || "email") as OutreachStatus] || "—"}</td>
                       <td><span className={`inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold border ${statusBadge(m.meetingStatus)}`}>{MEETING_STATUS_LABELS[m.meetingStatus as MeetingStatus] || m.meetingStatus}</span></td>
-                      <td>{m.meetingLink ? <a href={m.meetingLink} target="_blank" rel="noopener noreferrer" className="text-[#6800FF] hover:underline font-medium text-[12px]">Join</a> : <span className="text-slate-300">—</span>}</td>
+                      <td onClick={(e) => e.stopPropagation()}>{m.meetingLink ? <a href={m.meetingLink} target="_blank" rel="noopener noreferrer" className="text-[#6800FF] hover:underline font-medium text-[12px]">Join</a> : <span className="text-slate-300">—</span>}</td>
                       <td className="text-slate-800 max-w-[160px] truncate" title={m.contactName}>{m.contactName || "—"}</td>
                       <td className="text-slate-500 max-w-[150px] truncate" title={m.contactTitle}>{m.contactTitle || "—"}</td>
-                      <td className="max-w-[190px] truncate">{m.contactEmail ? <a href={`mailto:${m.contactEmail}`} className="text-[#6800FF] hover:underline">{m.contactEmail}</a> : <span className="text-slate-300">—</span>}</td>
+                      <td className="max-w-[190px] truncate" onClick={(e) => e.stopPropagation()}>{m.contactEmail ? <a href={`mailto:${m.contactEmail}`} className="text-[#6800FF] hover:underline">{m.contactEmail}</a> : <span className="text-slate-300">—</span>}</td>
                       <td className="text-slate-600 tabular-nums">{m.contactNumber || "—"}</td>
                     </tr>
                   ))}
