@@ -1410,6 +1410,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 editCampaignId={pendingEditCampaignId}
                 onConsumedEditId={consumeEditCampaignId}
                 surfacedIds={project?.smartleadCampaignIds || []}
+                onSurfacedIdsChange={(ids) => { void updateProject(project.id, { smartleadCampaignIds: ids }); }}
               />
             </div>
             {isPod && campaignChannel === "linkedin" && (

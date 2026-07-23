@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, Pencil, Trash2, Eye, Megaphone, Check, Zap } from "lucide-react";
+import { Loader2, Plus, Pencil, Trash2, Eye, Megaphone, Check, Zap, ListX } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { canWriteFor } from "@/lib/admin-tabs";
 import CampaignSetupWizard from "@/components/client/campaign-setup-wizard";
@@ -100,12 +100,14 @@ export default function CampaignDetails({
   editCampaignId,
   onConsumedEditId,
   surfacedIds,
+  onSurfacedIdsChange,
 }: {
   projectId: string;
   clientName?: string;
   editCampaignId?: string | null;
   onConsumedEditId?: () => void;
   surfacedIds?: Array<string | number>;
+  onSurfacedIdsChange?: (ids: string[]) => void;
 }) {
   const router = useRouter();
   const { user } = useAuth();
@@ -367,6 +369,38 @@ export default function CampaignDetails({
     }
   }
 
+  async function handleRemoveFromList(row: MergedRow) {
+    try {
+      if (row.origin === "local" && row.local) {
+        if (!confirm(`Remove "${row.displayName}" from this client's campaign list? The campaign and its data are kept — it's just hidden here.`)) return;
+        const res = await fetch(`/api/client-campaigns/${encodeURIComponent(row.local.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ archived: true }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Couldn't remove from list");
+        await load();
+        return;
+      }
+      if (row.smartleadCampaignId != null) {
+        if (!confirm(`Remove "${row.displayName}" from this client's campaign list? The campaign is kept on the sending platform — it's just un-pinned here.`)) return;
+        const nextIds = (surfacedIds || []).map((v) => String(v).trim()).filter(Boolean).filter((id) => id !== String(row.smartleadCampaignId));
+        const res = await fetch("/api/projects", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: projectId, data: { smartleadCampaignIds: nextIds } }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Couldn't remove from list");
+        onSurfacedIdsChange?.(nextIds);
+        await load();
+      }
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Couldn't remove from list");
+    }
+  }
+
   function openIntelligence(row: MergedRow) {
     if (row.origin === "local" && row.local) {
       router.push(`/client/${projectId}/campaigns/${encodeURIComponent(row.local.id)}`);
@@ -443,6 +477,7 @@ export default function CampaignDetails({
               onOpen={() => openIntelligence(row)}
               onEdit={() => row.local && void editInWizard(row.local)}
               onDelete={() => row.local && handleDelete(row.local)}
+              onRemove={() => void handleRemoveFromList(row)}
             />
           ))}
         </div>
@@ -475,13 +510,14 @@ export default function CampaignDetails({
 }
 
 function CampaignCard({
-  row, isEditor, onOpen, onEdit, onDelete,
+  row, isEditor, onOpen, onEdit, onDelete, onRemove,
 }: {
   row: MergedRow;
   isEditor: boolean;
   onOpen: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onRemove: () => void;
 }) {
   const status = String(row.status);
   const statusCls = STATUS_BADGE[status] || STATUS_BADGE.planning;
@@ -546,24 +582,36 @@ function CampaignCard({
         >
           <Eye size={12} /> {row.origin === "smartlead" ? "Link & View" : "View Intelligence"}
         </button>
-        {isEditor && row.origin === "local" && (
+        {isEditor && (
           <div className="flex items-center gap-0.5">
             <button
               type="button"
-              onClick={onEdit}
-              className="p-1.5 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-[#f0e6ff] transition-colors"
-              title="Edit"
+              onClick={onRemove}
+              className="p-1.5 rounded-md text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition-colors"
+              title="Remove from this client's list (keeps the campaign)"
             >
-              <Pencil size={12} />
+              <ListX size={12} />
             </button>
-            <button
-              type="button"
-              onClick={onDelete}
-              className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-              title="Delete"
-            >
-              <Trash2 size={12} />
-            </button>
+            {row.origin === "local" && (
+              <>
+                <button
+                  type="button"
+                  onClick={onEdit}
+                  className="p-1.5 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-[#f0e6ff] transition-colors"
+                  title="Edit"
+                >
+                  <Pencil size={12} />
+                </button>
+                <button
+                  type="button"
+                  onClick={onDelete}
+                  className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                  title="Delete permanently"
+                >
+                  <Trash2 size={12} />
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
