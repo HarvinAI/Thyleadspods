@@ -13,6 +13,7 @@ export const ADMIN_TABS: AdminTab[] = [
   { key: "accounts", label: "Master Accounts", href: "/master-accounts", roles: ["superadmin", "admin", "pod"] },
   { key: "mailboxes", label: "Master Infra", href: "/mailboxes", roles: ["superadmin", "admin"] },
   { key: "reports", label: "Master Report", href: "/reports", roles: ["superadmin", "admin"] },
+  { key: "master-meetings", label: "Master Meetings", href: "/master-meetings", roles: ["superadmin", "admin"] },
   { key: "onboarding", label: "Onboarding", href: "/onboarding/intake", roles: ["superadmin", "admin"] },
   { key: "attendance", label: "Attendance", href: "/attendance", roles: ["superadmin", "admin", "pod"] },
   { key: "signatures", label: "Signatures", href: "/signatures", roles: ["superadmin", "pod"] },
