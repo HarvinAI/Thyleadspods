@@ -36,6 +36,35 @@ import ConfirmDelete from "@/components/confirm-delete";
 
 interface UserRow { id: string; name: string; email: string; role: string; podId: string }
 
+function UserAvatar({ src, name, size }: { src?: string; name?: string; size: number }) {
+  const [errored, setErrored] = useState(false);
+  const initial = name?.[0]?.toUpperCase() ?? "?";
+  if (src && !errored) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={src}
+        alt={name || "Profile"}
+        width={size}
+        height={size}
+        referrerPolicy="no-referrer"
+        onError={() => setErrored(true)}
+        className="rounded-full object-cover ring-2 ring-white/10 shrink-0"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  return (
+    <div
+      className="rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center font-semibold text-white ring-2 ring-white/10 shrink-0"
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}
+      title={name}
+    >
+      {initial}
+    </div>
+  );
+}
+
 export default function Sidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
@@ -56,7 +85,7 @@ export default function Sidebar() {
       for (const member of p.assignedMembers || []) {
         const firstName = member.split(" ")[0];
         const key = firstName.toLowerCase();
-        if (!m.has(key)) m.set(key, { firstName, podId: "", podName: "", podColor: "bg-slate-300" });
+        if (!m.has(key)) m.set(key, { firstName, podId: "", podName: "", podColor: "bg-slate-500" });
       }
     }
     return Array.from(m.values()).sort((a, b) => a.firstName.localeCompare(b.firstName));
@@ -143,10 +172,10 @@ export default function Sidebar() {
 
   if (collapsed) {
     return (
-      <aside className="w-16 bg-white text-slate-600 h-screen flex flex-col items-center border-r border-slate-200 py-3 shrink-0 z-10 transition-all duration-200">
+      <aside className="w-16 bg-[#0f172a] text-slate-300 h-screen flex flex-col items-center border-r border-slate-800 py-3 shrink-0 z-10 transition-all duration-200">
         <Image src="/logo.png" alt="Thyleads" width={36} height={36} className="rounded-lg mb-2" />
 
-        <button onClick={toggle} className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors mb-2" title="Expand sidebar">
+        <button onClick={toggle} className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/5 transition-colors mb-2" title="Expand sidebar">
           <PanelLeftOpen size={18} />
         </button>
 
@@ -155,7 +184,7 @@ export default function Sidebar() {
             const isActive = item.exact ? pathname === item.href : pathname.startsWith(item.href);
             const Icon = item.icon;
             return (
-              <Link key={item.href} href={item.href} className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${isActive ? "bg-[#f0e6ff] text-[#6800FF]" : "text-slate-400 hover:text-slate-700 hover:bg-slate-100"}`} title={item.label === "Members" && pendingCount > 0 ? `Members · ${pendingCount} pending approval${pendingCount === 1 ? "" : "s"}` : item.label}>
+              <Link key={item.href} href={item.href} className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${isActive ? "bg-[#6800FF]/25 text-white" : "text-slate-400 hover:text-white hover:bg-white/5"}`} title={item.label === "Members" && pendingCount > 0 ? `Members · ${pendingCount} pending approval${pendingCount === 1 ? "" : "s"}` : item.label}>
                 <Icon size={20} />
                 {item.href === "/members" && pendingCount > 0 && (
                   <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 text-[9px] font-bold bg-amber-500 text-white rounded-full">
@@ -170,10 +199,8 @@ export default function Sidebar() {
         <div className="flex-1" />
 
         <div className="space-y-2 flex flex-col items-center">
-          <div className="w-8 h-8 rounded-full bg-linear-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-xs font-semibold text-white" title={user?.name}>
-            {user?.name?.[0] ?? "?"}
-          </div>
-          <button onClick={logout} className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Sign out">
+          <UserAvatar src={user?.avatarUrl} name={user?.name} size={32} />
+          <button onClick={logout} className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors" title="Sign out">
             <LogOut size={18} />
           </button>
         </div>
@@ -182,14 +209,14 @@ export default function Sidebar() {
   }
 
   return (
-    <aside className="w-64 bg-white text-slate-600 h-screen flex flex-col border-r border-slate-200 font-sans z-10 transition-all duration-200">
-      <div className="p-4 flex items-center gap-3 border-b border-slate-100 shrink-0">
-        <Image src="/logo.png" alt="Thyleads" width={32} height={32} className="rounded-lg shadow-lg shadow-[#6800FF]/20" />
+    <aside className="w-64 bg-[#0f172a] text-slate-300 h-screen flex flex-col border-r border-slate-800 font-sans z-10 transition-all duration-200">
+      <div className="p-4 flex items-center gap-3 border-b border-slate-800 shrink-0">
+        <Image src="/logo.png" alt="Thyleads" width={32} height={32} className="rounded-lg shadow-lg shadow-[#6800FF]/30" />
         <div className="flex-1">
-          <h1 className="text-base font-bold text-slate-900 tracking-wide">Thyleads</h1>
+          <h1 className="text-base font-bold text-white tracking-wide">Thyleads</h1>
           <p className="text-[11px] text-slate-400">{user?.role === "superadmin" ? "Super Admin" : isAdmin ? "Admin" : user?.name}</p>
         </div>
-        <button onClick={toggle} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors" title="Collapse sidebar">
+        <button onClick={toggle} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors" title="Collapse sidebar">
           <PanelLeftClose size={16} />
         </button>
       </div>
@@ -204,10 +231,10 @@ export default function Sidebar() {
                 key={item.href}
                 href={item.href}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 relative ${
-                  isActive ? "text-[#6800FF] bg-[#f0e6ff] font-medium" : "text-slate-500 hover:text-slate-900 hover:bg-slate-50"
+                  isActive ? "text-white bg-[#6800FF]/25 font-medium" : "text-slate-400 hover:text-white hover:bg-white/5"
                 }`}
               >
-                {isActive && <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#6800FF] rounded-r-full" />}
+                {isActive && <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#8b5cf6] rounded-r-full" />}
                 <Icon size={18} />
                 <span className="text-sm flex-1">{item.label}</span>
                 {item.href === "/members" && pendingCount > 0 && (
@@ -223,8 +250,8 @@ export default function Sidebar() {
         {isAdmin && (
           <div className="p-3 pt-1">
             <button onClick={() => setPodsOpen(!podsOpen)} className="flex items-center justify-between w-full px-3 py-2 group cursor-pointer">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider group-hover:text-slate-600 transition-colors">Members ({allMembers.length})</span>
-              <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${podsOpen ? "rotate-180" : ""}`} />
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider group-hover:text-slate-300 transition-colors">Members ({allMembers.length})</span>
+              <ChevronDown size={14} className={`text-slate-500 transition-transform duration-200 ${podsOpen ? "rotate-180" : ""}`} />
             </button>
 
             {podsOpen && (
@@ -235,12 +262,12 @@ export default function Sidebar() {
                     <Link
                       key={m.firstName}
                       href={`/?as=${encodeURIComponent(m.firstName)}`}
-                      className="px-3 py-2 rounded-lg hover:bg-slate-50 transition-all flex items-center gap-2.5 group/mem"
+                      className="px-3 py-2 rounded-lg hover:bg-white/5 transition-all flex items-center gap-2.5 group/mem"
                     >
                       <div className={`w-2 h-2 rounded-full shrink-0 ${m.podColor}`} />
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-slate-700 group-hover/mem:text-[#6800FF] transition-colors truncate">{m.firstName}</p>
-                        <p className="text-[10px] text-slate-400 truncate">{projectsForMember.length} project{projectsForMember.length === 1 ? "" : "s"}{m.podName ? ` · ${m.podName}` : ""}</p>
+                        <p className="text-sm font-medium text-slate-200 group-hover/mem:text-[#a78bfa] transition-colors truncate">{m.firstName}</p>
+                        <p className="text-[10px] text-slate-500 truncate">{projectsForMember.length} project{projectsForMember.length === 1 ? "" : "s"}{m.podName ? ` · ${m.podName}` : ""}</p>
                       </div>
                     </Link>
                   );
@@ -248,7 +275,7 @@ export default function Sidebar() {
 
                 <button
                   onClick={() => setManageTeamsOpen((v) => !v)}
-                  className="flex items-center justify-between w-full px-3 py-2 mt-2 border-t border-slate-100 text-[10px] font-semibold text-slate-400 hover:text-slate-700 uppercase tracking-wider transition-colors"
+                  className="flex items-center justify-between w-full px-3 py-2 mt-2 border-t border-slate-800 text-[10px] font-semibold text-slate-500 hover:text-slate-300 uppercase tracking-wider transition-colors"
                 >
                   <span>Manage teams ({pods.length})</span>
                   <ChevronDown size={12} className={`transition-transform ${manageTeamsOpen ? "rotate-180" : ""}`} />
@@ -258,18 +285,18 @@ export default function Sidebar() {
                 {pods.map((pod) => (
                   <div key={pod.id}>
                     {editingPodId === pod.id ? (
-                      <div className="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
-                        <p className="text-xs font-semibold text-slate-500">{pod.name} — Edit Members</p>
+                      <div className="px-3 py-2 rounded-lg bg-slate-800/60 border border-slate-700 space-y-2">
+                        <p className="text-xs font-semibold text-slate-300">{pod.name} — Edit Members</p>
                         {pod.members.length > 0 && (
                           <div className="flex flex-wrap gap-1">
                             {pod.members.map((mn) => {
                               const u = allUsers.find((x) => x.name.toLowerCase() === mn.toLowerCase() || x.name.split(" ")[0].toLowerCase() === mn.toLowerCase());
                               return (
-                                <span key={mn} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[11px] text-slate-700" title={u?.email || ""}>
+                                <span key={mn} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-[11px] text-slate-200" title={u?.email || ""}>
                                   {mn}
                                   <button
                                     onClick={() => updatePodMembers(pod.id, pod.members.filter((x) => x !== mn))}
-                                    className="text-slate-400 hover:text-red-600"
+                                    className="text-slate-500 hover:text-red-400"
                                     title={`Remove ${mn} from ${pod.name}`}
                                   >×</button>
                                 </span>
@@ -281,18 +308,18 @@ export default function Sidebar() {
                           type="text"
                           value={memberSearch}
                           onChange={(e) => setMemberSearch(e.target.value)}
-                          className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#6800FF]"
+                          className="w-full px-2 py-1 bg-slate-800 border border-slate-700 rounded text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#8b5cf6]"
                           placeholder="Search by name or email…"
                           autoFocus
                         />
-                        <div className="max-h-48 overflow-y-auto border border-slate-200 rounded bg-white">
+                        <div className="max-h-48 overflow-y-auto border border-slate-700 rounded bg-slate-800">
                           {(() => {
                             const q = memberSearch.trim().toLowerCase();
                             const candidates = allUsers
                               .filter((u) => ["pod", "admin", "superadmin"].includes(u.role))
                               .filter((u) => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q));
                             if (candidates.length === 0) {
-                              return <div className="px-2 py-3 text-[11px] text-slate-400 text-center">{allUsers.length === 0 ? "Loading users…" : "No matches"}</div>;
+                              return <div className="px-2 py-3 text-[11px] text-slate-500 text-center">{allUsers.length === 0 ? "Loading users…" : "No matches"}</div>;
                             }
                             return candidates.map((u) => {
                               const firstName = u.name.split(" ")[0];
@@ -309,16 +336,16 @@ export default function Sidebar() {
                                       addNotification(`You've been added to ${pod.name}`, "pod", pod.id, u.email);
                                     }
                                   }}
-                                  className={`w-full text-left px-2 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${isMember ? "bg-violet-50" : ""}`}
+                                  className={`w-full text-left px-2 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-white/5 transition-colors ${isMember ? "bg-violet-500/20" : ""}`}
                                 >
                                   <div className="min-w-0">
-                                    <p className="font-medium text-slate-900 truncate">{u.name}</p>
-                                    <p className="text-[10px] text-slate-500 truncate font-mono">{u.email}</p>
+                                    <p className="font-medium text-slate-100 truncate">{u.name}</p>
+                                    <p className="text-[10px] text-slate-400 truncate font-mono">{u.email}</p>
                                   </div>
                                   {isMember ? (
-                                    <span className="text-[10px] font-semibold text-[#6800FF] shrink-0">In pod ✓</span>
+                                    <span className="text-[10px] font-semibold text-[#a78bfa] shrink-0">In pod ✓</span>
                                   ) : (
-                                    <span className="text-[10px] font-semibold text-slate-400 shrink-0">+ Add</span>
+                                    <span className="text-[10px] font-semibold text-slate-500 shrink-0">+ Add</span>
                                   )}
                                 </button>
                               );
@@ -326,21 +353,21 @@ export default function Sidebar() {
                           })()}
                         </div>
                         <div className="flex gap-1.5">
-                          <button onClick={() => { setEditingPodId(null); setMemberSearch(""); }} className="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-600 text-xs rounded transition-colors">Done</button>
+                          <button onClick={() => { setEditingPodId(null); setMemberSearch(""); }} className="px-2 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs rounded transition-colors">Done</button>
                           {editMembers.trim() && (
-                            <button onClick={() => { updatePodMembers(pod.id, editMembers.split(",").map((m) => m.trim()).filter(Boolean)); setEditingPodId(null); setMemberSearch(""); }} className="flex items-center gap-1 px-2 py-1 bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-medium rounded transition-colors" title="Bulk replace via comma list"><Check size={11} /> Replace all</button>
+                            <button onClick={() => { updatePodMembers(pod.id, editMembers.split(",").map((m) => m.trim()).filter(Boolean)); setEditingPodId(null); setMemberSearch(""); }} className="flex items-center gap-1 px-2 py-1 bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded transition-colors" title="Bulk replace via comma list"><Check size={11} /> Replace all</button>
                           )}
                         </div>
                       </div>
                     ) : (
-                      <div className="px-3 py-2 rounded-lg hover:bg-slate-50 transition-all group/pod flex items-start gap-2.5">
+                      <div className="px-3 py-2 rounded-lg hover:bg-white/5 transition-all group/pod flex items-start gap-2.5">
                         <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${pod.color}`} />
                         <div className="flex-1 min-w-0">
-                          <Link href={`/pod/${pod.id}`} className="text-sm font-medium text-slate-700 group-hover/pod:text-[#6800FF] transition-colors hover:underline">{pod.name}</Link>
-                          <p className="text-[11px] text-slate-400 line-clamp-1">{pod.members.join(", ")}</p>
+                          <Link href={`/pod/${pod.id}`} className="text-sm font-medium text-slate-200 group-hover/pod:text-[#a78bfa] transition-colors hover:underline">{pod.name}</Link>
+                          <p className="text-[11px] text-slate-500 line-clamp-1">{pod.members.join(", ")}</p>
                         </div>
                         <div className="shrink-0 flex items-center gap-0.5 opacity-0 group-hover/pod:opacity-100 transition-all" onClick={(e) => e.stopPropagation()}>
-                          <button onClick={() => { setEditingPodId(pod.id); setEditMembers(pod.members.join(", ")); }} className="p-1 rounded text-slate-400 hover:text-[#6800FF] hover:bg-[#f0e6ff] transition-colors"><Pencil size={11} /></button>
+                          <button onClick={() => { setEditingPodId(pod.id); setEditMembers(pod.members.join(", ")); }} className="p-1 rounded text-slate-400 hover:text-[#a78bfa] hover:bg-white/5 transition-colors"><Pencil size={11} /></button>
                           <ConfirmDelete onConfirm={() => deletePod(pod.id)} size={11} />
                         </div>
                       </div>
@@ -348,17 +375,17 @@ export default function Sidebar() {
                   </div>
                 ))}
                 {showForm ? (
-                  <div className="mx-1 mt-1 p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
-                    <input type="text" placeholder="Team name" value={podName} onChange={(e) => setPodName(e.target.value)} className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-md text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#6800FF]" />
+                  <div className="mx-1 mt-1 p-3 rounded-lg bg-slate-800/60 border border-slate-700 space-y-2">
+                    <input type="text" placeholder="Team name" value={podName} onChange={(e) => setPodName(e.target.value)} className="w-full px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-md text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#8b5cf6]" />
 
                     {newPodMembers.length > 0 && (
                       <div className="flex flex-wrap gap-1">
                         {newPodMembers.map((mn) => (
-                          <span key={mn} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[11px] text-slate-700">
+                          <span key={mn} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-[11px] text-slate-200">
                             {mn}
                             <button
                               onClick={() => setNewPodMembers((prev) => prev.filter((x) => x !== mn))}
-                              className="text-slate-400 hover:text-red-600"
+                              className="text-slate-500 hover:text-red-400"
                               title={`Remove ${mn}`}
                             >×</button>
                           </span>
@@ -371,17 +398,17 @@ export default function Sidebar() {
                       value={newPodSearch}
                       onChange={(e) => setNewPodSearch(e.target.value)}
                       placeholder="Search members by name or email…"
-                      className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-md text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#6800FF]"
+                      className="w-full px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-md text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#8b5cf6]"
                     />
 
-                    <div className="max-h-48 overflow-y-auto border border-slate-200 rounded bg-white">
+                    <div className="max-h-48 overflow-y-auto border border-slate-700 rounded bg-slate-800">
                       {(() => {
                         const q = newPodSearch.trim().toLowerCase();
                         const candidates = allUsers
                           .filter((u) => ["pod", "admin", "superadmin"].includes(u.role))
                           .filter((u) => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q));
                         if (candidates.length === 0) {
-                          return <div className="px-2 py-3 text-[11px] text-slate-400 text-center">{allUsers.length === 0 ? "Loading users…" : "No matches"}</div>;
+                          return <div className="px-2 py-3 text-[11px] text-slate-500 text-center">{allUsers.length === 0 ? "Loading users…" : "No matches"}</div>;
                         }
                         return candidates.map((u) => {
                           const firstName = u.name.split(" ")[0];
@@ -397,16 +424,16 @@ export default function Sidebar() {
                                   setNewPodMembers((prev) => [...prev, firstName]);
                                 }
                               }}
-                              className={`w-full text-left px-2 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${isSelected ? "bg-violet-50" : ""}`}
+                              className={`w-full text-left px-2 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-white/5 transition-colors ${isSelected ? "bg-violet-500/20" : ""}`}
                             >
                               <div className="min-w-0">
-                                <p className="font-medium text-slate-900 truncate">{u.name}</p>
-                                <p className="text-[10px] text-slate-500 truncate font-mono">{u.email}</p>
+                                <p className="font-medium text-slate-100 truncate">{u.name}</p>
+                                <p className="text-[10px] text-slate-400 truncate font-mono">{u.email}</p>
                               </div>
                               {isSelected ? (
-                                <span className="text-[10px] font-semibold text-[#6800FF] shrink-0">Selected ✓</span>
+                                <span className="text-[10px] font-semibold text-[#a78bfa] shrink-0">Selected ✓</span>
                               ) : (
-                                <span className="text-[10px] font-semibold text-slate-400 shrink-0">+ Add</span>
+                                <span className="text-[10px] font-semibold text-slate-500 shrink-0">+ Add</span>
                               )}
                             </button>
                           );
@@ -416,11 +443,11 @@ export default function Sidebar() {
 
                     <div className="flex gap-2">
                       <button onClick={handleAddPod} disabled={!podName.trim() || newPodMembers.length === 0} className="flex-1 py-1.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-medium rounded-md transition-colors">Add team</button>
-                      <button onClick={() => { setShowForm(false); setPodName(""); setNewPodMembers([]); setNewPodSearch(""); }} className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm rounded-md transition-colors">Cancel</button>
+                      <button onClick={() => { setShowForm(false); setPodName(""); setNewPodMembers([]); setNewPodSearch(""); }} className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm rounded-md transition-colors">Cancel</button>
                     </div>
                   </div>
                 ) : (
-                  <button onClick={() => setShowForm(true)} className="flex items-center gap-2 w-full px-3 py-2 text-xs text-slate-400 hover:text-[#6800FF] hover:bg-slate-50 rounded-lg transition-colors">
+                  <button onClick={() => setShowForm(true)} className="flex items-center gap-2 w-full px-3 py-2 text-xs text-slate-500 hover:text-[#a78bfa] hover:bg-white/5 rounded-lg transition-colors">
                     <Plus size={13} /> Add team
                   </button>
                 )}
@@ -432,13 +459,13 @@ export default function Sidebar() {
 
         {!isAdmin && user?.podId && (
           <div className="p-3 pt-1">
-            <p className="px-3 py-1 text-xs font-semibold text-slate-400 uppercase tracking-wider">Your Team</p>
+            <p className="px-3 py-1 text-xs font-semibold text-slate-500 uppercase tracking-wider">Your Team</p>
             {pods.filter((p) => p.id === user.podId).map((pod) => (
-              <div key={pod.id} className="px-3 py-2 rounded-lg bg-slate-50 flex items-center gap-2.5 mt-1">
+              <div key={pod.id} className="px-3 py-2 rounded-lg bg-white/5 flex items-center gap-2.5 mt-1">
                 <div className={`w-2 h-2 rounded-full shrink-0 ${pod.color}`} />
                 <div>
-                  <p className="text-sm font-medium text-slate-700">{pod.name}</p>
-                  <p className="text-[11px] text-slate-400">{pod.members.join(", ")}</p>
+                  <p className="text-sm font-medium text-slate-200">{pod.name}</p>
+                  <p className="text-[11px] text-slate-500">{pod.members.join(", ")}</p>
                 </div>
               </div>
             ))}
@@ -446,16 +473,14 @@ export default function Sidebar() {
         )}
       </div>
 
-      <div className="p-3 border-t border-slate-100 shrink-0">
+      <div className="p-3 border-t border-slate-800 shrink-0">
         <div className="flex items-center gap-3 px-2 py-1.5">
-          <div className="w-8 h-8 rounded-full bg-linear-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-xs font-semibold text-white">
-            {user?.name?.[0] ?? "?"}
-          </div>
+          <UserAvatar src={user?.avatarUrl} name={user?.name} size={32} />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-slate-800 truncate">{user?.name}</p>
-            <p className="text-[11px] text-slate-400 truncate">{user?.email}</p>
+            <p className="text-sm font-medium text-slate-100 truncate">{user?.name}</p>
+            <p className="text-[11px] text-slate-500 truncate">{user?.email}</p>
           </div>
-          <button onClick={logout} className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors" title="Sign out">
+          <button onClick={logout} className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors" title="Sign out">
             <LogOut size={15} />
           </button>
         </div>
