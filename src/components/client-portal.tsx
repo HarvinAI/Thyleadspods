@@ -605,12 +605,12 @@ export default function ClientPortal() {
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex">
-      <aside className="w-60 shrink-0 bg-white border-r border-slate-200 flex flex-col sticky top-0 h-screen">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-3">
+      <aside className="w-60 shrink-0 bg-[#0a0a0a] border-r border-neutral-800 flex flex-col sticky top-0 h-screen">
+        <div className="px-5 py-4 border-b border-neutral-800 flex items-center gap-3">
           <ClientLogo name={project?.clientName || user.name} size={36} websiteUrl={project?.websiteUrl} logoUrl={project?.logoUrl} />
           <div className="min-w-0">
-            <p className="text-[14px] font-bold text-slate-900 leading-tight truncate">{user.name}</p>
-            <p className="text-[10px] font-medium text-slate-500 leading-tight mt-0.5">by Thyleads</p>
+            <p className="text-[14px] font-bold text-white leading-tight truncate">{user.name}</p>
+            <p className="text-[10px] font-medium text-slate-400 leading-tight mt-0.5">by Thyleads</p>
           </div>
         </div>
         <nav className="flex-1 px-3 py-3 space-y-1">
@@ -624,7 +624,7 @@ export default function ClientPortal() {
                 onMouseEnter={() => markMounted(item.key)}
                 onFocus={() => markMounted(item.key)}
                 className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center justify-between gap-2 transition-colors ${
-                  active ? "bg-[#6800FF] text-white font-semibold shadow-sm" : "text-slate-700 hover:bg-slate-100"
+                  active ? "bg-[#6800FF] text-white font-semibold shadow-sm" : "text-slate-400 hover:text-white hover:bg-white/5"
                 }`}
               >
                 <span className="inline-flex items-center gap-2">
@@ -632,7 +632,7 @@ export default function ClientPortal() {
                   {item.label}
                 </span>
                 {typeof item.count === "number" && (
-                  <span className={`text-[10px] tabular-nums rounded px-1.5 py-0.5 ${active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"}`}>{item.count}</span>
+                  <span className={`text-[10px] tabular-nums rounded px-1.5 py-0.5 ${active ? "bg-white/20 text-white" : "bg-white/10 text-slate-300"}`}>{item.count}</span>
                 )}
               </button>
             );
@@ -640,20 +640,20 @@ export default function ClientPortal() {
           {hasLinkedIn && (
             <button
               onClick={() => setLinkedinActive(true)}
-              className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors ${linkedinActive ? "bg-[#0a66c2] text-white font-semibold shadow-sm" : "text-slate-700 hover:bg-slate-100"}`}
+              className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors ${linkedinActive ? "bg-[#0a66c2] text-white font-semibold shadow-sm" : "text-slate-400 hover:text-white hover:bg-white/5"}`}
             >
               <Users size={15} /> LinkedIn
             </button>
           )}
         </nav>
-        <div className="px-3 pb-3 space-y-1 border-t border-slate-100 pt-3">
+        <div className="px-3 pb-3 space-y-1 border-t border-neutral-800 pt-3">
           <button
             onClick={() => setPwOpen(true)}
-            className="w-full inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-600 hover:text-[#6800FF] hover:bg-[#f0e6ff] rounded-lg transition-colors"
+            className="w-full inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-400 hover:text-[#a78bfa] hover:bg-white/5 rounded-lg transition-colors"
           >
             <KeyRound size={13} /> Change password
           </button>
-          <button onClick={logout} className="w-full inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+          <button onClick={logout} className="w-full inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors">
             <LogOut size={13} /> Sign out
           </button>
         </div>
