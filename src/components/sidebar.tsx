@@ -172,7 +172,7 @@ export default function Sidebar() {
 
   if (collapsed) {
     return (
-      <aside className="w-16 bg-[#0f172a] text-slate-300 h-screen flex flex-col items-center border-r border-slate-800 py-3 shrink-0 z-10 transition-all duration-200">
+      <aside className="w-16 bg-[#0a0a0a] text-slate-300 h-screen flex flex-col items-center border-r border-neutral-800 py-3 shrink-0 z-10 transition-all duration-200">
         <Image src="/logo.png" alt="Thyleads" width={36} height={36} className="rounded-lg mb-2" />
 
         <button onClick={toggle} className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/5 transition-colors mb-2" title="Expand sidebar">
@@ -209,8 +209,8 @@ export default function Sidebar() {
   }
 
   return (
-    <aside className="w-64 bg-[#0f172a] text-slate-300 h-screen flex flex-col border-r border-slate-800 font-sans z-10 transition-all duration-200">
-      <div className="p-4 flex items-center gap-3 border-b border-slate-800 shrink-0">
+    <aside className="w-64 bg-[#0a0a0a] text-slate-300 h-screen flex flex-col border-r border-neutral-800 font-sans z-10 transition-all duration-200">
+      <div className="p-4 flex items-center gap-3 border-b border-neutral-800 shrink-0">
         <Image src="/logo.png" alt="Thyleads" width={32} height={32} className="rounded-lg shadow-lg shadow-[#6800FF]/30" />
         <div className="flex-1">
           <h1 className="text-base font-bold text-white tracking-wide">Thyleads</h1>
@@ -275,7 +275,7 @@ export default function Sidebar() {
 
                 <button
                   onClick={() => setManageTeamsOpen((v) => !v)}
-                  className="flex items-center justify-between w-full px-3 py-2 mt-2 border-t border-slate-800 text-[10px] font-semibold text-slate-500 hover:text-slate-300 uppercase tracking-wider transition-colors"
+                  className="flex items-center justify-between w-full px-3 py-2 mt-2 border-t border-neutral-800 text-[10px] font-semibold text-slate-500 hover:text-slate-300 uppercase tracking-wider transition-colors"
                 >
                   <span>Manage teams ({pods.length})</span>
                   <ChevronDown size={12} className={`transition-transform ${manageTeamsOpen ? "rotate-180" : ""}`} />
@@ -285,14 +285,14 @@ export default function Sidebar() {
                 {pods.map((pod) => (
                   <div key={pod.id}>
                     {editingPodId === pod.id ? (
-                      <div className="px-3 py-2 rounded-lg bg-slate-800/60 border border-slate-700 space-y-2">
+                      <div className="px-3 py-2 rounded-lg bg-neutral-900 border border-neutral-800 space-y-2">
                         <p className="text-xs font-semibold text-slate-300">{pod.name} — Edit Members</p>
                         {pod.members.length > 0 && (
                           <div className="flex flex-wrap gap-1">
                             {pod.members.map((mn) => {
                               const u = allUsers.find((x) => x.name.toLowerCase() === mn.toLowerCase() || x.name.split(" ")[0].toLowerCase() === mn.toLowerCase());
                               return (
-                                <span key={mn} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-[11px] text-slate-200" title={u?.email || ""}>
+                                <span key={mn} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-neutral-900 border border-neutral-800 rounded text-[11px] text-slate-200" title={u?.email || ""}>
                                   {mn}
                                   <button
                                     onClick={() => updatePodMembers(pod.id, pod.members.filter((x) => x !== mn))}
@@ -308,11 +308,11 @@ export default function Sidebar() {
                           type="text"
                           value={memberSearch}
                           onChange={(e) => setMemberSearch(e.target.value)}
-                          className="w-full px-2 py-1 bg-slate-800 border border-slate-700 rounded text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#8b5cf6]"
+                          className="w-full px-2 py-1 bg-neutral-900 border border-neutral-800 rounded text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#8b5cf6]"
                           placeholder="Search by name or email…"
                           autoFocus
                         />
-                        <div className="max-h-48 overflow-y-auto border border-slate-700 rounded bg-slate-800">
+                        <div className="max-h-48 overflow-y-auto border border-neutral-800 rounded bg-neutral-900">
                           {(() => {
                             const q = memberSearch.trim().toLowerCase();
                             const candidates = allUsers
@@ -353,9 +353,9 @@ export default function Sidebar() {
                           })()}
                         </div>
                         <div className="flex gap-1.5">
-                          <button onClick={() => { setEditingPodId(null); setMemberSearch(""); }} className="px-2 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs rounded transition-colors">Done</button>
+                          <button onClick={() => { setEditingPodId(null); setMemberSearch(""); }} className="px-2 py-1 bg-neutral-800 hover:bg-neutral-700 text-slate-200 text-xs rounded transition-colors">Done</button>
                           {editMembers.trim() && (
-                            <button onClick={() => { updatePodMembers(pod.id, editMembers.split(",").map((m) => m.trim()).filter(Boolean)); setEditingPodId(null); setMemberSearch(""); }} className="flex items-center gap-1 px-2 py-1 bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded transition-colors" title="Bulk replace via comma list"><Check size={11} /> Replace all</button>
+                            <button onClick={() => { updatePodMembers(pod.id, editMembers.split(",").map((m) => m.trim()).filter(Boolean)); setEditingPodId(null); setMemberSearch(""); }} className="flex items-center gap-1 px-2 py-1 bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-slate-200 text-xs font-medium rounded transition-colors" title="Bulk replace via comma list"><Check size={11} /> Replace all</button>
                           )}
                         </div>
                       </div>
@@ -375,13 +375,13 @@ export default function Sidebar() {
                   </div>
                 ))}
                 {showForm ? (
-                  <div className="mx-1 mt-1 p-3 rounded-lg bg-slate-800/60 border border-slate-700 space-y-2">
-                    <input type="text" placeholder="Team name" value={podName} onChange={(e) => setPodName(e.target.value)} className="w-full px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-md text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#8b5cf6]" />
+                  <div className="mx-1 mt-1 p-3 rounded-lg bg-neutral-900 border border-neutral-800 space-y-2">
+                    <input type="text" placeholder="Team name" value={podName} onChange={(e) => setPodName(e.target.value)} className="w-full px-2.5 py-1.5 bg-neutral-900 border border-neutral-800 rounded-md text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#8b5cf6]" />
 
                     {newPodMembers.length > 0 && (
                       <div className="flex flex-wrap gap-1">
                         {newPodMembers.map((mn) => (
-                          <span key={mn} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-[11px] text-slate-200">
+                          <span key={mn} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-neutral-900 border border-neutral-800 rounded text-[11px] text-slate-200">
                             {mn}
                             <button
                               onClick={() => setNewPodMembers((prev) => prev.filter((x) => x !== mn))}
@@ -398,10 +398,10 @@ export default function Sidebar() {
                       value={newPodSearch}
                       onChange={(e) => setNewPodSearch(e.target.value)}
                       placeholder="Search members by name or email…"
-                      className="w-full px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-md text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#8b5cf6]"
+                      className="w-full px-2.5 py-1.5 bg-neutral-900 border border-neutral-800 rounded-md text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#8b5cf6]"
                     />
 
-                    <div className="max-h-48 overflow-y-auto border border-slate-700 rounded bg-slate-800">
+                    <div className="max-h-48 overflow-y-auto border border-neutral-800 rounded bg-neutral-900">
                       {(() => {
                         const q = newPodSearch.trim().toLowerCase();
                         const candidates = allUsers
@@ -443,7 +443,7 @@ export default function Sidebar() {
 
                     <div className="flex gap-2">
                       <button onClick={handleAddPod} disabled={!podName.trim() || newPodMembers.length === 0} className="flex-1 py-1.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-medium rounded-md transition-colors">Add team</button>
-                      <button onClick={() => { setShowForm(false); setPodName(""); setNewPodMembers([]); setNewPodSearch(""); }} className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm rounded-md transition-colors">Cancel</button>
+                      <button onClick={() => { setShowForm(false); setPodName(""); setNewPodMembers([]); setNewPodSearch(""); }} className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-slate-200 text-sm rounded-md transition-colors">Cancel</button>
                     </div>
                   </div>
                 ) : (
@@ -473,7 +473,7 @@ export default function Sidebar() {
         )}
       </div>
 
-      <div className="p-3 border-t border-slate-800 shrink-0">
+      <div className="p-3 border-t border-neutral-800 shrink-0">
         <div className="flex items-center gap-3 px-2 py-1.5">
           <UserAvatar src={user?.avatarUrl} name={user?.name} size={32} />
           <div className="flex-1 min-w-0">
