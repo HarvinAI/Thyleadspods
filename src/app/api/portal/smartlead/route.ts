@@ -40,10 +40,6 @@ function aggregateClientTotals(rows: Array<{ sent_count?: number; reply_count?: 
   };
 }
 
-function normalize(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-
 export async function GET(req: NextRequest) {
   const projectId = req.nextUrl.searchParams.get("projectId");
   if (!projectId) {
@@ -69,33 +65,25 @@ export async function GET(req: NextRequest) {
     }, { status: 503 });
   }
 
-  // Resolve campaigns = manually-pinned IDs UNION campaigns whose name matches the
-  // client. The name-match auto-includes active/new campaigns so admins no longer
-  // have to add them by hand; manual IDs stay pinned (e.g. differently-named ones).
+  // Show ONLY the campaigns explicitly pinned to this client via smartleadCampaignIds.
+  // No auto name-matching: an empty pin list shows nothing, and a campaign can never
+  // leak into the wrong client from a loose substring match on the client name.
   try {
-    const all = await fetchAllCampaigns();
-    const byId = new Map(all.map((c) => [String(c.id), c]));
-    const isActive = (s?: string) => {
-      const v = (s || "").toLowerCase();
-      return v === "active" || v === "start" || v === "running";
-    };
-    const needle = normalize(clientName);
-    const matchedIds = needle ? all.filter((c) => normalize(c.name || "").includes(needle)).map((c) => String(c.id)) : [];
     const manualSet = new Set(campaignIds);
-    // Manually-pinned campaigns ALWAYS show (the admin chose them, even if paused
-    // or completed). Auto-matched campaigns are limited to active/running so the
-    // list isn't flooded with every old campaign that happens to match the name.
-    const unionIds = Array.from(new Set([...campaignIds, ...matchedIds])).filter((id) => manualSet.has(id) || isActive(byId.get(id)?.status));
+    const unionIds = Array.from(manualSet);
 
     if (unionIds.length === 0) {
       return NextResponse.json({
         campaigns: [],
         totals: EMPTY_TOTALS,
         configured: true,
-        reason: "no-active-campaigns",
+        reason: "no-campaigns",
         clientName,
       });
     }
+
+    const all = await fetchAllCampaigns();
+    const byId = new Map(all.map((c) => [String(c.id), c]));
 
     const settled = await Promise.all(unionIds.map(async (id) => {
       const meta = byId.get(id);
@@ -121,7 +109,7 @@ export async function GET(req: NextRequest) {
       campaigns,
       totals,
       configured: true,
-      source: manualSet.size > 0 ? "manual+auto" : "auto-name-match",
+      source: "manual",
       clientName,
     });
   } catch (e) {
