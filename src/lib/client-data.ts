@@ -44,9 +44,9 @@ export const THYLEADS_PIPELINE_STATUSES: MeetingStatus[] = [
 
 export const CLEVERTAP_PIPELINE_STATUSES: MeetingStatus[] = [
   "pipeline",
+  "demoLinkShared",
   "signupInitiated",
   "signupCompleted",
-  "demoLinkShared",
 ];
 
 export const LOCATE365_PIPELINE_STATUSES: MeetingStatus[] = [

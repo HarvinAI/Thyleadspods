@@ -1071,9 +1071,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 <PipelineFunnel
                   stages={[
                     { status: "pipeline", label: MEETING_STATUS_LABELS.pipeline, value: monthCounts.pipeline, sub: "Being qualified" },
+                    { status: "demoLinkShared", label: "Demo Link Shared", value: monthCounts.demoLinkShared, sub: "Demo sent" },
                     { status: "signupInitiated", label: "Signup Initiated", value: monthCounts.signupInitiated, sub: "Started signup" },
                     { status: "signupCompleted", label: "Signup Done", value: monthCounts.signupCompleted, sub: "Signed up" },
-                    { status: "demoLinkShared", label: "Demo Link Shared", value: monthCounts.demoLinkShared, sub: "Demo sent" },
                   ]}
                   activeStatus={statusFilter}
                   onSelect={(s) => setStatusFilter(s)}

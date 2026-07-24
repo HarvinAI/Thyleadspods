@@ -20,6 +20,7 @@ import type { LucideIcon } from "lucide-react";
 import { usePods } from "@/lib/pod-context";
 import type { PodInfo } from "@/lib/pod-context";
 import { useData, type ClientProject } from "@/lib/data-context";
+import { isClevertapC4sClient } from "@/lib/client-data";
 import { getWeeklyTargetFromMonthly, getExpectedMeetingsToDate } from "@/lib/week-range";
 import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
@@ -457,6 +458,25 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
     return counts;
   }, [details, selectedMonths, selectedYear]);
 
+  const projectSignupDoneCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const [projectId, list] of Object.entries(details)) {
+      const filtered = selectedMonths.length === 0
+        ? list
+        : list.filter((d) => selectedMonths.includes(d.month) && d.year === selectedYear);
+      counts[projectId] = filtered.filter((d) => d.meetingStatus === "signupCompleted").length;
+    }
+    return counts;
+  }, [details, selectedMonths, selectedYear]);
+
+  function getFilteredSignupDone(project: ClientProject): number {
+    return projectSignupDoneCounts[project.id] || 0;
+  }
+  function achievedFor(project: ClientProject): { value: number; isSignup: boolean } {
+    if (isClevertapC4sClient(project.clientName, project.id)) return { value: getFilteredSignupDone(project), isSignup: true };
+    return { value: getFilteredCompleted(project), isSignup: false };
+  }
+
   function getFilteredCompleted(project: ClientProject): number {
     if (!projectStats) return project.meetingCompleted || 0;
     return projectStats[project.id]?.completed || 0;
@@ -615,8 +635,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
     const headers = ["Client ID", "Client Name", "Members", "Monthly Target", "Weekly Target", "Achieved", "Completion %", "Pipeline", "Health"];
     const rows = filteredProjects.map((p) => {
       const completed = getFilteredCompleted(p);
-      const booked = getFilteredBooked(p);
-      const achieved = completed + booked;
+      const achieved = achievedFor(p).value;
       const pct = p.monthlyTargetInternal > 0 ? Math.round((completed / p.monthlyTargetInternal) * 100) : 0;
       const expectedToDate = getExpectedMeetingsToDate(p.monthlyTargetInternal);
       const healthPct = expectedToDate === 0 ? 0 : Math.round((completed / expectedToDate) * 100);
@@ -855,12 +874,19 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                       </td>
 
                       <td className="px-3 py-4 text-center overflow-hidden">
-                        <span className="text-base font-semibold text-slate-900 tabular-nums" title={`${completed} of ${project.monthlyTargetInternal} monthly target`}>
-                          {completed}/{project.monthlyTargetInternal || "?"}
-                        </span>
-                        {booked > 0 && (
-                          <span className="text-[10px] text-amber-500 font-medium ml-1.5">+{booked}</span>
-                        )}
+                        {(() => {
+                          const ach = achievedFor(project);
+                          return (
+                            <>
+                              <span className="text-base font-semibold text-slate-900 tabular-nums" title={ach.isSignup ? `${ach.value} signup done of ${project.monthlyTargetInternal} monthly target` : `${ach.value} of ${project.monthlyTargetInternal} monthly target`}>
+                                {ach.value}/{project.monthlyTargetInternal || "?"}
+                              </span>
+                              {!ach.isSignup && booked > 0 && (
+                                <span className="text-[10px] text-amber-500 font-medium ml-1.5">+{booked}</span>
+                              )}
+                            </>
+                          );
+                        })()}
                       </td>
 
                       <td className="px-3 py-4 text-center overflow-hidden">
