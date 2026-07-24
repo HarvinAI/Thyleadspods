@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
@@ -67,18 +67,36 @@ function prettyDay(key: string): string {
   return dt.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 }
 
-type MasterMeeting = ClientDetail & { projectId: string; clientLabel: string };
+type MasterMeeting = ClientDetail & { projectId: string; clientLabel: string; imported?: boolean };
+type ImportedRow = {
+  id: string; clientName: string; month: string; year: number; geo: string; salesRep: string;
+  outreachStatus: string; meetingDate: string; meetingTime: string; meetingStatus: string;
+  meetingLink: string; companyName: string; contactName: string; contactTitle: string;
+  contactEmail: string; contactNumber: string;
+};
 
 export default function MasterMeetingsPage() {
   const { user, hydrated } = useAuth();
-  const { projects, details, refresh } = useData();
+  const { projects, details } = useData();
   const router = useRouter();
   const [day, setDay] = useState<string>(todayKey());
   const [importOpen, setImportOpen] = useState(false);
   const [importUrl, setImportUrl] = useState("");
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState("");
-  const [importResult, setImportResult] = useState<{ imported: number; skippedDuplicate: number; unmatchedClients: string[]; totalRows: number } | null>(null);
+  const [importResult, setImportResult] = useState<{ imported: number; skippedDuplicate: number; clients: number; totalRows: number } | null>(null);
+  const [importedMeetings, setImportedMeetings] = useState<ImportedRow[]>([]);
+
+  const loadImported = useCallback(async () => {
+    if (!user?.email) return;
+    try {
+      const res = await fetch(`/api/master-meetings/list?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
+      const json = await res.json();
+      if (res.ok && Array.isArray(json.meetings)) setImportedMeetings(json.meetings);
+    } catch {}
+  }, [user?.email]);
+
+  useEffect(() => { void loadImported(); }, [loadImported]);
   const [clientFilter, setClientFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [repFilter, setRepFilter] = useState<string>("all");
@@ -98,8 +116,11 @@ export default function MasterMeetingsPage() {
       const clientLabel = clientNameById.get(projectId) || (list[0]?.clientName ?? projectId);
       for (const d of list) out.push({ ...(d as ClientDetail), projectId, clientLabel });
     }
+    for (const im of importedMeetings) {
+      out.push({ ...(im as unknown as ClientDetail), projectId: "", clientLabel: im.clientName || "—", imported: true });
+    }
     return out;
-  }, [details, clientNameById]);
+  }, [details, clientNameById, importedMeetings]);
 
   const forDay = useMemo(() => allMeetings.filter((m) => dayKey(m.meetingDate) === day), [allMeetings, day]);
 
@@ -140,7 +161,7 @@ export default function MasterMeetingsPage() {
       const json = await res.json().catch(() => ({}));
       if (!res.ok) { setImportError(json.error || "Import failed"); return; }
       setImportResult(json);
-      await refresh();
+      await loadImported();
     } catch (e) {
       setImportError(e instanceof Error ? e.message : "Network error");
     } finally {
@@ -234,9 +255,9 @@ export default function MasterMeetingsPage() {
                   {filtered.map((m) => (
                     <tr
                       key={`${m.projectId}-${m.id}`}
-                      onClick={() => router.push(`/client/${m.projectId}?tab=meetings&meeting=${encodeURIComponent(m.id)}`)}
-                      className="hover:bg-[#f6f0ff] cursor-pointer transition-colors"
-                      title={`Open in ${m.clientLabel}`}
+                      onClick={m.projectId ? () => router.push(`/client/${m.projectId}?tab=meetings&meeting=${encodeURIComponent(m.id)}`) : undefined}
+                      className={`transition-colors ${m.projectId ? "hover:bg-[#f6f0ff] cursor-pointer" : "hover:bg-slate-50/60"}`}
+                      title={m.projectId ? `Open in ${m.clientLabel}` : "Imported meeting (past client — not linked)"}
                     >
                       <td><span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold text-[#6800FF] bg-[#f0e6ff]">{m.clientLabel}</span></td>
                       <td className="font-medium text-slate-900 max-w-[200px] truncate" title={m.companyName}>{m.companyName || "—"}</td>
@@ -299,11 +320,9 @@ export default function MasterMeetingsPage() {
 
               {importResult && (
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-[12.5px] text-emerald-800">
-                  <p className="font-semibold inline-flex items-center gap-1.5"><CheckCircle2 size={14} /> Imported {importResult.imported} meeting{importResult.imported === 1 ? "" : "s"} (of {importResult.totalRows} rows).</p>
-                  {importResult.skippedDuplicate > 0 && <p className="mt-1 text-emerald-700">{importResult.skippedDuplicate} skipped as duplicates.</p>}
-                  {importResult.unmatchedClients.length > 0 && (
-                    <p className="mt-1 text-amber-700">Unmatched clients (skipped): {importResult.unmatchedClients.join(", ")}.</p>
-                  )}
+                  <p className="font-semibold inline-flex items-center gap-1.5"><CheckCircle2 size={14} /> Imported {importResult.imported} meeting{importResult.imported === 1 ? "" : "s"} across {importResult.clients} client{importResult.clients === 1 ? "" : "s"} (of {importResult.totalRows} rows).</p>
+                  {importResult.skippedDuplicate > 0 && <p className="mt-1 text-emerald-700">{importResult.skippedDuplicate} skipped as already imported.</p>}
+                  <p className="mt-1 text-emerald-700">These show only here in Master Meetings — they&apos;re not linked to any client.</p>
                 </div>
               )}
             </div>

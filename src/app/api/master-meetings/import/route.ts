@@ -2,14 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
-import Project from "@/lib/models/project";
-import ClientDetail from "@/lib/models/client-detail";
+import MasterMeeting from "@/lib/models/master-meeting";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { parseSpreadsheetId, parseGidFromUrl, listTabs, fetchTabRows } from "@/lib/google-sheets";
-import { nextMeetingId } from "@/lib/meeting-id";
 import { MEETING_STATUS_LABELS, type MeetingStatus } from "@/lib/client-data";
 
-export const maxDuration = 90;
+export const maxDuration = 120;
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -64,6 +62,13 @@ function toIsoDay(dateRaw: unknown, yearRaw: unknown): string {
   return yr ? `${s} ${yr}`.trim() : s;
 }
 
+type MasterDetail = {
+  clientName: string; month: string; year: number; geo: string;
+  meetingStatus: MeetingStatus; meetingDate: string; meetingTime: string;
+  companyName: string; contactName: string; contactTitle: string; contactEmail: string;
+  contactNumber: string; salesRep: string; outreachStatus: "email"; meetingLink: string;
+};
+
 export async function POST(req: NextRequest) {
   let body: { actor?: string; sheetUrl?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
@@ -93,20 +98,6 @@ export async function POST(req: NextRequest) {
   }
 
   await connectDB();
-  const projects = await Project.find({}).select("id clientName").lean<{ id: string; clientName?: string }[]>();
-  const projByName = new Map<string, { id: string; clientName: string }>();
-  for (const p of projects) {
-    const k = norm(p.clientName || "");
-    if (k && !projByName.has(k)) projByName.set(k, { id: p.id, clientName: p.clientName || "" });
-  }
-  function resolveClient(nameRaw: unknown): { id: string; clientName: string } | null {
-    const k = norm(nameRaw);
-    if (!k) return null;
-    if (projByName.has(k)) return projByName.get(k)!;
-    const partial = projects.filter((p) => { const pk = norm(p.clientName || ""); return pk && (pk.includes(k) || k.includes(pk)); });
-    if (partial.length === 1) return { id: partial[0].id, clientName: partial[0].clientName || "" };
-    return null;
-  }
 
   const pick = (row: Record<string, unknown>, keys: string[]): string => {
     const map = new Map<string, unknown>();
@@ -115,34 +106,19 @@ export async function POST(req: NextRequest) {
     return "";
   };
 
-  type ImportDetail = {
-    projectId: string; clientName: string; month: string; year: number; geo: string;
-    meetingStatus: MeetingStatus; meetingDate: string; meetingTime: string;
-    companyName: string; contactName: string; contactTitle: string; contactEmail: string;
-    contactNumber: string; salesRep: string; outreachStatus: "email"; meetingLink: string; accountManager: string;
-  };
-  let imported = 0;
-  let skippedDuplicate = 0;
-  const unmatched = new Set<string>();
-  const docs: ImportDetail[] = [];
-
+  const docs: MasterDetail[] = [];
   for (const row of rows) {
-    const clientRaw = pick(row, ["Client Name", "Client", "clientName"]);
+    const clientName = pick(row, ["Client Name", "Client", "clientName"]);
     const companyName = pick(row, ["Account Name", "Account", "Company", "Company Name"]);
-    if (!clientRaw && !companyName) continue;
-    const resolved = resolveClient(clientRaw);
-    if (!resolved) { if (clientRaw) unmatched.add(clientRaw); continue; }
-
+    if (!clientName && !companyName) continue;
     const yearRaw = pick(row, ["Year"]);
-    const meetingDate = toIsoDay(pick(row, ["Meeting Date", "Date"]), yearRaw);
-    const detail = {
-      projectId: resolved.id,
-      clientName: resolved.clientName,
+    docs.push({
+      clientName,
       month: pick(row, ["Month"]),
       year: Number(String(yearRaw).replace(/[^0-9]/g, "")) || 0,
       geo: pick(row, ["Geo"]),
       meetingStatus: toStatus(pick(row, ["Status", "Meeting Status"])),
-      meetingDate,
+      meetingDate: toIsoDay(pick(row, ["Meeting Date", "Date"]), yearRaw),
       meetingTime: pick(row, ["Meeting Time", "Time"]),
       companyName,
       contactName: pick(row, ["Contact Name", "Contact"]),
@@ -150,23 +126,24 @@ export async function POST(req: NextRequest) {
       contactEmail: pick(row, ["Contact Email", "Email"]),
       contactNumber: pick(row, ["Contact Number", "Phone", "Number"]),
       salesRep: "Rahul",
-      outreachStatus: "email" as const,
+      outreachStatus: "email",
       meetingLink: "",
-      accountManager: "",
-    };
-    docs.push(detail);
+    });
   }
 
-  for (const detail of docs) {
-    const dup = await ClientDetail.findOne({
-      projectId: detail.projectId,
-      companyName: detail.companyName,
-      contactEmail: detail.contactEmail,
-      meetingDate: detail.meetingDate,
+  let imported = 0;
+  let skippedDuplicate = 0;
+  const clients = new Set<string>();
+  for (const d of docs) {
+    if (d.clientName) clients.add(d.clientName);
+    const dup = await MasterMeeting.findOne({
+      clientName: d.clientName,
+      companyName: d.companyName,
+      contactEmail: d.contactEmail,
+      meetingDate: d.meetingDate,
     }).select("_id").lean<{ _id: unknown } | null>();
     if (dup) { skippedDuplicate++; continue; }
-    const meetingId = await nextMeetingId(detail.clientName as string);
-    await ClientDetail.create({ id: randomUUID(), meetingId, ...detail });
+    await MasterMeeting.create({ id: randomUUID(), importedBy: actor, ...d });
     imported++;
   }
 
@@ -174,7 +151,7 @@ export async function POST(req: NextRequest) {
     ok: true,
     imported,
     skippedDuplicate,
-    unmatchedClients: Array.from(unmatched),
+    clients: clients.size,
     totalRows: rows.length,
   });
 }
