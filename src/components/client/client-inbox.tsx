@@ -414,8 +414,8 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
     return json;
   }, [projectId, actorEmail]);
 
-  const replyToThread = useCallback(async (key: string, replyBody: string, cc: string, bcc: string, attachments: ReplyAttachment[], messageId?: string) => {
-    const json = await postThread(key, { action: "reply", body: replyBody, isHtml: true, cc, bcc, attachments, replyToMessageId: messageId || "" });
+  const replyToThread = useCallback(async (key: string, replyBody: string, to: string, cc: string, bcc: string, attachments: ReplyAttachment[], messageId?: string) => {
+    const json = await postThread(key, { action: "reply", body: replyBody, isHtml: true, to, cc, bcc, attachments, replyToMessageId: messageId || "" });
     if (Array.isArray(json.messages)) setThreadMessages(json.messages);
   }, [postThread]);
 
@@ -811,7 +811,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
               onChangeCategory={(categoryId, categoryName) => setThreadCategory(selectedThread.threadKey, categoryId, categoryName)}
               onClearCategory={() => clearThreadCategory(selectedThread.threadKey)}
               onForceRefresh={() => loadThreadMessages(selectedThread.threadKey)}
-              onReply={(html, cc, bcc, atts, messageId) => replyToThread(selectedThread.threadKey, html, cc, bcc, atts, messageId)}
+              onReply={(html, to, cc, bcc, atts, messageId) => replyToThread(selectedThread.threadKey, html, to, cc, bcc, atts, messageId)}
               onForward={(html, to, cc, bcc) => forwardThread(selectedThread.threadKey, html, to, cc, bcc)}
               onGenerateReply={() => generateReply(selectedThread.threadKey)}
               onSchedule={(html, whenISO, tz, cc, bcc, atts, messageId) => scheduleThread(selectedThread.threadKey, html, whenISO, tz, cc, bcc, atts, messageId)}

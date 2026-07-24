@@ -143,7 +143,7 @@ export function InboxConversation({
   onChangeCategory: (categoryId: number, categoryName: string) => Promise<void>;
   onClearCategory: () => Promise<void>;
   onForceRefresh: () => Promise<void>;
-  onReply: (htmlBody: string, cc: string, bcc: string, attachments: ReplyAttachment[], messageId?: string) => Promise<void>;
+  onReply: (htmlBody: string, to: string, cc: string, bcc: string, attachments: ReplyAttachment[], messageId?: string) => Promise<void>;
   onForward: (htmlBody: string, to: string, cc: string, bcc: string, attachments: ReplyAttachment[]) => Promise<void>;
   onGenerateReply: () => Promise<string>;
   onSchedule: (htmlBody: string, whenISO: string, timezone: string, cc: string, bcc: string, attachments: ReplyAttachment[], messageId?: string) => Promise<void>;
@@ -157,7 +157,7 @@ export function InboxConversation({
   const [updateError, setUpdateError] = useState("");
   const [forceRefreshing, setForceRefreshing] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [composer, setComposer] = useState<{ mode: "reply" | "forward"; messageId: string; body: string } | null>(null);
+  const [composer, setComposer] = useState<{ mode: "reply" | "forward"; messageId: string; body: string; replyTo?: string } | null>(null);
   useEffect(() => { setComposer(null); setCopied(false); }, [thread?.threadKey]);
   if (!thread) {
     return (
@@ -223,7 +223,11 @@ export function InboxConversation({
     const who = m.fromEmail || "the sender";
     return `<div><br></div><div><br></div><div style="color:#64748b;border-left:2px solid #e2e8f0;padding-left:12px">On ${when}, ${who} wrote:<br><br>${m.body || ""}</div>`;
   }
-  const openReply = (m: Message) => setComposer({ mode: "reply", messageId: m.messageId, body: replyQuote(m) });
+  const openReply = (m: Message) => {
+    const isOutbound = (m.type || "").toUpperCase() !== "REPLY";
+    const replyTo = isOutbound ? (thread?.leadEmail || m.fromEmail || "") : (m.fromEmail || thread?.leadEmail || "");
+    setComposer({ mode: "reply", messageId: m.messageId, body: replyQuote(m), replyTo });
+  };
   const openForward = (m: Message) => setComposer({ mode: "forward", messageId: m.messageId, body: buildQuote(m) });
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -483,9 +487,10 @@ export function InboxConversation({
                 leadName={name}
                 mailbox={mailbox}
                 mode={composer.mode}
+                initialTo={composer.replyTo}
                 initialBody={composer.body}
                 campaignTimezone={campaignTimezone}
-                onReply={(html, cc, bcc, atts) => onReply(html, cc, bcc, atts, composer.messageId)}
+                onReply={(html, to, cc, bcc, atts) => onReply(html, to, cc, bcc, atts, composer.messageId)}
                 onForward={onForward}
                 onGenerate={onGenerateReply}
                 onSchedule={(html, whenISO, tz, cc, bcc, atts) => onSchedule(html, whenISO, tz, cc, bcc, atts, composer.messageId)}

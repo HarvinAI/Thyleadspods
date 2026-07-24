@@ -949,13 +949,13 @@ export default function MasterInboxPage() {
                   } : prev);
                 }
               }}
-              onReply={async (replyBody, cc, bcc, attachments, messageId) => {
+              onReply={async (replyBody, to, cc, bcc, attachments, messageId) => {
                 if (!user?.email || !selectedKey) return;
                 const [leadId, campaignId] = selectedKey.split(":");
                 const res = await fetch(`/api/inbox/thread/${leadId}/${campaignId}`, {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ actor: user.email, action: "reply", body: replyBody, isHtml: true, cc, bcc, attachments, replyToMessageId: messageId || "" }),
+                  body: JSON.stringify({ actor: user.email, action: "reply", body: replyBody, isHtml: true, to, cc, bcc, attachments, replyToMessageId: messageId || "" }),
                 });
                 const json = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(json.error || "Failed to send reply");

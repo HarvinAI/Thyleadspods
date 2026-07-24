@@ -118,7 +118,7 @@ export function RichReplyComposer({
 }: {
   leadEmail: string;
   leadName?: string;
-  onReply: (htmlBody: string, cc: string, bcc: string, attachments: ReplyAttachment[]) => Promise<void>;
+  onReply: (htmlBody: string, to: string, cc: string, bcc: string, attachments: ReplyAttachment[]) => Promise<void>;
   mailbox?: string;
   mode?: "reply" | "forward";
   initialTo?: string;
@@ -231,7 +231,7 @@ export function RichReplyComposer({
     const to = (toRef.current?.getEmails() || []).join(", ");
     const ccVal = (ccRef.current?.getEmails() || []).join(", ");
     const bccVal = (bccRef.current?.getEmails() || []).join(", ");
-    if (isForward && !to) { setError("Add a recipient to forward to."); return; }
+    if (!to) { setError(isForward ? "Add a recipient to forward to." : "Add a recipient to reply to."); return; }
     setError("");
     setSending(true);
     try {
@@ -239,7 +239,7 @@ export function RichReplyComposer({
       if (isForward && onForward) {
         await onForward(html, to, ccVal, bccVal, atts);
       } else {
-        await onReply(html, ccVal, bccVal, atts);
+        await onReply(html, to, ccVal, bccVal, atts);
       }
       if (editorRef.current) editorRef.current.innerHTML = "";
       toRef.current?.clear(); ccRef.current?.clear(); bccRef.current?.clear();
@@ -275,11 +275,7 @@ export function RichReplyComposer({
         <div className={`bg-white flex flex-col ${inline ? "flex-1 min-h-0" : "border border-slate-200 rounded-xl shadow-sm overflow-hidden"}`}>
           <div className="flex items-start gap-2 px-3 py-2 border-b border-slate-100 text-[12.5px]">
             <span className="text-slate-400 w-8 shrink-0 pt-1">To</span>
-            {isForward ? (
-              <RecipientChips ref={toRef} initial={initialTo} placeholder="recipient@example.com" autoFocus />
-            ) : (
-              <span className="flex-1 text-slate-700 truncate pt-0.5">{leadName ? `${leadName} <${leadEmail}>` : leadEmail}</span>
-            )}
+            <RecipientChips ref={toRef} initial={isForward ? initialTo : (initialTo || leadEmail)} placeholder="recipient@example.com" autoFocus={isForward} />
             <div className="flex items-center gap-2 shrink-0 pt-0.5">
               {!showCc && <button onClick={() => setShowCc(true)} className="text-[12px] font-semibold text-[#6800FF] hover:underline">Cc</button>}
               {!showBcc && <button onClick={() => setShowBcc(true)} className="text-[12px] font-semibold text-[#6800FF] hover:underline">Bcc</button>}

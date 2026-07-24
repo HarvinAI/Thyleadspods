@@ -166,6 +166,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
   if (body.action === "reply") {
     const replyBody = String(body.body || "").trim();
     if (!replyBody) return NextResponse.json({ error: "Reply body is required" }, { status: 400 });
+    const toOverride = String(body.to || "").trim();
     const cc = String(body.cc || "").trim();
     const bcc = String(body.bcc || "").trim();
     const isHtml = body.isHtml === true;
@@ -198,6 +199,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
         replyMessageId: target.message_id || "",
         replyEmailTime: target.time || "",
         replyEmailBody: target.email_body || "",
+        to: toOverride,
         cc,
         bcc,
         attachments: attachments.length ? attachments : undefined,
@@ -217,7 +219,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
         threadKey, leadId, campaignId, time: new Date(),
         type: "SENT", manualReply: true, sentBy: actor,
         subject: target.subject || "", body: sentHtml,
-        fromEmail: target.to || "", toEmail: target.from || "",
+        fromEmail: target.to || "", toEmail: toOverride || target.from || "",
         syncedAt: new Date(),
       } },
       { upsert: true },

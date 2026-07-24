@@ -1141,6 +1141,7 @@ export interface ReplyToThreadParams {
   replyMessageId: string;
   replyEmailTime: string;
   replyEmailBody: string;
+  to?: string;
   cc?: string;
   bcc?: string;
   attachments?: Array<{ name: string; type: string; content: string }>;
@@ -1156,6 +1157,8 @@ export async function replyToEmailThread(campaignId: string, params: ReplyToThre
     cc: params.cc || "",
     bcc: params.bcc || "",
   };
+  const toOverride = (params.to || "").trim();
+  if (toOverride) payload.to_email = toOverride;
   if (params.attachments && params.attachments.length) {
     // Smartlead requires a publicly-fetchable file_url, not inline base64. Persist
     // each file and hand Smartlead a URL it can pull from.
