@@ -32,7 +32,7 @@ function todayKey(): string {
 }
 
 function dayKey(raw: string | undefined | null): string {
-  const s = String(raw || "").trim();
+  const s = String(raw || "").trim().replace(/(\d{1,2})(st|nd|rd|th)\b/gi, "$1");
   if (!s) return "";
   let d = new Date(s);
   if (!Number.isFinite(d.getTime())) {

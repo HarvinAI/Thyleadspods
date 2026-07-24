@@ -41,25 +41,28 @@ function toStatus(raw: unknown): MeetingStatus {
 }
 
 function toIsoDay(dateRaw: unknown, yearRaw: unknown): string {
-  const s = String(dateRaw ?? "").trim();
+  let s = String(dateRaw ?? "").trim();
   if (!s) return "";
-  const yr = String(yearRaw ?? "").trim().replace(/\.0$/, "");
+  s = s.replace(/(\d{1,2})(st|nd|rd|th)\b/gi, "$1").trim();
+  const yr = String(yearRaw ?? "").trim().replace(/[^0-9]/g, "");
   const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const parse = (str: string): string => {
     const d = new Date(str);
     if (Number.isFinite(d.getTime()) && d.getFullYear() > 1990 && d.getFullYear() < 2100) return fmt(d);
     return "";
   };
-  let iso = parse(s);
+  const hasYear = /\b(19|20)\d{2}\b/.test(s);
+  if (hasYear) { const iso = parse(s); if (iso) return iso; }
+  if (yr) { const iso = parse(`${s} ${yr}`); if (iso) return iso; }
+  const iso = parse(s);
   if (iso) return iso;
-  if (yr) { iso = parse(`${s} ${yr}`); if (iso) return iso; }
   const m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
   if (m) {
     let y = Number(m[3]); if (y < 100) y += 2000;
     const d = new Date(y, Number(m[1]) - 1, Number(m[2]));
     if (Number.isFinite(d.getTime())) return fmt(d);
   }
-  return yr ? `${s} ${yr}`.trim() : s;
+  return "";
 }
 
 type MasterDetail = {
