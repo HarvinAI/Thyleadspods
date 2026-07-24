@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { MEETING_STATUS_LABELS, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
-import { CalendarClock, Search, Download, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarClock, Search, Download, ChevronLeft, ChevronRight, Upload, X, Loader2, CheckCircle2, AlertTriangle } from "lucide-react";
 
 const STATUS_BADGE: Record<string, string> = {
   scheduled: "bg-amber-50 text-amber-700 border-amber-200",
@@ -71,9 +71,14 @@ type MasterMeeting = ClientDetail & { projectId: string; clientLabel: string };
 
 export default function MasterMeetingsPage() {
   const { user, hydrated } = useAuth();
-  const { projects, details } = useData();
+  const { projects, details, refresh } = useData();
   const router = useRouter();
   const [day, setDay] = useState<string>(todayKey());
+  const [importOpen, setImportOpen] = useState(false);
+  const [importUrl, setImportUrl] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState("");
+  const [importResult, setImportResult] = useState<{ imported: number; skippedDuplicate: number; unmatchedClients: string[]; totalRows: number } | null>(null);
   const [clientFilter, setClientFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [repFilter, setRepFilter] = useState<string>("all");
@@ -122,6 +127,27 @@ export default function MasterMeetingsPage() {
     return { total: filtered.length, done, scheduled };
   }, [filtered]);
 
+  async function runImport() {
+    const url = importUrl.trim();
+    if (!url || !user?.email) return;
+    setImporting(true); setImportError(""); setImportResult(null);
+    try {
+      const res = await fetch("/api/master-meetings/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: user.email, sheetUrl: url }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) { setImportError(json.error || "Import failed"); return; }
+      setImportResult(json);
+      await refresh();
+    } catch (e) {
+      setImportError(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setImporting(false);
+    }
+  }
+
   function exportCsv() {
     const headers = ["Client", "Company", "Month", "Meeting Date", "Meeting Time", "Geo", "Thyleads Rep", "Source", "Meeting Status", "Meeting Link", "Contact Name", "Contact Title", "Contact Email", "Contact Number"];
     const rows = filtered.map((m) => [
@@ -161,6 +187,7 @@ export default function MasterMeetingsPage() {
           <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="px-2.5 py-1.5 text-[13px] border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#6800FF]" />
           <button onClick={() => setDay(todayKey())} className="px-2.5 py-1.5 text-[12.5px] font-semibold text-[#6800FF] bg-[#f0e6ff] hover:bg-[#e6d4ff] rounded-lg">Today</button>
           <div className="flex-1" />
+          <button onClick={() => { setImportOpen(true); setImportResult(null); setImportError(""); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"><Upload size={14} /> Import from Sheet</button>
           <button onClick={exportCsv} disabled={filtered.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg"><Download size={14} /> Export CSV</button>
         </div>
 
@@ -233,6 +260,63 @@ export default function MasterMeetingsPage() {
           </div>
         )}
       </div>
+
+      {importOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => !importing && setImportOpen(false)} />
+          <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-xl bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><Upload size={17} /></span>
+                <div>
+                  <h3 className="text-[15px] font-bold text-slate-900">Import meetings from Google Sheet</h3>
+                  <p className="text-[12px] text-slate-500">Adds meetings across clients from your sheet.</p>
+                </div>
+              </div>
+              <button onClick={() => !importing && setImportOpen(false)} className="p-1.5 rounded-md text-slate-400 hover:bg-slate-100"><X size={16} /></button>
+            </div>
+
+            <div className="px-5 py-4 space-y-3">
+              <div>
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Google Sheet URL</label>
+                <input
+                  value={importUrl}
+                  onChange={(e) => setImportUrl(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter" && !importing) void runImport(); }}
+                  placeholder="https://docs.google.com/spreadsheets/d/…"
+                  className="mt-1 w-full px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+                />
+                <p className="mt-1.5 text-[11px] text-slate-400">Share the sheet with the service account, or set it to &ldquo;Anyone with the link can view&rdquo;.</p>
+              </div>
+
+              <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2.5 text-[11.5px] text-slate-600 leading-relaxed">
+                <p className="font-semibold text-slate-700 mb-1">Expected columns</p>
+                Month · Year · Client Name · Geo · Status · Meeting Date · Meeting Time · Account Name · Contact Name · Contact Title · Contact Email · Contact Number.
+                <p className="mt-1.5 text-slate-500">Auto-filled: <b>Thyleads Rep = Rahul</b>, <b>Source = Email</b>, <b>Link = blank</b>. Year is folded into the meeting date. Client Name is matched to an existing client.</p>
+              </div>
+
+              {importError && <p className="text-[12px] text-rose-600 flex items-start gap-1.5"><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {importError}</p>}
+
+              {importResult && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-[12.5px] text-emerald-800">
+                  <p className="font-semibold inline-flex items-center gap-1.5"><CheckCircle2 size={14} /> Imported {importResult.imported} meeting{importResult.imported === 1 ? "" : "s"} (of {importResult.totalRows} rows).</p>
+                  {importResult.skippedDuplicate > 0 && <p className="mt-1 text-emerald-700">{importResult.skippedDuplicate} skipped as duplicates.</p>}
+                  {importResult.unmatchedClients.length > 0 && (
+                    <p className="mt-1 text-amber-700">Unmatched clients (skipped): {importResult.unmatchedClients.join(", ")}.</p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button onClick={() => !importing && setImportOpen(false)} className="px-3.5 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg">{importResult ? "Close" : "Cancel"}</button>
+              <button onClick={runImport} disabled={importing || !importUrl.trim()} className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg">
+                {importing ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} {importing ? "Importing…" : "Import"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
