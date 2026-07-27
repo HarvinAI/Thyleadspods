@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
+import Project from "@/lib/models/project";
 import type { SmartleadEmailAccount } from "@/lib/smartlead";
 import { fetchCampaign, fetchCampaignEmailAccounts, fetchAllEmailAccounts } from "@/lib/smartlead";
 import { getCachedResponse } from "@/lib/route-cache";
@@ -13,6 +14,14 @@ function domainOf(email: string): string {
   const at = email.indexOf("@");
   if (at < 0) return "";
   return email.slice(at + 1).toLowerCase().trim();
+}
+
+const normBrand = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+function domainMatchesClient(domain: string, clientName: string): boolean {
+  const brand = normBrand((domain || "").split(".")[0]);
+  const cn = normBrand(clientName);
+  if (cn.length < 4 || brand.length < 4) return false;
+  return brand.startsWith(cn) || cn.startsWith(brand);
 }
 
 function serverOf(host: string | undefined): string {
@@ -141,8 +150,12 @@ const EMPTY_PORTAL_PAYLOAD: PortalMailboxesPayload = {
 
 async function composePortalMailboxes(projectId: string, opts?: { force?: boolean }): Promise<PortalMailboxesPayload> {
   await connectDB();
-  const campaignIds = await resolveClientCampaignIds(projectId);
-  if (campaignIds.length === 0) return { ...EMPTY_PORTAL_PAYLOAD };
+  const [campaignIds, projectDoc] = await Promise.all([
+    resolveClientCampaignIds(projectId),
+    Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string } | null>(),
+  ]);
+  const clientName = (projectDoc?.clientName || "").trim();
+  if (campaignIds.length === 0 && !clientName) return { ...EMPTY_PORTAL_PAYLOAD };
 
   const [accountsByCampaign, globalAccounts, campaignMetaEntries] = await Promise.all([
     Promise.all(campaignIds.map(async (id) => {
@@ -227,8 +240,38 @@ async function composePortalMailboxes(projectId: string, opts?: { force?: boolea
     }
   }
 
+  if (clientName) {
+    for (const g of globalAccounts) {
+      const fromEmail = (g.from_email || g.username || "").toLowerCase().trim();
+      if (!fromEmail || mailboxes.has(fromEmail)) continue;
+      if (!domainMatchesClient(domainOf(fromEmail), clientName)) continue;
+      const warmup = buildWarmup(g);
+      const ban = detectBan(g);
+      const issues = buildIssues(g, warmup, ban);
+      const flags = getConnectionFlags(g);
+      mailboxes.set(fromEmail, {
+        id: g.id ?? fromEmail,
+        fromName: (g.from_name || "").trim(),
+        fromEmail,
+        username: (g.username || fromEmail).trim(),
+        domain: domainOf(fromEmail),
+        smtpHost: serverOf(g.smtp_host),
+        dailySent: Number(g.daily_sent_count || 0),
+        dailyLimit: Number(g.message_per_day || 0),
+        smtpOk: flags.smtpOk,
+        imapOk: flags.imapOk,
+        warmupStatus: warmup.status,
+        warmupDailySent: warmup.dailySent,
+        warmupTotalSent: warmup.totalSent,
+        warmup,
+        ban,
+        issues,
+        campaigns: [],
+      });
+    }
+  }
+
   const mailboxList = Array.from(mailboxes.values())
-    .filter((m) => (m.campaigns?.length ?? 0) > 0)
     .sort((a, b) => a.fromEmail.localeCompare(b.fromEmail));
 
   const domainAgg = new Map<string, { domain: string; mailboxCount: number; dailyCapacity: number; dailySent: number; servers: Set<string>; campaigns: Set<number> }>();
@@ -361,7 +404,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ...data, warming: false, fetchedAt: new Date().toISOString() });
   }
 
-  const cached = await getCachedResponse<PortalMailboxesPayload>(`route:portal-mailboxes:v5:${projectId}`, {
+  const cached = await getCachedResponse<PortalMailboxesPayload>(`route:portal-mailboxes:v6:${projectId}`, {
     ttlMs: 3 * 60_000,
     staleMs: 24 * 60 * 60_000,
     deadlineMs: 2500,
