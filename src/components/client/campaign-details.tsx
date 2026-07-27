@@ -37,11 +37,17 @@ type SmartleadCampaign = {
   name: string;
   status: string;
   created_at?: string;
+  start_date?: string;
   sent_count?: number | string;
   total_count?: number | string;
+  open_count?: number | string;
+  unique_open_count?: number | string;
+  click_count?: number | string;
   reply_count?: number | string;
+  unique_reply_count?: number | string;
   positive_reply_count?: number | string;
   bounce_count?: number | string;
+  unsubscribed_count?: number | string;
 };
 
 type MergedRow = {
@@ -57,9 +63,12 @@ type MergedRow = {
   smartleadCampaignId: number | null;
   liveSent?: number;
   liveTotal?: number;
+  liveOpens?: number;
   liveReplies?: number;
   livePositive?: number;
   liveBounces?: number;
+  liveUnsub?: number;
+  liveStart?: string;
 };
 
 const STATUS_BADGE: Record<string, string> = {
@@ -176,9 +185,12 @@ export default function CampaignDetails({
         smartleadCampaignId: c.smartleadCampaignId,
         liveSent: linked ? toNum(linked.sent_count) : undefined,
         liveTotal: linked ? toNum(linked.total_count) : undefined,
-        liveReplies: linked ? toNum(linked.reply_count) : undefined,
+        liveOpens: linked ? (toNum(linked.unique_open_count) || toNum(linked.open_count)) : undefined,
+        liveReplies: linked ? (toNum(linked.unique_reply_count) || toNum(linked.reply_count)) : undefined,
         livePositive: linked ? toNum(linked.positive_reply_count) : undefined,
         liveBounces: linked ? toNum(linked.bounce_count) : undefined,
+        liveUnsub: linked ? toNum(linked.unsubscribed_count) : undefined,
+        liveStart: linked?.start_date || linked?.created_at,
       });
     }
 
@@ -196,9 +208,12 @@ export default function CampaignDetails({
         smartleadCampaignId: s.campaign_id,
         liveSent: toNum(s.sent_count),
         liveTotal: toNum(s.total_count),
-        liveReplies: toNum(s.reply_count),
+        liveOpens: toNum(s.unique_open_count) || toNum(s.open_count),
+        liveReplies: toNum(s.unique_reply_count) || toNum(s.reply_count),
         livePositive: toNum(s.positive_reply_count),
         liveBounces: toNum(s.bounce_count),
+        liveUnsub: toNum(s.unsubscribed_count),
+        liveStart: s.start_date || s.created_at,
       });
     }
 
@@ -523,8 +538,15 @@ function CampaignCard({
   const statusCls = STATUS_BADGE[status] || STATUS_BADGE.planning;
   const liveSent = row.liveSent || 0;
   const liveTotal = row.liveTotal || 0;
+  const liveOpens = row.liveOpens || 0;
   const liveReplies = row.liveReplies || 0;
+  const livePositive = row.livePositive || 0;
   const liveBounces = row.liveBounces || 0;
+  const liveUnsub = row.liveUnsub || 0;
+  const sentPct = liveTotal ? Math.min(100, Math.round((liveSent / liveTotal) * 100)) : 0;
+  const startLabel = row.liveStart
+    ? new Date(row.liveStart).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })
+    : "";
   const snapshotLeads = row.local?.snapshotLeads || 0;
   const targetLeads = snapshotLeads || row.local?.targetLeads || 0;
   const targetMeetings = row.local?.targetMeetings || 0;
@@ -554,11 +576,28 @@ function CampaignCard({
       {row.local?.description && <p className="mt-2 text-[12px] text-slate-600 line-clamp-2">{row.local.description}</p>}
 
       {row.smartlead ? (
-        <div className="mt-3 grid grid-cols-4 gap-1.5">
-          <LiveMini label="Leads" value={liveTotal || snapshotLeads} />
-          <LiveMini label="Sent" value={liveSent} sub={liveTotal ? pct(liveSent, liveTotal) : undefined} />
-          <LiveMini label="Replies" value={liveReplies} sub={liveSent ? pct(liveReplies, liveSent) : undefined} />
-          <LiveMini label="Bounces" value={liveBounces} sub={liveSent ? pct(liveBounces, liveSent) : undefined} />
+        <div className="mt-3">
+          <div className="flex items-center justify-between text-[10px] mb-1">
+            <span className="font-bold uppercase tracking-wider text-slate-500">Outreach progress</span>
+            <span className="tabular-nums text-slate-600">
+              {liveSent.toLocaleString()} / {(liveTotal || snapshotLeads).toLocaleString()} leads
+            </span>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div className="h-full rounded-full bg-indigo-500" style={{ width: `${sentPct}%` }} />
+          </div>
+          <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+            <LiveMini label="Opens" value={liveOpens} sub={liveSent ? pct(liveOpens, liveSent) : undefined} />
+            <LiveMini label="Replies" value={liveReplies} sub={liveSent ? pct(liveReplies, liveSent) : undefined} />
+            <LiveMini label="Positive" value={livePositive} sub={liveReplies ? pct(livePositive, liveReplies) : undefined} accent="emerald" />
+            <LiveMini label="Bounces" value={liveBounces} sub={liveSent ? pct(liveBounces, liveSent) : undefined} />
+          </div>
+          {(liveUnsub > 0 || startLabel) && (
+            <div className="mt-2 flex items-center justify-between text-[10px] text-slate-500">
+              <span>{startLabel ? `Started ${startLabel}` : ""}</span>
+              {liveUnsub > 0 && <span className="tabular-nums">{liveUnsub.toLocaleString()} unsubscribed</span>}
+            </div>
+          )}
         </div>
       ) : (
         <div className="mt-3 grid grid-cols-3 gap-1.5">
@@ -619,12 +658,17 @@ function CampaignCard({
   );
 }
 
-function LiveMini({ label, value, sub }: { label: string; value: number; sub?: string }) {
+function LiveMini({ label, value, sub, accent }: { label: string; value: number; sub?: string; accent?: "emerald" }) {
   const muted = value === 0;
+  const valueCls = muted
+    ? "text-slate-400"
+    : accent === "emerald"
+    ? "text-emerald-600"
+    : "text-slate-900";
   return (
     <div className="bg-slate-50 rounded-lg px-2 py-1.5 text-center">
       <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
-      <p className={`text-[13px] font-bold tabular-nums leading-none mt-0.5 ${muted ? "text-slate-400" : "text-slate-900"}`}>{value.toLocaleString()}</p>
+      <p className={`text-[13px] font-bold tabular-nums leading-none mt-0.5 ${valueCls}`}>{value.toLocaleString()}</p>
       {sub && !muted && <p className="text-[9px] text-slate-400 mt-0.5 tabular-nums">{sub}</p>}
     </div>
   );

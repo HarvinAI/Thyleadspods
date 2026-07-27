@@ -68,10 +68,35 @@ export async function GET(req: NextRequest) {
     const mine = allCampaigns.filter((c) => campaignIds.includes(c.id));
     const senderIds = new Set<number>();
     mine.forEach((c) => (c.campaignAccountIds || []).forEach((a) => senderIds.add(a)));
-    const topCampaigns = mine
-      .map((c) => ({ id: c.id, name: c.name, status: c.status, totalUsers: c.progressStats?.totalUsers || 0, finished: c.progressStats?.totalUsersFinished || 0, inProgress: c.progressStats?.totalUsersInProgress || 0 }))
+    const ranked = mine
+      .map((c) => ({ c, totalUsers: c.progressStats?.totalUsers || 0 }))
       .sort((a, b) => b.totalUsers - a.totalUsers)
       .slice(0, 8);
+    const perCampaignStats = await Promise.all(
+      ranked.map(({ c }) =>
+        heyreachStatsFor([c.id], [], start, end).catch(() => null),
+      ),
+    );
+    const topCampaigns = ranked.map(({ c, totalUsers }, i) => {
+      const t = { connectionsSent: 0, connectionsAccepted: 0, replies: 0, interested: 0 };
+      for (const s of Object.values((perCampaignStats[i] || {}) as Record<string, HeyreachDayStat>)) {
+        t.connectionsSent += s.connectionsSent || 0;
+        t.connectionsAccepted += s.connectionsAccepted || 0;
+        t.replies += (s.totalMessageReplies || 0) + (s.totalInmailReplies || 0);
+        t.interested += s.autoTaggedInterested || 0;
+      }
+      return {
+        id: c.id, name: c.name, status: c.status,
+        totalUsers, finished: c.progressStats?.totalUsersFinished || 0, inProgress: c.progressStats?.totalUsersInProgress || 0,
+        startedAt: c.startedAt || c.creationTime || "",
+        connectionsSent: t.connectionsSent,
+        connectionsAccepted: t.connectionsAccepted,
+        replies: t.replies,
+        interested: t.interested,
+        acceptanceRate: pct(t.connectionsAccepted, t.connectionsSent),
+        replyRate: pct(t.replies, t.connectionsAccepted),
+      };
+    });
 
     return {
       configured: true,

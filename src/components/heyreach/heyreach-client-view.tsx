@@ -16,7 +16,7 @@ type Summary = {
   campaignsCount?: number;
   activeCampaigns?: number;
   sendersCount?: number;
-  topCampaigns?: Array<{ id: number; name: string; status: string; totalUsers: number; finished: number; inProgress: number }>;
+  topCampaigns?: Array<{ id: number; name: string; status: string; totalUsers: number; finished: number; inProgress: number; startedAt?: string; connectionsSent?: number; connectionsAccepted?: number; replies?: number; interested?: number; acceptanceRate?: number; replyRate?: number }>;
 };
 type Conversation = Record<string, unknown>;
 
@@ -345,25 +345,52 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
             const canStart = status === "DRAFT";
             const canPause = status === "IN_PROGRESS" || status === "INPROGRESS";
             const canResume = status === "PAUSED" || status === "FAILED" || status === "FINISHED";
+            const sent = c.connectionsSent || 0;
+            const accepted = c.connectionsAccepted || 0;
+            const replies = c.replies || 0;
+            const interested = c.interested || 0;
+            const donePct = c.totalUsers ? Math.min(100, Math.round((c.finished / c.totalUsers) * 100)) : 0;
+            const startLabel = c.startedAt
+              ? new Date(c.startedAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })
+              : "";
             return (
-              <div key={c.id} className="p-4 flex items-center justify-between gap-3">
-                <button onClick={() => setIntel({ id: c.id, name: c.name })} className="min-w-0 text-left group/row" title="View campaign intelligence">
-                  <p className="text-[13.5px] font-semibold text-slate-900 truncate group-hover/row:text-[#0a66c2]">{c.name}</p>
-                  <p className="text-[11.5px] text-slate-500 tabular-nums mt-0.5">{fmt(c.totalUsers)} leads · {fmt(c.inProgress)} in progress · {fmt(c.finished)} finished</p>
-                </button>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button onClick={() => setIntel({ id: c.id, name: c.name })} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-[#0a66c2] bg-[#0a66c2]/5 hover:bg-[#0a66c2]/10 rounded-lg"><BarChart3 size={12} /> Intelligence</button>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded bg-slate-100 text-slate-600">{status}</span>
-                  {canManage && (canStart || canPause || canResume) && (
-                    <button
-                      onClick={() => lifecycle(c.id, canPause ? "pause" : canStart ? "start" : "resume")}
-                      disabled={busyId === c.id}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50"
-                    >
-                      {busyId === c.id ? <Loader2 size={12} className="animate-spin" /> : canPause ? <Pause size={12} /> : <Play size={12} />}
-                      {canPause ? "Pause" : canStart ? "Launch" : "Resume"}
-                    </button>
-                  )}
+              <div key={c.id} className="p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <button onClick={() => setIntel({ id: c.id, name: c.name })} className="min-w-0 text-left group/row" title="View campaign intelligence">
+                    <p className="text-[13.5px] font-semibold text-slate-900 truncate group-hover/row:text-[#0a66c2]">{c.name}</p>
+                    <p className="text-[11.5px] text-slate-500 tabular-nums mt-0.5">{fmt(c.totalUsers)} leads{startLabel ? ` · started ${startLabel}` : ""}</p>
+                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button onClick={() => setIntel({ id: c.id, name: c.name })} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-[#0a66c2] bg-[#0a66c2]/5 hover:bg-[#0a66c2]/10 rounded-lg"><BarChart3 size={12} /> Intelligence</button>
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded bg-slate-100 text-slate-600">{status}</span>
+                    {canManage && (canStart || canPause || canResume) && (
+                      <button
+                        onClick={() => lifecycle(c.id, canPause ? "pause" : canStart ? "start" : "resume")}
+                        disabled={busyId === c.id}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50"
+                      >
+                        {busyId === c.id ? <Loader2 size={12} className="animate-spin" /> : canPause ? <Pause size={12} /> : <Play size={12} />}
+                        {canPause ? "Pause" : canStart ? "Launch" : "Resume"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-3">
+                  <div className="flex items-center justify-between text-[10px] mb-1">
+                    <span className="font-bold uppercase tracking-wider text-slate-500">Progress</span>
+                    <span className="tabular-nums text-slate-600">{fmt(c.finished)} finished · {fmt(c.inProgress)} in progress</span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                    <div className="h-full rounded-full bg-[#0a66c2]" style={{ width: `${donePct}%` }} />
+                  </div>
+                </div>
+
+                <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+                  <LiMini label="Invites" value={sent} />
+                  <LiMini label="Accepted" value={accepted} sub={sent ? `${c.acceptanceRate ?? 0}%` : undefined} />
+                  <LiMini label="Replies" value={replies} sub={accepted ? `${c.replyRate ?? 0}%` : undefined} />
+                  <LiMini label="Interested" value={interested} accent />
                 </div>
               </div>
             );
@@ -725,6 +752,18 @@ function CreateCampaignWizard({ projectId, actorEmail, onClose, onCreated }: { p
             <button onClick={submit} disabled={saving || loadingRes} className="px-4 py-2 text-sm font-medium text-white bg-[#0a66c2] hover:bg-[#0959ab] rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{saving && <Loader2 size={13} className="animate-spin" />} {launch ? "Create & launch" : "Create campaign"}</button>
           )}
         </div>
+    </div>
+  );
+}
+
+function LiMini({ label, value, sub, accent }: { label: string; value: number; sub?: string; accent?: boolean }) {
+  const muted = value === 0;
+  const valueCls = muted ? "text-slate-400" : accent ? "text-emerald-600" : "text-slate-900";
+  return (
+    <div className="bg-slate-50 rounded-lg px-2 py-1.5 text-center">
+      <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
+      <p className={`text-[13px] font-bold tabular-nums leading-none mt-0.5 ${valueCls}`}>{value.toLocaleString()}</p>
+      {sub && !muted && <p className="text-[9px] text-slate-400 mt-0.5 tabular-nums">{sub}</p>}
     </div>
   );
 }
