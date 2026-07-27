@@ -21,7 +21,7 @@ function domainMatchesClient(domain: string, clientName: string): boolean {
   const brand = normBrand((domain || "").split(".")[0]);
   const cn = normBrand(clientName);
   if (cn.length < 4 || brand.length < 4) return false;
-  return brand.startsWith(cn) || cn.startsWith(brand);
+  return brand.includes(cn) || cn.includes(brand);
 }
 
 function serverOf(host: string | undefined): string {
