@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronDown, ChevronUp, Loader2, RefreshCw, Archive, ArchiveRestore, UserPlus, Check, DollarSign, ListChecks, StickyNote, CornerUpRight, Phone, MoreVertical, MoreHorizontal, Megaphone, Info, Flag, Star, Copy, Reply, Forward, Mail, ArrowDownRight, ArrowUpRight, X } from "lucide-react";
+import { ChevronLeft, ChevronDown, ChevronUp, Loader2, RefreshCw, Archive, ArchiveRestore, UserPlus, Check, DollarSign, ListChecks, StickyNote, CornerUpRight, Phone, MoreVertical, MoreHorizontal, Megaphone, Info, Flag, Star, Copy, Reply, ReplyAll, Forward, Mail, ArrowDownRight, ArrowUpRight, X } from "lucide-react";
 import { RichReplyComposer, type ReplyAttachment } from "@/components/inbox/rich-reply-composer";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 
@@ -157,7 +157,7 @@ export function InboxConversation({
   const [updateError, setUpdateError] = useState("");
   const [forceRefreshing, setForceRefreshing] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [composer, setComposer] = useState<{ mode: "reply" | "forward"; messageId: string; body: string; replyTo?: string } | null>(null);
+  const [composer, setComposer] = useState<{ mode: "reply" | "forward"; messageId: string; body: string; replyTo?: string; replyCc?: string } | null>(null);
   useEffect(() => { setComposer(null); setCopied(false); }, [thread?.threadKey]);
   if (!thread) {
     return (
@@ -229,6 +229,21 @@ export function InboxConversation({
     setComposer({ mode: "reply", messageId: m.messageId, body: replyQuote(m), replyTo });
   };
   const openForward = (m: Message) => setComposer({ mode: "forward", messageId: m.messageId, body: buildQuote(m) });
+  const openReplyAll = (m: Message) => {
+    const isOutbound = (m.type || "").toUpperCase() !== "REPLY";
+    const to = isOutbound ? (thread?.leadEmail || m.fromEmail || "") : (m.fromEmail || thread?.leadEmail || "");
+    const seen = new Map<string, string>();
+    const add = (raw?: string) => (raw || "").split(/[,;]+/).forEach((e) => {
+      const t = e.trim();
+      const k = t.toLowerCase();
+      if (t && /@/.test(t) && !seen.has(k)) seen.set(k, t);
+    });
+    for (const msg of messages) { add(msg.fromEmail); add(msg.toEmail); }
+    add(thread?.leadEmail);
+    const exclude = new Set([to.toLowerCase(), (mailbox || "").toLowerCase()]);
+    const cc = [...seen.entries()].filter(([k]) => !exclude.has(k)).map(([, v]) => v).join(", ");
+    setComposer({ mode: "reply", messageId: m.messageId, body: replyQuote(m), replyTo: to, replyCc: cc });
+  };
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <div className="border-b border-slate-200">
@@ -458,6 +473,7 @@ export function InboxConversation({
                     seq={seqMap.get(m.messageId) || 0}
                     defaultExpanded={idx === 0}
                     onReplyClick={readOnly ? undefined : () => openReply(m)}
+                    onReplyAllClick={readOnly ? undefined : () => openReplyAll(m)}
                     onForwardClick={readOnly ? undefined : () => openForward(m)}
                   />
                 ))}
@@ -488,6 +504,7 @@ export function InboxConversation({
                 mailbox={mailbox}
                 mode={composer.mode}
                 initialTo={composer.replyTo}
+                initialCc={composer.replyCc}
                 initialBody={composer.body}
                 campaignTimezone={campaignTimezone}
                 onReply={(html, to, cc, bcc, atts) => onReply(html, to, cc, bcc, atts, composer.messageId)}
@@ -516,7 +533,7 @@ function ToolbarBtn({ icon, label, labelHidden }: { icon: React.ReactNode; label
   );
 }
 
-function TimelineMessage({ message, campaignName, seq, defaultExpanded, onReplyClick, onForwardClick }: { message: Message; campaignName?: string; seq: number; defaultExpanded?: boolean; onReplyClick?: () => void; onForwardClick?: () => void }) {
+function TimelineMessage({ message, campaignName, seq, defaultExpanded, onReplyClick, onReplyAllClick, onForwardClick }: { message: Message; campaignName?: string; seq: number; defaultExpanded?: boolean; onReplyClick?: () => void; onReplyAllClick?: () => void; onForwardClick?: () => void }) {
   const [expanded, setExpanded] = useState(!!defaultExpanded);
   const isReply = (message.type || "").toUpperCase() === "REPLY";
   const isManual = !!message.manualReply;
@@ -562,6 +579,7 @@ function TimelineMessage({ message, campaignName, seq, defaultExpanded, onReplyC
           )}
           <div className="flex items-center gap-0.5 shrink-0 text-slate-400">
             {onReplyClick && <button onClick={onReplyClick} className="p-1.5 rounded-md hover:bg-slate-100 hover:text-[#6800FF]" title="Reply to this email"><Reply size={14} /></button>}
+            {onReplyAllClick && <button onClick={onReplyAllClick} className="p-1.5 rounded-md hover:bg-slate-100 hover:text-[#6800FF]" title="Reply all"><ReplyAll size={14} /></button>}
             {onForwardClick && <button onClick={onForwardClick} className="p-1.5 rounded-md hover:bg-slate-100 hover:text-[#6800FF]" title="Forward this email"><Forward size={14} /></button>}
             <button className="p-1.5 rounded-md hover:bg-slate-100 hover:text-slate-700" title="More"><MoreHorizontal size={14} /></button>
           </div>

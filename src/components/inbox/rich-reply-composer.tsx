@@ -108,6 +108,7 @@ export function RichReplyComposer({
   mailbox,
   mode = "reply",
   initialTo = "",
+  initialCc = "",
   initialBody = "",
   onClose,
   onGenerate,
@@ -122,6 +123,7 @@ export function RichReplyComposer({
   mailbox?: string;
   mode?: "reply" | "forward";
   initialTo?: string;
+  initialCc?: string;
   initialBody?: string;
   onClose?: () => void;
   onGenerate?: () => Promise<string>;
@@ -136,7 +138,7 @@ export function RichReplyComposer({
   const toRef = useRef<ChipsHandle>(null);
   const ccRef = useRef<ChipsHandle>(null);
   const bccRef = useRef<ChipsHandle>(null);
-  const [showCc, setShowCc] = useState(false);
+  const [showCc, setShowCc] = useState(!!initialCc);
   const [showBcc, setShowBcc] = useState(false);
   const [attachments, setAttachments] = useState<File[]>([]);
   const [empty, setEmpty] = useState(!initialBody);
@@ -284,7 +286,7 @@ export function RichReplyComposer({
           {showCc && (
             <div className="flex items-start gap-2 px-3 py-1.5 border-b border-slate-100">
               <span className="text-slate-400 w-8 shrink-0 text-[12.5px] pt-1">Cc</span>
-              <RecipientChips ref={ccRef} placeholder="cc@example.com" />
+              <RecipientChips ref={ccRef} initial={initialCc} placeholder="cc@example.com" />
               <button onClick={() => { setShowCc(false); ccRef.current?.clear(); }} className="text-slate-300 hover:text-slate-500 shrink-0 pt-1"><X size={13} /></button>
             </div>
           )}
