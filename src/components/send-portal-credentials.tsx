@@ -29,6 +29,14 @@ function fmtDate(d: string | null): string {
   return date.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
+// Every distinct address that has ever been sent this client's portal access.
+function allRecipientsOf(s: SentEntry): string[] {
+  const set = new Set<string>();
+  (s.history || []).forEach((h) => (h.recipients || []).forEach((r) => r && set.add(r.toLowerCase())));
+  (s.lastSentTo || []).forEach((r) => r && set.add(r.toLowerCase()));
+  return Array.from(set);
+}
+
 export default function SendPortalCredentials() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
@@ -268,22 +276,31 @@ export default function SendPortalCredentials() {
                                 {s.portalEmail && <p className="text-[11.5px] font-mono text-slate-500 mt-0.5 truncate">{s.portalEmail}</p>}
                                 <div className="flex items-center gap-3 mt-1.5 text-[11px] text-slate-500 flex-wrap">
                                   <span className="inline-flex items-center gap-1"><Clock size={10} /> {fmtDate(s.lastSentAt)}</span>
-                                  {s.lastSentTo.length > 0 && (
-                                    <span className="inline-flex items-center gap-1" title={s.lastSentTo.join(", ")}>
-                                      <Mail size={10} /> {s.lastSentTo.length} recipient{s.lastSentTo.length === 1 ? "" : "s"}
-                                    </span>
-                                  )}
                                   {s.lastSentBy && <span className="text-slate-400">by {s.lastSentBy}</span>}
                                   {s.history.length > 1 && (
                                     <span className="text-slate-400">· {s.history.length} sends total</span>
                                   )}
                                 </div>
+                                {(() => {
+                                  const recips = allRecipientsOf(s);
+                                  if (recips.length === 0) return null;
+                                  return (
+                                    <div className="mt-2">
+                                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1"><Mail size={9} /> Access sent to</p>
+                                      <div className="flex flex-wrap gap-1">
+                                        {recips.map((r) => (
+                                          <span key={r} className="inline-flex items-center px-2 py-0.5 text-[10.5px] font-medium text-slate-700 bg-slate-100 rounded-full">{r}</span>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  );
+                                })()}
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <button
                                   onClick={() => { setTab("send"); setProjectId(s.projectId); setRecipients(s.lastSentTo); }}
                                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#6800FF] bg-[#f0e6ff] hover:bg-[#e2d0ff] rounded-lg transition-colors"
-                                  title="Resend with a new password"
+                                  title="Resend the existing credentials"
                                 >
                                   <Send size={11} /> Resend
                                 </button>
@@ -344,7 +361,7 @@ export default function SendPortalCredentials() {
                           <option key={p.projectId} value={p.projectId}>{p.clientName}</option>
                         ))}
                       </optgroup>
-                      <optgroup label="Already sent (will rotate password)">
+                      <optgroup label="Already sent (reuses existing password)">
                         {sent.map((s) => (
                           <option key={s.projectId} value={s.projectId}>{s.clientName}</option>
                         ))}
@@ -352,11 +369,27 @@ export default function SendPortalCredentials() {
                     </select>
                   </div>
 
+                  {(() => {
+                    const existing = sent.find((s) => s.projectId === projectId);
+                    const recips = existing ? allRecipientsOf(existing) : [];
+                    if (recips.length === 0) return null;
+                    return (
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 flex items-center gap-1"><Mail size={10} /> Already has access</p>
+                        <div className="flex flex-wrap gap-1">
+                          {recips.map((r) => (
+                            <span key={r} className="inline-flex items-center px-2 py-0.5 text-[10.5px] font-medium text-slate-700 bg-white border border-slate-200 rounded-full">{r}</span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   <div>
                     <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 block">Send to</label>
                     <EmailChipInput value={recipients} onChange={setRecipients} placeholder="Add email addresses…" autoFocus disabled={sending} />
                     <p className="text-[11px] text-slate-500 mt-1.5">
-                      A new password is generated each time. Anyone listed here gets the username, password, and portal link.
+                      The same portal password is reused, so everyone who already has access keeps working. Anyone listed here gets the username, password, and portal link.
                     </p>
                   </div>
 
@@ -416,7 +449,7 @@ export default function SendPortalCredentials() {
                       </button>
                     </div>
                     <p className="text-[11px] text-slate-500">
-                      This password was just generated — copy it now if you need to share it manually.
+                      This is the client&apos;s shared portal password — copy it now if you need to share it manually.
                     </p>
                   </div>
                   <div className="flex items-center justify-end gap-2">
