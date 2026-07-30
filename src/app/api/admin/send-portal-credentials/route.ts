@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Types } from "mongoose";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
@@ -76,17 +77,24 @@ export async function POST(req: NextRequest) {
   if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
 
   await ensureClientPortalUser({ id: project.id, clientName: project.clientName, clientId: project.clientId }).catch(() => null);
-  const portalUser = await UserModel.findOne({ projectId: project.id, role: "client" })
-    .select("email")
-    .lean<{ email?: string }>();
+  const portalUser = await UserModel.findOne({ projectId: project.id, role: "client", orgRole: { $ne: "member" } })
+    .select("_id email portalPasswordPlain")
+    .lean<{ _id: Types.ObjectId; email?: string; portalPasswordPlain?: string }>();
   if (!portalUser?.email) {
     return NextResponse.json({ error: "Could not provision a portal user for this client" }, { status: 500 });
   }
 
   const portalEmail = portalUser.email;
-  const portalPassword = generatePassword();
-  const hashed = await bcrypt.hash(portalPassword, 10);
-  await UserModel.updateOne({ projectId: project.id, role: "client" }, { $set: { password: hashed } });
+  // Seamless credentials: the client portal login is shared by everyone granted
+  // access. Generate the password ONCE and reuse it on every later send, so
+  // granting access to a second person never invalidates the first person's
+  // password. Only a first-ever send (or a client that never had one) mints a new one.
+  let portalPassword = (portalUser.portalPasswordPlain || "").trim();
+  if (!portalPassword) {
+    portalPassword = generatePassword();
+    const hashed = await bcrypt.hash(portalPassword, 10);
+    await UserModel.updateOne({ _id: portalUser._id }, { $set: { password: hashed, portalPasswordPlain: portalPassword } });
+  }
 
   // Turn this client into an Organization with the portal login as its Org Admin.
   await ensureOrganization({ id: project.id, clientName: project.clientName, clientId: project.clientId, adminEmail: portalEmail }, actor).catch(() => null);

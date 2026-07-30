@@ -34,5 +34,12 @@ export async function POST(req: NextRequest) {
   user.password = await bcrypt.hash(newPassword, 10);
   await user.save();
 
+  // Keep the shared client-portal credential re-sendable: if a client changes
+  // their own password, remember it so an admin "send access" emails the current
+  // working password rather than a stale generated one.
+  if (user.role === "client") {
+    await UserModel.updateOne({ _id: user._id }, { $set: { portalPasswordPlain: newPassword } });
+  }
+
   return NextResponse.json({ ok: true });
 }
