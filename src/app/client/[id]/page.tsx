@@ -1075,6 +1075,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     { status: "signupInitiated", label: "Signup Initiated", value: monthCounts.signupInitiated, sub: "Started signup" },
                     { status: "signupCompleted", label: "Signup Done", value: monthCounts.signupCompleted, sub: "Signed up" },
                   ]}
+                  dropoffs={[
+                    { status: "notInterested", label: "Not Interested", value: monthCounts.notInterested, sub: "Account dropped" },
+                    { status: "noShow", label: "No Show", value: monthCounts.noShow, sub: "Did not show" },
+                  ]}
                   activeStatus={statusFilter}
                   onSelect={(s) => setStatusFilter(s)}
                   total={monthCounts.total}

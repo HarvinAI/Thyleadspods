@@ -47,6 +47,8 @@ export const CLEVERTAP_PIPELINE_STATUSES: MeetingStatus[] = [
   "demoLinkShared",
   "signupInitiated",
   "signupCompleted",
+  "notInterested",
+  "noShow",
 ];
 
 export const LOCATE365_PIPELINE_STATUSES: MeetingStatus[] = [

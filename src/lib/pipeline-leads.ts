@@ -6,6 +6,7 @@ import InboxThread from "@/lib/models/inbox-thread";
 import { fetchAllCampaigns, fetchLeadInCampaign } from "@/lib/smartlead";
 import { nextMeetingId } from "@/lib/meeting-id";
 import { resolveAccountAndLead } from "@/lib/master-registry";
+import { isClevertapC4sClient } from "@/lib/client-data";
 
 const TRACKED_CATEGORIES = new Set([
   "interested",
@@ -75,6 +76,14 @@ export function isTrackedPipelineCategory(name: string): boolean {
   if (n.includes("information") && n.includes("request")) return true;
   if (n.includes("info") && n.includes("request")) return true;
   return false;
+}
+
+export function isNotInterestedCategory(name: string): boolean {
+  return /not\s*-?\s*interest|uninterest/.test((name || "").toLowerCase());
+}
+
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function domainOf(email: string): string {
@@ -292,6 +301,136 @@ export function invalidatePipelineProjectCache() {
   projectCacheById.clear();
 }
 
+// Statuses that still represent an "in-flight" account. A completed signup is a
+// real conversion and is never converted to a drop-off by an inbox reply.
+const CLEVERTAP_ACTIVE_STATUSES = ["pipeline", "demoLinkShared", "signupInitiated"];
+
+// Clevertap C4S only: a "Not Interested" reply drops off the WHOLE account —
+// every in-flight pipeline row for that account (same accountId / email domain)
+// is switched to notInterested so the account moves from the funnel to Drop-offs.
+export async function dropoffPipelineAccount(args: {
+  leadId: number;
+  campaignId: number;
+  category: string;
+  source: "webhook" | "refresh" | "dashboard" | "backfill";
+  campaignName?: string;
+  lead?: {
+    first_name?: string;
+    last_name?: string;
+    email?: string;
+    company_name?: string;
+    job_title?: string;
+    phone_number?: string;
+  } | null;
+}): Promise<{ action: "converted" | "recorded" | "noop"; reason?: string; converted?: number; rowId?: string }> {
+  let project = await resolveProjectForCampaign(args.campaignId);
+  if (!project && args.campaignName) project = await resolveProjectByName(args.campaignName);
+  if (!project) return { action: "noop", reason: "no-project" };
+  if (!isClevertapC4sClient(project.clientName, project.projectId)) {
+    return { action: "noop", reason: "not-clevertap" };
+  }
+
+  let email = (args.lead?.email || "").trim().toLowerCase();
+  let first = args.lead?.first_name;
+  let last = args.lead?.last_name;
+  let company = args.lead?.company_name;
+  let title = args.lead?.job_title;
+  let phone = args.lead?.phone_number;
+  if (!email) {
+    await connectDB();
+    const thread = await InboxThread.findOne({ threadKey: `${args.leadId}:${args.campaignId}` })
+      .select("leadFirstName leadLastName leadEmail leadCompany leadTitle leadPhone")
+      .lean<{ leadFirstName?: string; leadLastName?: string; leadEmail?: string; leadCompany?: string; leadTitle?: string; leadPhone?: string }>();
+    email = (thread?.leadEmail || "").trim().toLowerCase();
+    first = first || thread?.leadFirstName;
+    last = last || thread?.leadLastName;
+    company = company || thread?.leadCompany;
+    title = title || thread?.leadTitle;
+    phone = phone || thread?.leadPhone;
+  }
+  if (!email) return { action: "noop", reason: "missing-email" };
+
+  const domain = domainOf(email);
+  const companyName = deriveCompanyName({ providedCompany: company, email });
+  const resolved = await resolveAccountAndLead({
+    email,
+    firstName: first,
+    lastName: last,
+    fullName: buildContactName(first, last, email),
+    jobTitle: title,
+    phone,
+    companyName,
+  });
+
+  await connectDB();
+  const now = new Date();
+  const orAccount: Record<string, unknown>[] = [];
+  if (resolved.accountId) orAccount.push({ accountId: resolved.accountId });
+  if (domain) orAccount.push({ contactEmail: { $regex: `@${escapeRegex(domain)}$`, $options: "i" } });
+
+  const res = await ClientDetail.updateMany(
+    {
+      projectId: project.projectId,
+      meetingStatus: { $in: CLEVERTAP_ACTIVE_STATUSES },
+      ...(orAccount.length ? { $or: orAccount } : {}),
+    },
+    {
+      $set: { meetingStatus: "notInterested", pipelineCategory: args.category, pipelineLastSyncAt: now },
+    },
+  );
+  const converted = res.modifiedCount || 0;
+  if (converted > 0) return { action: "converted", converted };
+
+  const year = now.getFullYear();
+  const monthIndex = now.getMonth();
+  const month = MONTH_NAMES[monthIndex];
+  const yearMonth = `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
+  const contactName = buildContactName(first, last, email);
+  const rowId = makePipelineRowId(args.leadId, args.campaignId, yearMonth);
+
+  const existingRow = await ClientDetail
+    .findOne({ projectId: project.projectId, id: rowId })
+    .select("meetingId meetingStatus")
+    .lean<{ meetingId?: string; meetingStatus?: string } | null>();
+  if (existingRow?.meetingStatus === "signupCompleted") {
+    return { action: "noop", reason: "account-won" };
+  }
+  const meetingId = (existingRow?.meetingId || "").trim() || await nextMeetingId(project.clientName);
+  await ClientDetail.updateOne(
+    { projectId: project.projectId, id: rowId },
+    {
+      $setOnInsert: {
+        projectId: project.projectId,
+        id: rowId,
+        meetingId,
+        accountId: resolved.accountId,
+        leadId: resolved.leadId,
+        clientName: project.clientName,
+        month,
+        year,
+        geo: DEFAULT_GEO,
+        salesRep: salesRepForClient(project.clientName),
+        contactEmail: email,
+        contactName,
+        contactTitle: (title || "").trim(),
+        contactNumber: (phone || "").trim(),
+        companyName,
+        additionalInfo: `Auto drop-off from inbox "not interested" via ${args.source} on ${now.toISOString().slice(0, 10)}`,
+        pipelineAuto: true,
+        pipelineLeadId: args.leadId,
+        pipelineCampaignId: args.campaignId,
+      },
+      $set: {
+        meetingStatus: "notInterested",
+        pipelineCategory: args.category,
+        pipelineLastSyncAt: now,
+      },
+    },
+    { upsert: true },
+  );
+  return { action: "recorded", rowId };
+}
+
 export async function syncPipelineForCategory(args: {
   leadId: number;
   campaignId: number;
@@ -327,6 +466,19 @@ export async function syncPipelineForCategory(args: {
     }
     const e = await ensurePipelineCapture({ leadId: args.leadId, campaignId: args.campaignId, category: args.category, source: args.source });
     return { action: e.recorded ? "recorded" : "noop", reason: e.reason, rowId: e.rowId };
+  }
+  if (isNotInterestedCategory(args.category)) {
+    const drop = await dropoffPipelineAccount({
+      leadId: args.leadId,
+      campaignId: args.campaignId,
+      category: args.category,
+      source: args.source,
+      campaignName: args.campaignName,
+      lead: args.lead,
+    });
+    if (drop.reason !== "not-clevertap") {
+      return { action: drop.action === "noop" ? "noop" : "recorded", reason: drop.reason, rowId: drop.rowId };
+    }
   }
   let contactEmail = (args.lead?.email || "").trim().toLowerCase();
   if (!contactEmail) {

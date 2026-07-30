@@ -21,12 +21,14 @@ const STAGE_PALETTE = [
 
 export function PipelineFunnel({
   stages,
+  dropoffs,
   activeStatus,
   onSelect,
   total,
   totalSub,
 }: {
   stages: PipelineStage[];
+  dropoffs?: PipelineStage[];
   activeStatus: string;
   onSelect: (status: MeetingStatus | "all") => void;
   total?: number;
@@ -102,6 +104,41 @@ export function PipelineFunnel({
           );
         })}
       </div>
+
+      {dropoffs && dropoffs.length > 0 && (
+        <div className="mt-3 pt-3 border-t border-dashed border-slate-200">
+          <div className="flex items-center gap-2 mb-2 px-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-500">Drop-offs</span>
+            <span className="text-[10px] text-slate-400">Left the funnel</span>
+          </div>
+          <div className="flex items-stretch gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+            {dropoffs.map((stage) => {
+              const isActive = activeStatus === stage.status;
+              return (
+                <button
+                  key={stage.status}
+                  type="button"
+                  onClick={() => onSelect(isActive ? "all" : stage.status)}
+                  aria-pressed={isActive}
+                  title={stage.label}
+                  className={`relative text-left rounded-xl bg-white border px-3.5 py-3 transition-all hover:-translate-y-px hover:shadow-md flex flex-col flex-1 min-w-[170px] ${
+                    isActive ? "ring-2 ring-rose-500/40 border-rose-500" : "border-slate-200"
+                  }`}
+                >
+                  <div className="flex items-start gap-1.5">
+                    <span className="mt-1 w-1.5 h-1.5 rounded-full shrink-0 bg-rose-500" />
+                    <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-700 leading-tight break-words min-h-[26px]">
+                      {stage.label}
+                    </span>
+                  </div>
+                  <p className="text-[26px] font-bold tabular-nums tracking-tight leading-none mt-2 text-rose-600">{stage.value.toLocaleString()}</p>
+                  {stage.sub && <p className="text-[10.5px] text-slate-400 mt-1.5 truncate">{stage.sub}</p>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
