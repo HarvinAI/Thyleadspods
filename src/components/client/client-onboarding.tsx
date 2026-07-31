@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Send, Save, CheckCircle2, ClipboardCheck, Clock, Mail, AlertTriangle, Plus, RefreshCw, X } from "lucide-react";
-import IntakeForm, { emptyAnswers, type IntakeAnswers } from "@/components/onboarding/intake-form";
+import IntakeForm, { emptyAnswers, useIntakeDocuments, type IntakeAnswers } from "@/components/onboarding/intake-form";
 import EmailChipInput from "@/components/onboarding/email-chip-input";
 
 type IntakeStatus = "draft" | "sent" | "in_progress" | "submitted";
@@ -42,6 +42,7 @@ export default function ClientOnboarding({ projectId, clientName, actorEmail, ca
   const [project, setProject] = useState<ProjectMeta | null>(null);
   const [answers, setAnswers] = useState<IntakeAnswers>(() => emptyAnswers());
   const [draftClientName, setDraftClientName] = useState(clientName);
+  const docUploads = useIntakeDocuments(projectId, actorEmail);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [sending, setSending] = useState(false);
@@ -268,6 +269,7 @@ export default function ClientOnboarding({ projectId, clientName, actorEmail, ca
           answers={answers}
           onChange={setAnswers}
           disabled={!canEdit || isSubmitted}
+          uploads={docUploads}
         />
       </div>
 

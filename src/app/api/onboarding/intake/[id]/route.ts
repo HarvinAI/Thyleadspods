@@ -24,6 +24,7 @@ function isAdminRole(role: string): boolean {
 type IntakeDoc = {
   id: string;
   clientName: string;
+  projectId?: string;
   status: "draft" | "submitted";
   createdBy?: string;
   submittedBy?: string;
@@ -45,6 +46,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   return NextResponse.json({
     id: doc.id,
     clientName: doc.clientName,
+    projectId: doc.projectId || "",
     status: doc.status,
     createdBy: doc.createdBy || "",
     submittedBy: doc.submittedBy || "",

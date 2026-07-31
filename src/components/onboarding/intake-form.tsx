@@ -1,7 +1,59 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Plus, Trash2, Building2, Users, ClipboardList, Target, FileUp, CheckSquare, Check, ArrowLeft, ArrowRight } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Plus, Trash2, Building2, Users, ClipboardList, Target, FileUp, CheckSquare, Check, ArrowLeft, ArrowRight, UploadCloud, FileText, X, Loader2 } from "lucide-react";
+
+// ---- Inline document uploads (Section E) ----
+export type IntakeUploadedDoc = { id: string; name: string; category: string; size?: number };
+export type IntakeUploadsApi = {
+  documents: IntakeUploadedDoc[];
+  onUpload: (category: string, files: File[]) => Promise<void> | void;
+  onDelete: (id: string) => Promise<void> | void;
+  busyCategory: string;
+};
+
+// Shared hook: fetch + upload + delete a project's documents, keyed by category.
+// Returns null when there's no project to attach documents to (falls back to checkboxes).
+export function useIntakeDocuments(projectId?: string, actorEmail?: string): IntakeUploadsApi | null {
+  const [documents, setDocuments] = useState<IntakeUploadedDoc[]>([]);
+  const [busyCategory, setBusyCategory] = useState("");
+
+  const refresh = useCallback(async () => {
+    if (!projectId) return;
+    try {
+      const r = await fetch(`/api/portal/documents?projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
+      const j = await r.json();
+      if (r.ok && Array.isArray(j.documents)) {
+        setDocuments(j.documents.map((d: { id: string; name: string; category?: string; size?: number }) => ({ id: d.id, name: d.name, category: d.category || "general", size: d.size })));
+      }
+    } catch { /* ignore */ }
+  }, [projectId]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const onUpload = useCallback(async (category: string, files: File[]) => {
+    if (!projectId || files.length === 0) return;
+    setBusyCategory(category);
+    try {
+      for (const file of files) {
+        const fd = new FormData();
+        fd.set("projectId", projectId);
+        fd.set("actor", actorEmail || "");
+        fd.set("category", category);
+        fd.set("file", file);
+        await fetch("/api/portal/documents", { method: "POST", body: fd });
+      }
+      await refresh();
+    } finally { setBusyCategory(""); }
+  }, [projectId, actorEmail, refresh]);
+
+  const onDelete = useCallback(async (id: string) => {
+    try { await fetch(`/api/portal/documents/${id}`, { method: "DELETE" }); await refresh(); } catch { /* ignore */ }
+  }, [refresh]);
+
+  if (!projectId) return null;
+  return { documents, onUpload, onDelete, busyCategory };
+}
 
 type Impact = "critical" | "high" | "useful";
 
@@ -194,17 +246,21 @@ function sectionCompletion(a: IntakeAnswers): Record<Section, number> {
   };
 }
 
-export default function IntakeForm({ clientName, onClientNameChange, answers, onChange, disabled }: {
+export default function IntakeForm({ clientName, onClientNameChange, answers, onChange, disabled, uploads }: {
   clientName: string;
   onClientNameChange: (v: string) => void;
   answers: IntakeAnswers;
   onChange: (v: IntakeAnswers) => void;
   disabled?: boolean;
+  uploads?: IntakeUploadsApi | null;
 }) {
   const [section, setSection] = useState<Section>("A");
 
   function set<K extends keyof IntakeAnswers>(key: K, value: IntakeAnswers[K]) {
     onChange({ ...answers, [key]: value });
+  }
+  function setMany(patch: Partial<IntakeAnswers>) {
+    onChange({ ...answers, ...patch });
   }
 
   const completion = useMemo(() => sectionCompletion(answers), [answers]);
@@ -271,7 +327,7 @@ export default function IntakeForm({ clientName, onClientNameChange, answers, on
         {section === "B" && <SectionB a={answers} set={set} disabled={disabled} />}
         {section === "C" && <SectionC a={answers} set={set} disabled={disabled} />}
         {section === "D" && <SectionD a={answers} set={set} disabled={disabled} />}
-        {section === "E" && <SectionE a={answers} set={set} disabled={disabled} />}
+        {section === "E" && <SectionE a={answers} set={set} setMany={setMany} disabled={disabled} uploads={uploads} />}
         {section === "F" && <SectionF a={answers} set={set} disabled={disabled} />}
 
         <div className="flex items-center justify-between gap-3 pt-1">
@@ -912,45 +968,167 @@ function SectionD({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyo
 
 // ---------- Section E ----------
 
-function SectionE({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyof IntakeAnswers>(k: K, v: IntakeAnswers[K]) => void; disabled?: boolean }) {
-  const items: { key: keyof IntakeAnswers; label: string; required: boolean; hint: string }[] = [
-    { key: "docsSalesDeck",          required: true,  label: "Sales deck (PDF/PPTX)",                          hint: "Required — primary product positioning source" },
-    { key: "docsCaseStudies",        required: true,  label: "2-3 case studies (PDF)",                          hint: "Required — social proof + exclusion universe" },
-    { key: "docsTestimonials",       required: true,  label: "Customer testimonials (text or video transcripts)", hint: "Required — voice-of-customer copy source" },
-    { key: "docsCompetitorAnalysis", required: false, label: "Competitor analysis deck",                       hint: "High-value — calibrates competitive angles" },
-    { key: "docsPastMeetings",       required: true,  label: "Last 12 months of past meetings (CSV)",           hint: "Required for exclusion universe — columns: company, contact, date, outcome" },
-    { key: "docsActiveCustomers",    required: true,  label: "Active customer list (CSV)",                      hint: "Required — columns: company, industry, ACV" },
-    { key: "docsDnc",                required: true,  label: "DNC list (CSV)",                                   hint: "Required — companies you cannot contact for any reason" },
-    { key: "docsDemoRecording",      required: false, label: "Product demo recording or transcript",            hint: "Useful for technical buyer angles" },
-  ];
+const DOC_ITEMS: { key: keyof IntakeAnswers; label: string; required: boolean; hint: string; accept: string }[] = [
+  { key: "docsSalesDeck",          required: true,  label: "Sales deck (PDF/PPTX)",                          hint: "Primary product positioning source",                                   accept: ".pdf,.ppt,.pptx" },
+  { key: "docsCaseStudies",        required: true,  label: "2-3 case studies (PDF)",                          hint: "Social proof + exclusion universe",                                    accept: ".pdf,.doc,.docx" },
+  { key: "docsTestimonials",       required: true,  label: "Customer testimonials",                           hint: "Voice-of-customer copy source (text or video transcripts)",            accept: ".pdf,.doc,.docx,.txt" },
+  { key: "docsCompetitorAnalysis", required: false, label: "Competitor analysis deck",                        hint: "High-value — calibrates competitive angles",                           accept: ".pdf,.ppt,.pptx" },
+  { key: "docsPastMeetings",       required: true,  label: "Last 12 months of past meetings (CSV)",           hint: "Exclusion universe — columns: company, contact, date, outcome",        accept: ".csv,.xlsx,.xls" },
+  { key: "docsActiveCustomers",    required: true,  label: "Active customer list (CSV)",                      hint: "Columns: company, industry, ACV",                                      accept: ".csv,.xlsx,.xls" },
+  { key: "docsDnc",                required: true,  label: "DNC list (CSV)",                                  hint: "Companies you cannot contact for any reason",                          accept: ".csv,.xlsx,.xls" },
+  { key: "docsDemoRecording",      required: false, label: "Product demo recording or transcript",            hint: "Useful for technical buyer angles",                                    accept: ".pdf,.txt,.mp4,.mov,.doc,.docx" },
+];
+
+function SectionE({ a, set, setMany, disabled, uploads }: { a: IntakeAnswers; set: <K extends keyof IntakeAnswers>(k: K, v: IntakeAnswers[K]) => void; setMany: (patch: Partial<IntakeAnswers>) => void; disabled?: boolean; uploads?: IntakeUploadsApi | null }) {
+  // Keep each doc's checkbox in sync with whether a file of that category exists,
+  // so completion + sign-off stay accurate without the user touching a checkbox.
+  const docs = uploads?.documents;
+  useEffect(() => {
+    if (!uploads) return;
+    const patch: Record<string, boolean> = {};
+    for (const it of DOC_ITEMS) {
+      const has = (docs || []).some((d) => d.category === it.key);
+      if (Boolean(a[it.key]) !== has) patch[String(it.key)] = has;
+    }
+    if (Object.keys(patch).length > 0) setMany(patch as Partial<IntakeAnswers>);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docs]);
+
+  const doneCount = DOC_ITEMS.filter((it) => (uploads ? (docs || []).some((d) => d.category === it.key) : Boolean(a[it.key]))).length;
+
   return (
     <SectionCard
-      title="Section E · Documents to upload"
-      subtitle="Required source material for the ingestion engine"
+      title="Section E · Documents"
+      subtitle={uploads ? "Drop each file right here — no separate upload step" : "Required source material for the ingestion engine"}
+      intro={
+        <div className="flex items-center gap-2 text-[11.5px] text-slate-500">
+          <span className="inline-flex items-center gap-1"><UploadCloud size={13} className="text-[#6800FF]" /> {doneCount}/{DOC_ITEMS.length} provided</span>
+          <span className="text-slate-300">·</span>
+          <span className="inline-flex items-center gap-1"><span className="inline-block w-1.5 h-1.5 rounded-full bg-rose-500" /> required</span>
+        </div>
+      }
     >
-      <ul className="space-y-2">
-        {items.map((it) => (
-          <li key={String(it.key)} className="rounded-lg border border-slate-200 p-3 bg-slate-50/40">
-            <label className="flex items-start gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={Boolean(a[it.key])}
-                onChange={(e) => set(it.key, e.target.checked as IntakeAnswers[typeof it.key])}
-                disabled={disabled}
-                className="mt-0.5 accent-[#6800FF] shrink-0"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-[12.5px] font-semibold text-slate-800 flex items-center gap-1.5">
-                  {it.label}
-                  {it.required && <span className="inline-block w-1.5 h-1.5 rounded-full bg-rose-500" title="Required" />}
-                </p>
-                <p className="text-[11px] text-slate-500 mt-0.5">{it.hint}</p>
-              </div>
-            </label>
-          </li>
-        ))}
-      </ul>
+      {uploads ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {DOC_ITEMS.map((it) => (
+            <DocSlot
+              key={String(it.key)}
+              item={it}
+              files={(docs || []).filter((d) => d.category === it.key)}
+              busy={uploads.busyCategory === String(it.key)}
+              disabled={disabled}
+              onUpload={(files) => uploads.onUpload(String(it.key), files)}
+              onDelete={uploads.onDelete}
+            />
+          ))}
+        </div>
+      ) : (
+        <ul className="space-y-2">
+          {DOC_ITEMS.map((it) => (
+            <li key={String(it.key)} className="rounded-lg border border-slate-200 p-3 bg-slate-50/40">
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(a[it.key])}
+                  onChange={(e) => set(it.key, e.target.checked as IntakeAnswers[typeof it.key])}
+                  disabled={disabled}
+                  className="mt-0.5 accent-[#6800FF] shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12.5px] font-semibold text-slate-800 flex items-center gap-1.5">
+                    {it.label}
+                    {it.required && <span className="inline-block w-1.5 h-1.5 rounded-full bg-rose-500" title="Required" />}
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">{it.hint}</p>
+                </div>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
     </SectionCard>
+  );
+}
+
+function DocSlot({ item, files, busy, disabled, onUpload, onDelete }: {
+  item: { key: keyof IntakeAnswers; label: string; required: boolean; hint: string; accept: string };
+  files: IntakeUploadedDoc[];
+  busy: boolean;
+  disabled?: boolean;
+  onUpload: (files: File[]) => Promise<void> | void;
+  onDelete: (id: string) => Promise<void> | void;
+}) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [drag, setDrag] = useState(false);
+  const has = files.length > 0;
+  const readOnly = disabled;
+
+  function pick(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    void onUpload(Array.from(list));
+  }
+
+  return (
+    <div
+      className={`relative rounded-xl border p-3 transition-all ${
+        has ? "border-emerald-300 bg-emerald-50/40" : drag ? "border-[#6800FF] bg-[#f0e6ff]/60 ring-2 ring-[#6800FF]/20" : "border-slate-200 bg-slate-50/40 hover:border-slate-300"
+      }`}
+      onDragOver={(e) => { if (readOnly) return; e.preventDefault(); setDrag(true); }}
+      onDragLeave={() => setDrag(false)}
+      onDrop={(e) => { if (readOnly) return; e.preventDefault(); setDrag(false); pick(e.dataTransfer.files); }}
+    >
+      <div className="flex items-start gap-2">
+        <span className={`mt-0.5 shrink-0 w-6 h-6 rounded-lg flex items-center justify-center ${has ? "bg-emerald-500 text-white" : "bg-white border border-slate-200 text-slate-400"}`}>
+          {busy ? <Loader2 size={12} className="animate-spin" /> : has ? <Check size={13} /> : <FileText size={12} />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[12.5px] font-semibold text-slate-800 flex items-center gap-1.5 leading-tight">
+            {item.label}
+            {item.required && <span className="inline-block w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" title="Required" />}
+          </p>
+          <p className="text-[10.5px] text-slate-500 mt-0.5 leading-snug">{item.hint}</p>
+        </div>
+      </div>
+
+      {has && (
+        <ul className="mt-2 space-y-1">
+          {files.map((f) => (
+            <li key={f.id} className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-white border border-emerald-200 text-[11px] text-slate-700">
+              <FileText size={11} className="text-emerald-600 shrink-0" />
+              <span className="truncate flex-1" title={f.name}>{f.name}</span>
+              {!readOnly && (
+                <button type="button" onClick={() => onDelete(f.id)} className="p-0.5 text-slate-400 hover:text-rose-600 shrink-0" title="Remove file">
+                  <X size={12} />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {!readOnly && (
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={busy}
+          className={`mt-2 w-full inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[11.5px] font-semibold transition-colors disabled:opacity-60 ${
+            has ? "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50" : "text-[#6800FF] bg-white border border-[#6800FF]/30 hover:bg-[#f0e6ff]"
+          }`}
+        >
+          <UploadCloud size={12} /> {busy ? "Uploading…" : has ? "Add another" : "Upload or drop file"}
+        </button>
+      )}
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept={item.accept}
+        multiple
+        className="hidden"
+        disabled={readOnly}
+        onChange={(e) => { pick(e.target.files); e.target.value = ""; }}
+      />
+    </div>
   );
 }
 

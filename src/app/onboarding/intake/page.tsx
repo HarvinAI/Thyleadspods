@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Plus, Pencil, Trash2, Loader2, ArrowLeft, ShieldAlert, FileText, ClipboardCheck, Send, CheckCircle2, Mail, Clock } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
-import IntakeForm, { emptyAnswers, type IntakeAnswers } from "@/components/onboarding/intake-form";
+import IntakeForm, { emptyAnswers, useIntakeDocuments, type IntakeAnswers } from "@/components/onboarding/intake-form";
 import EmailChipInput from "@/components/onboarding/email-chip-input";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 
@@ -420,6 +420,7 @@ function IntakeEditor({ id, actor, onBack, embedded }: { id: string; actor: stri
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [clientName, setClientName] = useState("");
+  const [projectId, setProjectId] = useState("");
   const [status, setStatus] = useState<"draft" | "submitted">("draft");
   const [answers, setAnswers] = useState<IntakeAnswers>(() => emptyAnswers());
   const [saving, setSaving] = useState(false);
@@ -436,6 +437,7 @@ function IntakeEditor({ id, actor, onBack, embedded }: { id: string; actor: stri
         if (cancelled) return;
         if (!res.ok) { setError(json.error || "Failed to load"); return; }
         setClientName(json.clientName || "");
+        setProjectId(json.projectId || "");
         setStatus(json.status || "draft");
         setAnswers({ ...emptyAnswers(), ...(json.answers || {}) });
       } catch (e) {
@@ -468,6 +470,7 @@ function IntakeEditor({ id, actor, onBack, embedded }: { id: string; actor: stri
   }
 
   const isSubmitted = status === "submitted";
+  const docUploads = useIntakeDocuments(projectId, actor);
 
   const editorBody = loading ? (
     <div className="bg-white border border-slate-200 rounded-xl px-6 py-12 text-center text-sm text-slate-400">
@@ -482,6 +485,7 @@ function IntakeEditor({ id, actor, onBack, embedded }: { id: string; actor: stri
       answers={answers}
       onChange={setAnswers}
       disabled={isSubmitted}
+      uploads={docUploads}
     />
   );
 
