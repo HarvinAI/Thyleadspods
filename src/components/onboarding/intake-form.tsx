@@ -267,6 +267,8 @@ export default function IntakeForm({ clientName, onClientNameChange, answers, on
   const completedCount = SECTIONS.filter((s) => completion[s.key] >= 0.999).length;
   const idx = SECTIONS.findIndex((s) => s.key === section);
   const current = SECTIONS[idx];
+  const CurrentIcon = current.icon;
+  const overallPct = Math.round((SECTIONS.reduce((sum, s) => sum + Math.min(1, completion[s.key]), 0) / SECTIONS.length) * 100);
 
   function goTo(key: Section) {
     setSection(key);
@@ -274,39 +276,60 @@ export default function IntakeForm({ clientName, onClientNameChange, answers, on
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[264px_1fr] gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
       <div>
         <aside className="lg:sticky lg:top-6">
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-          <div className="px-4 pt-4 pb-3 border-b border-slate-100">
-            <h2 className="text-[15px] font-bold text-slate-900 leading-tight">Onboarding form</h2>
-            <p className="text-[11.5px] text-slate-500 mt-0.5 truncate">
-              {clientName || "New client"}
-              <span className="mx-1.5 text-slate-300">·</span>
-              {completedCount}/{SECTIONS.length} done
-            </p>
+          <div className="px-4 pt-4 pb-3.5 border-b border-slate-100 bg-gradient-to-br from-[#f7f2ff] to-white">
+            <div className="flex items-center gap-2.5">
+              <span className="w-9 h-9 rounded-xl bg-[#6800FF] text-white flex items-center justify-center shrink-0 shadow-sm">
+                <ClipboardList size={17} />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-[14px] font-bold text-slate-900 leading-tight truncate">Onboarding form</h2>
+                <p className="text-[11px] text-slate-500 truncate">{clientName || "New client"}</p>
+              </div>
+            </div>
+            <div className="mt-3">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Progress</span>
+                <span className="text-[11px] font-bold text-[#6800FF] tabular-nums">{overallPct}%</span>
+              </div>
+              <div className="h-1.5 rounded-full bg-slate-200/70 overflow-hidden">
+                <div className="h-full rounded-full bg-gradient-to-r from-[#6800FF] to-[#9a5cff] transition-all duration-500" style={{ width: `${overallPct}%` }} />
+              </div>
+              <p className="text-[10px] text-slate-400 mt-1.5">{completedCount} of {SECTIONS.length} sections complete</p>
+            </div>
           </div>
           <nav className="p-2 space-y-0.5">
             {SECTIONS.map((s, i) => {
               const active = section === s.key;
               const done = completion[s.key] >= 0.999;
+              const pct = Math.round(Math.min(1, completion[s.key]) * 100);
+              const Icon = s.icon;
               return (
                 <button
                   key={s.key}
                   onClick={() => goTo(s.key)}
-                  className={`w-full text-left px-2.5 py-2 rounded-xl text-[13px] flex items-center gap-2.5 transition-colors ${
-                    active ? "bg-[#6800FF] text-white" : "text-slate-700 hover:bg-slate-50"
+                  className={`group w-full text-left px-2.5 py-2 rounded-xl text-[13px] flex items-center gap-2.5 transition-all ${
+                    active ? "bg-[#6800FF] text-white shadow-sm" : "text-slate-700 hover:bg-slate-50"
                   }`}
                 >
-                  <span className={`shrink-0 w-6 h-6 rounded-lg flex items-center justify-center text-[11px] font-bold ${
-                    done ? "bg-emerald-500 text-white" : active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                  <span className={`shrink-0 w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
+                    done ? "bg-emerald-500 text-white" : active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500 group-hover:bg-slate-200"
                   }`}>
-                    {done ? <Check size={13} /> : i + 1}
+                    {done ? <Check size={14} /> : <Icon size={14} />}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-semibold truncate">{s.title}</span>
+                    <span className="flex items-center gap-1.5">
+                      <span className={`text-[9px] font-bold tabular-nums ${active ? "text-white/60" : "text-slate-400"}`}>{String.fromCharCode(65 + i)}</span>
+                      <span className="block font-semibold truncate">{s.title}</span>
+                    </span>
                     <span className={`block text-[10px] mt-0.5 ${active ? "text-white/75" : "text-slate-400"}`}>{s.subtitle}</span>
                   </span>
+                  {!done && pct > 0 && (
+                    <span className={`shrink-0 text-[9.5px] font-bold tabular-nums ${active ? "text-white/70" : "text-slate-400"}`}>{pct}%</span>
+                  )}
                 </button>
               );
             })}
@@ -315,43 +338,68 @@ export default function IntakeForm({ clientName, onClientNameChange, answers, on
         </aside>
       </div>
 
-      <div className="space-y-5 min-w-0">
-        <div className="flex items-center gap-2 text-[12px] text-slate-500">
-          <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#f0e6ff] text-[#6800FF] text-[11px] font-bold">{idx + 1}</span>
-          <span className="font-semibold text-slate-700">Step {idx + 1} of {SECTIONS.length}</span>
-          <span className="text-slate-300">·</span>
-          <span>{current.blurb}</span>
+      <div className="min-w-0">
+        <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-[#6800FF] to-[#8a3cff] text-white px-5 py-4 shadow-sm flex items-center gap-4">
+          <span className="w-11 h-11 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center shrink-0">
+            <CurrentIcon size={20} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[10.5px] font-bold uppercase tracking-wider text-white/70">Step {idx + 1} of {SECTIONS.length}</p>
+            <h3 className="text-[16px] font-bold leading-tight truncate">{current.title}</h3>
+            <p className="text-[11.5px] text-white/80 mt-0.5 truncate">{current.blurb}</p>
+          </div>
+          <div className="hidden sm:flex flex-col items-end shrink-0">
+            <span className="text-[20px] font-bold tabular-nums leading-none">{Math.round(Math.min(1, completion[current.key]) * 100)}%</span>
+            <span className="text-[10px] text-white/70 mt-0.5">this section</span>
+          </div>
         </div>
 
-        {section === "A" && <SectionA clientName={clientName} onClientNameChange={onClientNameChange} a={answers} set={set} disabled={disabled} />}
-        {section === "B" && <SectionB a={answers} set={set} disabled={disabled} />}
-        {section === "C" && <SectionC a={answers} set={set} disabled={disabled} />}
-        {section === "D" && <SectionD a={answers} set={set} disabled={disabled} />}
-        {section === "E" && <SectionE a={answers} set={set} setMany={setMany} disabled={disabled} uploads={uploads} />}
-        {section === "F" && <SectionF a={answers} set={set} disabled={disabled} />}
+        <div key={section} className="step-fade mt-5">
+          {section === "A" && <SectionA clientName={clientName} onClientNameChange={onClientNameChange} a={answers} set={set} disabled={disabled} />}
+          {section === "B" && <SectionB a={answers} set={set} disabled={disabled} />}
+          {section === "C" && <SectionC a={answers} set={set} disabled={disabled} />}
+          {section === "D" && <SectionD a={answers} set={set} disabled={disabled} />}
+          {section === "E" && <SectionE a={answers} set={set} setMany={setMany} disabled={disabled} uploads={uploads} />}
+          {section === "F" && <SectionF a={answers} set={set} disabled={disabled} />}
+        </div>
 
-        <div className="flex items-center justify-between gap-3 pt-1">
-          <button
-            type="button"
-            onClick={() => idx > 0 && goTo(SECTIONS[idx - 1].key)}
-            disabled={idx === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-          >
-            <ArrowLeft size={15} /> Back
-          </button>
-          {idx < SECTIONS.length - 1 ? (
+        <div className="sticky bottom-0 mt-5 -mx-1 px-1 pt-3 pb-1 bg-gradient-to-t from-white via-white/95 to-transparent">
+          <div className="flex items-center justify-between gap-3">
             <button
               type="button"
-              onClick={() => goTo(SECTIONS[idx + 1].key)}
-              className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg shadow-sm transition-colors"
+              onClick={() => idx > 0 && goTo(SECTIONS[idx - 1].key)}
+              disabled={idx === 0}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
-              Next: {SECTIONS[idx + 1].title} <ArrowRight size={15} />
+              <ArrowLeft size={15} /> Back
             </button>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg">
-              <Check size={15} /> All steps done — review your answers, then submit
-            </span>
-          )}
+            <div className="hidden md:flex items-center gap-1.5">
+              {SECTIONS.map((s) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => goTo(s.key)}
+                  aria-label={s.title}
+                  className={`h-1.5 rounded-full transition-all ${
+                    s.key === section ? "w-6 bg-[#6800FF]" : completion[s.key] >= 0.999 ? "w-1.5 bg-emerald-400" : "w-1.5 bg-slate-200 hover:bg-slate-300"
+                  }`}
+                />
+              ))}
+            </div>
+            {idx < SECTIONS.length - 1 ? (
+              <button
+                type="button"
+                onClick={() => goTo(SECTIONS[idx + 1].key)}
+                className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg shadow-sm transition-colors"
+              >
+                Next <ArrowRight size={15} />
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg">
+                <Check size={15} /> Ready to submit
+              </span>
+            )}
+          </div>
         </div>
       </div>
     </div>

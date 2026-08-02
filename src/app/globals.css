@@ -60,6 +60,13 @@ body {
   to { transform: translateX(0); opacity: 1; }
 }
 
+@keyframes stepFade {
+  from { transform: translateY(6px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.step-fade { animation: stepFade 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) { .step-fade { animation: none; } }
+
 @keyframes inboxFlash {
   0% { background-color: rgba(16, 185, 129, 0.22); }
   60% { background-color: rgba(16, 185, 129, 0.12); }
