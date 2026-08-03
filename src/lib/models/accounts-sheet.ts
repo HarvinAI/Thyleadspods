@@ -44,6 +44,7 @@ const SheetSchema = new Schema({
   manualDncUpdatedAt: { type: Date, default: null },
   manualDncUpdatedBy: { type: String, default: "" },
   verifiedDomains: { type: [String], default: [] },
+  verifiedLeadRowIds: { type: [String], default: [] },
   verifiedUpdatedAt: { type: Date, default: null },
   verifiedUpdatedBy: { type: String, default: "" },
   originalFileName: { type: String, default: "" },

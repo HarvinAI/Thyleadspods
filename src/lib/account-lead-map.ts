@@ -54,12 +54,13 @@ export type BuildResult = {
 // REUSED on every rebuild, so adding/removing rows never renumbers existing IDs.
 export async function buildAccountLeadLinks(projectId: string): Promise<BuildResult> {
   const [acc, ls, project] = await Promise.all([
-    AccountsSheet.findOne({ projectId }).select("rows accountIds leadCodes accountSeq leadSeq").lean<{
+    AccountsSheet.findOne({ projectId }).select("rows accountIds leadCodes accountSeq leadSeq verifiedLeadRowIds").lean<{
       rows?: Array<{ domain: string; company?: string; dnc?: boolean; rootKey?: string }>;
       accountIds?: Record<string, string>;
       leadCodes?: Record<string, string>;
       accountSeq?: number;
       leadSeq?: number;
+      verifiedLeadRowIds?: string[];
     }>(),
     LeadsSheet.findOne({ projectId }).select("rows").lean<{ rows?: Array<{ id: string; extras?: Record<string, string> }> }>(),
     Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string }>(),
@@ -68,6 +69,7 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
   const token = clientToken(project?.clientName || "");
   const prevAccountIds = (acc?.accountIds || {}) as Record<string, string>;
   const prevLeadCodes = (acc?.leadCodes || {}) as Record<string, string>;
+  const verifiedRowIds = new Set((acc?.verifiedLeadRowIds || []).map((r) => String(r)).filter(Boolean));
   const seqOf = (code: string): number => { const m = /(\d+)\s*$/.exec(code || ""); return m ? Number(m[1]) : 0; };
   let accountSeq = Number(acc?.accountSeq || 0) || Object.values(prevAccountIds).reduce((mx, c) => Math.max(mx, seqOf(c)), 0);
   let leadSeq = Number(acc?.leadSeq || 0) || Object.values(prevLeadCodes).reduce((mx, c) => Math.max(mx, seqOf(c)), 0);
@@ -153,7 +155,10 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
       if (!code || !/^LD-/.test(code)) { leadSeq += 1; code = `LD-${pad(leadSeq)}`; }
       leadCodes[ld.key] = code;
       const carry = prevCampaignByCode.get(code) || { campaignIds: [], campaignNames: {}, inCampaignAt: null, stage: "icp_in_progress", addedAt: null, verified: false };
-      docs.push({ projectId, accountId: acct.code, accountDomain: acct.domain, leadId: code, leadRowId: ld.rowId, name: ld.name, title: ld.title, email: ld.email, ...carry, addedAt: carry.addedAt || buildNow });
+      // verified is derived from the persistent source-of-truth list (immune to this
+      // delete+reinsert); fall back to the carried flag for leads verified before it existed.
+      const verified = verifiedRowIds.has(ld.rowId) || carry.verified;
+      docs.push({ projectId, accountId: acct.code, accountDomain: acct.domain, leadId: code, leadRowId: ld.rowId, name: ld.name, title: ld.title, email: ld.email, ...carry, verified, addedAt: carry.addedAt || buildNow });
       (leadLinksByDomain[acctKey] ||= []).push({ id: ld.rowId, code, name: ld.name, title: ld.title, email: ld.email });
     }
   }

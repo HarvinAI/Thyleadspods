@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import AccountLeadLink from "@/lib/models/account-lead-link";
+import AccountsSheet from "@/lib/models/accounts-sheet";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
 async function actorRole(email: string): Promise<string> {
@@ -35,6 +36,21 @@ export async function POST(req: NextRequest) {
   }
 
   await connectDB();
+
+  // Persist verified leads as a source-of-truth list on the sheet (like
+  // verifiedDomains for accounts). buildAccountLeadLinks re-derives each link's
+  // `verified` from this list, so the background delete+reinsert map can never
+  // wipe a verification — the bug this fixes.
+  const sheet = await AccountsSheet.findOne({ projectId }).select("verifiedLeadRowIds").lean<{ verifiedLeadRowIds?: string[] }>();
+  const set = new Set((sheet?.verifiedLeadRowIds || []).map((r) => String(r)).filter(Boolean));
+  for (const r of rowIds) { if (verified) set.add(r); else set.delete(r); }
+  await AccountsSheet.updateOne(
+    { projectId },
+    { $set: { verifiedLeadRowIds: Array.from(set) }, $setOnInsert: { projectId, rows: [] } },
+    { upsert: true },
+  );
+
+  // Immediate flag update so the current view is correct without waiting for a rebuild.
   const res = await AccountLeadLink.updateMany(
     { projectId, leadRowId: { $in: rowIds } },
     { $set: { verified } },
