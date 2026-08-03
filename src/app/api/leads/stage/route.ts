@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import AccountLeadLink from "@/lib/models/account-lead-link";
+import AccountsSheet from "@/lib/models/accounts-sheet";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { isValidStage } from "@/lib/lead-stages";
 
@@ -33,6 +34,20 @@ export async function POST(req: NextRequest) {
   }
 
   await connectDB();
+
+  // Persist the stage in a source-of-truth map on the sheet (like verifiedLeadRowIds),
+  // keyed by stable leadRowId. buildAccountLeadLinks re-derives each link's stage from
+  // this, so the background delete+reinsert remap can never revert a lead's stage
+  // (e.g. Final Lead List → ICP Enrichment) — the bug this fixes.
+  const sheet = await AccountsSheet.findOne({ projectId }).select("leadStages").lean<{ leadStages?: Record<string, string> }>();
+  const stages: Record<string, string> = { ...(sheet?.leadStages || {}) };
+  for (const r of rowIds) { stages[r] = stage; }
+  await AccountsSheet.updateOne(
+    { projectId },
+    { $set: { leadStages: stages }, $setOnInsert: { projectId, rows: [] } },
+    { upsert: true },
+  );
+
   const res = await AccountLeadLink.updateMany(
     { projectId, leadRowId: { $in: rowIds } },
     { $set: { stage } },

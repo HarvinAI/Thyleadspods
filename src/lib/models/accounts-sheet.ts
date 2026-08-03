@@ -45,6 +45,7 @@ const SheetSchema = new Schema({
   manualDncUpdatedBy: { type: String, default: "" },
   verifiedDomains: { type: [String], default: [] },
   verifiedLeadRowIds: { type: [String], default: [] },
+  leadStages: { type: Schema.Types.Mixed, default: {} },
   verifiedUpdatedAt: { type: Date, default: null },
   verifiedUpdatedBy: { type: String, default: "" },
   originalFileName: { type: String, default: "" },

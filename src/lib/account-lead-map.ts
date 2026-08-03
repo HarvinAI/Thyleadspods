@@ -54,13 +54,14 @@ export type BuildResult = {
 // REUSED on every rebuild, so adding/removing rows never renumbers existing IDs.
 export async function buildAccountLeadLinks(projectId: string): Promise<BuildResult> {
   const [acc, ls, project] = await Promise.all([
-    AccountsSheet.findOne({ projectId }).select("rows accountIds leadCodes accountSeq leadSeq verifiedLeadRowIds").lean<{
+    AccountsSheet.findOne({ projectId }).select("rows accountIds leadCodes accountSeq leadSeq verifiedLeadRowIds leadStages").lean<{
       rows?: Array<{ domain: string; company?: string; dnc?: boolean; rootKey?: string }>;
       accountIds?: Record<string, string>;
       leadCodes?: Record<string, string>;
       accountSeq?: number;
       leadSeq?: number;
       verifiedLeadRowIds?: string[];
+      leadStages?: Record<string, string>;
     }>(),
     LeadsSheet.findOne({ projectId }).select("rows").lean<{ rows?: Array<{ id: string; extras?: Record<string, string> }> }>(),
     Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string }>(),
@@ -70,6 +71,7 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
   const prevAccountIds = (acc?.accountIds || {}) as Record<string, string>;
   const prevLeadCodes = (acc?.leadCodes || {}) as Record<string, string>;
   const verifiedRowIds = new Set((acc?.verifiedLeadRowIds || []).map((r) => String(r)).filter(Boolean));
+  const leadStages = (acc?.leadStages || {}) as Record<string, string>;
   const seqOf = (code: string): number => { const m = /(\d+)\s*$/.exec(code || ""); return m ? Number(m[1]) : 0; };
   let accountSeq = Number(acc?.accountSeq || 0) || Object.values(prevAccountIds).reduce((mx, c) => Math.max(mx, seqOf(c)), 0);
   let leadSeq = Number(acc?.leadSeq || 0) || Object.values(prevLeadCodes).reduce((mx, c) => Math.max(mx, seqOf(c)), 0);
@@ -159,7 +161,10 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
       // delete+reinsert); fall back to the carried flag for leads verified before it existed.
       // A DNC lead is never in the Verified DB — unsubscribes/opt-outs drop out.
       const verified = (verifiedRowIds.has(ld.rowId) || carry.verified) && !carry.dnc;
-      docs.push({ projectId, accountId: acct.code, accountDomain: acct.domain, leadId: code, leadRowId: ld.rowId, name: ld.name, title: ld.title, email: ld.email, ...carry, verified, addedAt: carry.addedAt || buildNow });
+      // stage from the persistent source-of-truth map (immune to this remap); fall back
+      // to the carried stage for leads moved before the map existed.
+      const stage = leadStages[ld.rowId] || carry.stage || "icp_in_progress";
+      docs.push({ projectId, accountId: acct.code, accountDomain: acct.domain, leadId: code, leadRowId: ld.rowId, name: ld.name, title: ld.title, email: ld.email, ...carry, verified, stage, addedAt: carry.addedAt || buildNow });
       (leadLinksByDomain[acctKey] ||= []).push({ id: ld.rowId, code, name: ld.name, title: ld.title, email: ld.email });
     }
   }
