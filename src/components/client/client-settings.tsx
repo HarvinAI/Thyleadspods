@@ -3,6 +3,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ShieldOff, Loader2, Plus, UploadCloud, FileText, Download, Trash2, Search, Receipt, ChevronLeft, ChevronRight } from "lucide-react";
 
+function SettingsLogo({ name, logoUrl, websiteUrl }: { name?: string; logoUrl?: string; websiteUrl?: string }) {
+  const domain = (() => {
+    const w = (websiteUrl || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "");
+    if (w) return w;
+    const slug = (name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    return slug ? `${slug}.com` : "";
+  })();
+  const sources = [
+    ...(logoUrl ? [logoUrl] : []),
+    ...(domain ? [`https://logo.clearbit.com/${domain}`, `https://www.google.com/s2/favicons?domain=${domain}&sz=128`] : []),
+  ];
+  const [idx, setIdx] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const initial = (name || "?").trim().charAt(0).toUpperCase() || "?";
+  if (sources.length === 0 || failed) {
+    return <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#6800FF] to-[#4a00b8] text-white flex items-center justify-center font-bold text-[18px] shrink-0 shadow-sm">{initial}</div>;
+  }
+  return (
+    <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={sources[idx]} alt={name || ""} onError={() => { if (idx < sources.length - 1) setIdx(idx + 1); else setFailed(true); }} className="w-full h-full object-contain p-1.5" />
+    </div>
+  );
+}
+
 type InvoiceDoc = {
   id: string;
   name: string;
@@ -12,7 +37,7 @@ type InvoiceDoc = {
   uploadedAt: string;
 };
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 20;
 
 function fmtBytes(n: number): string {
   if (!n) return "";
@@ -26,15 +51,18 @@ function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export default function ClientSettings({ projectId, actorEmail, isStaff, clientName }: { projectId: string; actorEmail: string; isStaff: boolean; clientName?: string }) {
+export default function ClientSettings({ projectId, actorEmail, isStaff, clientName, logoUrl, websiteUrl }: { projectId: string; actorEmail: string; isStaff: boolean; clientName?: string; logoUrl?: string; websiteUrl?: string }) {
   return (
-    <div className="w-full space-y-6">
-      <div>
-        <h1 className="text-[20px] font-bold text-slate-900 tracking-tight">Settings</h1>
-        <p className="text-[13px] text-slate-500 mt-0.5">{clientName ? `Preferences for ${clientName}. ` : ""}Manage the Do-Not-Contact list and invoices.</p>
+    <div className="w-full space-y-5">
+      <div className="flex items-center gap-3.5 bg-white border border-slate-200 rounded-xl px-5 py-4">
+        <SettingsLogo name={clientName} logoUrl={logoUrl} websiteUrl={websiteUrl} />
+        <div className="min-w-0">
+          <h1 className="text-[18px] font-bold text-slate-900 tracking-tight leading-tight truncate">{clientName || "Settings"}</h1>
+          <p className="text-[12.5px] text-slate-500 mt-0.5">Settings &amp; preferences — invoices and Do-Not-Contact list.</p>
+        </div>
       </div>
-      <DncSection projectId={projectId} actorEmail={actorEmail} />
       <InvoicesSection projectId={projectId} actorEmail={actorEmail} isStaff={isStaff} />
+      <DncSection projectId={projectId} actorEmail={actorEmail} />
     </div>
   );
 }
@@ -130,10 +158,10 @@ function DncSection({ projectId, actorEmail }: { projectId: string; actorEmail: 
           <p className="py-8 text-center text-[12.5px] text-slate-400">{search ? "No matches." : "No domains on the DNC list yet."}</p>
         ) : (
           <>
-            <div className="overflow-x-auto rounded-lg border border-slate-200">
+            <div className="overflow-auto rounded-lg border border-slate-200 max-h-[340px]">
               <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
+                <thead className="sticky top-0 z-10">
+                  <tr className="bg-slate-50 text-[10.5px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
                     <th className="px-4 py-2.5 w-14">#</th>
                     <th className="px-4 py-2.5">Domain</th>
                     <th className="px-4 py-2.5 w-28 text-right">Action</th>
@@ -142,9 +170,9 @@ function DncSection({ projectId, actorEmail }: { projectId: string; actorEmail: 
                 <tbody className="divide-y divide-slate-100 text-[13px]">
                   {rows.map((d, i) => (
                     <tr key={d} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-2 text-slate-400 tabular-nums">{start + i + 1}</td>
-                      <td className="px-4 py-2 font-medium text-slate-800 font-mono">{d}</td>
-                      <td className="px-4 py-2 text-right">
+                      <td className="px-4 py-1.5 text-slate-400 tabular-nums">{start + i + 1}</td>
+                      <td className="px-4 py-1.5 font-medium text-slate-800 font-mono">{d}</td>
+                      <td className="px-4 py-1.5 text-right">
                         <button onClick={() => post({ remove: [d] })} disabled={busy} className="inline-flex items-center gap-1 px-2 py-1 text-[11.5px] font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-md disabled:opacity-50 transition-colors">
                           <Trash2 size={12} /> Remove
                         </button>

@@ -872,7 +872,7 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "settings" && projectId && (
-          <ClientSettings projectId={projectId} actorEmail={user.email} clientName={project?.clientName || user.name} isStaff={user.role === "superadmin" || user.role === "admin"} />
+          <ClientSettings projectId={projectId} actorEmail={user.email} clientName={project?.clientName || user.name} logoUrl={project?.logoUrl} websiteUrl={project?.websiteUrl} isStaff={user.role === "superadmin" || user.role === "admin"} />
         )}
 
         {safeTab === "onboarding" && projectId && (

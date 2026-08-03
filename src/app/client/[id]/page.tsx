@@ -1550,7 +1550,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         )}
 
         {activeTab === "settings" && project && (
-          <ClientSettings projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} isStaff={user?.role === "superadmin" || user?.role === "admin"} />
+          <ClientSettings projectId={project.id} clientName={clientName} logoUrl={project.logoUrl} websiteUrl={project.websiteUrl} actorEmail={user?.email || ""} isStaff={user?.role === "superadmin" || user?.role === "admin"} />
         )}
 
         {activeTab === "onboarding" && project && canViewOnboarding && (
