@@ -42,7 +42,15 @@ export async function GET(req: NextRequest) {
 
   const sheet = await AccountsSheet.findOne({ projectId }).select("verifiedLeadRowIds").lean<{ verifiedLeadRowIds?: string[] }>();
   const listSet = new Set((sheet?.verifiedLeadRowIds || []).map((r) => String(r)));
-  const verified = await AccountLeadLink.find({ projectId, verified: true }).select("leadRowId dnc").lean<{ leadRowId?: string; dnc?: boolean }[]>();
+  const verified = await AccountLeadLink.find({ projectId, verified: true }).select("leadRowId dnc stage").lean<{ leadRowId?: string; dnc?: boolean; stage?: string }[]>();
+  const verifiedByStage: Record<string, number> = {};
+  for (const v of verified) { const s = v.stage || "icp_in_progress"; verifiedByStage[s] = (verifiedByStage[s] || 0) + 1; }
+  const stageAgg = await AccountLeadLink.aggregate<{ _id: string; n: number }>([
+    { $match: { projectId } },
+    { $group: { _id: "$stage", n: { $sum: 1 } } },
+  ]);
+  const allByStage: Record<string, number> = {};
+  for (const s of stageAgg) allByStage[s._id || "icp_in_progress"] = s.n;
   const rowIds = verified.map((v) => String(v.leadRowId || ""));
   const inList = rowIds.filter((r) => listSet.has(r)).length;
   const notInList = rowIds.filter((r) => !listSet.has(r)).length; // carry/legacy extras
@@ -61,5 +69,7 @@ export async function GET(req: NextRequest) {
     duplicateVerifiedRowIds: dupRowIds,
     dncButStillVerified: dncButVerified,
     listEntriesWithoutVerifiedLink: listNotVerified,
+    verifiedByStage,
+    allLeadsByStage: allByStage,
   });
 }

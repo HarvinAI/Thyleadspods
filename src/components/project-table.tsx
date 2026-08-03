@@ -458,6 +458,17 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
     return counts;
   }, [details, selectedMonths, selectedYear]);
 
+  // Clients active in the selected month(s) — those with any Meeting Details that
+  // month. The list scopes to these so changing the month changes the clients shown.
+  const activeMonthIds = useMemo(() => {
+    if (selectedMonths.length === 0) return null;
+    const s = new Set<string>();
+    for (const [projectId, list] of Object.entries(details)) {
+      if (list.some((d) => selectedMonths.includes(d.month) && d.year === selectedYear)) s.add(projectId);
+    }
+    return s;
+  }, [details, selectedMonths, selectedYear]);
+
   const projectSignupDoneCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const [projectId, list] of Object.entries(details)) {
@@ -576,6 +587,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
 
   const filteredProjects = projects
     .filter((p) => (showArchived ? p.archived : !p.archived))
+    .filter((p) => !activeMonthIds || activeMonthIds.has(p.id))
     .filter((p) => p.clientName.toLowerCase().includes(searchTerm.toLowerCase()))
     .slice()
     .sort((a, b) => {
