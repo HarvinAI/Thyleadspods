@@ -41,9 +41,16 @@ export async function POST(req: NextRequest) {
   // verifiedDomains for accounts). buildAccountLeadLinks re-derives each link's
   // `verified` from this list, so the background delete+reinsert map can never
   // wipe a verification — the bug this fixes.
+  // A DNC lead (unsubscribed / opted out) can never be in the Verified DB — skip
+  // any row that's flagged dnc when verifying.
+  const dncRows = verified
+    ? new Set((await AccountLeadLink.find({ projectId, leadRowId: { $in: rowIds }, dnc: true }).select("leadRowId").lean<{ leadRowId?: string }[]>()).map((l) => String(l.leadRowId || "")))
+    : new Set<string>();
+  const applyRowIds = verified ? rowIds.filter((r) => !dncRows.has(r)) : rowIds;
+
   const sheet = await AccountsSheet.findOne({ projectId }).select("verifiedLeadRowIds").lean<{ verifiedLeadRowIds?: string[] }>();
   const set = new Set((sheet?.verifiedLeadRowIds || []).map((r) => String(r)).filter(Boolean));
-  for (const r of rowIds) { if (verified) set.add(r); else set.delete(r); }
+  for (const r of applyRowIds) { if (verified) set.add(r); else set.delete(r); }
   await AccountsSheet.updateOne(
     { projectId },
     { $set: { verifiedLeadRowIds: Array.from(set) }, $setOnInsert: { projectId, rows: [] } },
@@ -51,9 +58,8 @@ export async function POST(req: NextRequest) {
   );
 
   // Immediate flag update so the current view is correct without waiting for a rebuild.
-  const res = await AccountLeadLink.updateMany(
-    { projectId, leadRowId: { $in: rowIds } },
-    { $set: { verified } },
-  );
-  return NextResponse.json({ ok: true, verified, matched: res.matchedCount, modified: res.modifiedCount });
+  const res = applyRowIds.length > 0
+    ? await AccountLeadLink.updateMany({ projectId, leadRowId: { $in: applyRowIds } }, { $set: { verified } })
+    : { matchedCount: 0, modifiedCount: 0 };
+  return NextResponse.json({ ok: true, verified, matched: res.matchedCount, modified: res.modifiedCount, skippedDnc: rowIds.length - applyRowIds.length });
 }

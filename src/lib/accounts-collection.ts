@@ -98,7 +98,7 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
             tags: tagsFor(r.domain),
             leadCount,
             leadList,
-            verified: verified.has(r.domain) || verified.has(normalizeDomain(r.domain)),
+            verified: (verified.has(r.domain) || verified.has(normalizeDomain(r.domain))) && !dnc,
             junk: junkSet.has(r.domain) || junkSet.has(normalizeDomain(r.domain)),
             inSheet: sheetKeys.has(acctKey),
             addedOn: keys.addedOn ? String(extras[keys.addedOn] || "") : "",

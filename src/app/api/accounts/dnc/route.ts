@@ -3,6 +3,8 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import AccountsSheet from "@/lib/models/accounts-sheet";
+import ProjectAccount from "@/lib/models/project-account";
+import AccountLeadLink from "@/lib/models/account-lead-link";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
@@ -26,7 +28,7 @@ function parseRawList(raw: string): string[] {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string; raw?: string; entries?: string[]; add?: string[] };
+  let body: { actor?: string; projectId?: string; raw?: string; entries?: string[]; add?: string[]; remove?: string[] };
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
@@ -53,21 +55,52 @@ export async function POST(req: NextRequest) {
     if (additions.length === 0) {
       return NextResponse.json({ error: "no valid domains to add" }, { status: 400 });
     }
-    const existingDoc = await AccountsSheet.findOne({ projectId }).select("manualDnc").lean<{ manualDnc?: string[] }>();
+    const existingDoc = await AccountsSheet.findOne({ projectId }).select("manualDnc verifiedDomains verifiedLeadRowIds").lean<{ manualDnc?: string[]; verifiedDomains?: string[]; verifiedLeadRowIds?: string[] }>();
+    const addSet = new Set(additions);
     const merged = Array.from(new Set([
       ...(existingDoc?.manualDnc || []).map((d) => normalizeDomain(d)).filter(Boolean),
       ...additions,
     ])).sort();
+    // A DNC account leaves the Verified DB: drop its domains from verifiedDomains
+    // and its leads from verifiedLeadRowIds.
+    const nextVerifiedDomains = (existingDoc?.verifiedDomains || []).map((d) => normalizeDomain(d)).filter(Boolean).filter((d) => !addSet.has(d));
+    const dncLeadRows = new Set((await AccountLeadLink.find({ projectId, accountDomain: { $in: additions } }).select("leadRowId").lean<{ leadRowId?: string }[]>()).map((l) => String(l.leadRowId || "")));
+    const nextVerifiedLeadRowIds = (existingDoc?.verifiedLeadRowIds || []).map((r) => String(r)).filter((r) => r && !dncLeadRows.has(r));
     await AccountsSheet.updateOne(
       { projectId },
       {
-        $set: { manualDnc: merged, manualDncUpdatedAt: new Date(), manualDncUpdatedBy: actor.toLowerCase() },
+        $set: { manualDnc: merged, verifiedDomains: nextVerifiedDomains, verifiedLeadRowIds: nextVerifiedLeadRowIds, manualDncUpdatedAt: new Date(), manualDncUpdatedBy: actor.toLowerCase() },
         $setOnInsert: { projectId, rows: [] },
       },
       { upsert: true },
     );
+    // Immediate flags so the Verified DB reflects the change before the rebuild.
+    await ProjectAccount.updateMany({ projectId, domain: { $in: additions } }, { $set: { dnc: true, verified: false, verifiedAt: null, verifiedBy: "" } }).catch(() => undefined);
+    await AccountLeadLink.updateMany({ projectId, accountDomain: { $in: additions } }, { $set: { verified: false } }).catch(() => undefined);
     void rebuildProjectAccounts(projectId).catch(() => {});
     return NextResponse.json({ ok: true, count: merged.length, added: additions.length, manualDnc: merged });
+  }
+
+  // Remove domains from the DNC list (un-DNC). They stay unverified until re-verified.
+  if (Array.isArray(body.remove)) {
+    const removals = parseRawList(body.remove.join("\n"));
+    if (removals.length === 0) {
+      return NextResponse.json({ error: "no valid domains to remove" }, { status: 400 });
+    }
+    const remSet = new Set(removals);
+    const existingDoc = await AccountsSheet.findOne({ projectId }).select("manualDnc").lean<{ manualDnc?: string[] }>();
+    const next = (existingDoc?.manualDnc || []).map((d) => normalizeDomain(d)).filter(Boolean).filter((d) => !remSet.has(d)).sort();
+    await AccountsSheet.updateOne(
+      { projectId },
+      {
+        $set: { manualDnc: next, manualDncUpdatedAt: new Date(), manualDncUpdatedBy: actor.toLowerCase() },
+        $setOnInsert: { projectId, rows: [] },
+      },
+      { upsert: true },
+    );
+    await ProjectAccount.updateMany({ projectId, domain: { $in: removals } }, { $set: { dnc: false } }).catch(() => undefined);
+    void rebuildProjectAccounts(projectId).catch(() => {});
+    return NextResponse.json({ ok: true, count: next.length, removed: removals.length, manualDnc: next });
   }
 
   const source = typeof body.raw === "string"
