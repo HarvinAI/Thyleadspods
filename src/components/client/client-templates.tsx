@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, RefreshCw, Save, ChevronRight, ChevronDown, LayoutGrid, List as ListIcon, Mail, UserSquare, UserRound, CalendarDays, Folder, FolderPlus, FolderOpen, Check, TrendingUp } from "lucide-react";
-import { htmlToPlainPreview, parseEmailFile, templateBodyToHtml, htmlToReadableText, readableTextToHtml, type Temperature } from "@/lib/templates-helpers";
+import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, RefreshCw, Save, ChevronRight, ChevronDown, LayoutGrid, List as ListIcon, Mail, UserSquare, UserRound, CalendarDays, Folder, FolderPlus, FolderOpen, Check, TrendingUp, Bold, Italic, Underline, List, ListOrdered, RemoveFormatting, Braces } from "lucide-react";
+import { htmlToPlainPreview, parseEmailFile, templateBodyToHtml, readableTextToHtml, type Temperature } from "@/lib/templates-helpers";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { templatesKey } from "@/lib/tab-endpoints";
 import { SkeletonCards } from "@/components/page-loader";
@@ -782,6 +782,130 @@ function statusBadgeStyle(s: Status): { cls: string; dot: React.ReactElement } {
   return { cls: "bg-slate-100 text-slate-600 border-slate-200", dot: <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> };
 }
 
+const TEMPLATE_VARIABLES: Array<{ token: string; label: string }> = [
+  { token: "{{first_name}}", label: "First name" },
+  { token: "{{last_name}}", label: "Last name" },
+  { token: "{{full_name}}", label: "Full name" },
+  { token: "{{email}}", label: "Email" },
+  { token: "{{company_name}}", label: "Company name" },
+  { token: "{{job_title}}", label: "Job title" },
+  { token: "{{phone}}", label: "Phone" },
+  { token: "{{website}}", label: "Website" },
+  { token: "{{linkedin_url}}", label: "LinkedIn URL" },
+  { token: "{{city}}", label: "City" },
+  { token: "{{country}}", label: "Country" },
+  { token: "{{industry}}", label: "Industry" },
+  { token: "%sender-name%", label: "Your name (sender)" },
+  { token: "{{sl_time_of_day}}", label: "Time of day" },
+];
+
+const SIZE_OPTIONS: Array<{ label: string; value: string }> = [
+  { label: "Small", value: "2" },
+  { label: "Normal", value: "3" },
+  { label: "Large", value: "5" },
+  { label: "X-Large", value: "6" },
+];
+
+function TplToolBtn({ onClick, title, children }: { onClick: () => void; title: string; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      // keep the editor selection while clicking the toolbar
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-[#6800FF] transition-colors"
+    >
+      {children}
+    </button>
+  );
+}
+
+function RichBody({ valueHtml, syncKey, onChange }: { valueHtml: string; syncKey: number; onChange: (html: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [varsOpen, setVarsOpen] = useState(false);
+
+  // Uncontrolled editor: seed the DOM on mount and only when the body is set
+  // programmatically (import/upload bumps syncKey) — never on every keystroke,
+  // which would reset the caret.
+  useEffect(() => {
+    if (ref.current && ref.current.innerHTML !== valueHtml) ref.current.innerHTML = valueHtml || "";
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syncKey]);
+
+  const sync = () => onChange(ref.current?.innerHTML || "");
+  const exec = (cmd: string, val?: string) => { ref.current?.focus(); document.execCommand(cmd, false, val); sync(); };
+  const insertText = (text: string) => {
+    ref.current?.focus();
+    document.execCommand("insertText", false, text);
+    sync();
+  };
+
+  return (
+    <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-slate-200 bg-white overflow-hidden focus-within:border-[#6800FF] focus-within:ring-2 focus-within:ring-[#6800FF]/10">
+      <div className="flex items-center gap-0.5 px-2 py-1.5 border-b border-slate-100 bg-slate-50/60 flex-wrap">
+        <TplToolBtn onClick={() => exec("bold")} title="Bold"><Bold size={15} /></TplToolBtn>
+        <TplToolBtn onClick={() => exec("italic")} title="Italic"><Italic size={15} /></TplToolBtn>
+        <TplToolBtn onClick={() => exec("underline")} title="Underline"><Underline size={15} /></TplToolBtn>
+        <span className="w-px h-5 bg-slate-200 mx-1" />
+        <select
+          onMouseDown={(e) => e.stopPropagation()}
+          onChange={(e) => { if (e.target.value) { exec("fontSize", e.target.value); e.target.value = ""; } }}
+          defaultValue=""
+          title="Text size"
+          className="h-7 text-[11.5px] font-medium text-slate-600 bg-white border border-slate-200 rounded-md px-1.5 focus:outline-none focus:border-[#6800FF] cursor-pointer"
+        >
+          <option value="" disabled>Size</option>
+          {SIZE_OPTIONS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+        </select>
+        <span className="w-px h-5 bg-slate-200 mx-1" />
+        <TplToolBtn onClick={() => exec("insertUnorderedList")} title="Bullet list"><List size={15} /></TplToolBtn>
+        <TplToolBtn onClick={() => exec("insertOrderedList")} title="Numbered list"><ListOrdered size={15} /></TplToolBtn>
+        <TplToolBtn onClick={() => exec("removeFormat")} title="Clear formatting"><RemoveFormatting size={15} /></TplToolBtn>
+        <span className="w-px h-5 bg-slate-200 mx-1" />
+        <div className="relative">
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setVarsOpen((v) => !v)}
+            className="inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11.5px] font-semibold text-[#6800FF] hover:bg-[#f0e6ff] transition-colors"
+            title="Insert a personalization variable"
+          >
+            <Braces size={13} /> Variables <ChevronDown size={12} />
+          </button>
+          {varsOpen && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setVarsOpen(false)} />
+              <div className="absolute z-20 mt-1 left-0 w-56 max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg py-1">
+                {TEMPLATE_VARIABLES.map((v) => (
+                  <button
+                    key={v.token}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => { insertText(v.token); setVarsOpen(false); }}
+                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center justify-between gap-2"
+                  >
+                    <span className="text-[12px] text-slate-700">{v.label}</span>
+                    <span className="text-[10.5px] font-mono text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5 shrink-0">{v.token}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+      <div
+        ref={ref}
+        contentEditable
+        suppressContentEditableWarning
+        onInput={sync}
+        data-placeholder="Hi {{first_name}}, — write your email and use the toolbar to format it."
+        className="reply-editor tpl-body-editor flex-1 min-h-[260px] overflow-y-auto px-3.5 py-3 text-[13.5px] leading-relaxed text-slate-800 focus:outline-none"
+      />
+    </div>
+  );
+}
+
 function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, smartleadConfigured, onClose, onSaved }: {
   projectId: string;
   actorEmail: string;
@@ -795,7 +919,8 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
   const [mode, setMode] = useState<"paste" | "upload" | "smartlead">("paste");
   const [name, setName] = useState(editing?.name || "");
   const [subject, setSubject] = useState(editing?.subject || "");
-  const [body, setBody] = useState(htmlToReadableText(editing?.body || ""));
+  const [body, setBody] = useState(editing?.body || "");
+  const [bodySync, setBodySync] = useState(0);
   const [description, setDescription] = useState(editing?.description || "");
   const [tagsInput, setTagsInput] = useState((editing?.tags || []).filter((x) => !HIDDEN_LABEL.test(x)).join(", "));
   const [segment, setSegment] = useState(editing?.segment || "");
@@ -819,7 +944,8 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
       const parsed = parseEmailFile(text, ext);
       if (!name) setName(file.name.replace(/\.[^.]+$/, ""));
       if (parsed.subject && !subject) setSubject(parsed.subject);
-      setBody(htmlToReadableText(parsed.body));
+      setBody(/<[a-z][\s\S]*>/i.test(parsed.body) ? parsed.body : readableTextToHtml(parsed.body));
+      setBodySync((v) => v + 1);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Failed to read file");
     } finally {
@@ -849,7 +975,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
       setName(`${camp?.name || "Campaign"} · Step ${step.seq_number ?? 1}`);
     }
     if (step.subject) setSubject(step.subject);
-    if (step.email_body) setBody(htmlToReadableText(step.email_body));
+    if (step.email_body) { setBody(step.email_body); setBodySync((v) => v + 1); }
     if (smartleadPickerCampaign && !linkedIds.includes(smartleadPickerCampaign)) {
       setLinkedIds([...linkedIds, smartleadPickerCampaign]);
     }
@@ -867,7 +993,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
         id: editing?.id,
         name: name.trim(),
         subject,
-        body: readableTextToHtml(body),
+        body,
         description,
         tags,
         status,
@@ -1024,14 +1150,9 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4 items-stretch" style={{ minHeight: "440px" }}>
-                <div className="flex flex-col">
+                <div className="flex flex-col min-h-0">
                   <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Write your email</span>
-                  <textarea
-                    value={body}
-                    onChange={(e) => setBody(e.target.value)}
-                    placeholder={"Type your email normally.\n\nHi {{first_name}},\n\nUse {{variables}} for personalization, and { option A | option B } for spintax."}
-                    className="flex-1 w-full px-3.5 py-3 text-[13.5px] leading-relaxed bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 resize-none"
-                  />
+                  <RichBody valueHtml={body} syncKey={bodySync} onChange={setBody} />
                 </div>
                 <div className="flex flex-col">
                   <span className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400 mb-1">{previewMode === "readable" ? "Preview" : "Preview · example contact"}</span>
@@ -1043,7 +1164,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                             Subject: <span className="text-slate-900 font-semibold" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(subject, previewMode === "readable" ? "chips" : "sample") }} />
                           </div>
                         )}
-                        <div className="tpl-email-preview [&_div]:min-h-[0.5em]" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(readableTextToHtml(body), previewMode === "readable" ? "chips" : "sample") }} />
+                        <div className="tpl-email-preview [&_div]:min-h-[0.5em]" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(body, previewMode === "readable" ? "chips" : "sample") }} />
                       </>
                     ) : (
                       <p className="text-[13px] text-slate-400 italic">Your email preview will appear here as you type.</p>
@@ -1053,7 +1174,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
               </div>
               <p className="text-[10.5px] text-slate-400 mt-1.5">
                 {previewMode === "readable"
-                  ? "Type normally — line breaks become paragraphs on save. {{variables}} show as chips; { A | B } spintax is collapsed to its first option in the preview."
+                  ? "Use the toolbar for bold, size, and bullets. Insert {{variables}} from the Variables menu; { A | B } spintax collapses to its first option in the preview."
                   : "Right pane rendered with sample contact values. Actual sends use each lead's real data."}
               </p>
             </div>
