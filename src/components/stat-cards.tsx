@@ -40,13 +40,30 @@ export default function StatCards({ selectedMonths, selectedYear }: StatCardsPro
     return stats;
   }, [details, selectedMonths, selectedYear]);
 
-  const totalProjects = projects.length;
-  const totalTarget = projects.reduce((s, p) => s + p.monthlyTargetInternal, 0);
+  // Which clients count for the selected month(s): only those with activity that
+  // month. Different clients (and therefore targets) exist in different months, so
+  // the cards must scope to the month — not aggregate every project unconditionally.
+  const activeIds = useMemo(() => {
+    if (selectedMonths.length === 0) return null;
+    const s = new Set<string>();
+    for (const [projectId, list] of Object.entries(details)) {
+      if (list.some((d) => selectedMonths.includes(d.month) && d.year === selectedYear)) s.add(projectId);
+    }
+    return s;
+  }, [details, selectedMonths, selectedYear]);
+
+  const scopedProjects = useMemo(
+    () => (activeIds ? projects.filter((p) => activeIds.has(p.id)) : projects),
+    [projects, activeIds],
+  );
+
+  const totalProjects = scopedProjects.length;
+  const totalTarget = scopedProjects.reduce((s, p) => s + p.monthlyTargetInternal, 0);
   const totalCompleted = projectStats
-    ? projects.reduce((s, p) => s + (projectStats[p.id]?.completed || 0), 0)
-    : projects.reduce((s, p) => s + (p.meetingCompleted || 0), 0);
+    ? scopedProjects.reduce((s, p) => s + (projectStats[p.id]?.completed || 0), 0)
+    : scopedProjects.reduce((s, p) => s + (p.meetingCompleted || 0), 0);
   const avgCompletion = totalTarget > 0 ? Math.round((totalCompleted / totalTarget) * 100) : 0;
-  const atRisk = projects.filter((p) => {
+  const atRisk = scopedProjects.filter((p) => {
     const expected = getExpectedMeetingsToDate(p.monthlyTargetInternal);
     if (expected === 0) return false;
     const done = projectStats ? (projectStats[p.id]?.completed || 0) : (p.meetingCompleted || 0);

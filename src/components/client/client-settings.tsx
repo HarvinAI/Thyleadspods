@@ -3,6 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ShieldOff, Loader2, Plus, UploadCloud, FileText, Download, Trash2, Search, Receipt, ChevronLeft, ChevronRight } from "lucide-react";
 
+function DomainFavicon({ domain }: { domain: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed || !domain) {
+    return <span className="w-4 h-4 rounded-sm bg-slate-200 text-slate-500 text-[9px] font-bold flex items-center justify-center shrink-0">{(domain || "?").charAt(0).toUpperCase()}</span>;
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32`} alt="" onError={() => setFailed(true)} className="w-4 h-4 rounded-sm object-contain shrink-0" />
+  );
+}
+
 function SettingsLogo({ name, logoUrl, websiteUrl }: { name?: string; logoUrl?: string; websiteUrl?: string }) {
   const domain = (() => {
     const w = (websiteUrl || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "");
@@ -51,15 +62,73 @@ function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
+function PlanBadge({ projectId, actorEmail, isStaff }: { projectId: string; actorEmail: string; isStaff: boolean }) {
+  const [plan, setPlan] = useState("");
+  const [seats, setSeats] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [pDraft, setPDraft] = useState("");
+  const [sDraft, setSDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const r = await fetch(`/api/portal/plan?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+        const j = await r.json();
+        if (!cancelled && r.ok) { setPlan(j.plan || "custom"); setSeats(j.seats || 0); }
+      } catch { /* ignore */ } finally { if (!cancelled) setLoaded(true); }
+    })();
+    return () => { cancelled = true; };
+  }, [projectId, actorEmail]);
+
+  async function save() {
+    setSaving(true);
+    try {
+      const r = await fetch("/api/portal/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, plan: pDraft.trim(), seats: Number(sDraft) || 0 }) });
+      const j = await r.json();
+      if (r.ok) { setPlan(j.plan); setSeats(j.seats); setEditing(false); }
+    } finally { setSaving(false); }
+  }
+
+  if (!loaded) return null;
+  const label = plan ? plan.charAt(0).toUpperCase() + plan.slice(1) : "Custom";
+
+  if (editing) {
+    return (
+      <div className="flex items-center gap-1.5 shrink-0">
+        <input value={pDraft} onChange={(e) => setPDraft(e.target.value)} placeholder="Plan" className="w-28 px-2 py-1 text-[12px] border border-slate-200 rounded-md focus:outline-none focus:border-[#6800FF]" />
+        <input value={sDraft} onChange={(e) => setSDraft(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Seats" className="w-16 px-2 py-1 text-[12px] border border-slate-200 rounded-md focus:outline-none focus:border-[#6800FF]" />
+        <button onClick={save} disabled={saving} className="px-2 py-1 text-[12px] font-semibold text-white bg-[#6800FF] rounded-md disabled:opacity-50">{saving ? <Loader2 size={12} className="animate-spin" /> : "Save"}</button>
+        <button onClick={() => setEditing(false)} className="px-2 py-1 text-[12px] font-semibold text-slate-500">Cancel</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="shrink-0 text-right">
+      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Plan</p>
+      <div className="flex items-center gap-1.5 justify-end mt-0.5">
+        <span className="inline-flex items-center px-2.5 py-1 text-[12px] font-semibold text-[#6800FF] bg-[#f0e6ff] rounded-full">{label}{seats > 0 ? ` · ${seats} seats` : ""}</span>
+        {isStaff && (
+          <button onClick={() => { setPDraft(plan); setSDraft(String(seats)); setEditing(true); }} className="text-[11px] font-semibold text-slate-400 hover:text-[#6800FF]">Edit</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function ClientSettings({ projectId, actorEmail, isStaff, clientName, logoUrl, websiteUrl }: { projectId: string; actorEmail: string; isStaff: boolean; clientName?: string; logoUrl?: string; websiteUrl?: string }) {
   return (
     <div className="w-full space-y-5">
       <div className="flex items-center gap-3.5 bg-white border border-slate-200 rounded-xl px-5 py-4">
         <SettingsLogo name={clientName} logoUrl={logoUrl} websiteUrl={websiteUrl} />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="text-[18px] font-bold text-slate-900 tracking-tight leading-tight truncate">{clientName || "Settings"}</h1>
           <p className="text-[12.5px] text-slate-500 mt-0.5">Settings &amp; preferences — invoices and Do-Not-Contact list.</p>
         </div>
+        <PlanBadge projectId={projectId} actorEmail={actorEmail} isStaff={isStaff} />
       </div>
       <InvoicesSection projectId={projectId} actorEmail={actorEmail} isStaff={isStaff} />
       <DncSection projectId={projectId} actorEmail={actorEmail} />
@@ -171,7 +240,12 @@ function DncSection({ projectId, actorEmail }: { projectId: string; actorEmail: 
                   {rows.map((d, i) => (
                     <tr key={d} className="hover:bg-slate-50/70">
                       <td className="px-4 py-1.5 text-slate-400 tabular-nums">{start + i + 1}</td>
-                      <td className="px-4 py-1.5 font-medium text-slate-800 font-mono">{d}</td>
+                      <td className="px-4 py-1.5 font-medium text-slate-800">
+                        <span className="inline-flex items-center gap-2 min-w-0">
+                          <DomainFavicon domain={d} />
+                          <span className="font-mono truncate">{d}</span>
+                        </span>
+                      </td>
                       <td className="px-4 py-1.5 text-right">
                         <button onClick={() => post({ remove: [d] })} disabled={busy} className="inline-flex items-center gap-1 px-2 py-1 text-[11.5px] font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-md disabled:opacity-50 transition-colors">
                           <Trash2 size={12} /> Remove
