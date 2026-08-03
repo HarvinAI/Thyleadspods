@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
-import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown } from "lucide-react";
+import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown, Settings as SettingsIcon } from "lucide-react";
 import { isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import CompanyAvatar from "@/components/company-avatar";
@@ -22,6 +22,7 @@ import OrgMemberDetail from "@/components/client/org-member-detail";
 import { ORG_OUTCOME_LABEL, outcomePillClass } from "@/lib/meeting-status";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
+import ClientSettings from "@/components/client/client-settings";
 import LookalikeSection from "@/components/client/lookalike-section";
 import AccountIntelligence from "@/components/client/account-intelligence";
 import ReportsOverview from "@/components/reports/reports-overview";
@@ -282,7 +283,10 @@ export default function ClientPortal() {
     const front: PortalTab[] = [];
     if (teamEnabled && (isOrgAdmin || isMember)) front.push("team");
     if (teamEnabled && isOrgAdmin) front.push("orgmembers");
-    return [...front, ...rest];
+    // Settings (DNC list + invoices) is always available to the main client login,
+    // never to invited members.
+    const tail: PortalTab[] = isMember ? [] : ["settings"];
+    return [...front, ...rest, ...tail];
   }, [project, user?.orgRole]);
   // The "Assign to member" control in Meeting Details is only meaningful for an
   // Org Admin who can actually see BOTH the Dashboard and Members tabs — a client
@@ -505,6 +509,7 @@ export default function ClientPortal() {
     onboarding: ClipboardCheck,
     team: LayoutDashboard,
     orgmembers: Users,
+    settings: SettingsIcon,
   };
   const COUNT_FOR_TAB: Partial<Record<PortalTab, number>> = {
     meetings: meetings.length,
@@ -665,7 +670,7 @@ export default function ClientPortal() {
         ) : linkedinActive ? (
           <HeyReachDashboard projectId={projectId} actorEmail={user.email} />
         ) : (<>
-        {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && safeTab !== "accounts" && safeTab !== "leads" && safeTab !== "team" && safeTab !== "orgmembers" && (
+        {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && safeTab !== "accounts" && safeTab !== "leads" && safeTab !== "team" && safeTab !== "orgmembers" && safeTab !== "settings" && (
           <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
             <div>
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
@@ -864,6 +869,10 @@ export default function ClientPortal() {
 
         {safeTab === "mailboxes" && projectId && (
           <ClientMailboxes projectId={projectId} clientName={user.name} actorEmail="" />
+        )}
+
+        {safeTab === "settings" && projectId && (
+          <ClientSettings projectId={projectId} actorEmail={user.email} isStaff={user.role === "superadmin" || user.role === "admin"} />
         )}
 
         {safeTab === "onboarding" && projectId && (

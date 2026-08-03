@@ -1617,6 +1617,7 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
     onboarding: "Onboarding form + project document uploads",
     team: "Org Admin dashboard — team performance (shown only to the client's Org Admin)",
     orgmembers: "Org Admin's Members tab — invite team members & manage seats (auto-shown with Dashboard)",
+    settings: "DNC list management + invoice downloads (always shown to the client)",
   };
 
   function toggle(tab: PortalTab) {

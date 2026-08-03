@@ -10,13 +10,19 @@ import { normalizeDomain } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
 import { rebuildProjectAccounts } from "@/lib/accounts-collection";
 
-async function actorRole(email: string): Promise<string> {
+async function actorInfo(email: string): Promise<{ role: string; projectId: string }> {
   const e = (email || "").toLowerCase().trim();
-  if (!e) return "";
-  if (e === SUPERADMIN_EMAIL) return "superadmin";
+  if (!e) return { role: "", projectId: "" };
+  if (e === SUPERADMIN_EMAIL) return { role: "superadmin", projectId: "" };
   await connectDB();
-  const u = await UserModel.findOne({ email: e }).select("role").lean<{ role?: string }>();
-  return u?.role || "";
+  const u = await UserModel.findOne({ email: e }).select("role projectId").lean<{ role?: string; projectId?: string }>();
+  return { role: u?.role || "", projectId: u?.projectId || "" };
+}
+
+// The client may manage the DNC list for their own project; staff for any project.
+function canManageDnc(info: { role: string; projectId: string }, projectId: string): boolean {
+  if (info.role === "superadmin" || info.role === "admin" || info.role === "pod") return true;
+  return info.role === "client" && !!projectId && info.projectId === projectId;
 }
 
 function parseRawList(raw: string): string[] {
@@ -33,14 +39,13 @@ export async function POST(req: NextRequest) {
   catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
   const actor = String(body.actor || "");
-  const role = await actorRole(actor);
-  if (role !== "superadmin" && role !== "admin" && role !== "pod") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
   const projectId = String(body.projectId || "").trim();
   if (!projectId) {
     return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  }
+  const info = await actorInfo(actor);
+  if (!canManageDnc(info, projectId)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   await connectDB();
@@ -125,4 +130,23 @@ export async function POST(req: NextRequest) {
 
   void rebuildProjectAccounts(projectId).catch(() => {});
   return NextResponse.json({ ok: true, count: manualDnc.length, manualDnc });
+}
+
+export async function GET(req: NextRequest) {
+  const actor = (req.nextUrl.searchParams.get("actor") || "").trim();
+  const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
+  if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  const info = await actorInfo(actor);
+  if (!canManageDnc(info, projectId)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  await connectDB();
+  const sheet = await AccountsSheet.findOne({ projectId }).select("manualDnc manualDncUpdatedAt manualDncUpdatedBy").lean<{ manualDnc?: string[]; manualDncUpdatedAt?: Date; manualDncUpdatedBy?: string }>();
+  const manualDnc = (sheet?.manualDnc || []).map((d) => normalizeDomain(d)).filter(Boolean).sort();
+  return NextResponse.json({
+    manualDnc,
+    count: manualDnc.length,
+    updatedAt: sheet?.manualDncUpdatedAt ? sheet.manualDncUpdatedAt.toISOString() : null,
+    updatedBy: sheet?.manualDncUpdatedBy || "",
+  });
 }
