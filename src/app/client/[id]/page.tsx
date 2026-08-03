@@ -37,6 +37,8 @@ import ClientTemplates from "@/components/client/client-templates";
 import { PageLoader } from "@/components/page-loader";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboarding from "@/components/client/client-onboarding";
+import ClientSettings from "@/components/client/client-settings";
+import { Settings as SettingsIcon } from "lucide-react";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 import ReportsOverview from "@/components/reports/reports-overview";
 import AccountIntelligence from "@/components/client/account-intelligence";
@@ -198,7 +200,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     const resolved = (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
     return resolved === "accounts" || resolved === "leads" ? "lead-building" as const : resolved;
   })();
-  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "look-a-like" | "intelligence" | "templates" | "reports" | "mailboxes" | "onboarding" | "linkedin">(initialTab);
+  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "look-a-like" | "intelligence" | "templates" | "reports" | "mailboxes" | "onboarding" | "linkedin" | "settings">(initialTab);
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
   const focusMeetingId = searchParams.get("meeting");
@@ -678,6 +680,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 ...(isPod ? [{ key: "linkedin" as const, label: "LinkedIn", icon: Users }] : []),
                 { key: "mailboxes" as const, label: "Mailboxes", icon: Mail },
                 ...(canViewOnboarding ? [{ key: "onboarding" as const, label: "Onboarding", icon: ClipboardCheck }] : []),
+                { key: "settings" as const, label: "Settings", icon: SettingsIcon },
               ]).map((t) => {
                 const Icon = t.icon;
                 const active = activeTab === t.key;
@@ -1544,6 +1547,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           <div style={{ display: activeTab === "linkedin" ? undefined : "none" }}>
             <HeyReachDashboard projectId={project.id} actorEmail={user?.email || ""} />
           </div>
+        )}
+
+        {activeTab === "settings" && project && (
+          <ClientSettings projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} isStaff={user?.role === "superadmin" || user?.role === "admin"} />
         )}
 
         {activeTab === "onboarding" && project && canViewOnboarding && (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ShieldOff, Loader2, Plus, X, UploadCloud, FileText, Download, Trash2, Search, Receipt } from "lucide-react";
+import { ShieldOff, Loader2, Plus, UploadCloud, FileText, Download, Trash2, Search, Receipt, ChevronLeft, ChevronRight } from "lucide-react";
 
 type InvoiceDoc = {
   id: string;
@@ -11,6 +11,8 @@ type InvoiceDoc = {
   description: string;
   uploadedAt: string;
 };
+
+const PAGE_SIZE = 50;
 
 function fmtBytes(n: number): string {
   if (!n) return "";
@@ -24,12 +26,12 @@ function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export default function ClientSettings({ projectId, actorEmail, isStaff }: { projectId: string; actorEmail: string; isStaff: boolean }) {
+export default function ClientSettings({ projectId, actorEmail, isStaff, clientName }: { projectId: string; actorEmail: string; isStaff: boolean; clientName?: string }) {
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="w-full space-y-6">
       <div>
         <h1 className="text-[20px] font-bold text-slate-900 tracking-tight">Settings</h1>
-        <p className="text-[13px] text-slate-500 mt-0.5">Manage your Do-Not-Contact list and download your invoices.</p>
+        <p className="text-[13px] text-slate-500 mt-0.5">{clientName ? `Preferences for ${clientName}. ` : ""}Manage the Do-Not-Contact list and invoices.</p>
       </div>
       <DncSection projectId={projectId} actorEmail={actorEmail} />
       <InvoicesSection projectId={projectId} actorEmail={actorEmail} isStaff={isStaff} />
@@ -43,6 +45,7 @@ function DncSection({ projectId, actorEmail }: { projectId: string; actorEmail: 
   const [busy, setBusy] = useState(false);
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
   const [err, setErr] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -81,6 +84,11 @@ function DncSection({ projectId, actorEmail }: { projectId: string; actorEmail: 
   }
 
   const filtered = useMemo(() => (search ? list.filter((d) => d.includes(search.toLowerCase())) : list), [list, search]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const start = safePage * PAGE_SIZE;
+  const rows = filtered.slice(start, start + PAGE_SIZE);
+  useEffect(() => { setPage(0); }, [search]);
 
   return (
     <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -88,9 +96,9 @@ function DncSection({ projectId, actorEmail }: { projectId: string; actorEmail: 
         <span className="w-9 h-9 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0"><ShieldOff size={17} /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-[15px] font-bold text-slate-900">Do-Not-Contact list</h2>
-          <p className="text-[12px] text-slate-500 mt-0.5">Domains here are excluded from outreach and never enter the Verified Database. Add companies you can&apos;t contact.</p>
+          <p className="text-[12px] text-slate-500 mt-0.5">Domains here are excluded from outreach and never enter the Verified Database.</p>
         </div>
-        <span className="shrink-0 text-[11px] font-semibold text-slate-500 bg-slate-100 rounded-full px-2.5 py-1 tabular-nums">{list.length}</span>
+        <span className="shrink-0 text-[11px] font-semibold text-slate-500 bg-slate-100 rounded-full px-2.5 py-1 tabular-nums">{list.length.toLocaleString()}</span>
       </div>
 
       <div className="px-5 py-4 space-y-3">
@@ -109,31 +117,56 @@ function DncSection({ projectId, actorEmail }: { projectId: string; actorEmail: 
             <UploadCloud size={14} /> Upload list
           </button>
           <input ref={fileRef} type="file" accept=".csv,.txt" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); }} />
+          <div className="relative flex-1 min-w-[180px]">
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search domains…" className="w-full pl-8 pr-3 py-2 text-[12.5px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-[#6800FF]" />
+          </div>
         </div>
         {err && <p className="text-[12px] text-rose-600">{err}</p>}
 
-        {list.length > 0 && (
-          <div className="relative">
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search the list…" className="w-full pl-8 pr-3 py-1.5 text-[12.5px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-[#6800FF]" />
-          </div>
-        )}
-
         {loading ? (
-          <div className="py-8 text-center text-slate-400"><Loader2 size={16} className="animate-spin inline" /></div>
+          <div className="py-10 text-center text-slate-400"><Loader2 size={16} className="animate-spin inline" /></div>
         ) : filtered.length === 0 ? (
-          <p className="py-6 text-center text-[12.5px] text-slate-400">{search ? "No matches." : "No domains on the DNC list yet."}</p>
+          <p className="py-8 text-center text-[12.5px] text-slate-400">{search ? "No matches." : "No domains on the DNC list yet."}</p>
         ) : (
-          <div className="flex flex-wrap gap-1.5">
-            {filtered.map((d) => (
-              <span key={d} className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 text-[12px] font-medium text-slate-700 bg-slate-100 rounded-full">
-                {d}
-                <button onClick={() => post({ remove: [d] })} disabled={busy} title="Remove from DNC" className="p-0.5 rounded-full text-slate-400 hover:text-rose-600 hover:bg-white disabled:opacity-50">
-                  <X size={12} />
-                </button>
-              </span>
-            ))}
-          </div>
+          <>
+            <div className="overflow-x-auto rounded-lg border border-slate-200">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
+                    <th className="px-4 py-2.5 w-14">#</th>
+                    <th className="px-4 py-2.5">Domain</th>
+                    <th className="px-4 py-2.5 w-28 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-[13px]">
+                  {rows.map((d, i) => (
+                    <tr key={d} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-2 text-slate-400 tabular-nums">{start + i + 1}</td>
+                      <td className="px-4 py-2 font-medium text-slate-800 font-mono">{d}</td>
+                      <td className="px-4 py-2 text-right">
+                        <button onClick={() => post({ remove: [d] })} disabled={busy} className="inline-flex items-center gap-1 px-2 py-1 text-[11.5px] font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-md disabled:opacity-50 transition-colors">
+                          <Trash2 size={12} /> Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <p className="text-[11.5px] text-slate-500 tabular-nums">
+                Showing {start + 1}–{Math.min(start + PAGE_SIZE, filtered.length)} of {filtered.length.toLocaleString()}
+              </p>
+              {pageCount > 1 && (
+                <div className="flex items-center gap-1">
+                  <button onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={safePage === 0} className="p-1.5 rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-40"><ChevronLeft size={14} /></button>
+                  <span className="text-[11.5px] font-semibold text-slate-600 tabular-nums px-2">{safePage + 1} / {pageCount}</span>
+                  <button onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))} disabled={safePage >= pageCount - 1} className="p-1.5 rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-40"><ChevronRight size={14} /></button>
+                </div>
+              )}
+            </div>
+          </>
         )}
       </div>
     </section>
@@ -210,25 +243,44 @@ function InvoicesSection({ projectId, actorEmail, isStaff }: { projectId: string
             <p className="text-[12.5px] text-slate-400">No invoices yet.</p>
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100">
-            {docs.map((d) => (
-              <li key={d.id} className="flex items-center gap-3 py-2.5">
-                <span className="w-8 h-8 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center shrink-0"><FileText size={15} /></span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-semibold text-slate-800 truncate">{d.name}</p>
-                  <p className="text-[11px] text-slate-400">{fmtDate(d.uploadedAt)}{d.size ? ` · ${fmtBytes(d.size)}` : ""}</p>
-                </div>
-                <a href={`/api/portal/documents/${d.id}?download=1`} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold text-[#6800FF] bg-[#f0e6ff] hover:bg-[#e2d0ff] rounded-lg transition-colors">
-                  <Download size={13} /> Download
-                </a>
-                {isStaff && (
-                  <button onClick={() => remove(d.id)} title="Delete invoice" className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50">
-                    <Trash2 size={13} />
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className="overflow-x-auto rounded-lg border border-slate-200">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="px-4 py-2.5">Invoice</th>
+                  <th className="px-4 py-2.5 w-32">Date</th>
+                  <th className="px-4 py-2.5 w-24">Size</th>
+                  <th className="px-4 py-2.5 w-40 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-[13px]">
+                {docs.map((d) => (
+                  <tr key={d.id} className="hover:bg-slate-50/70">
+                    <td className="px-4 py-2.5">
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <FileText size={14} className="text-slate-400 shrink-0" />
+                        <span className="font-medium text-slate-800 truncate">{d.name}</span>
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-500 tabular-nums">{fmtDate(d.uploadedAt)}</td>
+                    <td className="px-4 py-2.5 text-slate-500 tabular-nums">{fmtBytes(d.size)}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <a href={`/api/portal/documents/${d.id}?download=1`} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold text-[#6800FF] bg-[#f0e6ff] hover:bg-[#e2d0ff] rounded-lg transition-colors">
+                          <Download size={13} /> Download
+                        </a>
+                        {isStaff && (
+                          <button onClick={() => remove(d.id)} title="Delete invoice" className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50">
+                            <Trash2 size={13} />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </section>
