@@ -157,13 +157,15 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
       if (!code || !/^LD-/.test(code)) { leadSeq += 1; code = `LD-${pad(leadSeq)}`; }
       leadCodes[ld.key] = code;
       const carry = prevCampaignByCode.get(code) || { campaignIds: [], campaignNames: {}, inCampaignAt: null, stage: "icp_in_progress", addedAt: null, verified: false, dnc: false };
-      // verified is derived from the persistent source-of-truth list (immune to this
-      // delete+reinsert); fall back to the carried flag for leads verified before it existed.
-      // A DNC lead is never in the Verified DB — unsubscribes/opt-outs drop out.
-      const verified = (verifiedRowIds.has(ld.rowId) || carry.verified) && !carry.dnc;
       // stage from the persistent source-of-truth map (immune to this remap); fall back
       // to the carried stage for leads moved before the map existed.
       const stage = leadStages[ld.rowId] || carry.stage || "icp_in_progress";
+      // The Verified DB IS the Final Lead List: a lead pushed to it (in the list) only
+      // counts while it's still at the "final" stage — if it leaves the Final Lead List
+      // it drops out of the Verified DB. Legacy verified leads (verified before the list
+      // existed, so not in it) are kept as-is for backward compatibility. DNC never verified.
+      const inList = verifiedRowIds.has(ld.rowId);
+      const verified = ((inList && stage === "final") || (carry.verified && !inList)) && !carry.dnc;
       docs.push({ projectId, accountId: acct.code, accountDomain: acct.domain, leadId: code, leadRowId: ld.rowId, name: ld.name, title: ld.title, email: ld.email, ...carry, verified, stage, addedAt: carry.addedAt || buildNow });
       (leadLinksByDomain[acctKey] ||= []).push({ id: ld.rowId, code, name: ld.name, title: ld.title, email: ld.email });
     }

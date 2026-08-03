@@ -39,18 +39,25 @@ export async function POST(req: NextRequest) {
   // keyed by stable leadRowId. buildAccountLeadLinks re-derives each link's stage from
   // this, so the background delete+reinsert remap can never revert a lead's stage
   // (e.g. Final Lead List → ICP Enrichment) — the bug this fixes.
-  const sheet = await AccountsSheet.findOne({ projectId }).select("leadStages").lean<{ leadStages?: Record<string, string> }>();
+  const sheet = await AccountsSheet.findOne({ projectId }).select("leadStages verifiedLeadRowIds").lean<{ leadStages?: Record<string, string>; verifiedLeadRowIds?: string[] }>();
   const stages: Record<string, string> = { ...(sheet?.leadStages || {}) };
   for (const r of rowIds) { stages[r] = stage; }
+  const sheetSet: Record<string, unknown> = { leadStages: stages };
+  // The Verified DB IS the Final Lead List — moving a lead to any other stage removes
+  // it from the Verified DB.
+  if (stage !== "final") {
+    const rem = new Set(rowIds);
+    sheetSet.verifiedLeadRowIds = (sheet?.verifiedLeadRowIds || []).map((r) => String(r)).filter((r) => r && !rem.has(r));
+  }
   await AccountsSheet.updateOne(
     { projectId },
-    { $set: { leadStages: stages }, $setOnInsert: { projectId, rows: [] } },
+    { $set: sheetSet, $setOnInsert: { projectId, rows: [] } },
     { upsert: true },
   );
 
   const res = await AccountLeadLink.updateMany(
     { projectId, leadRowId: { $in: rowIds } },
-    { $set: { stage } },
+    { $set: { stage, ...(stage !== "final" ? { verified: false } : {}) } },
   );
   return NextResponse.json({ ok: true, stage, matched: res.matchedCount, modified: res.modifiedCount });
 }

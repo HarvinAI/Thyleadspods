@@ -17,6 +17,35 @@ async function isSuperadmin(email: string): Promise<boolean> {
   return u?.role === "superadmin";
 }
 
+// Reconcile: drop from the verified list (and un-verify) any lead that's in the list
+// but not at the "final" stage — orphans left by the fixed stage-revert bug.
+export async function POST(req: NextRequest) {
+  let body: { actor?: string; projectId?: string; confirm?: boolean };
+  try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
+  const actor = String(body.actor || "").toLowerCase().trim();
+  if (!(await isSuperadmin(actor))) return NextResponse.json({ error: "Forbidden — superadmin only" }, { status: 403 });
+  const projectId = String(body.projectId || "").trim();
+  if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  if (!body.confirm) return NextResponse.json({ error: "confirm required" }, { status: 400 });
+  await connectDB();
+
+  const sheet = await AccountsSheet.findOne({ projectId }).select("verifiedLeadRowIds").lean<{ verifiedLeadRowIds?: string[] }>();
+  const listSet = new Set((sheet?.verifiedLeadRowIds || []).map((r) => String(r)));
+  if (listSet.size === 0) return NextResponse.json({ ok: true, removed: 0, kept: 0, note: "no source-of-truth list for this project" });
+
+  // Final-stage row ids for this project.
+  const finalLinks = await AccountLeadLink.find({ projectId, stage: "final" }).select("leadRowId").lean<{ leadRowId?: string }[]>();
+  const finalSet = new Set(finalLinks.map((l) => String(l.leadRowId || "")));
+  const keep = Array.from(listSet).filter((r) => finalSet.has(r));
+  const drop = Array.from(listSet).filter((r) => !finalSet.has(r));
+
+  await AccountsSheet.updateOne({ projectId }, { $set: { verifiedLeadRowIds: keep } });
+  if (drop.length > 0) {
+    await AccountLeadLink.updateMany({ projectId, leadRowId: { $in: drop } }, { $set: { verified: false } });
+  }
+  return NextResponse.json({ ok: true, removed: drop.length, kept: keep.length });
+}
+
 export async function GET(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   if (!(await isSuperadmin(actor))) return NextResponse.json({ error: "Forbidden — superadmin only" }, { status: 403 });
