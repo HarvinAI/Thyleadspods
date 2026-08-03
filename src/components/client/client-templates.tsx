@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, RefreshCw, Save, ChevronRight, ChevronDown, LayoutGrid, List as ListIcon, Mail, UserSquare, UserRound, CalendarDays, Folder, FolderPlus, FolderOpen, Check, TrendingUp, Bold, Italic, Underline, List, ListOrdered, RemoveFormatting, Braces } from "lucide-react";
+import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, RefreshCw, Save, ChevronRight, ChevronDown, LayoutGrid, List as ListIcon, Mail, UserSquare, UserRound, CalendarDays, Folder, FolderPlus, FolderOpen, Check, TrendingUp } from "lucide-react";
 import { htmlToPlainPreview, parseEmailFile, templateBodyToHtml, readableTextToHtml, type Temperature } from "@/lib/templates-helpers";
+import RichBody from "@/components/rich-body-editor";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { templatesKey } from "@/lib/tab-endpoints";
 import { SkeletonCards } from "@/components/page-loader";
@@ -780,130 +781,6 @@ function statusBadgeStyle(s: Status): { cls: string; dot: React.ReactElement } {
   if (s === "active") return { cls: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> };
   if (s === "paused") return { cls: "bg-amber-50 text-amber-700 border-amber-200", dot: <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> };
   return { cls: "bg-slate-100 text-slate-600 border-slate-200", dot: <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> };
-}
-
-const TEMPLATE_VARIABLES: Array<{ token: string; label: string }> = [
-  { token: "{{first_name}}", label: "First name" },
-  { token: "{{last_name}}", label: "Last name" },
-  { token: "{{full_name}}", label: "Full name" },
-  { token: "{{email}}", label: "Email" },
-  { token: "{{company_name}}", label: "Company name" },
-  { token: "{{job_title}}", label: "Job title" },
-  { token: "{{phone}}", label: "Phone" },
-  { token: "{{website}}", label: "Website" },
-  { token: "{{linkedin_url}}", label: "LinkedIn URL" },
-  { token: "{{city}}", label: "City" },
-  { token: "{{country}}", label: "Country" },
-  { token: "{{industry}}", label: "Industry" },
-  { token: "%sender-name%", label: "Your name (sender)" },
-  { token: "{{sl_time_of_day}}", label: "Time of day" },
-];
-
-const SIZE_OPTIONS: Array<{ label: string; value: string }> = [
-  { label: "Small", value: "2" },
-  { label: "Normal", value: "3" },
-  { label: "Large", value: "5" },
-  { label: "X-Large", value: "6" },
-];
-
-function TplToolBtn({ onClick, title, children }: { onClick: () => void; title: string; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      title={title}
-      // keep the editor selection while clicking the toolbar
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-      className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-[#6800FF] transition-colors"
-    >
-      {children}
-    </button>
-  );
-}
-
-function RichBody({ valueHtml, syncKey, onChange }: { valueHtml: string; syncKey: number; onChange: (html: string) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [varsOpen, setVarsOpen] = useState(false);
-
-  // Uncontrolled editor: seed the DOM on mount and only when the body is set
-  // programmatically (import/upload bumps syncKey) — never on every keystroke,
-  // which would reset the caret.
-  useEffect(() => {
-    if (ref.current && ref.current.innerHTML !== valueHtml) ref.current.innerHTML = valueHtml || "";
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [syncKey]);
-
-  const sync = () => onChange(ref.current?.innerHTML || "");
-  const exec = (cmd: string, val?: string) => { ref.current?.focus(); document.execCommand(cmd, false, val); sync(); };
-  const insertText = (text: string) => {
-    ref.current?.focus();
-    document.execCommand("insertText", false, text);
-    sync();
-  };
-
-  return (
-    <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-slate-200 bg-white overflow-hidden focus-within:border-[#6800FF] focus-within:ring-2 focus-within:ring-[#6800FF]/10">
-      <div className="flex items-center gap-0.5 px-2 py-1.5 border-b border-slate-100 bg-slate-50/60 flex-wrap">
-        <TplToolBtn onClick={() => exec("bold")} title="Bold"><Bold size={15} /></TplToolBtn>
-        <TplToolBtn onClick={() => exec("italic")} title="Italic"><Italic size={15} /></TplToolBtn>
-        <TplToolBtn onClick={() => exec("underline")} title="Underline"><Underline size={15} /></TplToolBtn>
-        <span className="w-px h-5 bg-slate-200 mx-1" />
-        <select
-          onMouseDown={(e) => e.stopPropagation()}
-          onChange={(e) => { if (e.target.value) { exec("fontSize", e.target.value); e.target.value = ""; } }}
-          defaultValue=""
-          title="Text size"
-          className="h-7 text-[11.5px] font-medium text-slate-600 bg-white border border-slate-200 rounded-md px-1.5 focus:outline-none focus:border-[#6800FF] cursor-pointer"
-        >
-          <option value="" disabled>Size</option>
-          {SIZE_OPTIONS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-        </select>
-        <span className="w-px h-5 bg-slate-200 mx-1" />
-        <TplToolBtn onClick={() => exec("insertUnorderedList")} title="Bullet list"><List size={15} /></TplToolBtn>
-        <TplToolBtn onClick={() => exec("insertOrderedList")} title="Numbered list"><ListOrdered size={15} /></TplToolBtn>
-        <TplToolBtn onClick={() => exec("removeFormat")} title="Clear formatting"><RemoveFormatting size={15} /></TplToolBtn>
-        <span className="w-px h-5 bg-slate-200 mx-1" />
-        <div className="relative">
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setVarsOpen((v) => !v)}
-            className="inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11.5px] font-semibold text-[#6800FF] hover:bg-[#f0e6ff] transition-colors"
-            title="Insert a personalization variable"
-          >
-            <Braces size={13} /> Variables <ChevronDown size={12} />
-          </button>
-          {varsOpen && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setVarsOpen(false)} />
-              <div className="absolute z-20 mt-1 left-0 w-56 max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg py-1">
-                {TEMPLATE_VARIABLES.map((v) => (
-                  <button
-                    key={v.token}
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => { insertText(v.token); setVarsOpen(false); }}
-                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center justify-between gap-2"
-                  >
-                    <span className="text-[12px] text-slate-700">{v.label}</span>
-                    <span className="text-[10.5px] font-mono text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5 shrink-0">{v.token}</span>
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-      <div
-        ref={ref}
-        contentEditable
-        suppressContentEditableWarning
-        onInput={sync}
-        data-placeholder="Hi {{first_name}}, — write your email and use the toolbar to format it."
-        className="reply-editor tpl-body-editor flex-1 min-h-[260px] overflow-y-auto px-3.5 py-3 text-[13.5px] leading-relaxed text-slate-800 focus:outline-none"
-      />
-    </div>
-  );
 }
 
 function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, smartleadConfigured, onClose, onSaved }: {

@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeTokens } from "@/lib/templates-helpers";
+import RichBody from "@/components/rich-body-editor";
+
+const toBodyHtml = (b: string): string => (b && !/<[a-z][\s\S]*>/i.test(b) ? readableTextToHtml(b) : (b || ""));
 import dynamic from "next/dynamic";
 
 const ClientLeadsPicker = dynamic(() => import("@/components/client/client-leads"), { ssr: false });
@@ -465,10 +468,10 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
 }
 
 function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, importedLeads, onChange, onBack, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; value: SeqStep[] | null; importedLeads: ReviewLead[]; onChange: (s: SeqStep[]) => void; onBack: () => void; onNext: () => void }) {
-  const [steps, setSteps] = useState<SeqStep[]>(value && value.length ? value : [{ subject: "", body: "", delayDays: 0 }]);
+  const [steps, setSteps] = useState<SeqStep[]>(value && value.length ? value.map((s) => ({ ...s, body: toBodyHtml(s.body) })) : [{ subject: "", body: "", delayDays: 0 }]);
   const [active, setActive] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [focusField, setFocusField] = useState<"subject" | "body">("body");
+  const [bodySync, setBodySync] = useState(0);
   const [preview, setPreview] = useState(false);
   const [tplOpen, setTplOpen] = useState(false);
   const [templates, setTemplates] = useState<Array<{ id: string; name: string; subject: string; body: string }>>([]);
@@ -490,10 +493,10 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
   }
 
   function applyTemplate(t: { subject: string; body: string }) {
-    // Templates are stored as HTML (<div>…</div><br>). Show them as clean,
-    // readable text in the editor instead of raw tags; round-tripped back to
-    // HTML when the sequence is pushed to the sending platform.
-    update(active, { subject: htmlToReadableText(t.subject), body: htmlToReadableText(t.body) });
+    // Templates are stored as HTML; the body keeps its formatting in the rich
+    // editor, the subject is a plain input so we flatten it to readable text.
+    update(active, { subject: htmlToReadableText(t.subject), body: toBodyHtml(t.body) });
+    setBodySync((v) => v + 1);
     setTplOpen(false);
   }
 
@@ -509,11 +512,10 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
     setSteps((prev) => prev.filter((_, idx) => idx !== i));
     setActive((a) => Math.max(0, a >= i ? a - 1 : a));
   }
-  function insertTag(tag: string) {
-    const cur = steps[active];
-    if (!cur) return;
-    if (focusField === "subject") update(active, { subject: (cur.subject || "") + tag });
-    else update(active, { body: (cur.body || "") + tag });
+  function insertSubjectTag(tag: string) {
+    const c = steps[active];
+    if (!c) return;
+    update(active, { subject: (c.subject || "") + tag });
   }
 
   async function save(): Promise<boolean> {
@@ -595,21 +597,28 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
             )}
 
             <div>
-              <label className="block text-[12px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Subject</label>
-              <input value={cur.subject} onFocus={() => setFocusField("subject")} onChange={(e) => update(active, { subject: e.target.value })} className={inputCls} placeholder="Quick question, {{first_name}}" />
-            </div>
-
-            <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-[12px] font-bold uppercase tracking-wider text-slate-500">Body</label>
+                <label className="block text-[12px] font-bold uppercase tracking-wider text-slate-500">Subject</label>
                 <div className="flex items-center gap-1.5">
                   {MERGE_TAGS.map((m) => (
-                    <button key={m.tag} onClick={() => insertTag(m.tag)} title={`Insert ${m.label}`} className="px-2 py-0.5 text-[11px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded">{m.label}</button>
+                    <button key={m.tag} onClick={() => insertSubjectTag(m.tag)} title={`Insert ${m.label} into subject`} className="px-2 py-0.5 text-[11px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded">{m.label}</button>
                   ))}
                 </div>
               </div>
-              <textarea value={cur.body} onFocus={() => setFocusField("body")} onChange={(e) => update(active, { body: e.target.value })} rows={12} className={`${inputCls} resize-none leading-relaxed`} placeholder={"Hi {{first_name}},\n\nI noticed {{company_name}} is …\n\nWorth a quick chat?"} />
-              <p className="text-[11.5px] text-slate-400 mt-1.5">Merge tags like <code>{"{{first_name}}"}</code> are replaced per lead. Basic HTML is supported.</p>
+              <input value={cur.subject} onChange={(e) => update(active, { subject: e.target.value })} className={inputCls} placeholder="Quick question, {{first_name}}" />
+            </div>
+
+            <div className="flex flex-col">
+              <label className="block text-[12px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Body</label>
+              <RichBody
+                key={active}
+                valueHtml={cur.body}
+                syncKey={bodySync}
+                onChange={(html) => update(active, { body: html })}
+                placeholder="Hi {{first_name}}, — write your email and use the toolbar to format it."
+                minHeightClass="min-h-[280px]"
+              />
+              <p className="text-[11.5px] text-slate-400 mt-1.5">Use the toolbar to format, and the <span className="font-semibold text-[#6800FF]">Variables</span> menu to insert merge tags like <code>{"{{first_name}}"}</code> — replaced per lead on send.</p>
             </div>
           </div>
         </div>
@@ -646,7 +655,7 @@ function SequencePreview({ smartleadCampaignId, actorEmail, subject, body, stepL
   const renderedSubject = renderPreview(subject, lead, senderName);
   // Body is edited as readable text (newlines) — render it to HTML so line breaks
   // show as separate lines in the preview instead of collapsing into one block.
-  const renderedBody = sanitizeEmailHtml(readableTextToHtml(renderPreview(htmlToReadableText(body), lead, senderName)));
+  const renderedBody = sanitizeEmailHtml(renderPreview(toBodyHtml(body), lead, senderName));
 
   async function sendTest() {
     const to = window.prompt("Send a test of this email to which address?", actorEmail || "");
@@ -1376,7 +1385,7 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
       const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/test-email`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor: actorEmail, to: to.trim(), subject: renderPreview(step.subject, lead, senderName), body: sanitizeEmailHtml(readableTextToHtml(renderPreview(htmlToReadableText(step.body), lead, senderName))) }),
+        body: JSON.stringify({ actor: actorEmail, to: to.trim(), subject: renderPreview(step.subject, lead, senderName), body: sanitizeEmailHtml(renderPreview(toBodyHtml(step.body), lead, senderName)) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to send");
@@ -1470,7 +1479,7 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
               <span className="text-[14px] font-semibold text-slate-900">{step ? renderPreview(step.subject, lead, senderName) || "(no subject)" : "No sequence yet"}</span>
             </div>
             <div className="px-5 py-5 prose prose-sm max-w-none text-[13.5px] leading-[1.7] text-slate-700 [&_a]:text-[#6800FF] [&_p]:my-2 min-h-[200px]"
-              dangerouslySetInnerHTML={{ __html: step ? (sanitizeEmailHtml(readableTextToHtml(renderPreview(htmlToReadableText(step.body), lead, senderName))) || "<p class='text-slate-400'>This email has no body yet — add one in the Sequences step.</p>") : "<p class='text-slate-400'>No sequence configured. Go back to the Sequences step to write your emails.</p>" }} />
+              dangerouslySetInnerHTML={{ __html: step ? (sanitizeEmailHtml(renderPreview(toBodyHtml(step.body), lead, senderName)) || "<p class='text-slate-400'>This email has no body yet — add one in the Sequences step.</p>") : "<p class='text-slate-400'>No sequence configured. Go back to the Sequences step to write your emails.</p>" }} />
           </div>
         </div>
       </div>
