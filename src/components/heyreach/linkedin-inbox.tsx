@@ -97,10 +97,10 @@ function messagesOf(c: Raw): Msg[] {
   }).filter((m) => m.body);
 }
 
-function Avatar({ name, size = 40, blue = true }: { name: string; size?: number; blue?: boolean }) {
+function Avatar({ name, size = 40 }: { name: string; size?: number; blue?: boolean }) {
   return (
     <span
-      className={`rounded-full flex items-center justify-center font-bold shrink-0 ${blue ? "bg-[#0a66c2]/10 text-[#0a66c2]" : "bg-[#6800FF]/10 text-[#6800FF]"}`}
+      className="rounded-lg flex items-center justify-center font-bold shrink-0 bg-violet-50 border border-violet-200 text-[#6800FF]"
       style={{ width: size, height: size, fontSize: size * 0.38 }}
     >
       {(name || "?").charAt(0).toUpperCase()}
@@ -210,7 +210,7 @@ export function LinkedInInbox({ actorEmail }: { actorEmail: string }) {
   return (
     <div className="h-full flex min-h-0 w-full overflow-hidden">
       {/* Conversation list */}
-      <aside className="w-80 shrink-0 border-r border-slate-200 bg-white flex flex-col min-h-0">
+      <aside className="w-[300px] shrink-0 border-r border-slate-200 bg-white flex flex-col min-h-0">
         <div className="p-3 border-b border-slate-100 shrink-0 flex items-center gap-2">
           <div className="relative flex-1">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -218,7 +218,7 @@ export function LinkedInInbox({ actorEmail }: { actorEmail: string }) {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search conversations…"
-              className="w-full pl-8 pr-2 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#0a66c2]"
+              className="w-full pl-8 pr-2 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
             />
           </div>
           <button onClick={() => void load()} title="Refresh" className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 shrink-0">
@@ -243,16 +243,16 @@ export function LinkedInInbox({ actorEmail }: { actorEmail: string }) {
                   <li key={id}>
                     <button
                       onClick={() => { setSelectedId(id); setSendErr(""); }}
-                      className={`w-full text-left px-3.5 py-3 border-b border-slate-50 flex items-start gap-2.5 transition-colors ${active ? "bg-[#eaf3fb]" : "hover:bg-slate-50"}`}
+                      className={`w-full text-left px-4 py-3 flex gap-3 transition-colors border-l-2 ${active ? "bg-[#f0e6ff] border-l-[#6800FF]" : "border-l-transparent hover:bg-slate-50"}`}
                     >
-                      <Avatar name={name} size={38} />
+                      <Avatar name={name} size={36} />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <p className={`text-[13px] font-semibold truncate ${active ? "text-[#0a66c2]" : "text-slate-900"}`}>{name}</p>
-                          {when && <span className="text-[10.5px] text-slate-400 shrink-0 ml-auto tabular-nums">{fmtTime(when)}</span>}
+                        <div className="flex items-baseline gap-2">
+                          <p className={`text-[13.5px] truncate ${active ? "font-semibold text-slate-900" : "font-medium text-slate-700"}`}>{name}</p>
+                          {when && <span className="text-[11px] text-slate-400 shrink-0 ml-auto tabular-nums whitespace-nowrap">{fmtTime(when)}</span>}
                         </div>
-                        {camp && <p className="text-[10.5px] text-slate-400 truncate">{camp}</p>}
-                        {last && <p className="text-[12px] text-slate-500 truncate mt-0.5">{last}</p>}
+                        {camp && <p className="text-[11.5px] text-slate-500 truncate mt-0.5">{camp}</p>}
+                        {last && <p className="text-[12px] mt-1.5 truncate text-slate-600">{last}</p>}
                       </div>
                     </button>
                   </li>
@@ -286,7 +286,7 @@ export function LinkedInInbox({ actorEmail }: { actorEmail: string }) {
                   href={profileUrlOf(selected)}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#0a66c2] hover:underline shrink-0"
+                  className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#6800FF] hover:underline shrink-0"
                 >
                   Profile <ExternalLink size={12} />
                 </a>
@@ -322,13 +322,13 @@ export function LinkedInInbox({ actorEmail }: { actorEmail: string }) {
                     onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void sendReply(); } }}
                     rows={1}
                     placeholder={`Message ${nameOf(selected)}…`}
-                    className="flex-1 resize-none max-h-32 px-3.5 py-2.5 text-[13px] bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0a66c2] focus:bg-white"
+                    className="flex-1 resize-none max-h-32 px-3.5 py-2.5 text-[13px] bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#6800FF] focus:bg-white"
                     style={{ minHeight: 42 }}
                   />
                   <button
                     onClick={() => void sendReply()}
                     disabled={sending || !reply.trim()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-semibold text-white bg-[#0a66c2] hover:bg-[#08528f] rounded-xl transition-colors disabled:opacity-50 shrink-0"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-xl transition-colors disabled:opacity-50 shrink-0"
                   >
                     {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
                     Send
