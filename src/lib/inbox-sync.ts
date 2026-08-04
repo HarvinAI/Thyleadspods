@@ -632,11 +632,33 @@ export async function syncThreadMessages(leadId: number, campaignId: number, opt
       syncedAt: new Date(),
     };
 
-    const needsLeadInfo = !existing || (!existing.leadFirstName && !existing.leadLastName);
+    // The lead is the conversation COUNTERPARTY — never the campaign's own sending
+    // mailbox. Threads were sometimes labelled with the sender's address (e.g.
+    // deep@novahqops.com) instead of the actual replier (amit.gupta@…), which hid the
+    // reply under the wrong identity. Derive the lead's address from the messages: the
+    // replier's from-address (unambiguous), excluding any address we sent FROM.
+    const sentFroms = new Set(
+      history.filter((m) => !isReplyType(m.type)).map((m) => (parseFromAddress(m.from || "").email || "").toLowerCase()).filter(Boolean),
+    );
+    const replyFrom = parseFromAddress(replyMessages[0]?.from || last?.from);
+    const counterpartyEmail = (replyFrom.email || "").toLowerCase();
+    const existingIsSenderMailbox = !!existing?.leadEmail && sentFroms.has(existing.leadEmail.toLowerCase());
+
+    // Correct a mislabelled leadEmail (empty or a sending mailbox) whenever we know
+    // the real counterparty — regardless of whether the name is already set.
+    if (counterpartyEmail && !sentFroms.has(counterpartyEmail) && (!existing?.leadEmail || existingIsSenderMailbox)) {
+      setFields.leadEmail = counterpartyEmail;
+      if (existingIsSenderMailbox || !existing?.leadFirstName) {
+        if (replyFrom.first) setFields.leadFirstName = replyFrom.first;
+        if (replyFrom.last) setFields.leadLastName = replyFrom.last;
+      }
+    }
+
+    const needsLeadInfo = !existing || (!existing.leadFirstName && !existing.leadLastName) || existingIsSenderMailbox;
     const needsCampaignInfo = !existing || !existing.campaignName;
 
     if (needsLeadInfo || needsCampaignInfo) {
-      const leadFromAddr = parseFromAddress(replyMessages[0]?.from || last?.from);
+      const leadFromAddr = replyFrom;
       const [campaignMeta, leadRow] = await Promise.all([
         needsCampaignInfo ? fetchCampaign(String(campaignId)).catch(() => null) : Promise.resolve(null),
         needsLeadInfo ? fetchLeadInCampaign(String(campaignId), String(leadId)).catch(() => null) : Promise.resolve(null),
@@ -647,12 +669,16 @@ export async function syncThreadMessages(leadId: number, campaignId: number, opt
         setFields.campaignStatus = campaignMeta?.status || "";
       }
       if (needsLeadInfo) {
-        setFields.leadEmail = leadMeta?.email || leadFromAddr.email || existing?.leadEmail || "";
-        setFields.leadFirstName = leadMeta?.first_name || leadFromAddr.first || "";
-        setFields.leadLastName = leadMeta?.last_name || leadFromAddr.last || "";
-        setFields.leadCompany = leadMeta?.company_name || "";
-        setFields.leadTitle = leadMeta?.job_title || "";
-        setFields.leadPhone = leadMeta?.phone_number || "";
+        // Prefer the counterparty (from the actual reply); only fall back to Smartlead's
+        // lead record / existing value, and never overwrite with a sending mailbox.
+        const metaEmail = (leadMeta?.email || "").toLowerCase();
+        const safeMeta = metaEmail && !sentFroms.has(metaEmail) ? metaEmail : "";
+        setFields.leadEmail = counterpartyEmail && !sentFroms.has(counterpartyEmail) ? counterpartyEmail : (safeMeta || leadFromAddr.email || existing?.leadEmail || "");
+        setFields.leadFirstName = (setFields.leadFirstName as string) || leadMeta?.first_name || leadFromAddr.first || "";
+        setFields.leadLastName = (setFields.leadLastName as string) || leadMeta?.last_name || leadFromAddr.last || "";
+        if (leadMeta?.company_name) setFields.leadCompany = leadMeta.company_name;
+        if (leadMeta?.job_title) setFields.leadTitle = leadMeta.job_title;
+        if (leadMeta?.phone_number) setFields.leadPhone = leadMeta.phone_number;
       }
     }
     await InboxThread.updateOne({ threadKey }, { $set: setFields }, { upsert: true });
