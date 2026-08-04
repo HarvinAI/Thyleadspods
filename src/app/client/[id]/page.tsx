@@ -2350,6 +2350,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [tagModalOpen, setTagModalOpen] = useState(false);
   const [tagTargets, setTagTargets] = useState<string[]>([]);
+  const [addedFrom, setAddedFrom] = useState("");
+  const [addedTo, setAddedTo] = useState("");
 
 
   const handleUpload = useCallback(async (file: File) => {
@@ -2733,7 +2735,15 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const fromTs = addedFrom ? new Date(`${addedFrom}T00:00:00`).getTime() : null;
+    const toTs = addedTo ? new Date(`${addedTo}T23:59:59.999`).getTime() : null;
     return enriched.filter((r) => {
+      if (fromTs !== null || toTs !== null) {
+        const ts = r.addedTs || 0;
+        if (!ts) return false;
+        if (fromTs !== null && ts < fromTs) return false;
+        if (toTs !== null && ts > toTs) return false;
+      }
       if (q) {
         const hay = [r.domain, ...(r.variantDomains || []), r.company, r.rootKey, ...(r.tags || []), ...Object.values(r.extras)].join(" ").toLowerCase();
         if (!hay.includes(q)) return false;
@@ -2791,7 +2801,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       }
       return true;
     });
-  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, hasEmailFilter, campaignFilter]);
+  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, hasEmailFilter, campaignFilter, addedFrom, addedTo]);
 
   const sorted = useMemo(() => {
     const out = [...filtered];
@@ -3112,6 +3122,15 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search account, domain, industry…" className="w-60 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
+            </div>
+            <div className="inline-flex items-center gap-1 px-2 py-1 bg-white border border-slate-200 rounded-lg" title="Filter by the date accounts were added">
+              <Calendar size={13} className="text-slate-400 shrink-0" />
+              <input type="date" value={addedFrom} onChange={(e) => setAddedFrom(e.target.value)} className="w-[112px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added from" />
+              <span className="text-slate-300 text-xs">–</span>
+              <input type="date" value={addedTo} onChange={(e) => setAddedTo(e.target.value)} className="w-[112px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added to" />
+              {(addedFrom || addedTo) && (
+                <button onClick={() => { setAddedFrom(""); setAddedTo(""); }} className="text-slate-400 hover:text-rose-600 shrink-0" title="Clear date filter"><X size={12} /></button>
+              )}
             </div>
             {data?.processing && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#6800FF] bg-violet-50 border border-violet-200 rounded-lg" title="The linked sheet is syncing and leads are being mapped to accounts. This view updates automatically when it finishes.">

@@ -182,7 +182,7 @@ export async function GET(req: NextRequest) {
 
   // Attach the stable Lead ID (LD-NNN) + parent Account ID (AC-<CLIENT>-NNN) to
   // each lead by joining the account↔lead links. Build them if missing.
-  const links = await AccountLeadLink.find({ projectId }).select("leadRowId leadId accountId accountDomain name campaignIds campaignNames stage verified dnc").lean<{ leadRowId: string; leadId: string; accountId: string; accountDomain: string; name?: string; campaignIds?: string[]; campaignNames?: Record<string, string>; stage?: string; verified?: boolean; dnc?: boolean }[]>();
+  const links = await AccountLeadLink.find({ projectId }).select("leadRowId leadId accountId accountDomain name campaignIds campaignNames stage verified dnc addedAt").lean<{ leadRowId: string; leadId: string; accountId: string; accountDomain: string; name?: string; campaignIds?: string[]; campaignNames?: Record<string, string>; stage?: string; verified?: boolean; dnc?: boolean; addedAt?: Date | null }[]>();
   if (links.length === 0 && baseRows.length > 0) {
     runOnce(`acct-links:${projectId}`, LEADS_SYNC_TTL_MS, () => buildAccountLeadLinks(projectId));
   }
@@ -205,7 +205,7 @@ export async function GET(req: NextRequest) {
     const snapCamps = Array.from(snapCampaignsByEmail.get(email) || []);
     const campaigns = Array.from(new Set([...linkCampaigns, ...liveCampaigns, ...threadCamps, ...snapCamps]));
     const inCampaign = (l?.campaignIds?.length ?? 0) > 0 || campaigns.length > 0;
-    return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (campaigns[0] || "Campaign") : "", campaigns, replyStatus: status, stage, leadVerified: !!l?.verified, leadDnc: !!l?.dnc };
+    return { ...r, leadCode: l?.leadId || "", accountCode: l?.accountId || "", accountDomain: l?.accountDomain || "", inCampaign, campaignName: inCampaign ? (campaigns[0] || "Campaign") : "", campaigns, replyStatus: status, stage, leadVerified: !!l?.verified, leadDnc: !!l?.dnc, addedAt: l?.addedAt ? new Date(l.addedAt).toISOString() : "" };
   });
 
   // Lead status is linked to the inbox: a lead becomes "Inbox DNC" when it personally

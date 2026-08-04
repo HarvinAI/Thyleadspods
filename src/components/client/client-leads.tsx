@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Compo
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
-import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap, Ban, Filter } from "lucide-react";
+import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import LinkedSheets from "@/components/client/linked-sheets";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
@@ -40,7 +40,7 @@ type LeadColumn = {
 };
 
 type LeadReplyStatus = { key: string; label: string; tone: string; repliedAt?: string | null };
-type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null; stage?: string; inboxDnc?: boolean; accountDnc?: boolean; accountVerified?: boolean; leadVerified?: boolean; leadDnc?: boolean; accountExtras?: Record<string, string>; campaigns?: string[] };
+type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; accountCode?: string; accountDomain?: string; inCampaign?: boolean; campaignName?: string; replyStatus?: LeadReplyStatus | null; stage?: string; inboxDnc?: boolean; accountDnc?: boolean; accountVerified?: boolean; leadVerified?: boolean; leadDnc?: boolean; accountExtras?: Record<string, string>; campaigns?: string[]; addedAt?: string };
 
 const STATUS_TONE: Record<string, string> = {
   emerald: "bg-emerald-100 text-emerald-700",
@@ -139,6 +139,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [acctNumFilters, setAcctNumFilters] = useState<Record<string, { min: string; max: string }>>({});
   const [campaignFilter, setCampaignFilter] = useState<Set<string>>(new Set());
   const [emailFilter, setEmailFilter] = useState<Set<string>>(new Set());
+  const [addedFrom, setAddedFrom] = useState("");
+  const [addedTo, setAddedTo] = useState("");
   const toggleStatus = useCallback((v: string) => setStatusFilter((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; }), []);
   const toggleEmail = useCallback((v: string) => setEmailFilter((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; }), []);
   const [movingStage, setMovingStage] = useState(false);
@@ -312,7 +314,15 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       }
       return true;
     };
-    const base = rows.filter((r) => (!verifiedOnly || r.leadVerified) && matchesStatus(r) && matchesEmail(r) && matchesStage(r) && matchesTitle(r) && matchesCampaign(r) && matchesAccount(r));
+    const matchesAdded = (r: LeadRow): boolean => {
+      if (!addedFrom && !addedTo) return true;
+      const day = (r.addedAt || "").slice(0, 10);
+      if (!day) return false;
+      if (addedFrom && day < addedFrom) return false;
+      if (addedTo && day > addedTo) return false;
+      return true;
+    };
+    const base = rows.filter((r) => (!verifiedOnly || r.leadVerified) && matchesStatus(r) && matchesEmail(r) && matchesStage(r) && matchesTitle(r) && matchesCampaign(r) && matchesAccount(r) && matchesAdded(r));
     if (!q) return base;
     return base.filter((r) => {
       for (const v of Object.values(r.extras || {})) {
@@ -320,7 +330,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       }
       return false;
     });
-  }, [rows, search, statusFilter, emailFilter, stageFilter, titleFilter, verifiedOnly, acctFilters, acctNumFilters, campaignFilter]);
+  }, [rows, search, statusFilter, emailFilter, stageFilter, titleFilter, verifiedOnly, acctFilters, acctNumFilters, campaignFilter, addedFrom, addedTo]);
 
   async function moveToStage(stage: string) {
     const ids = filteredIds.filter((id) => selected.has(id));
@@ -737,6 +747,15 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               placeholder="Search lead, name, email…"
               className="w-60 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
             />
+          </div>
+          <div className="inline-flex items-center gap-1 px-2 py-1 bg-white border border-slate-200 rounded-lg" title="Filter by the date leads were added">
+            <CalendarDays size={13} className="text-slate-400 shrink-0" />
+            <input type="date" value={addedFrom} onChange={(e) => setAddedFrom(e.target.value)} className="w-[112px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added from" />
+            <span className="text-slate-300 text-xs">–</span>
+            <input type="date" value={addedTo} onChange={(e) => setAddedTo(e.target.value)} className="w-[112px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added to" />
+            {(addedFrom || addedTo) && (
+              <button onClick={() => { setAddedFrom(""); setAddedTo(""); }} className="text-slate-400 hover:text-rose-600 shrink-0" title="Clear date filter"><X size={12} /></button>
+            )}
           </div>
           <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
