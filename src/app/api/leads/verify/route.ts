@@ -22,8 +22,8 @@ export async function POST(req: NextRequest) {
   const role = await actorRole(String(body.actor || ""));
   const verified = body.verified !== false;
   if (verified) {
-    if (role !== "superadmin" && role !== "admin") {
-      return NextResponse.json({ error: "Only admins can push leads to the Verified Database." }, { status: 403 });
+    if (role !== "superadmin" && role !== "admin" && role !== "pod") {
+      return NextResponse.json({ error: "Only staff can push leads to the Verified Database." }, { status: 403 });
     }
   } else if (role !== "superadmin") {
     return NextResponse.json({ error: "Only a super admin can remove data from the Verified Database." }, { status: 403 });

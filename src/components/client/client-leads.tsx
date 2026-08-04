@@ -258,16 +258,10 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     const q = search.trim().toLowerCase();
     const matchesStatus = (r: LeadRow): boolean => {
       if (statusFilter.size === 0) return true;
-      for (const s of statusFilter) {
-        if (s === "in_campaign") {
-          // "In Campaign" means actively in a campaign — never DNC or Not Interested.
-          if (r.inCampaign && !r.leadDnc && !r.accountDnc && !r.inboxDnc && r.replyStatus?.key !== "dnc" && r.replyStatus?.key !== "not_interested") return true;
-          continue;
-        }
-        if (s === "none") { if (!r.replyStatus && !r.inCampaign && !r.inboxDnc && !r.accountDnc) return true; continue; }
-        if (effectiveLeadStatus(r).key === s) return true;
-      }
-      return false;
+      // Match the lead's single EFFECTIVE (displayed) status. "In Campaign" is exclusive
+      // (a lead that replied shows "Replied", not "In Campaign"), so selecting No reply +
+      // In Campaign never brings in Replied/Follow-up/Bounced rows.
+      return statusFilter.has(effectiveLeadStatus(r).key);
     };
     const rowHasEmail = (r: LeadRow): boolean => {
       const RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -926,7 +920,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     {s.key === "junk" ? "Junk" : s.label.replace(" Enrichment in progress", "").replace(" Lead List", "")}
                   </button>
                 ))}
-                {isAdmin && (
+                {(isAdmin || canDnc) && !readOnly && (
                   <>
                     <span className="w-px h-5 bg-slate-200" />
                     <button onClick={() => verifyLeads(true)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-50" title="Push selected leads to the Verified Database">

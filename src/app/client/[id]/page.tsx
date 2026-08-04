@@ -2293,7 +2293,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const scoped = verifiedOnly || !!watchlistId;
   const { user: authUser } = useAuth();
   const isSuperadmin = authUser?.role === "superadmin";
-  const canVerify = isAdmin;
+  const canVerify = ["pod", "admin", "superadmin"].includes(authUser?.role || "") && !readOnly;
   const canRemoveVerified = isSuperadmin;
   // Pod members (not just admins) may link Google Sheets and manage the DNC list.
   const canManage = ["pod", "admin", "superadmin"].includes(authUser?.role || "") && !readOnly;
