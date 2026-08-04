@@ -149,8 +149,12 @@ export async function GET(req: NextRequest) {
 
   const statusByEmail = new Map<string, { key: string; label: string; tone: string; repliedAt: string | null }>();
   const threadCampaignsByEmail = new Map<string, Set<string>>();
+  // Reply status is per-CLIENT: only threads from THIS client's campaigns count. The
+  // same lead (e.g. ag@agilitas.in) can reply in Client A's campaign yet show "No reply"
+  // for Client B, where they never replied. Scope to this project's campaign ids.
+  const projectCampaignIds = Array.from(campNameBySlId.keys());
   if (emails.length > 0) {
-    const threads = await InboxThread.find({ leadEmail: { $in: emails } }).select("leadEmail category lastReplyAt campaignId").lean<{ leadEmail?: string; category?: string; lastReplyAt?: Date | null; campaignId?: number }[]>();
+    const threads = await InboxThread.find({ leadEmail: { $in: emails }, campaignId: { $in: projectCampaignIds } }).select("leadEmail category lastReplyAt campaignId").lean<{ leadEmail?: string; category?: string; lastReplyAt?: Date | null; campaignId?: number }[]>();
     for (const t of threads) {
       const em = (t.leadEmail || "").toLowerCase();
       if (!em) continue;

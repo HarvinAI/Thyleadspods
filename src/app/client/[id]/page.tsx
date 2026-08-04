@@ -756,7 +756,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         <main className={`relative flex-1 min-w-0 min-h-0 ${(activeTab === "inbox" && inboxChannel === "email") ? "overflow-hidden" : "overflow-y-auto pl-8 pr-8 pt-5 pb-8 space-y-8"}`}>
 
-        {activeTab === "campaigns" && isAdmin && (
+        {activeTab === "campaigns" && canEdit && (
           <section className="bg-white border border-slate-200 rounded-xl p-4">
             <div className="flex items-start justify-between gap-4 flex-wrap">
               <div className="min-w-0">
