@@ -458,15 +458,25 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
     return counts;
   }, [details, selectedMonths, selectedYear]);
 
-  // Clients active in the selected month(s) — those with any Meeting Details that
-  // month. The list scopes to these so changing the month changes the clients shown.
-  const activeMonthIds = useMemo(() => {
+  // Which clients to show for the selected month(s):
+  //  - past months → clients that had Meeting Details activity that month
+  //  - current/future month → every currently-active (non-archived) client, since an
+  //    active client may not have booked a meeting this month yet.
+  const monthScope = useMemo(() => {
     if (selectedMonths.length === 0) return null;
-    const s = new Set<string>();
+    const hasData = new Set<string>();
     for (const [projectId, list] of Object.entries(details)) {
-      if (list.some((d) => selectedMonths.includes(d.month) && d.year === selectedYear)) s.add(projectId);
+      if (list.some((d) => selectedMonths.includes(d.month) && d.year === selectedYear)) hasData.add(projectId);
     }
-    return s;
+    const now = new Date();
+    const curIdx = now.getMonth();
+    const curYear = now.getFullYear();
+    const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const includesCurrentOrFuture = selectedMonths.some((m) => {
+      const mi = MONTHS.indexOf(m);
+      return selectedYear > curYear || (selectedYear === curYear && mi >= curIdx);
+    });
+    return { hasData, includesCurrentOrFuture };
   }, [details, selectedMonths, selectedYear]);
 
   const projectSignupDoneCounts = useMemo(() => {
@@ -587,7 +597,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
 
   const filteredProjects = projects
     .filter((p) => (showArchived ? p.archived : !p.archived))
-    .filter((p) => !activeMonthIds || activeMonthIds.has(p.id))
+    .filter((p) => !monthScope || monthScope.hasData.has(p.id) || (monthScope.includesCurrentOrFuture && !p.archived))
     .filter((p) => p.clientName.toLowerCase().includes(searchTerm.toLowerCase()))
     .slice()
     .sort((a, b) => {
