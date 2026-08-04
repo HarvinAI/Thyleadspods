@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
   await connectDB();
 
   const [project, initialSnapshot] = await Promise.all([
-    Project.findOne({ id: projectId }).select("id clientName clientId").lean<{ id: string; clientName?: string; clientId?: string }>(),
+    Project.findOne({ id: projectId }).select("id clientName clientId smartleadCampaignIds").lean<{ id: string; clientName?: string; clientId?: string; smartleadCampaignIds?: Array<string | number> }>(),
     LeadsSheet.findOne({ projectId }).lean<{
       rows?: StoredRow[];
       totals?: { uploaded: number };
@@ -152,7 +152,13 @@ export async function GET(req: NextRequest) {
   // Reply status is per-CLIENT: only threads from THIS client's campaigns count. The
   // same lead (e.g. ag@agilitas.in) can reply in Client A's campaign yet show "No reply"
   // for Client B, where they never replied. Scope to this project's campaign ids.
-  const projectCampaignIds = Array.from(campNameBySlId.keys());
+  // A client's campaigns = its ClientCampaign records PLUS the pinned Smartlead ids
+  // on the project (a campaign can be pinned without a ClientCampaign row). Both must
+  // count, or a real reply in a pinned-but-unregistered campaign would be hidden.
+  const projectCampaignIds = Array.from(new Set([
+    ...campNameBySlId.keys(),
+    ...((project?.smartleadCampaignIds || []).map((c) => Number(c)).filter((n) => Number.isFinite(n))),
+  ]));
   if (emails.length > 0) {
     const threads = await InboxThread.find({ leadEmail: { $in: emails }, campaignId: { $in: projectCampaignIds } }).select("leadEmail category lastReplyAt campaignId").lean<{ leadEmail?: string; category?: string; lastReplyAt?: Date | null; campaignId?: number }[]>();
     for (const t of threads) {
