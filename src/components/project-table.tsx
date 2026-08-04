@@ -597,7 +597,8 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
 
   const filteredProjects = projects
     .filter((p) => (showArchived ? p.archived : !p.archived))
-    .filter((p) => !monthScope || monthScope.hasData.has(p.id) || (monthScope.includesCurrentOrFuture && !p.archived))
+    // Month scope applies only to the active list — the archive shows every archived project.
+    .filter((p) => showArchived || !monthScope || monthScope.hasData.has(p.id) || (monthScope.includesCurrentOrFuture && !p.archived))
     .filter((p) => p.clientName.toLowerCase().includes(searchTerm.toLowerCase()))
     .slice()
     .sort((a, b) => {
