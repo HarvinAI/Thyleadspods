@@ -755,7 +755,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         </aside>
 
-        <main className={`relative flex-1 min-w-0 min-h-0 ${(activeTab === "inbox" && inboxChannel === "email") ? "overflow-hidden" : "overflow-y-auto pl-8 pr-8 pt-5 pb-8 space-y-8"}`}>
+        <main className={`relative flex-1 min-w-0 min-h-0 ${activeTab === "inbox" ? "overflow-hidden" : "overflow-y-auto pl-8 pr-8 pt-5 pb-8 space-y-8"}`}>
 
         {activeTab === "campaigns" && canEdit && (
           <section className="bg-white border border-slate-200 rounded-xl p-4">
@@ -1075,6 +1075,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 <PipelineFunnel
                   stages={[
                     { status: "pipeline", label: MEETING_STATUS_LABELS.pipeline, value: monthCounts.pipeline, sub: "Being qualified" },
+                    { status: "done", label: "Meeting Happened", value: monthCounts.done, sub: "Meeting done" },
                     { status: "demoLinkShared", label: "Demo Link Shared", value: monthCounts.demoLinkShared, sub: "Demo sent" },
                     { status: "signupInitiated", label: "Signup Initiated", value: monthCounts.signupInitiated, sub: "Started signup" },
                     { status: "signupCompleted", label: "Signup Done", value: monthCounts.signupCompleted, sub: "Signed up" },
@@ -1515,7 +1516,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   <ChannelToggle value={inboxChannel} onChange={setInboxChannel} size="sm" />
                   <span className="text-[11.5px] text-slate-400">LinkedIn conversations</span>
                 </div>
-                <div className="flex-1 min-h-0"><LinkedInInbox projectId={project.id} actorEmail={user?.email || ""} /></div>
+                <div className="flex-1 min-h-0"><LinkedInInbox projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} /></div>
               </div>
             ) : (
               <div className="h-full flex flex-col">

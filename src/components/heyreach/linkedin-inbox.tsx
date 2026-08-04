@@ -97,6 +97,12 @@ function messagesOf(c: Raw): Msg[] {
   }).filter((m) => m.body);
 }
 
+// A conversation counts as a REPLY when the correspondent (the lead) has actually
+// messaged us back — not just our own outreach.
+function hasReply(c: Raw): boolean {
+  return messagesOf(c).some((m) => !m.mine && m.body.trim());
+}
+
 function Avatar({ name, size = 40 }: { name: string; size?: number; blue?: boolean }) {
   return (
     <span
@@ -108,7 +114,7 @@ function Avatar({ name, size = 40 }: { name: string; size?: number; blue?: boole
   );
 }
 
-export function LinkedInInbox({ actorEmail, projectId }: { actorEmail: string; projectId?: string }) {
+export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmail: string; projectId?: string; clientName?: string }) {
   const [convos, setConvos] = useState<Raw[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -143,9 +149,11 @@ export function LinkedInInbox({ actorEmail, projectId }: { actorEmail: string; p
   useEffect(() => { void load(); }, [load]);
 
   const filtered = useMemo(() => {
+    // Only conversations where the lead actually replied — not sent-only outreach.
+    const replied = convos.filter(hasReply);
     const needle = q.trim().toLowerCase();
-    if (!needle) return convos;
-    return convos.filter((c) => {
+    if (!needle) return replied;
+    return replied.filter((c) => {
       const name = nameOf(c).toLowerCase();
       const last = str(c, ["lastMessageText", "lastMessage", "message", "snippet"]).toLowerCase();
       const camp = str(c, ["campaignName"]).toLowerCase();
@@ -233,7 +241,7 @@ export function LinkedInInbox({ actorEmail, projectId }: { actorEmail: string; p
           {loading && convos.length === 0 ? (
             <div className="py-10 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading conversations…</div>
           ) : filtered.length === 0 ? (
-            <p className="text-[12.5px] text-slate-400 py-10 text-center px-4">{error === "loaderror" ? "Couldn't load LinkedIn conversations right now." : "No conversations yet."}</p>
+            <p className="text-[12.5px] text-slate-400 py-10 text-center px-4">{error === "loaderror" ? "Couldn't load LinkedIn conversations right now." : "No replies yet."}</p>
           ) : (
             <ul>
               {filtered.map((c, i) => {
@@ -255,8 +263,15 @@ export function LinkedInInbox({ actorEmail, projectId }: { actorEmail: string; p
                           <p className={`text-[13.5px] truncate ${active ? "font-semibold text-slate-900" : "font-medium text-slate-700"}`}>{name}</p>
                           {when && <span className="text-[11px] text-slate-400 shrink-0 ml-auto tabular-nums whitespace-nowrap">{fmtTime(when)}</span>}
                         </div>
-                        {camp && <p className="text-[11.5px] text-slate-500 truncate mt-0.5">{camp}</p>}
-                        {last && <p className="text-[12px] mt-1.5 truncate text-slate-600">{last}</p>}
+                        {last && <p className="text-[12px] mt-1 truncate text-slate-600">{last}</p>}
+                        <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                          {clientName && (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold rounded-md px-1.5 py-0.5 border bg-violet-50 text-[#6800FF] border-violet-200">{clientName}</span>
+                          )}
+                          {camp && (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold rounded-md px-1.5 py-0.5 border bg-slate-50 text-slate-600 border-slate-200 truncate max-w-[160px]" title={camp}>{camp}</span>
+                          )}
+                        </div>
                       </div>
                     </button>
                   </li>

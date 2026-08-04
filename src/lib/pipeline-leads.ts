@@ -24,7 +24,7 @@ const TRACKED_CATEGORIES = new Set([
 ]);
 
 const DEFAULT_GEO = "India";
-const DEFAULT_SALES_REP = "Shruti";
+const DEFAULT_SALES_REP = "Kunal";
 const SALES_REP_BY_CLIENT_TOKEN: Array<{ token: string; rep: string }> = [
   { token: "thyleads", rep: "Bharath" },
   { token: "onecap", rep: "Krishna" },
@@ -35,6 +35,10 @@ const SALES_REP_BY_CLIENT_TOKEN: Array<{ token: string; rep: string }> = [
   { token: "venwiz", rep: "Kunal" },
   { token: "wise", rep: "Kunal" },
   { token: "vwo", rep: "Kunal" },
+  // CT C4S / Clevertap C4S is handled by Kunal — must be matched BEFORE the generic
+  // "clevertap" token so it doesn't fall through to Manshi.
+  { token: "clevertapc4s", rep: "Kunal" },
+  { token: "ctc4s", rep: "Kunal" },
   { token: "clevertap", rep: "Manshi Kaverappa" },
   { token: "evality", rep: "Manshi Kaverappa" },
   { token: "bluedove", rep: "Manshi Kaverappa" },

@@ -665,7 +665,7 @@ export default function ClientPortal() {
         </div>
       </aside>
 
-      <div className={`relative flex-1 min-w-0 w-full ${(!linkedinActive && !memberDetail && safeTab === "inbox" && inboxChannel === "email") ? "h-screen overflow-hidden" : "px-6 lg:px-10 py-6"}`}>
+      <div className={`relative flex-1 min-w-0 w-full ${(!linkedinActive && !memberDetail && safeTab === "inbox") ? "h-screen overflow-hidden" : "px-6 lg:px-10 py-6"}`}>
         {memberDetail && user?.orgRole === "org_admin" ? (
           <OrgMemberDetail actorEmail={user.email} memberEmail={memberDetail.email} memberName={memberDetail.name} onBack={() => setMemberDetail(null)} />
         ) : linkedinActive ? (
@@ -814,7 +814,7 @@ export default function ClientPortal() {
                 <ChannelToggle value={inboxChannel} onChange={setInboxChannel} size="sm" />
                 <span className="text-[11.5px] text-slate-400">LinkedIn conversations</span>
               </div>
-              <div className="flex-1 min-h-0"><LinkedInInbox projectId={projectId} actorEmail={user.email} /></div>
+              <div className="flex-1 min-h-0"><LinkedInInbox projectId={projectId} clientName={project?.clientName || user.name} actorEmail={user.email} /></div>
             </div>
           ) : (
             <div className="h-full flex flex-col">
