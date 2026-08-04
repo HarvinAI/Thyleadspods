@@ -432,6 +432,13 @@ export default function MasterInboxPage() {
   }, [user?.email]);
 
   const filteredThreads = data?.threads ?? [];
+  // Master inbox mixes every client's replies — map each thread's campaign to its
+  // client so we can show a client badge to tell them apart.
+  const clientByCampaign = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of (data?.facets.campaigns ?? [])) { if (c.name && c.client) m.set(c.name, c.client); }
+    return m;
+  }, [data?.facets.campaigns]);
 
   const selectedThread = useMemo(() => {
     if (!selectedKey || !data) return null;
@@ -857,6 +864,11 @@ export default function MasterInboxPage() {
                                 </span>
                               </span>
                             )}
+                            {(() => { const cli = clientByCampaign.get(t.campaignName); return cli ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#6800FF] bg-violet-50 border border-violet-200 rounded-md px-2 py-0.5 truncate max-w-[160px]" title={cli}>
+                                <span className="truncate">{cli}</span>
+                              </span>
+                            ) : null; })()}
                             {t.campaignName && (
                               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5 truncate max-w-[200px]" title={t.campaignName}>
                                 <Megaphone size={10} className="text-slate-400 shrink-0" />
