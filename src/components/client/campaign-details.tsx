@@ -94,13 +94,16 @@ function pct(part: number, whole: number): string {
 }
 
 function inferStatus(s: string): LocalCampaign["status"] | string {
-  const v = (s || "").toLowerCase();
-  if (v === "active") return "active";
-  if (v === "paused") return "paused";
-  if (v === "completed") return "completed";
+  const v = (s || "").toLowerCase().trim();
+  if (v === "active" || v === "start" || v === "started" || v === "running") return "active";
+  if (v === "paused" || v === "pause") return "paused";
+  if (v === "completed" || v === "complete") return "completed";
+  if (v === "stopped" || v === "stop") return "stopped";
+  if (v === "drafted" || v === "draft") return "drafted";
   if (v === "archived") return "archived";
-  if (v === "planning") return "planning";
-  return v || "planning";
+  // No/unknown status → treat as planning rather than showing "unknown".
+  if (!v || v === "unknown") return "planning";
+  return v;
 }
 
 export default function CampaignDetails({
@@ -178,7 +181,10 @@ export default function CampaignDetails({
         local: c,
         smartlead: linked,
         displayName: c.name,
-        status: c.status,
+        // When a campaign is linked to Smartlead, its status is ALWAYS the live
+        // Smartlead status (active/paused/completed/stopped/…) — never the manual
+        // local value. Only unlinked/local campaigns keep their own status.
+        status: linked ? inferStatus(linked.status) : (c.status || "planning"),
         owner: c.owner,
         month: c.month,
         year: c.year,
