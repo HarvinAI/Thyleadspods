@@ -22,7 +22,8 @@ import { isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, isClev
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { PipelineStepper } from "@/components/pipeline-stepper";
 import { canWriteClient } from "@/lib/admin-tabs";
-import { HeyReachDashboard, HeyReachCampaigns, HeyReachInbox } from "@/components/heyreach/heyreach-client-view";
+import { HeyReachDashboard, HeyReachCampaigns } from "@/components/heyreach/heyreach-client-view";
+import { LinkedInInbox } from "@/components/heyreach/linkedin-inbox";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { fireSideCannons } from "@/lib/confetti-side-cannons";
 import ConfirmDelete from "@/components/confirm-delete";
@@ -1509,12 +1510,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         {project && mountedTabs.has("inbox") && (
           <div className="h-full" style={{ display: activeTab === "inbox" ? undefined : "none" }}>
             {isPod && inboxChannel === "linkedin" ? (
-              <div className="pl-8 pr-8 pt-5 pb-8 space-y-4">
-                <div className="flex items-center gap-2">
-                  <ChannelToggle value={inboxChannel} onChange={setInboxChannel} />
+              <div className="h-full flex flex-col">
+                <div className="flex items-center gap-2.5 px-3 py-2 border-b border-slate-200 bg-white shrink-0">
+                  <ChannelToggle value={inboxChannel} onChange={setInboxChannel} size="sm" />
                   <span className="text-[11.5px] text-slate-400">LinkedIn conversations</span>
                 </div>
-                <HeyReachInbox projectId={project.id} actorEmail={user?.email || ""} />
+                <div className="flex-1 min-h-0"><LinkedInInbox projectId={project.id} actorEmail={user?.email || ""} /></div>
               </div>
             ) : (
               <div className="h-full flex flex-col">

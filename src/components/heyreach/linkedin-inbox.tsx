@@ -108,7 +108,7 @@ function Avatar({ name, size = 40 }: { name: string; size?: number; blue?: boole
   );
 }
 
-export function LinkedInInbox({ actorEmail }: { actorEmail: string }) {
+export function LinkedInInbox({ actorEmail, projectId }: { actorEmail: string; projectId?: string }) {
   const [convos, setConvos] = useState<Raw[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -123,7 +123,11 @@ export function LinkedInInbox({ actorEmail }: { actorEmail: string }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(`/api/heyreach/inbox?actor=${encodeURIComponent(actorEmail)}&limit=100`, { cache: "no-store" });
+      // Project-scoped for the client views; global when no project is given.
+      const url = projectId
+        ? `/api/heyreach/client/inbox?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`
+        : `/api/heyreach/inbox?actor=${encodeURIComponent(actorEmail)}&limit=100`;
+      const r = await fetch(url, { cache: "no-store" });
       const j = await r.json();
       if (j.configured === false) { setError("notconfigured"); setConvos([]); return; }
       const items = Array.isArray(j.items) ? (j.items as Raw[]) : [];
@@ -134,7 +138,7 @@ export function LinkedInInbox({ actorEmail }: { actorEmail: string }) {
     } finally {
       setLoading(false);
     }
-  }, [actorEmail]);
+  }, [actorEmail, projectId]);
 
   useEffect(() => { void load(); }, [load]);
 

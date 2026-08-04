@@ -12,7 +12,8 @@ import CompanyAvatar from "@/components/company-avatar";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
 import { canWriteFor } from "@/lib/admin-tabs";
 import CampaignDetails from "@/components/client/campaign-details";
-import { HeyReachDashboard, HeyReachCampaigns, HeyReachInbox } from "@/components/heyreach/heyreach-client-view";
+import { HeyReachDashboard, HeyReachCampaigns } from "@/components/heyreach/heyreach-client-view";
+import { LinkedInInbox } from "@/components/heyreach/linkedin-inbox";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import ClientInbox from "@/components/client/client-inbox";
 import OrgPerformancePanel from "@/components/client/org-performance-panel";
@@ -808,12 +809,12 @@ export default function ClientPortal() {
 
         {safeTab === "inbox" && projectId && (
           hasLinkedIn && inboxChannel === "linkedin" ? (
-            <div className="space-y-4">
-              <div className="flex items-center gap-2">
-                <ChannelToggle value={inboxChannel} onChange={setInboxChannel} />
+            <div className="h-full flex flex-col">
+              <div className="flex items-center gap-2.5 px-3 py-2 border-b border-slate-200 bg-white shrink-0">
+                <ChannelToggle value={inboxChannel} onChange={setInboxChannel} size="sm" />
                 <span className="text-[11.5px] text-slate-400">LinkedIn conversations</span>
               </div>
-              <HeyReachInbox projectId={projectId} actorEmail={user.email} />
+              <div className="flex-1 min-h-0"><LinkedInInbox projectId={projectId} actorEmail={user.email} /></div>
             </div>
           ) : (
             <div className="h-full flex flex-col">
