@@ -99,7 +99,8 @@ export async function POST(req: NextRequest) {
 
   await migrateLegacyGlobalSheet();
   type ParsedAcctRow = { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> };
-  const existingConfig = await AccountsSheet.findOne({ projectId }).select("columns rows").lean<{ columns?: AccountColumn[]; rows?: ParsedAcctRow[] }>();
+  const existingConfig = await AccountsSheet.findOne({ projectId }).select("columns rows mandatoryColumns").lean<{ columns?: AccountColumn[]; rows?: ParsedAcctRow[]; mandatoryColumns?: string[] }>();
+  const mandatoryKeys = (existingConfig?.mandatoryColumns || []).map(String).filter(Boolean);
   const existingUserCols = (existingConfig?.columns || []).filter((c) => !c.system);
   const existingKeys = new Set(existingUserCols.map((c) => c.key));
   const autoAttached: AccountColumn[] = [];
@@ -125,6 +126,12 @@ export async function POST(req: NextRequest) {
   const parsed: { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> }[] = [];
   const seen = new Set<string>();
   let skippedNoDomain = 0;
+  // Admin-defined mandatory columns: rows missing ANY of them are rejected (not
+  // uploaded). A mandatory column's value = the row's domain/company (system) or
+  // its extras[key]. rejectedSample surfaces the first few in the UI.
+  let rejectedMandatory = 0;
+  const rejectedSample: Array<{ company: string; domain: string; missing: string[] }> = [];
+  const labelByKey = new Map(resolvedCols.map((c) => [c.key, c.label]));
 
   for (const r of rawRows) {
     const rawDomain = String(r[domainCol] ?? "").trim();
@@ -136,6 +143,17 @@ export async function POST(req: NextRequest) {
     const company = companyCol ? String(r[companyCol] ?? "").trim() : "";
     const extras = extractExtras(r, resolvedCols);
     const rawExtras = buildRawExtras(r, headers);
+
+    if (mandatoryKeys.length > 0) {
+      const valueFor = (k: string): string => k === "domain" ? domain : k === "company" ? company : String(extras[k] ?? "").trim();
+      const missing = mandatoryKeys.filter((k) => !valueFor(k));
+      if (missing.length > 0) {
+        rejectedMandatory++;
+        if (rejectedSample.length < 20) rejectedSample.push({ company: company || domain, domain, missing: missing.map((k) => labelByKey.get(k) || k) });
+        continue;
+      }
+    }
+
     parsed.push({ domain, company, dnc: false, rootKey: rootKeyFor(domain), extras, rawExtras });
   }
 
@@ -199,6 +217,9 @@ export async function POST(req: NextRequest) {
     uploaded: parsed.length,
     uniqueDomains,
     skippedNoDomain,
+    rejectedMandatory,
+    rejectedSample,
+    mandatoryColumns: mandatoryKeys.map((k) => labelByKey.get(k) || k),
     projectId,
     clientName: project.clientName || "",
     detected: {

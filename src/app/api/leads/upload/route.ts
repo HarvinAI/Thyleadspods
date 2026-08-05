@@ -64,7 +64,8 @@ export async function POST(req: NextRequest) {
 
   const headers = Object.keys(rawRows[0] || {});
 
-  const existing = await LeadsSheet.findOne({ projectId }).select("columns rows").lean<{ columns?: LeadColumn[]; rows?: { id: string; extras: Record<string, string> }[] }>();
+  const existing = await LeadsSheet.findOne({ projectId }).select("columns rows mandatoryColumns").lean<{ columns?: LeadColumn[]; rows?: { id: string; extras: Record<string, string> }[]; mandatoryColumns?: string[] }>();
+  const mandatoryKeys = (existing?.mandatoryColumns || []).map(String).filter(Boolean);
   const baseCols: LeadColumn[] = (existing?.columns && existing.columns.length > 0)
     ? mergeWithDefaults(existing.columns)
     : defaultLeadColumns();
@@ -82,7 +83,21 @@ export async function POST(req: NextRequest) {
     resolved.push({ key, label: h, type: "text", needles: [h.toLowerCase()], custom: true, system: false, sourceHeader: h } as LeadColumn);
   }
 
-  const parsed = rowsFromTabular(rawRows, resolved);
+  const allParsed = rowsFromTabular(rawRows, resolved);
+  // Reject leads missing any admin-defined mandatory column; keep the rest.
+  const leadLabelByKey = new Map(resolved.map((c) => [c.key, c.label]));
+  let rejectedMandatory = 0;
+  const rejectedSample: Array<{ name: string; missing: string[] }> = [];
+  const parsed = mandatoryKeys.length === 0 ? allParsed : allParsed.filter((r) => {
+    const missing = mandatoryKeys.filter((k) => !String(r.extras?.[k] ?? "").trim());
+    if (missing.length === 0) return true;
+    rejectedMandatory++;
+    if (rejectedSample.length < 20) {
+      const nm = String(r.extras?.["full_name"] || `${r.extras?.["first_name"] || ""} ${r.extras?.["last_name"] || ""}`.trim() || r.extras?.["email"] || "Lead");
+      rejectedSample.push({ name: nm, missing: missing.map((k) => leadLabelByKey.get(k) || k) });
+    }
+    return false;
+  });
 
   const mergedLeadsMap = new Map<string, { extras: Record<string, string> }>();
   for (const r of existing?.rows || []) {
@@ -115,6 +130,9 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     uploaded: parsed.length,
+    rejectedMandatory,
+    rejectedSample,
+    mandatoryColumns: mandatoryKeys.map((k) => leadLabelByKey.get(k) || k),
     projectId,
     clientName: project.clientName || "",
     detected: { allHeaders: headers, columns: resolved.filter((c) => c.sourceHeader).map((c) => ({ key: c.key, sourceHeader: c.sourceHeader })) },

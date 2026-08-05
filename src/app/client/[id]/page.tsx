@@ -39,6 +39,8 @@ import { PageLoader } from "@/components/page-loader";
 import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboarding from "@/components/client/client-onboarding";
 import ClientSettings from "@/components/client/client-settings";
+import SheetTemplateModal from "@/components/client/sheet-template-modal";
+import { FileSpreadsheet } from "lucide-react";
 import { Settings as SettingsIcon } from "lucide-react";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 import ReportsOverview from "@/components/reports/reports-overview";
@@ -2316,6 +2318,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadFlash, setUploadFlash] = useState("");
+  const [templateOpen, setTemplateOpen] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [sheetModalOpen, setSheetModalOpen] = useState(false);
   const [sheetsRefreshKey, setSheetsRefreshKey] = useState(0);
@@ -2369,7 +2372,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       const res = await fetch("/api/accounts/upload", { method: "POST", body: fd });
       const json = await res.json();
       if (!res.ok) { setUploadError(json.error || "Upload failed"); return; }
-      setUploadFlash(`Uploaded ${json.uploaded} rows · ${json.uniqueDomains} unique`);
+      { const rej = Number(json.rejectedMandatory || 0); setUploadFlash(`Uploaded ${json.uploaded} rows · ${json.uniqueDomains} unique${rej > 0 ? ` · ${rej} rejected (missing ${(json.mandatoryColumns || []).join(", ")})` : ""}`); }
       await fetchData();
     } catch (e) {
       setUploadError(e instanceof Error ? e.message : "Network error");
@@ -3152,6 +3155,11 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
               </button>
             )}
             {!scoped && !readOnly && (
+              <button onClick={() => setTemplateOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Download the upload template & see mandatory columns">
+                <FileSpreadsheet size={12} /> Format
+              </button>
+            )}
+            {!scoped && !readOnly && (
               <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
                 {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import
               </button>
@@ -3662,6 +3670,10 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
           onClose={() => setDncModalOpen(false)}
           onSaved={async () => { await fetchData(); }}
         />
+      )}
+
+      {templateOpen && (
+        <SheetTemplateModal kind="accounts" projectId={projectId} actorEmail={actorEmail} clientName={clientName} onClose={() => setTemplateOpen(false)} />
       )}
 
       {columnsModalOpen && (

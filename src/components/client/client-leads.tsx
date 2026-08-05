@@ -4,7 +4,8 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Compo
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
-import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays } from "lucide-react";
+import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays, FileSpreadsheet } from "lucide-react";
+import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import SheetEmbed from "@/components/client/sheet-embed";
 import LinkedSheets from "@/components/client/linked-sheets";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
@@ -152,6 +153,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadFlash, setUploadFlash] = useState("");
+  const [templateOpen, setTemplateOpen] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [sheetModalOpen, setSheetModalOpen] = useState(false);
   const [sheetsRefreshKey, setSheetsRefreshKey] = useState(0);
@@ -205,7 +207,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       const res = await fetch("/api/leads/upload", { method: "POST", body: fd });
       const json = await res.json();
       if (!res.ok) { setUploadError(json.error || "Upload failed"); return; }
-      setUploadFlash(`Uploaded ${json.uploaded} leads`);
+      const rej = Number(json.rejectedMandatory || 0);
+      setUploadFlash(`Uploaded ${json.uploaded} leads${rej > 0 ? ` · ${rej} rejected (missing ${(json.mandatoryColumns || []).join(", ")})` : ""}`);
       await fetchData();
     } catch (e) {
       setUploadError(e instanceof Error ? e.message : "Network error");
@@ -755,9 +758,14 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
           </button>
           {!pickMode && !readOnly && (
+            <>
+            <button onClick={() => setTemplateOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Download the upload template & see mandatory columns">
+              <FileSpreadsheet size={12} /> Format
+            </button>
             <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
               {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import
             </button>
+            </>
           )}
           <button onClick={() => exportRows(selected.size > 0 ? "selected" : "all")} disabled={filtered.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60" title={selected.size > 0 ? `Export ${selected.size} selected` : "Export all visible leads as CSV"}>
             <Download size={12} /> {selected.size > 0 ? `Export ${selected.size}` : "Export"}
@@ -969,6 +977,10 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           onClearAll={clearAllLeadFilters}
           onClose={() => setFiltersOpen(false)}
         />
+      )}
+
+      {templateOpen && (
+        <SheetTemplateModal kind="leads" projectId={projectId} actorEmail={actorEmail} clientName={clientName} onClose={() => setTemplateOpen(false)} />
       )}
 
       {!pickMode && wizard && (
