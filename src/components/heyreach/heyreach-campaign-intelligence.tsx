@@ -73,8 +73,8 @@ export default function HeyReachCampaignIntelligence({ projectId, actorEmail, ca
 
   return (
     <>
-      <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-[60] inset-0 h-full w-full bg-[#F8F9FA] shadow-2xl flex flex-col">
+      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed z-50 inset-y-0 right-0 w-full max-w-6xl bg-[#F8F9FA] shadow-2xl flex flex-col">
         <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#6800FF] flex items-center gap-1.5"><Users size={12} /> LinkedIn Campaign Intelligence</p>
