@@ -206,6 +206,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         replies: isoDates.map((d) => reach.get(d)?.replied || 0),
         meetings: isoDates.map((d) => meetByDay.get(d) || 0),
       };
+      // Keep Performance in sync with Smartlead: if the snapshot is stale, queue a
+      // background refresh (worker pulls from Smartlead) and tell the UI to re-poll —
+      // we still return the current snapshot immediately, never blocking on Smartlead.
+      const STALE_MS = 10 * 60_000;
+      if (Date.now() - new Date(snap.syncedAt).getTime() > STALE_MS) {
+        syncing = true;
+        await CampaignSnapshot.updateOne({ localId: id }, { $set: { requestedAt: new Date(), smartleadCampaignId: campaign.smartleadCampaignId, projectId: campaign.projectId || "" } }, { upsert: true }).catch(() => undefined);
+      }
     } else {
       syncing = true;
       await CampaignSnapshot.updateOne({ localId: id }, { $set: { requestedAt: new Date(), smartleadCampaignId: campaign.smartleadCampaignId, projectId: campaign.projectId || "" } }, { upsert: true }).catch(() => undefined);

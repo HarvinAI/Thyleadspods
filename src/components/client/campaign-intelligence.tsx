@@ -171,6 +171,15 @@ export default function CampaignIntelligence({
     return () => { cancelled = true; };
   }, [resolvedId, rangeDays, refreshKey]);
 
+  // While the campaign snapshot is refreshing from Smartlead (server flagged syncing),
+  // re-poll so the Performance numbers converge to Smartlead without a manual refresh.
+  useEffect(() => {
+    if (!detail?.syncing) return;
+    const t = setInterval(() => setRefreshKey((k) => k + 1), 8000);
+    const stop = setTimeout(() => clearInterval(t), 90_000);
+    return () => { clearInterval(t); clearTimeout(stop); };
+  }, [detail?.syncing]);
+
   // On a manual refresh, drop the per-campaign client caches so everything re-fetches.
   const didMountRef = useRef(false);
   useEffect(() => {

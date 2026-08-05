@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Loader2, Plus, Pencil, Trash2, Eye, Megaphone, Check, Zap, ListX } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { canWriteFor } from "@/lib/admin-tabs";
 import CampaignSetupWizard from "@/components/client/campaign-setup-wizard";
+import CampaignIntelligence from "@/components/client/campaign-intelligence";
 
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
@@ -121,7 +121,6 @@ export default function CampaignDetails({
   surfacedIds?: Array<string | number>;
   onSurfacedIdsChange?: (ids: string[]) => void;
 }) {
-  const router = useRouter();
   const { user } = useAuth();
   const isEditor = !!user && canWriteFor(user.role, user.clientAccess, projectId);
 
@@ -131,6 +130,7 @@ export default function CampaignDetails({
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<LocalCampaign | null>(null);
+  const [intelId, setIntelId] = useState<string | null>(null);
   const [linkingFor, setLinkingFor] = useState<SmartleadCampaign | null>(null);
   const [setupWizard, setSetupWizard] = useState<{ smartleadCampaignId: number; campaignName: string; localCampaignId?: string; initialSequences?: Array<{ subject: string; body: string; delayDays: number }>; initialLeads?: Array<{ email: string; first_name: string; last_name: string; company_name: string }> } | null>(null);
 
@@ -423,8 +423,9 @@ export default function CampaignDetails({
   }
 
   function openIntelligence(row: MergedRow) {
+    // Render inline (not a separate route) so the client sidebar stays visible.
     if (row.origin === "local" && row.local) {
-      router.push(`/client/${projectId}/campaigns/${encodeURIComponent(row.local.id)}`);
+      setIntelId(row.local.id);
       return;
     }
     if (row.origin === "smartlead" && row.smartlead) {
@@ -447,7 +448,21 @@ export default function CampaignDetails({
       angles: extras.angles || [],
       smartleadCampaignId: s.campaign_id,
     });
-    if (id) router.push(`/client/${projectId}/campaigns/${encodeURIComponent(id)}`);
+    if (id) setIntelId(id);
+  }
+
+  // View Intelligence renders inline here (full-width) so the client sidebar stays
+  // visible — same as the LinkedIn campaign intelligence.
+  if (intelId) {
+    return (
+      <CampaignIntelligence
+        campaignId={intelId}
+        clientId={projectId}
+        layout="page"
+        onClose={() => setIntelId(null)}
+        onEdit={() => { const c = campaigns.find((x) => x.id === intelId); setIntelId(null); if (c) void editInWizard(c); }}
+      />
+    );
   }
 
   return (
