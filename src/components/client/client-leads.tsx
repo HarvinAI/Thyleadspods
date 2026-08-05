@@ -4,8 +4,9 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Compo
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
-import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays, FileSpreadsheet } from "lucide-react";
+import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays, FileSpreadsheet, Pencil } from "lucide-react";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
+import EditRowModal from "@/components/client/edit-row-modal";
 import SheetEmbed from "@/components/client/sheet-embed";
 import LinkedSheets from "@/components/client/linked-sheets";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
@@ -154,6 +155,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [uploading, setUploading] = useState(false);
   const [uploadFlash, setUploadFlash] = useState("");
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [editLead, setEditLead] = useState<LeadRow | null>(null);
+  const canEditRows = canManageSheets && !readOnly && !pickMode;
   const [uploadError, setUploadError] = useState("");
   const [sheetModalOpen, setSheetModalOpen] = useState(false);
   const [sheetsRefreshKey, setSheetsRefreshKey] = useState(0);
@@ -983,6 +986,22 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         <SheetTemplateModal kind="leads" projectId={projectId} actorEmail={actorEmail} clientName={clientName} onClose={() => setTemplateOpen(false)} />
       )}
 
+      {editLead && (
+        <EditRowModal
+          title={`Edit lead${editLead.leadCode ? ` · ${editLead.leadCode}` : ""}`}
+          subtitle={editLead.extras?.["full_name"] || editLead.extras?.["email"] || ""}
+          fields={columns.map((c) => ({ key: c.key, label: c.label, type: c.type }))}
+          values={editLead.extras || {}}
+          onSave={async (updates) => {
+            const res = await fetch("/api/leads/edit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, rowId: editLead.id, updates }) });
+            const j = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(j.error || "Save failed");
+            await fetchData();
+          }}
+          onClose={() => setEditLead(null)}
+        />
+      )}
+
       {!pickMode && wizard && (
         <CampaignSetupWizard
           smartleadCampaignId={wizard.smartleadCampaignId}
@@ -1137,7 +1156,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                         <td className={`sticky left-10 z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[230px] min-w-[230px] max-w-[230px] ${isSelected || isFocused ? "bg-violet-50" : "bg-white group-hover:bg-slate-50"}`}>
                           <div className="flex items-center gap-2.5 min-w-0">
                             <LeadAvatar name={v} />
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <span className="text-[13px] font-semibold text-slate-800 truncate block">{v || "—"}</span>
                               <span className="flex items-center gap-1.5">
                                 {r.leadCode && <span className="text-[10px] font-medium text-slate-400 tabular-nums">{r.leadCode}</span>}
@@ -1146,6 +1165,11 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                                   : <span className="text-[9px] font-bold uppercase tracking-wider text-[#0a66c2] bg-[#0a66c2]/10 px-1.5 py-0.5 rounded" title="Has a LinkedIn profile URL">in</span>)}
                               </span>
                             </div>
+                            {canEditRows && (
+                              <button onClick={(e) => { e.stopPropagation(); setEditLead(r); }} title="Edit this lead" className="shrink-0 p-1 rounded-md text-slate-300 hover:text-[#6800FF] hover:bg-[#f0e6ff] opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Pencil size={13} />
+                              </button>
+                            )}
                           </div>
                         </td>
                         <td className={`sticky left-[270px] z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[124px] min-w-[124px] max-w-[124px] ${isSelected || isFocused ? "bg-violet-50" : "bg-white group-hover:bg-slate-50"}`}>

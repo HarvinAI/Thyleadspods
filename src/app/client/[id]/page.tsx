@@ -40,6 +40,7 @@ import ClientMailboxes from "@/components/client/client-mailboxes";
 import ClientOnboarding from "@/components/client/client-onboarding";
 import ClientSettings from "@/components/client/client-settings";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
+import EditRowModal from "@/components/client/edit-row-modal";
 import { FileSpreadsheet } from "lucide-react";
 import { Settings as SettingsIcon } from "lucide-react";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
@@ -2319,6 +2320,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [uploading, setUploading] = useState(false);
   const [uploadFlash, setUploadFlash] = useState("");
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [editAccount, setEditAccount] = useState<{ domain: string; company?: string; extras?: Record<string, string> } | null>(null);
   const [uploadError, setUploadError] = useState("");
   const [sheetModalOpen, setSheetModalOpen] = useState(false);
   const [sheetsRefreshKey, setSheetsRefreshKey] = useState(0);
@@ -3538,6 +3540,9 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                                 <div className="fixed inset-0 z-40" onClick={() => setRowMenuDomain(null)} />
                                 <div className="absolute right-2 top-9 z-50 w-44 bg-white border border-slate-200 rounded-lg shadow-xl py-1 text-left">
                                   <button onClick={() => { setRowMenuDomain(null); openAccountDetail(r.domain); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"><Eye size={12} className="text-slate-400" /> View detail</button>
+                                  {canManage && (
+                                    <button onClick={() => { setRowMenuDomain(null); setEditAccount(r); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"><Pencil size={12} className="text-[#6800FF]" /> Edit fields</button>
+                                  )}
                                   {!verifiedOnly && ((!r.verified && canVerify) || (r.verified && canRemoveVerified)) && (
                                     <button onClick={() => { setRowMenuDomain(null); verifyAccounts(expandToMembers([r.domain]), !r.verified); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"><BadgeCheck size={12} className="text-emerald-500" /> {r.verified ? "Unverify" : "Verify"}</button>
                                   )}
@@ -3674,6 +3679,26 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
 
       {templateOpen && (
         <SheetTemplateModal kind="accounts" projectId={projectId} actorEmail={actorEmail} clientName={clientName} onClose={() => setTemplateOpen(false)} />
+      )}
+
+      {editAccount && (
+        <EditRowModal
+          title="Edit account"
+          subtitle={editAccount.company || editAccount.domain}
+          fields={[
+            { key: "domain", label: "Domain", readOnly: true },
+            { key: "company", label: "Company" },
+            ...columns.map((c) => ({ key: c.key, label: c.label, type: c.type })),
+          ]}
+          values={{ domain: editAccount.domain, company: editAccount.company || "", ...(editAccount.extras || {}) }}
+          onSave={async (updates) => {
+            const res = await fetch("/api/accounts/edit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, domain: editAccount.domain, updates }) });
+            const j = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(j.error || "Save failed");
+            await fetchData();
+          }}
+          onClose={() => setEditAccount(null)}
+        />
       )}
 
       {columnsModalOpen && (
