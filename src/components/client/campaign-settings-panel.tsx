@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X, Loader2, Mail, Layers, Calendar, Users, Power, Plus, Trash2, Check, Search, Play, Pause, Square, Zap, AlertTriangle, Database, ClipboardPaste, Upload, ArrowRight, RefreshCw, Eye, Code } from "lucide-react";
+import { X, Loader2, Mail, Layers, Calendar, Users, Power, Plus, Trash2, Check, Search, Play, Pause, Square, Zap, AlertTriangle, Database, ClipboardPaste, Upload, ArrowRight, RefreshCw, Eye, Code, ChevronLeft } from "lucide-react";
 
 type EmailAccount = {
   id: number;
@@ -151,11 +151,14 @@ export default function CampaignSettingsPanel({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[95vw] max-w-[1400px] bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[92vh] overflow-hidden flex flex-col">
-        <header className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+      {/* Full page (not a popup): fills the screen, complete width. */}
+      <div className="fixed inset-0 z-50 bg-white flex flex-col">
+        <header className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#6800FF]">Campaign settings</p>
+            <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#6800FF] flex items-center gap-1.5">
+              <button onClick={onClose} className="inline-flex items-center gap-1 text-slate-500 hover:text-[#6800FF] mr-1"><ChevronLeft size={13} /> Back</button>
+              Campaign settings
+            </p>
             <h2 className="text-lg font-bold text-slate-900 truncate">{campaignName}</h2>
             <p className="text-[11px] text-slate-500 mt-0.5">Campaign #{smartleadCampaignId}</p>
           </div>
