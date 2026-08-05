@@ -900,8 +900,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       </div>
 
       {!readOnly && selected.size > 0 && (
-        <div className="sticky bottom-4 z-30">
-          <div className="mx-auto max-w-fit bg-white border border-slate-200 rounded-xl shadow-2xl px-4 py-2.5 flex items-center gap-3 flex-wrap">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-2rem)]">
+          <div className="mx-auto max-w-fit bg-white border border-slate-200 rounded-xl shadow-2xl px-4 py-2.5 flex items-center gap-3 flex-wrap justify-center">
             <p className="text-[12px] font-semibold text-slate-700 inline-flex items-center gap-1.5">
               <Check size={12} className="text-emerald-600" /> {selected.size} lead{selected.size === 1 ? "" : "s"} selected
             </p>
@@ -1165,8 +1165,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                                   : <span className="text-[9px] font-bold uppercase tracking-wider text-[#0a66c2] bg-[#0a66c2]/10 px-1.5 py-0.5 rounded" title="Has a LinkedIn profile URL">in</span>)}
                               </span>
                             </div>
-                            {canEditRows && (
-                              <button onClick={(e) => { e.stopPropagation(); setEditLead(r); }} title="Edit this lead" className="shrink-0 p-1 rounded-md text-slate-300 hover:text-[#6800FF] hover:bg-[#f0e6ff] opacity-0 group-hover:opacity-100 transition-opacity">
+            {canEditRows && (
+                              <button onClick={(e) => { e.stopPropagation(); setEditLead(r); }} title="Edit this lead" className="shrink-0 p-1 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-[#f0e6ff] transition-colors">
                                 <Pencil size={13} />
                               </button>
                             )}

@@ -3588,8 +3588,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       </section>
 
       {!readOnly && selected.size > 0 && (
-        <div className="sticky bottom-4 z-30">
-          <div className="mx-auto max-w-fit bg-white border border-slate-200 rounded-xl shadow-2xl px-4 py-2.5 flex items-center gap-3 flex-wrap">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-2rem)]">
+          <div className="mx-auto max-w-fit bg-white border border-slate-200 rounded-xl shadow-2xl px-4 py-2.5 flex items-center gap-3 flex-wrap justify-center">
             <p className="text-[12px] font-semibold text-slate-700 inline-flex items-center gap-1.5">
               <Check size={12} className="text-emerald-600" /> {selected.size} account{selected.size === 1 ? "" : "s"} selected
             </p>
