@@ -2353,6 +2353,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const acctDragColIdx = useRef<number | null>(null);
   const [acctDragOverIdx, setAcctDragOverIdx] = useState<number | null>(null);
   const [rowMenuDomain, setRowMenuDomain] = useState<string | null>(null);
+  const [rowMenuPos, setRowMenuPos] = useState<{ top: number; left: number } | null>(null);
   const [numFilters, setNumFilters] = useState<Record<string, { min: string; max: string }>>({});
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [tagModalOpen, setTagModalOpen] = useState(false);
@@ -3529,16 +3530,31 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                               ) : <span className="text-slate-300">—</span>}
                             </td>
                           )}
-                          <td className="px-2 py-3 text-center border-b border-slate-100 relative">
+                          <td className="px-2 py-3 text-center border-b border-slate-100">
                             {!readOnly && (
-                            <button onClick={(e) => { e.stopPropagation(); setRowMenuDomain(rowMenuDomain === r.domain ? null : r.domain); }} className="p-1.5 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-violet-50 transition-colors" title="Row actions">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (rowMenuDomain === r.domain) { setRowMenuDomain(null); return; }
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const MENU_W = 176, MENU_H = 220;
+                                const openUp = window.innerHeight - rect.bottom < MENU_H + 12;
+                                setRowMenuPos({
+                                  top: openUp ? rect.top - 6 - MENU_H : rect.bottom + 6,
+                                  left: Math.max(8, rect.right - MENU_W),
+                                });
+                                setRowMenuDomain(r.domain);
+                              }}
+                              className="p-1.5 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-violet-50 transition-colors"
+                              title="Row actions"
+                            >
                               <MoreVertical size={14} />
                             </button>
                             )}
-                            {!readOnly && rowMenuDomain === r.domain && (
+                            {!readOnly && rowMenuDomain === r.domain && rowMenuPos && createPortal(
                               <>
-                                <div className="fixed inset-0 z-40" onClick={() => setRowMenuDomain(null)} />
-                                <div className="absolute right-2 top-9 z-50 w-44 bg-white border border-slate-200 rounded-lg shadow-xl py-1 text-left">
+                                <div className="fixed inset-0 z-[60]" onClick={() => setRowMenuDomain(null)} />
+                                <div className="fixed z-[61] w-44 bg-white border border-slate-200 rounded-lg shadow-xl py-1 text-left" style={{ top: rowMenuPos.top, left: rowMenuPos.left }}>
                                   <button onClick={() => { setRowMenuDomain(null); openAccountDetail(r.domain); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"><Eye size={12} className="text-slate-400" /> View detail</button>
                                   {canManage && (
                                     <button onClick={() => { setRowMenuDomain(null); setEditAccount(r); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"><Pencil size={12} className="text-[#6800FF]" /> Edit fields</button>
@@ -3553,7 +3569,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                                     <button onClick={() => { setRowMenuDomain(null); addToDnc(expandToMembers([r.domain])); }} className="w-full text-left px-3 py-2 text-[12px] text-rose-700 hover:bg-rose-50 inline-flex items-center gap-2"><Ban size={12} className="text-rose-400" /> Add to DNC</button>
                                   )}
                                 </div>
-                              </>
+                              </>,
+                              document.body,
                             )}
                           </td>
                         </tr>
