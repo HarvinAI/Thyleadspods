@@ -3123,53 +3123,53 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
               {updatedAt && <span className="ml-2 text-slate-400">· synced {new Date(updatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search account, domain, industry…" className="w-60 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search account, domain, industry…" className="w-60 h-9 pl-8 pr-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
             </div>
-            <div className="inline-flex items-center gap-1 px-2 py-1 bg-white border border-slate-200 rounded-lg" title="Filter by the date accounts were added">
+            <div className="inline-flex items-center gap-1 h-9 px-2.5 bg-white border border-slate-200 rounded-lg" title="Filter by the date accounts were added">
               <Calendar size={13} className="text-slate-400 shrink-0" />
-              <input type="date" value={addedFrom} onChange={(e) => setAddedFrom(e.target.value)} className="w-[112px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added from" />
+              <input type="date" value={addedFrom} onChange={(e) => setAddedFrom(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added from" />
               <span className="text-slate-300 text-xs">–</span>
-              <input type="date" value={addedTo} onChange={(e) => setAddedTo(e.target.value)} className="w-[112px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added to" />
+              <input type="date" value={addedTo} onChange={(e) => setAddedTo(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added to" />
               {(addedFrom || addedTo) && (
                 <button onClick={() => { setAddedFrom(""); setAddedTo(""); }} className="text-slate-400 hover:text-rose-600 shrink-0" title="Clear date filter"><X size={12} /></button>
               )}
             </div>
             {data?.processing && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#6800FF] bg-violet-50 border border-violet-200 rounded-lg" title="The linked sheet is syncing and leads are being mapped to accounts. This view updates automatically when it finishes.">
+              <span className="inline-flex items-center gap-1.5 h-9 px-2.5 text-[11.5px] font-semibold text-[#6800FF] bg-violet-50 border border-violet-200 rounded-lg" title="The linked sheet is syncing and leads are being mapped to accounts. This view updates automatically when it finishes.">
                 <Loader2 size={12} className="animate-spin" /> Syncing &amp; mapping leads…
               </span>
             )}
-            <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Refresh">
+            <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-9 h-9 text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Refresh">
               <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
             </button>
             {canManage && !scoped && (
               <button
                 onClick={() => setSheetOnly((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${sheetOnly ? "bg-[#6800FF] text-white border-[#6800FF]" : "text-slate-700 bg-white border-slate-200 hover:bg-slate-50"}`}
+                className={`inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold rounded-lg border transition-colors ${sheetOnly ? "bg-[#6800FF] text-white border-[#6800FF]" : "text-slate-700 bg-white border-slate-200 hover:bg-slate-50"}`}
                 title={sheetOnly ? "Showing only accounts from the uploaded/Google Sheet" : "Show only accounts linked with the Google Sheet"}
               >
                 <SheetIcon size={12} /> {sheetOnly ? "Sheet-linked only" : "Sheet-linked"}
               </button>
             )}
             {!scoped && !readOnly && (
-              <button onClick={() => setTemplateOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Download the upload template & see mandatory columns">
+              <button onClick={() => setTemplateOpen(true)} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Download the upload template & see mandatory columns">
                 <FileSpreadsheet size={12} /> Format
               </button>
             )}
             {!scoped && !readOnly && (
-              <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
+              <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
                 {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import
               </button>
             )}
-            <button onClick={() => exportAccounts("all")} disabled={stats.total === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
+            <button onClick={() => exportAccounts("all")} disabled={stats.total === 0} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
               <Download size={12} /> Export
             </button>
             {!scoped && !readOnly && (
             <div className="relative">
-              <button onClick={() => setAddAccountsMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
+              <button onClick={() => setAddAccountsMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
                 <Plus size={12} /> Add Accounts <ChevronDown size={11} />
               </button>
               {addAccountsMenuOpen && (
