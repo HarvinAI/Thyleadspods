@@ -127,10 +127,10 @@ export default function HeyReachCampaignIntelligence({ projectId, actorEmail, ca
   );
 
   if (isPage) {
-    // Inline, full-width — fills the content area next to the app sidebar, exactly
-    // like the email Campaign Intelligence page.
+    // Full-page (route) — full width, no client sections sidebar, like the email
+    // Campaign Intelligence page.
     return (
-      <div className="bg-[#F8F9FA] min-h-screen -mx-8 -mt-5">
+      <div className="bg-[#F8F9FA] min-h-screen">
         {header}
         {tabsBar}
         {body}

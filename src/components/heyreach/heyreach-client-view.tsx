@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Loader2, Users, MessageSquare, Send, ThumbsUp, Search, BarChart3, Settings2, Check, X, Plus, Trash2, Play, Pause, ChevronLeft, ChevronRight } from "lucide-react";
 import type { LeadInput } from "@/components/client/campaign-setup-wizard";
@@ -269,7 +270,9 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [savingMap, setSavingMap] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
-  const [intel, setIntel] = useState<{ id: number; name: string } | null>(null);
+  const router = useRouter();
+  // Full-page route so the client sections sidebar is hidden and it uses full width.
+  const openIntel = (id: number) => router.push(`/client/${projectId}/linkedin-campaigns/${id}`);
 
   // Warm the senders/lists cache so the create wizard opens instantly.
   useEffect(() => { if (canManage) fetchResources(actorEmail).catch(() => {}); }, [actorEmail, canManage]);
@@ -316,21 +319,6 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
     );
   }
 
-  // View Intelligence opens inline (full-width), exactly like the email Campaign
-  // Intelligence page — replacing the campaign list, keeping the app sidebar.
-  if (intel) {
-    return (
-      <HeyReachCampaignIntelligence
-        layout="page"
-        projectId={projectId}
-        actorEmail={actorEmail}
-        campaignId={intel.id}
-        campaignName={intel.name}
-        onClose={() => setIntel(null)}
-      />
-    );
-  }
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -371,7 +359,7 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
             return (
               <div key={c.id} className="bg-white border border-slate-200 rounded-xl p-4 hover:border-slate-300 hover:shadow-sm transition-all flex flex-col">
                 <div className="flex items-start justify-between gap-2">
-                  <button onClick={() => setIntel({ id: c.id, name: c.name })} className="min-w-0 text-left group/row" title="View campaign intelligence">
+                  <button onClick={() => openIntel(c.id)} className="min-w-0 text-left group/row" title="View campaign intelligence">
                     <p className="text-[14px] font-bold text-slate-900 truncate group-hover/row:text-[#6800FF]">{c.name}</p>
                     <p className="text-[11px] text-slate-500 mt-0.5">{fmt(c.totalUsers)} leads{startLabel ? ` · started ${startLabel}` : ""}</p>
                   </button>
@@ -397,7 +385,7 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
 
                 <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                   <button
-                    onClick={() => setIntel({ id: c.id, name: c.name })}
+                    onClick={() => openIntel(c.id)}
                     className="inline-flex items-center gap-1 px-2 py-1 text-[11.5px] font-semibold text-[#6800FF] hover:bg-[#6800FF]/10 rounded-md transition-colors"
                   >
                     <BarChart3 size={12} /> View Intelligence
