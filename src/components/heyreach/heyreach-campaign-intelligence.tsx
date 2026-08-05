@@ -49,7 +49,7 @@ function fmtDate(s: string | null): string {
   return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-export default function HeyReachCampaignIntelligence({ projectId, actorEmail, campaignId, campaignName, onClose }: { projectId: string; actorEmail: string; campaignId: number; campaignName: string; onClose: () => void }) {
+export default function HeyReachCampaignIntelligence({ projectId, actorEmail, campaignId, campaignName, onClose, layout = "drawer" }: { projectId: string; actorEmail: string; campaignId: number; campaignName: string; onClose: () => void; layout?: "page" | "drawer" }) {
   const [tab, setTab] = useState<Tab>("performance");
   const [days, setDays] = useState(30);
   const [data, setData] = useState<Intel | null>(null);
@@ -71,53 +71,80 @@ export default function HeyReachCampaignIntelligence({ projectId, actorEmail, ca
   const c = data?.campaign;
   const status = (c?.status || "").toUpperCase();
 
+  const isPage = layout === "page";
+
+  const header = (
+    <header className={`${isPage ? "" : "sticky top-0 z-10"} bg-white border-b border-slate-200 px-6 py-4 flex items-start justify-between gap-3`}>
+      <div className="min-w-0">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[#6800FF] flex items-center gap-1.5">
+          {isPage && (
+            <button onClick={onClose} className="inline-flex items-center gap-1 text-slate-500 hover:text-[#6800FF] mr-1"><ChevronLeft size={13} /> Back</button>
+          )}
+          <Users size={12} /> LinkedIn Campaign Intelligence
+        </p>
+        <h2 className="text-[18px] font-bold text-slate-900 truncate mt-0.5">{c?.name || campaignName}</h2>
+        <p className="text-[11.5px] text-slate-500 mt-0.5">
+          {status && <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-600 mr-2">{status}</span>}
+          {c?.listName ? `${c.listName} · ` : ""}Created {fmtDate(c?.creationTime || null)}
+        </p>
+      </div>
+      {!isPage && <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 shrink-0"><X size={18} /></button>}
+    </header>
+  );
+
+  const tabsBar = (
+    <div className="bg-white border-b border-slate-200 px-4 flex items-center gap-1">
+      {TABS.map((t) => {
+        const Icon = t.icon;
+        const on = tab === t.key;
+        return (
+          <button key={t.key} onClick={() => setTab(t.key)} className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[12.5px] font-semibold border-b-2 transition-colors ${on ? "border-[#6800FF] text-[#6800FF]" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
+            <Icon size={13} /> {t.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const body = (
+    <div className="p-6">
+      {loading && !data ? (
+        <div className="py-24 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading campaign intelligence…</div>
+      ) : !data?.configured ? (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-[12.5px] text-amber-800">LinkedIn (HeyReach) isn&apos;t configured, so there&apos;s nothing to show yet.</div>
+      ) : tab === "performance" ? (
+        <PerformanceTab data={data} />
+      ) : tab === "analytics" ? (
+        <AnalyticsTab data={data} days={days} setDays={setDays} loading={loading} />
+      ) : tab === "sequence" ? (
+        <SequenceTab data={data} />
+      ) : tab === "leads" ? (
+        <LeadAnalyticsTab projectId={projectId} actorEmail={actorEmail} campaignId={campaignId} />
+      ) : (
+        <ConversationsTab data={data} />
+      )}
+    </div>
+  );
+
+  if (isPage) {
+    // Inline, full-width — fills the content area next to the app sidebar, exactly
+    // like the email Campaign Intelligence page.
+    return (
+      <div className="bg-[#F8F9FA] min-h-screen -mx-8 -mt-5">
+        {header}
+        {tabsBar}
+        {body}
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-50 inset-y-0 right-0 w-full max-w-6xl bg-[#F8F9FA] shadow-2xl flex flex-col">
-        <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#6800FF] flex items-center gap-1.5"><Users size={12} /> LinkedIn Campaign Intelligence</p>
-            <h2 className="text-[18px] font-bold text-slate-900 truncate mt-0.5">{c?.name || campaignName}</h2>
-            <p className="text-[11.5px] text-slate-500 mt-0.5">
-              {status && <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-600 mr-2">{status}</span>}
-              {c?.listName ? `${c.listName} · ` : ""}Created {fmtDate(c?.creationTime || null)}
-            </p>
-          </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 shrink-0"><X size={18} /></button>
-        </header>
-
-        <div className="bg-white border-b border-slate-200 px-4 flex items-center gap-1">
-          {TABS.map((t) => {
-            const Icon = t.icon;
-            const on = tab === t.key;
-            return (
-              <button key={t.key} onClick={() => setTab(t.key)} className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[12.5px] font-semibold border-b-2 transition-colors ${on ? "border-[#6800FF] text-[#6800FF]" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
-                <Icon size={13} /> {t.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-6">
-          <div className="max-w-6xl mx-auto">
-          {loading && !data ? (
-            <div className="py-24 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading campaign intelligence…</div>
-          ) : !data?.configured ? (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-[12.5px] text-amber-800">LinkedIn (HeyReach) isn&apos;t configured, so there&apos;s nothing to show yet.</div>
-          ) : tab === "performance" ? (
-            <PerformanceTab data={data} />
-          ) : tab === "analytics" ? (
-            <AnalyticsTab data={data} days={days} setDays={setDays} loading={loading} />
-          ) : tab === "sequence" ? (
-            <SequenceTab data={data} />
-          ) : tab === "leads" ? (
-            <LeadAnalyticsTab projectId={projectId} actorEmail={actorEmail} campaignId={campaignId} />
-          ) : (
-            <ConversationsTab data={data} />
-          )}
-          </div>
-        </div>
+      <div className="fixed z-50 inset-y-0 right-0 w-full max-w-6xl bg-[#F8F9FA] shadow-2xl flex flex-col overflow-y-auto">
+        {header}
+        {tabsBar}
+        {body}
       </div>
     </>
   );

@@ -316,6 +316,21 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
     );
   }
 
+  // View Intelligence opens inline (full-width), exactly like the email Campaign
+  // Intelligence page — replacing the campaign list, keeping the app sidebar.
+  if (intel) {
+    return (
+      <HeyReachCampaignIntelligence
+        layout="page"
+        projectId={projectId}
+        actorEmail={actorEmail}
+        campaignId={intel.id}
+        campaignName={intel.name}
+        onClose={() => setIntel(null)}
+      />
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -437,16 +452,6 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
             </div>
           </div>
         </>
-      )}
-
-      {intel && (
-        <HeyReachCampaignIntelligence
-          projectId={projectId}
-          actorEmail={actorEmail}
-          campaignId={intel.id}
-          campaignName={intel.name}
-          onClose={() => setIntel(null)}
-        />
       )}
     </div>
   );
