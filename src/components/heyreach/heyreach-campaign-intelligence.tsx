@@ -147,61 +147,88 @@ function RateBar({ label, sub, value, color }: { label: string; sub: string; val
   );
 }
 
+function IntelRow({ label, value }: { label: string; value: string }) {
+  return <div className="flex items-center justify-between text-[12.5px]"><span className="text-slate-500">{label}</span><span className="font-bold text-slate-900 tabular-nums">{value}</span></div>;
+}
+function IntelCheck({ ok, label }: { ok: boolean; label: string }) {
+  return <div className="flex items-center gap-2 text-[12px]"><UserCheck size={14} className={ok ? "text-emerald-500" : "text-slate-300"} /><span className={ok ? "text-slate-700" : "text-slate-400"}>{label}</span></div>;
+}
+
+// Mirrors the email campaign Performance tab exactly: completion + lead breakdown,
+// Reach & outcomes, sending efficiency, then a sender-accounts table.
 function PerformanceTab({ data }: { data: Intel }) {
   const k = data.kpis;
   const c = data.campaign;
-  const done = c ? Math.min(100, c.totalUsers > 0 ? Math.round((c.finished / c.totalUsers) * 100) : 0) : 0;
+  const total = c?.totalUsers ?? 0;
+  const contacted = k?.connectionsSent ?? 0;
+  const isDone = (c?.status || "").toUpperCase().includes("COMPLETE") || (c?.status || "").toUpperCase().includes("FINISH");
+  const completion = isDone ? 100 : (total ? Math.min(100, Math.round(((c?.finished ?? 0) / total) * 100)) : 0);
+  const replies = (k?.messageReplies ?? 0) + (k?.inmailReplies ?? 0);
+  const pct = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : "—");
+  const senders = data.senders || [];
+  const badAuth = senders.filter((s) => s.authIsValid === false).length;
+  const efficiency = senders.length ? Math.max(0, Math.round(10 - (badAuth / senders.length) * 10)) : 10;
+
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card label="Connections Sent" value={k?.connectionsSent ?? 0} icon={Send} accent="#94a3b8" />
-        <Card label="Accepted" value={k?.connectionsAccepted ?? 0} icon={UserCheck} accent="#6800FF" />
-        <Card label="Replies" value={(k?.messageReplies ?? 0) + (k?.inmailReplies ?? 0)} icon={MessageSquare} accent="#10b981" />
-        <Card label="Interested" value={k?.interestedLeads ?? 0} icon={ThumbsUp} accent="#f59e0b" />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
-          <h3 className="text-[13px] font-bold text-slate-900 mb-3">Rates</h3>
-          <RateBar label="Acceptance rate" sub="accepted / sent" value={k?.acceptanceRate ?? 0} color="#6800FF" />
-          <RateBar label="Reply rate" sub="replies / messages" value={k?.replyRate ?? 0} color="#10b981" />
-          <RateBar label="InMail reply rate" sub="inmail replies / sent" value={k?.inmailReplyRate ?? 0} color="#8b5cf6" />
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
-          <h3 className="text-[13px] font-bold text-slate-900 mb-3">Lead progress</h3>
-          <div className="flex items-baseline justify-between mb-1.5">
-            <span className="text-[12px] font-semibold text-slate-700">{fmt(c?.finished ?? 0)} of {fmt(c?.totalUsers ?? 0)} finished</span>
-            <span className="text-[15px] font-extrabold tabular-nums text-[#6800FF]">{done}%</span>
-          </div>
-          <div className="h-2 bg-slate-100 rounded-full overflow-hidden mb-4"><div className="h-full rounded-full bg-[#6800FF]" style={{ width: `${done}%` }} /></div>
-          <div className="grid grid-cols-3 gap-2 text-center">
-            {[{ l: "In progress", v: c?.inProgress ?? 0, cl: "text-slate-700" }, { l: "Finished", v: c?.finished ?? 0, cl: "text-emerald-600" }, { l: "Failed", v: c?.failed ?? 0, cl: "text-rose-500" }].map((x) => (
-              <div key={x.l} className="rounded-xl bg-slate-50 py-2.5">
-                <p className={`text-[18px] font-extrabold tabular-nums ${x.cl}`}>{fmt(x.v)}</p>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{x.l}</p>
-              </div>
-            ))}
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Completion + lead breakdown */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="text-[26px] font-extrabold text-slate-900">{completion}%<span className="text-[13px] font-medium text-slate-500"> of Campaign Completed</span></div>
+          <div className="mt-2 h-2.5 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-emerald-400 rounded-full" style={{ width: `${completion}%` }} /></div>
+          <div className="mt-4 space-y-2.5">
+            <IntelRow label="Total No. of Leads" value={total.toLocaleString()} />
+            <IntelRow label="Connections Sent" value={contacted.toLocaleString()} />
+            <IntelRow label="Accepted" value={(k?.connectionsAccepted ?? 0).toLocaleString()} />
+            <IntelRow label="Replied" value={replies.toLocaleString()} />
+            <IntelRow label="Interested" value={(k?.interestedLeads ?? 0).toLocaleString()} />
+            <IntelRow label="In Progress" value={(c?.inProgress ?? 0).toLocaleString()} />
           </div>
         </div>
+        {/* Reach & outcomes */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <h3 className="text-sm font-bold text-slate-900 mb-3">Reach &amp; outcomes</h3>
+          <div className="space-y-2.5">
+            <IntelRow label="Acceptance Rate" value={pct(k?.connectionsAccepted ?? 0, k?.connectionsSent ?? 0)} />
+            <IntelRow label="Reply Rate" value={pct(replies, k?.connectionsAccepted ?? 0)} />
+            <IntelRow label="InMail Reply Rate" value={`${(k?.inmailReplyRate ?? 0).toFixed(1)}%`} />
+            <IntelRow label="Finished" value={(c?.finished ?? 0).toLocaleString()} />
+            <IntelRow label="Failed" value={(c?.failed ?? 0).toLocaleString()} />
+          </div>
+        </div>
+        {/* Sending efficiency */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="flex items-baseline gap-1"><span className="text-[26px] font-extrabold text-emerald-600">{efficiency}</span><span className="text-[13px] text-slate-500">/10 sending efficiency</span></div>
+          <div className="mt-3 space-y-2">
+            <IntelCheck ok={badAuth === 0} label="No disconnected sender accounts" />
+            <IntelCheck ok={senders.length > 0} label={`${senders.length} sender account${senders.length === 1 ? "" : "s"} active`} />
+            <IntelCheck ok={(c?.failed ?? 0) === 0} label="No failed leads" />
+          </div>
+        </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
-        <h3 className="text-[13px] font-bold text-slate-900 mb-3">Sender accounts <span className="text-[11px] font-normal text-slate-400">({(data.senders || []).length})</span></h3>
-        {(data.senders || []).length === 0 ? (
-          <p className="text-[12px] text-slate-400">No sender accounts resolved for this campaign.</p>
+      {/* Sender accounts */}
+      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-slate-100 text-sm font-bold text-slate-900">Sender Accounts {senders.length > 0 && <span className="text-slate-400 font-normal">({senders.length})</span>}</div>
+        {senders.length === 0 ? (
+          <div className="px-4 py-8 text-center text-[13px] text-slate-400">No sender accounts resolved for this campaign.</div>
         ) : (
-          <ul className="divide-y divide-slate-100">
-            {data.senders!.map((s) => (
-              <li key={s.id} className="py-2.5 flex items-center justify-between gap-3">
-                <span className="text-[13px] font-medium text-slate-800 truncate">{s.name}</span>
-                <span className="flex items-center gap-2 shrink-0 text-[11px]">
-                  {s.activeCampaigns != null && <span className="text-slate-400 tabular-nums">{s.activeCampaigns} active</span>}
-                  <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${s.authIsValid === false ? "bg-rose-50 text-rose-600" : "bg-emerald-50 text-emerald-700"}`}>{s.authIsValid === false ? "Auth invalid" : "Connected"}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <div className="max-h-[420px] overflow-auto">
+            <table className="w-full text-[12.5px]">
+              <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 bg-slate-50"><tr>
+                <th className="text-left px-4 py-2">Sender</th><th className="text-left px-4 py-2 w-40">Active Campaigns</th><th className="text-center px-4 py-2 w-32">Status</th>
+              </tr></thead>
+              <tbody>
+                {senders.map((s, i) => (
+                  <tr key={String(s.id) + i} className="border-b border-slate-50 hover:bg-slate-50/60">
+                    <td className="px-4 py-2"><div className="font-semibold text-slate-800 truncate max-w-[260px]">{s.name}</div></td>
+                    <td className="px-4 py-2 text-slate-600 tabular-nums">{s.activeCampaigns ?? "—"}</td>
+                    <td className="px-4 py-2 text-center">{s.authIsValid === false ? <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700">Auth invalid</span> : <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">Connected</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>
