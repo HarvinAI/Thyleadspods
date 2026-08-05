@@ -22,6 +22,7 @@ export interface ClientProject {
 export const ALL_PORTAL_TABS = [
   "meetings",
   "campaigns",
+  "linkedin-campaigns",
   "inbox",
   "accounts",
   "leads",
@@ -49,6 +50,7 @@ export const PORTAL_TAB_DEFAULTS: PortalTab[] = ["meetings", "onboarding"];
 export const PORTAL_TAB_LABELS: Record<PortalTab, string> = {
   meetings: "Meeting Details",
   campaigns: "Campaign Details",
+  "linkedin-campaigns": "LinkedIn Campaign",
   inbox: "Inbox",
   accounts: "Verified Database",
   leads: "Data Building",

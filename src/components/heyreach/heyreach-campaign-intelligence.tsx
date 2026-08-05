@@ -74,10 +74,10 @@ export default function HeyReachCampaignIntelligence({ projectId, actorEmail, ca
   return (
     <>
       <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-[60] top-0 right-0 h-full w-full max-w-4xl bg-[#F8F9FA] shadow-2xl flex flex-col">
+      <div className="fixed z-[60] inset-0 h-full w-full bg-[#F8F9FA] shadow-2xl flex flex-col">
         <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#0a66c2] flex items-center gap-1.5"><Users size={12} /> LinkedIn Campaign Intelligence</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#6800FF] flex items-center gap-1.5"><Users size={12} /> LinkedIn Campaign Intelligence</p>
             <h2 className="text-[18px] font-bold text-slate-900 truncate mt-0.5">{c?.name || campaignName}</h2>
             <p className="text-[11.5px] text-slate-500 mt-0.5">
               {status && <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-600 mr-2">{status}</span>}
@@ -92,7 +92,7 @@ export default function HeyReachCampaignIntelligence({ projectId, actorEmail, ca
             const Icon = t.icon;
             const on = tab === t.key;
             return (
-              <button key={t.key} onClick={() => setTab(t.key)} className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[12.5px] font-semibold border-b-2 transition-colors ${on ? "border-[#0a66c2] text-[#0a66c2]" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
+              <button key={t.key} onClick={() => setTab(t.key)} className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[12.5px] font-semibold border-b-2 transition-colors ${on ? "border-[#6800FF] text-[#6800FF]" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
                 <Icon size={13} /> {t.label}
               </button>
             );
@@ -100,6 +100,7 @@ export default function HeyReachCampaignIntelligence({ projectId, actorEmail, ca
         </div>
 
         <div className="flex-1 overflow-y-auto p-6">
+          <div className="max-w-6xl mx-auto">
           {loading && !data ? (
             <div className="py-24 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading campaign intelligence…</div>
           ) : !data?.configured ? (
@@ -115,6 +116,7 @@ export default function HeyReachCampaignIntelligence({ projectId, actorEmail, ca
           ) : (
             <ConversationsTab data={data} />
           )}
+          </div>
         </div>
       </div>
     </>
@@ -153,7 +155,7 @@ function PerformanceTab({ data }: { data: Intel }) {
     <div className="space-y-5">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Card label="Connections Sent" value={k?.connectionsSent ?? 0} icon={Send} accent="#94a3b8" />
-        <Card label="Accepted" value={k?.connectionsAccepted ?? 0} icon={UserCheck} accent="#0a66c2" />
+        <Card label="Accepted" value={k?.connectionsAccepted ?? 0} icon={UserCheck} accent="#6800FF" />
         <Card label="Replies" value={(k?.messageReplies ?? 0) + (k?.inmailReplies ?? 0)} icon={MessageSquare} accent="#10b981" />
         <Card label="Interested" value={k?.interestedLeads ?? 0} icon={ThumbsUp} accent="#f59e0b" />
       </div>
@@ -161,7 +163,7 @@ function PerformanceTab({ data }: { data: Intel }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
           <h3 className="text-[13px] font-bold text-slate-900 mb-3">Rates</h3>
-          <RateBar label="Acceptance rate" sub="accepted / sent" value={k?.acceptanceRate ?? 0} color="#0a66c2" />
+          <RateBar label="Acceptance rate" sub="accepted / sent" value={k?.acceptanceRate ?? 0} color="#6800FF" />
           <RateBar label="Reply rate" sub="replies / messages" value={k?.replyRate ?? 0} color="#10b981" />
           <RateBar label="InMail reply rate" sub="inmail replies / sent" value={k?.inmailReplyRate ?? 0} color="#8b5cf6" />
         </div>
@@ -170,9 +172,9 @@ function PerformanceTab({ data }: { data: Intel }) {
           <h3 className="text-[13px] font-bold text-slate-900 mb-3">Lead progress</h3>
           <div className="flex items-baseline justify-between mb-1.5">
             <span className="text-[12px] font-semibold text-slate-700">{fmt(c?.finished ?? 0)} of {fmt(c?.totalUsers ?? 0)} finished</span>
-            <span className="text-[15px] font-extrabold tabular-nums text-[#0a66c2]">{done}%</span>
+            <span className="text-[15px] font-extrabold tabular-nums text-[#6800FF]">{done}%</span>
           </div>
-          <div className="h-2 bg-slate-100 rounded-full overflow-hidden mb-4"><div className="h-full rounded-full bg-[#0a66c2]" style={{ width: `${done}%` }} /></div>
+          <div className="h-2 bg-slate-100 rounded-full overflow-hidden mb-4"><div className="h-full rounded-full bg-[#6800FF]" style={{ width: `${done}%` }} /></div>
           <div className="grid grid-cols-3 gap-2 text-center">
             {[{ l: "In progress", v: c?.inProgress ?? 0, cl: "text-slate-700" }, { l: "Finished", v: c?.finished ?? 0, cl: "text-emerald-600" }, { l: "Failed", v: c?.failed ?? 0, cl: "text-rose-500" }].map((x) => (
               <div key={x.l} className="rounded-xl bg-slate-50 py-2.5">
@@ -210,7 +212,7 @@ function AnalyticsTab({ data, days, setDays, loading }: { data: Intel; days: num
   const f = data.funnel;
   const stages = [
     { label: "Connection requests sent", value: f?.sent ?? 0, color: "#94a3b8" },
-    { label: "Connections accepted", value: f?.accepted ?? 0, color: "#0a66c2" },
+    { label: "Connections accepted", value: f?.accepted ?? 0, color: "#6800FF" },
     { label: "Messages started", value: f?.messaged ?? 0, color: "#6366f1" },
     { label: "Replies", value: f?.replied ?? 0, color: "#10b981" },
     { label: "Interested", value: f?.interested ?? 0, color: "#f59e0b" },
@@ -222,7 +224,7 @@ function AnalyticsTab({ data, days, setDays, loading }: { data: Intel; days: num
         <h3 className="text-[13px] font-bold text-slate-900">Funnel &amp; activity {loading && <Loader2 size={12} className="animate-spin inline ml-1.5 text-slate-400" />}</h3>
         <div className="inline-flex items-center gap-1 bg-slate-100 rounded-lg p-0.5">
           {[7, 14, 30, 90].map((d) => (
-            <button key={d} onClick={() => setDays(d)} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${days === d ? "bg-white text-[#0a66c2] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{d}d</button>
+            <button key={d} onClick={() => setDays(d)} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${days === d ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{d}d</button>
           ))}
         </div>
       </div>
@@ -261,7 +263,7 @@ function SequenceTab({ data }: { data: Intel }) {
       {steps.map((s, i) => (
         <div key={i} className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
           <div className="flex items-center gap-2.5 mb-1.5">
-            <span className="w-6 h-6 rounded-full bg-[#0a66c2]/10 text-[#0a66c2] text-[11px] font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+            <span className="w-6 h-6 rounded-full bg-[#6800FF]/10 text-[#6800FF] text-[11px] font-bold flex items-center justify-center shrink-0">{i + 1}</span>
             <span className="text-[13px] font-bold text-slate-900">{s.type.replace(/_/g, " ")}</span>
             {s.delayDays > 0 && <span className="text-[11px] text-slate-400">· wait {s.delayDays} day{s.delayDays === 1 ? "" : "s"}</span>}
           </div>
@@ -289,7 +291,7 @@ function ConversationsTab({ data }: { data: Intel }) {
           const last = str(cv, ["lastMessageText", "lastMessage", "message", "snippet"]);
           return (
             <li key={i} className="py-2.5 flex items-start gap-2.5">
-              <span className="w-8 h-8 rounded-full bg-[#0a66c2]/10 text-[#0a66c2] flex items-center justify-center text-[12px] font-bold shrink-0">{name.charAt(0).toUpperCase()}</span>
+              <span className="w-8 h-8 rounded-full bg-[#6800FF]/10 text-[#6800FF] flex items-center justify-center text-[12px] font-bold shrink-0">{name.charAt(0).toUpperCase()}</span>
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-semibold text-slate-900 truncate">{name}</p>
                 {headline && <p className="text-[11px] text-slate-400 truncate">{headline}</p>}
@@ -351,7 +353,7 @@ function LeadAnalyticsTab({ projectId, actorEmail, campaignId }: { projectId: st
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="relative">
           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search leads on this page…" className="w-64 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0a66c2]" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search leads on this page…" className="w-64 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
         </div>
         <button onClick={exportCsv} disabled={filtered.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50"><Download size={13} /> Export as CSV</button>
       </div>
@@ -376,9 +378,9 @@ function LeadAnalyticsTab({ projectId, actorEmail, campaignId }: { projectId: st
                 <tr key={i} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-8 h-8 rounded-full bg-[#0a66c2]/10 text-[#0a66c2] flex items-center justify-center text-[12px] font-bold shrink-0">{r.name.charAt(0).toUpperCase()}</span>
+                      <span className="w-8 h-8 rounded-full bg-[#6800FF]/10 text-[#6800FF] flex items-center justify-center text-[12px] font-bold shrink-0">{r.name.charAt(0).toUpperCase()}</span>
                       <div className="min-w-0">
-                        <p className="text-[13px] font-semibold text-slate-900 truncate flex items-center gap-1">{r.name}{r.profileUrl && <a href={r.profileUrl} target="_blank" rel="noopener noreferrer" className="text-slate-300 hover:text-[#0a66c2]"><ExternalLink size={11} /></a>}</p>
+                        <p className="text-[13px] font-semibold text-slate-900 truncate flex items-center gap-1">{r.name}{r.profileUrl && <a href={r.profileUrl} target="_blank" rel="noopener noreferrer" className="text-slate-300 hover:text-[#6800FF]"><ExternalLink size={11} /></a>}</p>
                         {r.sender && <p className="text-[11px] text-slate-400 truncate">Sender: {r.sender}</p>}
                       </div>
                     </div>
@@ -425,7 +427,7 @@ function DailyChart({ series }: { series: Array<{ date: string; connectionsSent:
   const line = (key: "connectionsSent" | "connectionsAccepted" | "replies") => series.map((s, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yFor(s[key]).toFixed(1)}`).join(" ");
   const lines = [
     { key: "connectionsSent" as const, color: "#cbd5e1", label: "Sent" },
-    { key: "connectionsAccepted" as const, color: "#0a66c2", label: "Accepted" },
+    { key: "connectionsAccepted" as const, color: "#6800FF", label: "Accepted" },
     { key: "replies" as const, color: "#10b981", label: "Replies" },
   ];
   return (

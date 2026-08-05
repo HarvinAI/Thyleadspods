@@ -276,8 +276,9 @@ export default function ClientPortal() {
     const isOrgAdmin = user?.orgRole === "org_admin";
     const isMember = user?.orgRole === "member";
     const teamEnabled = base.includes("team");
-    // Rest of the client's tabs (Dashboard/Members handled separately below).
-    const rest = base.filter((t) => t !== "team" && t !== "orgmembers");
+    // Rest of the client's tabs (Dashboard/Members handled separately below). The
+    // LinkedIn Campaign tab only shows when the client has a LinkedIn engine linked.
+    const rest = base.filter((t) => t !== "team" && t !== "orgmembers" && (t !== "linkedin-campaigns" || hasLinkedIn));
     // Superadmin enables "Dashboard" (team) per client; it + the Members tab are for
     // org users only. Dashboard shows to Org Admin (full) and members (their meetings);
     // the Members tab is Org-Admin-only. Both sit first.
@@ -288,7 +289,7 @@ export default function ClientPortal() {
     // never to invited members.
     const tail: PortalTab[] = isMember ? [] : ["settings"];
     return [...front, ...rest, ...tail];
-  }, [project, user?.orgRole]);
+  }, [project, user?.orgRole, hasLinkedIn]);
   // The "Assign to member" control in Meeting Details is only meaningful for an
   // Org Admin who can actually see BOTH the Dashboard and Members tabs — a client
   // without those tabs can't manage members, so they must not see Assign either.
@@ -498,6 +499,7 @@ export default function ClientPortal() {
   const ICON_FOR_TAB: Record<PortalTab, React.ComponentType<{ size?: number; className?: string }>> = {
     meetings: LayoutDashboard,
     campaigns: Megaphone,
+    "linkedin-campaigns": Users,
     inbox: Inbox,
     accounts: Building2,
     leads: Users,
@@ -671,7 +673,7 @@ export default function ClientPortal() {
         ) : linkedinActive ? (
           <HeyReachDashboard projectId={projectId} actorEmail={user.email} />
         ) : (<>
-        {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && safeTab !== "accounts" && safeTab !== "leads" && safeTab !== "team" && safeTab !== "orgmembers" && safeTab !== "settings" && (
+        {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && safeTab !== "accounts" && safeTab !== "leads" && safeTab !== "team" && safeTab !== "orgmembers" && safeTab !== "settings" && safeTab !== "linkedin-campaigns" && (
           <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
             <div>
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
@@ -725,21 +727,15 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "campaigns" && (
-          <>
-            {hasLinkedIn && (
-              <div className="mb-4 flex items-center gap-2">
-                <ChannelToggle value={campaignChannel} onChange={setCampaignChannel} />
-                <span className="text-[11.5px] text-slate-400">{campaignChannel === "email" ? "Email outreach campaigns" : "LinkedIn outreach campaigns"}</span>
-              </div>
-            )}
-            {hasLinkedIn && campaignChannel === "linkedin" ? (
-              <HeyReachCampaigns projectId={projectId} actorEmail={user.email} canManage={canWrite} />
-            ) : canWrite ? (
-              <CampaignDetails projectId={projectId} clientName={project?.clientName || user.name} />
-            ) : (
-              <CampaignsSection smartlead={smartlead} loading={smartleadLoading} error={smartleadError} projectId={projectId} />
-            )}
-          </>
+          canWrite ? (
+            <CampaignDetails projectId={projectId} clientName={project?.clientName || user.name} />
+          ) : (
+            <CampaignsSection smartlead={smartlead} loading={smartleadLoading} error={smartleadError} projectId={projectId} />
+          )
+        )}
+
+        {safeTab === "linkedin-campaigns" && projectId && (
+          <HeyReachCampaigns projectId={projectId} actorEmail={user.email} canManage={canWrite} />
         )}
 
         {safeTab === "meetings" && (

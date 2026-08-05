@@ -54,7 +54,7 @@ const MONTH_OPTIONS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-const DEFERRED_PANEL_TABS = ["campaigns", "lead-building", "verified-accounts", "watchlist", "look-a-like", "intelligence", "inbox", "templates", "reports", "mailboxes", "meetings"] as const;
+const DEFERRED_PANEL_TABS = ["campaigns", "linkedin-campaigns", "lead-building", "verified-accounts", "watchlist", "look-a-like", "intelligence", "inbox", "templates", "reports", "mailboxes", "meetings"] as const;
 
 const MemoLeadAccountsSection = memo(LeadAccountsSection);
 const MemoCampaignDetails = memo(CampaignDetails);
@@ -200,11 +200,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const searchParams = useSearchParams();
   const initialTab = (() => {
     const t = searchParams.get("tab");
-    const allowed = ["meetings", "campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "watchlist", "look-a-like", "intelligence", "templates", "reports", "mailboxes", "onboarding"] as const;
+    const allowed = ["meetings", "campaigns", "linkedin-campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "watchlist", "look-a-like", "intelligence", "templates", "reports", "mailboxes", "onboarding"] as const;
     const resolved = (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
     return resolved === "accounts" || resolved === "leads" ? "lead-building" as const : resolved;
   })();
-  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "look-a-like" | "intelligence" | "templates" | "reports" | "mailboxes" | "onboarding" | "linkedin" | "settings">(initialTab);
+  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "linkedin-campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "look-a-like" | "intelligence" | "templates" | "reports" | "mailboxes" | "onboarding" | "linkedin" | "settings">(initialTab);
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
   const focusMeetingId = searchParams.get("meeting");
@@ -673,6 +673,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               {([
                 { key: "meetings" as const, label: "Meeting Details", icon: Calendar, count: records.length },
                 { key: "campaigns" as const, label: "Campaign Details", icon: Megaphone, count: (project?.smartleadCampaignIds || []).length || undefined },
+                ...(isPod ? [{ key: "linkedin-campaigns" as const, label: "LinkedIn Campaign", icon: Users }] : []),
                 { key: "inbox" as const, label: "Inbox", icon: Inbox },
                 { key: "lead-building" as const, label: "Data Building", icon: Building2 },
                 ...(isPod ? [{ key: "verified-accounts" as const, label: "Verified Database", icon: BadgeCheck }] : []),
@@ -1426,25 +1427,20 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {project && mountedTabs.has("campaigns") && (
           <div style={{ display: activeTab === "campaigns" ? undefined : "none" }} className="space-y-4">
-            {isPod && (
-              <div className="flex items-center gap-2">
-                <ChannelToggle value={campaignChannel} onChange={setCampaignChannel} />
-                <span className="text-[11.5px] text-slate-400">{campaignChannel === "email" ? "Email outreach campaigns" : "LinkedIn outreach campaigns"}</span>
-              </div>
-            )}
-            <div style={{ display: campaignChannel === "email" ? undefined : "none" }}>
-              <MemoCampaignDetails
-                projectId={project.id}
-                clientName={clientName}
-                editCampaignId={pendingEditCampaignId}
-                onConsumedEditId={consumeEditCampaignId}
-                surfacedIds={project?.smartleadCampaignIds || []}
-                onSurfacedIdsChange={(ids) => { void updateProject(project.id, { smartleadCampaignIds: ids }); }}
-              />
-            </div>
-            {isPod && campaignChannel === "linkedin" && (
-              <HeyReachCampaigns projectId={project.id} actorEmail={user?.email || ""} canManage={isAdmin} />
-            )}
+            <MemoCampaignDetails
+              projectId={project.id}
+              clientName={clientName}
+              editCampaignId={pendingEditCampaignId}
+              onConsumedEditId={consumeEditCampaignId}
+              surfacedIds={project?.smartleadCampaignIds || []}
+              onSurfacedIdsChange={(ids) => { void updateProject(project.id, { smartleadCampaignIds: ids }); }}
+            />
+          </div>
+        )}
+
+        {project && isPod && mountedTabs.has("linkedin-campaigns") && (
+          <div style={{ display: activeTab === "linkedin-campaigns" ? undefined : "none" }} className="space-y-4">
+            <HeyReachCampaigns projectId={project.id} actorEmail={user?.email || ""} canManage={isAdmin} />
           </div>
         )}
 
@@ -1617,6 +1613,7 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
   const TAB_DESCRIPTIONS: Record<PortalTab, string> = {
     meetings: "Scheduled meetings, contacts, and meeting summaries",
     campaigns: "Live campaign stats (Leads, Sent, Reply, Bounced)",
+    "linkedin-campaigns": "LinkedIn (HeyReach) outreach campaigns & intelligence",
     inbox: "All replies received across campaigns, with categories",
     accounts: "Verified accounts & leads (read-only) for this client",
     leads: "Account & lead data building (read-only) for this client",
