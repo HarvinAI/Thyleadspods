@@ -32,13 +32,38 @@ export async function GET(req: NextRequest) {
   const campaigns = await ClientCampaign.find(filter).sort({ createdAt: -1 }).lean();
   const localIds = campaigns.map((c) => c.id as string).filter(Boolean);
   const snaps = localIds.length
-    ? await CampaignSnapshot.find({ localId: { $in: localIds } }).select("localId totalLeads").lean<Array<{ localId: string; totalLeads?: number }>>()
+    ? await CampaignSnapshot.find({ localId: { $in: localIds } }).select("localId totalLeads leadStatusCounts").lean<Array<{ localId: string; totalLeads?: number; leadStatusCounts?: Record<string, number> }>>()
     : [];
   const leadsByLocal = new Map(snaps.map((s) => [s.localId, s.totalLeads || 0]));
+  // Bucket Smartlead's per-lead statuses into the 4 buckets shown on the card.
+  const bucketOf = (raw: string): "completed" | "blocked" | "inProgress" | "notStarted" => {
+    const s = String(raw || "").toLowerCase();
+    if (/complet/.test(s)) return "completed";
+    if (/block|bounce|stopped|revenue/.test(s)) return "blocked";
+    if (/not.?start|pending|paused|^$/.test(s)) return "notStarted";
+    return "inProgress"; // started / inprogress / in_sequence / etc.
+  };
+  const statsByLocal = new Map<string, { total: number; notStarted: number; inProgress: number; completed: number; blocked: number }>();
+  for (const s of snaps) {
+    const total = s.totalLeads || 0;
+    const counts = s.leadStatusCounts || {};
+    let completed = 0, blocked = 0, inProgress = 0;
+    for (const [k, v] of Object.entries(counts)) {
+      const n = Number(v) || 0;
+      const b = bucketOf(k);
+      if (b === "completed") completed += n;
+      else if (b === "blocked") blocked += n;
+      else if (b === "inProgress") inProgress += n;
+    }
+    // Anything not surveyed / not started falls into "not started" so the buckets
+    // always sum to the real total (leadStatusCounts is a bounded sample).
+    const notStarted = Math.max(0, total - completed - blocked - inProgress);
+    statsByLocal.set(s.localId, { total, notStarted, inProgress, completed, blocked });
+  }
   const sanitized = campaigns.map((c: Record<string, unknown>) => {
     const { _id, __v, ...rest } = c;
     void _id; void __v;
-    return { ...rest, snapshotLeads: leadsByLocal.get(c.id as string) || 0 };
+    return { ...rest, snapshotLeads: leadsByLocal.get(c.id as string) || 0, leadStats: statsByLocal.get(c.id as string) || null };
   });
   return NextResponse.json({ campaigns: sanitized });
 }

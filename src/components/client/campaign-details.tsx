@@ -23,6 +23,7 @@ export type LocalCampaign = {
   targetMeetings: number;
   targetSignups: number;
   snapshotLeads?: number;
+  leadStats?: { total: number; notStarted: number; inProgress: number; completed: number; blocked: number } | null;
   angles: string[];
   workingNotes: string;
   notWorkingNotes: string;
@@ -633,6 +634,7 @@ function CampaignCard({
               {liveUnsub > 0 && <span className="tabular-nums">{liveUnsub.toLocaleString()} unsubscribed</span>}
             </div>
           )}
+          <LeadBreakdown stats={row.local?.leadStats} fallbackTotal={liveTotal || snapshotLeads} liveSent={liveSent} />
         </div>
       ) : (
         <div className="mt-3 grid grid-cols-3 gap-1.5">
@@ -722,6 +724,40 @@ function LiveMini({ label, value, sub, accent }: { label: string; value: number;
       <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
       <p className={`text-[13px] font-bold tabular-nums leading-none mt-0.5 ${valueCls}`}>{value.toLocaleString()}</p>
       {sub && !muted && <p className="text-[9px] text-slate-400 mt-0.5 tabular-nums">{sub}</p>}
+    </div>
+  );
+}
+
+function LeadBreakdown({ stats, fallbackTotal, liveSent }: { stats?: { total: number; notStarted: number; inProgress: number; completed: number; blocked: number } | null; fallbackTotal: number; liveSent: number }) {
+  // Fall back to a coarse split from analytics when the snapshot hasn't populated
+  // a per-status breakdown yet, so the card is never empty.
+  const total = (stats?.total || fallbackTotal || 0);
+  const s = stats && stats.total > 0
+    ? stats
+    : { total, notStarted: Math.max(0, total - liveSent), inProgress: liveSent, completed: 0, blocked: 0 };
+  const items: Array<{ label: string; value: number; dot: string; valueCls: string }> = [
+    { label: "Not started", value: s.notStarted, dot: "bg-slate-300", valueCls: "text-slate-700" },
+    { label: "In progress", value: s.inProgress, dot: "bg-indigo-500", valueCls: "text-indigo-700" },
+    { label: "Completed", value: s.completed, dot: "bg-emerald-500", valueCls: "text-emerald-700" },
+    { label: "Blocked", value: s.blocked, dot: "bg-rose-500", valueCls: "text-rose-700" },
+  ];
+  return (
+    <div className="mt-3 pt-3 border-t border-slate-100">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Lead status</span>
+        <span className="text-[11px] font-bold text-slate-900 tabular-nums">{total.toLocaleString()} total leads</span>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5">
+        {items.map((it) => (
+          <div key={it.label} className="flex items-center justify-between gap-2 bg-slate-50 rounded-lg px-2.5 py-1.5">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 min-w-0">
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${it.dot}`} />
+              <span className="truncate">{it.label}</span>
+            </span>
+            <span className={`text-[12.5px] font-bold tabular-nums ${it.value === 0 ? "text-slate-400" : it.valueCls}`}>{it.value.toLocaleString()}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

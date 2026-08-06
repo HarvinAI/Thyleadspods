@@ -132,6 +132,24 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const isSuperadmin = authUser?.role === "superadmin";
   const canManageSheets = ["pod", "admin", "superadmin"].includes(authUser?.role || "");
   const { data, loading, refreshing, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
+  // All campaigns for this project (so the Campaign filter lists every campaign
+  // associated with the client's accounts/leads — not only those on loaded rows).
+  const [projectCampaignNames, setProjectCampaignNames] = useState<string[]>([]);
+  useEffect(() => {
+    if (!projectId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/client-campaigns?projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (cancelled) return;
+        const names = Array.isArray(json?.campaigns) ? json.campaigns.map((c: { name?: string }) => String(c?.name || "").trim()).filter(Boolean) : [];
+        setProjectCampaignNames(Array.from(new Set(names)));
+      } catch { /* filter still works off loaded rows */ }
+    })();
+    return () => { cancelled = true; };
+  }, [projectId]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<Set<string>>(new Set());
   const [stageFilter, setStageFilter] = useState("all");
@@ -564,8 +582,10 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const campaignOptions = useMemo(() => {
     const counts = new Map<string, number>();
     for (const r of rows) for (const c of (r.campaigns || [])) counts.set(c, (counts.get(c) || 0) + 1);
+    // Include every project campaign, even those with no leads in the current view.
+    for (const name of projectCampaignNames) if (!counts.has(name)) counts.set(name, 0);
     return [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
-  }, [rows]);
+  }, [rows, projectCampaignNames]);
   const toggleCampaign = useCallback((v: string) => {
     setCampaignFilter((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; });
   }, []);

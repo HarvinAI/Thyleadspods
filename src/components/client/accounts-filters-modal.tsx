@@ -60,17 +60,20 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
 
   return (
     <>
-      <div className="fixed inset-0 z-[70] bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[88vh] flex flex-col overflow-hidden">
-        <header className="px-6 pt-5 pb-4 border-b border-slate-100 flex items-start justify-between">
-          <div>
-            <h2 className="text-[18px] font-bold text-slate-900">Filters for: {viewLabel}</h2>
-            <p className="text-[12.5px] text-slate-500 mt-0.5">Select one or more values in each filter. Results update live.</p>
+      <div className="fixed inset-0 z-[70] bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] max-w-5xl bg-white rounded-2xl shadow-2xl border border-slate-200 h-[86vh] max-h-[860px] flex flex-col overflow-hidden">
+        <header className="px-7 pt-6 pb-5 border-b border-slate-100 flex items-start justify-between bg-gradient-to-b from-slate-50/80 to-white">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-violet-100 text-[#6800FF]"><Filter size={18} /></span>
+            <div>
+              <h2 className="text-[19px] font-bold text-slate-900 leading-tight">Filters</h2>
+              <p className="text-[12.5px] text-slate-500 mt-0.5">{viewLabel} · select one or more values in each filter — results update live.</p>
+            </div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={18} /></button>
         </header>
 
-        <div className="flex-1 grid grid-cols-[260px_1fr] min-h-0">
+        <div className="flex-1 grid grid-cols-[300px_1fr] min-h-0">
           <div className="border-r border-slate-100 flex flex-col min-h-0">
             <div className="px-4 py-3 flex items-center justify-between">
               <span className="text-[13px] font-bold text-slate-900">Filters</span>
@@ -133,21 +136,23 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                       <input type="number" inputMode="numeric" value={active.max || ""} onChange={(e) => active.onRange?.({ max: e.target.value })} placeholder="Max" className="w-full px-3 py-2.5 text-[13px] bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
                     </div>
                   ) : (
-                    <div className="space-y-2">
+                    <div>
                       {(active.options || []).length > 8 && (
-                        <div className="relative mb-2">
+                        <div className="relative mb-3">
                           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
                           <input value={optSearch} onChange={(e) => setOptSearch(e.target.value)} placeholder={`Search ${active.label.toLowerCase()}…`} className="w-full pl-8 pr-3 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
                         </div>
                       )}
-                      {filteredOptions.map((o) => {
-                        const on = (active.values || []).includes(o.value);
-                        return (
-                          <button key={o.value} onClick={() => active.onToggle?.(o.value)} className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-[13px] font-medium transition-colors ${on ? "border-[#6800FF] bg-violet-50/50 text-[#6800FF]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
-                            <Checkbox on={on} /> <span className="truncate">{o.label}</span>
-                          </button>
-                        );
-                      })}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {filteredOptions.map((o) => {
+                          const on = (active.values || []).includes(o.value);
+                          return (
+                            <button key={o.value} onClick={() => active.onToggle?.(o.value)} className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-[13px] font-medium transition-colors ${on ? "border-[#6800FF] bg-violet-50/50 text-[#6800FF]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
+                              <Checkbox on={on} /> <span className="truncate">{o.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                       {filteredOptions.length === 0 && (
                         <p className="text-[12px] text-slate-400 px-1 py-2">No options{optSearch ? " match your search" : " available"}.</p>
                       )}
