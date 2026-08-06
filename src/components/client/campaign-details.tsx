@@ -263,16 +263,29 @@ export default function CampaignDetails({
       let initialSequences: Array<{ subject: string; body: string; delayDays: number }> | undefined;
       let initialLeads: Array<{ email: string; first_name: string; last_name: string; company_name: string }> | undefined;
       try {
-        const [detRes, audRes] = await Promise.all([
-          fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}`, { cache: "no-store" }),
+        // Fetch the LIVE Smartlead sequence (same source as the Settings panel) so the
+        // wizard shows every step in sync with Smartlead — not the possibly-stale snapshot.
+        const [seqRes, audRes] = await Promise.all([
+          fetch(`/api/smartlead/campaigns/${Number(c.smartleadCampaignId)}/sequences?actor=${encodeURIComponent(user?.email || "")}`, { cache: "no-store" }),
           fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}/audience`, { cache: "no-store" }),
         ]);
-        if (detRes.ok) {
-          const data = await detRes.json();
-          const raw = Array.isArray(data?.smartleadSequences) ? data.smartleadSequences : [];
+        if (seqRes.ok) {
+          const data = await seqRes.json();
+          const raw = Array.isArray(data?.sequences) ? data.sequences : [];
           const mapped = raw
-            .map((s: Record<string, unknown>) => ({ subject: String(s.subject || ""), body: String(s.body || ""), delayDays: Number(s.delayDays) || 0 }))
-            .filter((s: { subject: string; body: string }) => s.subject || s.body);
+            .map((s: Record<string, unknown>) => {
+              const variants = (s.sequence_variants || s.seq_variants) as Array<{ subject?: string; email_body?: string }> | undefined;
+              const v = Array.isArray(variants) ? variants[0] : undefined;
+              const delay = (s.seq_delay_details as { delay_in_days?: number } | undefined)?.delay_in_days ?? 0;
+              return {
+                step: Number(s.seq_number) || 0,
+                subject: String(v?.subject ?? s.subject ?? "").trim(),
+                body: String(v?.email_body ?? s.email_body ?? "").trim(),
+                delayDays: Number(delay) || 0,
+              };
+            })
+            .sort((a: { step: number }, b: { step: number }) => a.step - b.step)
+            .map((s: { subject: string; body: string; delayDays: number }) => ({ subject: s.subject, body: s.body, delayDays: s.delayDays }));
           if (mapped.length) initialSequences = mapped;
         }
         if (audRes.ok) {
@@ -577,7 +590,10 @@ function CampaignCard({
             {row.month || "—"} {row.year || ""}{row.owner ? ` · ${row.owner}` : ""}
           </p>
         </div>
-        <span className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${statusCls}`}>{status}</span>
+        <div className="shrink-0 flex items-center gap-2">
+          {row.smartlead && <CompletionRing pct={sentPct} />}
+          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${statusCls}`}>{status}</span>
+        </div>
       </div>
 
       {row.local?.description && <p className="mt-2 text-[12px] text-slate-600 line-clamp-2">{row.local.description}</p>}
@@ -662,6 +678,23 @@ function CampaignCard({
         )}
       </div>
     </div>
+  );
+}
+
+// Small completion donut shown on the card next to the status (like Smartlead's %).
+function CompletionRing({ pct }: { pct: number }) {
+  const p = Math.max(0, Math.min(100, Math.round(pct)));
+  const R = 15;
+  const C = 2 * Math.PI * R;
+  const off = C * (1 - p / 100);
+  return (
+    <span className="relative inline-flex items-center justify-center w-9 h-9 shrink-0" title={`${p}% contacted`}>
+      <svg width="36" height="36" viewBox="0 0 36 36" className="-rotate-90">
+        <circle cx="18" cy="18" r={R} fill="none" stroke="#e2e8f0" strokeWidth="4" />
+        <circle cx="18" cy="18" r={R} fill="none" stroke="#22c55e" strokeWidth="4" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={off} />
+      </svg>
+      <span className="absolute text-[9.5px] font-bold text-slate-700 tabular-nums">{p}%</span>
+    </span>
   );
 }
 

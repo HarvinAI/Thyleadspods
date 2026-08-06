@@ -58,7 +58,10 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
           body: s.email_body || variant?.email_body || "",
         };
       })
-      .filter((s) => s.subject || s.body)
+      // Keep every real Smartlead step (has a seq_number), even if its subject/body
+      // is still empty — a follow-up step is a real step. This keeps the sequence
+      // count consistent with Smartlead (and the Settings/Edit views).
+      .filter((s) => s.step > 0 || s.subject || s.body)
       .sort((a, b) => a.step - b.step);
 
     const emailAccounts = (accountsRaw || []).map((a) => ({

@@ -221,6 +221,31 @@ export default function CampaignIntelligence({
     return () => { cancelled = true; };
   }, [resolvedId, tab, seqData]);
 
+  // Templates tab: fetch the LIVE Smartlead sequence (same source as the Settings
+  // panel) so the step count is always in sync with Smartlead — not the snapshot.
+  const [liveSeq, setLiveSeq] = useState<SeqStep[] | null>(null);
+  const slCampaignId = (detail?.campaign as LocalCampaign | undefined)?.smartleadCampaignId || campaign?.smartleadCampaignId || null;
+  useEffect(() => {
+    if (tab !== "templates" || !slCampaignId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/smartlead/campaigns/${Number(slCampaignId)}/sequences?actor=${encodeURIComponent(user?.email || "")}`, { cache: "no-store" });
+        const data = await res.json();
+        if (cancelled || !res.ok) return;
+        const raw: Array<Record<string, unknown>> = Array.isArray(data.sequences) ? data.sequences : [];
+        const mapped: SeqStep[] = raw.map((s, i) => {
+          const variants = (s.sequence_variants || s.seq_variants) as Array<{ subject?: string; email_body?: string }> | undefined;
+          const v = Array.isArray(variants) ? variants[0] : undefined;
+          const delay = (s.seq_delay_details as { delay_in_days?: number } | undefined)?.delay_in_days ?? 0;
+          return { step: Number(s.seq_number) || i + 1, delayDays: Number(delay) || 0, subject: String(v?.subject ?? s.subject ?? "").trim(), body: String(v?.email_body ?? s.email_body ?? "").trim() };
+        }).sort((a, b) => a.step - b.step);
+        setLiveSeq(mapped);
+      } catch { /* keep snapshot fallback */ }
+    })();
+    return () => { cancelled = true; };
+  }, [tab, slCampaignId, user?.email, refreshKey]);
+
   // Campaign audience (leads → accounts → signals) for Lead List + Signals.
   useEffect(() => {
     if (!resolvedId || audience) return;
@@ -356,7 +381,7 @@ export default function CampaignIntelligence({
       ) : tab === "analytics" ? (
         <AnalyticsTab seqData={seqData} seqLoading={seqLoading} trend={detail?.derived.trend} analytics={{ sent, uniqueOpens, uniqueReplies, positive, bounces, total }} />
       ) : tab === "templates" ? (
-        <TemplatesTab sequences={(detail?.smartleadSequences as SeqStep[] | undefined) || []} fallback={resolvedCampaign.sequenceSteps || []} syncing={!!detail?.syncing} />
+        <TemplatesTab sequences={(liveSeq && liveSeq.length ? liveSeq : (detail?.smartleadSequences as SeqStep[] | undefined)) || []} fallback={resolvedCampaign.sequenceSteps || []} syncing={!!detail?.syncing && !liveSeq} />
       ) : tab === "leads" ? (
         <LeadListTab audience={audience} loading={audienceLoading} />
       ) : tab === "signals" ? (
