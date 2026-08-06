@@ -163,6 +163,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [columnsModalOpen, setColumnsModalOpen] = useState(false);
   const [addLeadsMenuOpen, setAddLeadsMenuOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [verifyBlock, setVerifyBlock] = useState<{ blocked: Array<{ name: string; email: string; reason: string }>; eligibleIds: string[] } | null>(null);
   const [viewMode, setViewMode] = useState<"table" | "sheet">("table");
   const [orderOverride, setOrderOverride] = useState<string[] | null>(null);
   const dragColIdx = useRef<number | null>(null);
@@ -207,11 +208,13 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       fd.append("file", file);
       fd.append("actor", actorEmail);
       fd.append("projectId", projectId);
+      if (verifiedOnly) fd.append("verifyUploaded", "true");
       const res = await fetch("/api/leads/upload", { method: "POST", body: fd });
       const json = await res.json();
       if (!res.ok) { setUploadError(json.error || "Upload failed"); return; }
       const rej = Number(json.rejectedMandatory || 0);
-      setUploadFlash(`Uploaded ${json.uploaded} leads${rej > 0 ? ` · ${rej} rejected (missing ${(json.mandatoryColumns || []).join(", ")})` : ""}`);
+      const vc = Number(json.verifiedCount || 0);
+      setUploadFlash(`Uploaded ${json.uploaded} leads${verifiedOnly && vc > 0 ? ` · ${vc} added to the Verified Database` : ""}${rej > 0 ? ` · ${rej} rejected (missing ${(json.mandatoryColumns || []).join(", ")})` : ""}`);
       await fetchData();
     } catch (e) {
       setUploadError(e instanceof Error ? e.message : "Network error");
@@ -219,7 +222,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
     }
-  }, [actorEmail, projectId, fetchData]);
+  }, [actorEmail, projectId, fetchData, verifiedOnly]);
 
   const rows = useMemo(() => data?.rows || [], [data?.rows]);
   const columns = useMemo<LeadColumn[]>(() => {
@@ -346,26 +349,47 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     } catch { /* ignore */ } finally { setMovingStage(false); }
   }
 
-  async function verifyLeads(verified: boolean) {
-    const ids = filteredIds.filter((id) => selected.has(id));
+  async function pushVerified(ids: string[]) {
     if (ids.length === 0) return;
     setMovingStage(true);
     try {
       const res = await fetch("/api/leads/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, verified }),
+        body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, verified: true }),
       });
-      if (res.ok) {
-        if (verified) {
-          const data = await res.json().catch(() => null);
-          const skipped = Number(data?.skippedDnc || 0);
-          if (skipped > 0) alert(`${skipped} lead${skipped === 1 ? "" : "s"} skipped — Do-Not-Contact leads can't be added to the Verified Database. The remaining ${ids.length - skipped} were verified.`);
-        }
-        setSelected(new Set());
-        await fetchData();
-      }
+      if (res.ok) { setSelected(new Set()); setVerifyBlock(null); await fetchData(); }
     } catch { /* ignore */ } finally { setMovingStage(false); }
+  }
+
+  async function verifyLeads(verified: boolean) {
+    const ids = filteredIds.filter((id) => selected.has(id));
+    if (ids.length === 0) return;
+    // Un-verify (remove) has no eligibility rules — apply directly.
+    if (!verified) {
+      setMovingStage(true);
+      try {
+        const res = await fetch("/api/leads/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, verified: false }),
+        });
+        if (res.ok) { setSelected(new Set()); await fetchData(); }
+      } catch { /* ignore */ } finally { setMovingStage(false); }
+      return;
+    }
+    // Partition the selection: DNC / Not-Interested leads can never enter the
+    // Verified Database. Surface exactly which ones (and why) before pushing.
+    const selectedRows = filtered.filter((r) => selected.has(r.id));
+    const blocked: Array<{ name: string; email: string; reason: string }> = [];
+    const eligibleIds: string[] = [];
+    for (const r of selectedRows) {
+      const reason = verifyBlockReason(r);
+      if (reason) blocked.push({ name: leadName(r), email: emailOfRow(r), reason });
+      else eligibleIds.push(r.id);
+    }
+    if (blocked.length > 0) { setVerifyBlock({ blocked, eligibleIds }); return; }
+    await pushVerified(eligibleIds);
   }
 
   async function setLeadDnc(dnc: boolean) {
@@ -382,6 +406,20 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       if (res.ok) { setSelected(new Set()); await fetchData(); }
     } catch { /* ignore */ } finally { setMovingStage(false); }
   }
+
+  const leadName = (r: LeadRow): string => {
+    const ex = r.extras || {};
+    const full = String(ex["full_name"] || `${ex["first_name"] || ""} ${ex["last_name"] || ""}`.trim());
+    return full || emailOfRow(r) || "Lead";
+  };
+  const verifyBlockReason = (r: LeadRow): string | null => {
+    if (r.leadDnc) return "Do Not Contact (lead)";
+    if (r.accountDnc) return "Do Not Contact (account)";
+    if (r.inboxDnc) return "Inbox DNC (unsubscribed / account mostly negative)";
+    if (r.replyStatus?.key === "dnc") return "Do Not Contact (from reply)";
+    if (r.replyStatus?.key === "not_interested") return "Not Interested";
+    return null;
+  };
 
   const emailOfRow = (r: LeadRow): string => {
     const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -773,8 +811,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             <button onClick={() => setTemplateOpen(true)} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Download the upload template & see mandatory columns">
               <FileSpreadsheet size={12} /> Format
             </button>
-            <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
-              {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import
+            <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60" title={verifiedOnly ? "Import leads straight into the Verified Database" : "Import leads from XLSX / CSV"}>
+              {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} {verifiedOnly ? "Import to Verified" : "Import"}
             </button>
             </>
           )}
@@ -992,6 +1030,52 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
 
       {templateOpen && (
         <SheetTemplateModal kind="leads" projectId={projectId} actorEmail={actorEmail} clientName={clientName} onClose={() => setTemplateOpen(false)} />
+      )}
+
+      {verifyBlock && (
+        <>
+          <div className="fixed inset-0 z-[60] bg-black/40" onClick={() => setVerifyBlock(null)} />
+          <div className="fixed z-[60] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[85vh] overflow-hidden flex flex-col">
+            <header className="px-6 py-4 border-b border-slate-100 flex items-start gap-3">
+              <span className="mt-0.5 inline-flex items-center justify-center w-8 h-8 rounded-full bg-amber-100 text-amber-600 flex-shrink-0"><Ban size={16} /></span>
+              <div className="flex-1 min-w-0">
+                <h2 className="text-[15px] font-bold text-slate-900">{verifyBlock.blocked.length} lead{verifyBlock.blocked.length === 1 ? "" : "s"} can&apos;t be added to the Verified Database</h2>
+                <p className="text-[12.5px] text-slate-500 mt-0.5">Do-Not-Contact and Not-Interested leads are excluded so they&apos;re never contacted again.</p>
+              </div>
+              <button onClick={() => setVerifyBlock(null)} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><X size={18} /></button>
+            </header>
+            <div className="flex-1 overflow-y-auto px-6 py-3">
+              <div className="divide-y divide-slate-100">
+                {verifyBlock.blocked.map((b, i) => (
+                  <div key={i} className="py-2.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-semibold text-slate-900 truncate">{b.name}</div>
+                      <div className="text-[11.5px] text-slate-500 truncate">{b.email}</div>
+                    </div>
+                    <span className="text-[11px] font-semibold text-rose-600 bg-rose-50 border border-rose-100 rounded-full px-2.5 py-1 whitespace-nowrap flex-shrink-0">{b.reason}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <footer className="px-6 py-4 border-t border-slate-100 flex items-center justify-between gap-3">
+              <span className="text-[12.5px] text-slate-500">
+                {verifyBlock.eligibleIds.length > 0
+                  ? `${verifyBlock.eligibleIds.length} eligible lead${verifyBlock.eligibleIds.length === 1 ? "" : "s"} can still be added.`
+                  : "No eligible leads remain in this selection."}
+              </span>
+              <div className="flex items-center gap-2">
+                <button onClick={() => setVerifyBlock(null)} className="px-4 py-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+                <button
+                  onClick={() => void pushVerified(verifyBlock.eligibleIds)}
+                  disabled={verifyBlock.eligibleIds.length === 0 || movingStage}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-50"
+                >
+                  {movingStage ? <Loader2 size={13} className="animate-spin" /> : <BadgeCheck size={13} />} Verify {verifyBlock.eligibleIds.length} eligible
+                </button>
+              </div>
+            </footer>
+          </div>
+        </>
       )}
 
       {editLead && (

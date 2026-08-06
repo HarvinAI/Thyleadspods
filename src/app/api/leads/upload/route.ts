@@ -4,9 +4,11 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import LeadsSheet from "@/lib/models/leads-sheet";
+import AccountsSheet from "@/lib/models/accounts-sheet";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { defaultLeadColumns, mergeWithDefaults, type LeadColumn } from "@/lib/leads-columns";
 import { resolveLeadColumnHeaders, rowsFromTabular, leadRowIdentity } from "@/lib/leads-sync";
+import { buildAccountLeadLinks } from "@/lib/account-lead-map";
 
 export const maxDuration = 120;
 
@@ -34,6 +36,10 @@ export async function POST(req: NextRequest) {
   if (!projectId) {
     return NextResponse.json({ error: "projectId required" }, { status: 400 });
   }
+  // When importing from the Verified Database, the uploaded leads should land
+  // straight in the Verified DB (verified + Final stage) instead of only the
+  // master list — otherwise they upload but never show in that view.
+  const verifyUploaded = String(formData.get("verifyUploaded") || "") === "true";
 
   await connectDB();
   const project = await Project.findOne({ id: projectId }).select("id clientName").lean<{ id: string; clientName?: string }>();
@@ -127,9 +133,34 @@ export async function POST(req: NextRequest) {
     { upsert: true },
   );
 
+  let verifiedCount = 0;
+  if (verifyUploaded && parsed.length > 0) {
+    // Row ids of the just-imported leads (matched by their stable identity key).
+    const parsedKeys = new Set(parsed.map((r) => leadRowIdentity(r.extras)).filter(Boolean));
+    const uploadedRowIds = mergedLeadRows
+      .filter((r) => { const k = leadRowIdentity(r.extras); return k && parsedKeys.has(k); })
+      .map((r) => r.id);
+    if (uploadedRowIds.length > 0) {
+      const asheet = await AccountsSheet.findOne({ projectId }).select("verifiedLeadRowIds leadStages").lean<{ verifiedLeadRowIds?: string[]; leadStages?: Record<string, string> }>();
+      const set = new Set((asheet?.verifiedLeadRowIds || []).map(String).filter(Boolean));
+      const stages: Record<string, string> = { ...(asheet?.leadStages || {}) };
+      for (const id of uploadedRowIds) { set.add(id); stages[id] = "final"; }
+      await AccountsSheet.updateOne(
+        { projectId },
+        { $set: { verifiedLeadRowIds: Array.from(set), leadStages: stages }, $setOnInsert: { projectId, rows: [] } },
+        { upsert: true },
+      );
+      verifiedCount = uploadedRowIds.length;
+      // Rebuild links now so the imported leads appear as verified immediately
+      // (the derivation re-reads verifiedLeadRowIds + leadStages).
+      try { await buildAccountLeadLinks(projectId); } catch { /* best-effort — background list load will rebuild */ }
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     uploaded: parsed.length,
+    verifiedCount,
     rejectedMandatory,
     rejectedSample,
     mandatoryColumns: mandatoryKeys.map((k) => leadLabelByKey.get(k) || k),
