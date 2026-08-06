@@ -356,7 +356,15 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, verified }),
       });
-      if (res.ok) { setSelected(new Set()); await fetchData(); }
+      if (res.ok) {
+        if (verified) {
+          const data = await res.json().catch(() => null);
+          const skipped = Number(data?.skippedDnc || 0);
+          if (skipped > 0) alert(`${skipped} lead${skipped === 1 ? "" : "s"} skipped — Do-Not-Contact leads can't be added to the Verified Database. The remaining ${ids.length - skipped} were verified.`);
+        }
+        setSelected(new Set());
+        await fetchData();
+      }
     } catch { /* ignore */ } finally { setMovingStage(false); }
   }
 
@@ -1408,7 +1416,7 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
       const userColumns: Array<{ key: string; label: string; type: "text" | "url"; sourceHeader: string }> = [];
       const columnOverrides: Record<string, string> = {};
       for (const f of included) {
-        let key = f.role === "email" ? "email" : f.role === "website" ? "website" : slug(f.label);
+        const key = f.role === "email" ? "email" : f.role === "website" ? "website" : slug(f.label);
         let k = key; let i = 2;
         while (used.has(k)) { k = `${key}_${i++}`; }
         used.add(k);

@@ -48,18 +48,33 @@ export async function POST(req: NextRequest) {
     : new Set<string>();
   const applyRowIds = verified ? rowIds.filter((r) => !dncRows.has(r)) : rowIds;
 
-  const sheet = await AccountsSheet.findOne({ projectId }).select("verifiedLeadRowIds").lean<{ verifiedLeadRowIds?: string[] }>();
+  const sheet = await AccountsSheet.findOne({ projectId }).select("verifiedLeadRowIds leadStages").lean<{ verifiedLeadRowIds?: string[]; leadStages?: Record<string, string> }>();
   const set = new Set((sheet?.verifiedLeadRowIds || []).map((r) => String(r)).filter(Boolean));
   for (const r of applyRowIds) { if (verified) set.add(r); else set.delete(r); }
+
+  const sheetSet: Record<string, unknown> = { verifiedLeadRowIds: Array.from(set) };
+  // The Verified DB IS the Final Lead List: the verified derivation requires
+  // stage === "final" AND membership in verifiedLeadRowIds. Adding a row to the
+  // list is not enough — if its stage is anything else it silently never appears
+  // in the Verified DB. So verifying a lead also forces it to the "final" stage,
+  // guaranteeing every non-DNC selected lead actually transfers.
+  if (verified && applyRowIds.length > 0) {
+    const stages: Record<string, string> = { ...(sheet?.leadStages || {}) };
+    for (const r of applyRowIds) { stages[r] = "final"; }
+    sheetSet.leadStages = stages;
+  }
   await AccountsSheet.updateOne(
     { projectId },
-    { $set: { verifiedLeadRowIds: Array.from(set) }, $setOnInsert: { projectId, rows: [] } },
+    { $set: sheetSet, $setOnInsert: { projectId, rows: [] } },
     { upsert: true },
   );
 
   // Immediate flag update so the current view is correct without waiting for a rebuild.
   const res = applyRowIds.length > 0
-    ? await AccountLeadLink.updateMany({ projectId, leadRowId: { $in: applyRowIds } }, { $set: { verified } })
+    ? await AccountLeadLink.updateMany(
+        { projectId, leadRowId: { $in: applyRowIds } },
+        { $set: verified ? { verified: true, stage: "final" } : { verified: false } },
+      )
     : { matchedCount: 0, modifiedCount: 0 };
   return NextResponse.json({ ok: true, verified, matched: res.matchedCount, modified: res.modifiedCount, skippedDnc: rowIds.length - applyRowIds.length });
 }
