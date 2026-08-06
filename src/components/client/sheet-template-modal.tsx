@@ -6,6 +6,52 @@ import { X, Download, Loader2, FileSpreadsheet, Check, ShieldAlert, Plus, Info }
 
 type Col = { key: string; label: string; system?: boolean; mandatory: boolean; optional?: boolean };
 
+// Two example values per column so the preview reads like a real spreadsheet.
+function sampleFor(label: string): [string, string] {
+  const s = label.toLowerCase();
+  const p = (a: string, b: string): [string, string] => [a, b];
+  if (/full name/.test(s)) return p("Rahul Sharma", "Priya Nair");
+  if (/first name/.test(s)) return p("Rahul", "Priya");
+  if (/last name/.test(s)) return p("Sharma", "Nair");
+  if (/secondary email/.test(s)) return p("rahul.s@acme.com", "priya.n@zenith.io");
+  if (/e-?mail/.test(s)) return p("rahul@acme.com", "priya@zenith.io");
+  if (/contact linkedin/.test(s)) return p("linkedin.com/in/rahulsharma", "linkedin.com/in/priyanair");
+  if (/company linkedin/.test(s)) return p("linkedin.com/company/acme", "linkedin.com/company/zenith");
+  if (/linkedin/.test(s)) return p("linkedin.com/in/rahulsharma", "linkedin.com/in/priyanair");
+  if (/company name/.test(s)) return p("Acme Analytics", "Zenith Retail");
+  if (/company address/.test(s)) return p("12 MG Road", "45 Linking Rd");
+  if (/company city/.test(s)) return p("Bengaluru", "Mumbai");
+  if (/company country/.test(s)) return p("India", "USA");
+  if (/company phone|secondary phone|phone/.test(s)) return p("+91 98765 43210", "+1 415 555 0134");
+  if (/website|domain/.test(s)) return p("acme.com", "zenith.io");
+  if (/category or segment|^category/.test(s)) return p("SaaS", "E-commerce");
+  if (/sub-?category|sub-?segment/.test(s)) return p("Analytics", "Fashion");
+  if (/sub-?department/.test(s)) return p("Demand Gen", "Field Sales");
+  if (/department/.test(s)) return p("Marketing", "Sales");
+  if (/seniority/.test(s)) return p("Director", "Manager");
+  if (/job title|^title/.test(s)) return p("VP Marketing", "Head of Growth");
+  if (/india headquarters|headquarter/.test(s)) return p("Bengaluru", "Mumbai");
+  if (/location|geography/.test(s)) return p("APAC", "North America");
+  if (/^city/.test(s)) return p("Bengaluru", "Mumbai");
+  if (/^state|company state/.test(s)) return p("Karnataka", "Maharashtra");
+  if (/^country/.test(s)) return p("India", "USA");
+  if (/app presence/.test(s)) return p("Yes", "No");
+  if (/cart presence/.test(s)) return p("Yes", "No");
+  if (/mau|monthly active/.test(s)) return p("1,200,000", "850,000");
+  if (/employee|employees/.test(s)) return p("500", "1,200");
+  if (/annual revenue/.test(s)) return p("$50M", "$120M");
+  if (/total funding|latest funding|funding \(in millions\)|funding in millions/.test(s)) return p("$25M", "$12M");
+  if (/funding status/.test(s)) return p("Series B", "Series A");
+  if (/priority/.test(s)) return p("High", "Medium");
+  if (/twitter/.test(s)) return p("twitter.com/acme", "twitter.com/zenith");
+  if (/criteria/.test(s)) return p("ICP match", "High intent");
+  if (/subsidiary of organization/.test(s)) return p("Acme Group", "—");
+  if (/subsidiary of/.test(s)) return p("Yes", "No");
+  if (/sic code/.test(s)) return p("7372", "5651");
+  if (/naics code/.test(s)) return p("511210", "448140");
+  return p("Sample", "Example");
+}
+
 // Reusable "import" modal for Accounts + Leads. Shows the required format (the
 // client's own columns from their first linked sheet), a download-template button,
 // an admin-only mandatory-column picker, AND a Choose-File area so importing and
@@ -50,7 +96,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
   return createPortal(
     <>
       <div className="fixed inset-0 z-[60] bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-[60] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] max-w-3xl max-h-[90vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+      <div className="fixed z-[60] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[96vw] max-w-6xl h-[90vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-3 bg-gradient-to-b from-slate-50/80 to-white">
           <div className="flex items-center gap-3">
             <span className="w-10 h-10 rounded-xl bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><FileSpreadsheet size={18} /></span>
@@ -71,7 +117,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
             </div>
             <div className="px-4 py-3">
               <p className="text-[11.5px] text-slate-600 mb-2.5">
-                Your sheet&apos;s first row must contain these columns, <span className="font-semibold">in this exact order</span>. Required columns must have a value in every row; optional ones can be blank.
+                Your sheet&apos;s first row must contain these columns, <span className="font-semibold">in this exact order</span>. Below is how the sheet should look — <span className="text-[#6800FF] font-semibold">purple</span> headers are required, grey are optional. The example rows are just illustrative.
               </p>
 
               {loading ? (
@@ -79,38 +125,35 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
               ) : err && cols.length === 0 ? (
                 <p className="text-[12.5px] text-rose-600 py-4">{err}</p>
               ) : (
-                <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
-                  <div className="max-h-[42vh] overflow-y-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead className="sticky top-0 bg-slate-50 z-10">
-                        <tr className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                          <th className="px-3 py-2 w-10 border-b border-slate-200">#</th>
-                          <th className="px-3 py-2 border-b border-slate-200">Column</th>
-                          <th className="px-3 py-2 w-24 border-b border-slate-200 text-right">Required?</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {cols.map((col, i) => (
-                          <tr key={col.key} className="hover:bg-slate-50/70">
-                            <td className="px-3 py-2 text-[11.5px] text-slate-400 tabular-nums">{i + 1}</td>
-                            <td className="px-3 py-2 text-[13px] font-medium text-slate-800">{col.label}</td>
-                            <td className="px-3 py-2 text-right">
-                              {col.optional ? (
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100 rounded px-1.5 py-0.5">Optional</span>
-                              ) : (
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5">Required</span>
-                              )}
-                            </td>
-                          </tr>
+                <div className="rounded-lg border border-slate-200 bg-white overflow-auto max-h-[46vh]">
+                  <table className="text-left border-collapse min-w-max">
+                    <thead className="sticky top-0 z-20">
+                      <tr>
+                        <th className="sticky left-0 z-30 bg-slate-100 px-3 py-2.5 text-[10px] font-bold text-slate-400 border-b border-r border-slate-200 text-center">#</th>
+                        {cols.map((col) => (
+                          <th key={col.key} className={`px-3 py-2 border-b border-r border-slate-200 whitespace-nowrap align-top ${col.optional ? "bg-slate-50" : "bg-[#f5f0ff]"}`}>
+                            <div className={`text-[12px] font-bold ${col.optional ? "text-slate-600" : "text-[#6800FF]"}`}>{col.label}</div>
+                            <div className={`text-[8.5px] font-bold uppercase tracking-wider mt-0.5 ${col.optional ? "text-slate-400" : "text-[#6800FF]/70"}`}>{col.optional ? "Optional" : "Required"}</div>
+                          </th>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[0, 1].map((ri) => (
+                        <tr key={ri} className="even:bg-slate-50/40">
+                          <td className="sticky left-0 z-10 bg-white even:bg-slate-50 px-3 py-2 text-[11px] text-slate-400 border-r border-slate-100 tabular-nums text-center">{ri + 1}</td>
+                          {cols.map((col) => (
+                            <td key={col.key} className="px-3 py-2 text-[12px] text-slate-600 whitespace-nowrap border-r border-slate-50">{sampleFor(col.label)[ri]}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
 
               <div className="mt-3 flex items-center justify-between gap-3 flex-wrap">
-                <span className="text-[11px] text-slate-500">{cols.length} columns · <span className="font-semibold text-slate-700">{requiredCount} required</span></span>
+                <span className="text-[11px] text-slate-500">{cols.length} columns · <span className="font-semibold text-slate-700">{requiredCount} required</span> · scroll horizontally to see all</span>
                 <div className="flex items-center gap-2">
                   <a
                     href={`${base}?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}&download=xlsx`}
