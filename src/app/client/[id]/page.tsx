@@ -1798,7 +1798,7 @@ type LeadAccountGroup = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; replyStatus?: ReplyStatus | null; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; score?: number | null; verified?: boolean; dnc?: boolean; junk?: boolean; leadStatuses?: string[]; leadTitles?: string[]; campaigns?: string[]; addedOn?: string; createdAt?: string }[];
+  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; replyStatus?: ReplyStatus | null; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; score?: number | null; verified?: boolean; dnc?: boolean; junk?: boolean; leadStatuses?: string[]; leadTitles?: string[]; campaigns?: string[]; addedOn?: string; addedAt?: string; createdAt?: string }[];
   extras?: Record<string, string>;
   leads?: number;
   tags?: string[];
@@ -1867,6 +1867,7 @@ type AccountRow = {
   leadTitles?: string[];
   campaigns?: string[];
   addedOn?: string;
+  addedAt?: string;
   createdAt?: string;
 };
 
@@ -2157,6 +2158,7 @@ type PagedAccount = {
   leadList?: LeadRef[];
   score?: number | null;
   addedOn?: string;
+  addedAt?: string;
   createdAt?: string;
   verified?: boolean;
   dnc?: boolean;
@@ -2172,7 +2174,7 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
     const entries = [...members]
       .sort((a, b) => a.domain.localeCompare(b.domain))
-      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", campaignName: (r.campaignIds && r.campaignIds.length > 0) ? (Object.values(r.campaignNames || {})[0] || "Campaign") : "", replyStatus: r.replyStatus || null, extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], score: r.score ?? null, verified: r.verified || false, dnc: r.dnc || false, junk: r.junk || false, leadStatuses: r.leadStatuses || [], leadTitles: r.leadTitles || [], campaigns: (Object.values(r.campaignNames || {}) as string[]).map((c) => String(c || "").trim()).filter(Boolean) }));
+      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", campaignName: (r.campaignIds && r.campaignIds.length > 0) ? (Object.values(r.campaignNames || {})[0] || "Campaign") : "", replyStatus: r.replyStatus || null, extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], score: r.score ?? null, verified: r.verified || false, dnc: r.dnc || false, junk: r.junk || false, leadStatuses: r.leadStatuses || [], leadTitles: r.leadTitles || [], addedAt: r.addedAt || r.createdAt || "", campaigns: (Object.values(r.campaignNames || {}) as string[]).map((c) => String(c || "").trim()).filter(Boolean) }));
     const extras: Record<string, string> = {};
     const tags: string[] = [];
     let company = "";
@@ -2581,6 +2583,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       let score: number | null = null;
       let addedOnDb = "";
       let createdAtDb = "";
+      let addedAtDb = "";
       for (const d of members) {
         leadCount += d.leadCount ?? 0;
         if (d.leadList) leadList.push(...d.leadList);
@@ -2588,6 +2591,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         if (dAdded && (!addedOnDb || dAdded < addedOnDb)) addedOnDb = dAdded;
         const dCreated = String(d.createdAt || "").trim();
         if (dCreated && (!createdAtDb || dCreated < createdAtDb)) createdAtDb = dCreated;
+        const dAt = String(d.addedAt || "").trim();
+        if (dAt && (!addedAtDb || dAt < addedAtDb)) addedAtDb = dAt;
         for (const t of (d.tags || [])) if (!tags.includes(t)) tags.push(t);
         for (const s of (d.leadStatuses || [])) leadStatusesSet.add(s);
         for (const t of (d.leadTitles || [])) leadTitlesSet.add(t);
@@ -2620,6 +2625,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         campaigns: Array.from(campaignsSet),
         addedOn: addedOnDb,
         createdAt: createdAtDb,
+        addedAt: addedAtDb,
       });
     }
     return rows;
@@ -2694,7 +2700,9 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     // "Added" date resolves sheet column → DB addedOn → DB createdAt so sorting and
     // the card date always have a real, parseable value.
     const sheetAdded = detected.addedOn ? (r.extras[detected.addedOn] || "") : "";
-    const resolvedAdded = sheetAdded || r.addedOn || r.createdAt || "";
+    // Prefer the reliable first-import timestamp (importedAt→addedAt) so newly
+    // uploaded accounts are always distinguishable from older ones.
+    const resolvedAdded = r.addedAt || sheetAdded || r.addedOn || r.createdAt || "";
     let addedTs = Date.parse(resolvedAdded);
     if (!Number.isFinite(addedTs)) { const f = formatAddedOn(resolvedAdded); addedTs = f ? Date.parse(f.iso) : NaN; }
     if (!Number.isFinite(addedTs)) addedTs = 0;

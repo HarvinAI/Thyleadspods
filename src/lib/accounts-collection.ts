@@ -104,7 +104,7 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
             addedOn: keys.addedOn ? String(extras[keys.addedOn] || "") : "",
             syncedAt: now,
           },
-          $setOnInsert: { score: 0 },
+          $setOnInsert: { score: 0, importedAt: now },
         },
         upsert: true,
       },

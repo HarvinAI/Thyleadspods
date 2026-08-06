@@ -176,7 +176,7 @@ export async function GET(req: NextRequest) {
       .sort(sortSpec(sort))
       .skip(offset)
       .limit(limit)
-      .select("domain company rootKey dnc junk extras tags leadCount leadList score signalScore signals signalsRefreshedAt addedOn createdAt verified campaignIds campaignNames inCampaignAt")
+      .select("domain company rootKey dnc junk extras tags leadCount leadList score signalScore signals signalsRefreshedAt addedOn importedAt createdAt verified campaignIds campaignNames inCampaignAt")
       .lean(),
     ProjectAccount.countDocuments(filter),
     includeMeta
@@ -233,12 +233,16 @@ export async function GET(req: NextRequest) {
   }
 
   const itemsWithCode = items.map((it) => {
-    const o = it as { domain?: string; company?: string; leadList?: Array<{ title?: string }> };
+    const o = it as { domain?: string; company?: string; leadList?: Array<{ title?: string }>; importedAt?: Date | null; createdAt?: Date | null };
     const domain = o.domain || "";
     const acctKey = accountKeyFor(domain, o.company || "");
     const bareDom = domain.replace(/^www\./, "");
     const leadTitles = Array.from(new Set((o.leadList || []).map((l) => String(l.title || "").trim()).filter(Boolean)));
-    return { ...(it as Record<string, unknown>), accountCode: accountIds[acctKey] || accountIds[domain] || "", replyStatus: domainStatus.get(bareDom) || null, leadStatuses: leadStatusesByDomain.get(bareDom) || [], leadTitles };
+    // First-import time for the "date added" filter (fall back to createdAt for
+    // accounts that predate the importedAt field).
+    const addedRaw = o.importedAt || o.createdAt || null;
+    const addedAt = addedRaw ? new Date(addedRaw).toISOString() : "";
+    return { ...(it as Record<string, unknown>), addedAt, accountCode: accountIds[acctKey] || accountIds[domain] || "", replyStatus: domainStatus.get(bareDom) || null, leadStatuses: leadStatusesByDomain.get(bareDom) || [], leadTitles };
   });
 
   const nextCursor = offset + items.length < total ? offset + items.length : null;

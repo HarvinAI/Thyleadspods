@@ -18,6 +18,7 @@ const ProjectAccountSchema = new Schema({
   signalScore: { type: Number, default: null },
   signalsRefreshedAt: { type: Date, default: null },
   addedOn: { type: String, default: "" },
+  importedAt: { type: Date, default: null },   // stable first-import time (set once on insert)
   verified: { type: Boolean, default: false },
   verifiedAt: { type: Date, default: null },
   verifiedBy: { type: String, default: "" },
