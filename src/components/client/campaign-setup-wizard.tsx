@@ -197,6 +197,7 @@ export default function CampaignSetupWizard({
   initialSequences,
   initialLeads,
   initialStagedLeads,
+  initialStatus,
   onClose,
   onDone,
 }: {
@@ -208,9 +209,11 @@ export default function CampaignSetupWizard({
   initialSequences?: SeqStep[];
   initialLeads?: ReviewLead[];
   initialStagedLeads?: LeadInput[];
+  initialStatus?: string;
   onClose: () => void;
   onDone?: () => void;
 }) {
+  const isRunning = ["active", "paused", "start", "started", "running", "completed"].includes(String(initialStatus || "").toLowerCase());
   const isEdit = !!((initialSequences && initialSequences.length) || (initialLeads && initialLeads.length));
   const draftKey = isEdit ? `campaign-draft:v1:edit:${smartleadCampaignId}` : `campaign-draft:v1:new:${projectId}`;
   const draft = useMemo<DraftShape | null>(() => {
@@ -318,7 +321,7 @@ export default function CampaignSetupWizard({
           <SetupStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} name={name} setName={setName} actorEmail={actorEmail} setupDone={setupDone} setSetupDone={setSetupDone} onBack={goBack} onNext={goNext} />
         )}
         {step === "review" && (
-          <FinalReviewStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} actorEmail={actorEmail} name={name} seqSteps={seqSteps || []} importedLeads={importedLeads} onBack={goBack} onDone={() => { clearDraft(); onDone?.(); onClose(); }} />
+          <FinalReviewStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} actorEmail={actorEmail} name={name} seqSteps={seqSteps || []} importedLeads={importedLeads} isRunning={isRunning} onBack={goBack} onDone={() => { clearDraft(); onDone?.(); onClose(); }} />
         )}
       </div>
     </div>
@@ -1374,7 +1377,7 @@ function SettingRow({ title, sub, checked, onChange }: { title: string; sub?: st
   );
 }
 
-function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId, actorEmail, name, seqSteps, importedLeads }: { smartleadCampaignId: number; localCampaignId?: string; actorEmail: string; name: string; seqSteps: SeqStep[]; importedLeads: ReviewLead[]; onBack: () => void; onDone: () => void }) {
+function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId, actorEmail, name, seqSteps, importedLeads, isRunning }: { smartleadCampaignId: number; localCampaignId?: string; actorEmail: string; name: string; seqSteps: SeqStep[]; importedLeads: ReviewLead[]; isRunning?: boolean; onBack: () => void; onDone: () => void }) {
   const [fetchedLeads, setFetchedLeads] = useState<ReviewLead[]>([]);
   const [loading, setLoading] = useState(importedLeads.length === 0);
   const [selectedEmail, setSelectedEmail] = useState<string>(importedLeads[0]?.email || "");
@@ -1446,7 +1449,10 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
   }
 
   async function start() {
-    if (!confirm(`Start campaign "${name}" now? Emails will begin sending per your schedule.`)) return;
+    const msg = isRunning
+      ? `Update campaign "${name}"? Your new template & schedule will apply to all remaining (unsent) emails — already-sent emails are unaffected.`
+      : `Start campaign "${name}" now? Emails will begin sending per your schedule.`;
+    if (!confirm(msg)) return;
     setStarting(true);
     try {
       // Make sure the chosen name is saved before starting (so it doesn't revert to Untitled).
@@ -1456,16 +1462,18 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
           body: JSON.stringify({ name: name.trim() }),
         }).catch(() => undefined);
       }
+      // START also resumes a campaign that the pause→save→resume edit window may have
+      // left paused, so updating a live campaign never silently halts sending.
       const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor: actorEmail, status: "START" }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to start");
+      if (!res.ok) throw new Error(data.error || (isRunning ? "Failed to update" : "Failed to start"));
       onDone();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to start campaign");
+      alert(e instanceof Error ? e.message : (isRunning ? "Failed to update campaign" : "Failed to start campaign"));
     } finally {
       setStarting(false);
     }
@@ -1473,6 +1481,12 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
 
   return (
     <div className="flex flex-col h-full">
+      {isRunning && (
+        <div className="px-6 py-2.5 bg-amber-50 border-b border-amber-100 flex items-center gap-2 text-[12.5px] text-amber-800">
+          <AlertTriangle size={14} className="flex-shrink-0" />
+          <span>This campaign is <strong>live</strong>. Edits to the template &amp; schedule apply to all remaining (unsent) emails — already-sent emails are unaffected. Click <strong>Update Campaign</strong> to confirm and keep it running.</span>
+        </div>
+      )}
       <div className="flex-1 grid grid-cols-[320px_1fr] overflow-hidden">
         <div className="border-r border-slate-200 bg-white flex flex-col min-h-0">
           <div className="px-4 pt-4 pb-2">
@@ -1530,7 +1544,7 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
         <button onClick={runSpamTest} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-violet-50 hover:bg-violet-100 text-[#6800FF] text-sm font-semibold rounded-xl"><ShieldCheck size={14} /> Run Spam Test</button>
         <button onClick={sendTest} disabled={sendingTest} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-violet-50 hover:bg-violet-100 disabled:opacity-50 text-[#6800FF] text-sm font-semibold rounded-xl">{sendingTest ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Send Test Email</button>
         <button onClick={start} disabled={starting} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 text-white text-sm font-semibold rounded-xl">
-          {starting ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />} {starting ? "Starting…" : "Start Campaign"}
+          {starting ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />} {starting ? (isRunning ? "Updating…" : "Starting…") : (isRunning ? "Update Campaign" : "Start Campaign")}
         </button>
       </BottomBar>
     </div>

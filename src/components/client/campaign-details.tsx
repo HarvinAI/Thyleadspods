@@ -132,7 +132,7 @@ export default function CampaignDetails({
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<LocalCampaign | null>(null);
   const [linkingFor, setLinkingFor] = useState<SmartleadCampaign | null>(null);
-  const [setupWizard, setSetupWizard] = useState<{ smartleadCampaignId: number; campaignName: string; localCampaignId?: string; initialSequences?: Array<{ subject: string; body: string; delayDays: number }>; initialLeads?: Array<{ email: string; first_name: string; last_name: string; company_name: string }> } | null>(null);
+  const [setupWizard, setSetupWizard] = useState<{ smartleadCampaignId: number; campaignName: string; localCampaignId?: string; initialSequences?: Array<{ subject: string; body: string; delayDays: number }>; initialLeads?: Array<{ email: string; first_name: string; last_name: string; company_name: string }>; initialStatus?: string } | null>(null);
 
   const load = useCallback(async () => {
     if (!projectId) return;
@@ -303,6 +303,7 @@ export default function CampaignDetails({
         localCampaignId: c.id,
         initialSequences,
         initialLeads,
+        initialStatus: c.status,
       });
     } finally {
       setCreating(false);
@@ -534,6 +535,7 @@ export default function CampaignDetails({
           localCampaignId={setupWizard.localCampaignId}
           initialSequences={setupWizard.initialSequences}
           initialLeads={setupWizard.initialLeads}
+          initialStatus={setupWizard.initialStatus}
           projectId={projectId}
           actorEmail={user?.email || ""}
           onClose={() => setSetupWizard(null)}
@@ -660,7 +662,7 @@ function CampaignCard({
                   type="button"
                   onClick={onEdit}
                   className="p-1.5 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-[#f0e6ff] transition-colors"
-                  title="Edit"
+                  title="Review & update (template, schedule, settings)"
                 >
                   <Pencil size={12} />
                 </button>

@@ -1499,6 +1499,25 @@ export async function updateCampaignStatus(
   return { ok: true };
 }
 
+export async function withCampaignEditWindow<T>(campaignId: number | string, fn: () => Promise<T>): Promise<T> {
+  let wasActive = false;
+  try {
+    const camp = await fetchCampaign(String(campaignId));
+    const st = String(camp?.status || "").toUpperCase();
+    wasActive = st === "ACTIVE" || st === "START" || st === "STARTED" || st === "RUNNING";
+  } catch { /* status unknown — save directly rather than risk a needless pause */ }
+  if (wasActive) {
+    try { await updateCampaignStatus(campaignId, "PAUSED"); } catch { /* best-effort */ }
+  }
+  try {
+    return await fn();
+  } finally {
+    if (wasActive) {
+      try { await updateCampaignStatus(campaignId, "START"); } catch { /* best-effort — leave paused rather than lose the edit */ }
+    }
+  }
+}
+
 export async function addSmartleadSequences(campaignId: number, steps: PushSequenceStep[]): Promise<void> {
   if (!steps.length) return;
   const LABELS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
