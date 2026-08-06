@@ -827,19 +827,14 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
           </button>
           {!pickMode && !readOnly && (
-            <>
-            <button onClick={() => setTemplateOpen(true)} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Download the upload template & see mandatory columns">
-              <FileSpreadsheet size={12} /> Format
-            </button>
-            <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60" title={verifiedOnly ? "Import leads straight into the Verified Database" : "Import leads from XLSX / CSV"}>
+            <button onClick={() => setTemplateOpen(true)} disabled={uploading} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60" title={verifiedOnly ? "Import leads straight into the Verified Database (shows the required format)" : "Import leads — shows the required format & template"}>
               {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} {verifiedOnly ? "Import to Verified" : "Import"}
             </button>
-            </>
           )}
           <button onClick={() => exportRows(selected.size > 0 ? "selected" : "all")} disabled={filtered.length === 0} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60" title={selected.size > 0 ? `Export ${selected.size} selected` : "Export all visible leads as CSV"}>
             <Download size={12} /> {selected.size > 0 ? `Export ${selected.size}` : "Export"}
           </button>
-          {!pickMode && !readOnly && (
+          {!pickMode && !readOnly && !verifiedOnly && (
             <div className="relative">
               <button onClick={() => setAddLeadsMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
                 <Plus size={12} /> Add Leads <ChevronDown size={11} />
@@ -1049,7 +1044,18 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       )}
 
       {templateOpen && (
-        <SheetTemplateModal kind="leads" projectId={projectId} actorEmail={actorEmail} clientName={clientName} onClose={() => setTemplateOpen(false)} />
+        <SheetTemplateModal
+          kind="leads"
+          projectId={projectId}
+          actorEmail={actorEmail}
+          clientName={clientName}
+          onUpload={handleUpload}
+          uploading={uploading}
+          uploadFlash={uploadFlash}
+          uploadError={uploadError}
+          toVerified={verifiedOnly}
+          onClose={() => setTemplateOpen(false)}
+        />
       )}
 
       {verifyBlock && (

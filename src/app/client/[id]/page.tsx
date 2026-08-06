@@ -3155,13 +3155,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
               </button>
             )}
             {!scoped && !readOnly && (
-              <button onClick={() => setTemplateOpen(true)} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Download the upload template & see mandatory columns">
-                <FileSpreadsheet size={12} /> Format
-              </button>
-            )}
-            {!scoped && !readOnly && (
-              <button onClick={() => fileRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
-                {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} Import
+              <button onClick={() => setTemplateOpen(true)} disabled={uploading} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60" title={verifiedOnly ? "Import accounts straight into the Verified Database (shows the required format)" : "Import accounts — shows the required format & template"}>
+                {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} {verifiedOnly ? "Import to Verified" : "Import"}
               </button>
             )}
             <button onClick={() => exportAccounts("all")} disabled={stats.total === 0} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
@@ -3692,7 +3687,18 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       )}
 
       {templateOpen && (
-        <SheetTemplateModal kind="accounts" projectId={projectId} actorEmail={actorEmail} clientName={clientName} onClose={() => setTemplateOpen(false)} />
+        <SheetTemplateModal
+          kind="accounts"
+          projectId={projectId}
+          actorEmail={actorEmail}
+          clientName={clientName}
+          onUpload={handleUpload}
+          uploading={uploading}
+          uploadFlash={uploadFlash}
+          uploadError={uploadError}
+          toVerified={verifiedOnly}
+          onClose={() => setTemplateOpen(false)}
+        />
       )}
 
       {editAccount && (
