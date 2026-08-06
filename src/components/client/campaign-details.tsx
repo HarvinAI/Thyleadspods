@@ -230,12 +230,35 @@ export default function CampaignDetails({
       return bDate.localeCompare(aDate);
     });
 
+    // Collapse duplicate cards that share the same name (e.g. "CleverTap Bulk August"
+    // vs "Clevertap Bulk August") — keep the most substantive one (active + most leads
+    // + linked), drop the empty/stale twin so the same campaign isn't shown twice.
+    const rowRank = (r: MergedRow): number => {
+      const leads = Math.max(r.liveTotal || 0, r.local?.snapshotLeads || 0, r.liveSent || 0);
+      const st = String(r.status);
+      const statusBonus = st === "active" ? 5_000_000 : st === "paused" ? 3_000_000 : st === "completed" ? 1_000_000 : 0;
+      const linkedBonus = r.smartleadCampaignId ? 500_000 : 0;
+      return leads + statusBonus + linkedBonus;
+    };
+    const bestByName = new Map<string, MergedRow>();
+    for (const r of sorted) {
+      const nameKey = String(r.displayName || "").trim().toLowerCase().replace(/\s+/g, " ");
+      if (!nameKey) continue;
+      const cur = bestByName.get(nameKey);
+      if (!cur || rowRank(r) > rowRank(cur)) bestByName.set(nameKey, r);
+    }
+    const keepKeys = new Set(Array.from(bestByName.values()).map((r) => r.key));
+    const deduped = sorted.filter((r) => {
+      const nameKey = String(r.displayName || "").trim().toLowerCase().replace(/\s+/g, " ");
+      return !nameKey || keepKeys.has(r.key);
+    });
+
     // Only surface the campaigns the admin explicitly picked for this client.
     // When no selection exists yet, show everything (unchanged behaviour).
     // Unlinked drafts (no Smartlead id) always stay so new campaigns are visible.
     const surfaced = new Set((surfacedIds || []).map((v) => String(v).trim()).filter(Boolean));
-    if (surfaced.size === 0) return sorted;
-    return sorted.filter((r) => r.smartleadCampaignId == null || surfaced.has(String(r.smartleadCampaignId)));
+    if (surfaced.size === 0) return deduped;
+    return deduped.filter((r) => r.smartleadCampaignId == null || surfaced.has(String(r.smartleadCampaignId)));
   }, [campaigns, smartleadCampaigns, surfacedIds]);
 
   async function editInWizard(c: LocalCampaign) {
@@ -603,9 +626,14 @@ function CampaignCard({
             {row.month || "—"} {row.year || ""}{row.owner ? ` · ${row.owner}` : ""}
           </p>
         </div>
-        <div className="shrink-0 flex items-center gap-2">
-          {row.smartlead && <CompletionRing pct={sentPct} />}
-          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${statusCls}`}>{status}</span>
+        <div className="shrink-0 flex flex-col items-end gap-2">
+          <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${statusCls}`}>{status}</span>
+          {row.smartlead && (
+            <div className="flex flex-col items-center">
+              <CompletionRing pct={sentPct} />
+              <span className="text-[8.5px] font-bold uppercase tracking-wider text-slate-400 mt-1">Contacted</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -624,7 +652,7 @@ function CampaignCard({
           </div>
           <div className="mt-2.5 grid grid-cols-4 gap-1.5">
             <LiveMini label="Opens" value={liveOpens} sub={liveSent ? pct(liveOpens, liveSent) : undefined} />
-            <LiveMini label="Replies" value={liveReplies} sub={liveSent ? pct(liveReplies, liveSent) : undefined} />
+            <LiveMini label="Replies" value={liveReplies} sub={liveSent ? pct(liveReplies, liveSent) : undefined} accent="violet" />
             <LiveMini label="Positive" value={livePositive} sub={liveReplies ? pct(livePositive, liveReplies) : undefined} accent="emerald" />
             <LiveMini label="Bounces" value={liveBounces} sub={liveSent ? pct(liveBounces, liveSent) : undefined} />
           </div>
@@ -696,33 +724,43 @@ function CampaignCard({
 }
 
 // Small completion donut shown on the card next to the status (like Smartlead's %).
-function CompletionRing({ pct }: { pct: number }) {
+function CompletionRing({ pct, size = 58 }: { pct: number; size?: number }) {
   const p = Math.max(0, Math.min(100, Math.round(pct)));
-  const R = 15;
+  const stroke = 6;
+  const R = (size - stroke) / 2;
   const C = 2 * Math.PI * R;
   const off = C * (1 - p / 100);
+  const color = p >= 80 ? "#22c55e" : p >= 40 ? "#6800FF" : p > 0 ? "#f59e0b" : "#cbd5e1";
+  const cx = size / 2;
   return (
-    <span className="relative inline-flex items-center justify-center w-9 h-9 shrink-0" title={`${p}% contacted`}>
-      <svg width="36" height="36" viewBox="0 0 36 36" className="-rotate-90">
-        <circle cx="18" cy="18" r={R} fill="none" stroke="#e2e8f0" strokeWidth="4" />
-        <circle cx="18" cy="18" r={R} fill="none" stroke="#22c55e" strokeWidth="4" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={off} />
+    <span className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }} title={`${p}% contacted`}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+        <circle cx={cx} cy={cx} r={R} fill="none" stroke="#eef2f7" strokeWidth={stroke} />
+        <circle cx={cx} cy={cx} r={R} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={C} strokeDashoffset={off} style={{ transition: "stroke-dashoffset .4s ease" }} />
       </svg>
-      <span className="absolute text-[9.5px] font-bold text-slate-700 tabular-nums">{p}%</span>
+      <span className="absolute text-[15px] font-extrabold text-slate-800 tabular-nums">{p}<span className="text-[9px] font-bold text-slate-400 align-top">%</span></span>
     </span>
   );
 }
 
-function LiveMini({ label, value, sub, accent }: { label: string; value: number; sub?: string; accent?: "emerald" }) {
+function LiveMini({ label, value, sub, accent }: { label: string; value: number; sub?: string; accent?: "emerald" | "violet" }) {
   const muted = value === 0;
   const valueCls = muted
     ? "text-slate-400"
     : accent === "emerald"
     ? "text-emerald-600"
+    : accent === "violet"
+    ? "text-[#6800FF]"
     : "text-slate-900";
+  const boxCls = !muted && accent === "emerald"
+    ? "bg-emerald-50/60 border border-emerald-100"
+    : !muted && accent === "violet"
+    ? "bg-violet-50/60 border border-violet-100"
+    : "bg-slate-50 border border-transparent";
   return (
-    <div className="bg-slate-50 rounded-lg px-2 py-1.5 text-center">
+    <div className={`rounded-lg px-2 py-1.5 text-center ${boxCls}`}>
       <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
-      <p className={`text-[13px] font-bold tabular-nums leading-none mt-0.5 ${valueCls}`}>{value.toLocaleString()}</p>
+      <p className={`text-[14px] font-extrabold tabular-nums leading-none mt-0.5 ${valueCls}`}>{value.toLocaleString()}</p>
       {sub && !muted && <p className="text-[9px] text-slate-400 mt-0.5 tabular-nums">{sub}</p>}
     </div>
   );
