@@ -25,7 +25,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   try {
-    const sequences = await fetchCampaignSequences(id);
+    // Force-fresh: the edit wizard & Settings panel must always reflect the current
+    // Smartlead sequence, never a cached copy — otherwise a just-saved edit looks
+    // like it "didn't update" when the campaign is reopened.
+    const sequences = await fetchCampaignSequences(id, { force: true });
     return NextResponse.json({ sequences });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error", sequences: [] }, { status: 502 });
@@ -71,7 +74,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // actively sending — pause, save, then resume so the new template applies to
     // every remaining (unsent) email without dropping the campaign.
     await withCampaignEditWindow(Number(id), () => addSmartleadSequences(Number(id), cleaned));
-    void invalidateSmartleadCache(`/campaigns/${id}/sequences`).catch(() => undefined);
+    // Await (not fire-and-forget) so the very next reopen of the editor can't race a
+    // still-populated cache and show the pre-edit template.
+    await invalidateSmartleadCache(`/campaigns/${id}/sequences`).catch(() => undefined);
     try {
       await connectDB();
       // Write the just-saved sequences straight into the snapshot so the template

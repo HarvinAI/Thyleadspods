@@ -22,7 +22,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   try {
-    const schedule = await fetchCampaignSchedule(id);
+    const schedule = await fetchCampaignSchedule(id, { force: true });
     return NextResponse.json({ schedule });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error", schedule: null }, { status: 502 });

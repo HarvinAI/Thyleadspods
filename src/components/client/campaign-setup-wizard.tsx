@@ -1061,7 +1061,8 @@ function ScheduleSettings({ smartleadCampaignId, actorEmail, initial, onSaved }:
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (initial) return;
+    // Always re-fetch the LIVE schedule (the `initial` prop is only an instant seed
+    // from a possibly-stale snapshot) so reopening after a save never shows old values.
     let cancelled = false;
     (async () => {
       try {
@@ -1079,7 +1080,7 @@ function ScheduleSettings({ smartleadCampaignId, actorEmail, initial, onSaved }:
       finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [smartleadCampaignId, actorEmail, initial]);
+  }, [smartleadCampaignId, actorEmail]);
 
   const triggersPerDay = useMemo(() => {
     const [fh, fm] = fromHour.split(":").map(Number);

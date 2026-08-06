@@ -11,7 +11,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   try {
-    const settings = await fetchCampaignGeneralSettings(id);
+    const settings = await fetchCampaignGeneralSettings(id, { force: true });
     return NextResponse.json({ ok: true, settings });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error" }, { status: 502 });

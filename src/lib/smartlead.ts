@@ -472,8 +472,8 @@ export async function fetchAllCampaigns(): Promise<SmartleadCampaign[]> {
   return [];
 }
 
-export async function fetchCampaign(campaignId: string): Promise<SmartleadCampaign> {
-  return smartleadFetch<SmartleadCampaign>(`/campaigns/${encodeURIComponent(campaignId)}`);
+export async function fetchCampaign(campaignId: string, opts?: { force?: boolean }): Promise<SmartleadCampaign> {
+  return smartleadFetch<SmartleadCampaign>(`/campaigns/${encodeURIComponent(campaignId)}`, { force: opts?.force, interactive: opts?.force });
 }
 
 export async function fetchCampaignAnalytics(campaignId: string): Promise<SmartleadAnalytics> {
@@ -511,8 +511,8 @@ export async function fetchCampaignAnalyticsByDate(
   }
 }
 
-export async function fetchCampaignSequences(campaignId: string): Promise<SmartleadSequenceStep[]> {
-  const data = await smartleadFetch<SmartleadSequenceStep[] | { sequences: SmartleadSequenceStep[] }>(`/campaigns/${encodeURIComponent(campaignId)}/sequences`);
+export async function fetchCampaignSequences(campaignId: string, opts?: { force?: boolean }): Promise<SmartleadSequenceStep[]> {
+  const data = await smartleadFetch<SmartleadSequenceStep[] | { sequences: SmartleadSequenceStep[] }>(`/campaigns/${encodeURIComponent(campaignId)}/sequences`, { force: opts?.force, interactive: opts?.force });
   if (Array.isArray(data)) return data;
   if (data && Array.isArray((data as { sequences: SmartleadSequenceStep[] }).sequences)) {
     return (data as { sequences: SmartleadSequenceStep[] }).sequences;
@@ -636,9 +636,9 @@ export interface SmartleadCampaignSchedule {
   schedule_start_time?: string;
 }
 
-export async function fetchCampaignSchedule(campaignId: string): Promise<SmartleadCampaignSchedule | null> {
+export async function fetchCampaignSchedule(campaignId: string, opts?: { force?: boolean }): Promise<SmartleadCampaignSchedule | null> {
   try {
-    return await smartleadFetch<SmartleadCampaignSchedule>(`/campaigns/${encodeURIComponent(campaignId)}/schedule`);
+    return await smartleadFetch<SmartleadCampaignSchedule>(`/campaigns/${encodeURIComponent(campaignId)}/schedule`, { force: opts?.force, interactive: opts?.force });
   } catch {
     return null;
   }
@@ -1329,7 +1329,7 @@ export async function updateCampaignSchedule(
   schedule: ScheduleUpdate,
 ): Promise<{ ok: true }> {
   await smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/schedule`, schedule);
-  void invalidateSmartleadCache(`/campaigns/${campaignId}/schedule`).catch(() => undefined);
+  await invalidateSmartleadCache(`/campaigns/${campaignId}/schedule`).catch(() => undefined);
   return { ok: true };
 }
 
@@ -1346,8 +1346,8 @@ export interface CampaignGeneralSettings {
   add_unsubscribe_tag?: boolean;
 }
 
-export async function fetchCampaignGeneralSettings(campaignId: number | string): Promise<CampaignGeneralSettings> {
-  const c = await fetchCampaign(String(campaignId)) as unknown as Record<string, unknown> | null;
+export async function fetchCampaignGeneralSettings(campaignId: number | string, opts?: { force?: boolean }): Promise<CampaignGeneralSettings> {
+  const c = await fetchCampaign(String(campaignId), { force: opts?.force }) as unknown as Record<string, unknown> | null;
   if (!c) return {};
   const track = Array.isArray(c.track_settings) ? (c.track_settings as TrackSetting[]) : [];
   return {
@@ -1388,7 +1388,7 @@ export async function updateCampaignGeneralSettings(
   if (typeof settings.unsubscribe_text === "string") payload.unsubscribe_text = settings.unsubscribe_text;
   if (typeof settings.add_unsubscribe_tag === "boolean") payload.add_unsubscribe_tag = settings.add_unsubscribe_tag;
   await smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/settings`, payload);
-  void invalidateSmartleadCache(`/campaigns/${campaignId}`).catch(() => undefined);
+  await invalidateSmartleadCache(`/campaigns/${campaignId}`).catch(() => undefined);
   return { ok: true };
 }
 
