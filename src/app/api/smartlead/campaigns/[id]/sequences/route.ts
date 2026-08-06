@@ -29,7 +29,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     // Smartlead sequence, never a cached copy — otherwise a just-saved edit looks
     // like it "didn't update" when the campaign is reopened.
     const sequences = await fetchCampaignSequences(id, { force: true });
-    return NextResponse.json({ sequences });
+    // Also return the RAW editor template (tokens preserved) if we saved one, so the
+    // wizard can restore %sender-name% / spintax instead of the expanded Smartlead copy.
+    let editorSequences: unknown[] | null = null;
+    try {
+      await connectDB();
+      const snap = await CampaignSnapshot.findOne({ smartleadCampaignId: Number(id) }).select("editorSequences").lean<{ editorSequences?: unknown[] } | null>();
+      if (snap?.editorSequences && Array.isArray(snap.editorSequences) && snap.editorSequences.length) editorSequences = snap.editorSequences;
+    } catch { /* best-effort */ }
+    return NextResponse.json({ sequences, editorSequences });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error", sequences: [] }, { status: 502 });
   }
@@ -52,6 +60,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   } catch { /* best-effort — falls back to blank */ }
 
   const steps = Array.isArray(body.steps) ? body.steps : [];
+  // Raw editor template — tokens (%sender-name%, spintax) preserved exactly as typed.
+  // Stored so reopening the wizard shows the variables the user wrote, not the
+  // expanded/hard-coded values we push to Smartlead for actual sending.
+  const rawSteps = steps
+    .map((s: Record<string, unknown>, i: number) => ({
+      step: Number(s.step) || i + 1,
+      delayDays: Math.max(0, Number(s.delayDays) || 0),
+      subject: String(s.subject || ""),
+      body: String(s.body || ""),
+    }))
+    .filter((s: { subject: string; body: string }) => s.subject || s.body);
   const cleaned = steps
     .map((s: Record<string, unknown>, i: number) => {
       // Expand spintax into multiple variants so the platform rotates them across
@@ -91,6 +110,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             smartleadCampaignId: Number(id),
             projectId: cc.projectId || "",
             sequences: cleaned.map((s: { step: number; delayDays: number; subject: string; body: string }) => ({ step: s.step, delayDays: s.delayDays, subject: s.subject, body: s.body })),
+            editorSequences: rawSteps,
             syncedAt: new Date(now),
             requestedAt: new Date(now + 3000),
           } },

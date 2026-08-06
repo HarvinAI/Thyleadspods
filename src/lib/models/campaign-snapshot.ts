@@ -11,6 +11,7 @@ const CampaignSnapshotSchema = new Schema({
   projectId: { type: String, default: "", index: true },
   analytics: { type: Schema.Types.Mixed, default: null },
   sequences: { type: Array, default: [] },          // templates: { step, delayDays, subject, body }
+  editorSequences: { type: Array, default: [] },    // RAW editor template (tokens like %sender-name% + spintax preserved) for the edit wizard round-trip
   emailAccounts: { type: Array, default: [] },
   schedule: { type: Schema.Types.Mixed, default: null }, // { timezone, days_of_the_week, start_hour, end_hour, min_time_btw_emails, max_new_leads_per_day }
   sequenceBreakup: { type: Array, default: [] },     // per-step { step, sent, opened, replied, bounced, unsubscribed }

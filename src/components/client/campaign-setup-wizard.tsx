@@ -1391,6 +1391,8 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
   const [search, setSearch] = useState("");
   const [starting, setStarting] = useState(false);
   const [sendingTest, setSendingTest] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   useEffect(() => {
     if (importedLeads.length > 0) return;
@@ -1453,11 +1455,8 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
     alert(`Spam score: ${score}/100 — ${verdict}\n\n${issues.length ? issues.map((i) => "• " + i).join("\n") : "No common spam triggers found."}`);
   }
 
-  async function start() {
-    const msg = isRunning
-      ? `Update campaign "${name}"? Your new template & schedule will apply to all remaining (unsent) emails — already-sent emails are unaffected.`
-      : `Start campaign "${name}" now? Emails will begin sending per your schedule.`;
-    if (!confirm(msg)) return;
+  async function doUpdate() {
+    setConfirmOpen(false);
     setStarting(true);
     try {
       // Make sure the chosen name is saved before starting (so it doesn't revert to Untitled).
@@ -1467,8 +1466,20 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
           body: JSON.stringify({ name: name.trim() }),
         }).catch(() => undefined);
       }
-      // START also resumes a campaign that the pause→save→resume edit window may have
-      // left paused, so updating a live campaign never silently halts sending.
+      // Persist the latest sequence template even if the user edited it and jumped
+      // straight here via the top nav (without clicking "Save & Next"). This is why
+      // wait-times / edits could appear to "not save".
+      if (seqSteps && seqSteps.length) {
+        const cleanedSteps = seqSteps.map((s, i) => ({ step: i + 1, delayDays: i === 0 ? 0 : Math.max(0, s.delayDays || 0), subject: (s.subject || "").trim(), body: (s.body || "").trim() }));
+        if (cleanedSteps.some((s) => s.subject || s.body)) {
+          const seqRes = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/sequences`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ actor: actorEmail, steps: cleanedSteps }),
+          });
+          if (!seqRes.ok) { const d = await seqRes.json().catch(() => ({})); throw new Error(d.error || "Failed to save the sequence"); }
+        }
+      }
       const res = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1476,12 +1487,11 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || (isRunning ? "Failed to update" : "Failed to start"));
-      alert(isRunning
-        ? `Campaign "${name}" updated. Your new template & schedule now apply to all remaining (unsent) emails.`
-        : `Campaign "${name}" started. Emails will begin sending per your schedule.`);
-      onDone();
+      setResult({ ok: true, message: isRunning
+        ? "Your new template & schedule are saved and now apply to all remaining (unsent) emails."
+        : "Emails will begin sending per your schedule." });
     } catch (e) {
-      alert(e instanceof Error ? e.message : (isRunning ? "Failed to update campaign" : "Failed to start campaign"));
+      setResult({ ok: false, message: e instanceof Error ? e.message : (isRunning ? "Failed to update campaign" : "Failed to start campaign") });
     } finally {
       setStarting(false);
     }
@@ -1551,10 +1561,57 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
         <GhostBtn onClick={onBack}><ArrowLeft size={14} /> Back</GhostBtn>
         <button onClick={runSpamTest} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-violet-50 hover:bg-violet-100 text-[#6800FF] text-sm font-semibold rounded-xl"><ShieldCheck size={14} /> Run Spam Test</button>
         <button onClick={sendTest} disabled={sendingTest} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-violet-50 hover:bg-violet-100 disabled:opacity-50 text-[#6800FF] text-sm font-semibold rounded-xl">{sendingTest ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Send Test Email</button>
-        <button onClick={start} disabled={starting} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 text-white text-sm font-semibold rounded-xl">
+        <button onClick={() => setConfirmOpen(true)} disabled={starting} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 text-white text-sm font-semibold rounded-xl">
           {starting ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />} {starting ? (isRunning ? "Updating…" : "Starting…") : (isRunning ? "Update Campaign" : "Start Campaign")}
         </button>
       </BottomBar>
+
+      {confirmOpen && (
+        <>
+          <div className="fixed inset-0 z-[70] bg-black/40" onClick={() => setConfirmOpen(false)} />
+          <div className="fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="px-6 pt-6 pb-4 flex items-start gap-3">
+              <span className="mt-0.5 inline-flex items-center justify-center w-10 h-10 rounded-full bg-violet-100 text-[#6800FF] flex-shrink-0"><Zap size={18} /></span>
+              <div>
+                <h2 className="text-[16px] font-bold text-slate-900">{isRunning ? "Update this campaign?" : "Start this campaign?"}</h2>
+                <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">
+                  {isRunning
+                    ? <><strong>{name}</strong> is live. Your new template &amp; schedule will apply to all remaining (unsent) emails — already-sent emails are unaffected.</>
+                    : <>Start <strong>{name}</strong> now? Emails will begin sending per your schedule.</>}
+                </p>
+              </div>
+            </div>
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button onClick={() => setConfirmOpen(false)} className="px-4 py-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-200/60 rounded-lg">Cancel</button>
+              <button onClick={() => void doUpdate()} className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"><Zap size={14} /> {isRunning ? "Update Campaign" : "Start Campaign"}</button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {result && (
+        <>
+          <div className="fixed inset-0 z-[70] bg-black/40" onClick={() => { const ok = result.ok; setResult(null); if (ok) onDone(); }} />
+          <div className="fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="px-6 pt-6 pb-4 flex items-start gap-3">
+              <span className={`mt-0.5 inline-flex items-center justify-center w-10 h-10 rounded-full flex-shrink-0 ${result.ok ? "bg-emerald-100 text-emerald-600" : "bg-rose-100 text-rose-600"}`}>
+                {result.ok ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}
+              </span>
+              <div>
+                <h2 className="text-[16px] font-bold text-slate-900">{result.ok ? (isRunning ? "Campaign updated" : "Campaign started") : "Something went wrong"}</h2>
+                <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">{result.message}</p>
+              </div>
+            </div>
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+              {result.ok ? (
+                <button onClick={() => { setResult(null); onDone(); }} className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg"><CheckCircle2 size={14} /> Done</button>
+              ) : (
+                <button onClick={() => setResult(null)} className="px-5 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">Close</button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

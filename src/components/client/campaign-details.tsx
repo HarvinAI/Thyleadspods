@@ -271,6 +271,15 @@ export default function CampaignDetails({
         ]);
         if (seqRes.ok) {
           const data = await seqRes.json();
+          // Prefer the RAW editor template we stored (tokens like %sender-name% and
+          // spintax preserved) over Smartlead's expanded/hard-coded copy.
+          const editorRaw = Array.isArray(data?.editorSequences) ? data.editorSequences : [];
+          if (editorRaw.length) {
+            initialSequences = editorRaw
+              .map((s: Record<string, unknown>) => ({ step: Number(s.step) || 0, subject: String(s.subject || ""), body: String(s.body || ""), delayDays: Number(s.delayDays) || 0 }))
+              .sort((a: { step: number }, b: { step: number }) => a.step - b.step)
+              .map((s: { subject: string; body: string; delayDays: number }) => ({ subject: s.subject, body: s.body, delayDays: s.delayDays }));
+          }
           const raw = Array.isArray(data?.sequences) ? data.sequences : [];
           const mapped = raw
             .map((s: Record<string, unknown>) => {
@@ -286,7 +295,8 @@ export default function CampaignDetails({
             })
             .sort((a: { step: number }, b: { step: number }) => a.step - b.step)
             .map((s: { subject: string; body: string; delayDays: number }) => ({ subject: s.subject, body: s.body, delayDays: s.delayDays }));
-          if (mapped.length) initialSequences = mapped;
+          // Only fall back to Smartlead's copy when we have no stored raw template.
+          if (!initialSequences && mapped.length) initialSequences = mapped;
         }
         if (audRes.ok) {
           const aud = await audRes.json();
