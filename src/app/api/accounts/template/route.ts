@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
-import AccountsSheet from "@/lib/models/accounts-sheet";
+import Project from "@/lib/models/project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { defaultColumnsForNewProject, type AccountColumn } from "@/lib/accounts-columns";
+import { presetColumns } from "@/lib/client-column-presets";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -17,14 +17,6 @@ async function actorRole(email: string): Promise<string> {
 
 const isStaff = (r: string) => r === "superadmin" || r === "admin" || r === "pod";
 
-// The upload template's columns mirror the client's own columns (populated from
-// their first linked sheet), so the sheet they upload lands in the right format.
-async function effectiveColumns(projectId: string): Promise<AccountColumn[]> {
-  const doc = await AccountsSheet.findOne({ projectId }).select("columns").lean<{ columns?: AccountColumn[] }>();
-  const cols = (doc?.columns || []).filter(Boolean);
-  return cols.length > 0 ? cols : defaultColumnsForNewProject();
-}
-
 export async function GET(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").trim();
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
@@ -33,11 +25,8 @@ export async function GET(req: NextRequest) {
   if (!isStaff(role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   await connectDB();
-  const [cols, doc] = await Promise.all([
-    effectiveColumns(projectId),
-    AccountsSheet.findOne({ projectId }).select("mandatoryColumns").lean<{ mandatoryColumns?: string[] }>(),
-  ]);
-  const mandatory = new Set((doc?.mandatoryColumns || []).map(String));
+  const project = await Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string }>();
+  const { columns: cols, presetKey, presetLabel } = presetColumns(project?.clientName || "", "accounts");
   const download = req.nextUrl.searchParams.get("download");
 
   if (download) {
@@ -56,30 +45,23 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json({
-    columns: cols.map((c) => ({ key: c.key, label: c.label, system: !!c.system, mandatory: mandatory.has(c.key) })),
-    mandatoryColumns: Array.from(mandatory),
-    canEditMandatory: role === "superadmin" || role === "admin",
+    columns: cols.map((c) => ({ key: c.key, label: c.label, optional: c.optional, mandatory: !c.optional })),
+    mandatoryColumns: cols.filter((c) => !c.optional).map((c) => c.key),
+    presetKey,
+    presetLabel,
+    canEditMandatory: false,
   });
 }
 
+// Mandatory columns are now fixed by the client's preset format (non-optional
+// columns), so there is nothing to save — this endpoint just echoes them back.
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string; mandatoryColumns?: string[] };
+  let body: { actor?: string; projectId?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
   const projectId = String(body.projectId || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
-  const role = await actorRole(String(body.actor || ""));
-  // Only admins/superadmins may change the mandatory-column set.
-  if (role !== "superadmin" && role !== "admin") {
-    return NextResponse.json({ error: "Only admins can change mandatory columns." }, { status: 403 });
-  }
   await connectDB();
-  const cols = await effectiveColumns(projectId);
-  const valid = new Set(cols.map((c) => c.key));
-  const next = Array.from(new Set((Array.isArray(body.mandatoryColumns) ? body.mandatoryColumns : []).map(String).filter((k) => valid.has(k))));
-  await AccountsSheet.updateOne(
-    { projectId },
-    { $set: { mandatoryColumns: next, mandatoryUpdatedBy: String(body.actor || "").toLowerCase() }, $setOnInsert: { projectId, rows: [] } },
-    { upsert: true },
-  );
-  return NextResponse.json({ ok: true, mandatoryColumns: next });
+  const project = await Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string }>();
+  const { columns } = presetColumns(project?.clientName || "", "accounts");
+  return NextResponse.json({ ok: true, mandatoryColumns: columns.filter((c) => !c.optional).map((c) => c.key) });
 }
