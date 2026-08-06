@@ -77,7 +77,7 @@ const LEAD_AKAMAI: PresetColumn[] = [
   c("Phone Number"), c("Secondary Phone Number"), c("Seniority"), c("Department"), c("Sub-department"),
   c("Employee Count"), c("Twitter URL"), c("City"), c("State"), c("Country"),
   c("Company Address"), c("Company City"), c("Company Country"), c("Company Phone Number"),
-  c("Annual Revenue"), c("Total Funding"), c("Latest Funding"), c("Subsidiary Of"), c("Subsidiary Of Organization"),
+  c("Annual Revenue"), c("Total Funding"), c("Latest Funding"), c("Subsidiary Of Organization"),
   c("SIC Code"), c("NAICS Code"), c("Secondary Email"),
 ];
 
