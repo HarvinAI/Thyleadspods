@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase } from "lucide-react";
+import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase, Trash2 } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeTokens } from "@/lib/templates-helpers";
 import RichBody from "@/components/rich-body-editor";
@@ -220,7 +220,12 @@ export default function CampaignSetupWizard({
   const [step, setStep] = useState<StepKey>(() => draft?.step || "leads");
   const [name, setName] = useState(() => draft?.name ?? (campaignName || "Untitled Campaign"));
   const [done, setDone] = useState<Set<StepKey>>(() => draft?.done ? new Set(draft.done) : (isEdit ? new Set(STEPS.map((s) => s.key)) : new Set()));
-  const [seqSteps, setSeqSteps] = useState<SeqStep[] | null>(() => draft?.seqSteps !== undefined ? draft.seqSteps : (initialSequences && initialSequences.length ? initialSequences : null));
+  // For edit mode, always seed from the fresh LIVE Smartlead sequence — never a stale
+  // localStorage draft (which could hold an old, fewer-step version).
+  const [seqSteps, setSeqSteps] = useState<SeqStep[] | null>(() => {
+    if (isEdit && initialSequences && initialSequences.length) return initialSequences;
+    return draft?.seqSteps !== undefined ? draft.seqSteps : (initialSequences && initialSequences.length ? initialSequences : null);
+  });
   const [importedLeads, setImportedLeads] = useState<ReviewLead[]>(() => draft?.importedLeads ?? (initialLeads || []));
   const [setupDone, setSetupDone] = useState<SetupState>(() => draft?.setupDone ?? (isEdit ? { sender: true, schedule: true, settings: true } : { sender: false, schedule: false, settings: false }));
   const stepIndex = STEPS.findIndex((s) => s.key === step);
@@ -546,17 +551,53 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
       <div className="flex-1 w-full px-8 py-6">
         <h1 className="text-lg font-bold text-slate-900 mb-4">Build your email sequence</h1>
         <div className="grid grid-cols-[240px_1fr] gap-5">
-          <div className="space-y-2">
-            {steps.map((s, i) => (
-              <button key={i} onClick={() => setActive(i)} className={`w-full text-left px-4 py-3 rounded-xl border transition-colors ${active === i ? "border-[#6800FF] bg-violet-50" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
-                <div className="flex items-center justify-between">
-                  <span className="text-[13px] font-bold text-slate-900">Email {i + 1}</span>
-                  {i > 0 && <span className="text-[11px] text-slate-400">+{s.delayDays || 0}d</span>}
+          <div>
+            <h3 className="text-[13px] font-bold text-slate-900 mb-3">Sequence Flow</h3>
+            <div className="space-y-0">
+              {steps.map((s, i) => (
+                <div key={i}>
+                  {i > 0 && (
+                    <div className="flex flex-col items-center">
+                      <div className="w-px h-3 bg-slate-200" />
+                      <div className="w-full flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50">
+                        <Clock size={13} className="text-slate-400 shrink-0" />
+                        <span className="text-[11.5px] text-slate-500">Wait for</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={s.delayDays || 0}
+                          onChange={(e) => update(i, { delayDays: Math.max(0, parseInt(e.target.value || "0", 10)) })}
+                          className="w-12 text-center text-[12px] font-semibold text-slate-800 border border-slate-200 rounded-md px-1 py-0.5 focus:outline-none focus:border-[#6800FF]"
+                        />
+                        <span className="text-[11.5px] text-slate-500">day{(s.delayDays || 0) === 1 ? "" : "s"}</span>
+                      </div>
+                      <div className="w-px h-3 bg-slate-200" />
+                    </div>
+                  )}
+                  <button onClick={() => setActive(i)} className={`w-full text-left px-4 py-3 rounded-xl border transition-colors ${active === i ? "border-[#6800FF] bg-violet-50 ring-1 ring-[#6800FF]/20" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-violet-100 text-[#6800FF] shrink-0"><Mail size={12} /></span>
+                        <span className="text-[13px] font-bold text-slate-900 truncate">Email Step {i + 1}</span>
+                      </div>
+                      {steps.length > 1 && (
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => { e.stopPropagation(); removeStep(i); }}
+                          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); removeStep(i); } }}
+                          className="text-slate-300 hover:text-red-500 transition-colors shrink-0 cursor-pointer"
+                        >
+                          <Trash2 size={14} />
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11.5px] text-slate-500 truncate mt-1 pl-8">{s.subject ? `Subject – ${s.subject}` : "(no subject)"}</p>
+                  </button>
                 </div>
-                <p className="text-[11.5px] text-slate-500 truncate mt-0.5">{s.subject || "(no subject)"}</p>
-              </button>
-            ))}
-            <button onClick={addStep} className="w-full px-4 py-2.5 rounded-xl border border-dashed border-slate-300 text-[12.5px] font-semibold text-[#6800FF] hover:bg-violet-50">+ Add follow-up</button>
+              ))}
+            </div>
+            <button onClick={addStep} className="mt-3 w-full px-4 py-2.5 rounded-xl border border-dashed border-slate-300 text-[12.5px] font-semibold text-[#6800FF] hover:bg-violet-50 hover:border-[#6800FF]/40 transition-colors">+ Add Sequence</button>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
