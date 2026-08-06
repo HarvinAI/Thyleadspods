@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { addSmartleadSequences, fetchCampaignSequences, fetchCampaignEmailAccounts, invalidateSmartleadCache, withCampaignEditWindow } from "@/lib/smartlead";
+import { addSmartleadSequences, fetchCampaignSequences, fetchCampaignEmailAccounts, invalidateSmartleadCache } from "@/lib/smartlead";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import ClientCampaign from "@/lib/models/client-campaign";
 import { syncCampaignSnapshot } from "@/lib/campaign-sync";
@@ -70,10 +70,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "At least one sequence step with subject or body is required" }, { status: 400 });
   }
   try {
-    // If the campaign is live, Smartlead won't accept a sequence rewrite while it's
-    // actively sending — pause, save, then resume so the new template applies to
-    // every remaining (unsent) email without dropping the campaign.
-    await withCampaignEditWindow(Number(id), () => addSmartleadSequences(Number(id), cleaned));
+    // Smartlead applies a saved sequence to every remaining (unsent) email on an
+    // active campaign — no pause/resume needed, which also keeps the save fast.
+    await addSmartleadSequences(Number(id), cleaned);
     // Await (not fire-and-forget) so the very next reopen of the editor can't race a
     // still-populated cache and show the pre-edit template.
     await invalidateSmartleadCache(`/campaigns/${id}/sequences`).catch(() => undefined);

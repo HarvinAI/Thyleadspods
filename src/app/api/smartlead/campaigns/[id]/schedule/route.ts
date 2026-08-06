@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { fetchCampaignSchedule, updateCampaignSchedule, withCampaignEditWindow } from "@/lib/smartlead";
+import { fetchCampaignSchedule, updateCampaignSchedule } from "@/lib/smartlead";
 import { canActorWriteCampaign } from "@/lib/campaign-access";
 
 async function actorRole(email: string): Promise<string> {
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   const schedule = body.schedule || body;
   try {
-    await withCampaignEditWindow(id, () => updateCampaignSchedule(id, {
+    await updateCampaignSchedule(id, {
       timezone: schedule.timezone,
       days_of_the_week: Array.isArray(schedule.days_of_the_week) ? schedule.days_of_the_week.map((n: unknown) => Number(n)).filter((n: number) => Number.isFinite(n)) : undefined,
       start_hour: schedule.start_hour,
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       min_time_btw_emails: schedule.min_time_btw_emails != null ? Number(schedule.min_time_btw_emails) : undefined,
       max_new_leads_per_day: schedule.max_new_leads_per_day != null ? Number(schedule.max_new_leads_per_day) : undefined,
       schedule_start_time: schedule.schedule_start_time ?? null,
-    }));
+    });
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error" }, { status: 502 });

@@ -403,7 +403,9 @@ async function smartleadFetch<T>(path: string, opts?: { force?: boolean; interac
       await persistToCache(path, data);
       return data;
     } catch (e) {
-      if (stored) return stored.data as T;
+      // A forced read (editor surfaces) must never silently serve the pre-edit copy —
+      // surface the error instead of masking it with stale cache.
+      if (stored && !opts?.force) return stored.data as T;
       throw e;
     }
   })();
@@ -1497,25 +1499,6 @@ export async function updateCampaignStatus(
   await smartleadPost(`/campaigns/${encodeURIComponent(campaignId)}/status`, { status });
   void invalidateSmartleadCache(`/campaigns/${campaignId}`).catch(() => undefined);
   return { ok: true };
-}
-
-export async function withCampaignEditWindow<T>(campaignId: number | string, fn: () => Promise<T>): Promise<T> {
-  let wasActive = false;
-  try {
-    const camp = await fetchCampaign(String(campaignId));
-    const st = String(camp?.status || "").toUpperCase();
-    wasActive = st === "ACTIVE" || st === "START" || st === "STARTED" || st === "RUNNING";
-  } catch { /* status unknown — save directly rather than risk a needless pause */ }
-  if (wasActive) {
-    try { await updateCampaignStatus(campaignId, "PAUSED"); } catch { /* best-effort */ }
-  }
-  try {
-    return await fn();
-  } finally {
-    if (wasActive) {
-      try { await updateCampaignStatus(campaignId, "START"); } catch { /* best-effort — leave paused rather than lose the edit */ }
-    }
-  }
 }
 
 export async function addSmartleadSequences(campaignId: number, steps: PushSequenceStep[]): Promise<void> {

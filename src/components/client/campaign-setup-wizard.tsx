@@ -217,9 +217,12 @@ export default function CampaignSetupWizard({
   const isEdit = !!((initialSequences && initialSequences.length) || (initialLeads && initialLeads.length));
   const draftKey = isEdit ? `campaign-draft:v1:edit:${smartleadCampaignId}` : `campaign-draft:v1:new:${projectId}`;
   const draft = useMemo<DraftShape | null>(() => {
-    if (typeof window === "undefined") return null;
+    // Drafts are ONLY for new-campaign creation. When editing an existing campaign we
+    // must always reflect the LIVE Smartlead state — never a stale localStorage draft
+    // (which is what made a just-saved edit reappear as the old template on reopen).
+    if (typeof window === "undefined" || isEdit) return null;
     try { const raw = window.localStorage.getItem(draftKey); return raw ? (JSON.parse(raw) as DraftShape) : null; } catch { return null; }
-  }, [draftKey]);
+  }, [draftKey, isEdit]);
   const [step, setStep] = useState<StepKey>(() => draft?.step || "leads");
   const [name, setName] = useState(() => draft?.name ?? (campaignName || "Untitled Campaign"));
   const [done, setDone] = useState<Set<StepKey>>(() => draft?.done ? new Set(draft.done) : (isEdit ? new Set(STEPS.map((s) => s.key)) : new Set()));
@@ -246,13 +249,14 @@ export default function CampaignSetupWizard({
     setSetupDone(isEdit ? { sender: true, schedule: true, settings: true } : { sender: false, schedule: false, settings: false });
   }, [clearDraft, campaignName, isEdit, initialSequences, initialLeads]);
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    // Never persist a draft while editing an existing campaign (see the draft memo).
+    if (typeof window === "undefined" || isEdit) return;
     try {
       const payload: DraftShape = { step, name, done: Array.from(done), seqSteps, importedLeads, setupDone };
       const s = JSON.stringify(payload);
       window.localStorage.setItem(draftKey, s.length < 2_000_000 ? s : JSON.stringify({ ...payload, importedLeads: importedLeads.slice(0, 500) }));
     } catch {}
-  }, [draftKey, step, name, done, seqSteps, importedLeads, setupDone]);
+  }, [draftKey, step, name, done, seqSteps, importedLeads, setupDone, isEdit]);
 
   const markDone = useCallback((k: StepKey) => setDone((p) => new Set(p).add(k)), []);
   const goNext = useCallback(() => {
@@ -1472,6 +1476,9 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || (isRunning ? "Failed to update" : "Failed to start"));
+      alert(isRunning
+        ? `Campaign "${name}" updated. Your new template & schedule now apply to all remaining (unsent) emails.`
+        : `Campaign "${name}" started. Emails will begin sending per your schedule.`);
       onDone();
     } catch (e) {
       alert(e instanceof Error ? e.message : (isRunning ? "Failed to update campaign" : "Failed to start campaign"));
