@@ -618,7 +618,6 @@ export default function ClientPortal() {
           <ClientLogo name={project?.clientName || user.name} size={36} websiteUrl={project?.websiteUrl} logoUrl={project?.logoUrl} />
           <div className="min-w-0">
             <p className="text-[14px] font-bold text-white leading-tight truncate">{user.name}</p>
-            <p className="text-[10px] font-medium text-slate-400 leading-tight mt-0.5">by Thyleads</p>
           </div>
         </div>
         <nav className="flex-1 px-3 py-3 space-y-1">

@@ -186,6 +186,38 @@ function isReplyType(type: string | undefined): boolean {
   return t === "REPLY" || t === "RECEIVED" || t === "INBOUND" || t.includes("REPLY");
 }
 
+// Derive a person name from an email local part (e.g. shobhit.kumar@ -> "Shobhit Kumar").
+function humanizeLocalPart(email: string): { first: string; last: string } {
+  const local = (email || "").split("@")[0] || "";
+  const parts = local.split(/[._\-+]+/).filter((p) => p && /[a-zA-Z]/.test(p) && !/^\d+$/.test(p));
+  const cap = (w: string) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : "");
+  const [f = "", ...r] = parts.map(cap);
+  return { first: f, last: r.join(" ") };
+}
+
+// Pull the sender's name from an email's sign-off (e.g. "Regards,\nShobhit Sharma").
+// Smartlead's message API strips the From display name, so the signature is the only
+// place the real name (e.g. a colleague replying for the lead) survives.
+function nameFromSignature(bodyHtml: string): { first: string; last: string } {
+  const text = (bodyHtml || "")
+    .replace(/<\/(p|div|br|tr)>/gi, "\n").replace(/<br\s*\/?>(?=)/gi, "\n")
+    .replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+  const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const signoff = /^(regards|thanks|thank you|thanks & regards|best|best regards|warm regards|kind regards|sincerely|cheers|warmly|br)[\s,!.]*$/i;
+  const looksLikeName = (c: string) => /^[A-Za-z][A-Za-z.'-]*(\s+[A-Za-z][A-Za-z.'-]*){0,3}$/.test(c) && c.length <= 40 && !c.includes("@");
+  for (let i = 0; i < lines.length; i++) {
+    if (signoff.test(lines[i])) {
+      for (let j = i + 1; j < Math.min(lines.length, i + 4); j++) {
+        if (looksLikeName(lines[j])) {
+          const [f = "", ...r] = lines[j].split(/\s+/);
+          return { first: f, last: r.join(" ") };
+        }
+      }
+    }
+  }
+  return { first: "", last: "" };
+}
+
 function statusOf(row: SmartleadLeadRow): string {
   return ((row.campaign_lead_map?.status as string) || "").toUpperCase();
 }
@@ -307,6 +339,21 @@ async function persistThreadFromMessages(args: {
   const lastReply = replyMessages[replyMessages.length - 1];
   const lastReplyAt = parseDate(lastReply?.time) || new Date();
 
+  // Reflect the ACTUAL replier (may be a colleague of the lead — different email on the
+  // same account), with a name derived from the From display name / sign-off / local
+  // part. Never a sending mailbox, and fall back to the lead record when needed.
+  const sentFroms = new Set(
+    messages.filter((m) => !isReplyType(m.type)).map((m) => (parseFromAddress(m.from || "").email || "").toLowerCase()).filter(Boolean),
+  );
+  const replyFrom = parseFromAddress(replyMessages[0]?.from || lastReply?.from);
+  const counterpartyEmail = (replyFrom.email || "").toLowerCase();
+  const isExternalReplier = !!counterpartyEmail && !sentFroms.has(counterpartyEmail);
+  const sig = nameFromSignature(replyMessages[0]?.email_body || lastReply?.email_body || "");
+  const localName = humanizeLocalPart(counterpartyEmail);
+  const displayEmail = isExternalReplier ? counterpartyEmail : (lead.email || lastReply?.from || "");
+  const displayFirst = (isExternalReplier ? (replyFrom.first || sig.first || localName.first) : "") || lead.first_name || "";
+  const displayLast = (isExternalReplier ? (replyFrom.last || sig.last || localName.last) : "") || lead.last_name || "";
+
   await InboxThread.updateOne(
     { threadKey },
     {
@@ -316,9 +363,9 @@ async function persistThreadFromMessages(args: {
         campaignId,
         campaignName,
         campaignStatus,
-        leadFirstName: lead.first_name || "",
-        leadLastName: lead.last_name || "",
-        leadEmail: lead.email || lastReply?.from || "",
+        leadFirstName: displayFirst,
+        leadLastName: displayLast,
+        leadEmail: displayEmail,
         leadCompany: lead.company_name || "",
         leadTitle: lead.job_title || "",
         leadPhone: lead.phone_number || "",
@@ -648,14 +695,21 @@ export async function syncThreadMessages(leadId: number, campaignId: number, opt
     const counterpartyEmail = (replyFrom.email || "").toLowerCase();
     const existingIsSenderMailbox = !!existing?.leadEmail && sentFroms.has(existing.leadEmail.toLowerCase());
 
-    // Correct a mislabelled leadEmail (empty or a sending mailbox) whenever we know
-    // the real counterparty — regardless of whether the name is already set.
-    if (counterpartyEmail && !sentFroms.has(counterpartyEmail) && (!existing?.leadEmail || existingIsSenderMailbox)) {
+    // The person who actually replied is the counterparty — which can be a COLLEAGUE
+    // of the original lead (e.g. lead siddhanth@…, but shobhit@… replies). Reflect the
+    // real replier so the thread shows who engaged, matching the sending platform.
+    // Derive their name from: From display name → the reply's sign-off signature →
+    // the email local part — since the message API strips the From display name.
+    const sig = nameFromSignature(replyMessages[0]?.email_body || last?.email_body || "");
+    const localName = humanizeLocalPart(counterpartyEmail);
+    const replierFirst = replyFrom.first || sig.first || localName.first;
+    const replierLast = replyFrom.last || sig.last || localName.last;
+
+    if (counterpartyEmail && !sentFroms.has(counterpartyEmail)) {
+      // A real external replier — always label the thread with them + a non-blank name.
       setFields.leadEmail = counterpartyEmail;
-      if (existingIsSenderMailbox || !existing?.leadFirstName) {
-        if (replyFrom.first) setFields.leadFirstName = replyFrom.first;
-        if (replyFrom.last) setFields.leadLastName = replyFrom.last;
-      }
+      if (replierFirst) setFields.leadFirstName = replierFirst;
+      if (replierLast) setFields.leadLastName = replierLast;
     }
 
     const needsLeadInfo = !existing || (!existing.leadFirstName && !existing.leadLastName) || existingIsSenderMailbox;
