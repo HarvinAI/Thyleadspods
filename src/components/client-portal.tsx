@@ -1294,7 +1294,7 @@ type CampaignDetail = {
   sequences: Array<{
     id?: number;
     seq_number?: number;
-    seq_delay_details?: { delay_in_days?: number };
+    seq_delay_details?: { delay_in_days?: number; delayInDays?: number };
     sequence_variants?: Array<{ variant_label?: string; subject?: string; email_body?: string }>;
     seq_variants?: Array<{ variant_label?: string; subject?: string; email_body?: string }>;
     subject?: string;
@@ -1620,7 +1620,7 @@ function CampaignDetailFullView({
                   const variants = variantList.length > 0
                     ? variantList
                     : [{ subject: s.subject, email_body: s.email_body, variant_label: "" }];
-                  const delay = s.seq_delay_details?.delay_in_days ?? 0;
+                  const delay = s.seq_delay_details?.delay_in_days ?? s.seq_delay_details?.delayInDays ?? 0;
                   return (
                     <div key={s.id ?? idx} className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                       <div className="px-4 py-2.5 border-b border-slate-100 flex items-center gap-3">

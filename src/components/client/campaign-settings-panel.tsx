@@ -17,7 +17,7 @@ type SequenceStep = { step: number; delayDays: number; subject: string; body: st
 type SmartleadSequenceRaw = {
   id?: number;
   seq_number?: number;
-  seq_delay_details?: { delay_in_days?: number } | null;
+  seq_delay_details?: { delay_in_days?: number; delayInDays?: number } | null;
   subject?: string;
   email_body?: string;
   sequence_variants?: Array<{ subject?: string; email_body?: string }>;
@@ -256,7 +256,7 @@ function SequenceTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
           const variant = s.sequence_variants?.[0] || s.seq_variants?.[0];
           return {
             step: s.seq_number || i + 1,
-            delayDays: s.seq_delay_details?.delay_in_days ?? 0,
+            delayDays: s.seq_delay_details?.delay_in_days ?? s.seq_delay_details?.delayInDays ?? 0,
             subject: (variant?.subject ?? s.subject ?? "").trim(),
             body: (variant?.email_body ?? s.email_body ?? "").trim(),
           };

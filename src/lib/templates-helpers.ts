@@ -200,15 +200,21 @@ export function normalizeForSending(raw: string, opts: { senderName?: string; as
 }
 
 // Build up to `max` send-ready {subject, body(HTML)} variants: each is a distinct
-// spintax resolution with time tokens + %sender-name% filled and line breaks as
-// HTML. The sending platform rotates these variants across leads, so spintax
-// like {Regards|Best|Warm Regards} actually varies from email to email.
+// spintax resolution with time tokens resolved and line breaks as HTML. The sending
+// platform rotates these variants across leads, so spintax like {Regards|Best|Warm
+// Regards} actually varies from email to email.
+// `%sender-name%` is PRESERVED verbatim (not expanded to a hard-coded name) so the
+// template stays a true two-way mirror of what's shown in the sending platform.
 export function buildSendVariants(subject: string, body: string, opts: { senderName?: string } = {}, max = 6): Array<{ subject: string; body: string }> {
+  void opts;
   const when = new Date();
+  const SENDER_PLACEHOLDER = "SENDERNAME";
   const finalize = (raw: string, asHtml: boolean): string => {
     let t = resolveTimeTokens(raw, when);
-    t = t.replace(/%sender[-_ ]?name%/gi, (opts.senderName || "").trim());
+    // Shield %sender-name% from the generic %token% stripper, then restore it.
+    t = t.replace(/%sender[-_ ]?name%/gi, SENDER_PLACEHOLDER);
     t = t.replace(/%[a-zA-Z][a-zA-Z0-9_-]*%/g, "");
+    t = t.split(SENDER_PLACEHOLDER).join("%sender-name%");
     return asHtml ? readableTextToHtml(t) : t.replace(/\s*\n\s*/g, " ").trim();
   };
   const subjVars = expandSpintaxVariants(htmlToReadableText(subject || ""), max);

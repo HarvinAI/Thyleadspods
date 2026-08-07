@@ -53,7 +53,7 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
           || undefined;
         return {
           step: s.seq_number || 0,
-          delayDays: s.seq_delay_details?.delay_in_days || 0,
+          delayDays: s.seq_delay_details?.delay_in_days ?? s.seq_delay_details?.delayInDays ?? 0,
           subject: s.subject || variant?.subject || "",
           body: s.email_body || variant?.email_body || "",
         };

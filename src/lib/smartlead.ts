@@ -421,7 +421,7 @@ export interface SmartleadSequenceStep {
   id?: number;
   campaign_id?: number;
   seq_number?: number;
-  seq_delay_details?: { delay_in_days?: number } | null;
+  seq_delay_details?: { delay_in_days?: number; delayInDays?: number } | null;
   subject?: string;
   email_body?: string;
   sequence_variants?: Array<{
@@ -1558,7 +1558,7 @@ export async function addSmartleadSequences(campaignId: number, steps: PushSeque
       const vs = (s.variants && s.variants.length ? s.variants : [{ subject: s.subject || "", body: s.body || "" }]).slice(0, LABELS.length);
       return {
         seq_number: s.step,
-        seq_delay_details: { delay_in_days: Math.max(0, s.delayDays || 0) },
+        seq_delay_details: { delay_in_days: Math.max(0, s.delayDays || 0), delayInDays: Math.max(0, s.delayDays || 0) },
         variant_distribution_type: "MANUAL_EQUAL",
         seq_variants: vs.map((v, i) => ({
           variant_label: LABELS[i] || `V${i + 1}`,

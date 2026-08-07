@@ -25,18 +25,34 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   try {
-    // Force-fresh: the edit wizard & Settings panel must always reflect the current
-    // Smartlead sequence, never a cached copy — otherwise a just-saved edit looks
-    // like it "didn't update" when the campaign is reopened.
-    const sequences = await fetchCampaignSequences(id, { force: true });
-    // Also return the RAW editor template (tokens preserved) if we saved one, so the
-    // wizard can restore %sender-name% / spintax instead of the expanded Smartlead copy.
+    // DB-first, instant: the editor reads the worker-synced snapshot so it opens
+    // fast and is NEVER empty on open. `editorSequences` is the RAW template we saved
+    // (tokens like %sender-name% preserved). A cached (non-forced) live read refreshes
+    // it in the background — the forced read used to block on Smartlead's rate budget,
+    // which is what made Edit slow and occasionally show "create a new template".
     let editorSequences: unknown[] | null = null;
+    let snapshotSequences: unknown[] = [];
     try {
       await connectDB();
-      const snap = await CampaignSnapshot.findOne({ smartleadCampaignId: Number(id) }).select("editorSequences").lean<{ editorSequences?: unknown[] } | null>();
+      const snap = await CampaignSnapshot.findOne({ smartleadCampaignId: Number(id) }).select("editorSequences sequences").lean<{ editorSequences?: unknown[]; sequences?: Array<{ step?: number; delayDays?: number; subject?: string; body?: string }> } | null>();
       if (snap?.editorSequences && Array.isArray(snap.editorSequences) && snap.editorSequences.length) editorSequences = snap.editorSequences;
+      if (Array.isArray(snap?.sequences) && snap!.sequences.length) {
+        // Convert the snapshot's {step,delayDays,subject,body} into the Smartlead shape
+        // the editor already knows how to map, so it's a uniform fallback.
+        snapshotSequences = snap!.sequences.map((s) => ({
+          seq_number: Number(s.step) || 0,
+          seq_delay_details: { delay_in_days: Math.max(0, Number(s.delayDays) || 0) },
+          sequence_variants: [{ subject: String(s.subject || ""), email_body: String(s.body || "") }],
+        }));
+      }
     } catch { /* best-effort */ }
+
+    // Non-forced live read: fast (cache / stale-while-revalidate), never blocks on the
+    // interactive rate budget. Falls back to the snapshot so the editor is never empty.
+    let live: unknown[] = [];
+    try { live = await fetchCampaignSequences(id); } catch { /* use snapshot */ }
+    const sequences = Array.isArray(live) && live.length ? live : snapshotSequences;
+
     return NextResponse.json({ sequences, editorSequences });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error", sequences: [] }, { status: 502 });

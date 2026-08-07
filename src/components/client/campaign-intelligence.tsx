@@ -237,7 +237,8 @@ export default function CampaignIntelligence({
         const mapped: SeqStep[] = raw.map((s, i) => {
           const variants = (s.sequence_variants || s.seq_variants) as Array<{ subject?: string; email_body?: string }> | undefined;
           const v = Array.isArray(variants) ? variants[0] : undefined;
-          const delay = (s.seq_delay_details as { delay_in_days?: number } | undefined)?.delay_in_days ?? 0;
+          const dd = s.seq_delay_details as { delay_in_days?: number; delayInDays?: number } | undefined;
+          const delay = dd?.delay_in_days ?? dd?.delayInDays ?? 0;
           return { step: Number(s.seq_number) || i + 1, delayDays: Number(delay) || 0, subject: String(v?.subject ?? s.subject ?? "").trim(), body: String(v?.email_body ?? s.email_body ?? "").trim() };
         }).sort((a, b) => a.step - b.step);
         setLiveSeq(mapped);
