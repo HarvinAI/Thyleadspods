@@ -787,28 +787,38 @@ function LeadBreakdown({ stats, fallbackTotal, liveSent }: { stats?: { total: nu
   const s = stats && stats.total > 0
     ? stats
     : { total, notStarted: Math.max(0, total - liveSent), inProgress: liveSent, completed: 0, blocked: 0 };
-  const items: Array<{ label: string; value: number; dot: string; valueCls: string }> = [
-    { label: "Not started", value: s.notStarted, dot: "bg-slate-300", valueCls: "text-slate-700" },
-    { label: "In progress", value: s.inProgress, dot: "bg-indigo-500", valueCls: "text-indigo-700" },
-    { label: "Completed", value: s.completed, dot: "bg-emerald-500", valueCls: "text-emerald-700" },
-    { label: "Blocked", value: s.blocked, dot: "bg-rose-500", valueCls: "text-rose-700" },
+  const items: Array<{ label: string; value: number; dot: string; box: string; valueCls: string }> = [
+    { label: "Not started", value: s.notStarted, dot: "bg-slate-400", box: "bg-slate-50 border-slate-200", valueCls: "text-slate-700" },
+    { label: "In progress", value: s.inProgress, dot: "bg-indigo-500", box: "bg-indigo-50 border-indigo-200", valueCls: "text-indigo-700" },
+    { label: "Completed", value: s.completed, dot: "bg-emerald-500", box: "bg-emerald-50 border-emerald-200", valueCls: "text-emerald-700" },
+    { label: "Blocked", value: s.blocked, dot: "bg-rose-500", box: "bg-rose-50 border-rose-200", valueCls: "text-rose-700" },
   ];
+  const pctOf = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
   return (
     <div className="mt-3 pt-3 border-t border-slate-100">
       <div className="flex items-center justify-between mb-2">
         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Lead status</span>
         <span className="text-[11px] font-bold text-slate-900 tabular-nums">{total.toLocaleString()} total leads</span>
       </div>
+      {/* Highlighted proportional bar */}
+      <div className="flex h-2 w-full rounded-full overflow-hidden bg-slate-100 mb-2">
+        {items.map((it) => it.value > 0 ? (
+          <div key={it.label} className={it.dot} style={{ width: `${Math.max(2, pctOf(it.value))}%` }} title={`${it.label}: ${it.value.toLocaleString()} (${pctOf(it.value)}%)`} />
+        ) : null)}
+      </div>
       <div className="grid grid-cols-2 gap-1.5">
-        {items.map((it) => (
-          <div key={it.label} className="flex items-center justify-between gap-2 bg-slate-50 rounded-lg px-2.5 py-1.5">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 min-w-0">
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${it.dot}`} />
-              <span className="truncate">{it.label}</span>
-            </span>
-            <span className={`text-[12.5px] font-bold tabular-nums ${it.value === 0 ? "text-slate-400" : it.valueCls}`}>{it.value.toLocaleString()}</span>
-          </div>
-        ))}
+        {items.map((it) => {
+          const zero = it.value === 0;
+          return (
+            <div key={it.label} className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${zero ? "bg-slate-50 border-transparent" : it.box}`}>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold min-w-0 text-slate-600">
+                <span className={`w-2 h-2 rounded-full shrink-0 ${it.dot}`} />
+                <span className="truncate">{it.label}</span>
+              </span>
+              <span className={`text-[13px] font-extrabold tabular-nums ${zero ? "text-slate-300" : it.valueCls}`}>{it.value.toLocaleString()}</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

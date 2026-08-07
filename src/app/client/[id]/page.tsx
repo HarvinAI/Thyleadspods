@@ -672,7 +672,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             <nav className="space-y-0.5">
               {([
                 { key: "meetings" as const, label: "Meeting Details", icon: Calendar, count: records.length },
-                { key: "campaigns" as const, label: "Campaign Details", icon: Megaphone, count: (project?.smartleadCampaignIds || []).length || undefined },
+                { key: "campaigns" as const, label: "Email Campaign", icon: Megaphone, count: (project?.smartleadCampaignIds || []).length || undefined },
                 ...(isPod ? [{ key: "linkedin-campaigns" as const, label: "LinkedIn Campaign", icon: Users }] : []),
                 { key: "inbox" as const, label: "Inbox", icon: Inbox },
                 { key: "lead-building" as const, label: "Data Building", icon: Building2 },
