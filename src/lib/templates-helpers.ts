@@ -203,16 +203,21 @@ export function normalizeForSending(raw: string, opts: { senderName?: string; as
 // spintax resolution with time tokens resolved and line breaks as HTML. The sending
 // platform rotates these variants across leads, so spintax like {Regards|Best|Warm
 // Regards} actually varies from email to email.
-// `%sender-name%` is PRESERVED verbatim (not expanded to a hard-coded name) so the
-// template stays a true two-way mirror of what's shown in the sending platform.
+// `%sender-name%` is RESOLVED to the campaign's real sender name (from_name) for the
+// sending copy — Smartlead has no such variable, so leaving it would show literally in
+// Smartlead and arrive raw to recipients. The editor keeps the %sender-name% variable
+// because it reads the separate raw editorSequences copy.
 export function buildSendVariants(subject: string, body: string, opts: { senderName?: string } = {}, max = 6): Array<{ subject: string; body: string }> {
-  void opts;
+  const sender = (opts.senderName || "").trim();
   const when = new Date();
   const SENDER_PLACEHOLDER = "SENDERNAME";
   const finalize = (raw: string, asHtml: boolean): string => {
     let t = resolveTimeTokens(raw, when);
-    // Shield %sender-name% from the generic %token% stripper, then restore it.
-    t = t.replace(/%sender[-_ ]?name%/gi, SENDER_PLACEHOLDER);
+    // Resolve %sender-name% to the real sender name so Smartlead + recipients show a
+    // real name (Smartlead has no such variable). If we have no name, shield the token
+    // so it isn't stripped to a blank signature. Our editor still shows the variable
+    // because it reads the raw editorSequences copy.
+    t = sender ? t.replace(/%sender[-_ ]?name%/gi, sender) : t.replace(/%sender[-_ ]?name%/gi, SENDER_PLACEHOLDER);
     t = t.replace(/%[a-zA-Z][a-zA-Z0-9_-]*%/g, "");
     t = t.split(SENDER_PLACEHOLDER).join("%sender-name%");
     return asHtml ? readableTextToHtml(t) : t.replace(/\s*\n\s*/g, " ").trim();

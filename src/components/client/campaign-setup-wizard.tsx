@@ -143,8 +143,14 @@ function useSenderName(smartleadCampaignId: number, actorEmail: string): string 
         const r = await fetch(`/api/smartlead/campaigns/${smartleadCampaignId}/email-accounts?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
         if (!r.ok) return;
         const d = await r.json();
-        const a = (Array.isArray(d.accounts) ? d.accounts : [])[0] as Record<string, unknown> | undefined;
-        const nm = a ? String(a.from_name || [a.first_name, a.last_name].filter(Boolean).join(" ") || "").trim() : "";
+        const accts = (Array.isArray(d.accounts) ? d.accounts : []) as Array<Record<string, unknown>>;
+        // Use the first mailbox that actually has a name (not just index 0, which can
+        // have a blank from_name), so the signature preview shows a real sender.
+        let nm = "";
+        for (const a of accts) {
+          const cand = String(a.from_name || [a.first_name, a.last_name].filter(Boolean).join(" ") || "").trim();
+          if (cand) { nm = cand; break; }
+        }
         if (!cancel && nm) setName(nm);
       } catch { /* keep fallback */ }
     })();
