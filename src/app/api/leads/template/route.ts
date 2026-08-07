@@ -26,7 +26,17 @@ export async function GET(req: NextRequest) {
 
   await connectDB();
   const project = await Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string }>();
-  const { columns: cols, presetKey, presetLabel } = presetColumns(project?.clientName || "", "leads");
+  const preset = presetColumns(project?.clientName || "", "leads");
+  const { presetKey, presetLabel } = preset;
+  // Optional: caller-selected columns in a specific order (from the import modal), so
+  // the downloaded template exactly matches what the user chose to import.
+  const selRaw = req.nextUrl.searchParams.get("cols");
+  const cols = selRaw
+    ? selRaw.split("|").map((s) => s.trim()).filter(Boolean).map((label) => {
+        const match = preset.columns.find((c) => c.label.toLowerCase() === label.toLowerCase());
+        return match || { key: label.toLowerCase().replace(/[^a-z0-9]+/g, "_"), label, optional: false };
+      })
+    : preset.columns;
   const download = req.nextUrl.searchParams.get("download");
 
   if (download) {

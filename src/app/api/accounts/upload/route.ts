@@ -100,27 +100,53 @@ export async function POST(req: NextRequest) {
   await migrateLegacyGlobalSheet();
   type ParsedAcctRow = { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> };
   const existingConfig = await AccountsSheet.findOne({ projectId }).select("columns rows mandatoryColumns").lean<{ columns?: AccountColumn[]; rows?: ParsedAcctRow[]; mandatoryColumns?: string[] }>();
-  const mandatoryKeys = (existingConfig?.mandatoryColumns || []).map(String).filter(Boolean);
-  const existingUserCols = (existingConfig?.columns || []).filter((c) => !c.system);
-  const existingKeys = new Set(existingUserCols.map((c) => c.key));
-  const autoAttached: AccountColumn[] = [];
-  for (const cat of CATALOG_COLUMNS) {
-    if (existingKeys.has(cat.key)) continue;
-    if (detectColumn(headers, cat.needles || [])) autoAttached.push({ ...cat });
-  }
-  const userCols = [...existingUserCols, ...autoAttached];
-  const resolvedCols = resolveColumnHeaders(userCols, headers);
-
-  const mappedHeaders = new Set<string>([domainCol, companyCol].filter(Boolean) as string[]);
-  for (const c of resolvedCols) if (c.sourceHeader) mappedHeaders.add(c.sourceHeader);
-  const usedKeys = new Set<string>(resolvedCols.map((c) => c.key));
   const slugKey = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
-  for (const h of headers) {
-    if (!h || mappedHeaders.has(h)) continue;
-    let key = slugKey(h);
-    while (usedKeys.has(key)) key = `${key}_x`;
-    usedKeys.add(key);
-    resolvedCols.push({ key, label: h, type: "text", needles: [h.toLowerCase()], custom: true, system: false, sourceHeader: h });
+  const normLabel = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\boptional\b/g, "").trim();
+
+  // Authoritative ordered column set from the import modal (see leads upload for the
+  // rationale): map by exact label, keep the chosen order, no stale/unmapped columns.
+  let presetCols: Array<{ label?: string; type?: string; optional?: boolean }> | null = null;
+  try { const raw = JSON.parse(String(formData.get("columnsJson") || "")); if (Array.isArray(raw) && raw.length) presetCols = raw; } catch { /* none */ }
+
+  let mandatoryKeys: string[];
+  let resolvedCols: Array<AccountColumn & { sourceHeader: string }>;
+  const autoAttached: AccountColumn[] = [];
+  if (presetCols) {
+    const headerByNorm = new Map<string, string>();
+    for (const h of headers) { const n = normLabel(h); if (n && !headerByNorm.has(n)) headerByNorm.set(n, h); }
+    const usedKeys = new Set<string>();
+    resolvedCols = presetCols.filter((c) => c.label).map((c) => {
+      let key = slugKey(String(c.label)); while (usedKeys.has(key)) key = `${key}_x`; usedKeys.add(key);
+      const sh = headerByNorm.get(normLabel(String(c.label))) || "";
+      return { key, label: String(c.label), type: (c.type === "url" ? "url" : "text"), needles: [normLabel(String(c.label))], system: true, sourceHeader: sh } as AccountColumn & { sourceHeader: string };
+    });
+    const covered = new Set(resolvedCols.map((c) => c.sourceHeader).filter(Boolean));
+    for (const h of headers) {
+      if (!h || covered.has(h) || h === domainCol || h === companyCol) continue;
+      let key = slugKey(h); while (usedKeys.has(key)) key = `${key}_x`; usedKeys.add(key);
+      resolvedCols.push({ key, label: h, type: "text", needles: [normLabel(h)], custom: true, system: false, sourceHeader: h } as AccountColumn & { sourceHeader: string });
+    }
+    mandatoryKeys = presetCols.filter((c) => c.label && c.optional !== true).map((c) => slugKey(String(c.label)));
+  } else {
+    mandatoryKeys = (existingConfig?.mandatoryColumns || []).map(String).filter(Boolean);
+    const existingUserCols = (existingConfig?.columns || []).filter((c) => !c.system);
+    const existingKeys = new Set(existingUserCols.map((c) => c.key));
+    for (const cat of CATALOG_COLUMNS) {
+      if (existingKeys.has(cat.key)) continue;
+      if (detectColumn(headers, cat.needles || [])) autoAttached.push({ ...cat });
+    }
+    const userCols = [...existingUserCols, ...autoAttached];
+    resolvedCols = resolveColumnHeaders(userCols, headers);
+    const mappedHeaders = new Set<string>([domainCol, companyCol].filter(Boolean) as string[]);
+    for (const c of resolvedCols) if (c.sourceHeader) mappedHeaders.add(c.sourceHeader);
+    const usedKeys = new Set<string>(resolvedCols.map((c) => c.key));
+    for (const h of headers) {
+      if (!h || mappedHeaders.has(h)) continue;
+      let key = slugKey(h);
+      while (usedKeys.has(key)) key = `${key}_x`;
+      usedKeys.add(key);
+      resolvedCols.push({ key, label: h, type: "text", needles: [h.toLowerCase()], custom: true, system: false, sourceHeader: h });
+    }
   }
 
   const parsed: { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> }[] = [];

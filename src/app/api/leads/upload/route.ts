@@ -69,24 +69,53 @@ export async function POST(req: NextRequest) {
   }
 
   const headers = Object.keys(rawRows[0] || {});
+  const slugLeadKey = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
+  const normLabel = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\boptional\b/g, "").trim();
 
   const existing = await LeadsSheet.findOne({ projectId }).select("columns rows mandatoryColumns").lean<{ columns?: LeadColumn[]; rows?: { id: string; extras: Record<string, string> }[]; mandatoryColumns?: string[] }>();
-  const mandatoryKeys = (existing?.mandatoryColumns || []).map(String).filter(Boolean);
-  const baseCols: LeadColumn[] = (existing?.columns && existing.columns.length > 0)
-    ? mergeWithDefaults(existing.columns)
-    : defaultLeadColumns();
-  const resolved = resolveLeadColumnHeaders(headers, baseCols);
 
-  const mappedLeadHeaders = new Set<string>();
-  for (const c of resolved) { const sh = (c as { sourceHeader?: string }).sourceHeader; if (sh) mappedLeadHeaders.add(sh); }
-  const usedLeadKeys = new Set<string>(resolved.map((c) => c.key));
-  const slugLeadKey = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
-  for (const h of headers) {
-    if (!h || mappedLeadHeaders.has(h)) continue;
-    let key = slugLeadKey(h);
-    while (usedLeadKeys.has(key)) key = `${key}_x`;
-    usedLeadKeys.add(key);
-    resolved.push({ key, label: h, type: "text", needles: [h.toLowerCase()], custom: true, system: false, sourceHeader: h } as LeadColumn);
+  // When the import modal supplies the exact ordered column set the user chose, that
+  // set is AUTHORITATIVE: map every column to the uploaded header by exact (normalized)
+  // label, keep the chosen order, and don't drag in stale columns from a linked sheet.
+  // This is what makes a downloaded-template import map cleanly instead of "unmapped".
+  let presetCols: Array<{ label?: string; type?: string; optional?: boolean }> | null = null;
+  try { const raw = JSON.parse(String(formData.get("columnsJson") || "")); if (Array.isArray(raw) && raw.length) presetCols = raw; } catch { /* none */ }
+
+  let resolved: LeadColumn[];
+  let mandatoryKeys: string[];
+  if (presetCols) {
+    const headerByNorm = new Map<string, string>();
+    for (const h of headers) { const n = normLabel(h); if (n && !headerByNorm.has(n)) headerByNorm.set(n, h); }
+    const usedKeys = new Set<string>();
+    resolved = presetCols.filter((c) => c.label).map((c) => {
+      let key = slugLeadKey(String(c.label)); while (usedKeys.has(key)) key = `${key}_x`; usedKeys.add(key);
+      const sh = headerByNorm.get(normLabel(String(c.label))) || "";
+      return { key, label: String(c.label), type: (c.type === "url" ? "url" : "text"), needles: [normLabel(String(c.label))], system: true, sourceHeader: sh } as LeadColumn;
+    });
+    // Any EXTRA columns present in the file but not in the chosen set → keep as custom.
+    const covered = new Set(resolved.map((c) => (c as { sourceHeader?: string }).sourceHeader).filter(Boolean));
+    for (const h of headers) {
+      if (!h || covered.has(h)) continue;
+      let key = slugLeadKey(h); while (usedKeys.has(key)) key = `${key}_x`; usedKeys.add(key);
+      resolved.push({ key, label: h, type: "text", needles: [normLabel(h)], custom: true, system: false, sourceHeader: h } as LeadColumn);
+    }
+    mandatoryKeys = presetCols.filter((c) => c.label && c.optional !== true).map((c) => slugLeadKey(String(c.label)));
+  } else {
+    mandatoryKeys = (existing?.mandatoryColumns || []).map(String).filter(Boolean);
+    const baseCols: LeadColumn[] = (existing?.columns && existing.columns.length > 0)
+      ? mergeWithDefaults(existing.columns)
+      : defaultLeadColumns();
+    resolved = resolveLeadColumnHeaders(headers, baseCols);
+    const mappedLeadHeaders = new Set<string>();
+    for (const c of resolved) { const sh = (c as { sourceHeader?: string }).sourceHeader; if (sh) mappedLeadHeaders.add(sh); }
+    const usedLeadKeys = new Set<string>(resolved.map((c) => c.key));
+    for (const h of headers) {
+      if (!h || mappedLeadHeaders.has(h)) continue;
+      let key = slugLeadKey(h);
+      while (usedLeadKeys.has(key)) key = `${key}_x`;
+      usedLeadKeys.add(key);
+      resolved.push({ key, label: h, type: "text", needles: [h.toLowerCase()], custom: true, system: false, sourceHeader: h } as LeadColumn);
+    }
   }
 
   const allParsed = rowsFromTabular(rawRows, resolved);

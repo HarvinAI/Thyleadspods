@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Download, Loader2, FileSpreadsheet, Check, ShieldAlert, Plus, Info } from "lucide-react";
+import { X, Download, Loader2, FileSpreadsheet, Check, ShieldAlert, Plus, Info, ChevronUp, ChevronDown } from "lucide-react";
 
 type Col = { key: string; label: string; system?: boolean; mandatory: boolean; optional?: boolean };
 
@@ -63,7 +63,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
   actorEmail: string;
   clientName?: string;
   onClose: () => void;
-  onUpload?: (file: File) => void | Promise<void>;
+  onUpload?: (file: File, columnsJson?: string) => void | Promise<void>;
   uploading?: boolean;
   uploadFlash?: string;
   uploadError?: string;
@@ -71,7 +71,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
 }) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const base = kind === "accounts" ? "/api/accounts/template" : "/api/leads/template";
-  const [cols, setCols] = useState<Col[]>([]);
+  const [cols, setCols] = useState<Array<Col & { included: boolean }>>([]);
   const [presetLabel, setPresetLabel] = useState("");
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
@@ -82,7 +82,9 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
       const r = await fetch(`${base}?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) { setErr(j.error || "Failed to load"); return; }
-      setCols(j.columns || []);
+      // Required columns are always included; optional ones default to included too but
+      // can be toggled off. Order is user-editable (see move()).
+      setCols(((j.columns || []) as Col[]).map((c) => ({ ...c, included: true })));
       setPresetLabel(String(j.presetLabel || ""));
     } catch (e) { setErr(e instanceof Error ? e.message : "Network error"); }
     finally { setLoading(false); }
@@ -90,8 +92,27 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
 
   useEffect(() => { void load(); }, [load]);
 
-  const requiredCount = cols.filter((c) => !c.optional).length;
+  // The columns the user actually chose, in their chosen order — drives the preview,
+  // the downloaded template, AND the upload's authoritative mapping (columnsJson).
+  const chosen = cols.filter((c) => c.included);
+  const requiredCount = chosen.filter((c) => !c.optional).length;
+  const colsParam = encodeURIComponent(chosen.map((c) => c.label).join("|"));
+  const columnsJson = JSON.stringify(chosen.map((c) => ({ label: c.label, optional: !!c.optional })));
   const title = kind === "accounts" ? "Accounts" : "Leads";
+
+  function move(idx: number, dir: -1 | 1) {
+    setCols((prev) => {
+      const a = [...prev];
+      const j = idx + dir;
+      if (j < 0 || j >= a.length) return prev;
+      [a[idx], a[j]] = [a[j], a[idx]];
+      return a;
+    });
+  }
+  function toggleInclude(key: string) {
+    setCols((prev) => prev.map((c) => (c.key === key && c.optional ? { ...c, included: !c.included } : c)));
+  }
+  const doUpload = (f: File) => { if (onUpload) void onUpload(f, columnsJson); };
 
   return createPortal(
     <>
@@ -117,7 +138,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
             </div>
             <div className="px-4 py-3">
               <p className="text-[11.5px] text-slate-600 mb-2.5">
-                Your sheet&apos;s first row must contain these columns, <span className="font-semibold">in this exact order</span>. Below is how the sheet should look — <span className="text-[#6800FF] font-semibold">purple</span> headers are required, grey are optional. The example rows are just illustrative.
+                Choose which columns to include and drag them into the order you want — the preview, the downloaded template, and the import all follow your selection. <span className="text-[#6800FF] font-semibold">Purple</span> = required (always included), grey = optional.
               </p>
 
               {loading ? (
@@ -125,44 +146,75 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
               ) : err && cols.length === 0 ? (
                 <p className="text-[12.5px] text-rose-600 py-4">{err}</p>
               ) : (
-                <div className="rounded-lg border border-slate-200 bg-white overflow-auto max-h-[46vh]">
-                  <table className="text-left border-collapse min-w-max">
-                    <thead className="sticky top-0 z-20">
-                      <tr>
-                        <th className="sticky left-0 z-30 bg-slate-100 px-3 py-2.5 text-[10px] font-bold text-slate-400 border-b border-r border-slate-200 text-center">#</th>
-                        {cols.map((col) => (
-                          <th key={col.key} className={`px-3 py-2 border-b border-r border-slate-200 whitespace-nowrap align-top ${col.optional ? "bg-slate-50" : "bg-[#f5f0ff]"}`}>
-                            <div className={`text-[12px] font-bold ${col.optional ? "text-slate-600" : "text-[#6800FF]"}`}>{col.label}</div>
-                            <div className={`text-[8.5px] font-bold uppercase tracking-wider mt-0.5 ${col.optional ? "text-slate-400" : "text-[#6800FF]/70"}`}>{col.optional ? "Optional" : "Required"}</div>
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[0, 1].map((ri) => (
-                        <tr key={ri} className="even:bg-slate-50/40">
-                          <td className="sticky left-0 z-10 bg-white even:bg-slate-50 px-3 py-2 text-[11px] text-slate-400 border-r border-slate-100 tabular-nums text-center">{ri + 1}</td>
-                          {cols.map((col) => (
-                            <td key={col.key} className="px-3 py-2 text-[12px] text-slate-600 whitespace-nowrap border-r border-slate-50">{sampleFor(col.label)[ri]}</td>
+                <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-4">
+                  {/* Column manager: include + reorder */}
+                  <div className="rounded-lg border border-slate-200 bg-white overflow-hidden flex flex-col max-h-[46vh]">
+                    <div className="px-3 py-2 border-b border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center justify-between">
+                      <span>Columns</span><span>{chosen.length} selected</span>
+                    </div>
+                    <div className="overflow-y-auto divide-y divide-slate-50">
+                      {cols.map((col, i) => (
+                        <div key={col.key} className={`flex items-center gap-2 px-2.5 py-2 ${col.included ? "" : "opacity-45"}`}>
+                          <button
+                            type="button"
+                            disabled={!col.optional}
+                            onClick={() => toggleInclude(col.key)}
+                            title={col.optional ? "Include / exclude" : "Required — always included"}
+                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${col.included ? "bg-[#6800FF] border-[#6800FF] text-white" : "bg-white border-slate-300"} ${col.optional ? "cursor-pointer" : "cursor-default opacity-90"}`}
+                          >
+                            {col.included && <Check size={11} />}
+                          </button>
+                          <span className="flex-1 min-w-0 text-[12.5px] text-slate-800 truncate">{col.label}</span>
+                          {!col.optional && <span className="text-[8.5px] font-bold uppercase tracking-wider text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5 shrink-0">Req</span>}
+                          <div className="flex flex-col shrink-0">
+                            <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="text-slate-300 hover:text-[#6800FF] disabled:opacity-30 leading-none"><ChevronUp size={13} /></button>
+                            <button type="button" onClick={() => move(i, 1)} disabled={i === cols.length - 1} className="text-slate-300 hover:text-[#6800FF] disabled:opacity-30 leading-none"><ChevronDown size={13} /></button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Live spreadsheet preview of the chosen columns/order */}
+                  <div className="rounded-lg border border-slate-200 bg-white overflow-auto max-h-[46vh]">
+                    <table className="text-left border-collapse min-w-max">
+                      <thead className="sticky top-0 z-20">
+                        <tr>
+                          <th className="sticky left-0 z-30 bg-slate-100 px-3 py-2.5 text-[10px] font-bold text-slate-400 border-b border-r border-slate-200 text-center">#</th>
+                          {chosen.map((col) => (
+                            <th key={col.key} className={`px-3 py-2 border-b border-r border-slate-200 whitespace-nowrap align-top ${col.optional ? "bg-slate-50" : "bg-[#f5f0ff]"}`}>
+                              <div className={`text-[12px] font-bold ${col.optional ? "text-slate-600" : "text-[#6800FF]"}`}>{col.label}</div>
+                              <div className={`text-[8.5px] font-bold uppercase tracking-wider mt-0.5 ${col.optional ? "text-slate-400" : "text-[#6800FF]/70"}`}>{col.optional ? "Optional" : "Required"}</div>
+                            </th>
                           ))}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {[0, 1].map((ri) => (
+                          <tr key={ri} className="even:bg-slate-50/40">
+                            <td className="sticky left-0 z-10 bg-white even:bg-slate-50 px-3 py-2 text-[11px] text-slate-400 border-r border-slate-100 tabular-nums text-center">{ri + 1}</td>
+                            {chosen.map((col) => (
+                              <td key={col.key} className="px-3 py-2 text-[12px] text-slate-600 whitespace-nowrap border-r border-slate-50">{sampleFor(col.label)[ri]}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
 
               <div className="mt-3 flex items-center justify-between gap-3 flex-wrap">
-                <span className="text-[11px] text-slate-500">{cols.length} columns · <span className="font-semibold text-slate-700">{requiredCount} required</span> · scroll horizontally to see all</span>
+                <span className="text-[11px] text-slate-500">{chosen.length} columns · <span className="font-semibold text-slate-700">{requiredCount} required</span></span>
                 <div className="flex items-center gap-2">
                   <a
-                    href={`${base}?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}&download=xlsx`}
+                    href={`${base}?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}&cols=${colsParam}&download=xlsx`}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"
                   >
                     <Download size={13} /> Download template (.xlsx)
                   </a>
                   <a
-                    href={`${base}?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}&download=csv`}
+                    href={`${base}?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}&cols=${colsParam}&download=csv`}
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"
                   >
                     <Download size={13} /> .csv
@@ -184,7 +236,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                 >
                   {uploading ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} {uploading ? "Uploading…" : "Choose Excel File"}
                 </button>
-                <p className="text-[11.5px] text-slate-400 mt-2.5">Supports .xlsx, .xls and .csv files{toVerified ? " — imported straight into the Verified Database" : ""}</p>
+                <p className="text-[11.5px] text-slate-400 mt-2.5">Your file&apos;s headers are matched to the {chosen.length} chosen columns — extra columns are kept too. Supports .xlsx, .xls, .csv{toVerified ? " — imported straight into the Verified Database" : ""}</p>
               </div>
               {(uploadError || uploadFlash) && (
                 <div className={`mt-3 text-[12px] px-3 py-2 rounded-lg border inline-flex items-center gap-1.5 w-full ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
@@ -196,7 +248,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                 type="file"
                 accept=".xlsx,.xls,.csv"
                 className="hidden"
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) { void onUpload(f); } if (fileRef.current) fileRef.current.value = ""; }}
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) { doUpload(f); } if (fileRef.current) fileRef.current.value = ""; }}
               />
             </div>
           )}

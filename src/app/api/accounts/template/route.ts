@@ -26,7 +26,15 @@ export async function GET(req: NextRequest) {
 
   await connectDB();
   const project = await Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string }>();
-  const { columns: cols, presetKey, presetLabel } = presetColumns(project?.clientName || "", "accounts");
+  const preset = presetColumns(project?.clientName || "", "accounts");
+  const { presetKey, presetLabel } = preset;
+  const selRaw = req.nextUrl.searchParams.get("cols");
+  const cols = selRaw
+    ? selRaw.split("|").map((s) => s.trim()).filter(Boolean).map((label) => {
+        const match = preset.columns.find((c) => c.label.toLowerCase() === label.toLowerCase());
+        return match || { key: label.toLowerCase().replace(/[^a-z0-9]+/g, "_"), label, optional: false };
+      })
+    : preset.columns;
   const download = req.nextUrl.searchParams.get("download");
 
   if (download) {
