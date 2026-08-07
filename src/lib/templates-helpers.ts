@@ -210,14 +210,11 @@ export function normalizeForSending(raw: string, opts: { senderName?: string; as
 export function buildSendVariants(subject: string, body: string, opts: { senderName?: string } = {}, max = 6): Array<{ subject: string; body: string }> {
   void opts;
   const when = new Date();
-  const SENDER_TOKEN = "SENDERNAMETOKEN";
   const finalize = (raw: string, asHtml: boolean): string => {
-    let t = resolveTimeTokens(raw, when);
-    // Preserve %sender-name% verbatim: shield it from the generic %token% stripper,
-    // then restore it, so the pushed template keeps the variable (two-way sync).
-    t = t.replace(/%sender[-_ ]?name%/gi, SENDER_TOKEN);
-    t = t.replace(/%[a-zA-Z][a-zA-Z0-9_-]*%/g, "");
-    t = t.split(SENDER_TOKEN).join("%sender-name%");
+    // Resolve time tokens only. We do NOT strip %…% tokens — that ate real percentages
+    // in the copy (e.g. "26%, while … 10%"). %sender-name% is preserved verbatim
+    // (two-way sync); no other %token% exists to strip.
+    const t = resolveTimeTokens(raw, when);
     return asHtml ? readableTextToHtml(t) : t.replace(/\s*\n\s*/g, " ").trim();
   };
   const subjVars = expandSpintaxVariants(htmlToReadableText(subject || ""), max);

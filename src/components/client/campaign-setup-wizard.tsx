@@ -126,7 +126,9 @@ function renderPreview(text: string, lead: ReviewLead | null, senderName = "Your
   out = fillMergeTags(out, lead);                // {{first_name}} etc. from the lead
   out = resolveTimeTokens(out, new Date());      // {{sl_time_of_day}} / {{sl_day_of_week}}
   out = out.replace(/%sender[-_ ]?name%/gi, senderName);
-  out = out.replace(/%[^%\n]+%/g, "");
+  // NOTE: do NOT strip arbitrary %…% — that ate the text between two percent signs
+  // (e.g. "26%, while … 10%"). %sender-name% is the only real %token%; it's resolved
+  // above, so everything else (real percentages) is left intact.
   out = out.replace(/\{\{[^{}]+\}\}/g, "");       // drop any remaining unknown merge tags
   return out;
 }
