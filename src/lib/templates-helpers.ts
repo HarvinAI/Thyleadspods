@@ -203,23 +203,21 @@ export function normalizeForSending(raw: string, opts: { senderName?: string; as
 // spintax resolution with time tokens resolved and line breaks as HTML. The sending
 // platform rotates these variants across leads, so spintax like {Regards|Best|Warm
 // Regards} actually varies from email to email.
-// `%sender-name%` is RESOLVED to the campaign's real sender name (from_name) for the
-// sending copy — Smartlead has no such variable, so leaving it would show literally in
-// Smartlead and arrive raw to recipients. The editor keeps the %sender-name% variable
-// because it reads the separate raw editorSequences copy.
+// `%sender-name%` is PRESERVED verbatim (not baked into a hard-coded name) so the
+// sending platform's template stays an exact two-way mirror of our editor. The platform
+// resolves the sender variable at send time. Only our in-app preview substitutes a real
+// name for display; what we push keeps the token.
 export function buildSendVariants(subject: string, body: string, opts: { senderName?: string } = {}, max = 6): Array<{ subject: string; body: string }> {
-  const sender = (opts.senderName || "").trim();
+  void opts;
   const when = new Date();
-  const SENDER_PLACEHOLDER = "SENDERNAME";
+  const SENDER_TOKEN = "SENDERNAMETOKEN";
   const finalize = (raw: string, asHtml: boolean): string => {
     let t = resolveTimeTokens(raw, when);
-    // Resolve %sender-name% to the real sender name so Smartlead + recipients show a
-    // real name (Smartlead has no such variable). If we have no name, shield the token
-    // so it isn't stripped to a blank signature. Our editor still shows the variable
-    // because it reads the raw editorSequences copy.
-    t = sender ? t.replace(/%sender[-_ ]?name%/gi, sender) : t.replace(/%sender[-_ ]?name%/gi, SENDER_PLACEHOLDER);
+    // Preserve %sender-name% verbatim: shield it from the generic %token% stripper,
+    // then restore it, so the pushed template keeps the variable (two-way sync).
+    t = t.replace(/%sender[-_ ]?name%/gi, SENDER_TOKEN);
     t = t.replace(/%[a-zA-Z][a-zA-Z0-9_-]*%/g, "");
-    t = t.split(SENDER_PLACEHOLDER).join("%sender-name%");
+    t = t.split(SENDER_TOKEN).join("%sender-name%");
     return asHtml ? readableTextToHtml(t) : t.replace(/\s*\n\s*/g, " ").trim();
   };
   const subjVars = expandSpintaxVariants(htmlToReadableText(subject || ""), max);
