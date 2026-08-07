@@ -662,8 +662,8 @@ function CampaignCard({
           </div>
           <div className="mt-2.5 grid grid-cols-4 gap-1.5">
             <LiveMini label="Opens" value={liveOpens} sub={liveSent ? pct(liveOpens, liveSent) : undefined} />
-            <LiveMini label="Replies" value={liveReplies} sub={liveSent ? pct(liveReplies, liveSent) : undefined} accent="violet" />
-            <LiveMini label="Positive" value={livePositive} sub={liveReplies ? pct(livePositive, liveReplies) : undefined} accent="emerald" />
+            <LiveMini label="Replies" value={liveReplies} sub={liveSent ? pct(liveReplies, liveSent) : undefined} />
+            <LiveMini label="Positive" value={livePositive} sub={liveReplies ? pct(livePositive, liveReplies) : undefined} />
             <LiveMini label="Bounces" value={liveBounces} sub={liveSent ? pct(liveBounces, liveSent) : undefined} />
           </div>
           {(liveUnsub > 0 || startLabel) && (
@@ -744,7 +744,7 @@ function CompletionRing({ pct, size = 58 }: { pct: number; size?: number }) {
   const R = (size - stroke) / 2;
   const C = 2 * Math.PI * R;
   const off = C * (1 - p / 100);
-  const color = p >= 80 ? "#22c55e" : p >= 40 ? "#6800FF" : p > 0 ? "#f59e0b" : "#cbd5e1";
+  const color = p > 0 ? "#6800FF" : "#cbd5e1";
   const cx = size / 2;
   return (
     <span className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }} title={`${p}% contacted`}>
@@ -757,24 +757,12 @@ function CompletionRing({ pct, size = 58 }: { pct: number; size?: number }) {
   );
 }
 
-function LiveMini({ label, value, sub, accent }: { label: string; value: number; sub?: string; accent?: "emerald" | "violet" }) {
+function LiveMini({ label, value, sub }: { label: string; value: number; sub?: string; accent?: "emerald" | "violet" }) {
   const muted = value === 0;
-  const valueCls = muted
-    ? "text-slate-400"
-    : accent === "emerald"
-    ? "text-emerald-600"
-    : accent === "violet"
-    ? "text-[#6800FF]"
-    : "text-slate-900";
-  const boxCls = !muted && accent === "emerald"
-    ? "bg-emerald-50/60 border border-emerald-100"
-    : !muted && accent === "violet"
-    ? "bg-violet-50/60 border border-violet-100"
-    : "bg-slate-50 border border-transparent";
   return (
-    <div className={`rounded-lg px-2 py-1.5 text-center ${boxCls}`}>
-      <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
-      <p className={`text-[14px] font-extrabold tabular-nums leading-none mt-0.5 ${valueCls}`}>{value.toLocaleString()}</p>
+    <div className="rounded-lg px-2 py-1.5 text-center bg-slate-50">
+      <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+      <p className={`text-[14px] font-bold tabular-nums leading-none mt-0.5 ${muted ? "text-slate-400" : "text-slate-700"}`}>{value.toLocaleString()}</p>
       {sub && !muted && <p className="text-[9px] text-slate-400 mt-0.5 tabular-nums">{sub}</p>}
     </div>
   );
@@ -787,21 +775,22 @@ function LeadBreakdown({ stats, fallbackTotal, liveSent }: { stats?: { total: nu
   const s = stats && stats.total > 0
     ? stats
     : { total, notStarted: Math.max(0, total - liveSent), inProgress: liveSent, completed: 0, blocked: 0 };
-  const items: Array<{ label: string; value: number; dot: string; box: string; valueCls: string }> = [
-    { label: "Not started", value: s.notStarted, dot: "bg-slate-400", box: "bg-slate-50 border-slate-200", valueCls: "text-slate-700" },
-    { label: "In progress", value: s.inProgress, dot: "bg-indigo-500", box: "bg-indigo-50 border-indigo-200", valueCls: "text-indigo-700" },
-    { label: "Completed", value: s.completed, dot: "bg-emerald-500", box: "bg-emerald-50 border-emerald-200", valueCls: "text-emerald-700" },
-    { label: "Blocked", value: s.blocked, dot: "bg-rose-500", box: "bg-rose-50 border-rose-200", valueCls: "text-rose-700" },
+  const items: Array<{ label: string; value: number; dot: string }> = [
+    { label: "Not started", value: s.notStarted, dot: "bg-slate-400" },
+    { label: "In progress", value: s.inProgress, dot: "bg-indigo-500" },
+    { label: "Completed", value: s.completed, dot: "bg-emerald-500" },
+    { label: "Blocked", value: s.blocked, dot: "bg-rose-500" },
   ];
   const pctOf = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
   return (
-    <div className="mt-3 pt-3 border-t border-slate-100">
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Lead status</span>
-        <span className="text-[11px] font-bold text-slate-900 tabular-nums">{total.toLocaleString()} total leads</span>
+    // The one focal panel on the card — subtly elevated so the eye lands here.
+    <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+      <div className="flex items-center justify-between mb-2.5">
+        <span className="text-[12px] font-bold uppercase tracking-wide text-slate-700">Lead status</span>
+        <span className="text-[12px] font-extrabold text-slate-900 tabular-nums">{total.toLocaleString()} <span className="text-[10px] font-semibold text-slate-400">leads</span></span>
       </div>
-      {/* Highlighted proportional bar */}
-      <div className="flex h-2 w-full rounded-full overflow-hidden bg-slate-100 mb-2">
+      {/* Proportional bar carries the color; the tiles stay clean. */}
+      <div className="flex h-2.5 w-full rounded-full overflow-hidden bg-slate-200 mb-2.5">
         {items.map((it) => it.value > 0 ? (
           <div key={it.label} className={it.dot} style={{ width: `${Math.max(2, pctOf(it.value))}%` }} title={`${it.label}: ${it.value.toLocaleString()} (${pctOf(it.value)}%)`} />
         ) : null)}
@@ -810,12 +799,12 @@ function LeadBreakdown({ stats, fallbackTotal, liveSent }: { stats?: { total: nu
         {items.map((it) => {
           const zero = it.value === 0;
           return (
-            <div key={it.label} className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${zero ? "bg-slate-50 border-transparent" : it.box}`}>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold min-w-0 text-slate-600">
+            <div key={it.label} className="flex items-center justify-between gap-2 rounded-lg bg-white border border-slate-100 px-2.5 py-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium min-w-0 text-slate-500">
                 <span className={`w-2 h-2 rounded-full shrink-0 ${it.dot}`} />
                 <span className="truncate">{it.label}</span>
               </span>
-              <span className={`text-[13px] font-extrabold tabular-nums ${zero ? "text-slate-300" : it.valueCls}`}>{it.value.toLocaleString()}</span>
+              <span className={`text-[14px] font-extrabold tabular-nums ${zero ? "text-slate-300" : "text-slate-900"}`}>{it.value.toLocaleString()}</span>
             </div>
           );
         })}
