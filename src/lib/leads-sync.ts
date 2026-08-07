@@ -1,6 +1,6 @@
 import LeadsSheet from "@/lib/models/leads-sheet";
 import { fetchTabRows } from "@/lib/google-sheets";
-import { DEFAULT_LEAD_COLUMNS, defaultLeadColumns, detectLeadHeader, mergeWithDefaults, type LeadColumn } from "@/lib/leads-columns";
+import { DEFAULT_LEAD_COLUMNS, defaultLeadColumns, detectLeadHeader, isDefaultLeadKey, mergeWithDefaults, type LeadColumn } from "@/lib/leads-columns";
 
 // Map a free-form sheet column to a canonical default lead column when its header/label
 // matches (e.g. sheet header "Full Name" → the system full_name column). Without this,
@@ -131,6 +131,26 @@ export async function syncLeadsFromGoogleSheet(args: {
       }
       return c;
     });
+  }
+
+  // Canonicalize + dedupe: fold any column that matches a standard field (by header/
+  // label) into its system key, so we never keep a custom "Full Name" AND an unmapped
+  // default full_name. This clears the "N columns couldn't be auto-detected" banner for
+  // linked sheets whose earlier sync stored the standard fields under custom keys.
+  {
+    const byKey = new Map<string, LeadColumn>();
+    for (const c of resolved) {
+      let col = c;
+      const sh = (c as { sourceHeader?: string }).sourceHeader || "";
+      if (!isDefaultLeadKey(c.key)) {
+        const def = canonicalLeadColumn(c.label, sh);
+        if (def) col = { ...def, custom: false, system: false, sourceHeader: sh } as LeadColumn;
+      }
+      const prev = byKey.get(col.key);
+      // Prefer the mapped occurrence when a key appears twice.
+      if (!prev || (!((prev as { sourceHeader?: string }).sourceHeader) && sh)) byKey.set(col.key, col);
+    }
+    resolved = Array.from(byKey.values());
   }
 
   const mappedLeadHeaders = new Set<string>();

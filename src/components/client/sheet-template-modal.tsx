@@ -110,7 +110,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
     });
   }
   function toggleInclude(key: string) {
-    setCols((prev) => prev.map((c) => (c.key === key && c.optional ? { ...c, included: !c.included } : c)));
+    setCols((prev) => prev.map((c) => (c.key === key ? { ...c, included: !c.included } : c)));
   }
   const doUpload = (f: File) => { if (onUpload) void onUpload(f, columnsJson); };
 
@@ -138,7 +138,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
             </div>
             <div className="px-4 py-3">
               <p className="text-[11.5px] text-slate-600 mb-2.5">
-                Choose which columns to include and drag them into the order you want — the preview, the downloaded template, and the import all follow your selection. <span className="text-[#6800FF] font-semibold">Purple</span> = required (always included), grey = optional.
+                Choose which columns to include and reorder them — the preview, the downloaded template, and the import all follow your selection. <span className="text-[#6800FF] font-semibold">Purple</span> = recommended, grey = optional. You can include or exclude any of them.
               </p>
 
               {loading ? (
@@ -157,10 +157,9 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                         <div key={col.key} className={`flex items-center gap-2 px-2.5 py-2 ${col.included ? "" : "opacity-45"}`}>
                           <button
                             type="button"
-                            disabled={!col.optional}
                             onClick={() => toggleInclude(col.key)}
-                            title={col.optional ? "Include / exclude" : "Required — always included"}
-                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${col.included ? "bg-[#6800FF] border-[#6800FF] text-white" : "bg-white border-slate-300"} ${col.optional ? "cursor-pointer" : "cursor-default opacity-90"}`}
+                            title="Include / exclude this column"
+                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 cursor-pointer ${col.included ? "bg-[#6800FF] border-[#6800FF] text-white" : "bg-white border-slate-300"}`}
                           >
                             {col.included && <Check size={11} />}
                           </button>
