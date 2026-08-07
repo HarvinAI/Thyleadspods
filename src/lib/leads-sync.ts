@@ -1,6 +1,18 @@
 import LeadsSheet from "@/lib/models/leads-sheet";
 import { fetchTabRows } from "@/lib/google-sheets";
-import { defaultLeadColumns, detectLeadHeader, mergeWithDefaults, type LeadColumn } from "@/lib/leads-columns";
+import { DEFAULT_LEAD_COLUMNS, defaultLeadColumns, detectLeadHeader, mergeWithDefaults, type LeadColumn } from "@/lib/leads-columns";
+
+// Map a free-form sheet column to a canonical default lead column when its header/label
+// matches (e.g. sheet header "Full Name" → the system full_name column). Without this,
+// the sheet's data lands under a non-canonical key and the standard columns show as
+// "unmapped" even though the sheet clearly has them.
+function canonicalLeadColumn(label: string, sourceHeader: string): LeadColumn | null {
+  const cand = [sourceHeader, label].filter(Boolean);
+  for (const def of DEFAULT_LEAD_COLUMNS) {
+    if (detectLeadHeader(cand, def.needles || [], new Set())) return def;
+  }
+  return null;
+}
 import { collapseColumns, foldRowExtras, resolveHeaderCanonically } from "@/lib/header-normalize";
 
 function coerceValue(raw: unknown): string {
@@ -87,11 +99,20 @@ export async function syncLeadsFromGoogleSheet(args: {
     // selected column to a real sheet header CANONICALLY (ignoring case, spaces,
     // hyphens, underscores) so a column the user picked — e.g. Email — is never
     // dropped just because its header is spelled slightly differently.
+    const usedCanonical = new Set<string>();
     resolved = args.userColumns
       .map((c) => {
         const actual = (c.sourceHeader && headerSet.has(c.sourceHeader))
           ? c.sourceHeader
           : resolveHeaderCanonically(c.sourceHeader || c.label, headers);
+        if (!actual) return { key: c.key, label: c.label, type: c.type, needles: [c.label.toLowerCase()], custom: false, system: false, sourceHeader: "" };
+        // Canonicalize to the standard column when the header matches one, so the data
+        // lands under the system key (full_name, email, …) and shows as mapped.
+        const def = canonicalLeadColumn(c.label, actual);
+        if (def && !usedCanonical.has(def.key)) {
+          usedCanonical.add(def.key);
+          return { key: def.key, label: def.label, type: def.type, needles: def.needles, custom: false, system: false, sourceHeader: actual };
+        }
         return { key: c.key, label: c.label, type: c.type, needles: [c.label.toLowerCase()], custom: false, system: false, sourceHeader: actual };
       })
       .filter((c) => !!c.sourceHeader);
