@@ -972,6 +972,27 @@ export async function fetchLead(leadId: string): Promise<SmartleadLead | null> {
   }
 }
 
+// Global lead lookup by email — Smartlead's `GET /leads/?email=` returns the lead
+// record (with its global id) regardless of which campaign it's in. Used to recover
+// a reply whose thread was never created (webhook missed it AND the lead sat beyond
+// the master-sync page cap). Forced/interactive so it never serves a stale null.
+export async function fetchLeadByEmail(email: string): Promise<{ id: number; first_name?: string; last_name?: string; email?: string } | null> {
+  const e = (email || "").trim();
+  if (!e) return null;
+  try {
+    const data = await smartleadFetch<unknown>(`/leads/?email=${encodeURIComponent(e)}`, { force: true, interactive: true });
+    const obj = Array.isArray(data) ? (data[0] as Record<string, unknown>) : (data as Record<string, unknown> | null);
+    if (!obj) return null;
+    const idRaw = obj.id ?? obj.lead_id ?? (obj.lead as Record<string, unknown> | undefined)?.id;
+    const id = Number(idRaw);
+    if (!Number.isFinite(id) || id <= 0) return null;
+    const lead = (obj.lead as Record<string, unknown> | undefined) || obj;
+    return { id, first_name: String(lead.first_name || ""), last_name: String(lead.last_name || ""), email: String(lead.email || e) };
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchLeadCategories(): Promise<SmartleadLeadCategory[]> {
   try {
     const data = await smartleadFetch<SmartleadLeadCategory[] | { categories?: SmartleadLeadCategory[] }>(`/leads/fetch-categories`);

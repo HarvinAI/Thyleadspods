@@ -126,7 +126,11 @@ export const INBOX_STALE_MS = 6 * 60 * 60_000;
 const HEARTBEAT_TIMEOUT_MS = 2 * 60_000;
 const HEARTBEAT_INTERVAL_MS = 20_000;
 const LEADS_PAGE_SIZE = 100;
-const MAX_LEAD_PAGES_PER_CAMPAIGN = 50;
+// Cap on lead pages scanned per campaign. The loop already breaks early once a page
+// returns < LEADS_PAGE_SIZE, so this only bites on very large ("bulk") campaigns.
+// It was 50 (5,000 leads) — a 5,352-lead bulk campaign left ~350 leads unscanned, so
+// their replies were never ingested. Raise to cover realistic bulk sizes.
+const MAX_LEAD_PAGES_PER_CAMPAIGN = Number(process.env.INBOX_SYNC_MAX_LEAD_PAGES) || 300;
 const PER_CAMPAIGN_HISTORY_CONCURRENCY = 3;
 
 const ENGAGED_STATUSES = new Set([
