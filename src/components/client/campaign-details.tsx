@@ -548,7 +548,7 @@ export default function CampaignDetails({
           {isEditor && <p className="mt-1 text-[12px]">Click <span className="font-semibold text-[#6800FF]">New Campaign</span> to create the first one.</p>}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 items-start">
           {merged.map((row) => (
             <CampaignCard
               key={row.key}
@@ -673,6 +673,10 @@ function CampaignCard({
             </div>
           )}
           <LeadBreakdown stats={row.local?.leadStats} fallbackTotal={liveTotal || snapshotLeads} liveSent={liveSent} />
+        </div>
+      ) : (targetLeads === 0 && targetMeetings === 0 && targetSignups === 0) ? (
+        <div className="mt-3 rounded-lg bg-slate-50 border border-dashed border-slate-200 px-3 py-2.5 text-[11.5px] text-slate-500">
+          Draft campaign — click the <span className="font-semibold text-slate-600">pencil</span> to add your sequence, leads &amp; schedule, then launch.
         </div>
       ) : (
         <div className="mt-3 grid grid-cols-3 gap-1.5">

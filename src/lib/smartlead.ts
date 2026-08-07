@@ -1558,7 +1558,9 @@ export async function addSmartleadSequences(campaignId: number, steps: PushSeque
       const vs = (s.variants && s.variants.length ? s.variants : [{ subject: s.subject || "", body: s.body || "" }]).slice(0, LABELS.length);
       return {
         seq_number: s.step,
-        seq_delay_details: { delay_in_days: Math.max(0, s.delayDays || 0), delayInDays: Math.max(0, s.delayDays || 0) },
+        // Smartlead is asymmetric: it WRITES only snake_case `delay_in_days` (and
+        // rejects `delayInDays` with a 400) but READS back camelCase `delayInDays`.
+        seq_delay_details: { delay_in_days: Math.max(0, s.delayDays || 0) },
         variant_distribution_type: "MANUAL_EQUAL",
         seq_variants: vs.map((v, i) => ({
           variant_label: LABELS[i] || `V${i + 1}`,
