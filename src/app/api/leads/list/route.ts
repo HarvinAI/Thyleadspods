@@ -19,7 +19,7 @@ import { runOnce } from "@/lib/background-sync";
 import { loadMasterLeadsCache, masterLeadsSyncKey, syncMasterLeads } from "@/lib/master-leads-sync";
 
 const LEADS_SYNC_TTL_MS = 60_000;
-import { defaultLeadColumns, mergeWithDefaults, sortForDisplay, applyColumnOrder, type LeadColumn } from "@/lib/leads-columns";
+import { defaultLeadColumns, mergeWithDefaults, sortForDisplay, applyColumnOrder, canonicalizeLeadColumns, type LeadColumn } from "@/lib/leads-columns";
 import { isDemoProject, demoLeadsList } from "@/lib/demo-data";
 
 async function actorRole(email: string): Promise<string> {
@@ -111,7 +111,22 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const baseRows = (snapshot.rows || []).map((r) => ({ id: r.id, extras: r.extras || {} }));
+  // Canonicalize columns (fold custom duplicates of standard fields into system keys)
+  // and remap the row data to match — so the standard columns show mapped immediately,
+  // no re-sync/re-upload needed. This is the choke point for the "unmapped" banner.
+  const canon = canonicalizeLeadColumns(
+    (snapshot.columns && snapshot.columns.length > 0) ? mergeWithDefaults(snapshot.columns) : defaultLeadColumns(),
+  );
+  const colRemap = canon.remap;
+  const canonColumns = canon.columns;
+  const baseRows = (snapshot.rows || []).map((r) => {
+    const extras = { ...(r.extras || {}) };
+    for (const [oldK, newK] of Object.entries(colRemap)) {
+      if (extras[oldK] !== undefined && (extras[newK] === undefined || extras[newK] === "")) extras[newK] = extras[oldK];
+      if (oldK !== newK) delete extras[oldK];
+    }
+    return { id: r.id, extras };
+  });
 
   // Detect each lead's email so we can join it to its inbox reply (status).
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -288,10 +303,7 @@ export async function GET(req: NextRequest) {
   ]).then((r) => (r as unknown as { n: number }[])[0]?.n || 0).catch(() => 0);
   const verifiedAccounts = verifiedAgg;
 
-  const mergedCols = (snapshot.columns && snapshot.columns.length > 0)
-    ? mergeWithDefaults(snapshot.columns)
-    : defaultLeadColumns();
-  const columns = applyColumnOrder(sortForDisplay(mergedCols), snapshot.columnOrder)
+  const columns = applyColumnOrder(sortForDisplay(canonColumns), snapshot.columnOrder)
     .map((c) => ({ ...c, system: false, custom: !!c.custom && !c.sourceHeader }));
 
   const gsOut = snapshot.googleSheet?.spreadsheetId
