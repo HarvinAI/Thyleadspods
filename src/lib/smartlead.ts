@@ -639,8 +639,43 @@ export interface SmartleadCampaignSchedule {
 }
 
 export async function fetchCampaignSchedule(campaignId: string, opts?: { force?: boolean }): Promise<SmartleadCampaignSchedule | null> {
+  // Smartlead has NO working GET `/campaigns/{id}/schedule` endpoint (it returns
+  // null), so a saved schedule looked "lost" on reopen. The schedule actually lives
+  // ON the campaign object: `scheduler_cron_value` (tz/days/startHour/endHour) plus
+  // `min_time_btwn_emails` and `max_leads_per_day`. Derive it from there.
   try {
-    return await smartleadFetch<SmartleadCampaignSchedule>(`/campaigns/${encodeURIComponent(campaignId)}/schedule`, { force: opts?.force, interactive: opts?.force });
+    const raw = await smartleadFetch<SmartleadCampaignSchedule>(`/campaigns/${encodeURIComponent(campaignId)}/schedule`, { force: opts?.force, interactive: opts?.force });
+    if (raw && (raw.start_hour || (raw.days_of_the_week && raw.days_of_the_week.length) || raw.timezone)) return raw;
+  } catch { /* fall through to campaign-object derivation */ }
+
+  try {
+    const camp = await fetchCampaign(campaignId, { force: opts?.force }) as unknown as Record<string, unknown>;
+    if (!camp) return null;
+    let cron: Record<string, unknown> = {};
+    const rawCron = camp.scheduler_cron_value;
+    if (rawCron && typeof rawCron === "object") cron = rawCron as Record<string, unknown>;
+    else if (typeof rawCron === "string" && rawCron.trim()) { try { cron = JSON.parse(rawCron) as Record<string, unknown>; } catch { cron = {}; } }
+
+    const days = Array.isArray(cron.days) ? (cron.days as unknown[]).map((d) => Number(d)).filter((n) => Number.isFinite(n)) : undefined;
+    const startHour = (cron.startHour ?? cron.start_hour) as string | undefined;
+    const endHour = (cron.endHour ?? cron.end_hour) as string | undefined;
+    const tz = (cron.tz ?? camp.send_time_zone ?? camp.timezone) as string | undefined;
+    const minGap = camp.min_time_btwn_emails ?? camp.min_time_btw_emails;
+    const maxLeads = camp.max_leads_per_day ?? camp.max_new_leads_per_day;
+
+    const sched: SmartleadCampaignSchedule = {
+      timezone: tz ? String(tz) : undefined,
+      days_of_the_week: days,
+      start_hour: startHour ? String(startHour) : undefined,
+      end_hour: endHour ? String(endHour) : undefined,
+      min_time_btw_emails: minGap != null ? Number(minGap) : undefined,
+      max_new_leads_per_day: maxLeads != null ? Number(maxLeads) : undefined,
+    };
+    // Only return if we actually derived something meaningful.
+    if (sched.start_hour || sched.end_hour || (sched.days_of_the_week && sched.days_of_the_week.length) || sched.timezone || sched.min_time_btw_emails != null || sched.max_new_leads_per_day != null) {
+      return sched;
+    }
+    return null;
   } catch {
     return null;
   }
