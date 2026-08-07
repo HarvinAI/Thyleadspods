@@ -856,9 +856,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       onAdd={() => { setSheetModalOpen(true); setAddLeadsMenuOpen(false); }}
                       onChanged={fetchData}
                     />
-                    <button onClick={() => { setColumnsModalOpen(true); setAddLeadsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
-                      <Settings2 size={12} className="text-slate-500" /> Manage columns ({columns.length})
-                    </button>
                     {data?.googleSheet && (
                       <button onClick={() => { setViewMode(viewMode === "table" ? "sheet" : "table"); setAddLeadsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
                         {viewMode === "table" ? <SheetIcon size={12} className="text-slate-500" /> : <TableIcon size={12} className="text-slate-500" />} Switch to {viewMode === "table" ? "Sheet" : "Table"} view
@@ -953,11 +950,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         </button>
         <div className="flex items-center gap-2">
           <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline">Showing <span className="font-semibold text-slate-700">{filtered.length.toLocaleString()}</span> of {(verifiedOnly ? rows.filter((r) => r.leadVerified).length : rows.length).toLocaleString()}</span>
-          {!readOnly && (
-          <button onClick={() => setColumnsModalOpen(true)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
-            <TableIcon size={12} /> Columns ({columns.length})
-          </button>
-          )}
         </div>
       </div>
 
@@ -1160,8 +1152,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             )}
             <p className="text-[11px] text-amber-800 mt-2">
               Rename a sheet header to match an unmapped column (e.g. <span className="font-mono">Last Name</span>), then click{" "}
-              <button onClick={fetchData} className="underline font-semibold">Refresh</button>. Or open{" "}
-              <button onClick={() => setColumnsModalOpen(true)} className="underline font-semibold">Columns</button> to add a custom alias.
+              <button onClick={fetchData} className="underline font-semibold">Refresh</button>.
             </p>
           </div>
         );

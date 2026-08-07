@@ -3190,10 +3190,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                     onAdd={() => { setSheetModalOpen(true); setAddAccountsMenuOpen(false); }}
                     onChanged={fetchData}
                   />
-                  <div className="border-t border-slate-100 my-1" />
-                  <button onClick={() => { setColumnsModalOpen(true); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
-                    <Settings2 size={12} className="text-slate-500" /> Manage columns ({columns.length})
-                  </button>
                   {canManage && (
                   <button onClick={() => { setDncModalOpen(true); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-rose-700 hover:bg-rose-50 inline-flex items-center gap-2">
                     <Ban size={12} /> Do-not-contact ({data?.totals?.manualDnc ?? 0})
@@ -3334,11 +3330,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                             </button>
                           );
                         })}
-                      </div>
-                      <div className="border-t border-slate-100">
-                        <button onClick={() => { setColMenuOpen(false); setColSearch(""); setColumnsModalOpen(true); }} className="w-full text-left px-3 py-2.5 text-[12px] font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
-                          <Settings2 size={12} className="text-slate-500" /> Manage columns…
-                        </button>
                       </div>
                     </div>
                   </>
