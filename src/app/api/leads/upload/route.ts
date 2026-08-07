@@ -119,12 +119,18 @@ export async function POST(req: NextRequest) {
   }
 
   const allParsed = rowsFromTabular(rawRows, resolved);
-  // Reject leads missing any admin-defined mandatory column; keep the rest.
+  // Reject leads missing any mandatory column — but ONLY enforce mandatory columns that
+  // actually mapped to a header in the file. A required column that isn't in the file at
+  // all would otherwise mark EVERY row "missing" and reject the whole upload (the bug the
+  // user hit: full sheet, 0 uploaded). If a required column is entirely absent, that's a
+  // template/config mismatch, not per-row missing data — don't nuke every row over it.
+  const mappedKeys = new Set(resolved.filter((c) => (c as { sourceHeader?: string }).sourceHeader).map((c) => c.key));
+  const enforceKeys = mandatoryKeys.filter((k) => mappedKeys.has(k));
   const leadLabelByKey = new Map(resolved.map((c) => [c.key, c.label]));
   let rejectedMandatory = 0;
   const rejectedSample: Array<{ name: string; missing: string[] }> = [];
-  const parsed = mandatoryKeys.length === 0 ? allParsed : allParsed.filter((r) => {
-    const missing = mandatoryKeys.filter((k) => !String(r.extras?.[k] ?? "").trim());
+  const parsed = enforceKeys.length === 0 ? allParsed : allParsed.filter((r) => {
+    const missing = enforceKeys.filter((k) => !String(r.extras?.[k] ?? "").trim());
     if (missing.length === 0) return true;
     rejectedMandatory++;
     if (rejectedSample.length < 20) {

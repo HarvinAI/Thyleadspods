@@ -158,6 +158,13 @@ export async function POST(req: NextRequest) {
   let rejectedMandatory = 0;
   const rejectedSample: Array<{ company: string; domain: string; missing: string[] }> = [];
   const labelByKey = new Map(resolvedCols.map((c) => [c.key, c.label]));
+  // Only enforce mandatory columns that actually mapped to a header (or are the
+  // domain/company system columns), so a config-mismatched required column can't
+  // reject every row despite the sheet clearly having the data.
+  const mappedKeys = new Set<string>(resolvedCols.filter((c) => c.sourceHeader).map((c) => c.key));
+  if (domainCol) mappedKeys.add("domain");
+  if (companyCol) mappedKeys.add("company");
+  const enforceKeys = mandatoryKeys.filter((k) => mappedKeys.has(k));
 
   for (const r of rawRows) {
     const rawDomain = String(r[domainCol] ?? "").trim();
@@ -170,9 +177,9 @@ export async function POST(req: NextRequest) {
     const extras = extractExtras(r, resolvedCols);
     const rawExtras = buildRawExtras(r, headers);
 
-    if (mandatoryKeys.length > 0) {
+    if (enforceKeys.length > 0) {
       const valueFor = (k: string): string => k === "domain" ? domain : k === "company" ? company : String(extras[k] ?? "").trim();
-      const missing = mandatoryKeys.filter((k) => !valueFor(k));
+      const missing = enforceKeys.filter((k) => !valueFor(k));
       if (missing.length > 0) {
         rejectedMandatory++;
         if (rejectedSample.length < 20) rejectedSample.push({ company: company || domain, domain, missing: missing.map((k) => labelByKey.get(k) || k) });
