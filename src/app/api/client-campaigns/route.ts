@@ -32,9 +32,26 @@ export async function GET(req: NextRequest) {
   const campaigns = await ClientCampaign.find(filter).sort({ createdAt: -1 }).lean();
   const localIds = campaigns.map((c) => c.id as string).filter(Boolean);
   const snaps = localIds.length
-    ? await CampaignSnapshot.find({ localId: { $in: localIds } }).select("localId totalLeads leadStatusCounts").lean<Array<{ localId: string; totalLeads?: number; leadStatusCounts?: Record<string, number> }>>()
+    ? await CampaignSnapshot.find({ localId: { $in: localIds } }).select("localId totalLeads leadStatusCounts analytics uniqueReplies positiveReplies syncedAt").lean<Array<{ localId: string; totalLeads?: number; leadStatusCounts?: Record<string, number>; analytics?: Record<string, unknown> | null; uniqueReplies?: number; positiveReplies?: number; syncedAt?: Date }>>()
     : [];
   const leadsByLocal = new Map(snaps.map((s) => [s.localId, s.totalLeads || 0]));
+  // Derive the live metrics the campaign card shows from the DB snapshot, so the new
+  // card design renders for EVERY linked campaign even when the live Smartlead list
+  // fetch is empty/rate-limited (which is why some clients showed the old design).
+  const num = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const liveStatsByLocal = new Map<string, Record<string, number>>();
+  for (const s of snaps) {
+    const a = s.analytics || {};
+    liveStatsByLocal.set(s.localId, {
+      sent: num(a.sent_count),
+      total: num(a.total_count) || (s.totalLeads || 0),
+      opens: num(a.unique_open_count) || num(a.open_count),
+      replies: num(a.unique_reply_count) || num(a.reply_count) || num(s.uniqueReplies),
+      positive: num(a.positive_reply_count) || num(s.positiveReplies),
+      bounces: num(a.bounce_count),
+      unsub: num(a.unsubscribed_count),
+    });
+  }
   // Bucket Smartlead's per-lead statuses into the 4 buckets shown on the card.
   const bucketOf = (raw: string): "completed" | "blocked" | "inProgress" | "notStarted" => {
     const s = String(raw || "").toLowerCase();
@@ -63,7 +80,7 @@ export async function GET(req: NextRequest) {
   const sanitized = campaigns.map((c: Record<string, unknown>) => {
     const { _id, __v, ...rest } = c;
     void _id; void __v;
-    return { ...rest, snapshotLeads: leadsByLocal.get(c.id as string) || 0, leadStats: statsByLocal.get(c.id as string) || null };
+    return { ...rest, snapshotLeads: leadsByLocal.get(c.id as string) || 0, leadStats: statsByLocal.get(c.id as string) || null, liveStats: liveStatsByLocal.get(c.id as string) || null };
   });
   return NextResponse.json({ campaigns: sanitized });
 }

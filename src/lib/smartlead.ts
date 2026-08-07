@@ -663,6 +663,7 @@ export async function fetchCampaignSchedule(campaignId: string, opts?: { force?:
     const minGap = camp.min_time_btwn_emails ?? camp.min_time_btw_emails;
     const maxLeads = camp.max_leads_per_day ?? camp.max_new_leads_per_day;
 
+    const startTime = (camp.schedule_start_time ?? camp.scheduled_start_time ?? cron.startTime) as string | undefined;
     const sched: SmartleadCampaignSchedule = {
       timezone: tz ? String(tz) : undefined,
       days_of_the_week: days,
@@ -670,6 +671,7 @@ export async function fetchCampaignSchedule(campaignId: string, opts?: { force?:
       end_hour: endHour ? String(endHour) : undefined,
       min_time_btw_emails: minGap != null ? Number(minGap) : undefined,
       max_new_leads_per_day: maxLeads != null ? Number(maxLeads) : undefined,
+      schedule_start_time: startTime ? String(startTime) : undefined,
     };
     // Only return if we actually derived something meaningful.
     if (sched.start_hour || sched.end_hour || (sched.days_of_the_week && sched.days_of_the_week.length) || sched.timezone || sched.min_time_btw_emails != null || sched.max_new_leads_per_day != null) {
@@ -1386,7 +1388,19 @@ export interface CampaignGeneralSettings {
 export async function fetchCampaignGeneralSettings(campaignId: number | string, opts?: { force?: boolean }): Promise<CampaignGeneralSettings> {
   const c = await fetchCampaign(String(campaignId), { force: opts?.force }) as unknown as Record<string, unknown> | null;
   if (!c) return {};
-  const track = Array.isArray(c.track_settings) ? (c.track_settings as TrackSetting[]) : [];
+  // Smartlead READS back track settings in a different (shorter) enum than it WRITES:
+  // it returns DONT_EMAIL_OPEN / DONT_LINK_CLICK / DONT_REPLY_TO_AN_EMAIL, but accepts
+  // DONT_TRACK_*. Normalize to our canonical DONT_TRACK_* so the toggles reflect state.
+  const rawTrack = Array.isArray(c.track_settings) ? (c.track_settings as unknown[]).map((t) => String(t)) : [];
+  const trackMap: Record<string, TrackSetting> = {
+    DONT_EMAIL_OPEN: "DONT_TRACK_EMAIL_OPEN",
+    DONT_LINK_CLICK: "DONT_TRACK_LINK_CLICK",
+    DONT_REPLY_TO_AN_EMAIL: "DONT_TRACK_REPLY_TO_AN_EMAIL",
+    DONT_TRACK_EMAIL_OPEN: "DONT_TRACK_EMAIL_OPEN",
+    DONT_TRACK_LINK_CLICK: "DONT_TRACK_LINK_CLICK",
+    DONT_TRACK_REPLY_TO_AN_EMAIL: "DONT_TRACK_REPLY_TO_AN_EMAIL",
+  };
+  const track = Array.from(new Set(rawTrack.map((t) => trackMap[t]).filter(Boolean))) as TrackSetting[];
   return {
     stop_lead_settings: (typeof c.stop_lead_settings === "string" ? c.stop_lead_settings : "REPLY_TO_AN_EMAIL") as StopLeadSetting,
     track_settings: track,

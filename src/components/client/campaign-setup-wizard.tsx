@@ -948,9 +948,20 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
-    if (!q) return accounts;
-    return accounts.filter((a) => (a.from_email || "").toLowerCase().includes(q) || (a.from_name || "").toLowerCase().includes(q));
-  }, [accounts, search]);
+    const base = q
+      ? accounts.filter((a) => (a.from_email || "").toLowerCase().includes(q) || (a.from_name || "").toLowerCase().includes(q))
+      : accounts.slice();
+    // Selected mailboxes float to the top (stable within each group) so the chosen
+    // senders are always visible without scrolling.
+    return base
+      .map((a, i) => ({ a, i }))
+      .sort((x, y) => {
+        const sx = selected.has(x.a.id) ? 0 : 1;
+        const sy = selected.has(y.a.id) ? 0 : 1;
+        return sx - sy || x.i - y.i;
+      })
+      .map((o) => o.a);
+  }, [accounts, search, selected]);
 
   const allVisibleChecked = filtered.length > 0 && filtered.every((a) => selected.has(a.id));
 
@@ -1080,6 +1091,7 @@ function ScheduleSettings({ smartleadCampaignId, actorEmail, initial, onSaved }:
         if (s.end_hour) setToHour(String(s.end_hour));
         if (s.min_time_btw_emails != null) setEveryMin(Number(s.min_time_btw_emails));
         if (s.max_new_leads_per_day != null) setMaxLeads(Number(s.max_new_leads_per_day));
+        if (s.schedule_start_time) { const d = new Date(s.schedule_start_time); if (!Number.isNaN(d.getTime())) setStartDate(d.toISOString().slice(0, 10)); }
       } catch {}
       finally { if (!cancelled) setLoading(false); }
     })();

@@ -24,6 +24,7 @@ export type LocalCampaign = {
   targetSignups: number;
   snapshotLeads?: number;
   leadStats?: { total: number; notStarted: number; inProgress: number; completed: number; blocked: number } | null;
+  liveStats?: { sent: number; total: number; opens: number; replies: number; positive: number; bounces: number; unsub: number } | null;
   angles: string[];
   workingNotes: string;
   notWorkingNotes: string;
@@ -70,6 +71,7 @@ type MergedRow = {
   liveBounces?: number;
   liveUnsub?: number;
   liveStart?: string;
+  showLive?: boolean;
 };
 
 const STATUS_BADGE: Record<string, string> = {
@@ -176,6 +178,11 @@ export default function CampaignDetails({
 
     for (const c of campaigns) {
       const linked = c.smartleadCampaignId ? smartleadCampaigns.find((s) => s.campaign_id === c.smartleadCampaignId) : undefined;
+      // Snapshot fallback (DB-first): when the live Smartlead list is empty/rate-limited,
+      // use the worker-synced snapshot so the new card design still renders for every
+      // linked campaign (this is why some clients, e.g. Nova, showed the old design).
+      const snap = c.liveStats;
+      const isLinked = !!c.smartleadCampaignId;
       rows.push({
         key: `local-${c.id}`,
         origin: "local",
@@ -190,14 +197,15 @@ export default function CampaignDetails({
         month: c.month,
         year: c.year,
         smartleadCampaignId: c.smartleadCampaignId,
-        liveSent: linked ? toNum(linked.sent_count) : undefined,
-        liveTotal: linked ? toNum(linked.total_count) : undefined,
-        liveOpens: linked ? (toNum(linked.unique_open_count) || toNum(linked.open_count)) : undefined,
-        liveReplies: linked ? (toNum(linked.unique_reply_count) || toNum(linked.reply_count)) : undefined,
-        livePositive: linked ? toNum(linked.positive_reply_count) : undefined,
-        liveBounces: linked ? toNum(linked.bounce_count) : undefined,
-        liveUnsub: linked ? toNum(linked.unsubscribed_count) : undefined,
-        liveStart: linked?.start_date || linked?.created_at,
+        showLive: isLinked,
+        liveSent: linked ? toNum(linked.sent_count) : (snap ? snap.sent : undefined),
+        liveTotal: linked ? toNum(linked.total_count) : (snap ? snap.total : undefined),
+        liveOpens: linked ? (toNum(linked.unique_open_count) || toNum(linked.open_count)) : (snap ? snap.opens : undefined),
+        liveReplies: linked ? (toNum(linked.unique_reply_count) || toNum(linked.reply_count)) : (snap ? snap.replies : undefined),
+        livePositive: linked ? toNum(linked.positive_reply_count) : (snap ? snap.positive : undefined),
+        liveBounces: linked ? toNum(linked.bounce_count) : (snap ? snap.bounces : undefined),
+        liveUnsub: linked ? toNum(linked.unsubscribed_count) : (snap ? snap.unsub : undefined),
+        liveStart: linked?.start_date || linked?.created_at || c.createdAt,
       });
     }
 
@@ -213,6 +221,7 @@ export default function CampaignDetails({
         month: "",
         year: s.created_at ? new Date(s.created_at).getFullYear() : "",
         smartleadCampaignId: s.campaign_id,
+        showLive: true,
         liveSent: toNum(s.sent_count),
         liveTotal: toNum(s.total_count),
         liveOpens: toNum(s.unique_open_count) || toNum(s.open_count),
@@ -628,7 +637,7 @@ function CampaignCard({
         </div>
         <div className="shrink-0 flex flex-col items-end gap-2">
           <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${statusCls}`}>{status}</span>
-          {row.smartlead && (
+          {row.showLive && (
             <div className="flex flex-col items-center">
               <CompletionRing pct={sentPct} />
               <span className="text-[8.5px] font-bold uppercase tracking-wider text-slate-400 mt-1">Contacted</span>
@@ -639,7 +648,7 @@ function CampaignCard({
 
       {row.local?.description && <p className="mt-2 text-[12px] text-slate-600 line-clamp-2">{row.local.description}</p>}
 
-      {row.smartlead ? (
+      {row.showLive ? (
         <div className="mt-3">
           <div className="flex items-center justify-between text-[10px] mb-1">
             <span className="font-bold uppercase tracking-wider text-slate-500">Outreach progress</span>
