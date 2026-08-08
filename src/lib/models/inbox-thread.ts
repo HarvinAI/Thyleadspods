@@ -15,6 +15,10 @@ const InboxThreadSchema = new Schema({
   leadTitle: { type: String, default: "" },
   leadPhone: { type: String, default: "" },
   leadStatus: { type: String, default: "" },
+  // Space-joined emails + names of everyone who actually REPLIED (can differ from the
+  // lead — e.g. a colleague on the same account), so the thread is findable by the
+  // real replier, not just the lead.
+  replyParticipants: { type: String, default: "" },
   category: { type: String, default: "" },
   replyCount: { type: Number, default: 0 },
   lastReplyAt: { type: Date, default: null, index: true },

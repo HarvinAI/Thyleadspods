@@ -712,6 +712,16 @@ export async function syncThreadMessages(leadId: number, campaignId: number, opt
       if (replierLast) setFields.leadLastName = replierLast;
     }
 
+    // Record every real replier (email + name) so the thread is searchable by whoever
+    // actually replied — e.g. shobhit@… replying on lead siddhanth@…'s thread.
+    const participants = Array.from(new Set(
+      replyMessages
+        .map((m) => parseFromAddress(m.from || ""))
+        .filter((p) => p.email && !sentFroms.has(p.email.toLowerCase()))
+        .flatMap((p) => [p.email, [p.first, p.last].filter(Boolean).join(" ")].filter(Boolean)),
+    )).join(" ");
+    if (participants) setFields.replyParticipants = participants;
+
     const needsLeadInfo = !existing || (!existing.leadFirstName && !existing.leadLastName) || existingIsSenderMailbox;
     const needsCampaignInfo = !existing || !existing.campaignName;
 

@@ -209,6 +209,7 @@ export async function GET(req: NextRequest) {
       { leadFirstName: rx },
       { leadLastName: rx },
       { leadCompany: rx },
+      { replyParticipants: rx },
       { campaignName: rx },
       { lastReplySubject: rx },
     ];
