@@ -2499,6 +2499,27 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     }
   }, [actorEmail, projectId, fetchData]);
 
+  const removeFromDnc = useCallback(async (domains: string[]) => {
+    const targets = Array.from(new Set(domains.filter(Boolean)));
+    if (targets.length === 0) return;
+    if (!confirm(`Remove ${targets.length} account${targets.length === 1 ? "" : "s"} from the Do-Not-Contact list?`)) return;
+    try {
+      const res = await fetch("/api/accounts/dnc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, remove: targets }),
+      });
+      const json = await res.json();
+      if (!res.ok) { alert(json.error || "Failed to remove from DNC"); return; }
+      setSelected(new Set());
+      setRowMenuDomain(null);
+      await fetchData();
+      window.dispatchEvent(new CustomEvent("thyleads:accounts-changed", { detail: { projectId } }));
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Network error");
+    }
+  }, [actorEmail, projectId, fetchData]);
+
   const removeFromWatchlist = useCallback(async (domains: string[]) => {
     if (!watchlistId) return;
     const targets = Array.from(new Set(domains.filter(Boolean)));
@@ -2750,14 +2771,14 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   // Verified state of the CURRENT selection, so the action bar shows Verify only when
   // some selected accounts are unverified, and Unverify only when some are verified.
   const selVerify = useMemo(() => {
-    let anyVerified = false, anyUnverified = false;
+    let anyVerified = false, anyUnverified = false, anyDnc = false, anyNonDnc = false;
     for (const r of flatRows) {
       if (selected.has(r.domain) || (r.memberDomains || []).some((d) => selected.has(d))) {
         if (r.verified) anyVerified = true; else anyUnverified = true;
+        if (r.dnc) anyDnc = true; else anyNonDnc = true;
       }
-      if (anyVerified && anyUnverified) break;
     }
-    return { anyVerified, anyUnverified };
+    return { anyVerified, anyUnverified, anyDnc, anyNonDnc };
   }, [flatRows, selected]);
 
   const filtered = useMemo(() => {
@@ -3293,63 +3314,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                   <option value="added_asc">Added (Oldest)</option>
                 </select>
               </div>
-              {!readOnly && (
-              <div className="relative">
-                <button onClick={() => setColMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
-                  <TableIcon size={12} /> Columns
-                  {hiddenCols.size > 0 && <span className="text-[9.5px] font-bold text-[#6800FF] bg-[#6800FF]/10 px-1.5 py-0.5 rounded">{visibleDynamicCols.length}/{allDynamicCols.length}</span>}
-                  <ChevronDown size={11} />
-                </button>
-                {colMenuOpen && (() => {
-                  const q = colSearch.trim().toLowerCase();
-                  const shown = q ? allDynamicCols.filter((c) => c.label.toLowerCase().includes(q)) : allDynamicCols;
-                  const allOn = allDynamicCols.length > 0 && allDynamicCols.every((c) => !hiddenCols.has(c.key));
-                  return (
-                  <>
-                    <div className="fixed inset-0 z-30" onClick={() => { setColMenuOpen(false); setColSearch(""); }} />
-                    <div className="absolute right-0 top-full mt-1.5 z-40 bg-white border border-slate-200 rounded-xl shadow-xl w-[280px] overflow-hidden">
-                      <div className="p-2.5 border-b border-slate-100">
-                        <div className="relative">
-                          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
-                          <input autoFocus value={colSearch} onChange={(e) => setColSearch(e.target.value)} placeholder="Search column type" className="w-full pl-8 pr-3 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
-                        </div>
-                      </div>
-                      <div className="max-h-[320px] overflow-y-auto py-1">
-                        {!q && (
-                          <button
-                            onClick={() => { const next = allOn ? new Set(allDynamicCols.map((c) => c.key)) : new Set<string>(); setHiddenCols(next); void persistHiddenCols(next); }}
-                            className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-[12.5px] font-semibold text-slate-800 hover:bg-slate-50 border-b border-slate-100"
-                          >
-                            <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${allOn ? "bg-[#6800FF] border-[#6800FF]" : "border-slate-300"}`}>
-                              {allOn && <Check size={10} className="text-white" strokeWidth={3} />}
-                            </span>
-                            Select all
-                          </button>
-                        )}
-                        {shown.length === 0 ? (
-                          <p className="px-3 py-3 text-[11.5px] text-slate-400">{allDynamicCols.length === 0 ? "No extra columns yet." : "No columns match your search."}</p>
-                        ) : shown.map((c) => {
-                          const on = !hiddenCols.has(c.key);
-                          return (
-                            <button
-                              key={c.key}
-                              onClick={() => { const next = new Set(hiddenCols); if (next.has(c.key)) next.delete(c.key); else next.add(c.key); setHiddenCols(next); void persistHiddenCols(next); }}
-                              className="w-full flex items-center gap-2.5 px-3 py-1.5 text-left text-[12.5px] text-slate-700 hover:bg-slate-50"
-                            >
-                              <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[#6800FF] border-[#6800FF]" : "border-slate-300"}`}>
-                                {on && <Check size={10} className="text-white" strokeWidth={3} />}
-                              </span>
-                              <span className="truncate">{c.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </>
-                  );
-                })()}
-              </div>
-              )}
             </div>
           </div>
 
@@ -3593,13 +3557,15 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       </section>
 
       {!readOnly && selected.size > 0 && (
-        <div className="mt-4">
-          <div className="w-full bg-white border border-slate-200 rounded-xl shadow-sm px-4 py-3 flex items-center gap-3 flex-wrap">
-            <p className="text-[12px] font-semibold text-slate-700 inline-flex items-center gap-1.5">
-              <Check size={12} className="text-emerald-600" /> {selected.size} account{selected.size === 1 ? "" : "s"} selected
-            </p>
-            <button onClick={clearAccountSelection} className="text-[11.5px] font-semibold text-slate-500 hover:text-slate-700">Clear</button>
-            <span className="w-px h-5 bg-slate-200" />
+        <div className="sticky bottom-4 z-30 mt-4">
+          <div className="w-full bg-white border border-slate-200 rounded-xl shadow-lg px-4 py-2.5 flex items-center gap-x-3 gap-y-2 flex-wrap justify-between">
+            <div className="flex items-center gap-3 shrink-0">
+              <p className="text-[12px] font-semibold text-slate-700 inline-flex items-center gap-1.5">
+                <Check size={12} className="text-emerald-600" /> {selected.size} account{selected.size === 1 ? "" : "s"} selected
+              </p>
+              <button onClick={clearAccountSelection} className="text-[11.5px] font-semibold text-slate-500 hover:text-slate-700">Clear</button>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap justify-end">
             {!watchlistId && (
               <>
                 <button onClick={() => openTagModal(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
@@ -3635,9 +3601,16 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                     </button>
                   )
                 )}
-                <button onClick={() => addToDnc(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg">
-                  <Ban size={12} /> Add to DNC
-                </button>
+                {selVerify.anyNonDnc && (
+                  <button onClick={() => addToDnc(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg">
+                    <Ban size={12} /> Add to DNC
+                  </button>
+                )}
+                {selVerify.anyDnc && (
+                  <button onClick={() => removeFromDnc(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+                    <X size={12} /> Remove from DNC
+                  </button>
+                )}
                 <button onClick={() => setWatchlistPickerOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-amber-700 bg-white border border-amber-200 hover:bg-amber-50 rounded-lg">
                   <Star size={12} /> Add to Watchlist
                 </button>
@@ -3651,6 +3624,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
             <button onClick={() => exportAccounts("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
               <Download size={12} /> Export CSV
             </button>
+            </div>
           </div>
         </div>
       )}
