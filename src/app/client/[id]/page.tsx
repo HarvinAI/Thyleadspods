@@ -56,6 +56,28 @@ const MONTH_OPTIONS = [
 
 const DEFERRED_PANEL_TABS = ["campaigns", "linkedin-campaigns", "lead-building", "verified-accounts", "watchlist", "look-a-like", "intelligence", "inbox", "templates", "reports", "mailboxes", "meetings"] as const;
 
+// Compact client logo for the collapsed sub-sidebar, so the user still knows which
+// client they're in. Falls back through logoUrl → Clearbit → favicon → initial avatar.
+function MiniClientLogo({ name, size, websiteUrl, logoUrl }: { name: string; size: number; websiteUrl?: string; logoUrl?: string }) {
+  const domain = (websiteUrl || "").replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0].trim();
+  const sources = [
+    ...(logoUrl ? [logoUrl] : []),
+    ...(domain ? [`https://logo.clearbit.com/${domain}`, `https://www.google.com/s2/favicons?domain=${domain}&sz=128`] : []),
+  ];
+  const [idx, setIdx] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const initial = (name || "?").trim().charAt(0).toUpperCase() || "?";
+  if (sources.length === 0 || failed) {
+    return (
+      <div className="rounded-lg bg-gradient-to-br from-[#6800FF] to-[#4a00b8] text-white flex items-center justify-center font-bold shrink-0" style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }} title={name}>
+        {initial}
+      </div>
+    );
+  }
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={sources[idx]} alt={name} width={size} height={size} title={name} className="rounded-lg object-contain bg-white border border-slate-200 shrink-0" onError={() => { if (idx < sources.length - 1) setIdx(idx + 1); else setFailed(true); }} />;
+}
+
 const MemoLeadAccountsSection = memo(LeadAccountsSection);
 const MemoCampaignDetails = memo(CampaignDetails);
 const MemoAccountIntelligence = memo(AccountIntelligence);
@@ -645,13 +667,16 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               </button>
             </div>
             {subSidebarCollapsed ? (
-              <button
-                onClick={() => router.push("/")}
-                className="w-full p-2 mb-2 rounded-lg text-slate-400 hover:text-[#6800FF] hover:bg-slate-100 transition-colors flex items-center justify-center"
-                title="Back"
-              >
-                <ArrowLeft size={14} />
-              </button>
+              <div className="flex flex-col items-center gap-2 mb-2">
+                <MiniClientLogo name={clientName} size={36} websiteUrl={project?.websiteUrl} logoUrl={project?.logoUrl} />
+                <button
+                  onClick={() => router.push("/")}
+                  className="w-full p-1.5 rounded-lg text-slate-400 hover:text-[#6800FF] hover:bg-slate-100 transition-colors flex items-center justify-center"
+                  title="Back"
+                >
+                  <ArrowLeft size={13} />
+                </button>
+              </div>
             ) : (
               <div className="px-2 pb-3 mb-2 border-b border-slate-200">
                 <h1 className="text-[16px] font-bold text-slate-900 tracking-tight truncate" title={clientName}>{clientName}</h1>
@@ -2341,6 +2366,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [jobRoleFilter, setJobRoleFilter] = useState<string[]>([]);
   const [leadStatusFilter, setLeadStatusFilter] = useState<string[]>([]);
   const [hasEmailFilter, setHasEmailFilter] = useState<string[]>([]);
+  const [companyLinkedinFilter, setCompanyLinkedinFilter] = useState<string[]>([]);
   const [campaignFilter, setCampaignFilter] = useState<string[]>([]);
   const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
@@ -2808,6 +2834,10 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         const has = Object.values(r.extras || {}).some((v) => RE.test(String(v || "").trim()));
         if (!((hasEmailFilter.includes("has") && has) || (hasEmailFilter.includes("none") && !has))) return false;
       }
+      if (companyLinkedinFilter.length) {
+        const has = Object.values(r.extras || {}).some((v) => /linkedin\.com\/(company|school|showcase|org)/i.test(String(v || "").trim()));
+        if (!((companyLinkedinFilter.includes("has") && has) || (companyLinkedinFilter.includes("none") && !has))) return false;
+      }
       if (campaignFilter.length) {
         const cs = r.campaigns || [];
         const matchesNone = campaignFilter.includes("__none") && cs.length === 0;
@@ -2849,7 +2879,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       }
       return true;
     });
-  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, hasEmailFilter, campaignFilter, addedFrom, addedTo]);
+  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, hasEmailFilter, companyLinkedinFilter, campaignFilter, addedFrom, addedTo]);
 
   const sorted = useMemo(() => {
     const out = [...filtered];
@@ -3125,6 +3155,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   if (allLeadTitles.length > 0) filterGroups.push({ key: "leadrole", label: "Job Role", kind: "select", icon: "text", values: jobRoleFilter, options: allLeadTitles.map((t) => ({ value: t, label: t })), onToggle: (v) => setJobRoleFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setJobRoleFilter([]) });
   if (allLeadStatuses.length > 0) filterGroups.push({ key: "leadstatus", label: "Status", kind: "select", icon: "tag", values: leadStatusFilter, options: [...allLeadStatuses.map((k) => ({ value: k, label: humanizeStatus(k) })), { value: "none", label: "No reply" }], onToggle: (v) => setLeadStatusFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setLeadStatusFilter([]) });
   filterGroups.push({ key: "has_email", label: "Email", kind: "select", icon: "text", values: hasEmailFilter, options: [{ value: "has", label: "Has email" }, { value: "none", label: "No email" }], onToggle: (v) => setHasEmailFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setHasEmailFilter([]) });
+  filterGroups.push({ key: "has_company_linkedin", label: "Company LinkedIn", kind: "select", icon: "text", values: companyLinkedinFilter, options: [{ value: "has", label: "Has LinkedIn" }, { value: "none", label: "No LinkedIn" }], onToggle: (v) => setCompanyLinkedinFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setCompanyLinkedinFilter([]) });
   if (allCampaigns.length > 0) filterGroups.push({ key: "campaign", label: "Campaign", kind: "select", icon: "tag", values: campaignFilter, options: [...allCampaigns.map((c) => ({ value: c, label: c })), { value: "__none", label: "Not in a campaign" }], onToggle: (v) => setCampaignFilter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v])), onClear: () => setCampaignFilter([]) });
   for (const fc of categoricalFilters) {
     filterGroups.push({ key: `cat:${fc.detectedKey}`, label: fc.label, kind: "select", icon: "text", values: getFilterValues(fc.detectedKey), options: distinctValuesFor(fc.detectedKey).map((v) => ({ value: v, label: v })), onToggle: (v) => toggleFilterValue(fc.detectedKey, v), onClear: () => clearFilterKey(fc.detectedKey) });
@@ -3558,14 +3589,13 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
 
       {!readOnly && selected.size > 0 && (
         <div className="sticky bottom-4 z-30 mt-4">
-          <div className="w-full bg-white border border-slate-200 rounded-xl shadow-lg px-4 py-2.5 flex items-center gap-x-3 gap-y-2 flex-wrap justify-between">
-            <div className="flex items-center gap-3 shrink-0">
-              <p className="text-[12px] font-semibold text-slate-700 inline-flex items-center gap-1.5">
-                <Check size={12} className="text-emerald-600" /> {selected.size} account{selected.size === 1 ? "" : "s"} selected
-              </p>
-              <button onClick={clearAccountSelection} className="text-[11.5px] font-semibold text-slate-500 hover:text-slate-700">Clear</button>
+          <div className="w-full bg-white/95 backdrop-blur border border-slate-200 rounded-2xl shadow-xl ring-1 ring-black/5 px-4 py-2.5 flex items-center gap-x-4 gap-y-2 flex-wrap justify-between">
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#6800FF] text-white text-[11px] font-bold tabular-nums shrink-0">{selected.size > 99 ? "99+" : selected.size}</span>
+              <span className="text-[12.5px] font-semibold text-slate-800">account{selected.size === 1 ? "" : "s"} selected</span>
+              <button onClick={clearAccountSelection} className="text-[11.5px] font-semibold text-slate-400 hover:text-slate-700 border-l border-slate-200 pl-2.5">Clear</button>
             </div>
-            <div className="flex items-center gap-2 flex-wrap justify-end">
+            <div className="flex items-center gap-1.5 flex-wrap justify-end">
             {!watchlistId && (
               <>
                 <button onClick={() => openTagModal(expandToMembers(Array.from(selected)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
