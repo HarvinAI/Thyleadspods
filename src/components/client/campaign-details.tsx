@@ -137,6 +137,20 @@ export default function CampaignDetails({
   const [editing, setEditing] = useState<LocalCampaign | null>(null);
   const [linkingFor, setLinkingFor] = useState<SmartleadCampaign | null>(null);
   const [setupWizard, setSetupWizard] = useState<{ smartleadCampaignId: number; campaignName: string; localCampaignId?: string; initialSequences?: Array<{ subject: string; body: string; delayDays: number }>; initialLeads?: Array<{ email: string; first_name: string; last_name: string; company_name: string }>; initialStatus?: string } | null>(null);
+  // Styled in-app modal for card actions (replaces browser prompt/confirm).
+  const [actionModal, setActionModal] = useState<null | {
+    kind: "input" | "confirm";
+    title: string;
+    description?: string;
+    inputLabel?: string;
+    placeholder?: string;
+    initialValue?: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: (value: string) => unknown | Promise<unknown>;
+  }>(null);
+  const openInput = (o: { title: string; description?: string; inputLabel?: string; placeholder?: string; initialValue?: string; confirmLabel: string; onConfirm: (v: string) => unknown | Promise<unknown> }) => setActionModal({ kind: "input", ...o });
+  const openConfirm = (o: { title: string; description?: string; confirmLabel: string; danger?: boolean; onConfirm: () => unknown | Promise<unknown> }) => setActionModal({ kind: "confirm", ...o, onConfirm: () => o.onConfirm() });
 
   const load = useCallback(async () => {
     if (!projectId) return;
@@ -436,8 +450,7 @@ export default function CampaignDetails({
     }
   }
 
-  async function handleDelete(c: LocalCampaign) {
-    if (!confirm(`Delete "${c.name}"? This can't be undone.`)) return;
+  async function doDelete(c: LocalCampaign) {
     try {
       const res = await fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
@@ -448,11 +461,13 @@ export default function CampaignDetails({
       alert(e instanceof Error ? e.message : "Delete error");
     }
   }
+  function handleDelete(c: LocalCampaign) {
+    openConfirm({ title: `Delete "${c.name}"?`, description: "This permanently deletes the campaign and can't be undone.", confirmLabel: "Delete Campaign", danger: true, onConfirm: () => doDelete(c) });
+  }
 
-  async function handleRemoveFromList(row: MergedRow) {
+  async function doRemoveFromList(row: MergedRow) {
     try {
       if (row.origin === "local" && row.local) {
-        if (!confirm(`Remove "${row.displayName}" from this client's campaign list? The campaign and its data are kept — it's just hidden here.`)) return;
         const res = await fetch(`/api/client-campaigns/${encodeURIComponent(row.local.id)}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -464,7 +479,6 @@ export default function CampaignDetails({
         return;
       }
       if (row.smartleadCampaignId != null) {
-        if (!confirm(`Remove "${row.displayName}" from this client's campaign list? The campaign is kept on the sending platform — it's just un-pinned here.`)) return;
         const nextIds = (surfacedIds || []).map((v) => String(v).trim()).filter(Boolean).filter((id) => id !== String(row.smartleadCampaignId));
         const res = await fetch("/api/projects", {
           method: "PATCH",
@@ -479,6 +493,12 @@ export default function CampaignDetails({
     } catch (e) {
       alert(e instanceof Error ? e.message : "Couldn't remove from list");
     }
+  }
+  function handleRemoveFromList(row: MergedRow) {
+    const desc = row.origin === "local"
+      ? "The campaign and its data are kept — it's just hidden from this client's list."
+      : "The campaign is kept on the sending platform — it's just un-pinned from this client's list.";
+    openConfirm({ title: `Remove "${row.displayName}" from this list?`, description: desc, confirmLabel: "Remove", onConfirm: () => doRemoveFromList(row) });
   }
 
   function openIntelligence(row: MergedRow) {
@@ -509,11 +529,10 @@ export default function CampaignDetails({
   }
 
   // Smartlead status: START (resume) / PAUSED / STOPPED — the real sending state.
-  async function handleStatus(row: MergedRow, action: "START" | "PAUSED" | "STOPPED") {
+  async function doStatus(row: MergedRow, action: "START" | "PAUSED" | "STOPPED") {
     const id = row.smartleadCampaignId;
-    if (!id) { alert("This campaign isn't linked to the sending platform yet."); return; }
+    if (!id) { setError("This campaign isn't linked to the sending platform yet."); return; }
     const label = action === "START" ? "resume" : action === "PAUSED" ? "pause" : "stop";
-    if (action === "STOPPED" && !confirm(`Stop "${row.displayName}"? Sending will halt for this campaign.`)) return;
     try {
       const res = await fetch(`/api/smartlead/campaigns/${id}/status`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -526,29 +545,32 @@ export default function CampaignDetails({
       alert(e instanceof Error ? e.message : `Failed to ${label} campaign`);
     }
   }
-
-  async function handleRename(c: LocalCampaign) {
-    const next = window.prompt("Rename campaign", c.name || "")?.trim();
-    if (!next || next === c.name) return;
-    await patchCampaign(c, { name: next });
+  function handleStatus(row: MergedRow, action: "START" | "PAUSED" | "STOPPED") {
+    if (action === "STOPPED") {
+      openConfirm({ title: `Stop "${row.displayName}"?`, description: "Sending will halt for this campaign.", confirmLabel: "Stop Campaign", danger: true, onConfirm: () => doStatus(row, "STOPPED") });
+    } else {
+      void doStatus(row, action);
+    }
   }
 
-  async function handleAssignOwner(c: LocalCampaign) {
-    const next = window.prompt("Assign team member (owner) for this campaign", c.owner || "")?.trim();
-    if (next === undefined || next === c.owner) return;
-    await patchCampaign(c, { owner: next });
+  function handleRename(c: LocalCampaign) {
+    openInput({ title: "Rename campaign", inputLabel: "Campaign name", initialValue: c.name, placeholder: "Campaign name", confirmLabel: "Save",
+      onConfirm: async (v) => { const next = v.trim(); if (next && next !== c.name) await patchCampaign(c, { name: next }); } });
   }
 
-  async function handleAddTag(c: LocalCampaign) {
-    const raw = window.prompt("Add tags (comma-separated)", (c.tags || []).join(", "));
-    if (raw === null) return;
-    const tags = Array.from(new Set(raw.split(",").map((t) => t.trim()).filter(Boolean)));
-    await patchCampaign(c, { tags });
+  function handleAssignOwner(c: LocalCampaign) {
+    openInput({ title: "Add / update team member", description: "Who owns this campaign?", inputLabel: "Owner / team member", initialValue: c.owner, placeholder: "e.g. Akash", confirmLabel: "Save",
+      onConfirm: async (v) => { const next = v.trim(); if (next !== (c.owner || "")) await patchCampaign(c, { owner: next }); } });
   }
 
-  async function handleArchive(c: LocalCampaign, archived: boolean) {
-    if (archived && !confirm(`Archive "${c.name}"? It'll move out of the active list (you can unarchive it later).`)) return;
-    await patchCampaign(c, { archived });
+  function handleAddTag(c: LocalCampaign) {
+    openInput({ title: "Add tags", description: "Comma-separated (e.g. Priority, Q3, Enterprise).", inputLabel: "Tags", initialValue: (c.tags || []).join(", "), placeholder: "Priority, Q3", confirmLabel: "Save",
+      onConfirm: async (v) => { const tags = Array.from(new Set(v.split(",").map((t) => t.trim()).filter(Boolean))); await patchCampaign(c, { tags }); } });
+  }
+
+  function handleArchive(c: LocalCampaign, archived: boolean) {
+    if (!archived) { void patchCampaign(c, { archived: false }); return; }
+    openConfirm({ title: `Archive "${c.name}"?`, description: "It'll move out of the active list — you can unarchive it later.", confirmLabel: "Archive", onConfirm: () => patchCampaign(c, { archived: true }) });
   }
 
   async function linkSmartleadAndOpen(s: SmartleadCampaign, extras: Partial<LocalCampaign>) {
@@ -651,7 +673,62 @@ export default function CampaignDetails({
           onDone={() => { void load(); }}
         />
       )}
+
+      {actionModal && (
+        <CardActionModal
+          modal={actionModal}
+          onClose={() => setActionModal(null)}
+        />
+      )}
     </section>
+  );
+}
+
+function CardActionModal({ modal, onClose }: {
+  modal: { kind: "input" | "confirm"; title: string; description?: string; inputLabel?: string; placeholder?: string; initialValue?: string; confirmLabel: string; danger?: boolean; onConfirm: (value: string) => unknown | Promise<unknown> };
+  onClose: () => void;
+}) {
+  const [value, setValue] = useState(modal.initialValue ?? "");
+  const [busy, setBusy] = useState(false);
+  const inputRef = useCallback((el: HTMLInputElement | null) => { if (el) { el.focus(); el.select(); } }, []);
+  const submit = async () => {
+    setBusy(true);
+    try { await modal.onConfirm(value); onClose(); }
+    finally { setBusy(false); }
+  };
+  return (
+    <>
+      <div className="fixed inset-0 z-[70] bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="px-6 pt-5 pb-4">
+          <h2 className="text-[16px] font-bold text-slate-900">{modal.title}</h2>
+          {modal.description && <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">{modal.description}</p>}
+          {modal.kind === "input" && (
+            <div className="mt-3">
+              {modal.inputLabel && <label className="block text-[12px] font-semibold text-slate-600 mb-1.5">{modal.inputLabel}</label>}
+              <input
+                ref={inputRef}
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" && !busy) void submit(); }}
+                placeholder={modal.placeholder || ""}
+                className="w-full px-3.5 py-2.5 text-[14px] border border-slate-200 rounded-xl focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/15"
+              />
+            </div>
+          )}
+        </div>
+        <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button onClick={onClose} className="px-4 py-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-200/60 rounded-lg">Cancel</button>
+          <button
+            onClick={() => void submit()}
+            disabled={busy}
+            className={`inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white rounded-lg disabled:opacity-60 ${modal.danger ? "bg-rose-600 hover:bg-rose-700" : "bg-[#6800FF] hover:bg-[#5800DD]"}`}
+          >
+            {busy ? <Loader2 size={14} className="animate-spin" /> : null} {modal.confirmLabel}
+          </button>
+        </div>
+      </div>
+    </>
   );
 }
 
