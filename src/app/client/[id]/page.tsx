@@ -2747,6 +2747,19 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const toggleBand = (setter: React.Dispatch<React.SetStateAction<ScoreBand[]>>, v: ScoreBand) =>
     setter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v]));
 
+  // Verified state of the CURRENT selection, so the action bar shows Verify only when
+  // some selected accounts are unverified, and Unverify only when some are verified.
+  const selVerify = useMemo(() => {
+    let anyVerified = false, anyUnverified = false;
+    for (const r of flatRows) {
+      if (selected.has(r.domain) || (r.memberDomains || []).some((d) => selected.has(d))) {
+        if (r.verified) anyVerified = true; else anyUnverified = true;
+      }
+      if (anyVerified && anyUnverified) break;
+    }
+    return { anyVerified, anyUnverified };
+  }, [flatRows, selected]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const fromTs = addedFrom ? new Date(`${addedFrom}T00:00:00`).getTime() : null;
@@ -3580,8 +3593,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       </section>
 
       {!readOnly && selected.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-2rem)]">
-          <div className="mx-auto max-w-fit bg-white border border-slate-200 rounded-xl shadow-2xl px-4 py-2.5 flex items-center gap-3 flex-wrap justify-center">
+        <div className="mt-4">
+          <div className="w-full bg-white border border-slate-200 rounded-xl shadow-sm px-4 py-3 flex items-center gap-3 flex-wrap">
             <p className="text-[12px] font-semibold text-slate-700 inline-flex items-center gap-1.5">
               <Check size={12} className="text-emerald-600" /> {selected.size} account{selected.size === 1 ? "" : "s"} selected
             </p>
@@ -3594,12 +3607,12 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                 </button>
                 {!verifiedOnly && (canVerify || canRemoveVerified) && (
                   <>
-                    {canVerify && (
+                    {canVerify && selVerify.anyUnverified && (
                       <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">
                         <BadgeCheck size={12} /> Verify
                       </button>
                     )}
-                    {canRemoveVerified && (
+                    {canRemoveVerified && selVerify.anyVerified && (
                       <button onClick={() => verifyAccounts(expandToMembers(Array.from(selected)), false)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
                         Unverify
                       </button>
