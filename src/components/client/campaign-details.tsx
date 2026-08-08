@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Plus, Pencil, Trash2, Eye, Megaphone, Check, Zap, ListX } from "lucide-react";
+import { Loader2, Plus, Pencil, Trash2, Eye, Megaphone, Check, Zap, ListX, MoreVertical, Pause, Play, Square, Archive, Tag, Users } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { canWriteFor } from "@/lib/admin-tabs";
 import { useRouter } from "next/navigation";
@@ -30,6 +30,7 @@ export type LocalCampaign = {
   notWorkingNotes: string;
   smartleadCampaignId: number | null;
   sequenceSteps: Array<{ step: number; delayDays: number; subject: string; body: string }>;
+  tags?: string[];
   createdAt?: string;
   updatedAt?: string;
 };
@@ -491,6 +492,65 @@ export default function CampaignDetails({
     }
   }
 
+  async function patchCampaign(c: LocalCampaign, update: Record<string, unknown>): Promise<boolean> {
+    try {
+      const res = await fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(update),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Update failed");
+      await load();
+      return true;
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Update failed");
+      return false;
+    }
+  }
+
+  // Smartlead status: START (resume) / PAUSED / STOPPED — the real sending state.
+  async function handleStatus(row: MergedRow, action: "START" | "PAUSED" | "STOPPED") {
+    const id = row.smartleadCampaignId;
+    if (!id) { alert("This campaign isn't linked to the sending platform yet."); return; }
+    const label = action === "START" ? "resume" : action === "PAUSED" ? "pause" : "stop";
+    if (action === "STOPPED" && !confirm(`Stop "${row.displayName}"? Sending will halt for this campaign.`)) return;
+    try {
+      const res = await fetch(`/api/smartlead/campaigns/${id}/status`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: user?.email || "", status: action }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Failed to ${label}`);
+      await load();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : `Failed to ${label} campaign`);
+    }
+  }
+
+  async function handleRename(c: LocalCampaign) {
+    const next = window.prompt("Rename campaign", c.name || "")?.trim();
+    if (!next || next === c.name) return;
+    await patchCampaign(c, { name: next });
+  }
+
+  async function handleAssignOwner(c: LocalCampaign) {
+    const next = window.prompt("Assign team member (owner) for this campaign", c.owner || "")?.trim();
+    if (next === undefined || next === c.owner) return;
+    await patchCampaign(c, { owner: next });
+  }
+
+  async function handleAddTag(c: LocalCampaign) {
+    const raw = window.prompt("Add tags (comma-separated)", (c.tags || []).join(", "));
+    if (raw === null) return;
+    const tags = Array.from(new Set(raw.split(",").map((t) => t.trim()).filter(Boolean)));
+    await patchCampaign(c, { tags });
+  }
+
+  async function handleArchive(c: LocalCampaign, archived: boolean) {
+    if (archived && !confirm(`Archive "${c.name}"? It'll move out of the active list (you can unarchive it later).`)) return;
+    await patchCampaign(c, { archived });
+  }
+
   async function linkSmartleadAndOpen(s: SmartleadCampaign, extras: Partial<LocalCampaign>) {
     setEditing(null);
     const id = await handleSave({
@@ -558,6 +618,11 @@ export default function CampaignDetails({
               onEdit={() => row.local && void editInWizard(row.local)}
               onDelete={() => row.local && handleDelete(row.local)}
               onRemove={() => void handleRemoveFromList(row)}
+              onStatus={(a) => void handleStatus(row, a)}
+              onRename={() => row.local && void handleRename(row.local)}
+              onAssignOwner={() => row.local && void handleAssignOwner(row.local)}
+              onAddTag={() => row.local && void handleAddTag(row.local)}
+              onArchive={(v) => row.local && void handleArchive(row.local, v)}
             />
           ))}
         </div>
@@ -591,7 +656,7 @@ export default function CampaignDetails({
 }
 
 function CampaignCard({
-  row, isEditor, onOpen, onEdit, onDelete, onRemove,
+  row, isEditor, onOpen, onEdit, onDelete, onRemove, onStatus, onRename, onAssignOwner, onAddTag, onArchive,
 }: {
   row: MergedRow;
   isEditor: boolean;
@@ -599,9 +664,20 @@ function CampaignCard({
   onEdit: () => void;
   onDelete: () => void;
   onRemove: () => void;
+  onStatus: (action: "START" | "PAUSED" | "STOPPED") => void;
+  onRename: () => void;
+  onAssignOwner: () => void;
+  onAddTag: () => void;
+  onArchive: (archived: boolean) => void;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const status = String(row.status);
   const statusCls = STATUS_BADGE[status] || STATUS_BADGE.planning;
+  const isLive = !!row.smartleadCampaignId;
+  const isActive = status === "active";
+  const isPaused = status === "paused";
+  const stop = (e: React.MouseEvent) => e.stopPropagation();
+  const run = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); setMenuOpen(false); fn(); };
   const liveSent = row.liveSent || 0;
   const liveTotal = row.liveTotal || 0;
   const liveOpens = row.liveOpens || 0;
@@ -619,13 +695,19 @@ function CampaignCard({
   const targetSignups = row.local?.targetSignups || 0;
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-4 hover:border-slate-300 hover:shadow-sm transition-all flex flex-col">
+    <div
+      onClick={onOpen}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }}
+      className="bg-white border border-slate-200 rounded-xl p-4 hover:border-[#6800FF]/40 hover:shadow-md transition-all flex flex-col cursor-pointer"
+    >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <button onClick={onOpen} className="text-[14px] font-bold text-slate-900 hover:text-[#6800FF] truncate text-left" title={row.displayName}>
+            <span className="text-[14px] font-bold text-slate-900 truncate text-left" title={row.displayName}>
               {row.displayName}
-            </button>
+            </span>
             {row.origin === "smartlead" && (
               <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700">
                 <Zap size={8} /> Live
@@ -637,7 +719,67 @@ function CampaignCard({
           </p>
         </div>
         <div className="shrink-0 flex flex-col items-end gap-2">
-          <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${statusCls}`}>{status}</span>
+          <div className="flex items-center gap-1">
+            <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${statusCls}`}>{status}</span>
+            {isEditor && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); setMenuOpen((o) => !o); }}
+                  className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                  title="More actions"
+                >
+                  <MoreVertical size={16} />
+                </button>
+                {menuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setMenuOpen(false); }} />
+                    <div onClick={stop} className="absolute right-0 top-full mt-1 z-50 w-60 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 text-left">
+                      {isLive && (
+                        <>
+                          <MenuLabel>Status</MenuLabel>
+                          {(isActive || (!isActive && !isPaused)) && isActive && (
+                            <MenuItem icon={<Pause size={14} className="text-amber-500" />} onClick={run(() => onStatus("PAUSED"))}>Pause Campaign</MenuItem>
+                          )}
+                          {(isPaused || (!isActive && !isPaused)) && (
+                            <MenuItem icon={<Play size={14} className="text-emerald-500" />} onClick={run(() => onStatus("START"))}>{isPaused ? "Resume Campaign" : "Start Campaign"}</MenuItem>
+                          )}
+                          {(isActive || isPaused) && (
+                            <MenuItem icon={<Square size={13} className="text-rose-500" />} onClick={run(() => onStatus("STOPPED"))}>Stop Campaign</MenuItem>
+                          )}
+                          <MenuDivider />
+                        </>
+                      )}
+                      {row.origin === "local" && (
+                        <>
+                          <MenuLabel>Organize</MenuLabel>
+                          <MenuItem icon={<Users size={14} className="text-slate-500" />} onClick={run(onAssignOwner)}>Add/Update Team Member</MenuItem>
+                          <MenuItem icon={<Tag size={14} className="text-slate-500" />} onClick={run(onAddTag)}>Add Tag</MenuItem>
+                          <MenuDivider />
+                          <MenuLabel>Actions</MenuLabel>
+                          <MenuItem icon={<Pencil size={14} className="text-slate-500" />} onClick={run(onRename)}>Rename</MenuItem>
+                          <MenuItem icon={<Eye size={14} className="text-slate-500" />} onClick={run(onOpen)}>View Details</MenuItem>
+                          <MenuItem icon={<Archive size={14} className="text-slate-500" />} onClick={run(() => onArchive(true))}>Archive Campaign</MenuItem>
+                          <MenuDivider />
+                          <MenuItem icon={<Trash2 size={14} className="text-rose-500" />} danger onClick={run(onDelete)}>Delete Campaign</MenuItem>
+                        </>
+                      )}
+                      {row.origin === "smartlead" && (
+                        <>
+                          <MenuLabel>Actions</MenuLabel>
+                          <MenuItem icon={<Eye size={14} className="text-slate-500" />} onClick={run(onOpen)}>Link &amp; View</MenuItem>
+                          <MenuItem icon={<ListX size={14} className="text-amber-500" />} onClick={run(onRemove)}>Remove from list</MenuItem>
+                        </>
+                      )}
+                      {row.origin === "local" && (
+                        <MenuItem icon={<ListX size={14} className="text-amber-500" />} onClick={run(onRemove)}>Remove from client&apos;s list</MenuItem>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
           {row.showLive && (
             <div className="flex flex-col items-center">
               <CompletionRing pct={sentPct} />
@@ -692,48 +834,37 @@ function CampaignCard({
         </p>
       )}
 
-      <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onOpen}
-          className="inline-flex items-center gap-1 px-2 py-1 text-[11.5px] font-semibold text-[#6800FF] hover:bg-[#f0e6ff] rounded-md transition-colors"
-        >
-          <Eye size={12} /> {row.origin === "smartlead" ? "Link & View" : "View Intelligence"}
-        </button>
-        {isEditor && (
-          <div className="flex items-center gap-0.5">
-            <button
-              type="button"
-              onClick={onRemove}
-              className="p-1.5 rounded-md text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition-colors"
-              title="Remove from this client's list (keeps the campaign)"
-            >
-              <ListX size={12} />
-            </button>
-            {row.origin === "local" && (
-              <>
-                <button
-                  type="button"
-                  onClick={onEdit}
-                  className="p-1.5 rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-[#f0e6ff] transition-colors"
-                  title="Review & update (template, schedule, settings)"
-                >
-                  <Pencil size={12} />
-                </button>
-                <button
-                  type="button"
-                  onClick={onDelete}
-                  className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                  title="Delete permanently"
-                >
-                  <Trash2 size={12} />
-                </button>
-              </>
-            )}
-          </div>
-        )}
+      {row.local?.tags && row.local.tags.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {row.local.tags.map((t) => (
+            <span key={t} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5"><Tag size={9} /> {t}</span>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
+        <span className="text-slate-400">{row.origin === "smartlead" ? "Click to link & view" : "Click card to open details"}</span>
+        <span className="inline-flex items-center gap-1 font-semibold text-[#6800FF]"><Eye size={12} /> Open →</span>
       </div>
     </div>
+  );
+}
+
+function MenuLabel({ children }: { children: React.ReactNode }) {
+  return <p className="px-3 pt-1.5 pb-1 text-[9.5px] font-bold uppercase tracking-wider text-slate-400">{children}</p>;
+}
+function MenuDivider() {
+  return <div className="my-1 border-t border-slate-100" />;
+}
+function MenuItem({ icon, children, onClick, danger }: { icon: React.ReactNode; children: React.ReactNode; onClick: (e: React.MouseEvent) => void; danger?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-left transition-colors ${danger ? "text-rose-600 hover:bg-rose-50" : "text-slate-700 hover:bg-slate-50"}`}
+    >
+      <span className="shrink-0">{icon}</span> {children}
+    </button>
   );
 }
 

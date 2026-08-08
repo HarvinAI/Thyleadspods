@@ -29,6 +29,7 @@ const ClientCampaignSchema = new Schema({
   sequenceSteps: { type: [SequenceStepSchema], default: [] },
   createdBy: { type: String, default: "" },
   archived: { type: Boolean, default: false },
+  tags: { type: [String], default: [] },
 }, { strict: false, timestamps: true });
 
 ClientCampaignSchema.index({ projectId: 1, archived: 1 });

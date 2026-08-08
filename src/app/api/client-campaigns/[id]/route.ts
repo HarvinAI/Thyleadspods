@@ -267,7 +267,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     "name", "month", "year", "status", "owner", "description",
     "targetLeads", "targetMeetings", "targetSignups",
     "angles", "workingNotes", "notWorkingNotes",
-    "smartleadCampaignId", "sequenceSteps", "archived",
+    "smartleadCampaignId", "sequenceSteps", "archived", "tags",
   ];
   const update: Record<string, unknown> = {};
   for (const k of allowed) {
