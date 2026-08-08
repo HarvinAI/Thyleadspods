@@ -203,9 +203,16 @@ export function InboxConversation({
   })();
   const normalizeBody = (b: string) => (b || "").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim().toLowerCase();
   const manualKeys = messages.filter((m) => m.manualReply).map((m) => normalizeBody(m.body).slice(0, 140)).filter((k) => k.length >= 12);
+  // The dedup only removes the sending-platform's SYNCED COPY of a manual reply (an
+  // outbound duplicate). It must NEVER drop a genuine inbound REPLY — those can quote
+  // earlier thread history (incl. a past manual reply) and were being wrongly removed,
+  // which hid a real reply (e.g. a colleague's "Yes, we'd like to sign up").
   const deduped = manualKeys.length === 0
     ? messages
-    : messages.filter((m) => m.manualReply || !manualKeys.some((k) => normalizeBody(m.body).includes(k)));
+    : messages.filter((m) => {
+        if (m.manualReply || (m.type || "").toUpperCase() === "REPLY") return true;
+        return !manualKeys.some((k) => normalizeBody(m.body).includes(k));
+      });
   const displayMessages = repliesOnly
     ? deduped.filter((m) => (m.type || "").toUpperCase() === "REPLY" || m.manualReply)
     : deduped;
