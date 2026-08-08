@@ -82,6 +82,30 @@ export async function POST(req: NextRequest) {
     // Immediate flags so the Verified DB reflects the change before the rebuild.
     await ProjectAccount.updateMany({ projectId, domain: { $in: additions } }, { $set: { dnc: true, verified: false, verifiedAt: null, verifiedBy: "" } }).catch(() => undefined);
     await AccountLeadLink.updateMany({ projectId, accountDomain: { $in: additions } }, { $set: { verified: false } }).catch(() => undefined);
+    // A DNC'd domain that isn't already an account (e.g. added by hand in Settings, not
+    // in any sheet) must still appear as an account in Data Building — create it as a
+    // DNC account so it's visible there, not only on the Settings DNC list.
+    const existingDomains = new Set(
+      (await ProjectAccount.find({ projectId, domain: { $in: additions } }).select("domain").lean<{ domain?: string }[]>()).map((a) => normalizeDomain(a.domain || "")),
+    );
+    const toCreate = additions.filter((d) => d && !existingDomains.has(d));
+    if (toCreate.length > 0) {
+      const now = new Date();
+      const companyFromDomain = (d: string) => { const base = d.replace(/^www\./, "").split(".")[0] || d; return base ? base.charAt(0).toUpperCase() + base.slice(1) : d; };
+      await ProjectAccount.bulkWrite(
+        toCreate.map((domain) => ({
+          updateOne: {
+            filter: { projectId, acctKey: domain },
+            update: {
+              $set: { projectId, domain, acctKey: domain, rootKey: domain, company: companyFromDomain(domain), dnc: true, verified: false, inSheet: false, syncedAt: now },
+              $setOnInsert: { extras: {}, tags: [], leadCount: 0, leadList: [], score: 0, importedAt: now },
+            },
+            upsert: true,
+          },
+        })),
+        { ordered: false },
+      ).catch(() => undefined);
+    }
     void rebuildProjectAccounts(projectId).catch(() => {});
     return NextResponse.json({ ok: true, count: merged.length, added: additions.length, manualDnc: merged });
   }
