@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Plus, Pencil, Trash2, Eye, Megaphone, Check, Zap, ListX, MoreVertical, Pause, Play, Square, Archive, Tag, Users } from "lucide-react";
+import { Loader2, Plus, Pencil, Trash2, Eye, Megaphone, Check, Zap, ListX, MoreVertical, Pause, Play, Square, Archive, Tag, Users, Copy } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { canWriteFor } from "@/lib/admin-tabs";
 import { useRouter } from "next/navigation";
@@ -568,6 +568,27 @@ export default function CampaignDetails({
       onConfirm: async (v) => { const tags = Array.from(new Set(v.split(",").map((t) => t.trim()).filter(Boolean))); await patchCampaign(c, { tags }); } });
   }
 
+  function handleDuplicate(c: LocalCampaign) {
+    openConfirm({
+      title: `Duplicate "${c.name}"?`,
+      description: "Creates a copy with the same sequence, schedule, settings & sender accounts. Leads are NOT copied, and the copy starts in planning so nothing sends until you launch it.",
+      confirmLabel: "Duplicate",
+      onConfirm: async () => {
+        try {
+          const res = await fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}/duplicate`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ actor: user?.email || "" }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || "Duplicate failed");
+          await load();
+        } catch (e) {
+          alert(e instanceof Error ? e.message : "Duplicate failed");
+        }
+      },
+    });
+  }
+
   function handleArchive(c: LocalCampaign, archived: boolean) {
     if (!archived) { void patchCampaign(c, { archived: false }); return; }
     openConfirm({ title: `Archive "${c.name}"?`, description: "It'll move out of the active list — you can unarchive it later.", confirmLabel: "Archive", onConfirm: () => patchCampaign(c, { archived: true }) });
@@ -641,6 +662,7 @@ export default function CampaignDetails({
               onDelete={() => row.local && handleDelete(row.local)}
               onRemove={() => void handleRemoveFromList(row)}
               onStatus={(a) => void handleStatus(row, a)}
+              onDuplicate={() => row.local && handleDuplicate(row.local)}
               onRename={() => row.local && void handleRename(row.local)}
               onAssignOwner={() => row.local && void handleAssignOwner(row.local)}
               onAddTag={() => row.local && void handleAddTag(row.local)}
@@ -733,7 +755,7 @@ function CardActionModal({ modal, onClose }: {
 }
 
 function CampaignCard({
-  row, isEditor, onOpen, onEdit, onDelete, onRemove, onStatus, onRename, onAssignOwner, onAddTag, onArchive,
+  row, isEditor, onOpen, onEdit, onDelete, onRemove, onStatus, onDuplicate, onRename, onAssignOwner, onAddTag, onArchive,
 }: {
   row: MergedRow;
   isEditor: boolean;
@@ -742,6 +764,7 @@ function CampaignCard({
   onDelete: () => void;
   onRemove: () => void;
   onStatus: (action: "START" | "PAUSED" | "STOPPED") => void;
+  onDuplicate: () => void;
   onRename: () => void;
   onAssignOwner: () => void;
   onAddTag: () => void;
@@ -834,6 +857,7 @@ function CampaignCard({
                           <MenuItem icon={<Tag size={14} className="text-slate-500" />} onClick={run(onAddTag)}>Add Tag</MenuItem>
                           <MenuDivider />
                           <MenuLabel>Actions</MenuLabel>
+                          <MenuItem icon={<Copy size={14} className="text-slate-500" />} onClick={run(onDuplicate)}>Duplicate Campaign</MenuItem>
                           <MenuItem icon={<Pencil size={14} className="text-slate-500" />} onClick={run(onRename)}>Rename</MenuItem>
                           <MenuItem icon={<Eye size={14} className="text-slate-500" />} onClick={run(onOpen)}>View Details</MenuItem>
                           <MenuItem icon={<Archive size={14} className="text-slate-500" />} onClick={run(() => onArchive(true))}>Archive Campaign</MenuItem>
