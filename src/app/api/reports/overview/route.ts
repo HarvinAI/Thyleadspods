@@ -8,6 +8,7 @@ import AccountLeadLink from "@/lib/models/account-lead-link";
 import {
   fetchCampaignAnalytics,
   fetchCampaignAnalyticsByDate,
+  fetchCampaignAnalyticsRange,
   fetchCampaignSequences,
   fetchCampaignStatistics,
   getCampaignReplyMetrics,
@@ -229,7 +230,7 @@ export async function GET(req: NextRequest) {
       // analytics-by-date window; lifetime analytics is used only for status,
       // name, and pipeline (total leads / lifetime sent).
       const [ranged, a, reply] = await Promise.all([
-        withTimeout(fetchCampaignAnalyticsByDate(id, rangeFromIso, rangeToIso), 6_000, null).catch(() => null),
+        withTimeout(fetchCampaignAnalyticsRange(id, rangeFromIso, rangeToIso), 12_000, null).catch(() => null),
         withTimeout(fetchCampaignAnalytics(id), 6_000, null).catch(() => null),
         withTimeout(
           getCampaignReplyMetrics(id).catch(() => ({ uniqueReplyCount: 0, positiveReplyCount: 0 })),

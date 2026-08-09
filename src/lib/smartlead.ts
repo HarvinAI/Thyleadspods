@@ -539,6 +539,38 @@ export async function fetchCampaignAnalyticsByDate(
   }
 }
 
+// The analytics-by-date endpoint caps the window (empirically ~30 days — a 90-day
+// request comes back empty), so split any longer range into ≤30-day chunks and
+// aggregate them into one window total.
+export async function fetchCampaignAnalyticsRange(
+  campaignId: string,
+  startDate: string,
+  endDate: string,
+): Promise<SmartleadAnalyticsByDate | null> {
+  const start = new Date(`${startDate}T00:00:00Z`);
+  const end = new Date(`${endDate}T00:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
+    return fetchCampaignAnalyticsByDate(campaignId, startDate, endDate);
+  }
+  const CHUNK_DAYS = 30;
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const chunks: Array<[string, string]> = [];
+  let cur = new Date(start);
+  while (cur <= end) {
+    const chunkEnd = new Date(cur);
+    chunkEnd.setUTCDate(chunkEnd.getUTCDate() + CHUNK_DAYS - 1);
+    const e = chunkEnd > end ? end : chunkEnd;
+    chunks.push([iso(cur), iso(e)]);
+    cur = new Date(e);
+    cur.setUTCDate(cur.getUTCDate() + 1);
+  }
+  if (chunks.length === 1) return fetchCampaignAnalyticsByDate(campaignId, chunks[0][0], chunks[0][1]);
+  const parts = await Promise.all(chunks.map(([s, e]) => fetchCampaignAnalyticsByDate(campaignId, s, e)));
+  const rows = parts.filter((p): p is SmartleadAnalyticsByDate => !!p);
+  if (rows.length === 0) return null;
+  return aggregateByDateRows(rows);
+}
+
 export async function fetchCampaignSequences(campaignId: string, opts?: { force?: boolean }): Promise<SmartleadSequenceStep[]> {
   const data = await smartleadFetch<SmartleadSequenceStep[] | { sequences: SmartleadSequenceStep[] }>(`/campaigns/${encodeURIComponent(campaignId)}/sequences`, { force: opts?.force, interactive: opts?.force });
   if (Array.isArray(data)) return data;

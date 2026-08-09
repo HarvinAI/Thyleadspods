@@ -1584,18 +1584,23 @@ function ReplyTimingPanel({ timing }: { timing: ReplyTiming }) {
           </div>
         </div>
       </div>
+      {headlineDay && headlineHour && (
+        <div className="px-5 py-3 border-b border-slate-100 text-[12.5px] text-slate-700">
+          Your audience responds most on <strong className="font-bold text-[#6800FF]">{headlineDay}s</strong>, around <strong className="font-bold text-[#6800FF]">{headlineHour}</strong> — aim your sends just before then.
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200">
-        <RankedTimeTable title="By Hour" rows={topHourRows.map((x) => ({ key: `h${x.hour}`, label: fmtHourFull(x.hour), value: x.value }))} totalMax={Math.max(1, ...timing.byHour)} />
-        <RankedTimeTable title="By Day" rows={topDayRows.map((x) => ({ key: `d${x.day}`, label: DAYS_OF_WEEK_FULL[x.day], value: x.value }))} totalMax={Math.max(1, ...timing.byDayOfWeek)} />
+        <RankedTimeTable title="Top hours" rows={topHourRows.map((x) => ({ key: `h${x.hour}`, label: fmtHourFull(x.hour), value: x.value }))} totalMax={Math.max(1, ...timing.byHour)} total={timing.totalReplies} />
+        <RankedTimeTable title="Top days" rows={topDayRows.map((x) => ({ key: `d${x.day}`, label: DAYS_OF_WEEK_FULL[x.day], value: x.value }))} totalMax={Math.max(1, ...timing.byDayOfWeek)} total={timing.totalReplies} />
       </div>
       <div className="px-5 py-2.5 border-t border-slate-200 bg-slate-50/60 text-[10.5px] text-slate-500">
-        One <strong className="text-slate-700">response</strong> = a campaign reply or a logged meeting that landed in that bucket. <strong className="text-[#6800FF]">Peak</strong> is highlighted in violet.
+        One <strong className="text-slate-700">response</strong> = a campaign reply or a logged meeting in that time slot. The <strong className="text-[#6800FF]">#1</strong> slot is your peak.
       </div>
     </div>
   );
 }
 
-function RankedTimeTable({ title, rows, totalMax }: { title: string; rows: Array<{ key: string; label: string; value: number }>; totalMax: number }) {
+function RankedTimeTable({ title, rows, totalMax, total }: { title: string; rows: Array<{ key: string; label: string; value: number }>; totalMax: number; total?: number }) {
   if (rows.length === 0) return <div className="p-5 text-[11px] text-slate-400">No data.</div>;
   return (
     <div>
@@ -1605,6 +1610,7 @@ function RankedTimeTable({ title, rows, totalMax }: { title: string; rows: Array
           {rows.map((r, i) => {
             const isPeak = i === 0;
             const pct = (r.value / totalMax) * 100;
+            const sharePct = total && total > 0 ? Math.round((r.value / total) * 100) : null;
             return (
               <tr key={r.key} className={i % 2 === 0 ? "bg-white" : "bg-slate-50/40"}>
                 <td className="pl-5 pr-2 py-2 w-[1px] whitespace-nowrap">
@@ -1618,7 +1624,7 @@ function RankedTimeTable({ title, rows, totalMax }: { title: string; rows: Array
                     <div className={`h-full rounded-full ${isPeak ? "bg-[#6800FF]" : "bg-[#6800FF]/35"}`} style={{ width: `${pct}%` }} />
                   </div>
                 </td>
-                <td className="pr-5 pl-2 py-2 text-right tabular-nums text-[11px] text-slate-500 whitespace-nowrap">{fmtInt(r.value)}</td>
+                <td className="pr-5 pl-2 py-2 text-right tabular-nums text-[11px] text-slate-500 whitespace-nowrap">{fmtInt(r.value)}{sharePct != null && <span className="text-slate-400"> · {sharePct}%</span>}</td>
               </tr>
             );
           })}
@@ -1690,71 +1696,47 @@ function TimingBreakdownPanel({ title, subtitle, buckets, tabs }: { title?: stri
           </div>
         </div>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-[12.5px] border-separate border-spacing-0">
-          <thead>
-            <tr className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              <th className="text-left px-5 py-2.5 border-b border-slate-200">Group</th>
-              <th className="text-left px-3 py-2.5 border-b border-slate-200">Best day</th>
-              <th className="text-left px-3 py-2.5 border-b border-slate-200">Best time</th>
-              <th className="text-right px-3 py-2.5 border-b border-slate-200">Volume</th>
-              <th className="text-left px-3 py-2.5 border-b border-slate-200 w-[34%]">Hour distribution</th>
-              <th className="text-left px-5 py-2.5 border-b border-slate-200">Backup hours</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((b, i) => {
-              const dayLbl = b.bestDay >= 0 ? DAYS_OF_WEEK_FULL[b.bestDay] : "—";
-              const hourLbl = b.bestHour >= 0 ? fmtHourFull(b.bestHour) : "—";
-              const topHours = topNHours(b.byHour, 4);
-              const backups = topHours.slice(1).map((x) => fmtHourFull(x.hour));
-              const maxHour = Math.max(1, ...b.byHour);
-              const zebra = i % 2 === 0 ? "bg-white" : "bg-slate-50/40";
-              return (
-                <tr key={b.label} className={`${zebra} hover:bg-[#6800FF]/5 transition-colors`}>
-                  <td className="px-5 py-3 border-b border-slate-100 whitespace-nowrap">
-                    <div className="flex items-center gap-2">
-                      <span className="w-1 h-6 bg-[#6800FF] rounded-full" />
-                      <span className="font-semibold text-slate-900">{b.label}</span>
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 border-b border-slate-100">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold bg-[#6800FF]/10 text-[#6800FF] tabular-nums">{dayLbl}</span>
-                  </td>
-                  <td className="px-3 py-3 border-b border-slate-100">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold bg-[#6800FF]/10 text-[#6800FF] tabular-nums">{hourLbl}</span>
-                  </td>
-                  <td className="px-3 py-3 border-b border-slate-100 text-right tabular-nums text-slate-700 font-semibold">{fmtInt(b.total)}</td>
-                  <td className="px-3 py-3 border-b border-slate-100">
-                    <div className="flex gap-px h-4">
-                      {b.byHour.map((v, h) => {
-                        const isPeak = h === b.bestHour && v > 0;
-                        const intensity = v / maxHour;
-                        return (
-                          <div
-                            key={h}
-                            title={`${fmtHourFull(h)} · ${v} response${v === 1 ? "" : "s"}`}
-                            className="flex-1 h-full rounded-sm"
-                            style={{
-                              background: v === 0 ? "#f1f5f9" : isPeak ? "#6800FF" : `rgba(104, 0, 255, ${Math.max(0.15, intensity * 0.85)})`,
-                            }}
-                          />
-                        );
-                      })}
-                    </div>
-                  </td>
-                  <td className="px-5 py-3 border-b border-slate-100 text-[11px] text-slate-500 whitespace-nowrap">
-                    {backups.length > 0 ? backups.join(" · ") : <span className="text-slate-300">—</span>}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="p-4 grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+        {rows.map((b) => <SegmentTimingCard key={b.label} b={b} />)}
       </div>
       <div className="px-5 py-2.5 border-t border-slate-200 bg-slate-50/60 text-[10.5px] text-slate-500">
-        <strong className="text-[#6800FF]">Peak hour</strong> highlighted in violet on the distribution bar. Backup hours = the next 3 most-active windows.
+        The strip is a 24-hour clock (12am → 11pm); darker means more responses and the <strong className="text-[#6800FF]">violet</strong> bar is the best hour. “Also good” = the next-best hours to try.
       </div>
+    </div>
+  );
+}
+
+function SegmentTimingCard({ b }: { b: TimingBucket }) {
+  const dayLbl = b.bestDay >= 0 ? DAYS_OF_WEEK_FULL[b.bestDay] : "—";
+  const hourLbl = b.bestHour >= 0 ? fmtHourFull(b.bestHour) : "—";
+  const alsoGood = topNHours(b.byHour, 4).slice(1, 3).map((x) => fmtHourFull(x.hour));
+  const maxHour = Math.max(1, ...b.byHour);
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm hover:border-[#6800FF]/40 hover:shadow-md transition-all">
+      <div className="flex items-center justify-between gap-2 mb-2.5">
+        <h4 className="text-[13.5px] font-bold text-slate-900 truncate" title={b.label}>{b.label}</h4>
+        <span className="text-[10.5px] font-bold text-[#6800FF] bg-[#f0e6ff] rounded-full px-2 py-0.5 shrink-0 tabular-nums">{fmtInt(b.total)}</span>
+      </div>
+      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Best time to reach</p>
+      <p className="text-[16px] font-extrabold text-slate-900 leading-tight mt-0.5">{dayLbl} <span className="text-slate-300 font-normal">at</span> {hourLbl}</p>
+      <div className="mt-3">
+        <div className="flex gap-px h-5 rounded overflow-hidden">
+          {b.byHour.map((v, h) => {
+            const isPeak = h === b.bestHour && v > 0;
+            const intensity = v / maxHour;
+            return (
+              <div
+                key={h}
+                title={`${fmtHourFull(h)} · ${v} response${v === 1 ? "" : "s"}`}
+                className="flex-1 h-full"
+                style={{ background: v === 0 ? "#f1f5f9" : isPeak ? "#6800FF" : `rgba(104, 0, 255, ${Math.max(0.15, intensity * 0.85)})` }}
+              />
+            );
+          })}
+        </div>
+        <div className="flex justify-between mt-1 text-[9px] text-slate-400 tabular-nums"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>11p</span></div>
+      </div>
+      {alsoGood.length > 0 && <p className="mt-2 text-[11px] text-slate-500">Also good: <span className="font-semibold text-slate-700">{alsoGood.join(" · ")}</span></p>}
     </div>
   );
 }
