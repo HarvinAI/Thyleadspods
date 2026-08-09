@@ -889,6 +889,9 @@ export default function ClientPortal() {
             actorEmail={user.email}
             title={`${project?.clientName || user.name} Report`}
             subtitle="Performance and insights for this client"
+            clientName={project?.clientName || user.name}
+            logoUrl={project?.logoUrl}
+            websiteUrl={project?.websiteUrl}
             embedded
           />
         )}

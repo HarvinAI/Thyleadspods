@@ -1553,7 +1553,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {project && mountedTabs.has("reports") && (
           <div style={{ display: activeTab === "reports" ? undefined : "none" }}>
-            <MemoReportsOverview projectId={project.id} title={`${clientName} Report`} subtitle="Performance and insights for this client" />
+            <MemoReportsOverview projectId={project.id} title={`${clientName} Report`} subtitle="Performance and insights for this client" clientName={clientName} logoUrl={project.logoUrl} websiteUrl={project.websiteUrl} />
           </div>
         )}
 

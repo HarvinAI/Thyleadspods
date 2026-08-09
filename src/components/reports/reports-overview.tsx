@@ -174,7 +174,25 @@ function relativeTime(ts: number | null): string {
   return `${Math.round(m / 60)}h ago`;
 }
 
-export default function ReportsOverview({ projectId, title, subtitle, actorEmail, embedded = false }: { projectId?: string; title?: string; subtitle?: string; actorEmail?: string; embedded?: boolean }) {
+function ClientAvatar({ name, logoUrl, websiteUrl, size = 44 }: { name: string; logoUrl?: string; websiteUrl?: string; size?: number }) {
+  const domain = (websiteUrl || "").replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0].trim();
+  const sources = [
+    ...(logoUrl ? [logoUrl] : []),
+    ...(domain ? [`https://logo.clearbit.com/${domain}`, `https://www.google.com/s2/favicons?domain=${domain}&sz=128`] : []),
+  ];
+  const [idx, setIdx] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const initial = (name || "?").trim().charAt(0).toUpperCase() || "?";
+  if (sources.length === 0 || failed) {
+    return (
+      <span className="rounded-2xl bg-gradient-to-br from-[#6800FF] to-[#9a4dff] text-white flex items-center justify-center font-bold shrink-0 shadow-sm" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }} title={name}>{initial}</span>
+    );
+  }
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={sources[idx]} alt={name} width={size} height={size} title={name} className="rounded-2xl object-contain bg-white border border-slate-200 shrink-0 shadow-sm" onError={() => { if (idx < sources.length - 1) setIdx(idx + 1); else setFailed(true); }} />;
+}
+
+export default function ReportsOverview({ projectId, title, subtitle, actorEmail, embedded = false, clientName, logoUrl, websiteUrl }: { projectId?: string; title?: string; subtitle?: string; actorEmail?: string; embedded?: boolean; clientName?: string; logoUrl?: string; websiteUrl?: string }) {
   const router = useRouter();
   const [range, setRange] = useState<RangePreset>("30d");
   const [tab, setTab] = useState<Tab>("summary");
@@ -264,7 +282,11 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
       <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="flex items-start gap-3 min-w-0">
-            <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#6800FF] to-[#9a4dff] text-white flex items-center justify-center shrink-0 shadow-sm"><TrendingUp size={20} /></span>
+            {projectId ? (
+              <ClientAvatar name={clientName || data?.projectName || "Client"} logoUrl={logoUrl} websiteUrl={websiteUrl} />
+            ) : (
+              <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#6800FF] to-[#9a4dff] text-white flex items-center justify-center shrink-0 shadow-sm"><TrendingUp size={20} /></span>
+            )}
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">{headerTitle}</h1>
