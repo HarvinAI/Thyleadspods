@@ -495,6 +495,35 @@ export interface SmartleadAnalyticsByDate {
   total_count?: number;
 }
 
+// The analytics-by-date endpoint returns a SINGLE aggregate object for one day
+// but a PER-DAY ARRAY when the window spans multiple days. Normalize both into
+// one aggregate: incremental counts are summed; total_count (running lead total)
+// is taken as the max so a multi-day range doesn't multiply it.
+function aggregateByDateRows(data: unknown): SmartleadAnalyticsByDate | null {
+  const asRows = (d: unknown): Array<Record<string, unknown>> => {
+    if (Array.isArray(d)) return d as Array<Record<string, unknown>>;
+    if (d && typeof d === "object") {
+      const o = d as Record<string, unknown>;
+      if (Array.isArray(o.analytics)) return o.analytics as Array<Record<string, unknown>>;
+      if (Array.isArray(o.data)) return o.data as Array<Record<string, unknown>>;
+      if (o.analytics && typeof o.analytics === "object") return [o.analytics as Record<string, unknown>];
+      return [o];
+    }
+    return [];
+  };
+  const rows = asRows(data);
+  if (rows.length === 0) return null;
+  const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const sumKeys: Array<keyof SmartleadAnalyticsByDate> = ["sent_count", "open_count", "unique_open_count", "click_count", "unique_click_count", "reply_count", "unique_reply_count", "bounce_count", "unsubscribed_count"];
+  const agg: SmartleadAnalyticsByDate = {};
+  for (const k of sumKeys) agg[k] = 0;
+  for (const r of rows) {
+    for (const k of sumKeys) agg[k] = (agg[k] || 0) + n(r[k as string]);
+  }
+  agg.total_count = Math.max(0, ...rows.map((r) => n(r.total_count)));
+  return agg;
+}
+
 export async function fetchCampaignAnalyticsByDate(
   campaignId: string,
   startDate: string,
@@ -503,11 +532,8 @@ export async function fetchCampaignAnalyticsByDate(
   const qs = `start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`;
   const path = `/campaigns/${encodeURIComponent(campaignId)}/analytics-by-date?${qs}`;
   try {
-    const data = await smartleadFetch<SmartleadAnalyticsByDate | { analytics?: SmartleadAnalyticsByDate }>(path);
-    if (data && typeof data === "object" && "analytics" in data && (data as { analytics?: SmartleadAnalyticsByDate }).analytics) {
-      return (data as { analytics: SmartleadAnalyticsByDate }).analytics;
-    }
-    return (data as SmartleadAnalyticsByDate) || null;
+    const data = await smartleadFetch<unknown>(path);
+    return aggregateByDateRows(data);
   } catch {
     return null;
   }
