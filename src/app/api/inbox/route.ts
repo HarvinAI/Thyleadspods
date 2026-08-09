@@ -10,6 +10,7 @@ import { fetchLeadCategories, mapLimited } from "@/lib/smartlead";
 import { drainCategoryQueue, pendingCategoryCount } from "@/lib/category-queue";
 import { getSmartleadCooldownRemainingMs, isSmartleadRateLimited } from "@/lib/smartlead";
 import { wrap } from "@/lib/server-cache";
+import { UNTRACKED_SENDER_PATTERN } from "@/lib/inbox-untracked";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -163,13 +164,17 @@ export async function GET(req: NextRequest) {
   if (categoryList.length > 0) filter.category = { $in: categoryList };
   if (unread) filter.locallyReadAt = null;
 
-  const untrackedIds = (clientGroups.get(UNMATCHED)?.campaigns || []).map((c) => c.id);
+  // "Untracked Replies" = replies from automated/system/support senders (not the real
+  // lead) — auto-responders, mailer-daemons, ticket bots, no-reply/support mailboxes.
+  const untrackedRx = { $regex: UNTRACKED_SENDER_PATTERN, $options: "i" };
+  const untrackedOr = [{ leadEmail: untrackedRx }, { replyParticipants: untrackedRx }];
   const now = new Date();
   const scheduledKeys = await ScheduledSend.distinct("threadKey", { status: "pending" }) as string[];
   switch (folder) {
     case "unread":
       filter.locallyReadAt = null;
       filter.archivedAt = null;
+      filter.$nor = untrackedOr;
       break;
     case "important":
       filter.starred = true;
@@ -184,7 +189,7 @@ export async function GET(req: NextRequest) {
       filter.archivedAt = { $ne: null };
       break;
     case "untracked":
-      filter.campaignId = untrackedIds.length > 0 ? { $in: untrackedIds } : -1;
+      filter.$and = [{ $or: untrackedOr }];
       filter.archivedAt = null;
       break;
     case "sent":
@@ -200,6 +205,7 @@ export async function GET(req: NextRequest) {
     case "inbox":
     default:
       filter.archivedAt = null;
+      filter.$nor = untrackedOr;
       break;
   }
   if (q) {
@@ -223,18 +229,18 @@ export async function GET(req: NextRequest) {
       { $group: { _id: "$category", count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ])),
-    InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null }),
+    InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null, $nor: untrackedOr }),
     fetchLeadCategories().catch(() => []),
     wrap("inbox-foldercounts", 15_000, async () => {
       const [inbox, unreadReplies, important, sent, snoozed, reminders, archived, untracked] = await Promise.all([
-        InboxThread.countDocuments({ archivedAt: null }),
-        InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null }),
+        InboxThread.countDocuments({ archivedAt: null, $nor: untrackedOr }),
+        InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null, $nor: untrackedOr }),
         InboxThread.countDocuments({ starred: true }),
         InboxThread.countDocuments({ hasSentReply: true, archivedAt: null }),
         InboxThread.countDocuments({ snoozedUntil: { $gt: now } }),
         InboxThread.countDocuments({ reminderAt: { $ne: null } }),
         InboxThread.countDocuments({ archivedAt: { $ne: null } }),
-        untrackedIds.length > 0 ? InboxThread.countDocuments({ campaignId: { $in: untrackedIds }, archivedAt: null }) : Promise.resolve(0),
+        InboxThread.countDocuments({ $or: untrackedOr, archivedAt: null }),
       ]);
       return { inbox, unread: unreadReplies, drafts: 0, sent, important, snoozed, reminders, scheduled: scheduledKeys.length, archived, untracked };
     }),
