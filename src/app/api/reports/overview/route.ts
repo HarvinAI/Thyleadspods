@@ -12,7 +12,7 @@ import {
   fetchCampaignStatistics,
   getCampaignReplyMetrics,
 } from "@/lib/smartlead";
-import { wrap } from "@/lib/server-cache";
+import { swr } from "@/lib/server-cache";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { clientOwnsProject } from "@/lib/portal-access";
@@ -21,7 +21,8 @@ import { isDemoProject, demoReport } from "@/lib/demo-data";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
-const REPORTS_TTL_MS = 8_000;
+const REPORTS_FRESH_MS = 90_000;
+const REPORTS_SNAPSHOT_TTL_MS = 30 * 60_000;
 
 type RangePreset = "7d" | "14d" | "30d" | "90d";
 
@@ -183,7 +184,7 @@ export async function GET(req: NextRequest) {
     }
   }
   const cacheKey = `reports-overview:${projectId || "all"}:${clientNameFilter}:${range}`;
-  const payload = await wrap(cacheKey, REPORTS_TTL_MS, async () => {
+  const { value: payload, stale, computedAt } = await swr(cacheKey, { freshMs: REPORTS_FRESH_MS, snapshotTtlMs: REPORTS_SNAPSHOT_TTL_MS }, async () => {
   const days = daysFor(range);
 
   const today = new Date();
@@ -207,7 +208,11 @@ export async function GET(req: NextRequest) {
   const truncated = allSmartleadIdsRaw.length > allSmartleadIds.length;
 
   const apiKeyConfigured = !!process.env.SMARTLEAD_API_KEY;
+  const rangeFromIso = isoDates[0];
+  const rangeToIso = isoDates[isoDates.length - 1];
   const totals = emptyTotals();
+  // Lifetime pipeline figures for the "At a Glance" panel (never range-scoped).
+  const life = { sent: 0, leads: 0 };
   const perCampaignTotals = new Map<string, TotalsAcc & { name: string; projectId: string; localId: string | null; angles: string[]; status: string }>();
   const localCampByPair = new Map<string, { id: string; name: string; angles: string[]; projectId: string }>();
   for (const s of scope) {
@@ -220,22 +225,33 @@ export async function GET(req: NextRequest) {
 
   if (apiKeyConfigured && allSmartleadIds.length > 0) {
     await Promise.all(allSmartleadIds.map(async (id) => {
-      const a = await withTimeout(fetchCampaignAnalytics(id), 6_000, null).catch(() => null);
-      if (!a) return;
-      const reply = await withTimeout(
-        getCampaignReplyMetrics(id).catch(() => ({ uniqueReplyCount: 0, positiveReplyCount: 0 })),
-        4_000,
-        { uniqueReplyCount: 0, positiveReplyCount: 0 },
-      );
-      const sent = num(a.sent_count);
-      const opens = num(a.open_count);
-      const uniqueOpens = num(a.unique_open_count) || opens;
-      const replies = num(a.reply_count);
-      const uniqueReplies = reply.uniqueReplyCount || replies;
-      const positive = reply.positiveReplyCount;
-      const bounces = num(a.bounce_count);
-      const unsubs = num(a.unsubscribed_count);
-      const totalLeads = num(a.total_count);
+      // Range-scoped numbers (sent/opens/replies/bounces/unsubs) come from the
+      // analytics-by-date window; lifetime analytics is used only for status,
+      // name, and pipeline (total leads / lifetime sent).
+      const [ranged, a, reply] = await Promise.all([
+        withTimeout(fetchCampaignAnalyticsByDate(id, rangeFromIso, rangeToIso), 6_000, null).catch(() => null),
+        withTimeout(fetchCampaignAnalytics(id), 6_000, null).catch(() => null),
+        withTimeout(
+          getCampaignReplyMetrics(id).catch(() => ({ uniqueReplyCount: 0, positiveReplyCount: 0 })),
+          4_000,
+          { uniqueReplyCount: 0, positiveReplyCount: 0 },
+        ),
+      ]);
+      if (!ranged && !a) return;
+      const sent = num(ranged?.sent_count);
+      const opens = num(ranged?.open_count);
+      const uniqueOpens = num(ranged?.unique_open_count) || opens;
+      const replies = num(ranged?.reply_count);
+      const uniqueReplies = num(ranged?.unique_reply_count) || replies;
+      // Positive replies aren't available per-date, so scale the lifetime
+      // positive count into this window by the range's share of replies.
+      const lifeReplies = num(a?.reply_count);
+      const positive = lifeReplies > 0
+        ? Math.min(uniqueReplies, Math.round(reply.positiveReplyCount * (uniqueReplies / lifeReplies)))
+        : Math.min(uniqueReplies, reply.positiveReplyCount);
+      const bounces = num(ranged?.bounce_count);
+      const unsubs = num(ranged?.unsubscribed_count);
+      const totalLeads = num(a?.total_count);
       totals.sent += sent;
       totals.opens += opens;
       totals.uniqueOpens += uniqueOpens;
@@ -245,15 +261,17 @@ export async function GET(req: NextRequest) {
       totals.bounces += bounces;
       totals.unsubs += unsubs;
       totals.totalLeadsOnCampaigns += totalLeads;
+      life.sent += num(a?.sent_count);
+      life.leads += totalLeads;
       const local = localCampByPair.get(id);
       perCampaignTotals.set(id, {
         ...emptyTotals(),
         sent, opens, uniqueOpens, replies, uniqueReplies, positive, bounces, unsubs, totalLeadsOnCampaigns: totalLeads,
-        name: local?.name || a.campaign_name || `Campaign #${id}`,
+        name: local?.name || a?.campaign_name || `Campaign #${id}`,
         projectId: local?.projectId || (projectId || ""),
         localId: local?.id || null,
         angles: local?.angles || [],
-        status: String(a.campaign_status || "").toLowerCase(),
+        status: String(a?.campaign_status || "").toLowerCase(),
       });
     }));
   }
@@ -354,7 +372,7 @@ export async function GET(req: NextRequest) {
     activeCampaigns,
     totalAccounts,
     totalLeads,
-    emailsInPipeline: Math.max(0, totals.totalLeadsOnCampaigns - totals.sent),
+    emailsInPipeline: Math.max(0, life.leads - life.sent),
     bounced: totals.bounces,
     unsubscribed: totals.unsubs,
   };
@@ -841,7 +859,7 @@ export async function GET(req: NextRequest) {
     winningPlays,
   };
   });
-  return NextResponse.json(payload);
+  return NextResponse.json({ ...(payload as Record<string, unknown>), _stale: stale, _computedAt: computedAt });
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

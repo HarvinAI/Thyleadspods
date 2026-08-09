@@ -58,6 +58,58 @@ function redisSet<T>(key: string, value: T, ttlMs: number): void {
   }
 }
 
+type SnapEntry<T> = { value: T; computedAt: number };
+const SWR_INFLIGHT = new Map<string, Promise<unknown>>();
+
+// Stale-while-revalidate: return the last snapshot INSTANTLY (from memory, then
+// shared Redis), and refresh in the BACKGROUND when it is older than freshMs.
+// Only the very first (cold) call blocks on the loader. Ideal for expensive
+// third-party aggregations (e.g. reports) that must never freeze the request.
+export async function swr<T>(
+  key: string,
+  opts: { freshMs: number; snapshotTtlMs: number },
+  loader: () => Promise<T>,
+): Promise<{ value: T; stale: boolean; computedAt: number }> {
+  const now = Date.now();
+  const refresh = () => {
+    if (SWR_INFLIGHT.has(key)) return;
+    const p = (async () => {
+      try {
+        const value = await loader();
+        const entry: SnapEntry<T> = { value, computedAt: Date.now() };
+        setCached(key, entry, opts.snapshotTtlMs);
+        redisSet(key, entry, opts.snapshotTtlMs);
+      } catch { /* keep serving the previous snapshot */ } finally {
+        SWR_INFLIGHT.delete(key);
+      }
+    })();
+    SWR_INFLIGHT.set(key, p);
+    return p;
+  };
+
+  const stored = getCached<SnapEntry<T>>(key) ?? (await redisGet<SnapEntry<T>>(key));
+  if (stored) {
+    const stale = now - stored.computedAt > opts.freshMs;
+    if (stale) void refresh();
+    else setCached(key, stored, opts.snapshotTtlMs);
+    return { value: stored.value, stale, computedAt: stored.computedAt };
+  }
+
+  // Cold: compute once, single-flight across concurrent requests.
+  const existing = SWR_INFLIGHT.get(key) as Promise<unknown> | undefined;
+  if (existing) { await existing; }
+  else await refresh();
+  const fresh = (getCached<SnapEntry<T>>(key) ?? (await redisGet<SnapEntry<T>>(key)));
+  if (fresh) return { value: fresh.value, stale: false, computedAt: fresh.computedAt };
+  // Loader failed and there is nothing cached — compute directly so the caller
+  // still gets a value (this path only hits on a hard cold failure).
+  const value = await loader();
+  const entry: SnapEntry<T> = { value, computedAt: Date.now() };
+  setCached(key, entry, opts.snapshotTtlMs);
+  redisSet(key, entry, opts.snapshotTtlMs);
+  return { value, stale: false, computedAt: entry.computedAt };
+}
+
 export async function wrap<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
   // L1: per-instance memory (hot path, no network).
   const l1 = getCached<T>(key);

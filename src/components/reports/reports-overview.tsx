@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Send, MessageSquare, ThumbsUp, Calendar, DollarSign, RefreshCw, Download, Loader2, Users as UsersIcon, Activity, Megaphone, FileText, Building2, AlertTriangle, Lightbulb, TrendingUp, Target } from "lucide-react";
 
@@ -164,6 +164,16 @@ function fmtPct(n: number): string {
   return `${n.toFixed(n < 10 ? 1 : 1)}%`;
 }
 
+function relativeTime(ts: number | null): string {
+  if (!ts) return "just now";
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (s < 10) return "just now";
+  if (s < 60) return `${s}s ago`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}m ago`;
+  return `${Math.round(m / 60)}h ago`;
+}
+
 export default function ReportsOverview({ projectId, title, subtitle, actorEmail, embedded = false }: { projectId?: string; title?: string; subtitle?: string; actorEmail?: string; embedded?: boolean }) {
   const router = useRouter();
   const [range, setRange] = useState<RangePreset>("30d");
@@ -172,11 +182,17 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [stale, setStale] = useState(false);
+  const [computedAt, setComputedAt] = useState<number | null>(null);
   const [clientFilter, setClientFilter] = useState<string>("");
+  const cacheRef = useRef<Map<string, ReportPayload>>(new Map());
+  const retryRef = useRef(0);
 
-  async function load(showSpinner = true) {
-    if (showSpinner) setLoading(true);
-    else setRefreshing(true);
+  const cacheKey = `${range}|${clientFilter}`;
+
+  const load = useCallback(async (opts?: { background?: boolean }) => {
+    const bg = opts?.background ?? false;
+    if (bg) setRefreshing(true); else setLoading(true);
     setError("");
     try {
       const params = new URLSearchParams();
@@ -187,16 +203,35 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
       const res = await fetch(`/api/reports/overview?${params.toString()}`, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to load report");
+      cacheRef.current.set(`${range}|${clientFilter}`, json);
       setData(json);
+      setStale(!!json._stale);
+      setComputedAt(typeof json._computedAt === "number" ? json._computedAt : Date.now());
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error");
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }
+  }, [projectId, range, clientFilter, actorEmail]);
 
-  useEffect(() => { void load(true); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [projectId, range, clientFilter]);
+  // Show a cached snapshot for this range instantly (no blank screen), then
+  // refresh it in the background. Only the very first, uncached view spins.
+  useEffect(() => {
+    const cached = cacheRef.current.get(cacheKey);
+    if (cached) { setData(cached); setLoading(false); void load({ background: true }); }
+    else { setData(null); void load({ background: false }); }
+    retryRef.current = 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, range, clientFilter]);
+
+  // The server serves a slightly stale snapshot while it recomputes in the
+  // background; pull the fresh numbers in a moment (bounded retries).
+  useEffect(() => {
+    if (!stale || retryRef.current >= 4) return;
+    const t = setTimeout(() => { retryRef.current += 1; void load({ background: true }); }, 4000);
+    return () => clearTimeout(t);
+  }, [stale, load]);
 
   function exportReport() {
     if (!data) return;
@@ -226,59 +261,77 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
 
   return (
     <div className="space-y-4">
-      <header className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="text-[20px] font-bold text-slate-900">{headerTitle}</h1>
-            {data && <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-violet-50 text-[#6800FF]">{data.campaignsTracked} campaign{data.campaignsTracked === 1 ? "" : "s"}</span>}
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#6800FF] to-[#9a4dff] text-white flex items-center justify-center shrink-0 shadow-sm"><TrendingUp size={20} /></span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">{headerTitle}</h1>
+                {data && <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-violet-50 text-[#6800FF]">{data.campaignsTracked} campaign{data.campaignsTracked === 1 ? "" : "s"}</span>}
+              </div>
+              <p className="text-[12px] text-slate-500 mt-0.5">{headerSub}{data && <span className="text-slate-400"> · {data.from} → {data.to}</span>}</p>
+              <div className="mt-1.5 flex items-center gap-1.5 text-[11px]">
+                {refreshing ? (
+                  <span className="inline-flex items-center gap-1.5 text-slate-400"><Loader2 size={11} className="animate-spin" /> Updating…</span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-slate-400"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Updated {relativeTime(computedAt)}</span>
+                )}
+              </div>
+            </div>
           </div>
-          <p className="text-[12px] text-slate-500 mt-0.5">{headerSub} {data && <span className="ml-2 text-slate-400">· {data.from} → {data.to}</span>}</p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          {!projectId && data?.availableClients && data.availableClients.length > 0 && (
-            <select
-              value={clientFilter}
-              onChange={(e) => setClientFilter(e.target.value)}
-              className="px-2.5 py-1 text-[11.5px] font-semibold bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
-              title="Scope this report to a specific client"
-            >
-              <option value="">All clients</option>
-              {data.availableClients.map((name) => (
-                <option key={name} value={name}>{name}</option>
-              ))}
-            </select>
-          )}
-          <div className="inline-flex items-center bg-white border border-slate-200 rounded-lg p-0.5">
-            {RANGE_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                onClick={() => setRange(opt.value)}
-                className={`px-2.5 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${
-                  range === opt.value ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-50"
-                }`}
+          <div className="flex items-center gap-2 flex-wrap">
+            {!projectId && data?.availableClients && data.availableClients.length > 0 && (
+              <select
+                value={clientFilter}
+                onChange={(e) => setClientFilter(e.target.value)}
+                className="px-2.5 py-1.5 text-[11.5px] font-semibold bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
+                title="Scope this report to a specific client"
               >
-                {opt.label.replace("Last ", "")}
-              </button>
-            ))}
+                <option value="">All clients</option>
+                {data.availableClients.map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
+            )}
+            <button onClick={exportReport} disabled={!data} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">
+              <Download size={12} /> Export
+            </button>
           </div>
-          <button onClick={() => load(false)} disabled={loading || refreshing} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Refresh">
-            <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
-          </button>
-          <button onClick={exportReport} disabled={!data} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">
-            <Download size={12} /> Export Report
+        </div>
+
+        <div className="mt-4 flex items-center justify-between gap-2 flex-wrap border-t border-slate-100 pt-3.5">
+          <div className="inline-flex items-center gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">Period</span>
+            <div className="inline-flex items-center bg-slate-100 rounded-lg p-0.5">
+              {RANGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  onClick={() => setRange(opt.value)}
+                  className={`px-3 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${
+                    range === opt.value ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500 hover:text-slate-700"
+                  }`}
+                >
+                  {opt.label.replace("Last ", "")}
+                </button>
+              ))}
+            </div>
+          </div>
+          <button onClick={() => load({ background: true })} disabled={loading || refreshing} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg disabled:opacity-50" title="Refresh now">
+            <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} /> Refresh
           </button>
         </div>
-      </header>
+      </div>
 
-      <nav className="flex items-center gap-5 border-b border-slate-200 overflow-x-auto">
+      <nav className="flex items-center gap-1 overflow-x-auto bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
         {TABS.map((t) => {
           const active = tab === t.key;
           return (
             <button
               key={t.key}
               onClick={() => setTab(t.key)}
-              className={`pb-2 -mb-px text-[12.5px] font-semibold transition-colors border-b-2 whitespace-nowrap ${
-                active ? "text-[#6800FF] border-[#6800FF]" : "text-slate-500 hover:text-slate-700 border-transparent"
+              className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                active ? "bg-[#6800FF] text-white shadow-sm" : "text-slate-500 hover:text-slate-800 hover:bg-slate-100"
               }`}
             >
               {t.label}
@@ -287,11 +340,11 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
         })}
       </nav>
 
-      {loading ? (
+      {loading && !data ? (
         <div className="bg-white border border-slate-200 rounded-2xl py-20 flex items-center justify-center text-sm text-slate-500">
           <Loader2 size={14} className="animate-spin mr-2" /> Loading report…
         </div>
-      ) : error ? (
+      ) : error && !data ? (
         <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">{error}</div>
       ) : !data ? null : tab === "summary" ? (
         <SummaryTab data={data} onOpenCampaign={(projectId, localId) => {
