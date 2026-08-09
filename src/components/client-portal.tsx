@@ -12,7 +12,7 @@ import CompanyAvatar from "@/components/company-avatar";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
 import { canWriteFor } from "@/lib/admin-tabs";
 import CampaignDetails from "@/components/client/campaign-details";
-import { HeyReachDashboard, HeyReachCampaigns } from "@/components/heyreach/heyreach-client-view";
+import { HeyReachWorkspace } from "@/components/heyreach/heyreach-client-view";
 import { LinkedInInbox } from "@/components/heyreach/linkedin-inbox";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import ClientInbox from "@/components/client/client-inbox";
@@ -166,7 +166,6 @@ export default function ClientPortal() {
   const projectId = user?.projectId || "";
   const meetings: ClientDetail[] = details[projectId] ?? [];
   const [hasLinkedIn, setHasLinkedIn] = useState(false);
-  const [linkedinActive, setLinkedinActive] = useState(false);
   const [campaignChannel, setCampaignChannel] = useState<Channel>("email");
   const [inboxChannel, setInboxChannel] = useState<Channel>("email");
   useEffect(() => {
@@ -627,7 +626,7 @@ export default function ClientPortal() {
             return (
               <button
                 key={item.key}
-                onClick={() => { setActiveTab(item.key); setLinkedinActive(false); }}
+                onClick={() => { setActiveTab(item.key); }}
                 onMouseEnter={() => markMounted(item.key)}
                 onFocus={() => markMounted(item.key)}
                 className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center justify-between gap-2 transition-colors ${
@@ -644,14 +643,6 @@ export default function ClientPortal() {
               </button>
             );
           })}
-          {hasLinkedIn && (
-            <button
-              onClick={() => setLinkedinActive(true)}
-              className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors ${linkedinActive ? "bg-[#0a66c2] text-white font-semibold shadow-sm" : "text-slate-400 hover:text-white hover:bg-white/5"}`}
-            >
-              <Users size={15} /> LinkedIn
-            </button>
-          )}
         </nav>
         <div className="px-3 pb-3 space-y-1 border-t border-neutral-800 pt-3">
           <button
@@ -666,11 +657,9 @@ export default function ClientPortal() {
         </div>
       </aside>
 
-      <div className={`relative flex-1 min-w-0 w-full ${(!linkedinActive && !memberDetail && safeTab === "inbox") ? "h-screen overflow-hidden" : "px-6 lg:px-10 py-6"}`}>
+      <div className={`relative flex-1 min-w-0 w-full ${(!memberDetail && safeTab === "inbox") ? "h-screen overflow-hidden" : "px-6 lg:px-10 py-6"}`}>
         {memberDetail && user?.orgRole === "org_admin" ? (
           <OrgMemberDetail actorEmail={user.email} memberEmail={memberDetail.email} memberName={memberDetail.name} onBack={() => setMemberDetail(null)} />
-        ) : linkedinActive ? (
-          <HeyReachDashboard projectId={projectId} actorEmail={user.email} />
         ) : (<>
         {safeTab !== "meetings" && safeTab !== "onboarding" && safeTab !== "inbox" && safeTab !== "lookalike" && safeTab !== "intelligence" && safeTab !== "reports" && safeTab !== "accounts" && safeTab !== "leads" && safeTab !== "team" && safeTab !== "orgmembers" && safeTab !== "settings" && safeTab !== "linkedin-campaigns" && (
           <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
@@ -734,7 +723,7 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "linkedin-campaigns" && projectId && (
-          <HeyReachCampaigns projectId={projectId} actorEmail={user.email} canManage={canWrite} />
+          <HeyReachWorkspace projectId={projectId} actorEmail={user.email} canManage={canWrite} />
         )}
 
         {safeTab === "meetings" && (

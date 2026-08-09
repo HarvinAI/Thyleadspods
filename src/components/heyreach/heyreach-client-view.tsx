@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { Loader2, Users, MessageSquare, Send, ThumbsUp, Search, BarChart3, Settings2, Check, X, Plus, Trash2, Play, Pause, ChevronLeft, ChevronRight } from "lucide-react";
+import { Loader2, Users, MessageSquare, Send, ThumbsUp, Search, BarChart3, Settings2, Check, X, Plus, Trash2, Play, Pause, ChevronLeft, ChevronRight, Megaphone } from "lucide-react";
 import type { LeadInput } from "@/components/client/campaign-setup-wizard";
 import HeyReachCampaignIntelligence from "./heyreach-campaign-intelligence";
 
@@ -192,6 +192,31 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
           campaignName={intel.name}
           onClose={() => setIntel(null)}
         />
+      )}
+    </div>
+  );
+}
+
+export function HeyReachWorkspace({ projectId, actorEmail, canManage = false, initialView = "dashboard" }: { projectId: string; actorEmail: string; canManage?: boolean; initialView?: "dashboard" | "campaigns" }) {
+  const [view, setView] = useState<"dashboard" | "campaigns">(initialView);
+  const [campaignsMounted, setCampaignsMounted] = useState(initialView === "campaigns");
+  return (
+    <div className="space-y-4">
+      <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
+        <button onClick={() => setView("dashboard")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${view === "dashboard" ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+          <BarChart3 size={14} /> Dashboard
+        </button>
+        <button onClick={() => { setCampaignsMounted(true); setView("campaigns"); }} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${view === "campaigns" ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+          <Megaphone size={14} /> Campaigns
+        </button>
+      </div>
+      <div style={{ display: view === "dashboard" ? undefined : "none" }}>
+        <HeyReachDashboard projectId={projectId} actorEmail={actorEmail} />
+      </div>
+      {campaignsMounted && (
+        <div style={{ display: view === "campaigns" ? undefined : "none" }}>
+          <HeyReachCampaigns projectId={projectId} actorEmail={actorEmail} canManage={canManage} />
+        </div>
       )}
     </div>
   );

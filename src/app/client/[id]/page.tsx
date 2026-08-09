@@ -22,7 +22,7 @@ import { isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, isClev
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { PipelineStepper } from "@/components/pipeline-stepper";
 import { canWriteClient } from "@/lib/admin-tabs";
-import { HeyReachDashboard, HeyReachCampaigns } from "@/components/heyreach/heyreach-client-view";
+import { HeyReachWorkspace } from "@/components/heyreach/heyreach-client-view";
 import { LinkedInInbox } from "@/components/heyreach/linkedin-inbox";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { fireSideCannons } from "@/lib/confetti-side-cannons";
@@ -54,7 +54,7 @@ const MONTH_OPTIONS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-const DEFERRED_PANEL_TABS = ["campaigns", "linkedin-campaigns", "lead-building", "verified-accounts", "watchlist", "look-a-like", "intelligence", "inbox", "templates", "reports", "mailboxes", "meetings"] as const;
+const DEFERRED_PANEL_TABS = ["campaigns", "linkedin", "lead-building", "verified-accounts", "watchlist", "look-a-like", "intelligence", "inbox", "templates", "reports", "mailboxes", "meetings"] as const;
 
 // Compact client logo for the collapsed sub-sidebar, so the user still knows which
 // client they're in. Falls back through logoUrl → Clearbit → favicon → initial avatar.
@@ -222,8 +222,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const searchParams = useSearchParams();
   const initialTab = (() => {
     const t = searchParams.get("tab");
-    const allowed = ["meetings", "campaigns", "linkedin-campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "watchlist", "look-a-like", "intelligence", "templates", "reports", "mailboxes", "onboarding"] as const;
+    const allowed = ["meetings", "campaigns", "linkedin", "linkedin-campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "watchlist", "look-a-like", "intelligence", "templates", "reports", "mailboxes", "onboarding"] as const;
     const resolved = (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
+    if (resolved === "linkedin-campaigns") return "linkedin" as const;
     return resolved === "accounts" || resolved === "leads" ? "lead-building" as const : resolved;
   })();
   const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "linkedin-campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "look-a-like" | "intelligence" | "templates" | "reports" | "mailboxes" | "onboarding" | "linkedin" | "settings">(initialTab);
@@ -698,7 +699,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               {([
                 { key: "meetings" as const, label: "Meeting Details", icon: Calendar, count: records.length },
                 { key: "campaigns" as const, label: "Email Campaign", icon: Megaphone, count: (project?.smartleadCampaignIds || []).length || undefined },
-                ...(isPod ? [{ key: "linkedin-campaigns" as const, label: "LinkedIn Campaign", icon: Users }] : []),
+                ...(isPod ? [{ key: "linkedin" as const, label: "LinkedIn", icon: Users }] : []),
                 { key: "inbox" as const, label: "Inbox", icon: Inbox },
                 { key: "lead-building" as const, label: "Data Building", icon: Building2 },
                 ...(isPod ? [{ key: "verified-accounts" as const, label: "Verified Database", icon: BadgeCheck }] : []),
@@ -707,7 +708,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 { key: "intelligence" as const, label: "Account Intelligence", icon: Sparkles },
                 { key: "templates" as const, label: "Templates", icon: FileText },
                 { key: "reports" as const, label: "Reports", icon: BarChart3 },
-                ...(isPod ? [{ key: "linkedin" as const, label: "LinkedIn", icon: Users }] : []),
                 { key: "mailboxes" as const, label: "Mailboxes", icon: Mail },
                 ...(canViewOnboarding ? [{ key: "onboarding" as const, label: "Onboarding", icon: ClipboardCheck }] : []),
                 { key: "settings" as const, label: "Settings", icon: SettingsIcon },
@@ -1463,12 +1463,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         )}
 
-        {project && isPod && mountedTabs.has("linkedin-campaigns") && (
-          <div style={{ display: activeTab === "linkedin-campaigns" ? undefined : "none" }} className="space-y-4">
-            <HeyReachCampaigns projectId={project.id} actorEmail={user?.email || ""} canManage={isAdmin} />
-          </div>
-        )}
-
         {project && mountedTabs.has("lead-building") && (
           <div style={{ display: activeTab === "lead-building" ? undefined : "none" }} className="space-y-3">
             <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
@@ -1569,9 +1563,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         )}
 
-        {project && mountedTabs.has("linkedin") && (
+        {project && isPod && mountedTabs.has("linkedin") && (
           <div style={{ display: activeTab === "linkedin" ? undefined : "none" }}>
-            <HeyReachDashboard projectId={project.id} actorEmail={user?.email || ""} />
+            <HeyReachWorkspace projectId={project.id} actorEmail={user?.email || ""} canManage={isAdmin} />
           </div>
         )}
 
@@ -1638,7 +1632,7 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
   const TAB_DESCRIPTIONS: Record<PortalTab, string> = {
     meetings: "Scheduled meetings, contacts, and meeting summaries",
     campaigns: "Live campaign stats (Leads, Sent, Reply, Bounced)",
-    "linkedin-campaigns": "LinkedIn (HeyReach) outreach campaigns & intelligence",
+    "linkedin-campaigns": "LinkedIn dashboard, outreach campaigns & intelligence",
     inbox: "All replies received across campaigns, with categories",
     accounts: "Verified accounts & leads (read-only) for this client",
     leads: "Account & lead data building (read-only) for this client",

@@ -50,7 +50,7 @@ export const PORTAL_TAB_DEFAULTS: PortalTab[] = ["meetings", "onboarding"];
 export const PORTAL_TAB_LABELS: Record<PortalTab, string> = {
   meetings: "Meeting Details",
   campaigns: "Email Campaign",
-  "linkedin-campaigns": "LinkedIn Campaign",
+  "linkedin-campaigns": "LinkedIn",
   inbox: "Inbox",
   accounts: "Verified Database",
   leads: "Data Building",
