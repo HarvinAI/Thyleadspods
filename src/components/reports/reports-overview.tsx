@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Send, MessageSquare, ThumbsUp, Calendar, DollarSign, RefreshCw, Download, Loader2, Users as UsersIcon, Activity, Megaphone, FileText, Building2, AlertTriangle } from "lucide-react";
+import { Send, MessageSquare, ThumbsUp, Calendar, DollarSign, RefreshCw, Download, Loader2, Users as UsersIcon, Activity, Megaphone, FileText, Building2, AlertTriangle, Lightbulb, TrendingUp, Target } from "lucide-react";
 
 type RangePreset = "7d" | "14d" | "30d" | "90d";
 
@@ -336,15 +336,21 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
 function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampaign: (projectId: string, localId: string | null) => void }) {
   const kpis = data.kpis;
   const tiles = [
-    { label: "Emails Sent", value: fmtInt(kpis.emailsSent), accent: "indigo" as const, icon: Send },
-    { label: "Reply Rate", value: fmtPct(kpis.replyRate), accent: "violet" as const, icon: MessageSquare },
-    { label: "Positive Reply Rate", value: fmtPct(kpis.positiveReplyRate), accent: "emerald" as const, icon: ThumbsUp },
-    { label: "Meetings Booked", value: fmtInt(kpis.meetingsBooked), accent: "amber" as const, icon: Calendar },
-    { label: "In Pipeline", value: fmtInt(kpis.pipelineGenerated), accent: "rose" as const, icon: DollarSign },
+    { label: "Emails Sent", value: fmtInt(kpis.emailsSent), hint: "in this period", accent: "indigo" as const, icon: Send },
+    { label: "Reply Rate", value: fmtPct(kpis.replyRate), hint: "replied of sent", accent: "violet" as const, icon: MessageSquare },
+    { label: "Positive Reply Rate", value: fmtPct(kpis.positiveReplyRate), hint: "interested of sent", accent: "emerald" as const, icon: ThumbsUp },
+    { label: "Meetings Booked", value: fmtInt(kpis.meetingsBooked), hint: "from replies", accent: "amber" as const, icon: Calendar },
+    { label: "In Pipeline", value: fmtInt(kpis.pipelineGenerated), hint: "queued, not yet sent", accent: "rose" as const, icon: DollarSign },
   ];
 
   return (
     <div className="space-y-4">
+      <TabHead
+        icon={Activity}
+        title="Summary"
+        desc="The headline numbers for this period — how much you sent and what came back."
+        takeaway={<>You sent <strong className="font-bold text-slate-900">{fmtInt(kpis.emailsSent)}</strong> emails, got a <strong className="font-bold text-slate-900">{fmtPct(kpis.replyRate)}</strong> reply rate{kpis.positiveReplyRate > 0 ? <> (<strong className="font-bold text-emerald-700">{fmtPct(kpis.positiveReplyRate)}</strong> positive)</> : null}, and booked <strong className="font-bold text-slate-900">{fmtInt(kpis.meetingsBooked)}</strong> meeting{kpis.meetingsBooked === 1 ? "" : "s"}.</>}
+      />
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {tiles.map((t) => <KpiCard key={t.label} {...t} />)}
       </div>
@@ -454,7 +460,7 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
   );
 }
 
-function KpiCard({ label, value, accent, icon: Icon }: { label: string; value: string; accent: "violet" | "indigo" | "sky" | "emerald" | "amber" | "rose"; icon: React.ComponentType<{ size?: number; className?: string }> }) {
+function KpiCard({ label, value, hint, accent, icon: Icon }: { label: string; value: string; hint?: string; accent: "violet" | "indigo" | "sky" | "emerald" | "amber" | "rose"; icon: React.ComponentType<{ size?: number; className?: string }> }) {
   const accentMap: Record<string, string> = {
     violet: "bg-violet-50 text-violet-700",
     indigo: "bg-indigo-50 text-indigo-700",
@@ -470,6 +476,7 @@ function KpiCard({ label, value, accent, icon: Icon }: { label: string; value: s
         <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${accentMap[accent]}`}><Icon size={13} /></span>
       </div>
       <p className="text-[26px] font-extrabold text-slate-900 tabular-nums leading-none mt-2.5">{value}</p>
+      {hint && <p className="text-[10.5px] text-slate-400 mt-1.5">{hint}</p>}
     </div>
   );
 }
@@ -701,11 +708,20 @@ function CampaignsTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCam
     return out;
   }, [data.campaignsFull, sort]);
 
+  const totalSent = useMemo(() => data.campaignsFull.reduce((s, c) => s + c.sent, 0), [data.campaignsFull]);
+  const bestCampaign = useMemo(() => [...data.campaignsFull].filter((c) => c.sent > 0).sort((a, b) => b.replyRate - a.replyRate)[0] || null, [data.campaignsFull]);
+
   if (sorted.length === 0) {
     return <EmptyState icon={Activity} title="No campaigns yet" hint="Link a campaign to a client to see metrics here." />;
   }
   return (
     <div className="space-y-3">
+      <TabHead
+        icon={Megaphone}
+        title="Campaigns"
+        desc="Every campaign side by side — volume sent, and how many replied, went positive, bounced, or unsubscribed."
+        takeaway={<><strong className="font-bold text-slate-900">{sorted.length}</strong> campaign{sorted.length === 1 ? "" : "s"} sent <strong className="font-bold text-slate-900">{fmtInt(totalSent)}</strong> emails.{bestCampaign ? <> Best performer: <strong className="font-bold text-slate-900">{bestCampaign.name}</strong> at <strong className="font-bold text-emerald-700">{fmtPct(bestCampaign.replyRate)}</strong> reply rate.</> : null}</>}
+      />
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h3 className="text-[13px] font-bold text-slate-900">All campaigns ({sorted.length})</h3>
         <div className="inline-flex items-center gap-1">
@@ -767,8 +783,17 @@ function AccountsTab({ data, onOpen }: { data: ReportPayload; onOpen: (projectId
     { label: "Low Priority", value: b.byBand.low, color: "bg-rose-50 text-rose-700" },
     { label: "Unscored", value: b.byBand.none, color: "bg-slate-100 text-slate-600" },
   ];
+  const strongFit = b.byBand.high + b.byBand.good;
+  const strongPct = b.total ? Math.round((strongFit / b.total) * 100) : 0;
+  const topIndustry = b.byIndustry[0];
   return (
     <div className="space-y-3">
+      <TabHead
+        icon={Building2}
+        title="Accounts"
+        desc="Your target companies, grouped by fit score — plus how they split by industry and location."
+        takeaway={<><strong className="font-bold text-slate-900">{fmtInt(b.total)}</strong> accounts — <strong className="font-bold text-emerald-700">{fmtInt(strongFit)}</strong> are strong-fit (<strong className="font-bold text-slate-900">{strongPct}%</strong> High Priority or Good Fit).{topIndustry ? <> Biggest industry: <strong className="font-bold text-slate-900">{topIndustry.label}</strong>.</> : null}</>}
+      />
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {bandTiles.map((t) => (
           <div key={t.label} className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm">
@@ -821,8 +846,19 @@ function LeadsTab({ data }: { data: ReportPayload }) {
     { label: "Positive rate", sub: "of replies", value: posOfReplied, color: "#22c55e" },
     { label: "Meeting rate", sub: "of positives", value: mtgOfPositive, color: "#f59e0b" },
   ];
+  const weakest = useMemo(() => {
+    const hops = steps.slice(1).map((s, i) => ({ from: steps[i].label, to: s.label, rate: steps[i].value ? (s.value / steps[i].value) * 100 : 0, prev: steps[i].value }));
+    return hops.filter((h) => h.prev > 0).sort((a, b) => a.rate - b.rate)[0] || null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [f.totalLeads, f.sent, f.replied, f.positive, f.meetings]);
   return (
     <div className="space-y-3">
+      <TabHead
+        icon={UsersIcon}
+        title="Leads"
+        desc="How your leads move from uploaded, to contacted, to a booked meeting — and where they fall off."
+        takeaway={<><strong className="font-bold text-slate-900">{fmtInt(f.totalLeads)}</strong> leads → <strong className="font-bold text-slate-900">{fmtInt(f.sent)}</strong> contacted → <strong className="font-bold text-amber-700">{fmtInt(f.meetings)}</strong> meeting{f.meetings === 1 ? "" : "s"}.{weakest ? <> Biggest drop-off: <strong className="font-bold text-slate-900">{weakest.from} → {weakest.to}</strong> (only <strong className="font-bold text-rose-600">{fmtPct(weakest.rate)}</strong> carry through).</> : null}</>}
+      />
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
         {steps.map((s) => (
           <div key={s.label} className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
@@ -885,8 +921,16 @@ function PersonasTab({ data }: { data: ReportPayload }) {
     return <EmptyState icon={UsersIcon} title="No persona data yet" hint="Upload leads with a Job Title column (or sync from Google Sheet) — we'll group them automatically." />;
   }
   const totalLeads = data.personas.reduce((s, p) => s + p.count, 0) || 1;
+  const topPersona = [...data.personas].sort((a, b) => b.count - a.count)[0];
+  const topShare = topPersona ? Math.round((topPersona.count / totalLeads) * 100) : 0;
   return (
     <div className="space-y-3">
+      <TabHead
+        icon={Target}
+        title="Personas"
+        desc="Who your leads actually are — grouped automatically from their job titles."
+        takeaway={topPersona ? <>Your biggest audience is <strong className="font-bold text-slate-900">{topPersona.label}</strong> — <strong className="font-bold text-slate-900">{topShare}%</strong> of {fmtInt(totalLeads)} classified leads, across <strong className="font-bold text-slate-900">{data.personas.length}</strong> persona group{data.personas.length === 1 ? "" : "s"}.</> : undefined}
+      />
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
         <h3 className="text-[13px] font-bold text-slate-900 mb-3">Lead Personas ({data.personas.length})</h3>
         <p className="text-[10.5px] text-slate-400 mb-3">Grouped from job titles in uploaded leads. {fmtInt(totalLeads)} leads classified.</p>
@@ -935,7 +979,15 @@ function AnglesTab({ data }: { data: ReportPayload }) {
   if (data.topAngles.length === 0) {
     if (data.topSubjects.length > 0) {
       const max = Math.max(1, ...data.topSubjects.map((s) => s.replyRate));
+      const bestSubject = [...data.topSubjects].sort((a, b) => b.replyRate - a.replyRate)[0];
       return (
+        <div className="space-y-3">
+          <TabHead
+            icon={MessageSquare}
+            title="Angles"
+            desc="No explicit angles set yet — so here are the subject-line hooks that earned the most replies."
+            takeaway={bestSubject ? <>Your best hook so far is <strong className="font-bold text-slate-900">“{bestSubject.subject}”</strong> at <strong className="font-bold text-emerald-700">{fmtPct(bestSubject.replyRate)}</strong> reply rate.</> : undefined}
+          />
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
           <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
             <h3 className="text-[13px] font-bold text-slate-900">Messaging Themes that Worked</h3>
@@ -956,12 +1008,20 @@ function AnglesTab({ data }: { data: ReportPayload }) {
             ))}
           </ul>
         </div>
+        </div>
       );
     }
     return <EmptyState icon={MessageSquare} title="No angles configured" hint="Add angles to your campaigns (comma-separated), or push live sequences — we'll surface the winning hooks here." />;
   }
+  const bestAngle = [...data.topAngles].filter((a) => a.sent > 0).sort((a, b) => b.replyRate - a.replyRate)[0];
   return (
     <div className="space-y-3">
+      <TabHead
+        icon={MessageSquare}
+        title="Angles"
+        desc="Which messaging angles get replies — engagement split across each campaign's angles."
+        takeaway={bestAngle ? <>Your top hook is <strong className="font-bold text-slate-900">{bestAngle.angle}</strong> at <strong className="font-bold text-emerald-700">{fmtPct(bestAngle.replyRate)}</strong> reply rate. Reuse it when you re-run campaigns.</> : undefined}
+      />
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
         <h3 className="text-[13px] font-bold text-slate-900 mb-3">All Angles ({data.topAngles.length})</h3>
         <table className="w-full text-[12px]">
@@ -998,8 +1058,15 @@ function StoriesTab({ data }: { data: ReportPayload }) {
   if (data.stories.length === 0 && data.topSubjects.length === 0) {
     return <EmptyState icon={FileText} title="No sequence data yet" hint="Push sequences live from any linked campaign — we'll surface the subject lines and step coverage here." />;
   }
+  const bestStorySubject = [...data.topSubjects].sort((a, b) => b.replyRate - a.replyRate)[0];
   return (
     <div className="space-y-3">
+      <TabHead
+        icon={FileText}
+        title="Stories"
+        desc="The subject lines and sequence steps behind your outreach — what you're actually saying, and where."
+        takeaway={bestStorySubject ? <>Your best-opening subject is <strong className="font-bold text-slate-900">“{bestStorySubject.subject}”</strong> at <strong className="font-bold text-emerald-700">{fmtPct(bestStorySubject.replyRate)}</strong> reply{data.stories.length > 0 ? <>, across <strong className="font-bold text-slate-900">{data.stories.length}</strong> sequence step{data.stories.length === 1 ? "" : "s"}</> : null}.</> : (data.stories.length > 0 ? <>Sequence performance across <strong className="font-bold text-slate-900">{data.stories.length}</strong> step{data.stories.length === 1 ? "" : "s"}.</> : undefined)}
+      />
       {data.topSubjects.length > 0 && (
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
           <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
@@ -1070,8 +1137,17 @@ function MeetingsTab({ data, onOpenClient }: { data: ReportPayload; onOpenClient
   if (data.meetingsList.length === 0 && totalMeetings === 0) {
     return <EmptyState icon={Calendar} title="No meetings logged yet" hint="Meetings appear here automatically as you log them on the Meeting Details tab." />;
   }
+  const topOutcome = [...outcomes].sort((a, b) => b.value - a.value)[0];
+  const conv = data.meetingsConversion;
+  const completedPct = conv.booked ? Math.round((conv.completed / conv.booked) * 100) : 0;
   return (
     <div className="space-y-4">
+      <TabHead
+        icon={Calendar}
+        title="Meetings"
+        desc="Every meeting booked from your outreach — how they landed, and which rep drove them."
+        takeaway={<><strong className="font-bold text-slate-900">{fmtInt(totalMeetings)}</strong> meeting{totalMeetings === 1 ? "" : "s"}{conv.booked > 0 ? <> — <strong className="font-bold text-emerald-700">{completedPct}%</strong> completed</> : null}.{topOutcome && topOutcome.value > 0 ? <> Most common outcome: <strong className="font-bold text-slate-900">{topOutcome.label}</strong>.</> : null}</>}
+      />
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
         {outcomes.map((o) => {
           const share = totalMeetings ? Math.round((o.value / totalMeetings) * 100) : 0;
@@ -1172,8 +1248,19 @@ function TrendsTab({ data }: { data: ReportPayload }) {
   const w = data.weeklyTrend;
   const weeklySeries = { labels: w.labels, isoDates: w.labels, sent: w.sent, opens: w.opens, replies: w.replies, meetings: w.meetings };
   const series = view === "weekly" ? weeklySeries : data.trend;
+  const repArr = data.trend.replies;
+  const half = Math.floor(repArr.length / 2);
+  const firstHalf = repArr.slice(0, half).reduce((s, v) => s + v, 0);
+  const secondHalf = repArr.slice(half).reduce((s, v) => s + v, 0);
+  const dir = secondHalf > firstHalf ? { word: "rising", cls: "text-emerald-700" } : secondHalf < firstHalf ? { word: "cooling off", cls: "text-rose-600" } : { word: "holding steady", cls: "text-slate-900" };
   return (
     <div className="space-y-3">
+      <TabHead
+        icon={TrendingUp}
+        title="Trends"
+        desc="How sending, replies, and meetings move over time — plus the best days and hours to reach people."
+        takeaway={repArr.length > 1 ? <>Replies are <strong className={`font-bold ${dir.cls}`}>{dir.word}</strong> over the last <strong className="font-bold text-slate-900">{data.trend.labels.length}</strong> days. Use the timing panels below to pick when to send.</> : undefined}
+      />
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
           <div className="flex items-center gap-2.5">
@@ -1614,6 +1701,24 @@ function TimingBreakdownPanel({ title, subtitle, buckets, tabs }: { title?: stri
       </div>
       <div className="px-5 py-2.5 border-t border-slate-200 bg-slate-50/60 text-[10.5px] text-slate-500">
         <strong className="text-[#6800FF]">Peak hour</strong> highlighted in violet on the distribution bar. Backup hours = the next 3 most-active windows.
+      </div>
+    </div>
+  );
+}
+
+function TabHead({ icon: Icon, title, desc, takeaway }: { icon: React.ComponentType<{ size?: number; className?: string }>; title: string; desc: string; takeaway?: React.ReactNode }) {
+  return (
+    <div className="bg-gradient-to-r from-[#f7f3ff] via-white to-white border border-slate-200 rounded-2xl p-4 flex items-start gap-3 shadow-sm">
+      <span className="w-10 h-10 rounded-xl bg-[#6800FF]/10 text-[#6800FF] flex items-center justify-center shrink-0"><Icon size={19} /></span>
+      <div className="min-w-0">
+        <h2 className="text-[16px] font-bold text-slate-900 leading-tight">{title}</h2>
+        <p className="text-[12px] text-slate-500 mt-0.5">{desc}</p>
+        {takeaway && (
+          <p className="text-[12.5px] text-slate-700 mt-2 inline-flex items-start gap-1.5">
+            <Lightbulb size={14} className="text-amber-500 shrink-0 mt-[1px]" />
+            <span>{takeaway}</span>
+          </p>
+        )}
       </div>
     </div>
   );
