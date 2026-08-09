@@ -144,6 +144,7 @@ function DncSection({ projectId, actorEmail }: { projectId: string; actorEmail: 
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [err, setErr] = useState("");
+  const [msg, setMsg] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async () => {
@@ -156,30 +157,39 @@ function DncSection({ projectId, actorEmail }: { projectId: string; actorEmail: 
 
   useEffect(() => { void load(); }, [load]);
 
-  async function post(payload: Record<string, unknown>) {
-    setBusy(true); setErr("");
+  async function post(payload: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+    setBusy(true); setErr(""); setMsg("");
     try {
       const r = await fetch("/api/accounts/dnc", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, ...payload }) });
       const j = await r.json();
-      if (!r.ok) { setErr(j.error || "Failed"); return; }
+      if (!r.ok) { setErr(j.error || "Failed"); return null; }
       if (Array.isArray(j.manualDnc)) setList(j.manualDnc);
-    } catch (e) { setErr(e instanceof Error ? e.message : "Network error"); }
+      return j;
+    } catch (e) { setErr(e instanceof Error ? e.message : "Network error"); return null; }
     finally { setBusy(false); }
   }
 
   async function add() {
     const raw = input.trim();
     if (!raw) return;
-    await post({ add: [raw] });
-    setInput("");
+    const j = await post({ add: [raw] });
+    if (j) {
+      const added = Number(j.added) || 0;
+      setInput("");
+      setMsg(added > 0 ? `Added ${added} domain${added === 1 ? "" : "s"} to the Do-Not-Contact list.` : "Those domains were already on the list.");
+    }
   }
 
   async function onFile(file: File) {
     const text = await file.text();
-    if (text.trim()) await post({ add: [text] });
+    if (text.trim()) {
+      const j = await post({ add: [text] });
+      if (j) { const added = Number(j.added) || 0; setMsg(added > 0 ? `Added ${added} domain${added === 1 ? "" : "s"} from ${file.name}.` : "No new domains found in that file."); }
+    }
     if (fileRef.current) fileRef.current.value = "";
   }
 
+  const detectedCount = useMemo(() => new Set(input.split(/[\s,;\n\r\t]+/g).map((t) => t.trim()).filter(Boolean)).size, [input]);
   const filtered = useMemo(() => (search ? list.filter((d) => d.includes(search.toLowerCase())) : list), [list, search]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
@@ -199,27 +209,36 @@ function DncSection({ projectId, actorEmail }: { projectId: string; actorEmail: 
       </div>
 
       <div className="px-5 py-4 space-y-3">
-        <div className="flex items-center gap-2 flex-wrap">
-          <input
+        <div>
+          <textarea
             value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") void add(); }}
-            placeholder="Add domains — e.g. groww.in, acme.com"
-            className="flex-1 min-w-[220px] px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+            onChange={(e) => { setInput(e.target.value); if (msg) setMsg(""); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void add(); } }}
+            rows={3}
+            placeholder={"Paste one or many domains — one per line, or separated by commas/spaces.\ne.g.\ngroww.in\nacme.com, example.org"}
+            className="w-full px-3 py-2.5 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 resize-y font-mono leading-relaxed"
           />
-          <button onClick={add} disabled={busy || !input.trim()} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg">
-            {busy ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add
-          </button>
-          <button onClick={() => fileRef.current?.click()} disabled={busy} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg">
-            <UploadCloud size={14} /> Upload list
-          </button>
-          <input ref={fileRef} type="file" accept=".csv,.txt" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); }} />
-          <div className="relative flex-1 min-w-[180px]">
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search domains…" className="w-full pl-8 pr-3 py-2 text-[12.5px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-[#6800FF]" />
+          <div className="flex items-center justify-between gap-2 flex-wrap mt-2">
+            <span className="text-[11.5px] text-slate-400">
+              {detectedCount > 0 ? <><strong className="text-slate-600">{detectedCount}</strong> domain{detectedCount === 1 ? "" : "s"} detected · <span className="text-slate-400">⌘/Ctrl + Enter to add</span></> : "Paste a whole list at once — duplicates are ignored automatically."}
+            </span>
+            <div className="flex items-center gap-2">
+              <button onClick={() => fileRef.current?.click()} disabled={busy} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg">
+                <UploadCloud size={14} /> Upload file
+              </button>
+              <button onClick={add} disabled={busy || detectedCount === 0} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg">
+                {busy ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add{detectedCount > 0 ? ` ${detectedCount}` : ""}
+              </button>
+            </div>
           </div>
+          <input ref={fileRef} type="file" accept=".csv,.txt" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); }} />
+        </div>
+        <div className="relative">
+          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search domains…" className="w-full pl-8 pr-3 py-2 text-[12.5px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-[#6800FF]" />
         </div>
         {err && <p className="text-[12px] text-rose-600">{err}</p>}
+        {msg && <p className="text-[12px] text-emerald-600">{msg}</p>}
 
         {loading ? (
           <div className="py-10 text-center text-slate-400"><Loader2 size={16} className="animate-spin inline" /></div>
