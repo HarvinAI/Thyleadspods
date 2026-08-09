@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, RefreshCw, Save, ChevronRight, ChevronDown, LayoutGrid, List as ListIcon, Mail, UserSquare, UserRound, CalendarDays, Folder, FolderPlus, FolderOpen, Check, TrendingUp } from "lucide-react";
+import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, RefreshCw, Save, ChevronRight, ChevronLeft, ChevronDown, LayoutGrid, List as ListIcon, Mail, UserSquare, UserRound, CalendarDays, Folder, FolderPlus, FolderOpen, Check, TrendingUp } from "lucide-react";
 import { htmlToPlainPreview, parseEmailFile, templateBodyToHtml, readableTextToHtml, type Temperature } from "@/lib/templates-helpers";
 import RichBody from "@/components/rich-body-editor";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
@@ -309,7 +309,6 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
     return entries;
   }, [filtered, groupBy, folderOf]);
 
-  const visibleShelves = useMemo(() => activeShelf ? shelves.filter(([label]) => label === activeShelf) : shelves, [shelves, activeShelf]);
 
   async function deleteTemplate(t: TemplateRow) {
     if (!confirm(`Delete template "${t.name}"? This can't be undone.`)) return;
@@ -319,55 +318,27 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
   }
 
   const openEdit = (t: TemplateRow) => { setEditing(t); setEditorOpen(true); };
-  const gridCls = "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+  const gridCls = "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3";
   const folderProps = { folders, onToggleFolder: toggleTemplateInFolder, onCreateFolderWith: (templateId: string) => setFolderModal({ open: true, templateId }) };
 
+  const isFiltering = !!search.trim() || segmentFilter !== "all" || personaFilter !== "all" || authorFilter !== "all" || statusFilter !== "all" || folderFilter !== "all";
+  const activeShelfItems = activeShelf ? (shelves.find(([l]) => l === activeShelf)?.[1] ?? []) : null;
+  const groupIcon = (size: number) => groupBy === "folder" ? <Folder size={size} /> : groupBy === "campaign" ? <Megaphone size={size} /> : groupBy === "segment" ? <LayoutGrid size={size} /> : <UserSquare size={size} />;
+  const clearAllFilters = () => { setSearch(""); setSegmentFilter("all"); setPersonaFilter("all"); setAuthorFilter("all"); setStatusFilter("all"); setFolderFilter("all"); setActiveShelf(null); };
+
   return (
-    <div className="space-y-6">
-      {/* ── Hero ── */}
-      <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-[#f5f0ff] via-white to-[#fff4ec] px-6 py-9">
-        <div className="pointer-events-none absolute inset-0 opacity-[0.55]" style={{ backgroundImage: "radial-gradient(circle at 18% 20%, rgba(104,0,255,0.10), transparent 45%), radial-gradient(circle at 85% 80%, rgba(249,115,22,0.10), transparent 45%)" }} />
-        <div className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 hidden xl:block opacity-70"><PaperMock tilt="-8deg" /></div>
-        <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 hidden xl:block opacity-70"><PaperMock tilt="8deg" /></div>
-        <div className="relative max-w-3xl mx-auto text-center">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6800FF] bg-white/70 border border-[#6800FF]/15 rounded-full px-3 py-1 mb-3"><FileText size={12} /> Template Library</span>
-          <h1 className="text-[25px] font-extrabold text-slate-900 tracking-tight">Every email, organized by who it&apos;s for.</h1>
-          <p className="text-[13px] text-slate-500 mt-2">Browse {clientName}&apos;s templates by segment, persona, or author — or write a fresh one.</p>
-          <div className="mt-6 flex items-center gap-1 bg-white border border-slate-200 rounded-2xl shadow-sm p-1.5 max-w-2xl mx-auto">
-            <select value={segmentFilter} onChange={(e) => setSegmentFilter(e.target.value)} className="shrink-0 text-[12.5px] font-medium text-slate-600 bg-transparent px-2.5 py-2 rounded-lg hover:bg-slate-50 focus:outline-none border-r border-slate-100 max-w-[130px]">
-              <option value="all">All segments</option>
-              {segmentOptions.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-            <select value={personaFilter} onChange={(e) => setPersonaFilter(e.target.value)} className="shrink-0 text-[12.5px] font-medium text-slate-600 bg-transparent px-2.5 py-2 rounded-lg hover:bg-slate-50 focus:outline-none border-r border-slate-100 max-w-[130px]">
-              <option value="all">All personas</option>
-              {personaOptions.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, subject, or content" className="flex-1 min-w-0 px-3 py-2 text-[13px] bg-transparent focus:outline-none" />
-            <button className="shrink-0 w-10 h-10 rounded-xl bg-[#f97316] hover:bg-[#ea6a0c] text-white flex items-center justify-center transition-colors"><Search size={17} /></button>
+    <div className="space-y-4">
+      {/* ── Compact header ── */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#6800FF] to-[#9a4dff] text-white flex items-center justify-center shrink-0 shadow-sm"><FileText size={20} /></span>
+          <div className="min-w-0">
+            <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Template Library</h1>
+            <p className="text-[12.5px] text-slate-500 truncate">{templates.length} template{templates.length === 1 ? "" : "s"} · {clientName}</p>
           </div>
-        </div>
-      </div>
-
-      {syncError && <div className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11.5px] text-amber-900">Sync error: {syncError}</div>}
-
-      {/* ── Filter row ── */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2 flex-wrap">
-          <FilterSelect value={segmentFilter} onChange={setSegmentFilter} icon="segment" options={[["all", "All segments"], ...segmentOptions.map((s) => [s, s] as [string, string])]} />
-          <FilterSelect value={personaFilter} onChange={setPersonaFilter} icon="persona" options={[["all", "All personas"], ...personaOptions.map((p) => [p, p] as [string, string])]} />
-          <FilterSelect value={authorFilter} onChange={setAuthorFilter} icon="author" options={[["all", "All authors"], ...authorOptions.map(([e, l]) => [e, l] as [string, string])]} />
-          <FilterSelect value={statusFilter} onChange={(v) => setStatusFilter(v as typeof statusFilter)} options={[["all", "Any status"], ["active", "Active"], ["paused", "Paused"], ["draft", "Draft"]]} />
-          {(segmentFilter !== "all" || personaFilter !== "all" || authorFilter !== "all" || statusFilter !== "all") && (
-            <button onClick={() => { setSegmentFilter("all"); setPersonaFilter("all"); setAuthorFilter("all"); setStatusFilter("all"); }} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg">Clear <X size={12} /></button>
-          )}
         </div>
         <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden">
-            {(["persona", "segment", "campaign", "folder"] as const).map((g) => (
-              <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-2.5 py-1.5 text-[12px] font-semibold transition-colors capitalize ${groupBy === g ? "bg-[#6800FF] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}>{g}</button>
-            ))}
-          </div>
-          <div className="inline-flex items-center gap-0.5 border border-slate-200 rounded-lg p-0.5">
+          <div className="inline-flex items-center gap-0.5 border border-slate-200 rounded-lg p-0.5 bg-white">
             <button onClick={() => setViewMode("grid")} title="Grid" className={`w-8 h-8 rounded-md flex items-center justify-center ${viewMode === "grid" ? "bg-slate-800 text-white" : "text-slate-500 hover:bg-slate-100"}`}><LayoutGrid size={14} /></button>
             <button onClick={() => setViewMode("list")} title="List" className={`w-8 h-8 rounded-md flex items-center justify-center ${viewMode === "list" ? "bg-slate-800 text-white" : "text-slate-500 hover:bg-slate-100"}`}><ListIcon size={14} /></button>
           </div>
@@ -376,79 +347,131 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
         </div>
       </div>
 
-      {/* ── Active filter chips ── */}
-      {(segmentFilter !== "all" || personaFilter !== "all" || authorFilter !== "all") && (
-        <div className="flex items-center gap-1.5 flex-wrap -mt-3">
-          {segmentFilter !== "all" && <FilterChip label={`Segment: ${segmentFilter}`} onClear={() => setSegmentFilter("all")} />}
-          {personaFilter !== "all" && <FilterChip label={`Persona: ${personaFilter}`} onClear={() => setPersonaFilter("all")} />}
-          {authorFilter !== "all" && <FilterChip label={`Author: ${authorLabel(authorFilter)}`} onClear={() => setAuthorFilter("all")} />}
+      {/* ── Search + filters ── */}
+      <div className="flex items-center gap-2 flex-wrap bg-white border border-slate-200 rounded-xl p-2 shadow-sm">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, subject, or content…" className="w-full pl-9 pr-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:bg-white" />
+          {search && <button onClick={() => setSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"><X size={14} /></button>}
         </div>
-      )}
-
-      {/* ── My Folders ── */}
-      <div className="flex items-center gap-2 flex-wrap -mt-2">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-0.5"><FolderOpen size={13} /> My Folders</span>
-        <FolderTab active={folderFilter === "all"} label="All templates" count={templates.length} onClick={() => setFolderFilter("all")} />
-        {folders.map((f) => (
-          <FolderTab
-            key={f.id}
-            active={folderFilter === f.id}
-            label={f.name}
-            count={f.templateIds.length}
-            onClick={() => setFolderFilter(f.id)}
-            onDelete={() => deleteFolder(f.id)}
-          />
-        ))}
-        <FolderTab active={folderFilter === "unfiled"} label="Unfiled" muted onClick={() => setFolderFilter("unfiled")} />
-        <button onClick={() => setFolderModal({ open: true, templateId: null })} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#6800FF] bg-[#f6f0ff] border border-[#6800FF]/25 hover:bg-[#efe6ff] hover:border-[#6800FF]/40 rounded-lg transition-colors">
-          <FolderPlus size={13} /> New folder
-        </button>
+        <FilterSelect value={segmentFilter} onChange={setSegmentFilter} icon="segment" options={[["all", "All segments"], ...segmentOptions.map((s) => [s, s] as [string, string])]} />
+        <FilterSelect value={personaFilter} onChange={setPersonaFilter} icon="persona" options={[["all", "All personas"], ...personaOptions.map((p) => [p, p] as [string, string])]} />
+        <FilterSelect value={authorFilter} onChange={setAuthorFilter} icon="author" options={[["all", "All authors"], ...authorOptions.map(([e, l]) => [e, l] as [string, string])]} />
+        <FilterSelect value={statusFilter} onChange={(v) => setStatusFilter(v as typeof statusFilter)} options={[["all", "Any status"], ["active", "Active"], ["paused", "Paused"], ["draft", "Draft"]]} />
+        {isFiltering && (
+          <button onClick={clearAllFilters} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg">Clear <X size={12} /></button>
+        )}
       </div>
+
+      {syncError && <div className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11.5px] text-amber-900">Sync error: {syncError}</div>}
 
       {/* ── Content ── */}
       {loading && templates.length === 0 ? (
         <SkeletonCards count={8} />
       ) : error ? (
         <div className="p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
-      ) : filtered.length === 0 ? (
-        <div className="text-center py-24 text-sm text-slate-400"><FileText size={30} className="text-slate-300 mx-auto mb-3" />{templates.length === 0 ? <>No templates yet for this client.<br /><span className="text-[11.5px]">Click <span className="font-semibold text-[#6800FF]">New Template</span> to paste, upload, or import one.</span></> : "No templates match your filters."}</div>
+      ) : templates.length === 0 ? (
+        <div className="text-center py-24 text-sm text-slate-400"><FileText size={30} className="text-slate-300 mx-auto mb-3" />No templates yet for this client.<br /><span className="text-[11.5px]">Click <span className="font-semibold text-[#6800FF]">New Template</span> to paste, upload, or import one.</span></div>
       ) : (
-        <div className="space-y-8">
-          {!activeShelf && topPerformers.length > 0 && (
-            <section>
-              <div className="flex items-center gap-1.5"><TrendingUp size={16} className="text-emerald-600" /><h3 className="text-[16px] font-bold text-slate-900">Top Performing</h3></div>
-              <p className="text-[12.5px] text-slate-500 mb-3 mt-0.5">Best templates by positive-reply rate — sent, replies, and positives with rates.</p>
-              <div className={gridCls}>{topPerformers.map((t, i) => <TopTemplateCard key={t.id} t={t} rank={i + 1} onEdit={() => openEdit(t)} />)}</div>
-            </section>
-          )}
-          {!activeShelf && freshly.length > 0 && (
-            <section>
-              <div className="flex items-center gap-1.5"><h3 className="text-[16px] font-bold text-slate-900">Freshly Published</h3><ChevronRight size={16} className="text-slate-400" /></div>
-              <p className="text-[12.5px] text-slate-500 mb-3 mt-0.5">Your newest templates, hot off the press.</p>
-              {viewMode === "grid"
-                ? <div className={gridCls}>{freshly.map((t) => <TemplatePreviewCard key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} {...folderProps} />)}</div>
-                : <div className="space-y-2">{freshly.map((t) => <TemplateListRow key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} {...folderProps} />)}</div>}
-            </section>
-          )}
-          {visibleShelves.map(([label, items]) => (
-            <section key={label}>
-              <div className="flex items-center gap-2.5 mb-3">
-                <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#f0e6ff] to-[#e8dcff] text-[#6800FF] flex items-center justify-center shrink-0">
-                  {groupBy === "folder" ? <Folder size={17} /> : groupBy === "campaign" ? <Megaphone size={17} /> : groupBy === "segment" ? <LayoutGrid size={17} /> : <FileText size={17} />}
-                </span>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-[16px] font-bold text-slate-900 truncate">{label}</h3>
-                    <span className="text-[11px] font-bold text-[#6800FF] bg-[#f0e6ff] rounded-full px-2 py-0.5 shrink-0">{items.length}</span>
-                  </div>
-                  <p className="text-[12px] text-slate-500 mt-0.5">{groupBy === "folder" ? (label === "Unfiled" ? "Templates not in any of your folders." : `Templates you saved in ${label}.`) : groupBy === "campaign" ? "Templates used in this campaign." : groupBy === "segment" ? `Templates for the ${label} segment.` : `Templates for ${label} outreach.`}</p>
-                </div>
+        <div className="grid grid-cols-1 lg:grid-cols-[224px_1fr] gap-5 items-start">
+          {/* ── Left rail: browse ── */}
+          <aside className="space-y-4 lg:sticky lg:top-4">
+            <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm">
+              <p className="px-1.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Group by</p>
+              <div className="grid grid-cols-2 gap-1">
+                {(["persona", "segment", "campaign", "folder"] as const).map((g) => (
+                  <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-2 py-1.5 text-[12px] font-semibold rounded-lg capitalize transition-colors ${groupBy === g ? "bg-[#6800FF] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{g}</button>
+                ))}
               </div>
-              {viewMode === "grid"
-                ? <div className={gridCls}>{items.map((t) => <TemplatePreviewCard key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} {...folderProps} />)}</div>
-                : <div className="space-y-2">{items.map((t) => <TemplateListRow key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} {...folderProps} />)}</div>}
-            </section>
-          ))}
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm">
+              <p className="px-1.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Categories</p>
+              <nav className="space-y-0.5 max-h-[46vh] overflow-y-auto">
+                <RailItem active={!activeShelf} icon={<LayoutGrid size={14} />} label="Overview" count={filtered.length} onClick={() => setActiveShelf(null)} />
+                {shelves.map(([label, items]) => (
+                  <RailItem key={label} active={activeShelf === label} icon={groupIcon(14)} label={label} count={items.length} onClick={() => setActiveShelf(label)} />
+                ))}
+              </nav>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm">
+              <div className="flex items-center justify-between px-1.5 pb-1.5">
+                <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 inline-flex items-center gap-1.5"><FolderOpen size={12} /> My Folders</p>
+                <button onClick={() => setFolderModal({ open: true, templateId: null })} title="New folder" className="text-[#6800FF] hover:bg-[#f0e6ff] rounded p-0.5"><FolderPlus size={14} /></button>
+              </div>
+              <nav className="space-y-0.5">
+                <RailItem active={folderFilter === "all"} icon={<Folder size={14} />} label="All templates" count={templates.length} onClick={() => setFolderFilter("all")} />
+                {folders.map((f) => (
+                  <RailItem key={f.id} active={folderFilter === f.id} icon={<Folder size={14} />} label={f.name} count={f.templateIds.length} onClick={() => setFolderFilter(f.id)} onDelete={() => deleteFolder(f.id)} />
+                ))}
+                <RailItem active={folderFilter === "unfiled"} icon={<Folder size={14} />} label="Unfiled" muted onClick={() => setFolderFilter("unfiled")} />
+              </nav>
+            </div>
+          </aside>
+
+          {/* ── Right pane ── */}
+          <div className="min-w-0 space-y-8">
+            {filtered.length === 0 ? (
+              <div className="text-center py-24 text-sm text-slate-400 bg-white border border-slate-200 rounded-xl"><FileText size={30} className="text-slate-300 mx-auto mb-3" />No templates match your filters.
+                <div className="mt-3"><button onClick={clearAllFilters} className="text-[12.5px] font-semibold text-[#6800FF] hover:underline">Clear filters</button></div>
+              </div>
+            ) : activeShelf ? (
+              <section>
+                <button onClick={() => setActiveShelf(null)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-500 hover:text-[#6800FF] mb-3"><ChevronLeft size={14} /> All categories</button>
+                <div className="flex items-center gap-2.5 mb-4">
+                  <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#f0e6ff] to-[#e8dcff] text-[#6800FF] flex items-center justify-center shrink-0">{groupIcon(17)}</span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-[16px] font-bold text-slate-900 truncate">{activeShelf}</h3>
+                      <span className="text-[11px] font-bold text-[#6800FF] bg-[#f0e6ff] rounded-full px-2 py-0.5 shrink-0">{activeShelfItems!.length}</span>
+                    </div>
+                    <p className="text-[12px] text-slate-500 mt-0.5">{groupBy === "folder" ? (activeShelf === "Unfiled" ? "Templates not in any of your folders." : `Templates you saved in ${activeShelf}.`) : groupBy === "campaign" ? "Templates used in this campaign." : groupBy === "segment" ? `Templates for the ${activeShelf} segment.` : `Templates for ${activeShelf} outreach.`}</p>
+                  </div>
+                </div>
+                {viewMode === "grid"
+                  ? <div className={gridCls}>{activeShelfItems!.map((t) => <TemplatePreviewCard key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} {...folderProps} />)}</div>
+                  : <div className="space-y-2">{activeShelfItems!.map((t) => <TemplateListRow key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} {...folderProps} />)}</div>}
+              </section>
+            ) : isFiltering ? (
+              <section>
+                <div className="flex items-center gap-2 mb-3">
+                  <h3 className="text-[15px] font-bold text-slate-900">{filtered.length} result{filtered.length === 1 ? "" : "s"}</h3>
+                  <button onClick={clearAllFilters} className="text-[12px] font-semibold text-[#6800FF] hover:underline">Clear filters</button>
+                </div>
+                {viewMode === "grid"
+                  ? <div className={gridCls}>{filtered.map((t) => <TemplatePreviewCard key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} {...folderProps} />)}</div>
+                  : <div className="space-y-2">{filtered.map((t) => <TemplateListRow key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} {...folderProps} />)}</div>}
+              </section>
+            ) : (
+              <>
+                {topPerformers.length > 0 && (
+                  <section>
+                    <div className="flex items-center gap-1.5"><TrendingUp size={16} className="text-emerald-600" /><h3 className="text-[16px] font-bold text-slate-900">Top Performing</h3></div>
+                    <p className="text-[12.5px] text-slate-500 mb-3 mt-0.5">Best templates by positive-reply rate — sent, replies, and positives with rates.</p>
+                    <div className={gridCls}>{topPerformers.slice(0, 3).map((t, i) => <TopTemplateCard key={t.id} t={t} rank={i + 1} onEdit={() => openEdit(t)} />)}</div>
+                  </section>
+                )}
+                {freshly.length > 0 && (
+                  <section>
+                    <div className="flex items-center gap-1.5"><h3 className="text-[16px] font-bold text-slate-900">Freshly Published</h3></div>
+                    <p className="text-[12.5px] text-slate-500 mb-3 mt-0.5">Your newest templates, hot off the press.</p>
+                    {viewMode === "grid"
+                      ? <div className={gridCls}>{freshly.slice(0, 3).map((t) => <TemplatePreviewCard key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} {...folderProps} />)}</div>
+                      : <div className="space-y-2">{freshly.slice(0, 4).map((t) => <TemplateListRow key={t.id} t={t} onEdit={() => openEdit(t)} onDelete={() => deleteTemplate(t)} {...folderProps} />)}</div>}
+                  </section>
+                )}
+                <section>
+                  <div className="flex items-center gap-1.5 mb-3"><h3 className="text-[16px] font-bold text-slate-900">Browse by {groupBy}</h3><span className="text-[11px] font-bold text-slate-400">{shelves.length}</span></div>
+                  <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+                    {shelves.map(([label, items]) => (
+                      <CategoryTile key={label} label={label} items={items} icon={groupIcon(17)} onClick={() => setActiveShelf(label)} />
+                    ))}
+                  </div>
+                </section>
+              </>
+            )}
+          </div>
         </div>
       )}
 
@@ -525,15 +548,6 @@ function FolderNameModal({ onClose, onSubmit }: { onClose: () => void; onSubmit:
   );
 }
 
-function PaperMock({ tilt }: { tilt: string }) {
-  return (
-    <div className="w-40 h-52 rounded-lg bg-white border border-slate-200 shadow-sm p-3.5" style={{ transform: `rotate(${tilt})` }}>
-      <p className="text-[10px] font-semibold text-slate-300">Email</p>
-      <div className="mt-2.5 space-y-1.5">{Array.from({ length: 9 }).map((_, i) => <div key={i} className="h-1.5 rounded bg-slate-100" style={{ width: `${55 + ((i * 17) % 42)}%` }} />)}</div>
-    </div>
-  );
-}
-
 function FilterSelect({ value, onChange, options, icon }: { value: string; onChange: (v: string) => void; options: Array<[string, string]>; icon?: "segment" | "persona" | "author" }) {
   const active = value !== "all";
   const LeadIcon = icon === "segment" ? LayoutGrid : icon === "persona" ? UserSquare : icon === "author" ? UserRound : null;
@@ -548,33 +562,33 @@ function FilterSelect({ value, onChange, options, icon }: { value: string; onCha
   );
 }
 
-function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
+function RailItem({ active, icon, label, count, muted, onClick, onDelete }: { active: boolean; icon: ReactNode; label: string; count?: number; muted?: boolean; onClick: () => void; onDelete?: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#6800FF] bg-[#f0e6ff] border border-[#6800FF]/20 rounded-full pl-2.5 pr-1.5 py-1">
-      {label}
-      <button onClick={onClear} className="w-4 h-4 rounded-full hover:bg-[#6800FF]/15 flex items-center justify-center"><X size={11} /></button>
-    </span>
+    <div className={`group/ri flex items-center rounded-lg transition-colors ${active ? "bg-[#f0e6ff]" : "hover:bg-slate-100"}`}>
+      <button onClick={onClick} className={`flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px] font-semibold ${active ? "text-[#6800FF]" : muted ? "text-slate-400" : "text-slate-600"}`}>
+        <span className={active ? "text-[#6800FF]" : "text-slate-400"}>{icon}</span>
+        <span className="truncate flex-1" title={label}>{label}</span>
+        {typeof count === "number" && <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[#6800FF]/70" : "text-slate-400"}`}>{count}</span>}
+      </button>
+      {onDelete && (
+        <button onClick={(e) => { e.stopPropagation(); onDelete(); }} title="Delete folder" className="shrink-0 mr-1 w-5 h-5 rounded text-slate-300 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center opacity-0 group-hover/ri:opacity-100 transition-opacity"><X size={12} /></button>
+      )}
+    </div>
   );
 }
 
-function FolderTab({ active, label, count, muted, onClick, onDelete }: { active: boolean; label: string; count?: number; muted?: boolean; onClick: () => void; onDelete?: () => void }) {
+function CategoryTile({ label, items, icon, onClick }: { label: string; items: TemplateRow[]; icon: ReactNode; onClick: () => void }) {
+  const peek = items.slice(0, 2).map((t) => t.name).filter(Boolean).join(" · ");
   return (
-    <span className={`group/tab inline-flex items-center gap-1.5 rounded-lg border pl-2.5 pr-1.5 py-1.5 text-[12px] font-semibold transition-colors ${
-      active ? "border-[#6800FF] bg-[#f0e6ff] text-[#6800FF]"
-      : muted ? "border-slate-200 bg-white text-slate-400 hover:bg-slate-50"
-      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-    }`}>
-      <button onClick={onClick} className="inline-flex items-center gap-1.5">
-        <Folder size={12} className={active ? "text-[#6800FF]" : "text-slate-400"} />
-        <span className="truncate max-w-[160px]" title={label}>{label}</span>
-        {typeof count === "number" && <span className={`text-[10.5px] ${active ? "text-[#6800FF]/70" : "text-slate-400"}`}>{count}</span>}
-      </button>
-      {onDelete && (
-        <button onClick={(e) => { e.stopPropagation(); onDelete(); }} title="Delete folder" className="w-4 h-4 rounded-full text-slate-300 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center opacity-0 group-hover/tab:opacity-100 transition-opacity">
-          <X size={11} />
-        </button>
-      )}
-    </span>
+    <button onClick={onClick} className="group text-left bg-white border border-slate-200 rounded-xl p-3.5 hover:border-[#6800FF]/40 hover:shadow-md transition-all">
+      <div className="flex items-center justify-between mb-2.5">
+        <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#f0e6ff] to-[#e8dcff] text-[#6800FF] flex items-center justify-center shrink-0">{icon}</span>
+        <span className="text-[11px] font-bold text-[#6800FF] bg-[#f0e6ff] rounded-full px-2 py-0.5">{items.length}</span>
+      </div>
+      <h4 className="text-[13.5px] font-bold text-slate-900 truncate" title={label}>{label}</h4>
+      <p className="text-[11.5px] text-slate-400 truncate mt-0.5">{peek || "No templates"}</p>
+      <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#6800FF] mt-2.5 opacity-0 group-hover:opacity-100 transition-opacity">Browse <ChevronRight size={12} /></span>
+    </button>
   );
 }
 
