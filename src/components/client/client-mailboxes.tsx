@@ -159,14 +159,18 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
 
   const showAttentionBanner = (totals.attention ?? 0) > 0;
 
+  const healthyCount = Math.max(0, (totals.mailboxes ?? 0) - (totals.attention ?? 0) - (totals.banned ?? 0));
+
   return (
-    <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3 flex-wrap">
-        <div className="min-w-0">
-          <h2 className="text-[14px] font-semibold text-slate-800">Mailboxes</h2>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            Sending infrastructure for {clientName}
-          </p>
+    <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+      {/* ── Header ── */}
+      <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-10 h-10 rounded-xl bg-[#6800FF]/10 text-[#6800FF] flex items-center justify-center shrink-0"><Mail size={18} /></span>
+          <div className="min-w-0">
+            <h2 className="text-[16px] font-bold text-slate-900 leading-tight">Mailboxes</h2>
+            <p className="text-[11.5px] text-slate-500 truncate">Sending infrastructure for {clientName}{lastSyncedLabel && <span className="text-slate-400"> · synced {lastSyncedLabel}</span>}</p>
+          </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <div className="relative">
@@ -175,32 +179,44 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search email, domain, server…"
-              className="w-56 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+              className="w-56 pl-8 pr-2 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:bg-white focus:ring-2 focus:ring-[#6800FF]/10"
             />
           </div>
           <button
             onClick={() => fetchData({ force: true })}
             disabled={loading || forceRefreshing}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 rounded-lg transition-colors"
-            title="Bypass cache and pull the latest mailboxes"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 rounded-lg transition-colors"
+            title="Bypass cache and pull the latest mailboxes from Smartlead"
           >
             {forceRefreshing ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
-            {forceRefreshing ? "Syncing…" : "Sync Mailboxes"}
+            {forceRefreshing ? "Syncing…" : "Sync"}
           </button>
-          <button onClick={() => fetchData()} disabled={loading || forceRefreshing} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh (uses 3-min cache)">
+          <button onClick={() => fetchData()} disabled={loading || forceRefreshing} className="inline-flex items-center justify-center w-9 h-9 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh (uses 3-min cache)">
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
           </button>
         </div>
       </div>
-      {lastSyncedLabel && (
-        <p className="px-4 pt-2 -mb-1 text-[10.5px] text-slate-400">Last synced {lastSyncedLabel}</p>
-      )}
 
-      <div className="px-4 py-3 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <StatTab icon={Mail}    tone="violet"  label="Mailboxes" value={totals.mailboxes} active={tab === "mailboxes"} onClick={() => setTab("mailboxes")} />
-        <StatTab icon={Globe}   tone="sky"     label="Domains"   value={totals.domains}   active={tab === "domains"}   onClick={() => setTab("domains")} />
-        <StatTab icon={Server}  tone="amber"   label="Servers"   value={totals.servers}   active={tab === "servers"}   onClick={() => setTab("servers")} />
-        <StatTab icon={Flame}   tone="rose"    label="Daily cap" value={totals.dailyCapacity} sub={`${totals.dailySent.toLocaleString()} sent today`} />
+      {/* ── KPI strip ── */}
+      <div className="px-5 py-3.5 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <StatTab icon={Flame}        tone="violet"  label="Daily capacity" value={totals.dailyCapacity} sub={`${totals.dailySent.toLocaleString()} sent today`} />
+        <StatTab icon={CheckCircle2} tone="emerald" label="Healthy"        value={healthyCount} />
+        <StatTab icon={AlertTriangle} tone="amber"  label="Need attention" value={totals.attention} />
+        <StatTab icon={Ban}          tone="rose"    label="Blocked / Banned" value={totals.banned} />
+      </div>
+
+      {/* ── Tab nav ── */}
+      <div className="px-5 py-2.5 border-b border-slate-100 flex items-center gap-1.5 flex-wrap">
+        {([["mailboxes", "Mailboxes", Mail, totals.mailboxes], ["domains", "Domains", Globe, totals.domains], ["servers", "Servers", Server, totals.servers]] as const).map(([key, label, Icon, count]) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${tab === key ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-100"}`}
+          >
+            <Icon size={13} /> {label}
+            <span className={`text-[11px] tabular-nums ${tab === key ? "text-white/75" : "text-slate-400"}`}>{count.toLocaleString()}</span>
+          </button>
+        ))}
       </div>
 
       {(totals.banned ?? 0) > 0 && (
