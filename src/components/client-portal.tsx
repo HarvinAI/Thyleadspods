@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown, Settings as SettingsIcon } from "lucide-react";
-import { isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, type ClientDetail, type MeetingStatus } from "@/lib/client-data";
+import { isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import CompanyAvatar from "@/components/company-avatar";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
@@ -925,6 +925,11 @@ export default function ClientPortal() {
                     <Calendar size={13} className="text-slate-400" />
                     {fmtDate(selected.meetingDate)} at {selected.meetingTime}
                   </div>
+                  <div className="flex items-center gap-2 text-sm text-slate-700">
+                    <Send size={13} className="text-slate-400" />
+                    <span className="text-slate-400">Source:</span>
+                    <span className={`inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded ${SOURCE_BADGE[(selected.outreachStatus ?? "email") as OutreachStatus] || SOURCE_BADGE.email}`}>{OUTREACH_STATUS_LABELS[(selected.outreachStatus ?? "email") as OutreachStatus] || "Email"}</span>
+                  </div>
                   {selected.geo && (
                     <div className="flex items-center gap-2 text-sm text-slate-700">
                       <Globe size={13} className="text-slate-400" />
@@ -1727,6 +1732,12 @@ type OrgAssign = {
   onOpenMember: (email: string, name: string) => void;
 };
 
+const SOURCE_BADGE: Record<OutreachStatus, string> = {
+  email: "bg-violet-50 text-violet-700",
+  linkedin: "bg-sky-50 text-sky-700",
+  coldCall: "bg-amber-50 text-amber-700",
+};
+
 function DashboardView({
   meetings,
   upcomingMeetings,
@@ -2089,6 +2100,7 @@ function DashboardView({
                           { l: "Geo" },
                           { l: "Thyleads Rep" },
                           { l: isPazo ? "Pazo Rep" : "Account Manager" },
+                          { l: "Source" },
                           { l: "Status" },
                           { l: "Meeting Link" },
                           { l: "Contact Name" },
@@ -2175,6 +2187,9 @@ function DashboardView({
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700">{m.geo || "—"}</td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 truncate max-w-[140px]">{m.salesRep || "—"}</td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 truncate max-w-[140px]">{m.accountManager || "—"}</td>
+                            <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap">
+                              <span className={`inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded ${SOURCE_BADGE[(m.outreachStatus ?? "email") as OutreachStatus] || SOURCE_BADGE.email}`}>{OUTREACH_STATUS_LABELS[(m.outreachStatus ?? "email") as OutreachStatus] || "Email"}</span>
+                            </td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap">
                               <span className={`inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded ${style.bg} ${style.text}`}>{style.label}</span>
                             </td>
