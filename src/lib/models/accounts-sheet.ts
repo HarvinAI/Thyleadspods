@@ -66,6 +66,10 @@ const SheetSchema = new Schema({
     companyColumn: { type: String, default: "" },
   },
   updatedAt: { type: Date, default: null },
+  // Columns the user excluded in the "Required Format" import modal — persisted
+  // per project (global for all users), so unselected columns stay unselected.
+  templateExcludedAccountsCols: { type: [String], default: [] },
+  templateExcludedLeadsCols: { type: [String], default: [] },
 }, { strict: false, timestamps: true });
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];

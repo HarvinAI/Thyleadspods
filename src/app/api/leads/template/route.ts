@@ -5,6 +5,7 @@ import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { presetColumns } from "@/lib/client-column-presets";
+import AccountsSheet from "@/lib/models/accounts-sheet";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -54,9 +55,12 @@ export async function GET(req: NextRequest) {
     });
   }
 
+  const sheet = await AccountsSheet.findOne({ projectId }).select("templateExcludedLeadsCols").lean<{ templateExcludedLeadsCols?: string[] }>();
+
   return NextResponse.json({
     columns: cols.map((c) => ({ key: c.key, label: c.label, optional: c.optional, mandatory: !c.optional })),
     mandatoryColumns: cols.filter((c) => !c.optional).map((c) => c.key),
+    excludedCols: sheet?.templateExcludedLeadsCols || [],
     presetKey,
     presetLabel,
     canEditMandatory: false,
@@ -66,12 +70,22 @@ export async function GET(req: NextRequest) {
 // Mandatory columns are now fixed by the client's preset format (non-optional
 // columns), so there is nothing to save — this endpoint just echoes them back.
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string };
+  let body: { actor?: string; projectId?: string; excludedCols?: string[] };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
   const projectId = String(body.projectId || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  const role = await actorRole(String(body.actor || ""));
+  if (!isStaff(role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   await connectDB();
   const project = await Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string }>();
   const { columns } = presetColumns(project?.clientName || "", "leads");
+  if (Array.isArray(body.excludedCols)) {
+    const excluded = Array.from(new Set(body.excludedCols.map((c) => String(c || "").trim()).filter(Boolean)));
+    await AccountsSheet.updateOne(
+      { projectId },
+      { $set: { templateExcludedLeadsCols: excluded }, $setOnInsert: { projectId, rows: [] } },
+      { upsert: true },
+    );
+  }
   return NextResponse.json({ ok: true, mandatoryColumns: columns.filter((c) => !c.optional).map((c) => c.key) });
 }

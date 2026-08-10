@@ -82,9 +82,10 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
       const r = await fetch(`${base}?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) { setErr(j.error || "Failed to load"); return; }
-      // Required columns are always included; optional ones default to included too but
-      // can be toggled off. Order is user-editable (see move()).
-      setCols(((j.columns || []) as Col[]).map((c) => ({ ...c, included: true })));
+      // Columns unselected in a previous session are persisted per project (global
+      // for all users), so they stay unselected after a refresh. Order is user-editable.
+      const excludedSet = new Set<string>(Array.isArray(j.excludedCols) ? j.excludedCols.map(String) : []);
+      setCols(((j.columns || []) as Col[]).map((c) => ({ ...c, included: !excludedSet.has(c.key) })));
       setPresetLabel(String(j.presetLabel || ""));
     } catch (e) { setErr(e instanceof Error ? e.message : "Network error"); }
     finally { setLoading(false); }
@@ -110,7 +111,15 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
     });
   }
   function toggleInclude(key: string) {
-    setCols((prev) => prev.map((c) => (c.key === key ? { ...c, included: !c.included } : c)));
+    const next = cols.map((c) => (c.key === key ? { ...c, included: !c.included } : c));
+    setCols(next);
+    // Persist the unselected columns per project so they stay unselected for everyone.
+    const excluded = next.filter((c) => !c.included).map((c) => c.key);
+    void fetch(base, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actor: actorEmail, projectId, excludedCols: excluded }),
+    }).catch(() => {});
   }
   const doUpload = (f: File) => { if (onUpload) void onUpload(f, columnsJson); };
 
