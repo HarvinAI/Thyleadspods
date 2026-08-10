@@ -145,6 +145,14 @@ export async function GET(req: NextRequest) {
   const campNameBySlId = new Map<number, string>();
   for (const c of ccs) if (c.smartleadCampaignId) campNameBySlId.set(Number(c.smartleadCampaignId), (c.name || `Campaign ${c.smartleadCampaignId}`).trim());
 
+  // The Smartlead campaign ids that belong to THIS client (its ClientCampaigns + any
+  // pinned ids). A lead's reply status is derived ONLY from these, so a status set on
+  // another client's campaign (same lead in two clients) never leaks across clients.
+  const thisCampaignIds = Array.from(new Set<number>([
+    ...(project.smartleadCampaignIds || []).map((x) => Number(x)).filter((n) => Number.isFinite(n) && n > 0),
+    ...campNameBySlId.keys(),
+  ]));
+
   // Non-repliers that ran in a campaign (status "No reply") still need their
   // campaign shown. The synced campaign snapshots list every sampled lead — join
   // by email so any lead that was actually sent in a campaign gets tagged.
@@ -164,38 +172,18 @@ export async function GET(req: NextRequest) {
 
   const statusByEmail = new Map<string, { key: string; label: string; tone: string; repliedAt: string | null }>();
   const threadCampaignsByEmail = new Map<string, Set<string>>();
-  if (emails.length > 0) {
-    const threads = await InboxThread.find({ leadEmail: { $in: emails } }).select("leadEmail category lastReplyAt campaignId").lean<{ leadEmail?: string; category?: string; lastReplyAt?: Date | null; campaignId?: number }[]>();
-
-    // Reply status is per-CLIENT, but a reply must never be silently hidden. A thread's
-    // campaign belongs to whichever client(s) it's registered to (ClientCampaign row or
-    // a project's pinned Smartlead ids). Show the reply for this client UNLESS the
-    // campaign is registered EXCLUSIVELY to other clients — that's the only real
-    // cross-client leak (same lead in two clients). Unregistered campaigns still show.
-    const threadCampaignIds = Array.from(new Set(threads.map((t) => Number(t.campaignId)).filter((n) => Number.isFinite(n) && n > 0)));
-    const ownerByCampaign = new Map<number, Set<string>>();
-    if (threadCampaignIds.length > 0) {
-      const [ccOwners, projOwners] = await Promise.all([
-        ClientCampaign.find({ smartleadCampaignId: { $in: threadCampaignIds } }).select("smartleadCampaignId projectId").lean<{ smartleadCampaignId?: number; projectId?: string }[]>(),
-        Project.find({ smartleadCampaignIds: { $in: [...threadCampaignIds, ...threadCampaignIds.map(String)] } }).select("id smartleadCampaignIds").lean<{ id: string; smartleadCampaignIds?: Array<string | number> }[]>(),
-      ]);
-      for (const c of ccOwners) {
-        const k = Number(c.smartleadCampaignId);
-        if (!Number.isFinite(k) || !c.projectId) continue;
-        (ownerByCampaign.get(k) || ownerByCampaign.set(k, new Set()).get(k)!).add(c.projectId);
-      }
-      for (const p of projOwners) {
-        const ids = new Set((p.smartleadCampaignIds || []).map((x) => Number(x)));
-        for (const cid of threadCampaignIds) if (ids.has(cid)) (ownerByCampaign.get(cid) || ownerByCampaign.set(cid, new Set()).get(cid)!).add(p.id);
-      }
-    }
+  if (emails.length > 0 && thisCampaignIds.length > 0) {
+    // Strictly scope replies to THIS client's own campaigns — the root fix for a
+    // lead's status (e.g. "Not interested") leaking in from another client that
+    // targeted the same person. Newest reply wins (sorted ascending, last write wins).
+    const threads = await InboxThread.find({ leadEmail: { $in: emails }, campaignId: { $in: thisCampaignIds } })
+      .sort({ lastReplyAt: 1 })
+      .select("leadEmail category lastReplyAt campaignId")
+      .lean<{ leadEmail?: string; category?: string; lastReplyAt?: Date | null; campaignId?: number }[]>();
 
     for (const t of threads) {
       const em = (t.leadEmail || "").toLowerCase();
       if (!em) continue;
-      const cid = Number(t.campaignId);
-      const owners = ownerByCampaign.get(cid);
-      if (owners && owners.size > 0 && !owners.has(projectId)) continue; // belongs only to other clients
       const s = normalizeCategory(t.category || "");
       statusByEmail.set(em, { key: s.key, label: s.label, tone: s.tone, repliedAt: t.lastReplyAt ? new Date(t.lastReplyAt).toISOString() : null });
       const nm = t.campaignId ? campNameBySlId.get(Number(t.campaignId)) : "";
