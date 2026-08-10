@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useRouter } from "next/navigation";
-import { Search, Loader2, RefreshCw, FileText, Megaphone, ChevronRight, ChevronDown, Building2, UserSquare, UserRound, LayoutGrid, CalendarDays, Mail, List as ListIcon, X, TrendingUp } from "lucide-react";
+import { Search, Loader2, RefreshCw, FileText, Megaphone, ChevronRight, ChevronLeft, ChevronDown, Building2, UserSquare, UserRound, LayoutGrid, CalendarDays, Mail, List as ListIcon, X, TrendingUp } from "lucide-react";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { SkeletonCards } from "@/components/page-loader";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
@@ -121,6 +121,7 @@ export default function TemplateLibraryPage() {
   const [groupBy, setGroupBy] = useState<"persona" | "segment" | "client">("persona");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [channel, setChannel] = useState<Channel>("email");
+  const [activeShelf, setActiveShelf] = useState<string | null>(null);
 
   const canAccess = !!user && ["admin", "superadmin"].includes(user.role);
 
@@ -210,8 +211,11 @@ export default function TemplateLibraryPage() {
   }, [filtered, groupBy]);
 
   const activeFilters = clientFilter !== "all" || statusFilter !== "all" || segmentFilter !== "all" || personaFilter !== "all" || authorFilter !== "all";
-  const clearAll = () => { setClientFilter("all"); setStatusFilter("all"); setSegmentFilter("all"); setPersonaFilter("all"); setAuthorFilter("all"); };
-  const gridCls = "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+  const isFiltering = !!search.trim() || activeFilters;
+  const clearAll = () => { setSearch(""); setClientFilter("all"); setStatusFilter("all"); setSegmentFilter("all"); setPersonaFilter("all"); setAuthorFilter("all"); setActiveShelf(null); };
+  const activeShelfItems = activeShelf ? (shelves.find(([l]) => l === activeShelf)?.[1] ?? []) : null;
+  const groupIcon = (size: number) => groupBy === "client" ? <Building2 size={size} /> : groupBy === "segment" ? <LayoutGrid size={size} /> : <UserSquare size={size} />;
+  const gridCls = "grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3";
 
   if (!hydrated) return <div className="p-6 text-sm text-slate-500">Loading…</div>;
   if (!canAccess) {
@@ -242,54 +246,38 @@ export default function TemplateLibraryPage() {
   return (
     <div className="h-full flex flex-col bg-[#F8F9FA]">
       <div className="flex-1 overflow-auto px-6 py-6">
-        <div className="space-y-6 max-w-[1400px] mx-auto">
-          {/* ── Hero ── */}
-          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-[#f5f0ff] via-white to-[#fff4ec] px-6 py-9">
-            <div className="pointer-events-none absolute inset-0 opacity-[0.55]" style={{ backgroundImage: "radial-gradient(circle at 18% 20%, rgba(104,0,255,0.10), transparent 45%), radial-gradient(circle at 85% 80%, rgba(249,115,22,0.10), transparent 45%)" }} />
-            <div className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 hidden xl:block opacity-70"><PaperMock tilt="-8deg" /></div>
-            <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 hidden xl:block opacity-70"><PaperMock tilt="8deg" /></div>
-            <div className="absolute top-4 right-4 z-10"><ChannelToggle value={channel} onChange={setChannel} /></div>
-            <div className="relative max-w-3xl mx-auto text-center">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6800FF] bg-white/70 border border-[#6800FF]/15 rounded-full px-3 py-1 mb-3"><FileText size={12} /> Template Library</span>
-              <h1 className="text-[25px] font-extrabold text-slate-900 tracking-tight">Every email, across every client — organized by who it&apos;s for.</h1>
-              <p className="text-[13px] text-slate-500 mt-2">Browse all campaign templates by segment, persona, author, or client.</p>
-              <div className="mt-6 flex items-center gap-1 bg-white border border-slate-200 rounded-2xl shadow-sm p-1.5 max-w-2xl mx-auto">
-                <select value={segmentFilter} onChange={(e) => setSegmentFilter(e.target.value)} className="shrink-0 text-[12.5px] font-medium text-slate-600 bg-transparent px-2.5 py-2 rounded-lg hover:bg-slate-50 focus:outline-none border-r border-slate-100 max-w-[130px]">
-                  <option value="all">All segments</option>
-                  {segmentOptions.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-                <select value={personaFilter} onChange={(e) => setPersonaFilter(e.target.value)} className="shrink-0 text-[12.5px] font-medium text-slate-600 bg-transparent px-2.5 py-2 rounded-lg hover:bg-slate-50 focus:outline-none border-r border-slate-100 max-w-[130px]">
-                  <option value="all">All personas</option>
-                  {personaOptions.map((p) => <option key={p} value={p}>{p}</option>)}
-                </select>
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, subject, client, or content" className="flex-1 min-w-0 px-3 py-2 text-[13px] bg-transparent focus:outline-none" />
-                <button className="shrink-0 w-10 h-10 rounded-xl bg-[#f97316] hover:bg-[#ea6a0c] text-white flex items-center justify-center transition-colors"><Search size={17} /></button>
+        <div className="space-y-4 max-w-[1400px] mx-auto">
+          {/* ── Compact header ── */}
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#6800FF] to-[#9a4dff] text-white flex items-center justify-center shrink-0 shadow-sm"><FileText size={20} /></span>
+              <div className="min-w-0">
+                <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Template Library</h1>
+                <p className="text-[12.5px] text-slate-500 truncate">{(data?.templates || []).length} template{(data?.templates || []).length === 1 ? "" : "s"} across every client</p>
               </div>
-            </div>
-          </div>
-
-          {/* ── Filter row ── */}
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 flex-wrap">
-              <FilterSelect value={clientFilter} onChange={setClientFilter} icon="client" options={[["all", "All clients"], ...(data?.clients || []).map((c) => [c.id, `${c.clientName} (${c.count})`] as [string, string])]} />
-              <FilterSelect value={segmentFilter} onChange={setSegmentFilter} icon="segment" options={[["all", "All segments"], ...segmentOptions.map((s) => [s, s] as [string, string])]} />
-              <FilterSelect value={personaFilter} onChange={setPersonaFilter} icon="persona" options={[["all", "All personas"], ...personaOptions.map((p) => [p, p] as [string, string])]} />
-              <FilterSelect value={authorFilter} onChange={setAuthorFilter} icon="author" options={[["all", "All authors"], ...authorOptions.map(([e, l]) => [e, l] as [string, string])]} />
-              <FilterSelect value={statusFilter} onChange={(v) => setStatusFilter(v as typeof statusFilter)} options={[["all", "Any status"], ["active", "Active"], ["paused", "Paused"], ["draft", "Draft"]]} />
-              {activeFilters && <button onClick={clearAll} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg">Clear <X size={12} /></button>}
             </div>
             <div className="flex items-center gap-2">
-              <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden">
-                {(["persona", "segment", "client"] as const).map((g) => (
-                  <button key={g} onClick={() => setGroupBy(g)} className={`px-2.5 py-1.5 text-[12px] font-semibold transition-colors capitalize ${groupBy === g ? "bg-[#6800FF] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}>{g}</button>
-                ))}
-              </div>
-              <div className="inline-flex items-center gap-0.5 border border-slate-200 rounded-lg p-0.5">
+              <ChannelToggle value={channel} onChange={setChannel} />
+              <div className="inline-flex items-center gap-0.5 border border-slate-200 rounded-lg p-0.5 bg-white">
                 <button onClick={() => setViewMode("grid")} title="Grid" className={`w-8 h-8 rounded-md flex items-center justify-center ${viewMode === "grid" ? "bg-slate-800 text-white" : "text-slate-500 hover:bg-slate-100"}`}><LayoutGrid size={14} /></button>
                 <button onClick={() => setViewMode("list")} title="List" className={`w-8 h-8 rounded-md flex items-center justify-center ${viewMode === "list" ? "bg-slate-800 text-white" : "text-slate-500 hover:bg-slate-100"}`}><ListIcon size={14} /></button>
               </div>
-              <button onClick={() => fetchData(true)} disabled={refreshing} title="Refresh" className="w-9 h-9 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center disabled:opacity-60"><RefreshCw size={14} className={refreshing ? "animate-spin" : ""} /></button>
+              <button onClick={() => fetchData(true)} disabled={refreshing} title="Refresh" className="w-9 h-9 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center disabled:opacity-60 bg-white"><RefreshCw size={14} className={refreshing ? "animate-spin" : ""} /></button>
             </div>
+          </div>
+
+          {/* ── Search + filters ── */}
+          <div className="flex items-center gap-2 flex-wrap bg-white border border-slate-200 rounded-xl p-2 shadow-sm">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, subject, client, or content…" className="w-full pl-9 pr-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:bg-white" />
+              {search && <button onClick={() => setSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"><X size={14} /></button>}
+            </div>
+            <FilterSelect value={segmentFilter} onChange={setSegmentFilter} icon="segment" options={[["all", "All segments"], ...segmentOptions.map((s) => [s, s] as [string, string])]} />
+            <FilterSelect value={personaFilter} onChange={setPersonaFilter} icon="persona" options={[["all", "All personas"], ...personaOptions.map((p) => [p, p] as [string, string])]} />
+            <FilterSelect value={authorFilter} onChange={setAuthorFilter} icon="author" options={[["all", "All authors"], ...authorOptions.map(([e, l]) => [e, l] as [string, string])]} />
+            <FilterSelect value={statusFilter} onChange={(v) => setStatusFilter(v as typeof statusFilter)} options={[["all", "Any status"], ["active", "Active"], ["paused", "Paused"], ["draft", "Draft"]]} />
+            {isFiltering && <button onClick={clearAll} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg">Clear <X size={12} /></button>}
           </div>
 
           {data?.warming && (
@@ -301,45 +289,104 @@ export default function TemplateLibraryPage() {
             <SkeletonCards count={8} />
           ) : error ? (
             <div className="p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
-          ) : filtered.length === 0 ? (
-            <div className="text-center py-20 text-sm text-slate-400"><FileText size={26} className="text-slate-300 mx-auto mb-2" />No templates match your filters.</div>
+          ) : (data?.templates || []).length === 0 ? (
+            <div className="text-center py-24 text-sm text-slate-400 bg-white border border-slate-200 rounded-xl"><FileText size={30} className="text-slate-300 mx-auto mb-3" />No templates yet.</div>
           ) : (
-            <div className="space-y-8">
-              {topPerformers.length > 0 && (
-                <section>
-                  <div className="flex items-center gap-1.5"><TrendingUp size={16} className="text-emerald-600" /><h3 className="text-[16px] font-bold text-slate-900">Top Performing</h3></div>
-                  <p className="text-[12.5px] text-slate-500 mb-3 mt-0.5">Best templates by positive-reply rate — sent, replies, and positives with rates.</p>
-                  <div className={gridCls}>{topPerformers.map((t, i) => <TopTemplateCard key={t.id} t={t} rank={i + 1} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>
-                </section>
-              )}
-              {freshly.length > 0 && (
-                <section>
-                  <div className="flex items-center gap-1.5"><h3 className="text-[16px] font-bold text-slate-900">Freshly Published</h3><ChevronRight size={16} className="text-slate-400" /></div>
-                  <p className="text-[12.5px] text-slate-500 mb-3 mt-0.5">The newest templates across all clients.</p>
-                  {viewMode === "grid"
-                    ? <div className={gridCls}>{freshly.map((t) => <TemplatePreviewCard key={t.id} t={t} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>
-                    : <div className="space-y-2">{freshly.map((t) => <TemplateListRow key={t.id} t={t} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>}
-                </section>
-              )}
-              {shelves.map(([label, items]) => (
-                <section key={label}>
-                  <div className="flex items-center gap-2.5 mb-3">
-                    <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#f0e6ff] to-[#e8dcff] text-[#6800FF] flex items-center justify-center shrink-0">
-                      {groupBy === "client" ? <Building2 size={17} /> : groupBy === "segment" ? <LayoutGrid size={17} /> : <FileText size={17} />}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-[16px] font-bold text-slate-900 truncate">{label}</h3>
-                        <span className="text-[11px] font-bold text-[#6800FF] bg-[#f0e6ff] rounded-full px-2 py-0.5 shrink-0">{items.length}</span>
-                      </div>
-                      <p className="text-[12px] text-slate-500 mt-0.5">{groupBy === "client" ? `Templates for ${label}.` : groupBy === "segment" ? `Templates for the ${label} segment.` : `Templates for ${label} outreach.`}</p>
-                    </div>
+            <div className="grid grid-cols-1 lg:grid-cols-[224px_1fr] gap-5 items-start">
+              {/* Left rail */}
+              <aside className="space-y-4 lg:sticky lg:top-4">
+                <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm">
+                  <p className="px-1.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Group by</p>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(["persona", "segment", "client"] as const).map((g) => (
+                      <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg capitalize transition-colors ${groupBy === g ? "bg-[#6800FF] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{g}</button>
+                    ))}
                   </div>
-                  {viewMode === "grid"
-                    ? <div className={gridCls}>{items.map((t) => <TemplatePreviewCard key={t.id} t={t} hideClient={groupBy === "client"} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>
-                    : <div className="space-y-2">{items.map((t) => <TemplateListRow key={t.id} t={t} hideClient={groupBy === "client"} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>}
-                </section>
-              ))}
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm">
+                  <p className="px-1.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Categories</p>
+                  <nav className="space-y-0.5 max-h-[42vh] overflow-y-auto">
+                    <RailItem active={!activeShelf} icon={<LayoutGrid size={14} />} label="Overview" count={filtered.length} onClick={() => setActiveShelf(null)} />
+                    {shelves.map(([label, items]) => (
+                      <RailItem key={label} active={activeShelf === label} icon={groupIcon(14)} label={label} count={items.length} onClick={() => setActiveShelf(label)} />
+                    ))}
+                  </nav>
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm">
+                  <p className="px-1.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400 inline-flex items-center gap-1.5"><Building2 size={12} /> Clients</p>
+                  <nav className="space-y-0.5 max-h-[30vh] overflow-y-auto">
+                    <RailItem active={clientFilter === "all"} icon={<Building2 size={14} />} label="All clients" count={(data?.templates || []).length} onClick={() => setClientFilter("all")} />
+                    {(data?.clients || []).map((c) => (
+                      <RailItem key={c.id} active={clientFilter === c.id} icon={<Building2 size={14} />} label={c.clientName || c.id} count={c.count} onClick={() => setClientFilter(c.id)} />
+                    ))}
+                  </nav>
+                </div>
+              </aside>
+
+              {/* Right pane */}
+              <div className="min-w-0 space-y-8">
+                {filtered.length === 0 ? (
+                  <div className="text-center py-24 text-sm text-slate-400 bg-white border border-slate-200 rounded-xl"><FileText size={30} className="text-slate-300 mx-auto mb-3" />No templates match your filters.
+                    <div className="mt-3"><button onClick={clearAll} className="text-[12.5px] font-semibold text-[#6800FF] hover:underline">Clear filters</button></div>
+                  </div>
+                ) : activeShelf ? (
+                  <section>
+                    <button onClick={() => setActiveShelf(null)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-500 hover:text-[#6800FF] mb-3"><ChevronLeft size={14} /> All categories</button>
+                    <div className="flex items-center gap-2.5 mb-4">
+                      <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#f0e6ff] to-[#e8dcff] text-[#6800FF] flex items-center justify-center shrink-0">{groupIcon(17)}</span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-[16px] font-bold text-slate-900 truncate">{activeShelf}</h3>
+                          <span className="text-[11px] font-bold text-[#6800FF] bg-[#f0e6ff] rounded-full px-2 py-0.5 shrink-0">{activeShelfItems!.length}</span>
+                        </div>
+                        <p className="text-[12px] text-slate-500 mt-0.5">{groupBy === "client" ? `Templates for ${activeShelf}.` : groupBy === "segment" ? `Templates for the ${activeShelf} segment.` : `Templates for ${activeShelf} outreach.`}</p>
+                      </div>
+                    </div>
+                    {viewMode === "grid"
+                      ? <div className={gridCls}>{activeShelfItems!.map((t) => <TemplatePreviewCard key={t.id} t={t} hideClient={groupBy === "client"} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>
+                      : <div className="space-y-2">{activeShelfItems!.map((t) => <TemplateListRow key={t.id} t={t} hideClient={groupBy === "client"} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>}
+                  </section>
+                ) : isFiltering ? (
+                  <section>
+                    <div className="flex items-center gap-2 mb-3">
+                      <h3 className="text-[15px] font-bold text-slate-900">{filtered.length} result{filtered.length === 1 ? "" : "s"}</h3>
+                      <button onClick={clearAll} className="text-[12px] font-semibold text-[#6800FF] hover:underline">Clear filters</button>
+                    </div>
+                    {viewMode === "grid"
+                      ? <div className={gridCls}>{filtered.map((t) => <TemplatePreviewCard key={t.id} t={t} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>
+                      : <div className="space-y-2">{filtered.map((t) => <TemplateListRow key={t.id} t={t} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>}
+                  </section>
+                ) : (
+                  <>
+                    {topPerformers.length > 0 && (
+                      <section>
+                        <div className="flex items-center gap-1.5"><TrendingUp size={16} className="text-emerald-600" /><h3 className="text-[16px] font-bold text-slate-900">Top Performing</h3></div>
+                        <p className="text-[12.5px] text-slate-500 mb-3 mt-0.5">Best templates by positive-reply rate across all clients.</p>
+                        <div className={gridCls}>{topPerformers.slice(0, 3).map((t, i) => <TopTemplateCard key={t.id} t={t} rank={i + 1} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>
+                      </section>
+                    )}
+                    {freshly.length > 0 && (
+                      <section>
+                        <div className="flex items-center gap-1.5"><h3 className="text-[16px] font-bold text-slate-900">Freshly Published</h3></div>
+                        <p className="text-[12.5px] text-slate-500 mb-3 mt-0.5">The newest templates across all clients.</p>
+                        {viewMode === "grid"
+                          ? <div className={gridCls}>{freshly.slice(0, 3).map((t) => <TemplatePreviewCard key={t.id} t={t} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>
+                          : <div className="space-y-2">{freshly.slice(0, 4).map((t) => <TemplateListRow key={t.id} t={t} onOpen={() => router.push(`/client/${t.projectId}`)} />)}</div>}
+                      </section>
+                    )}
+                    <section>
+                      <div className="flex items-center gap-1.5 mb-3"><h3 className="text-[16px] font-bold text-slate-900">Browse by {groupBy}</h3><span className="text-[11px] font-bold text-slate-400">{shelves.length}</span></div>
+                      <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+                        {shelves.map(([label, items]) => (
+                          <CategoryTile key={label} label={label} items={items} icon={groupIcon(17)} onClick={() => setActiveShelf(label)} />
+                        ))}
+                      </div>
+                    </section>
+                  </>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -348,12 +395,28 @@ export default function TemplateLibraryPage() {
   );
 }
 
-function PaperMock({ tilt }: { tilt: string }) {
+function RailItem({ active, icon, label, count, onClick }: { active: boolean; icon: ReactNode; label: string; count?: number; onClick: () => void }) {
   return (
-    <div className="w-40 h-52 rounded-lg bg-white border border-slate-200 shadow-sm p-3.5" style={{ transform: `rotate(${tilt})` }}>
-      <p className="text-[10px] font-semibold text-slate-300">Email</p>
-      <div className="mt-2.5 space-y-1.5">{Array.from({ length: 9 }).map((_, i) => <div key={i} className="h-1.5 rounded bg-slate-100" style={{ width: `${55 + ((i * 17) % 42)}%` }} />)}</div>
-    </div>
+    <button onClick={onClick} className={`w-full flex items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px] font-semibold rounded-lg transition-colors ${active ? "bg-[#f0e6ff] text-[#6800FF]" : "text-slate-600 hover:bg-slate-100"}`}>
+      <span className={active ? "text-[#6800FF]" : "text-slate-400"}>{icon}</span>
+      <span className="truncate flex-1" title={label}>{label}</span>
+      {typeof count === "number" && <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[#6800FF]/70" : "text-slate-400"}`}>{count}</span>}
+    </button>
+  );
+}
+
+function CategoryTile({ label, items, icon, onClick }: { label: string; items: LibraryTemplate[]; icon: ReactNode; onClick: () => void }) {
+  const peek = items.slice(0, 2).map((t) => t.name).filter(Boolean).join(" · ");
+  return (
+    <button onClick={onClick} className="group text-left bg-white border border-slate-200 rounded-xl p-3.5 hover:border-[#6800FF]/40 hover:shadow-md transition-all">
+      <div className="flex items-center justify-between mb-2.5">
+        <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#f0e6ff] to-[#e8dcff] text-[#6800FF] flex items-center justify-center shrink-0">{icon}</span>
+        <span className="text-[11px] font-bold text-[#6800FF] bg-[#f0e6ff] rounded-full px-2 py-0.5">{items.length}</span>
+      </div>
+      <h4 className="text-[13.5px] font-bold text-slate-900 truncate" title={label}>{label}</h4>
+      <p className="text-[11.5px] text-slate-400 truncate mt-0.5">{peek || "No templates"}</p>
+      <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#6800FF] mt-2.5 opacity-0 group-hover:opacity-100 transition-opacity">Browse <ChevronRight size={12} /></span>
+    </button>
   );
 }
 

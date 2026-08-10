@@ -363,9 +363,7 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
       </nav>
 
       {loading && !data ? (
-        <div className="bg-white border border-slate-200 rounded-2xl py-20 flex items-center justify-center text-sm text-slate-500">
-          <Loader2 size={14} className="animate-spin mr-2" /> Loading report…
-        </div>
+        <ReportsGatheringLoader />
       ) : error && !data ? (
         <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">{error}</div>
       ) : !data ? null : tab === "summary" ? (
@@ -1759,6 +1757,60 @@ function SegmentTimingCard({ b }: { b: TimingBucket }) {
         <div className="flex justify-between mt-1 text-[9px] text-slate-400 tabular-nums"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>11p</span></div>
       </div>
       {alsoGood.length > 0 && <p className="mt-2 text-[11px] text-slate-500">Also good: <span className="font-semibold text-slate-700">{alsoGood.join(" · ")}</span></p>}
+    </div>
+  );
+}
+
+function ReportsGatheringLoader() {
+  return (
+    <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm overflow-hidden">
+      <style dangerouslySetInnerHTML={{ __html: `
+        @keyframes rptPlace { 0%{opacity:0;transform:translateY(16px) scale(.95)} 55%{opacity:1} 100%{opacity:1;transform:translateY(0) scale(1)} }
+        @keyframes rptShimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+        @keyframes rptFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-3px)} }
+        .rptSk{background:linear-gradient(90deg,#eef2f7 25%,#e2e8f0 37%,#eef2f7 63%);background-size:200% 100%;animation:rptShimmer 1.5s ease-in-out infinite;border-radius:6px}
+        .rptIn{animation:rptPlace .6s cubic-bezier(.2,.7,.3,1) both}
+      ` }} />
+      <div className="flex items-center gap-2.5 mb-5">
+        <span className="relative flex h-2.5 w-2.5">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#6800FF]/40" />
+          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#6800FF]" />
+        </span>
+        <span className="text-[13.5px] font-semibold text-slate-700">Gathering your reports…</span>
+        <span className="text-[12px] text-slate-400">pulling campaigns, meetings &amp; timing</span>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-4">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="rptIn border border-slate-100 rounded-2xl p-4 bg-slate-50/40" style={{ animationDelay: `${i * 90}ms` }}>
+            <div className="flex items-center justify-between">
+              <div className="rptSk h-2.5 w-14" />
+              <div className="rptSk h-7 w-7 !rounded-lg" style={{ animation: "rptFloat 2s ease-in-out infinite", animationDelay: `${i * 120}ms` }} />
+            </div>
+            <div className="rptSk h-6 w-12 mt-3" />
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <div className="lg:col-span-2 rptIn border border-slate-100 rounded-2xl p-5 bg-slate-50/40" style={{ animationDelay: "480ms" }}>
+          <div className="rptSk h-3 w-32 mb-4" />
+          <div className="flex items-end gap-2 h-40">
+            {Array.from({ length: 12 }).map((_, i) => (
+              <div key={i} className="rptSk flex-1" style={{ height: `${35 + ((i * 37) % 60)}%` }} />
+            ))}
+          </div>
+        </div>
+        <div className="rptIn border border-slate-100 rounded-2xl p-5 bg-slate-50/40 space-y-3" style={{ animationDelay: "580ms" }}>
+          <div className="rptSk h-3 w-24 mb-1" />
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <div className="rptSk h-4 w-4 !rounded-full" />
+              <div className="rptSk h-3 flex-1" style={{ width: `${90 - i * 10}%` }} />
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
