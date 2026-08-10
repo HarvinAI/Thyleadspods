@@ -479,7 +479,7 @@ export function MailboxRow({ m, projectLabel, projectHref, actorEmail, editableL
             <HealthChip label="SMTP" ok={m.smtpOk} />
             <HealthChip label="IMAP" ok={m.imapOk} />
             {warmupBadge && (
-              <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${warmupBadge.cls}`} title={`Warmup: ${m.warmupDailySent} today / ${m.warmupTotalSent} total`}>
+              <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${warmupBadge.cls.replace(/border-\S+/g, "")}`} title={`Warmup: ${m.warmupDailySent} today / ${m.warmupTotalSent} total`}>
                 <Flame size={9} /> {warmupBadge.label}
               </span>
             )}
@@ -551,7 +551,7 @@ export function MailboxRow({ m, projectLabel, projectHref, actorEmail, editableL
             </div>
           )}
         </div>
-        <div className="shrink-0 text-right min-w-[120px]">
+        <div className="shrink-0 text-right min-w-[132px] pl-2">
           {editingLimit ? (
             <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
               <input
@@ -569,17 +569,18 @@ export function MailboxRow({ m, projectLabel, projectHref, actorEmail, editableL
               <button onClick={() => { setEditingLimit(false); setLimitErr(""); }} title="Cancel" className="w-6 h-6 rounded-md text-slate-400 hover:bg-slate-100 flex items-center justify-center"><X size={12} /></button>
             </div>
           ) : (
-            <p className="text-[12.5px] font-bold text-slate-800 tabular-nums leading-none inline-flex items-center gap-1 justify-end">
-              {m.dailySent.toLocaleString()} <span className="text-[10px] font-medium text-slate-400">/ {effectiveLimit.toLocaleString()}</span>
+            <div className="flex items-baseline justify-end gap-1.5">
+              <span className="text-[16px] font-extrabold text-slate-900 tabular-nums leading-none">{m.dailySent.toLocaleString()}</span>
+              <span className="text-[12px] font-semibold text-slate-400 tabular-nums">/ {effectiveLimit.toLocaleString()}</span>
               {canEditLimit && (
-                <button onClick={(e) => { e.stopPropagation(); setLimitDraft(String(effectiveLimit)); setEditingLimit(true); setLimitErr(""); }} title="Edit daily sending limit (syncs to Smartlead)" className="ml-0.5 text-slate-300 hover:text-[#6800FF]"><Pencil size={11} /></button>
+                <button onClick={(e) => { e.stopPropagation(); setLimitDraft(String(effectiveLimit)); setEditingLimit(true); setLimitErr(""); }} title="Edit daily sending limit (syncs to Smartlead)" className="text-slate-300 hover:text-[#6800FF] transition-colors self-center"><Pencil size={11} /></button>
               )}
-            </p>
+            </div>
           )}
-          <p className="text-[10px] text-slate-400 mt-1">{limitErr ? <span className="text-rose-600">{limitErr}</span> : "sent today / daily limit"}</p>
+          <p className="text-[9.5px] font-semibold uppercase tracking-wider text-slate-400 mt-1">{limitErr ? <span className="text-rose-600 normal-case tracking-normal font-medium">{limitErr}</span> : "sent today / daily limit"}</p>
           {effectiveLimit > 0 && (
-            <div className="mt-1.5 h-1 w-24 rounded-full bg-slate-100 overflow-hidden ml-auto">
-              <div className={`h-full ${capPct >= 90 ? "bg-rose-500" : capPct >= 60 ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${capPct}%` }} />
+            <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div className={`h-full rounded-full transition-all ${capPct >= 90 ? "bg-rose-500" : capPct >= 60 ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${Math.max(capPct, 4)}%` }} />
             </div>
           )}
         </div>
@@ -649,9 +650,9 @@ function HealthChip({ label, ok }: { label: string; ok: boolean }) {
   return (
     <span
       title={ok ? `${label} connection healthy` : `${label} connection failing`}
-      className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${ok ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"}`}
+      className={`inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-md ${ok ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}
     >
-      {ok ? <CheckCircle2 size={9} /> : <XCircle size={9} />}
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${ok ? "bg-emerald-500" : "bg-rose-500"}`} />
       {label}
     </span>
   );
