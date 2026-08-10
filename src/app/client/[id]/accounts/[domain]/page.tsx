@@ -383,6 +383,13 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
   const p = data.profile;
   const tabCount: Partial<Record<Tab, number>> = { leads: data.accountLeads.length, campaigns: data.campaigns.length, intelligence: data.news.items.length, notes: data.notesCount };
   const isActive = data.scores.final != null && data.scores.final >= 60;
+  // Account Owner = the Thyleads Rep on the account's meetings (fallback to AM), so
+  // the snapshot never shows blank. Last Enriched / Source fall back to sensible values.
+  const accountRep = data.meetings?.find((m) => m.salesRep?.trim())?.salesRep || "";
+  const accountAm = data.meetings?.find((m) => m.accountManager?.trim())?.accountManager || "";
+  const ownerVal = p.owner || accountRep || accountAm || "Unassigned";
+  const lastEnrichedVal = data.news.fetchedAt ? fmtDate(data.news.fetchedAt) : (data.addedOn ? fmtDate(data.addedOn) : "Not yet enriched");
+  const enrichSourceVal = p.enrichSource || (data.news.items.length > 0 ? "Web Intelligence" : "Google Sheet");
 
   return (
     <div className="min-h-screen bg-[#F8F9FA]">
@@ -530,7 +537,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
             <div className="space-y-5">
               <Card title="Account Snapshot">
                 <dl className="space-y-2.5 text-[12.5px]">
-                  {([["Account Owner", p.owner], ["Added On", fmtDate(data.addedOn)], ["Account Status", isActive ? "Active" : data.scores.band], ["Last Enriched", fmtDate(data.news.fetchedAt)], ["Enrichment Source", p.enrichSource]] as [string, string][]).map(([k, v]) => (
+                  {([["Account Owner", ownerVal], ["Added On", fmtDate(data.addedOn)], ["Account Status", isActive ? "Active" : data.scores.band], ["Last Enriched", lastEnrichedVal], ["Enrichment Source", enrichSourceVal]] as [string, string][]).map(([k, v]) => (
                     <div key={k} className="flex items-center justify-between gap-2">
                       <dt className="text-slate-400">{k}</dt>
                       <dd className="text-slate-700 font-medium text-right truncate">{v || "—"}</dd>
