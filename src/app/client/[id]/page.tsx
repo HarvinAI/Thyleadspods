@@ -3122,7 +3122,10 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const hasFinal = true;
   const isDemoScore = false;
   const hasLeadCounts = true;
-  const hasAdded = !!detected.addedOn;
+  // Always show the upload/added date — every account carries a first-import
+  // timestamp (importedAt→addedAt), so users can see and filter by upload time
+  // even when the source sheet had no explicit "added on" column.
+  const hasAdded = true;
 
   const colWidths = useMemo(() => {
     const w: number[] = [44, 240, 160];
