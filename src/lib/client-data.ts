@@ -108,6 +108,16 @@ export function isLocate365Client(clientName?: string | null): boolean {
   return !!clientName && clientName.trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "locate365";
 }
 
+// Import-only clients: Google Sheet linking is disabled — accounts & leads come
+// from file upload (XLSX/CSV) only. Matched by client name or project id.
+const IMPORT_ONLY_CLIENTS = ["venwiz"];
+const IMPORT_ONLY_PROJECT_IDS = ["p11"];
+export function isImportOnlyClient(clientName?: string | null, projectId?: string | null): boolean {
+  if (projectId && IMPORT_ONLY_PROJECT_IDS.includes(projectId)) return true;
+  const s = (clientName || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  return !!s && IMPORT_ONLY_CLIENTS.includes(s);
+}
+
 export const CLEVERTAP_C4S_PROJECT_ID = "p1783678680746";
 export function isClevertapC4sClient(clientName?: string | null, projectId?: string | null): boolean {
   if (projectId && projectId === CLEVERTAP_C4S_PROJECT_ID) return true;

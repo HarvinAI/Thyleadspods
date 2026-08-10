@@ -18,7 +18,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
 import { usePods } from "@/lib/pod-context";
 import { useSidebar } from "@/lib/sidebar-context";
-import { isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, isClevertapC4sClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, CLEVERTAP_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
+import { isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, isClevertapC4sClient, isImportOnlyClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, CLEVERTAP_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { PipelineStepper } from "@/components/pipeline-stepper";
 import { canWriteClient } from "@/lib/admin-tabs";
@@ -2314,6 +2314,7 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
 
 export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenLead, isAdmin = false, verifiedOnly = false, watchlistId = "", onWatchlistMutated, hideStats = false, readOnly = false }: { projectId: string; clientName: string; actorEmail: string; onOpenLead: (leadId: string) => void; isAdmin?: boolean; verifiedOnly?: boolean; watchlistId?: string; onWatchlistMutated?: () => void; hideStats?: boolean; readOnly?: boolean }) {
   const scoped = verifiedOnly || !!watchlistId;
+  const importOnly = isImportOnlyClient(clientName, projectId);
   const { user: authUser } = useAuth();
   const isSuperadmin = authUser?.role === "superadmin";
   const canVerify = ["pod", "admin", "superadmin"].includes(authUser?.role || "") && !readOnly;
@@ -3243,6 +3244,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                   <button onClick={() => { fileRef.current?.click(); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
                     <UploadCloud size={12} className="text-slate-500" /> Upload XLSX / CSV
                   </button>
+                  {!importOnly && (
                   <LinkedSheets
                     projectId={projectId}
                     kind="accounts"
@@ -3252,6 +3254,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                     onAdd={() => { setSheetModalOpen(true); setAddAccountsMenuOpen(false); }}
                     onChanged={fetchData}
                   />
+                  )}
                   {canManage && (
                   <button onClick={() => { setDncModalOpen(true); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-rose-700 hover:bg-rose-50 inline-flex items-center gap-2">
                     <Ban size={12} /> Do-not-contact ({data?.totals?.manualDnc ?? 0})
@@ -3678,7 +3681,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         />
       )}
 
-      {sheetModalOpen && (
+      {sheetModalOpen && !importOnly && (
         <LeadConnectSheetModal
           actor={actorEmail}
           projectId={projectId}

@@ -9,6 +9,7 @@ import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import EditRowModal from "@/components/client/edit-row-modal";
 import SheetEmbed from "@/components/client/sheet-embed";
 import LinkedSheets from "@/components/client/linked-sheets";
+import { isImportOnlyClient } from "@/lib/client-data";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
 import AccountsFiltersModal, { type AccountFilterGroup } from "@/components/client/accounts-filters-modal";
 import CampaignSetupWizard, { type LeadInput } from "@/components/client/campaign-setup-wizard";
@@ -176,6 +177,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [editLead, setEditLead] = useState<LeadRow | null>(null);
   const canEditRows = canManageSheets && !readOnly && !pickMode;
   const [uploadError, setUploadError] = useState("");
+  const importOnly = isImportOnlyClient(clientName, projectId);
   const [sheetModalOpen, setSheetModalOpen] = useState(false);
   const [sheetsRefreshKey, setSheetsRefreshKey] = useState(0);
   const [columnsModalOpen, setColumnsModalOpen] = useState(false);
@@ -847,6 +849,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     <button onClick={() => { fileRef.current?.click(); setAddLeadsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
                       <UploadCloud size={12} className="text-slate-500" /> Upload XLSX / CSV
                     </button>
+                    {!importOnly && (
                     <LinkedSheets
                       projectId={projectId}
                       kind="leads"
@@ -856,6 +859,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       onAdd={() => { setSheetModalOpen(true); setAddLeadsMenuOpen(false); }}
                       onChanged={fetchData}
                     />
+                    )}
                     {data?.googleSheet && (
                       <button onClick={() => { setViewMode(viewMode === "table" ? "sheet" : "table"); setAddLeadsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
                         {viewMode === "table" ? <SheetIcon size={12} className="text-slate-500" /> : <TableIcon size={12} className="text-slate-500" />} Switch to {viewMode === "table" ? "Sheet" : "Table"} view
@@ -1329,7 +1333,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       </>
       )}
 
-      {sheetModalOpen && (
+      {sheetModalOpen && !importOnly && (
         <LeadsConnectSheetModal
           actor={actorEmail}
           projectId={projectId}
