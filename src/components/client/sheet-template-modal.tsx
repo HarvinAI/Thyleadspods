@@ -83,9 +83,10 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
       const j = await r.json();
       if (!r.ok) { setErr(j.error || "Failed to load"); return; }
       // Columns unselected in a previous session are persisted per project (global
-      // for all users), so they stay unselected after a refresh. Order is user-editable.
+      // for all users), so they stay unselected after a refresh. Mandatory columns
+      // are ALWAYS included and can never be unselected. Order is user-editable.
       const excludedSet = new Set<string>(Array.isArray(j.excludedCols) ? j.excludedCols.map(String) : []);
-      setCols(((j.columns || []) as Col[]).map((c) => ({ ...c, included: !excludedSet.has(c.key) })));
+      setCols(((j.columns || []) as Col[]).map((c) => ({ ...c, included: c.mandatory ? true : !excludedSet.has(c.key) })));
       setPresetLabel(String(j.presetLabel || ""));
     } catch (e) { setErr(e instanceof Error ? e.message : "Network error"); }
     finally { setLoading(false); }
@@ -111,6 +112,8 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
     });
   }
   function toggleInclude(key: string) {
+    const target = cols.find((c) => c.key === key);
+    if (!target || target.mandatory) return; // mandatory columns can't be unselected
     const next = cols.map((c) => (c.key === key ? { ...c, included: !c.included } : c));
     setCols(next);
     // Persist the unselected columns per project so they stay unselected for everyone.
@@ -167,8 +170,9 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                           <button
                             type="button"
                             onClick={() => toggleInclude(col.key)}
-                            title="Include / exclude this column"
-                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 cursor-pointer ${col.included ? "bg-[#6800FF] border-[#6800FF] text-white" : "bg-white border-slate-300"}`}
+                            disabled={col.mandatory}
+                            title={col.mandatory ? "Mandatory column — always included" : "Include / exclude this column"}
+                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${col.mandatory ? "cursor-not-allowed opacity-70" : "cursor-pointer"} ${col.included ? "bg-[#6800FF] border-[#6800FF] text-white" : "bg-white border-slate-300"}`}
                           >
                             {col.included && <Check size={11} />}
                           </button>
