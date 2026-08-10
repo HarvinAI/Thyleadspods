@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { actorTabAccess } from "@/lib/admin-tab-access";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Template from "@/lib/models/template";
@@ -154,7 +155,7 @@ async function composeTemplateLibrary(): Promise<TemplateLibraryPayload> {
 export async function GET(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
   const role = await actorRole(actor);
-  if (role !== "superadmin" && role !== "admin") {
+  if (!(await actorTabAccess(actor, "templates"))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

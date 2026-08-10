@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { hasTabAccess } from "@/lib/admin-tabs";
 import { Mail, Search, Loader2, RefreshCw, AlertTriangle, CheckCircle2, Flame, Building2, Ban, Filter, Globe, Server, ChevronDown, ChevronUp, Zap, ShieldOff, LayoutGrid, List, ExternalLink, Clock, Unlock } from "lucide-react";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { HeyReachPanel } from "@/components/heyreach/heyreach-panel";
@@ -68,7 +69,7 @@ function fmtRelative(iso: string | null | undefined): string {
 
 export default function MasterMailboxesPage() {
   const { user, hydrated } = useAuth();
-  const canAccess = !!user && ["admin", "superadmin"].includes(user.role);
+  const canAccess = !!user && hasTabAccess(user.role, user.accessTabs, "mailboxes");
 
   const [data, setData] = useState<AdminResponse | null>(null);
   const [loading, setLoading] = useState(true);

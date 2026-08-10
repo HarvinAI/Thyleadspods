@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/auth-context";
+import { hasTabAccess } from "@/lib/admin-tabs";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { Building2, Search, RefreshCw, Filter, ChevronDown, ChevronUp, Megaphone, Trash2 } from "lucide-react";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
@@ -99,7 +100,7 @@ function CampaignsCell({ campaigns }: { campaigns: string[] }) {
 
 export default function MasterAccountsPage() {
   const { user, hydrated } = useAuth();
-  const canAccess = !!user && ["admin", "superadmin", "pod"].includes(user.role);
+  const canAccess = !!user && hasTabAccess(user.role, user.accessTabs, "accounts");
   const [search, setSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<Record<string, string>>({});

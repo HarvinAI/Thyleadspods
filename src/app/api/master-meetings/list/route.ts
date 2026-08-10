@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { actorTabAccess } from "@/lib/admin-tab-access";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import MasterMeeting from "@/lib/models/master-meeting";
@@ -25,7 +26,7 @@ type MeetingRow = {
 export async function GET(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   const role = await actorRole(actor);
-  if (role !== "superadmin" && role !== "admin") {
+  if (!(await actorTabAccess(actor, "master-meetings"))) {
     return NextResponse.json({ error: "Forbidden — admins only" }, { status: 403 });
   }
   await connectDB();

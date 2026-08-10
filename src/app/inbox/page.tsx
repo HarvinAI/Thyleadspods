@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { hasTabAccess } from "@/lib/admin-tabs";
 import { Inbox, Search, RefreshCw, Loader2, Mail, MailOpen, Megaphone, ChevronDown, ChevronRight, Check, Star, Send, FileText, Clock, Bell, CalendarClock, Archive, MailQuestion, ArrowUpDown, Filter } from "lucide-react";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
 import { LinkedInInbox } from "@/components/heyreach/linkedin-inbox";
@@ -202,7 +203,7 @@ export default function MasterInboxPage() {
     }
   }
 
-  const canAccess = !!user && ["admin", "superadmin", "pod"].includes(user.role);
+  const canAccess = !!user && hasTabAccess(user.role, user.accessTabs, "inbox");
 
   const fetchList = useCallback(async (opts?: { silent?: boolean }) => {
     if (!user?.email) return;

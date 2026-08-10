@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { actorTabAccess } from "@/lib/admin-tab-access";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
@@ -330,7 +331,7 @@ async function composeAdminMailboxes(opts?: { force?: boolean }): Promise<AdminM
 export async function GET(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
   const role = await actorRole(actor);
-  if (!["superadmin", "admin"].includes(role)) {
+  if (!(await actorTabAccess(actor, "mailboxes"))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

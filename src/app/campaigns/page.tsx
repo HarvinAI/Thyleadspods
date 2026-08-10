@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { hasTabAccess } from "@/lib/admin-tabs";
 import { useRouter } from "next/navigation";
 import { Search, Loader2, ExternalLink, RefreshCw, Megaphone, Pause, Check } from "lucide-react";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
@@ -134,7 +135,7 @@ export default function CampaignsPage() {
   const [search, setSearch] = useState("");
   const [channel, setChannel] = useState<Channel>("email");
 
-  const canAccess = !!user && ["admin", "superadmin"].includes(user.role);
+  const canAccess = !!user && hasTabAccess(user.role, user.accessTabs, "campaigns");
 
   const fetchList = useCallback(async (manual?: boolean) => {
     if (!user?.email) return;

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { hasTabAccess } from "@/lib/admin-tabs";
 import { useRouter } from "next/navigation";
 import { Search, Loader2, RefreshCw, FileText, Megaphone, ChevronRight, ChevronLeft, ChevronDown, Building2, UserSquare, UserRound, LayoutGrid, CalendarDays, Mail, List as ListIcon, X, TrendingUp } from "lucide-react";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
@@ -123,7 +124,7 @@ export default function TemplateLibraryPage() {
   const [channel, setChannel] = useState<Channel>("email");
   const [activeShelf, setActiveShelf] = useState<string | null>(null);
 
-  const canAccess = !!user && ["admin", "superadmin"].includes(user.role);
+  const canAccess = !!user && hasTabAccess(user.role, user.accessTabs, "templates");
 
   const fetchData = useCallback(async (manual?: boolean) => {
     if (!user?.email) return;

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { hasTabAccess } from "@/lib/admin-tabs";
 import { useData } from "@/lib/data-context";
 import { MEETING_STATUS_LABELS, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { CalendarClock, Search, Download, ChevronLeft, ChevronRight, Upload, X, Loader2, CheckCircle2, AlertTriangle } from "lucide-react";
@@ -102,7 +103,7 @@ export default function MasterMeetingsPage() {
   const [repFilter, setRepFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
 
-  const canAccess = !!user && ["admin", "superadmin"].includes(user.role);
+  const canAccess = !!user && hasTabAccess(user.role, user.accessTabs, "master-meetings");
 
   const clientNameById = useMemo(() => {
     const m = new Map<string, string>();
