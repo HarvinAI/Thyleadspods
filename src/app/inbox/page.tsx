@@ -775,8 +775,14 @@ export default function MasterInboxPage() {
           </div>
           <div className="flex-1 overflow-y-auto">
             {loading && filteredThreads.length === 0 ? (
-              <div className="flex items-center justify-center py-16 text-sm text-slate-400">
-                <Loader2 size={14} className="animate-spin mr-2" /> Loading…
+              <div className="divide-y divide-slate-100" role="status" aria-live="polite">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="px-4 py-3.5 flex items-center gap-3">
+                    <div className="skln w-9 h-9 rounded-full shrink-0" />
+                    <div className="flex-1 min-w-0 space-y-2"><div className="skln h-3 rounded" style={{ width: `${45 + ((i * 11) % 40)}%` }} /><div className="skln h-2.5 w-2/3 rounded" /></div>
+                  </div>
+                ))}
+                <span className="sr-only">Loading…</span>
               </div>
             ) : error ? (
               <div className="p-4 m-3 text-xs text-amber-800 bg-amber-50 rounded-lg">{error}</div>

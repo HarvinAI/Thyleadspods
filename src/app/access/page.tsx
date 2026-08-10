@@ -170,7 +170,7 @@ export default function AccessControlPage() {
             </div>
             <div className="overflow-y-auto flex-1">
               {loading ? (
-                <div className="p-6 text-center text-[12px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading…</div>
+                <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
               ) : filteredUsers.length === 0 ? (
                 <div className="p-6 text-center text-[12px] text-slate-400">No members found.</div>
               ) : filteredUsers.map((u) => {

@@ -133,7 +133,7 @@ export default function OrgTeamPanel({ actorEmail, orgName }: { projectId: strin
         <div className="px-5 py-3 border-b border-slate-100 text-[13px] font-bold text-slate-900">Members {org && <span className="text-slate-400 font-semibold">({members.length})</span>}</div>
         {err && <div className="m-4 bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-xs text-red-700">{err}</div>}
         {loading && members.length === 0 ? (
-          <div className="py-14 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading team…</div>
+          <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
         ) : members.length === 0 ? (
           <div className="py-14 text-center text-[12.5px] text-slate-400">No team members yet. Invite someone above.</div>
         ) : (

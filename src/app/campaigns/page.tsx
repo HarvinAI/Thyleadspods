@@ -274,7 +274,7 @@ export default function CampaignsPage() {
 
       <div className="flex-1 overflow-auto px-6 py-4">
         {loading ? (
-          <PageLoader label="Loading campaigns" sublabel="Fetching the latest performance across clients" />
+          <PageLoader label="Loading campaigns" sublabel="Fetching the latest performance across clients" variant="cards" />
         ) : error ? (
           <div className="p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>
         ) : filtered.length === 0 ? (

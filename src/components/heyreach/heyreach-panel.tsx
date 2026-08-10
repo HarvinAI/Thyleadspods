@@ -68,7 +68,7 @@ export function HeyReachPanel({ section, actorEmail }: { section: Section; actor
     </div>
   );
 
-  if (loading) return <Shell><div className="py-10 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading HeyReach…</div></Shell>;
+  if (loading) return <Shell><div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div></Shell>;
 
   if (!status?.configured) {
     return (

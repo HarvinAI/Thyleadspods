@@ -91,7 +91,7 @@ export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }
           <div className="relative"><Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="w-52 pl-8 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" /></div>
         </div>
         {loading && meetings.length === 0 ? (
-          <div className="py-16 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading…</div>
+          <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
         ) : filtered.length === 0 ? (
           <div className="py-16 text-center text-[12.5px] text-slate-400">{meetings.length === 0 ? "No meetings assigned to you yet. Your Org Admin assigns meetings to your team." : "No meetings match."}</div>
         ) : (

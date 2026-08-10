@@ -626,7 +626,7 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
                       <div className="fixed inset-0 z-20" onClick={() => setTplOpen(false)} />
                       <div className="absolute right-0 top-full mt-1 z-30 w-[320px] max-h-[360px] overflow-auto bg-white border border-slate-200 rounded-xl shadow-lg py-1">
                         {tplLoading ? (
-                          <div className="px-3 py-3 text-[12px] text-slate-400 flex items-center gap-2"><Loader2 size={12} className="animate-spin" /> Loading templates…</div>
+                          <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
                         ) : templates.length === 0 ? (
                           <div className="px-3 py-3 text-[12px] text-slate-400">No templates yet. Create them in the Templates tab.</div>
                         ) : templates.map((t) => (
@@ -1011,7 +1011,7 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
     }
   }
 
-  if (loading) return <div className="py-20 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading mailboxes…</div>;
+  if (loading) return <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>;
   if (error) return <div className="m-6 bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">{error}</div>;
 
   return (
@@ -1144,7 +1144,7 @@ function ScheduleSettings({ smartleadCampaignId, actorEmail, initial, onSaved }:
     }
   }
 
-  if (loading) return <div className="py-20 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading…</div>;
+  if (loading) return <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>;
 
   return (
     <div className="flex flex-col">
@@ -1722,7 +1722,7 @@ function ExistingLeadsPanel({ projectId, actorEmail, onStage }: { projectId: str
     setPicked(new Set());
   }
 
-  if (loading) return <div className="py-12 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading client leads…</div>;
+  if (loading) return <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>;
   if (error) return <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-[12px] text-amber-700"><AlertTriangle size={11} className="inline mr-1" /> {error}</div>;
   if (rows.length === 0) return <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-[12px] text-slate-500">No leads yet for this client. Use &ldquo;From a campaign&rdquo; instead, or add leads in the Leads tab.</div>;
 
@@ -1831,7 +1831,7 @@ function PreviousCampaignPanel({ projectId, currentSmartleadCampaignId, actorEma
     }
   }, [actorEmail, onStage]);
 
-  if (loading) return <div className="py-12 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading prior campaigns…</div>;
+  if (loading) return <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>;
   if (error) return <div className="bg-rose-50 border border-rose-200 rounded-lg p-3 text-[12px] text-rose-700">{error}</div>;
   if (campaigns.length === 0) return <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-[12px] text-slate-500">No prior linked campaigns for this client.</div>;
 

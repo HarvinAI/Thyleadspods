@@ -119,7 +119,7 @@ export default function OrgPerformancePanel({ actorEmail, onOpenMember }: { proj
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading && members.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-14 text-center text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading…</td></tr>
+                <tr><td colSpan={7} className="px-4 py-4"><div className="space-y-2.5"><div className="skln h-3 w-full rounded" /><div className="skln h-3 w-11/12 rounded" /><div className="skln h-3 w-4/5 rounded" /></div></td></tr>
               ) : members.length === 0 ? (
                 <tr><td colSpan={7} className="px-4 py-14 text-center text-slate-400">No team members yet. Invite them from the Members tab.</td></tr>
               ) : members.map((m) => {

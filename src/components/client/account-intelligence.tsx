@@ -294,7 +294,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
   const allRowsSelected = rows.length > 0 && rows.every((r) => selected.has(r.account.domain));
 
   if (loading && !data) {
-    return <div className="bg-white border border-slate-200 rounded-2xl py-20 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading account intelligence…</div>;
+    return <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>;
   }
   if (error) return <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-sm text-rose-700">{error}</div>;
   if (!data) return null;
@@ -779,7 +779,7 @@ function WatchlistPicker({ domains, label, actor, projectId, onClose, onDone }: 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-1.5">
           {done && <div className="mb-2 text-[12px] px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 flex items-center gap-1.5"><Check size={13} /> {done}</div>}
           {loading ? (
-            <div className="py-8 text-center text-[12.5px] text-slate-400"><Loader2 size={14} className="animate-spin inline mr-1.5" /> Loading watchlists…</div>
+            <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
           ) : lists.length === 0 ? (
             <p className="text-[12.5px] text-slate-400 py-2">No watchlists yet — create one below.</p>
           ) : lists.map((w) => (

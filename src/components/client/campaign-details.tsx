@@ -639,8 +639,9 @@ export default function CampaignDetails({
       </div>
 
       {loading ? (
-        <div className="bg-white rounded-xl border border-slate-200 px-5 py-12 flex items-center justify-center text-sm text-slate-500">
-          <Loader2 size={14} className="animate-spin mr-2" /> Loading campaigns…
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-live="polite">
+          {Array.from({ length: 6 }).map((_, i) => <div key={i} className="skln h-28 rounded-xl" />)}
+          <span className="sr-only">Loading campaigns…</span>
         </div>
       ) : error ? (
         <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">{error}</div>

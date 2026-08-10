@@ -109,7 +109,7 @@ export default function HeyReachCampaignIntelligence({ projectId, actorEmail, ca
   const body = (
     <div className="p-6">
       {loading && !data ? (
-        <div className="py-24 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading campaign intelligence…</div>
+        <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
       ) : !data?.configured ? (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-[12.5px] text-amber-800">LinkedIn (HeyReach) isn&apos;t configured, so there&apos;s nothing to show yet.</div>
       ) : tab === "performance" ? (
@@ -414,7 +414,7 @@ function LeadAnalyticsTab({ projectId, actorEmail, campaignId }: { projectId: st
 
       <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
         {loading && rows.length === 0 ? (
-          <div className="py-16 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading leads…</div>
+          <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
         ) : filtered.length === 0 ? (
           <div className="py-16 text-center text-[12.5px] text-slate-400">{rows.length === 0 ? "No leads found for this campaign." : "No leads match your search."}</div>
         ) : (

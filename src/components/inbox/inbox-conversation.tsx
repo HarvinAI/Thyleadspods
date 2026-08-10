@@ -463,8 +463,16 @@ export function InboxConversation({
       <div className="flex-1 overflow-y-auto bg-slate-50/40">
         <div className="max-w-3xl mx-auto px-6 py-6">
           {loading && displayMessages.length === 0 ? (
-            <div className="flex items-center justify-center py-10 text-sm text-slate-400">
-              <Loader2 size={14} className="animate-spin mr-2" /> Loading messages…
+            <div className="space-y-4" role="status" aria-live="polite">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5">
+                  <div className="skln h-3 w-40 rounded" />
+                  <div className="skln h-2.5 w-full rounded" />
+                  <div className="skln h-2.5 w-5/6 rounded" />
+                  <div className="skln h-2.5 w-2/3 rounded" />
+                </div>
+              ))}
+              <span className="sr-only">Loading messages…</span>
             </div>
           ) : displayMessages.length === 0 ? (
             <div className="text-center py-10 text-sm text-slate-400">No replies in this thread yet.</div>

@@ -118,7 +118,7 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
       {!loading && !summary?.linked && <NotLinked canManage={false} />}
 
       {loading && !summary ? (
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm py-16 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading LinkedIn dashboard…</div>
+        <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
       ) : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -258,7 +258,7 @@ export function HeyReachInbox({ projectId, actorEmail }: { projectId: string; ac
         </div>
       </div>
       {loading && convos.length === 0 ? (
-        <div className="py-10 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading conversations…</div>
+        <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
       ) : filtered.length === 0 ? (
         <p className="text-[12.5px] text-slate-400 py-6 text-center">No LinkedIn conversations yet.</p>
       ) : (
@@ -365,7 +365,7 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
       {!loading && !summary?.linked && <NotLinked canManage={canManage} />}
 
       {loading && !summary ? (
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm py-12 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading LinkedIn campaigns…</div>
+        <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
       ) : campaigns.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {campaigns.map((c) => {
@@ -641,7 +641,7 @@ function CreateCampaignWizard({ projectId, actorEmail, onClose, onCreated }: { p
 
           <div className="flex-1 overflow-y-auto p-5 min-w-0">
             {loadingRes ? (
-              <div className="py-10 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading senders & lists…</div>
+              <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
             ) : cur === "Setup" ? (
               <div className="space-y-5">
                 <div>

@@ -101,7 +101,7 @@ export default function OrgMemberDetail({ actorEmail, memberEmail, memberName, o
             </thead>
             <tbody>
               {loading && !data ? (
-                <tr><td colSpan={7} className="px-4 py-16 text-center text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading…</td></tr>
+                <tr><td colSpan={7} className="px-4 py-4"><div className="space-y-2.5"><div className="skln h-3 w-full rounded" /><div className="skln h-3 w-11/12 rounded" /><div className="skln h-3 w-4/5 rounded" /></div></td></tr>
               ) : companies.length === 0 ? (
                 <tr><td colSpan={7} className="px-4 py-16 text-center text-slate-400">{(data?.companies.length || 0) === 0 ? "No accounts assigned to this member yet. Assign companies from Meeting Details." : "No accounts match your search."}</td></tr>
               ) : companies.map((c) => (

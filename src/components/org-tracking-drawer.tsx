@@ -83,7 +83,7 @@ export default function OrgTrackingDrawer({ actorEmail, orgId, orgName, onClose 
 
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
           {loading && !data ? (
-            <div className="py-24 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading…</div>
+            <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
           ) : err ? (
             <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-[12.5px] text-red-700">{err}</div>
           ) : data && org ? (

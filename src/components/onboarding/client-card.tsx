@@ -286,7 +286,7 @@ function FormAnswersPanel({ client }: { client: OnboardingClientDoc }) {
       </div>
       <p className="text-[11px] text-slate-500">Everything the client filled in their onboarding form. Used by the AI agents and Apollo search.</p>
       {loading ? (
-        <div className="flex items-center justify-center py-3"><Loader2 size={14} className="text-[#6800FF] animate-spin" /></div>
+        <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {ONBOARDING_FIELDS.map((field) => (
@@ -558,7 +558,7 @@ function AccountsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
       {msg && <p className="text-[11px] text-slate-700">{msg}</p>}
 
       {loading ? (
-        <div className="flex items-center justify-center py-4"><Loader2 size={14} className="text-[#6800FF] animate-spin" /></div>
+        <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
       ) : accounts.length === 0 ? (
         <p className="text-[11px] text-slate-400 italic">No accounts yet. Use Apollo or Bulk paste to add some.</p>
       ) : (
@@ -796,7 +796,7 @@ function ContactsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center py-4"><Loader2 size={14} className="text-[#6800FF] animate-spin" /></div>
+        <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
       ) : contacts.length === 0 ? (
         <p className="text-[11px] text-slate-400 italic">No contacts yet. Paste the sheet URL above to import.</p>
       ) : (
@@ -1026,7 +1026,7 @@ function AgentInsightsPanel({ client, canEdit }: { client: OnboardingClientDoc; 
       {err && <p className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded px-2 py-1">{err}</p>}
 
       {loading ? (
-        <div className="flex items-center justify-center py-3"><Loader2 size={14} className="text-[#6800FF] animate-spin" /></div>
+        <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
       ) : !run ? (
         <div className="bg-slate-50/60 border border-dashed border-slate-300 rounded-lg p-4 text-center">
           <Bot size={20} className="text-slate-400 mx-auto" />

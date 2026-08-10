@@ -1332,8 +1332,10 @@ function CampaignsSection({ smartlead, loading, error, projectId }: CampaignsSec
 
   if (loading) {
     return (
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex items-center gap-2 text-sm text-slate-500">
-        <Loader2 size={14} className="animate-spin" /> Loading campaign metrics…
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-3" role="status" aria-live="polite">
+        <div className="skln h-4 w-40 rounded" />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="skln h-16 rounded-xl" />)}</div>
+        <span className="sr-only">Loading campaign metrics…</span>
       </div>
     );
   }
@@ -1554,8 +1556,10 @@ function CampaignDetailFullView({
     return (
       <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
         <DetailHeader name={campaignSummary?.name || "Campaign"} status={campaignSummary?.status} onBack={onBack} />
-        <div className="flex items-center justify-center py-20 text-sm text-slate-400">
-          <Loader2 size={14} className="animate-spin mr-2" /> Loading campaign report…
+        <div className="p-5 space-y-3" role="status" aria-live="polite">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="skln h-16 rounded-xl" />)}</div>
+          <div className="skln h-48 rounded-xl" />
+          <span className="sr-only">Loading campaign report…</span>
         </div>
       </div>
     );
@@ -2858,7 +2862,7 @@ function PortalWatchlistView({ projectId, actorEmail }: { projectId: string; act
   const accounts = useMemo(() => acctData?.items || [], [acctData?.items]);
 
   if (listLoading && watchlists.length === 0) {
-    return <div className="bg-white border border-slate-200 rounded-xl py-20 text-center text-slate-400"><Loader2 size={16} className="animate-spin inline mr-2" /> Loading watchlists…</div>;
+    return <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>;
   }
   if (watchlists.length === 0) {
     return (

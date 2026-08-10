@@ -1409,7 +1409,7 @@ function SignalsTab({ audience, loading, campaign }: { audience: Audience | null
 // ── shared bits ──
 function stripHtml(s: string): string { return (s || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ").trim(); }
 function Empty({ text }: { text: string }) { return <div className="bg-white border border-slate-200 rounded-xl px-5 py-12 text-center text-[13px] text-slate-500">{text}</div>; }
-function TabLoading() { return <div className="flex items-center justify-center py-16 text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading…</div>; }
+function TabLoading() { return <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>; }
 function Metric({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "ok" | "bad" }) {
   return <div className="rounded-xl border border-slate-200 bg-white p-3.5"><div className="text-[11px] font-semibold text-slate-500">{label}</div><div className={`text-[20px] font-bold mt-0.5 ${tone === "bad" ? "text-rose-600" : "text-slate-900"}`}>{value}</div>{sub && <div className="text-[11px] text-slate-400 mt-0.5">{sub}</div>}</div>;
 }

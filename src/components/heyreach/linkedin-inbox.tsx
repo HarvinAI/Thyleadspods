@@ -239,7 +239,7 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
         </div>
         <div className="flex-1 overflow-y-auto">
           {loading && convos.length === 0 ? (
-            <div className="py-10 text-center text-[12.5px] text-slate-400"><Loader2 size={16} className="animate-spin inline mr-1.5" /> Loading conversations…</div>
+            <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
           ) : filtered.length === 0 ? (
             <p className="text-[12.5px] text-slate-400 py-10 text-center px-4">{error === "loaderror" ? "Couldn't load LinkedIn conversations right now." : "No replies yet."}</p>
           ) : (

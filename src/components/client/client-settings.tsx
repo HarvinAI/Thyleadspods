@@ -241,7 +241,7 @@ function DncSection({ projectId, actorEmail }: { projectId: string; actorEmail: 
         {msg && <p className="text-[12px] text-emerald-600">{msg}</p>}
 
         {loading ? (
-          <div className="py-10 text-center text-slate-400"><Loader2 size={16} className="animate-spin inline" /></div>
+          <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
         ) : filtered.length === 0 ? (
           <p className="py-8 text-center text-[12.5px] text-slate-400">{search ? "No matches." : "No domains on the DNC list yet."}</p>
         ) : (
@@ -357,7 +357,7 @@ function InvoicesSection({ projectId, actorEmail, isStaff }: { projectId: string
       <div className="px-5 py-4">
         {err && <p className="text-[12px] text-rose-600 mb-2">{err}</p>}
         {loading ? (
-          <div className="py-8 text-center text-slate-400"><Loader2 size={16} className="animate-spin inline" /></div>
+          <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
         ) : docs.length === 0 ? (
           <div className="py-8 text-center">
             <FileText size={26} className="text-slate-300 mx-auto mb-2" />

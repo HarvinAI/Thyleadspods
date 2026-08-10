@@ -452,8 +452,15 @@ export default function MasterMailboxesPage() {
             )}
 
             {loading && mailboxes.length === 0 ? (
-              <div className="flex items-center justify-center py-20 text-sm text-slate-400">
-                <Loader2 size={14} className="animate-spin mr-2" /> Loading mailboxes across all clients…
+              <div className="divide-y divide-slate-100" role="status" aria-live="polite">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="px-4 py-3.5 flex items-center gap-3">
+                    <div className="skln w-8 h-8 rounded-lg shrink-0" />
+                    <div className="flex-1 min-w-0 space-y-2"><div className="skln h-3 rounded" style={{ width: `${40 + ((i * 13) % 45)}%` }} /><div className="skln h-2.5 w-1/3 rounded" /></div>
+                    <div className="skln h-6 w-16 rounded-md shrink-0" />
+                  </div>
+                ))}
+                <span className="sr-only">Loading mailboxes…</span>
               </div>
             ) : error ? (
               <div className="m-4 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>

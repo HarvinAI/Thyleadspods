@@ -306,7 +306,7 @@ function SequenceTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
     }
   }
 
-  if (loading) return <div className="py-12 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading sequence…</div>;
+  if (loading) return <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>;
   if (error) return <div className="bg-rose-50 border border-rose-200 rounded-lg p-4 text-sm text-rose-700">{error}</div>;
 
   return (
@@ -468,7 +468,7 @@ function ScheduleTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
     }
   }
 
-  if (loading) return <div className="py-12 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading schedule…</div>;
+  if (loading) return <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>;
 
   return (
     <div className="space-y-5">
@@ -594,7 +594,7 @@ function MailboxesTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlea
     }
   }
 
-  if (loading) return <div className="py-12 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading mailboxes…</div>;
+  if (loading) return <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>;
   if (error) return <div className="bg-rose-50 border border-rose-200 rounded-lg p-4 text-sm text-rose-700">{error}</div>;
 
   const totalDaily = Array.from(selected).reduce((sum, id) => sum + (accounts.find((a) => a.id === id)?.message_per_day || 0), 0);
@@ -815,7 +815,7 @@ function ExistingPanel({ projectId, actorEmail, onStage }: { projectId: string; 
     setPicked(new Set());
   }
 
-  if (loading) return <div className="py-10 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading…</div>;
+  if (loading) return <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>;
   if (error) return <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-[12px] text-amber-700"><AlertTriangle size={11} className="inline mr-1" /> {error}</div>;
   if (rows.length === 0) return <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-[12px] text-slate-500">No leads stored for this client. Use Paste or Upload instead.</div>;
 

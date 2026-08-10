@@ -112,7 +112,7 @@ export default function WorkLogModal({ open, onClose, viewerEmail, viewerRole }:
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {loading ? (
-            <div className="py-14 text-center text-[13px] text-slate-400"><Loader2 size={15} className="animate-spin inline mr-1.5" /> Loading…</div>
+            <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
           ) : activities.length === 0 ? (
             <div className="py-14 text-center">
               <Activity size={30} className="text-slate-200 mx-auto mb-2" />

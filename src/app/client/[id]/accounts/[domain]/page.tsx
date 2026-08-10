@@ -366,8 +366,21 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
 
   if (loading && !data) {
     return (
-      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center text-slate-400">
-        <Loader2 size={18} className="animate-spin mr-2" /> Loading account…
+      <div className="min-h-screen bg-[#F8F9FA] p-6" role="status" aria-live="polite">
+        <div className="max-w-[1200px] mx-auto space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="skln w-14 h-14 rounded-2xl" />
+            <div className="space-y-2"><div className="skln h-5 w-64 rounded" /><div className="skln h-3 w-40 rounded" /></div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {Array.from({ length: 4 }).map((_, i) => <div key={i} className="skln h-20 rounded-2xl" />)}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2 skln h-72 rounded-2xl" />
+            <div className="skln h-72 rounded-2xl" />
+          </div>
+          <span className="sr-only">Loading account…</span>
+        </div>
       </div>
     );
   }

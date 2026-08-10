@@ -3842,7 +3842,7 @@ function AccountsAddToCampaignModal({
         </div>
         <div className="p-5">
           {loading ? (
-            <div className="py-8 flex items-center justify-center text-sm text-slate-500"><Loader2 size={14} className="animate-spin mr-2" /> Loading campaigns…</div>
+            <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
           ) : campaigns.length === 0 ? (
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 text-[12px] text-slate-500">No linked campaigns for this client yet. Create one from the Campaigns tab first.</div>
           ) : (
@@ -5326,7 +5326,7 @@ function WatchlistLinkedInPushModal({ projectId, actorEmail, leads, onClose, onS
         </div>
         <div className="px-5 py-4 max-h-[46vh] overflow-auto">
           {loading ? (
-            <div className="py-8 text-center text-slate-400"><Loader2 size={18} className="animate-spin inline" /></div>
+            <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
           ) : campaigns.length === 0 ? (
             <p className="py-8 text-center text-[12.5px] text-slate-400">No LinkedIn campaigns assigned to this client yet. Create one in the LinkedIn tab first.</p>
           ) : (

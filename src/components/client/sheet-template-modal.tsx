@@ -142,7 +142,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
               </p>
 
               {loading ? (
-                <div className="py-10 text-center text-slate-400"><Loader2 size={18} className="animate-spin inline" /></div>
+                <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
               ) : err && cols.length === 0 ? (
                 <p className="text-[12.5px] text-rose-600 py-4">{err}</p>
               ) : (

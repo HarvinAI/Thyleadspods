@@ -111,7 +111,7 @@ export default function AccountSignals({ projectId, actorEmail }: { projectId: s
         </div>
         <p className="text-[11px] text-slate-500 mb-3">Higher weight = more important for ranking. Use a <span className="font-semibold">negative</span> value for Layoffs if a shrinking company is a worse fit (or positive if it&apos;s a trigger for you). Saving re-ranks instantly — no re-fetch.</p>
         {!weights ? (
-          <div className="text-xs text-slate-400 flex items-center gap-2"><Loader2 size={13} className="animate-spin" /> Loading weights…</div>
+          <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
         ) : (
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
             {KEYS.map((k) => {
@@ -162,7 +162,7 @@ export default function AccountSignals({ projectId, actorEmail }: { projectId: s
         </div>
         <div className="max-h-[520px] overflow-auto">
           {loading ? (
-            <div className="py-10 text-center text-sm text-slate-400"><Loader2 size={14} className="animate-spin inline mr-2" /> Loading…</div>
+            <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
           ) : accounts.length === 0 ? (
             <div className="py-10 text-center text-sm text-slate-400">No accounts with signals yet — click <span className="font-semibold">Refresh signals</span> to fetch company news.</div>
           ) : (
