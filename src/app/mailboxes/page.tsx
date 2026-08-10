@@ -489,7 +489,7 @@ export default function MasterMailboxesPage() {
                       : primary.clientName
                     : undefined;
                   const href = primary ? `/client/${encodeURIComponent(primary.projectId)}` : undefined;
-                  return <MailboxRow key={m.fromEmail} m={m} projectLabel={label} projectHref={href} />;
+                  return <MailboxRow key={m.fromEmail} m={m} projectLabel={label} projectHref={href} actorEmail={user?.email} editableLimit />;
                 })}
               </ul>
             )}

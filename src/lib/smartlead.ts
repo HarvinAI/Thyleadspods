@@ -1432,6 +1432,20 @@ export async function setCampaignEmailAccounts(
   return { ok: true, added: toAdd, removed: toRemove };
 }
 
+// Update a mailbox's daily sending limit in Smartlead (the per-account "message per
+// day" cap). Writes `max_email_per_day` (Smartlead's update field; reads come back
+// as `message_per_day`) and invalidates the account caches so the next fetch reflects
+// the new value — giving a true 2-way sync with the Mailboxes tab.
+export async function updateEmailAccountDailyLimit(
+  accountId: number | string,
+  dailyLimit: number,
+): Promise<{ ok: true; dailyLimit: number }> {
+  const n = Math.max(0, Math.floor(Number(dailyLimit) || 0));
+  await smartleadPost(`/email-accounts/${encodeURIComponent(String(accountId))}`, { max_email_per_day: n });
+  void invalidateSmartleadCache(ALL_ACCOUNTS_PATH).catch(() => undefined);
+  return { ok: true, dailyLimit: n };
+}
+
 export interface ScheduleUpdate {
   timezone?: string;
   days_of_the_week?: number[];

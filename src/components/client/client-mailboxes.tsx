@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Mail, Search, Loader2, RefreshCw, AlertTriangle, Globe, Server, CheckCircle2, XCircle, Flame, Megaphone, ExternalLink, Clock, CalendarCheck, ChevronDown, ChevronRight, Ban } from "lucide-react";
+import { Mail, Search, Loader2, RefreshCw, AlertTriangle, Globe, Server, CheckCircle2, XCircle, Flame, Megaphone, ExternalLink, Clock, CalendarCheck, ChevronDown, ChevronRight, Ban, Pencil, Check, X } from "lucide-react";
 
 export type MailboxIssue = { code: string; label: string; severity: "error" | "warn" | "ban"; detail?: string };
 
@@ -319,7 +319,7 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
             ) : (
               <ul className="divide-y divide-slate-100">
                 {filtered.map((m) => (
-                  <MailboxRow key={m.fromEmail} m={m} />
+                  <MailboxRow key={m.fromEmail} m={m} actorEmail={actorEmail} editableLimit />
                 ))}
               </ul>
             )}
@@ -396,12 +396,37 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
   );
 }
 
-export function MailboxRow({ m, projectLabel, projectHref }: { m: Mailbox; projectLabel?: string; projectHref?: string }) {
+export function MailboxRow({ m, projectLabel, projectHref, actorEmail, editableLimit }: { m: Mailbox; projectLabel?: string; projectHref?: string; actorEmail?: string; editableLimit?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [limitOverride, setLimitOverride] = useState<number | null>(null);
+  const [editingLimit, setEditingLimit] = useState(false);
+  const [limitDraft, setLimitDraft] = useState("");
+  const [savingLimit, setSavingLimit] = useState(false);
+  const [limitErr, setLimitErr] = useState("");
+  const effectiveLimit = limitOverride ?? m.dailyLimit;
+  const canEditLimit = !!editableLimit && !!actorEmail && m.id !== undefined && m.id !== "" && String(m.id) !== m.fromEmail;
   const healthy = m.smtpOk && m.imapOk;
   const banned = !!m.ban?.banned;
   const hasIssues = (m.issues?.length ?? 0) > 0;
-  const capPct = m.dailyLimit > 0 ? Math.min(100, Math.round((m.dailySent / m.dailyLimit) * 100)) : 0;
+  const capPct = effectiveLimit > 0 ? Math.min(100, Math.round((m.dailySent / effectiveLimit) * 100)) : 0;
+
+  async function saveLimit() {
+    const n = Math.max(0, Math.floor(Number(limitDraft)));
+    if (!Number.isFinite(n)) { setLimitErr("Enter a number"); return; }
+    setSavingLimit(true); setLimitErr("");
+    try {
+      const res = await fetch("/api/admin/mailboxes/daily-limit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, accountId: m.id, dailyLimit: n }),
+      });
+      const j = await res.json();
+      if (!res.ok) { setLimitErr(j.error || "Failed"); return; }
+      setLimitOverride(Number(j.dailyLimit ?? n));
+      setEditingLimit(false);
+    } catch (e) { setLimitErr(e instanceof Error ? e.message : "Network error"); }
+    finally { setSavingLimit(false); }
+  }
   const w = m.warmup;
   const wStatus = (w?.status || "").toLowerCase();
   const warmupBadge = w?.isComplete
@@ -510,10 +535,33 @@ export function MailboxRow({ m, projectLabel, projectHref }: { m: Mailbox; proje
             </div>
           )}
         </div>
-        <div className="shrink-0 text-right min-w-[100px]">
-          <p className="text-[12.5px] font-bold text-slate-800 tabular-nums leading-none">{m.dailySent.toLocaleString()} <span className="text-[10px] font-medium text-slate-400">/ {m.dailyLimit.toLocaleString()}</span></p>
-          <p className="text-[10px] text-slate-400 mt-1">sent today</p>
-          {m.dailyLimit > 0 && (
+        <div className="shrink-0 text-right min-w-[120px]">
+          {editingLimit ? (
+            <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+              <input
+                autoFocus
+                type="number"
+                min={0}
+                value={limitDraft}
+                onChange={(e) => setLimitDraft(e.target.value.replace(/[^0-9]/g, ""))}
+                onKeyDown={(e) => { if (e.key === "Enter") void saveLimit(); if (e.key === "Escape") { setEditingLimit(false); setLimitErr(""); } }}
+                className="w-16 px-1.5 py-1 text-[12px] text-right border border-slate-300 rounded-md focus:outline-none focus:border-[#6800FF]"
+              />
+              <button onClick={saveLimit} disabled={savingLimit} title="Save daily limit" className="w-6 h-6 rounded-md bg-[#6800FF] text-white flex items-center justify-center disabled:opacity-50">
+                {savingLimit ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+              </button>
+              <button onClick={() => { setEditingLimit(false); setLimitErr(""); }} title="Cancel" className="w-6 h-6 rounded-md text-slate-400 hover:bg-slate-100 flex items-center justify-center"><X size={12} /></button>
+            </div>
+          ) : (
+            <p className="text-[12.5px] font-bold text-slate-800 tabular-nums leading-none inline-flex items-center gap-1 justify-end">
+              {m.dailySent.toLocaleString()} <span className="text-[10px] font-medium text-slate-400">/ {effectiveLimit.toLocaleString()}</span>
+              {canEditLimit && (
+                <button onClick={(e) => { e.stopPropagation(); setLimitDraft(String(effectiveLimit)); setEditingLimit(true); setLimitErr(""); }} title="Edit daily sending limit (syncs to Smartlead)" className="ml-0.5 text-slate-300 hover:text-[#6800FF]"><Pencil size={11} /></button>
+              )}
+            </p>
+          )}
+          <p className="text-[10px] text-slate-400 mt-1">{limitErr ? <span className="text-rose-600">{limitErr}</span> : "sent today / daily limit"}</p>
+          {effectiveLimit > 0 && (
             <div className="mt-1.5 h-1 w-24 rounded-full bg-slate-100 overflow-hidden ml-auto">
               <div className={`h-full ${capPct >= 90 ? "bg-rose-500" : capPct >= 60 ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${capPct}%` }} />
             </div>
