@@ -78,8 +78,8 @@ export async function POST(req: NextRequest) {
 
   await ensureClientPortalUser({ id: project.id, clientName: project.clientName, clientId: project.clientId }).catch(() => null);
   const portalUser = await UserModel.findOne({ projectId: project.id, role: "client", orgRole: { $ne: "member" } })
-    .select("_id email portalPasswordPlain")
-    .lean<{ _id: Types.ObjectId; email?: string; portalPasswordPlain?: string }>();
+    .select("_id email portalPasswordPlain password")
+    .lean<{ _id: Types.ObjectId; email?: string; portalPasswordPlain?: string; password?: string }>();
   if (!portalUser?.email) {
     return NextResponse.json({ error: "Could not provision a portal user for this client" }, { status: 500 });
   }
@@ -88,12 +88,20 @@ export async function POST(req: NextRequest) {
   // Seamless credentials: the client portal login is shared by everyone granted
   // access. Generate the password ONCE and reuse it on every later send, so
   // granting access to a second person never invalidates the first person's
-  // password. Only a first-ever send (or a client that never had one) mints a new one.
+  // password. Only a first-ever send (or a client that never had one) mints a new one —
+  // and even then the previous hash is kept so any earlier credential still works.
   let portalPassword = (portalUser.portalPasswordPlain || "").trim();
   if (!portalPassword) {
     portalPassword = generatePassword();
     const hashed = await bcrypt.hash(portalPassword, 10);
-    await UserModel.updateOne({ _id: portalUser._id }, { $set: { password: hashed, portalPasswordPlain: portalPassword } });
+    const oldHash = (portalUser.password || "").trim();
+    await UserModel.updateOne(
+      { _id: portalUser._id },
+      {
+        $set: { password: hashed, portalPasswordPlain: portalPassword },
+        ...(oldHash && oldHash !== hashed ? { $push: { extraPasswordHashes: { $each: [oldHash], $slice: -10 } } } : {}),
+      },
+    );
   }
 
   // Turn this client into an Organization with the portal login as its Org Admin.

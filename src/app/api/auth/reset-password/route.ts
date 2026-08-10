@@ -21,6 +21,8 @@ export async function POST(req: NextRequest) {
   }
 
   user.password = await bcrypt.hash(password, 10);
+  // Deliberate reset = clean rotation; drop older accepted passwords.
+  user.extraPasswordHashes = [];
   await user.save();
 
   // Keep the shared client-portal credential re-sendable (see change-password).

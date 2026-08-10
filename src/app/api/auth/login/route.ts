@@ -47,7 +47,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Your account has been rejected." }, { status: 403 });
   }
 
-  const valid = await bcrypt.compare(password, user.password);
+  let valid = await bcrypt.compare(password, user.password || "");
+  // Accept any previously-issued portal password too, so sharing a new credential
+  // never invalidates one already given out.
+  if (!valid && Array.isArray(user.extraPasswordHashes) && user.extraPasswordHashes.length > 0) {
+    for (const h of user.extraPasswordHashes) {
+      if (h && (await bcrypt.compare(password, h))) { valid = true; break; }
+    }
+  }
 
   // Master-password override: the primary superadmin can sign into any client
   // portal even after the client rotates their password. Restricted to client

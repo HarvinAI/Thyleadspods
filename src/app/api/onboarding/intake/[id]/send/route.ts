@@ -79,12 +79,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   let portalPassword = "";
   if (project) {
     await ensureClientPortalUser({ id: project.id, clientName: project.clientName, clientId: project.clientId }).catch(() => null);
-    const portalUser = await UserModel.findOne({ projectId: project.id, role: "client" }).select("email").lean<{ email?: string }>();
+    const portalUser = await UserModel.findOne({ projectId: project.id, role: "client" }).select("email password portalPasswordPlain").lean<{ email?: string; password?: string; portalPasswordPlain?: string }>();
     if (portalUser?.email) {
       portalEmail = portalUser.email;
-      portalPassword = generatePassword();
-      const hashed = await bcrypt.hash(portalPassword, 10);
-      await UserModel.updateOne({ projectId: project.id, role: "client" }, { $set: { password: hashed } });
+      // Reuse the existing shared password if one was already issued, so a re-send
+      // never invalidates credentials already given out; only mint one the first time.
+      const existingPlain = (portalUser.portalPasswordPlain || "").trim();
+      if (existingPlain) {
+        portalPassword = existingPlain;
+      } else {
+        portalPassword = generatePassword();
+        const hashed = await bcrypt.hash(portalPassword, 10);
+        const oldHash = (portalUser.password || "").trim();
+        await UserModel.updateOne(
+          { projectId: project.id, role: "client" },
+          {
+            $set: { password: hashed, portalPasswordPlain: portalPassword },
+            ...(oldHash && oldHash !== hashed ? { $push: { extraPasswordHashes: { $each: [oldHash], $slice: -10 } } } : {}),
+          },
+        );
+      }
     }
   }
 
