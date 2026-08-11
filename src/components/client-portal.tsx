@@ -11,7 +11,6 @@ import { PipelineFunnel } from "@/components/pipeline-funnel";
 import CompanyAvatar from "@/components/company-avatar";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
 import { canWriteFor } from "@/lib/admin-tabs";
-import CampaignDetails from "@/components/client/campaign-details";
 import { HeyReachWorkspace } from "@/components/heyreach/heyreach-client-view";
 import { LinkedInInbox } from "@/components/heyreach/linkedin-inbox";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
@@ -284,9 +283,10 @@ export default function ClientPortal() {
     const front: PortalTab[] = [];
     if (teamEnabled && (isOrgAdmin || isMember)) front.push("team");
     if (teamEnabled && isOrgAdmin) front.push("orgmembers");
-    // Settings (DNC list + invoices) is always available to the main client login,
-    // never to invited members.
-    const tail: PortalTab[] = isMember ? [] : ["settings"];
+    const stored = project?.clientPortalTabs;
+    const hasStoredConfig = Array.isArray(stored) && stored.length > 0;
+    const settingsAllowed = hasStoredConfig ? base.includes("settings") : true;
+    const tail: PortalTab[] = (!isMember && settingsAllowed) ? ["settings"] : [];
     return Array.from(new Set<PortalTab>([...front, ...rest, ...tail]));
   }, [project, user?.orgRole, hasLinkedIn]);
   // The "Assign to member" control in Meeting Details is only meaningful for an
@@ -715,11 +715,7 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "campaigns" && (
-          canWrite ? (
-            <CampaignDetails projectId={projectId} clientName={project?.clientName || user.name} />
-          ) : (
-            <CampaignsSection smartlead={smartlead} loading={smartleadLoading} error={smartleadError} projectId={projectId} />
-          )
+          <CampaignsSection smartlead={smartlead} loading={smartleadLoading} error={smartleadError} projectId={projectId} />
         )}
 
         {safeTab === "linkedin-campaigns" && projectId && (
