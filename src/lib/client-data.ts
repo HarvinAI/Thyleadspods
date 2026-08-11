@@ -110,8 +110,8 @@ export function isLocate365Client(clientName?: string | null): boolean {
 
 // Import-only clients: Google Sheet linking is disabled — accounts & leads come
 // from file upload (XLSX/CSV) only. Matched by client name or project id.
-const IMPORT_ONLY_CLIENTS = ["venwiz"];
-const IMPORT_ONLY_PROJECT_IDS = ["p11"];
+const IMPORT_ONLY_CLIENTS = ["venwiz", "pazo"];
+const IMPORT_ONLY_PROJECT_IDS = ["p11", "p10"];
 export function isImportOnlyClient(clientName?: string | null, projectId?: string | null): boolean {
   if (projectId && IMPORT_ONLY_PROJECT_IDS.includes(projectId)) return true;
   const s = (clientName || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");

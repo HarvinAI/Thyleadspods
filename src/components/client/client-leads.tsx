@@ -794,7 +794,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           </button>
           <p className="text-[11.5px] text-slate-500 mt-0.5">
             {verifiedOnly ? "Verified leads — campaigns run from here" : clientName ? `Leads for ${clientName}` : "All leads in this project"}
-            {data?.googleSheet && (
+            {!importOnly && data?.googleSheet && (
               <span className="ml-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#6800FF]">
                 <Link2 size={9} /> {data.googleSheet.tabTitle}
               </span>
@@ -860,7 +860,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       onChanged={fetchData}
                     />
                     )}
-                    {data?.googleSheet && (
+                    {!importOnly && data?.googleSheet && (
                       <button onClick={() => { setViewMode(viewMode === "table" ? "sheet" : "table"); setAddLeadsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
                         {viewMode === "table" ? <SheetIcon size={12} className="text-slate-500" /> : <TableIcon size={12} className="text-slate-500" />} Switch to {viewMode === "table" ? "Sheet" : "Table"} view
                       </button>
@@ -958,13 +958,14 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       </div>
 
       {!readOnly && selected.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-2rem)]">
-          <div className="mx-auto max-w-fit bg-white border border-slate-200 rounded-xl shadow-2xl px-4 py-2.5 flex items-center gap-3 flex-wrap justify-center">
-            <p className="text-[12px] font-semibold text-slate-700 inline-flex items-center gap-1.5">
-              <Check size={12} className="text-emerald-600" /> {selected.size} lead{selected.size === 1 ? "" : "s"} selected
-            </p>
-            <button onClick={clearSelection} className="text-[11.5px] font-semibold text-slate-500 hover:text-slate-700">Clear</button>
-            <span className="w-px h-5 bg-slate-200" />
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-3rem)] max-w-5xl">
+          <div className="w-full bg-white/95 backdrop-blur border border-slate-200 rounded-2xl shadow-xl ring-1 ring-black/5 px-4 py-2.5 flex items-center gap-x-4 gap-y-2 flex-wrap justify-between">
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#6800FF] text-white text-[11px] font-bold tabular-nums shrink-0">{selected.size > 99 ? "99+" : selected.size}</span>
+              <span className="text-[12.5px] font-semibold text-slate-800">lead{selected.size === 1 ? "" : "s"} selected</span>
+              <button onClick={clearSelection} className="text-[11.5px] font-semibold text-slate-400 hover:text-slate-700 border-l border-slate-200 pl-2.5">Clear</button>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap justify-end">
             {pickMode ? (
               <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#6800FF]"><Check size={12} /> {selectedLeadInputs.length} staged for this campaign</span>
             ) : verifiedOnly ? (
@@ -1014,6 +1015,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             <button onClick={() => exportRows("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
               <Download size={12} /> Export CSV
             </button>
+            </div>
           </div>
         </div>
       )}
@@ -1162,7 +1164,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         );
       })()}
 
-      {viewMode === "sheet" && data?.googleSheet ? (
+      {!importOnly && viewMode === "sheet" && data?.googleSheet ? (
         <div className="p-4">
           <SheetEmbed
             sheetUrl={data.googleSheet.sheetUrl}

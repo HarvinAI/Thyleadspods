@@ -3182,7 +3182,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
               {!verifiedOnly && stats.verified > 0 && (
                 <span className="ml-2 inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700"><BadgeCheck size={9} /> {stats.verified.toLocaleString()} verified</span>
               )}
-              {data?.googleSheet && (
+              {!importOnly && data?.googleSheet && (
                 <span className="ml-2 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#6800FF]">
                   <Link2 size={9} /> {data.googleSheet.tabTitle}
                 </span>
@@ -3209,8 +3209,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                 <button onClick={() => { setAddedFrom(""); setAddedTo(""); }} className="text-slate-400 hover:text-rose-600 shrink-0" title="Clear date filter"><X size={12} /></button>
               )}
             </div>
-            {data?.processing && (
-              <span className="inline-flex items-center gap-1.5 h-9 px-2.5 text-[11.5px] font-semibold text-[#6800FF] bg-violet-50 border border-violet-200 rounded-lg" title="The linked sheet is syncing and leads are being mapped to accounts. This view updates automatically when it finishes.">
+            {!importOnly && data?.processing && (
+              <span className="inline-flex items-center gap-1.5 h-9 px-2.5 text-[11.5px] font-semibold text-[#6800FF] bg-violet-50 border border-violet-200 rounded-lg" title="Leads are being mapped to accounts. This view updates automatically when it finishes.">
                 <Loader2 size={12} className="animate-spin" /> Syncing &amp; mapping leads…
               </span>
             )}
@@ -3260,7 +3260,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                     <Ban size={12} /> Do-not-contact ({data?.totals?.manualDnc ?? 0})
                   </button>
                   )}
-                  {data?.googleSheet && (
+                  {!importOnly && data?.googleSheet && (
                     <>
                       <div className="border-t border-slate-100 my-1" />
                       <button onClick={() => { setViewMode(viewMode === "table" ? "sheet" : "table"); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
@@ -3348,7 +3348,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
             </div>
           </div>
 
-          {viewMode === "sheet" && data?.googleSheet ? (
+          {!importOnly && viewMode === "sheet" && data?.googleSheet ? (
             <div className="p-4">
               <SheetEmbed sheetUrl={data.googleSheet.sheetUrl} spreadsheetId={data.googleSheet.spreadsheetId} tabSheetId={data.googleSheet.tabSheetId} tabTitle={data.googleSheet.tabTitle} />
             </div>
