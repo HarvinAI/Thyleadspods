@@ -1,23 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { connectDB } from "@/lib/mongodb";
-import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import TemplateFolder from "@/lib/models/template-folder";
-import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { authorizeTemplatesAccess } from "@/lib/templates-auth";
 
 export const maxDuration = 30;
-
-async function actorRole(email: string): Promise<string> {
-  const e = (email || "").toLowerCase().trim();
-  if (!e) return "";
-  if (e === SUPERADMIN_EMAIL) return "superadmin";
-  await connectDB();
-  const u = await UserModel.findOne({ email: e }).select("role").lean<{ role?: string }>();
-  return u?.role || "";
-}
-
-const CAN_WRITE = new Set(["superadmin", "admin", "pod"]);
 
 type FolderDoc = {
   id: string;
@@ -45,10 +33,10 @@ function serialize(f: FolderDoc) {
 // GET — the actor's own folders for a project.
 export async function GET(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
-  const role = await actorRole(actor);
-  if (!CAN_WRITE.has(role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  const access = await authorizeTemplatesAccess(actor, projectId);
+  if (!access.ok) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   await connectDB();
   const folders = await TemplateFolder.find({ projectId, createdBy: actor })
@@ -63,13 +51,12 @@ export async function POST(req: NextRequest) {
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
   const actor = String(body.actor || "").toLowerCase().trim();
-  const role = await actorRole(actor);
-  if (!CAN_WRITE.has(role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
   const projectId = String(body.projectId || "").trim();
   const name = String(body.name || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
   if (!name) return NextResponse.json({ error: "name required" }, { status: 400 });
+  const access = await authorizeTemplatesAccess(actor, projectId);
+  if (!access.ok || !access.canWrite) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   await connectDB();
   const project = await Project.findOne({ id: projectId }).select("id").lean<{ id: string }>();
@@ -99,12 +86,11 @@ export async function PUT(req: NextRequest) {
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
   const actor = String(body.actor || "").toLowerCase().trim();
-  const role = await actorRole(actor);
-  if (!CAN_WRITE.has(role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
   const id = String(body.id || "").trim();
   const projectId = String(body.projectId || "").trim();
   if (!id || !projectId) return NextResponse.json({ error: "id and projectId required" }, { status: 400 });
+  const access = await authorizeTemplatesAccess(actor, projectId);
+  if (!access.ok || !access.canWrite) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   await connectDB();
   const folder = await TemplateFolder.findOne({ id, projectId, createdBy: actor });
@@ -133,12 +119,11 @@ export async function PUT(req: NextRequest) {
 // DELETE — remove a folder (the templates themselves are untouched). Owner-only.
 export async function DELETE(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
-  const role = await actorRole(actor);
-  if (!CAN_WRITE.has(role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
   const id = (req.nextUrl.searchParams.get("id") || "").trim();
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   if (!id || !projectId) return NextResponse.json({ error: "id and projectId required" }, { status: 400 });
+  const access = await authorizeTemplatesAccess(actor, projectId);
+  if (!access.ok || !access.canWrite) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   await connectDB();
   const res = await TemplateFolder.deleteOne({ id, projectId, createdBy: actor });

@@ -8,6 +8,7 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { fetchCampaignWithAnalytics, getCampaignReplyMetrics } from "@/lib/smartlead";
 import { classifyTemperature, type Temperature } from "@/lib/templates-helpers";
 import { syncSmartleadTemplates } from "@/lib/templates-sync";
+import { authorizeTemplatesAccess } from "@/lib/templates-auth";
 import { isDemoProject, demoTemplateRows } from "@/lib/demo-data";
 import { runOnce, lastRunAt } from "@/lib/background-sync";
 import { wrap, invalidateCached } from "@/lib/server-cache";
@@ -76,12 +77,12 @@ type TemplateDoc = {
 
 export async function GET(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
-  const role = await actorRole(actor);
-  if (role !== "superadmin" && role !== "admin" && role !== "pod") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  const access = await authorizeTemplatesAccess(actor, projectId);
+  if (!access.ok) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   if (isDemoProject(projectId)) return NextResponse.json({ templates: demoTemplateRows(), smartleadConfigured: true });
 
   await connectDB();
@@ -183,13 +184,13 @@ export async function POST(req: NextRequest) {
   catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
   const actor = String(body.actor || "");
-  const role = await actorRole(actor);
-  if (role !== "superadmin" && role !== "admin" && role !== "pod") {
+  const projectId = String(body.projectId || "").trim();
+  if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
+  const access = await authorizeTemplatesAccess(actor, projectId);
+  if (!access.ok || !access.canWrite) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const projectId = String(body.projectId || "").trim();
-  if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
   const name = String(body.name || "").trim();
   if (!name) return NextResponse.json({ error: "name required" }, { status: 400 });
 
@@ -239,14 +240,13 @@ export async function PUT(req: NextRequest) {
   catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
   const actor = String(body.actor || "");
-  const role = await actorRole(actor);
-  if (role !== "superadmin" && role !== "admin" && role !== "pod") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
   const id = String(body.id || "").trim();
   const projectId = String(body.projectId || "").trim();
   if (!id || !projectId) return NextResponse.json({ error: "id and projectId required" }, { status: 400 });
+  const access = await authorizeTemplatesAccess(actor, projectId);
+  if (!access.ok || !access.canWrite) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   await connectDB();
   const $set: Record<string, unknown> = {};
@@ -268,13 +268,13 @@ export async function PUT(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
-  const role = await actorRole(actor);
-  if (role !== "superadmin" && role !== "admin" && role !== "pod") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
   const id = (req.nextUrl.searchParams.get("id") || "").trim();
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   if (!id || !projectId) return NextResponse.json({ error: "id and projectId required" }, { status: 400 });
+  const access = await authorizeTemplatesAccess(actor, projectId);
+  if (!access.ok || !access.canWrite) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   await connectDB();
   const res = await Template.deleteOne({ id, projectId });

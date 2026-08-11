@@ -29,6 +29,7 @@ import ReportsOverview from "@/components/reports/reports-overview";
 import ClientLeads from "@/components/client/client-leads";
 import { LeadAccountsSection } from "@/app/client/[id]/page";
 import ClientTemplatesPortal from "@/components/client/client-templates-portal";
+import ClientTemplates from "@/components/client/client-templates";
 import { PageLoader } from "@/components/page-loader";
 import IntakeForm, { emptyAnswers, type IntakeAnswers } from "@/components/onboarding/intake-form";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
@@ -845,7 +846,11 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "templates" && projectId && (
-          <ClientTemplatesPortal projectId={projectId} clientName={user.name} />
+          canWrite ? (
+            <ClientTemplates projectId={projectId} clientName={project?.clientName || user.name} actorEmail={user.email} />
+          ) : (
+            <ClientTemplatesPortal projectId={projectId} clientName={user.name} />
+          )
         )}
 
         {safeTab === "mailboxes" && projectId && (
