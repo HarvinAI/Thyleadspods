@@ -243,6 +243,8 @@ export default function CampaignSetupWizard({
   const [importedLeads, setImportedLeads] = useState<ReviewLead[]>(() => draft?.importedLeads ?? (initialLeads || []));
   const [setupDone, setSetupDone] = useState<SetupState>(() => draft?.setupDone ?? (isEdit ? { sender: true, schedule: true, settings: true } : { sender: false, schedule: false, settings: false }));
   const stepIndex = STEPS.findIndex((s) => s.key === step);
+  const [dirty, setDirty] = useState(false);
+  const markDirty = useCallback(() => setDirty(true), []);
 
   const [draftRestored, setDraftRestored] = useState(!!draft && (!!(draft.seqSteps && draft.seqSteps.some((s) => s.subject || s.body)) || (draft.importedLeads?.length || 0) > 0));
   const clearDraft = useCallback(() => { try { if (typeof window !== "undefined") window.localStorage.removeItem(draftKey); } catch {} }, [draftKey]);
@@ -293,7 +295,7 @@ export default function CampaignSetupWizard({
         <div className="h-9 w-9 rounded-xl bg-[#6800FF] flex items-center justify-center flex-shrink-0"><Megaphone size={16} className="text-white" /></div>
         <input
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => { setName(e.target.value); markDirty(); }}
           onBlur={() => {
             // Persist the name so it survives reload / Start (it was only kept in
             // local state before, so it reverted to "Untitled").
@@ -327,13 +329,13 @@ export default function CampaignSetupWizard({
           <ImportLeadsStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} importedLeads={importedLeads} initialStagedLeads={initialStagedLeads} onImported={addImported} onNext={goNext} />
         )}
         {step === "sequences" && (
-          <SequencesStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} value={seqSteps} importedLeads={importedLeads} onChange={setSeqSteps} onBack={goBack} onNext={goNext} />
+          <SequencesStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} value={seqSteps} importedLeads={importedLeads} onChange={setSeqSteps} onDirty={markDirty} onBack={goBack} onNext={goNext} />
         )}
         {step === "setup" && (
-          <SetupStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} name={name} setName={setName} actorEmail={actorEmail} setupDone={setupDone} setSetupDone={setSetupDone} onBack={goBack} onNext={goNext} />
+          <SetupStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} name={name} setName={setName} actorEmail={actorEmail} setupDone={setupDone} setSetupDone={setSetupDone} onDirty={markDirty} onBack={goBack} onNext={goNext} />
         )}
         {step === "review" && (
-          <FinalReviewStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} actorEmail={actorEmail} name={name} seqSteps={seqSteps || []} importedLeads={importedLeads} isRunning={isRunning} onBack={goBack} onDone={() => { clearDraft(); onDone?.(); onClose(); }} />
+          <FinalReviewStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} actorEmail={actorEmail} name={name} seqSteps={seqSteps || []} importedLeads={importedLeads} isRunning={isRunning} dirty={dirty} onBack={goBack} onDone={() => { clearDraft(); onDone?.(); onClose(); }} />
         )}
       </div>
     </div>
@@ -487,7 +489,7 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
   );
 }
 
-function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, importedLeads, onChange, onBack, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; value: SeqStep[] | null; importedLeads: ReviewLead[]; onChange: (s: SeqStep[]) => void; onBack: () => void; onNext: () => void }) {
+function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, importedLeads, onChange, onDirty, onBack, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; value: SeqStep[] | null; importedLeads: ReviewLead[]; onChange: (s: SeqStep[]) => void; onDirty?: () => void; onBack: () => void; onNext: () => void }) {
   const [steps, setSteps] = useState<SeqStep[]>(value && value.length ? value.map((s) => ({ ...s, body: toBodyHtml(s.body) })) : [{ subject: "", body: "", delayDays: 0 }]);
   const [active, setActive] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -521,14 +523,17 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
   }
 
   function update(i: number, patch: Partial<SeqStep>) {
+    onDirty?.();
     setSteps((prev) => prev.map((s, idx) => idx === i ? { ...s, ...patch } : s));
   }
   function addStep() {
+    onDirty?.();
     setSteps((prev) => [...prev, { subject: "", body: "", delayDays: 2 }]);
     setActive(steps.length);
   }
   function removeStep(i: number) {
     if (steps.length === 1) return;
+    onDirty?.();
     setSteps((prev) => prev.filter((_, idx) => idx !== i));
     setActive((a) => Math.max(0, a >= i ? a - 1 : a));
   }
@@ -788,7 +793,7 @@ function SequencePreview({ smartleadCampaignId, actorEmail, subject, body, stepL
   );
 }
 
-function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorEmail, setupDone, setSetupDone, onBack, onNext }: {
+function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorEmail, setupDone, setSetupDone, onDirty, onBack, onNext }: {
   smartleadCampaignId: number;
   localCampaignId?: string;
   name: string;
@@ -796,6 +801,7 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorE
   actorEmail: string;
   setupDone: SetupState;
   setSetupDone: (fn: (prev: SetupState) => SetupState) => void;
+  onDirty?: () => void;
   onBack: () => void;
   onNext: () => void;
 }) {
@@ -863,12 +869,12 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorE
 
       {modal === "sender" && (
         <Modal title="Choose Sender Accounts" onClose={() => setModal(null)} wide>
-          <EmailAccountsTable smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} saveLabel="Save Sender Accounts" onSaved={(accts) => { if (accts) setSenders(accts); setSetupDone((p) => ({ ...p, sender: (accts?.length ?? 0) > 0 })); setModal(null); }} />
+          <EmailAccountsTable smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} saveLabel="Save Sender Accounts" onSaved={(accts) => { if (accts) setSenders(accts); setSetupDone((p) => ({ ...p, sender: (accts?.length ?? 0) > 0 })); onDirty?.(); setModal(null); }} />
         </Modal>
       )}
       {modal === "schedule" && (
         <Modal title="Schedule Settings" onClose={() => setModal(null)}>
-          <ScheduleSettings smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} initial={schedule} onSaved={(saved) => { setSchedule(saved); setSetupDone((p) => ({ ...p, schedule: true })); setModal(null); }} />
+          <ScheduleSettings smartleadCampaignId={smartleadCampaignId} actorEmail={actorEmail} initial={schedule} onSaved={(saved) => { setSchedule(saved); setSetupDone((p) => ({ ...p, schedule: true })); onDirty?.(); setModal(null); }} />
         </Modal>
       )}
       {modal === "settings" && (
@@ -879,7 +885,7 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorE
           setName={setName}
           actorEmail={actorEmail}
           onClose={() => setModal(null)}
-          onSaved={() => { setSetupDone((p) => ({ ...p, settings: true })); }}
+          onSaved={() => { setSetupDone((p) => ({ ...p, settings: true })); onDirty?.(); }}
         />
       )}
     </div>
@@ -1402,7 +1408,7 @@ function SettingRow({ title, sub, checked, onChange }: { title: string; sub?: st
   );
 }
 
-function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId, actorEmail, name, seqSteps, importedLeads, isRunning }: { smartleadCampaignId: number; localCampaignId?: string; actorEmail: string; name: string; seqSteps: SeqStep[]; importedLeads: ReviewLead[]; isRunning?: boolean; onBack: () => void; onDone: () => void }) {
+function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId, actorEmail, name, seqSteps, importedLeads, isRunning, dirty }: { smartleadCampaignId: number; localCampaignId?: string; actorEmail: string; name: string; seqSteps: SeqStep[]; importedLeads: ReviewLead[]; isRunning?: boolean; dirty?: boolean; onBack: () => void; onDone: () => void }) {
   const [fetchedLeads, setFetchedLeads] = useState<ReviewLead[]>([]);
   const [loading, setLoading] = useState(importedLeads.length === 0);
   const [selectedEmail, setSelectedEmail] = useState<string>(importedLeads[0]?.email || "");
@@ -1581,9 +1587,15 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
         <GhostBtn onClick={onBack}><ArrowLeft size={14} /> Back</GhostBtn>
         <button onClick={runSpamTest} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-violet-50 hover:bg-violet-100 text-[#6800FF] text-sm font-semibold rounded-xl"><ShieldCheck size={14} /> Run Spam Test</button>
         <button onClick={sendTest} disabled={sendingTest} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-violet-50 hover:bg-violet-100 disabled:opacity-50 text-[#6800FF] text-sm font-semibold rounded-xl">{sendingTest ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Send Test Email</button>
-        <button onClick={() => setConfirmOpen(true)} disabled={starting} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 text-white text-sm font-semibold rounded-xl">
-          {starting ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />} {starting ? (isRunning ? "Updating…" : "Starting…") : (isRunning ? "Update Campaign" : "Start Campaign")}
-        </button>
+        {isRunning && !dirty ? (
+          <span className="inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-medium text-slate-400" title="Change the template, sender accounts or schedule to enable updating">
+            <CheckCircle2 size={14} className="text-emerald-500" /> No changes to update
+          </span>
+        ) : (
+          <button onClick={() => setConfirmOpen(true)} disabled={starting} className="inline-flex items-center gap-1.5 px-6 py-2.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 text-white text-sm font-semibold rounded-xl">
+            {starting ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />} {starting ? (isRunning ? "Updating…" : "Starting…") : (isRunning ? "Update Campaign" : "Start Campaign")}
+          </button>
+        )}
       </BottomBar>
 
       {confirmOpen && (
