@@ -6,7 +6,6 @@ import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight, GripVertical, ExternalLink } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
-import LinkedSheets from "@/components/client/linked-sheets";
 import { groupAccountRows, pickDisplayDomain, normalizeDomain } from "@/lib/accounts-domain";
 import { useCachedFetch, prefetch } from "@/lib/use-cached-fetch";
 import { meetingsKey, tabPrefetchKeys } from "@/lib/tab-endpoints";
@@ -3217,20 +3216,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
             <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-9 h-9 text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Refresh">
               <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
             </button>
-            {canManage && !scoped && (
-              <button
-                onClick={() => setSheetOnly((v) => !v)}
-                className={`inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold rounded-lg border transition-colors ${sheetOnly ? "bg-[#6800FF] text-white border-[#6800FF]" : "text-slate-700 bg-white border-slate-200 hover:bg-slate-50"}`}
-                title={sheetOnly ? "Showing only accounts from the uploaded/Google Sheet" : "Show only accounts linked with the Google Sheet"}
-              >
-                <SheetIcon size={12} /> {sheetOnly ? "Sheet-linked only" : "Sheet-linked"}
-              </button>
-            )}
-            {!scoped && !readOnly && (
-              <button onClick={() => setTemplateOpen(true)} disabled={uploading} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60" title={verifiedOnly ? "Import accounts straight into the Verified Database (shows the required format)" : "Import accounts — shows the required format & template"}>
-                {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} {verifiedOnly ? "Import to Verified" : "Import"}
-              </button>
-            )}
             <button onClick={() => exportAccounts("all")} disabled={stats.total === 0} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
               <Download size={12} /> Export
             </button>
@@ -3244,30 +3229,13 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                   <button onClick={() => { fileRef.current?.click(); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
                     <UploadCloud size={12} className="text-slate-500" /> Upload XLSX / CSV
                   </button>
-                  {!importOnly && (
-                  <LinkedSheets
-                    projectId={projectId}
-                    kind="accounts"
-                    actorEmail={actorEmail}
-                    canManage={canManage}
-                    refreshKey={sheetsRefreshKey}
-                    onAdd={() => { setSheetModalOpen(true); setAddAccountsMenuOpen(false); }}
-                    onChanged={fetchData}
-                  />
-                  )}
+                  <button onClick={() => { setTemplateOpen(true); setAddAccountsMenuOpen(false); }} disabled={uploading} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 disabled:opacity-60">
+                    <FileText size={12} className="text-slate-500" /> {verifiedOnly ? "Import to Verified" : "Import (required format)"}
+                  </button>
                   {canManage && (
                   <button onClick={() => { setDncModalOpen(true); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-rose-700 hover:bg-rose-50 inline-flex items-center gap-2">
                     <Ban size={12} /> Do-not-contact ({data?.totals?.manualDnc ?? 0})
                   </button>
-                  )}
-                  {!importOnly && data?.googleSheet && (
-                    <>
-                      <div className="border-t border-slate-100 my-1" />
-                      <button onClick={() => { setViewMode(viewMode === "table" ? "sheet" : "table"); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
-                        {viewMode === "table" ? <SheetIcon size={12} className="text-slate-500" /> : <TableIcon size={12} className="text-slate-500" />}
-                        Switch to {viewMode === "table" ? "Sheet" : "Table"} view
-                      </button>
-                    </>
                   )}
                   {isSuperadmin && (
                   <>
