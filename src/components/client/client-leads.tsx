@@ -1110,38 +1110,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         />
       )}
 
-      {(() => {
-        const detected = data?.googleSheet?.detectedHeaders || [];
-        const unmapped = detected.length > 0 ? columns.filter((c) => !c.custom && !c.sourceHeader) : [];
-        if (unmapped.length === 0) return null;
-        return (
-          <div className="mx-4 mt-3 px-3.5 py-2.5 rounded-lg bg-amber-50 border border-amber-200">
-            <p className="text-[12px] font-semibold text-amber-900 flex items-center gap-1.5 mb-1.5">
-              <AlertTriangle size={12} />
-              <span>{unmapped.length} column{unmapped.length === 1 ? "" : "s"} couldn&apos;t be auto-detected from your sheet</span>
-            </p>
-            <p className="text-[11.5px] text-amber-900">
-              <span className="font-semibold">Unmapped:</span>{" "}
-              {unmapped.map((c) => (
-                <code key={c.key} className="ml-1 px-1.5 py-0.5 rounded bg-white border border-amber-200 text-amber-900 text-[10.5px] font-semibold">{c.label}</code>
-              ))}
-            </p>
-            {detected.length > 0 && (
-              <p className="text-[11.5px] text-amber-900 mt-1.5">
-                <span className="font-semibold">Your sheet headers:</span>{" "}
-                {detected.map((h) => (
-                  <code key={h} className="ml-1 px-1.5 py-0.5 rounded bg-white border border-amber-200 text-amber-800 text-[10.5px] font-mono">{h}</code>
-                ))}
-              </p>
-            )}
-            <p className="text-[11px] text-amber-800 mt-2">
-              Rename a sheet header to match an unmapped column (e.g. <span className="font-mono">Last Name</span>), then click{" "}
-              <button onClick={fetchData} className="underline font-semibold">Refresh</button>.
-            </p>
-          </div>
-        );
-      })()}
-
       {!importOnly && viewMode === "sheet" && data?.googleSheet ? (
         <div className="p-4">
           <SheetEmbed
