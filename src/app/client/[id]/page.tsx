@@ -3194,10 +3194,10 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
               {updatedAt && <span className="ml-2 text-slate-400">· synced {new Date(updatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>}
             </p>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="relative">
+          <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+            <div className="relative flex-1 min-w-[220px]">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search account, domain, industry…" className="w-60 h-9 pl-8 pr-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search account, domain, industry…" className="w-full h-9 pl-8 pr-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10" />
             </div>
             <div className="inline-flex items-center gap-1 h-9 px-2.5 bg-white border border-slate-200 rounded-lg" title="Filter by the date accounts were added">
               <Calendar size={13} className="text-slate-400 shrink-0" />
@@ -3208,11 +3208,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                 <button onClick={() => { setAddedFrom(""); setAddedTo(""); }} className="text-slate-400 hover:text-rose-600 shrink-0" title="Clear date filter"><X size={12} /></button>
               )}
             </div>
-            {!importOnly && data?.processing && (
-              <span className="inline-flex items-center gap-1.5 h-9 px-2.5 text-[11.5px] font-semibold text-[#6800FF] bg-violet-50 border border-violet-200 rounded-lg" title="Leads are being mapped to accounts. This view updates automatically when it finishes.">
-                <Loader2 size={12} className="animate-spin" /> Syncing &amp; mapping leads…
-              </span>
-            )}
             <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-9 h-9 text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Refresh">
               <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
             </button>
@@ -3226,9 +3221,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
               </button>
               {addAccountsMenuOpen && (
                 <div className="absolute right-0 top-full mt-1 z-30 bg-white border border-slate-200 rounded-lg shadow-lg min-w-[240px] py-1">
-                  <button onClick={() => { fileRef.current?.click(); setAddAccountsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
-                    <UploadCloud size={12} className="text-slate-500" /> Upload XLSX / CSV
-                  </button>
                   <button onClick={() => { setTemplateOpen(true); setAddAccountsMenuOpen(false); }} disabled={uploading} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 disabled:opacity-60">
                     <FileText size={12} className="text-slate-500" /> {verifiedOnly ? "Import to Verified" : "Import (required format)"}
                   </button>
