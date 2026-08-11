@@ -158,7 +158,33 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
     const target = (wantId && history.find((m) => m.message_id === wantId || m.stats_id === wantId))
       || [...history].reverse().find((m) => m.stats_id || m.message_id);
     if (!target) {
-      return NextResponse.json({ error: "No email in this thread to reply to yet." }, { status: 400 });
+      // Smartlead has no repliable message for THIS lead — happens when the reply
+      // came from a colleague on the same account (e.g. milan@ replied on deeps@'s
+      // thread): it's not in the lead's own history. Fall back to a direct SMTP
+      // reply to the actual replier so the user can still respond.
+      let recipient = toOverride;
+      if (!recipient) {
+        const lastReply = await InboxMessage.find({ threadKey, type: { $regex: /reply/i } })
+          .sort({ time: -1 }).limit(1).lean<{ fromEmail?: string }[]>();
+        recipient = (lastReply[0]?.fromEmail || "").trim();
+      }
+      if (!recipient || !isSmtpConfigured()) {
+        return NextResponse.json({ error: "No email in this thread to reply to yet." }, { status: 400 });
+      }
+      const t = await InboxThread.findOne({ threadKey }).select("lastReplySubject").lean<{ lastReplySubject?: string }>();
+      const subj = t?.lastReplySubject ? (/^re:/i.test(t.lastReplySubject) ? t.lastReplySubject : `Re: ${t.lastReplySubject}`) : "Re: your message";
+      const html = isHtml ? replyBody : textToHtml(replyBody);
+      const extra = [cc, bcc].join(",").split(/[,;]/).map((s) => s.trim()).filter(Boolean);
+      const sent = await sendHtmlEmail({ to: [recipient, ...extra], subject: subj, html });
+      if (!sent.ok) return NextResponse.json({ error: sent.error || "Failed to send reply" }, { status: 502 });
+      await InboxMessage.updateOne(
+        { messageId: `manual-${threadKey}-${Date.now()}` },
+        { $set: { threadKey, leadId, campaignId, time: new Date(), type: "SENT", manualReply: true, sentBy: actor, subject: subj, body: html, fromEmail: "", toEmail: recipient, syncedAt: new Date() } },
+        { upsert: true },
+      ).catch(() => {});
+      await InboxThread.updateOne({ threadKey }, { $set: { lastReplyAt: new Date(), hasSentReply: true } });
+      const messages = await InboxMessage.find({ threadKey }).sort({ time: -1 }).lean();
+      return NextResponse.json({ ok: true, messages, viaSmtp: true });
     }
 
     try {
