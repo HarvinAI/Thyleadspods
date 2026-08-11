@@ -6,6 +6,7 @@ import MasterMeeting from "@/lib/models/master-meeting";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { parseSpreadsheetId, parseGidFromUrl, listTabs, fetchTabRows } from "@/lib/google-sheets";
 import { MEETING_STATUS_LABELS, type MeetingStatus } from "@/lib/client-data";
+import { monthYearIso, todayIso } from "@/lib/master-meeting-dates";
 
 export const maxDuration = 120;
 
@@ -115,13 +116,16 @@ export async function POST(req: NextRequest) {
     const companyName = pick(row, ["Account Name", "Account", "Company", "Company Name"]);
     if (!clientName && !companyName) continue;
     const yearRaw = pick(row, ["Year"]);
+    const monthRaw = pick(row, ["Month"]);
+    let meetingDate = toIsoDay(pick(row, ["Meeting Date", "Date"]), yearRaw);
+    if (!meetingDate || meetingDate === todayIso()) meetingDate = monthYearIso(monthRaw, yearRaw) || (meetingDate === todayIso() ? "" : meetingDate);
     docs.push({
       clientName,
-      month: pick(row, ["Month"]),
+      month: monthRaw,
       year: Number(String(yearRaw).replace(/[^0-9]/g, "")) || 0,
       geo: pick(row, ["Geo"]),
       meetingStatus: toStatus(pick(row, ["Status", "Meeting Status"])),
-      meetingDate: toIsoDay(pick(row, ["Meeting Date", "Date"]), yearRaw),
+      meetingDate,
       meetingTime: pick(row, ["Meeting Time", "Time"]),
       companyName,
       contactName: pick(row, ["Contact Name", "Contact"]),
