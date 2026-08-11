@@ -4,11 +4,10 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Compo
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
-import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays, FileSpreadsheet, Pencil } from "lucide-react";
+import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays, FileSpreadsheet, Pencil, FileText } from "lucide-react";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import EditRowModal from "@/components/client/edit-row-modal";
 import SheetEmbed from "@/components/client/sheet-embed";
-import LinkedSheets from "@/components/client/linked-sheets";
 import { isImportOnlyClient } from "@/lib/client-data";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
 import AccountsFiltersModal, { type AccountFilterGroup } from "@/components/client/accounts-filters-modal";
@@ -807,17 +806,17 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             {updatedAt && <span className="ml-1.5 text-slate-400">· synced {new Date(updatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>}
           </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap justify-end">
-          <div className="relative">
+        <div className="flex items-center gap-2 flex-nowrap flex-1 min-w-0">
+          <div className="relative flex-1 min-w-0">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search lead, name, email…"
-              className="w-60 h-9 pl-8 pr-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+              className="w-full h-9 pl-8 pr-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
             />
           </div>
-          <div className="inline-flex items-center gap-1 h-9 px-2.5 bg-white border border-slate-200 rounded-lg" title="Filter by the date leads were added">
+          <div className="inline-flex items-center gap-1 h-9 px-2.5 bg-white border border-slate-200 rounded-lg shrink-0" title="Filter by the date leads were added">
             <CalendarDays size={13} className="text-slate-400 shrink-0" />
             <input type="date" value={addedFrom} onChange={(e) => setAddedFrom(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added from" />
             <span className="text-slate-300 text-xs">–</span>
@@ -826,19 +825,14 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               <button onClick={() => { setAddedFrom(""); setAddedTo(""); }} className="text-slate-400 hover:text-rose-600 shrink-0" title="Clear date filter"><X size={12} /></button>
             )}
           </div>
-          <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-9 h-9 text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
+          <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-9 h-9 shrink-0 text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
           </button>
-          {!pickMode && !readOnly && (
-            <button onClick={() => setTemplateOpen(true)} disabled={uploading} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60" title={verifiedOnly ? "Import leads straight into the Verified Database (shows the required format)" : "Import leads — shows the required format & template"}>
-              {uploading ? <Loader2 size={12} className="animate-spin" /> : <UploadCloud size={12} />} {verifiedOnly ? "Import to Verified" : "Import"}
-            </button>
-          )}
-          <button onClick={() => exportRows(selected.size > 0 ? "selected" : "all")} disabled={filtered.length === 0} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60" title={selected.size > 0 ? `Export ${selected.size} selected` : "Export all visible leads as CSV"}>
+          <button onClick={() => exportRows(selected.size > 0 ? "selected" : "all")} disabled={filtered.length === 0} className="inline-flex items-center gap-1.5 h-9 px-3 shrink-0 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60" title={selected.size > 0 ? `Export ${selected.size} selected` : "Export all visible leads as CSV"}>
             <Download size={12} /> {selected.size > 0 ? `Export ${selected.size}` : "Export"}
           </button>
-          {!pickMode && !readOnly && !verifiedOnly && (
-            <div className="relative">
+          {!pickMode && !readOnly && (
+            <div className="relative shrink-0">
               <button onClick={() => setAddLeadsMenuOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
                 <Plus size={12} /> Add Leads <ChevronDown size={11} />
               </button>
@@ -846,25 +840,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setAddLeadsMenuOpen(false)} />
                   <div className="absolute right-0 top-full mt-1 z-40 bg-white border border-slate-200 rounded-lg shadow-lg min-w-[240px] py-1">
-                    <button onClick={() => { fileRef.current?.click(); setAddLeadsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
-                      <UploadCloud size={12} className="text-slate-500" /> Upload XLSX / CSV
+                    <button onClick={() => { setTemplateOpen(true); setAddLeadsMenuOpen(false); }} disabled={uploading} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 disabled:opacity-60">
+                      <FileText size={12} className="text-slate-500" /> {verifiedOnly ? "Import to Verified" : "Import (required format)"}
                     </button>
-                    {!importOnly && (
-                    <LinkedSheets
-                      projectId={projectId}
-                      kind="leads"
-                      actorEmail={actorEmail}
-                      canManage={canManageSheets}
-                      refreshKey={sheetsRefreshKey}
-                      onAdd={() => { setSheetModalOpen(true); setAddLeadsMenuOpen(false); }}
-                      onChanged={fetchData}
-                    />
-                    )}
-                    {!importOnly && data?.googleSheet && (
-                      <button onClick={() => { setViewMode(viewMode === "table" ? "sheet" : "table"); setAddLeadsMenuOpen(false); }} className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
-                        {viewMode === "table" ? <SheetIcon size={12} className="text-slate-500" /> : <TableIcon size={12} className="text-slate-500" />} Switch to {viewMode === "table" ? "Sheet" : "Table"} view
-                      </button>
-                    )}
                     {isSuperadmin && (
                       <>
                         <div className="border-t border-slate-100 my-1" />
