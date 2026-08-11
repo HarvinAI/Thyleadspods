@@ -903,7 +903,7 @@ export function demoReport(range = "30d") {
     meetingsByOutcome: [
       { label: "Completed", value: completed, color: "#10b981" },
       { label: "Scheduled", value: scheduled, color: "#0ea5e9" },
-      { label: "Pipeline", value: pipeline, color: "#8b5cf6" },
+      { label: "Pipeline", value: pipeline, color: "#E56B2C" },
       { label: "Signup Completed", value: signupDone, color: "#22c55e" },
     ],
     atAGlance: { activeCampaigns: 2, totalAccounts: ACCOUNTS.length, totalLeads: LEADS.length, emailsInPipeline: 1923, bounced: t.bounces, unsubscribed: t.unsubscribes },

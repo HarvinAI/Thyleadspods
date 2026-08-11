@@ -101,7 +101,7 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
   const cards = [
     { label: "Connections Accepted", value: k?.connectionsAccepted ?? 0, icon: Users, accent: "#C94C1E" },
     { label: "Message Replies", value: k?.messageReplies ?? 0, icon: MessageSquare, accent: "#10b981" },
-    { label: "InMail Replies", value: k?.inmailReplies ?? 0, icon: Send, accent: "#8b5cf6" },
+    { label: "InMail Replies", value: k?.inmailReplies ?? 0, icon: Send, accent: "#E56B2C" },
     { label: "Interested Leads", value: k?.interestedLeads ?? 0, icon: ThumbsUp, accent: "#f59e0b" },
   ];
 
@@ -142,7 +142,7 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
               {[
                 { label: "Acceptance rate", sub: "accepted / sent", value: k?.acceptanceRate ?? 0, color: "#C94C1E" },
                 { label: "Reply rate", sub: "replies / messages", value: k?.replyRate ?? 0, color: "#10b981" },
-                { label: "InMail reply rate", sub: "inmail replies / sent", value: k?.inmailReplyRate ?? 0, color: "#8b5cf6" },
+                { label: "InMail reply rate", sub: "inmail replies / sent", value: k?.inmailReplyRate ?? 0, color: "#E56B2C" },
               ].map((r) => (
                 <div key={r.label} className="mb-3.5 last:mb-0">
                   <div className="flex items-baseline justify-between mb-1">

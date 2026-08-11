@@ -99,7 +99,7 @@ const AVATAR_GRADIENTS = [
   "linear-gradient(135deg, #10b981 0%, #34d399 100%)",
   "linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%)",
   "linear-gradient(135deg, #f43f5e 0%, #fb7185 100%)",
-  "linear-gradient(135deg, #8b5cf6 0%, #F48E56 100%)",
+  "linear-gradient(135deg, #E56B2C 0%, #F48E56 100%)",
   "linear-gradient(135deg, #14b8a6 0%, #2dd4bf 100%)",
   "linear-gradient(135deg, #ec4899 0%, #f472b6 100%)",
 ];

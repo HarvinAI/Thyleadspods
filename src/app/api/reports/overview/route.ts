@@ -362,8 +362,8 @@ export async function GET(req: NextRequest) {
   const meetingsByOutcome = [
     { label: "Completed", value: meetingStatusCounts.done || 0, color: "#10b981" },
     { label: "Scheduled", value: meetingStatusCounts.scheduled || 0, color: "#0ea5e9" },
-    { label: "Pipeline", value: meetingStatusCounts.pipeline || 0, color: "#8b5cf6" },
-    { label: "Signup Initiated", value: meetingStatusCounts.signupInitiated || 0, color: "#a855f7" },
+    { label: "Pipeline", value: meetingStatusCounts.pipeline || 0, color: "#E56B2C" },
+    { label: "Signup Initiated", value: meetingStatusCounts.signupInitiated || 0, color: "#C94C1E" },
     { label: "Signup Completed", value: meetingStatusCounts.signupCompleted || 0, color: "#22c55e" },
     { label: "No Show", value: meetingStatusCounts.noShow || 0, color: "#94a3b8" },
     { label: "Not Interested", value: meetingStatusCounts.notInterested || 0, color: "#ef4444" },

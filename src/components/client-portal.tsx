@@ -1984,7 +1984,7 @@ function DashboardView({
     { key: "pipeline", label: "Pipeline", value: pipelineCount, trend: trendPipeline, accent: "#f59e0b" },
     { key: "scheduled", label: "Scheduled", value: scheduledCount, trend: trendScheduled, accent: "#0ea5e9" },
     { key: "done", label: "Meeting Happened", value: doneCount, trend: trendDone, accent: "#10b981" },
-    { key: "signupInitiated", label: "Signup Initiated", value: signupInitiatedScoped, trend: trendPct((m) => m.meetingStatus === "signupInitiated"), accent: "#8b5cf6" },
+    { key: "signupInitiated", label: "Signup Initiated", value: signupInitiatedScoped, trend: trendPct((m) => m.meetingStatus === "signupInitiated"), accent: "#E56B2C" },
     { key: "signupCompleted", label: "Signup Completed", value: signupCompletedScoped, trend: trendPct((m) => m.meetingStatus === "signupCompleted"), accent: "#22c55e" },
     { key: "firstTransactionDone", label: "First Transaction", value: firstTxnScoped, trend: trendPct((m) => m.meetingStatus === "firstTransactionDone"), accent: "#ec4899" },
   ] : [

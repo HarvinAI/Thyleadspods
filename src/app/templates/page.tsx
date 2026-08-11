@@ -93,7 +93,7 @@ function exactDate(iso: string | null): string {
   if (!Number.isFinite(d.getTime())) return "";
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
-const AUTHOR_HUES = ["#C94C1E", "#0ea5e9", "#f97316", "#10b981", "#e11d48", "#8b5cf6", "#f59e0b", "#0891b2"];
+const AUTHOR_HUES = ["#C94C1E", "#0ea5e9", "#f97316", "#10b981", "#e11d48", "#E56B2C", "#f59e0b", "#0891b2"];
 function authorHue(email: string): string {
   let h = 0;
   for (let i = 0; i < email.length; i++) h = (h * 31 + email.charCodeAt(i)) >>> 0;

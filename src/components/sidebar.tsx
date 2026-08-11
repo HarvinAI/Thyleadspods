@@ -57,7 +57,7 @@ function UserAvatar({ src, name, size }: { src?: string; name?: string; size: nu
   }
   return (
     <div
-      className="rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center font-semibold text-white ring-2 ring-white/10 shrink-0"
+      className="rounded-full bg-gradient-to-tr from-[#E56B2C] to-[#C94C1E] flex items-center justify-center font-semibold text-white ring-2 ring-white/10 shrink-0"
       style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}
       title={name}
     >
@@ -236,7 +236,7 @@ export default function Sidebar() {
                   isActive ? "text-white bg-[#C94C1E]/25 font-medium" : "text-slate-400 hover:text-white hover:bg-white/5"
                 }`}
               >
-                {isActive && <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#8b5cf6] rounded-r-full" />}
+                {isActive && <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#E56B2C] rounded-r-full" />}
                 <Icon size={18} />
                 <span className="text-sm flex-1">{item.label}</span>
                 {item.href === "/members" && pendingCount > 0 && (
@@ -310,7 +310,7 @@ export default function Sidebar() {
                           type="text"
                           value={memberSearch}
                           onChange={(e) => setMemberSearch(e.target.value)}
-                          className="w-full px-2 py-1 bg-neutral-900 border border-neutral-800 rounded text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#8b5cf6]"
+                          className="w-full px-2 py-1 bg-neutral-900 border border-neutral-800 rounded text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#E56B2C]"
                           placeholder="Search by name or email…"
                           autoFocus
                         />
@@ -338,7 +338,7 @@ export default function Sidebar() {
                                       addNotification(`You've been added to ${pod.name}`, "pod", pod.id, u.email);
                                     }
                                   }}
-                                  className={`w-full text-left px-2 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-white/5 transition-colors ${isMember ? "bg-violet-500/20" : ""}`}
+                                  className={`w-full text-left px-2 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-white/5 transition-colors ${isMember ? "bg-[#C94C1E]/20" : ""}`}
                                 >
                                   <div className="min-w-0">
                                     <p className="font-medium text-slate-100 truncate">{u.name}</p>
@@ -378,7 +378,7 @@ export default function Sidebar() {
                 ))}
                 {showForm ? (
                   <div className="mx-1 mt-1 p-3 rounded-lg bg-neutral-900 border border-neutral-800 space-y-2">
-                    <input type="text" placeholder="Team name" value={podName} onChange={(e) => setPodName(e.target.value)} className="w-full px-2.5 py-1.5 bg-neutral-900 border border-neutral-800 rounded-md text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#8b5cf6]" />
+                    <input type="text" placeholder="Team name" value={podName} onChange={(e) => setPodName(e.target.value)} className="w-full px-2.5 py-1.5 bg-neutral-900 border border-neutral-800 rounded-md text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#E56B2C]" />
 
                     {newPodMembers.length > 0 && (
                       <div className="flex flex-wrap gap-1">
@@ -400,7 +400,7 @@ export default function Sidebar() {
                       value={newPodSearch}
                       onChange={(e) => setNewPodSearch(e.target.value)}
                       placeholder="Search members by name or email…"
-                      className="w-full px-2.5 py-1.5 bg-neutral-900 border border-neutral-800 rounded-md text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#8b5cf6]"
+                      className="w-full px-2.5 py-1.5 bg-neutral-900 border border-neutral-800 rounded-md text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#E56B2C]"
                     />
 
                     <div className="max-h-48 overflow-y-auto border border-neutral-800 rounded bg-neutral-900">
@@ -426,7 +426,7 @@ export default function Sidebar() {
                                   setNewPodMembers((prev) => [...prev, firstName]);
                                 }
                               }}
-                              className={`w-full text-left px-2 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-white/5 transition-colors ${isSelected ? "bg-violet-500/20" : ""}`}
+                              className={`w-full text-left px-2 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-white/5 transition-colors ${isSelected ? "bg-[#C94C1E]/20" : ""}`}
                             >
                               <div className="min-w-0">
                                 <p className="font-medium text-slate-100 truncate">{u.name}</p>

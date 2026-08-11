@@ -1073,7 +1073,7 @@ function leadCategory(l: CampaignLead): string {
   return "not_contacted";
 }
 
-const AVATAR_COLORS = ["#C94C1E", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6"];
+const AVATAR_COLORS = ["#C94C1E", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#E56B2C", "#ec4899", "#14b8a6"];
 function avatarColor(seed: string): string {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
