@@ -21,7 +21,7 @@ export default function PrivacyPolicyPage() {
             <p>
               This Privacy Policy explains how Thyleads (&quot;we&quot;, &quot;us&quot;) collects, uses, and
               safeguards information when you use the Thyleads dashboard at
-              <a className="text-[#6800FF] underline ml-1" href="https://portal-thyleads.com">portal-thyleads.com</a>
+              <a className="text-[#C94C1E] underline ml-1" href="https://portal-thyleads.com">portal-thyleads.com</a>
               {" "}(the &quot;Service&quot;). The Service is an internal tool used by Thyleads staff and its clients to
               manage outbound campaigns, accounts, leads, meetings, and reporting.
             </p>
@@ -50,7 +50,7 @@ export default function PrivacyPolicyPage() {
             <p className="mt-3">
               <strong>Limited Use disclosure.</strong> Thyleads&apos; use and transfer of information received from
               Google APIs adheres to the
-              <a className="text-[#6800FF] underline mx-1" href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>,
+              <a className="text-[#C94C1E] underline mx-1" href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>,
               including the Limited Use requirements. Google user data is never sold, never used for advertising, and is
               not shared with third parties except as required to provide the Service or by law.
             </p>
@@ -82,7 +82,7 @@ export default function PrivacyPolicyPage() {
 
           <section>
             <h2 className="text-xl font-semibold text-slate-900 mb-2">Contact</h2>
-            <p>Questions about this policy or your data? Email <a className="text-[#6800FF] underline" href="mailto:akash@thyleads.com">akash@thyleads.com</a>.</p>
+            <p>Questions about this policy or your data? Email <a className="text-[#C94C1E] underline" href="mailto:akash@thyleads.com">akash@thyleads.com</a>.</p>
           </section>
         </div>
       </div>

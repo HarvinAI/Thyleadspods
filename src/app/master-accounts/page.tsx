@@ -47,7 +47,7 @@ function CompanyAvatar({ domain, company, size = 32 }: { domain: string; company
   const initials = (company || domain || "?").trim().slice(0, 2).toUpperCase();
   const clean = (domain || "").replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
   if (errored || !clean) {
-    return <span className="shrink-0 rounded-md bg-[#6800FF]/10 text-[#6800FF] inline-flex items-center justify-center font-bold" style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}>{initials}</span>;
+    return <span className="shrink-0 rounded-md bg-[#C94C1E]/10 text-[#C94C1E] inline-flex items-center justify-center font-bold" style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}>{initials}</span>;
   }
   return (
     <span className="shrink-0 rounded-md bg-white border border-slate-200 inline-flex items-center justify-center overflow-hidden" style={{ width: size, height: size }}>
@@ -171,8 +171,8 @@ export default function MasterAccountsPage() {
   const controls = (
     <>
       <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden text-[11.5px] font-semibold">
-        <button onClick={() => setSubTab("accounts")} className={subTab === "accounts" ? "px-3 py-1.5 bg-[#6800FF] text-white" : "px-3 py-1.5 bg-white text-slate-600 hover:bg-slate-50"}>Accounts</button>
-        <button onClick={() => setSubTab("leads")} className={subTab === "leads" ? "px-3 py-1.5 bg-[#6800FF] text-white" : "px-3 py-1.5 bg-white text-slate-600 hover:bg-slate-50"}>Leads</button>
+        <button onClick={() => setSubTab("accounts")} className={subTab === "accounts" ? "px-3 py-1.5 bg-[#C94C1E] text-white" : "px-3 py-1.5 bg-white text-slate-600 hover:bg-slate-50"}>Accounts</button>
+        <button onClick={() => setSubTab("leads")} className={subTab === "leads" ? "px-3 py-1.5 bg-[#C94C1E] text-white" : "px-3 py-1.5 bg-white text-slate-600 hover:bg-slate-50"}>Leads</button>
       </div>
       <ChannelToggle value={channel} onChange={setChannel} />
     </>
@@ -184,7 +184,7 @@ export default function MasterAccountsPage() {
 
   if (channel === "linkedin") {
     return (
-      <div className="h-full flex flex-col bg-[#F8F9FA]">
+      <div className="h-full flex flex-col bg-[#F8F8F7]">
         <header className="shrink-0 px-6 pt-5 pb-4 bg-white border-b border-slate-200 flex items-center justify-between gap-4">
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2"><Building2 size={18} className="text-[#0a66c2]" /> Master Accounts</h1>
           <ChannelToggle value={channel} onChange={setChannel} />
@@ -199,11 +199,11 @@ export default function MasterAccountsPage() {
   const totals = data?.totals || { accounts: 0, shown: 0, clientsRepresented: 0, sharedAccounts: 0 };
 
   return (
-    <div className="h-full flex flex-col bg-[#F8F9FA]">
+    <div className="h-full flex flex-col bg-[#F8F8F7]">
       <header className="shrink-0 px-6 pt-5 pb-4 bg-white border-b border-slate-200 flex items-center justify-between gap-4 flex-wrap">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <Building2 size={18} className="text-[#6800FF]" /> Master Accounts
+            <Building2 size={18} className="text-[#C94C1E]" /> Master Accounts
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             {totals.accounts.toLocaleString()} unique accounts · {totals.clientsRepresented} clients · {totals.sharedAccounts.toLocaleString()} shared across clients
@@ -217,7 +217,7 @@ export default function MasterAccountsPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search account, domain, client…"
-              className="w-72 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+              className="w-72 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
             />
           </div>
           <button onClick={() => setFiltersOpen((o) => !o)} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
@@ -241,7 +241,7 @@ export default function MasterAccountsPage() {
                   <select
                     value={filters[c.key] || ""}
                     onChange={(e) => setFilters((p) => ({ ...p, [c.key]: e.target.value }))}
-                    className="px-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
+                    className="px-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]"
                   >
                     <option value="">All</option>
                     {opts.map((o) => <option key={o} value={o}>{o}</option>)}
@@ -251,14 +251,14 @@ export default function MasterAccountsPage() {
             })}
             <label className="flex flex-col gap-1 min-w-0">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Sharing</span>
-              <select value={sharedOnly ? "shared" : "all"} onChange={(e) => setSharedOnly(e.target.value === "shared")} className="px-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]">
+              <select value={sharedOnly ? "shared" : "all"} onChange={(e) => setSharedOnly(e.target.value === "shared")} className="px-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]">
                 <option value="all">All accounts</option>
                 <option value="shared">Shared by 2+ clients</option>
               </select>
             </label>
             <label className="flex flex-col gap-1 min-w-0">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Email</span>
-              <select value={emailFilter} onChange={(e) => setEmailFilter(e.target.value as "all" | "has" | "none")} className="px-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]">
+              <select value={emailFilter} onChange={(e) => setEmailFilter(e.target.value as "all" | "has" | "none")} className="px-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]">
                 <option value="all">All</option>
                 <option value="has">Has email</option>
                 <option value="none">No email</option>
@@ -269,7 +269,7 @@ export default function MasterAccountsPage() {
       )}
 
       <div className="shrink-0 px-6 py-2 bg-white border-b border-slate-200 flex items-center gap-3 text-[11.5px]">
-        <button onClick={clearFilters} className="text-[#6800FF] font-semibold hover:underline">Clear All</button>
+        <button onClick={clearFilters} className="text-[#C94C1E] font-semibold hover:underline">Clear All</button>
         <span className="text-slate-500">Showing {visible.length.toLocaleString()} of {filtered.length.toLocaleString()} matched · {totals.accounts.toLocaleString()} total</span>
         {data?.truncated && <span className="text-amber-600">· capped at {totals.shown.toLocaleString()} for performance — use search/filters to narrow</span>}
       </div>
@@ -321,7 +321,7 @@ export default function MasterAccountsPage() {
                   <td className="px-3 py-3 border-b border-slate-100">
                     <div className="flex items-center gap-1 flex-wrap">
                       {a.clients.slice(0, 3).map((c) => (
-                        <span key={c.projectId} className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#6800FF]/10 text-[#6800FF]">{c.clientName}</span>
+                        <span key={c.projectId} className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#C94C1E]/10 text-[#C94C1E]">{c.clientName}</span>
                       ))}
                       {a.clients.length > 3 && <span className="text-[10px] font-semibold text-slate-500">+{a.clients.length - 3}</span>}
                     </div>
@@ -333,7 +333,7 @@ export default function MasterAccountsPage() {
         )}
         {filtered.length > visible.length && (
           <div className="flex justify-center py-4">
-            <button onClick={() => setRenderLimit((n) => n + 300)} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold text-[#6800FF] bg-[#6800FF]/5 hover:bg-[#6800FF]/10 rounded-lg">
+            <button onClick={() => setRenderLimit((n) => n + 300)} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold text-[#C94C1E] bg-[#C94C1E]/5 hover:bg-[#C94C1E]/10 rounded-lg">
               Show more ({(filtered.length - visible.length).toLocaleString()} more)
             </button>
           </div>

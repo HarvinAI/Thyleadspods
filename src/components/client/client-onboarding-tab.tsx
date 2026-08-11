@@ -140,7 +140,7 @@ export default function ClientOnboardingTab({
       {/* Compact Salesforce-style header with sub-nav */}
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-6 py-3.5 flex items-center gap-4 border-b border-slate-100">
-          <div className="w-10 h-10 rounded-lg bg-[#6800FF] text-white flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-[#C94C1E] text-white flex items-center justify-center shrink-0">
             <ClipboardCheck size={16} />
           </div>
           <div className="min-w-0 flex-1">
@@ -200,13 +200,13 @@ function SubNav({ active, onClick, icon: Icon, label, badge }: {
     <button
       onClick={onClick}
       className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold rounded-md transition-colors ${
-        active ? "bg-white text-[#6800FF] shadow-sm border border-slate-200" : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
+        active ? "bg-white text-[#C94C1E] shadow-sm border border-slate-200" : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
       }`}
     >
       <Icon size={13} />
       {label}
       {badge !== undefined && badge > 0 && (
-        <span className={`text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-full ${active ? "bg-[#f0e6ff] text-[#6800FF]" : "bg-slate-200 text-slate-600"}`}>
+        <span className={`text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-full ${active ? "bg-[#FEF3EE] text-[#C94C1E]" : "bg-slate-200 text-slate-600"}`}>
           {badge}
         </span>
       )}
@@ -218,7 +218,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone: "eme
   const cls =
     tone === "emerald" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
     tone === "amber" ? "bg-amber-50 text-amber-700 border-amber-200" :
-    tone === "violet" ? "bg-violet-50 text-[#6800FF] border-violet-200" :
+    tone === "violet" ? "bg-violet-50 text-[#C94C1E] border-violet-200" :
     "bg-slate-50 text-slate-600 border-slate-200";
   return (
     <div className={`rounded-lg border ${cls} px-3 py-1.5 min-w-[110px]`}>
@@ -236,7 +236,7 @@ function OnboardingFormSection({ intakeStatus, onOpenIntake }: { intakeStatus: O
       <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
         <div>
           <h3 className="text-[14px] font-bold text-slate-900 flex items-center gap-2">
-            <ClipboardCheck size={14} className="text-[#6800FF]" /> Onboarding Form
+            <ClipboardCheck size={14} className="text-[#C94C1E]" /> Onboarding Form
           </h3>
           <p className="text-[11.5px] text-slate-500 mt-0.5">
             {submitted ? "You've submitted your form. Click below to review or update." : "A short multi-section intake. Section A is ~30 min; Sections B & C can be filled over the next 1-2 weeks."}
@@ -245,7 +245,7 @@ function OnboardingFormSection({ intakeStatus, onOpenIntake }: { intakeStatus: O
         <button
           onClick={onOpenIntake}
           className={`inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold rounded-lg shrink-0 transition-colors ${
-            submitted ? "text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100" : "text-white bg-[#6800FF] hover:bg-[#5800DD]"
+            submitted ? "text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100" : "text-white bg-[#C94C1E] hover:bg-[#A93D18]"
           }`}
         >
           {submitted ? <><Check size={13} /> Review answers</> : inProgress ? "Continue form" : "Open form"}
@@ -263,7 +263,7 @@ function OnboardingFormSection({ intakeStatus, onOpenIntake }: { intakeStatus: O
 function FormRow({ icon: Icon, title, sub }: { icon: React.ComponentType<{ size?: number; className?: string }>; title: string; sub: string }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50/50 p-3.5 flex items-start gap-3">
-      <div className="w-8 h-8 rounded-md bg-[#6800FF] text-white flex items-center justify-center shrink-0">
+      <div className="w-8 h-8 rounded-md bg-[#C94C1E] text-white flex items-center justify-center shrink-0">
         <Icon size={14} />
       </div>
       <div className="min-w-0 flex-1">
@@ -296,7 +296,7 @@ function DocumentsSection(props: {
     <section className="bg-white border border-slate-200 rounded-xl">
       <div className="px-5 py-4 border-b border-slate-100">
         <h3 className="text-[14px] font-bold text-slate-900 flex items-center gap-2">
-          <FolderOpen size={14} className="text-[#6800FF]" /> Project Documents
+          <FolderOpen size={14} className="text-[#C94C1E]" /> Project Documents
           <span className="text-[11px] font-medium text-slate-400">({documents.length})</span>
         </h3>
         <p className="text-[11.5px] text-slate-500 mt-0.5">Contracts, briefs, ICP, branding. Max 10 MB per file.</p>
@@ -307,7 +307,7 @@ function DocumentsSection(props: {
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
+            className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]"
           >
             {DOC_CATEGORIES.map((c) => (
               <option key={c.value} value={c.value}>{c.label}</option>
@@ -317,7 +317,7 @@ function DocumentsSection(props: {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Description (optional)"
-            className="md:col-span-2 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
+            className="md:col-span-2 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]"
           />
         </div>
 
@@ -331,10 +331,10 @@ function DocumentsSection(props: {
           }}
           onClick={() => inputRef.current?.click()}
           className={`border-2 border-dashed rounded-xl px-6 py-8 text-center cursor-pointer transition-colors ${
-            dragOver ? "border-[#6800FF] bg-violet-50" : "border-slate-300 bg-slate-50/40 hover:border-[#6800FF] hover:bg-violet-50/40"
+            dragOver ? "border-[#C94C1E] bg-violet-50" : "border-slate-300 bg-slate-50/40 hover:border-[#C94C1E] hover:bg-violet-50/40"
           }`}
         >
-          <div className="w-12 h-12 rounded-xl bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center mx-auto mb-2">
+          <div className="w-12 h-12 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center mx-auto mb-2">
             {uploading ? <Loader2 size={18} className="animate-spin" /> : <FilePlus size={18} />}
           </div>
           <p className="text-[13px] font-semibold text-slate-800">
@@ -378,7 +378,7 @@ function DocumentsSection(props: {
               const catLabel = (DOC_CATEGORIES.find((c) => c.value === d.category)?.label) || "Other";
               return (
                 <li key={d.id} className="px-5 py-3 flex items-start gap-2.5 hover:bg-slate-50/60 transition-colors">
-                  <div className="w-8 h-8 rounded-lg bg-violet-50 text-[#6800FF] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-violet-50 text-[#C94C1E] flex items-center justify-center shrink-0">
                     <Icon size={14} />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -398,7 +398,7 @@ function DocumentsSection(props: {
                   <div className="flex flex-col items-end gap-1 shrink-0">
                     <a
                       href={`/api/portal/documents/${d.id}?download=1`}
-                      className="inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-500 hover:text-[#6800FF] hover:bg-violet-50"
+                      className="inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-500 hover:text-[#C94C1E] hover:bg-violet-50"
                       title="Download"
                     >
                       <Download size={13} />

@@ -147,7 +147,7 @@ function CompanyLogo({ domain, size = 48 }: { domain: string; size?: number }) {
   const [step, setStep] = useState(0);
   if (!domain || step >= 2) {
     return (
-      <div style={{ width: size, height: size }} className="rounded-xl bg-gradient-to-br from-[#6800FF] to-indigo-500 text-white flex items-center justify-center shrink-0">
+      <div style={{ width: size, height: size }} className="rounded-xl bg-gradient-to-br from-[#C94C1E] to-indigo-500 text-white flex items-center justify-center shrink-0">
         <Building2 size={Math.round(size * 0.46)} />
       </div>
     );
@@ -192,7 +192,7 @@ function Card({ title, icon, action, children, className, bodyClassName }: { tit
 }
 
 function ViewAll({ onClick, label = "View all" }: { onClick: () => void; label?: string }) {
-  return <button onClick={onClick} className="text-[11.5px] font-semibold text-[#6800FF] hover:underline whitespace-nowrap">{label} →</button>;
+  return <button onClick={onClick} className="text-[11.5px] font-semibold text-[#C94C1E] hover:underline whitespace-nowrap">{label} →</button>;
 }
 
 function fmtDate(iso: string | null): string {
@@ -223,7 +223,7 @@ function SignalsTable({ items }: { items: NewsItem[] }) {
           <li key={i} className="py-2.5 first:pt-0">
             <a href={it.url} target="_blank" rel="noreferrer" className="group block">
               <div className="flex items-start gap-2">
-                <p className="flex-1 text-[12.5px] font-semibold text-slate-800 group-hover:text-[#6800FF] leading-snug line-clamp-2">{it.title}</p>
+                <p className="flex-1 text-[12.5px] font-semibold text-slate-800 group-hover:text-[#C94C1E] leading-snug line-clamp-2">{it.title}</p>
                 <span className="text-[10.5px] text-slate-400 whitespace-nowrap shrink-0 mt-0.5">{ageOf(it.publishedAt)}</span>
               </div>
               {it.snippet && <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">{it.snippet}</p>}
@@ -366,7 +366,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
 
   if (loading && !data) {
     return (
-      <div className="min-h-screen bg-[#F8F9FA] p-6" role="status" aria-live="polite">
+      <div className="min-h-screen bg-[#F8F8F7] p-6" role="status" aria-live="polite">
         <div className="max-w-[1200px] mx-auto space-y-4">
           <div className="flex items-center gap-3">
             <div className="skln w-14 h-14 rounded-2xl" />
@@ -386,9 +386,9 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
   }
   if (error || !data) {
     return (
-      <div className="min-h-screen bg-[#F8F9FA] flex flex-col items-center justify-center gap-3">
+      <div className="min-h-screen bg-[#F8F8F7] flex flex-col items-center justify-center gap-3">
         <p className="text-sm text-rose-600">{error || "Account not found"}</p>
-        <button onClick={() => router.push(`/client/${id}?tab=accounts`)} className="text-[13px] font-semibold text-[#6800FF]">← Back to Accounts</button>
+        <button onClick={() => router.push(`/client/${id}?tab=accounts`)} className="text-[13px] font-semibold text-[#C94C1E]">← Back to Accounts</button>
       </div>
     );
   }
@@ -405,7 +405,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
   const enrichSourceVal = p.enrichSource || (data.news.items.length > 0 ? "Web Intelligence" : "Google Sheet");
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA]">
+    <div className="min-h-screen bg-[#F8F8F7]">
       <div className="max-w-[1320px] mx-auto px-6 py-5">
         <div className="flex items-center gap-1.5 text-[12px] text-slate-400 mb-4">
           <button onClick={() => router.push(`/client/${id}?tab=accounts`)} className="hover:text-slate-600">Accounts</button>
@@ -424,7 +424,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                 <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold ${isActive ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{isActive ? "Active" : data.scores.band}</span>
               </div>
               <div className="flex items-center gap-x-3 gap-y-1 flex-wrap mt-1.5">
-                <Chip icon={<Globe size={11} />}><a href={`https://${data.domain}`} target="_blank" rel="noreferrer" className="hover:text-[#6800FF]">{data.domain}</a></Chip>
+                <Chip icon={<Globe size={11} />}><a href={`https://${data.domain}`} target="_blank" rel="noreferrer" className="hover:text-[#C94C1E]">{data.domain}</a></Chip>
                 <Chip icon={<Briefcase size={11} />}>{p.industry}</Chip>
                 <Chip icon={<Users size={11} />}>{p.employees && `${p.employees} Employees`}</Chip>
                 <Chip icon={<MapPin size={11} />}>{p.location}</Chip>
@@ -449,7 +449,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                 </div>
               )}
             </div>
-            <button onClick={goToCampaign} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] rounded-lg hover:bg-[#5800DD]">
+            <button onClick={goToCampaign} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] rounded-lg hover:bg-[#A93D18]">
               <Plus size={13} /> Add to Campaign
             </button>
           </div>
@@ -457,9 +457,9 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
 
         <div className="flex items-center gap-1 border-b border-slate-200 mb-5 overflow-x-auto">
           {TABS.filter((t) => !(isClient && t === "notes")).map((t) => (
-            <button key={t} onClick={() => setTab(t)} className={`relative px-3.5 py-2.5 text-[13px] font-medium capitalize whitespace-nowrap transition-colors ${tab === t ? "text-[#6800FF]" : "text-slate-500 hover:text-slate-800"}`}>
+            <button key={t} onClick={() => setTab(t)} className={`relative px-3.5 py-2.5 text-[13px] font-medium capitalize whitespace-nowrap transition-colors ${tab === t ? "text-[#C94C1E]" : "text-slate-500 hover:text-slate-800"}`}>
               {t}{typeof tabCount[t] === "number" && tabCount[t]! > 0 && <span className="ml-1 text-[10px] text-slate-400">({tabCount[t]})</span>}
-              {tab === t && <span className="absolute left-0 right-0 -bottom-px h-0.5 bg-[#6800FF] rounded-full" />}
+              {tab === t && <span className="absolute left-0 right-0 -bottom-px h-0.5 bg-[#C94C1E] rounded-full" />}
             </button>
           ))}
           {SOON_TABS.map((t) => (
@@ -476,7 +476,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
               </div>
 
               <div className="grid grid-cols-1 gap-4">
-                <Card title="Why this account scored high" icon={<Sparkles size={14} className="text-[#6800FF]" />}>
+                <Card title="Why this account scored high" icon={<Sparkles size={14} className="text-[#C94C1E]" />}>
                   {data.scoreReasons.length > 0 ? (
                     <ul className="space-y-2.5">
                       {data.scoreReasons.map((r, i) => (
@@ -492,12 +492,12 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="relative min-h-[280px]">
-                  <Card title="Top Signals" icon={<Radar size={14} className="text-[#6800FF]" />} className="absolute inset-0 flex flex-col" bodyClassName="flex-1 min-h-0 overflow-y-auto pr-1 -mr-1" action={data.news.items.length > 0 ? <ViewAll label="View all signals" onClick={() => setTab("intelligence")} /> : undefined}>
+                  <Card title="Top Signals" icon={<Radar size={14} className="text-[#C94C1E]" />} className="absolute inset-0 flex flex-col" bodyClassName="flex-1 min-h-0 overflow-y-auto pr-1 -mr-1" action={data.news.items.length > 0 ? <ViewAll label="View all signals" onClick={() => setTab("intelligence")} /> : undefined}>
                     {topSignals.length > 0 ? <SignalsTable items={topSignals} /> : <EmptyState title="No signals yet" hint="Refresh intelligence to pull the latest signals." />}
                   </Card>
                 </div>
 
-                <Card title="Best Fit Personas" icon={<Users size={14} className="text-[#6800FF]" />} action={data.accountLeads.length > 0 ? <ViewAll label="View all leads" onClick={() => setTab("leads")} /> : undefined}>
+                <Card title="Best Fit Personas" icon={<Users size={14} className="text-[#C94C1E]" />} action={data.accountLeads.length > 0 ? <ViewAll label="View all leads" onClick={() => setTab("leads")} /> : undefined}>
                   {data.accountLeads.length > 0 ? (
                     <ul className="space-y-2.5">
                       {data.accountLeads.slice(0, 5).map((l) => (
@@ -512,7 +512,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <Card title="Recent Campaigns & Outreach Performance" icon={<Megaphone size={14} className="text-[#6800FF]" />} action={data.campaigns.length > 0 ? <ViewAll label="View all campaigns" onClick={() => setTab("campaigns")} /> : undefined}>
+                <Card title="Recent Campaigns & Outreach Performance" icon={<Megaphone size={14} className="text-[#C94C1E]" />} action={data.campaigns.length > 0 ? <ViewAll label="View all campaigns" onClick={() => setTab("campaigns")} /> : undefined}>
                   {data.campaigns.length > 0 ? (
                     <div className="overflow-x-auto">
                       <table className="w-full text-[12.5px]">
@@ -532,7 +532,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                   ) : <EmptyState title="No campaigns for this client yet" />}
                 </Card>
 
-                <Card title="Learning from this Account" icon={<FileText size={14} className="text-[#6800FF]" />}>
+                <Card title="Learning from this Account" icon={<FileText size={14} className="text-[#C94C1E]" />}>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-lg bg-emerald-50/60 border border-emerald-100 p-3">
                       <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 flex items-center gap-1.5 mb-2"><CheckCircle2 size={12} /> What&apos;s working</p>
@@ -579,11 +579,11 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                             ))}
                             <div className="flex items-start justify-between gap-2">
                               <dt className="text-slate-400 shrink-0">Email</dt>
-                              <dd className="text-right truncate">{m.contactEmail ? <a href={`mailto:${m.contactEmail}`} className="text-[#6800FF] hover:underline">{m.contactEmail}</a> : <span className="text-slate-700 font-medium">—</span>}</dd>
+                              <dd className="text-right truncate">{m.contactEmail ? <a href={`mailto:${m.contactEmail}`} className="text-[#C94C1E] hover:underline">{m.contactEmail}</a> : <span className="text-slate-700 font-medium">—</span>}</dd>
                             </div>
                           </dl>
                           {m.meetingLink && (
-                            <a href={m.meetingLink} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded-lg"><ExternalLink size={11} /> Join meeting</a>
+                            <a href={m.meetingLink} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#C94C1E] bg-violet-50 hover:bg-violet-100 rounded-lg"><ExternalLink size={11} /> Join meeting</a>
                           )}
                         </div>
                       );
@@ -641,7 +641,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                     <ul className="space-y-2.5">
                       {items.map((it, i) => (
                         <li key={i}>
-                          <a href={it.url} target="_blank" rel="noreferrer" className="text-[13px] font-medium text-slate-800 hover:text-[#6800FF] flex items-start gap-1">{it.title} <ExternalLink size={11} className="mt-0.5 shrink-0 text-slate-400" /></a>
+                          <a href={it.url} target="_blank" rel="noreferrer" className="text-[13px] font-medium text-slate-800 hover:text-[#C94C1E] flex items-start gap-1">{it.title} <ExternalLink size={11} className="mt-0.5 shrink-0 text-slate-400" /></a>
                           {it.snippet && <p className="text-[11.5px] text-slate-500 mt-0.5 line-clamp-2">{it.snippet}</p>}
                           <p className="text-[10.5px] text-slate-400 mt-0.5">{it.source}{it.publishedAt ? ` · ${fmtDate(it.publishedAt)}` : ""}</p>
                         </li>
@@ -670,13 +670,13 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                             <div className="flex items-center gap-2 text-[11.5px] text-slate-500">
                               {l.title && <span className="truncate">{l.title}</span>}
                               {l.title && l.email && <span className="text-slate-300">·</span>}
-                              {l.email && <a href={`mailto:${l.email}`} className="text-[#6800FF] hover:underline truncate">{l.email}</a>}
+                              {l.email && <a href={`mailto:${l.email}`} className="text-[#C94C1E] hover:underline truncate">{l.email}</a>}
                             </div>
                           </div>
                           {l.campaigns.length > 0 && (
                             <div className="hidden sm:flex flex-wrap gap-1 justify-end max-w-[45%]">
                               {l.campaigns.map((c) => (
-                                <span key={c} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 text-[#6800FF] text-[10.5px] font-medium truncate max-w-[160px]" title={c}>
+                                <span key={c} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 text-[#C94C1E] text-[10.5px] font-medium truncate max-w-[160px]" title={c}>
                                   <Megaphone size={9} /> {c}
                                 </span>
                               ))}
@@ -689,7 +689,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                 ))}
               </div>
             ) : data.campaignsSyncing ? (
-              <EmptyState icon={<Loader2 size={22} className="animate-spin text-[#6800FF]" />} title="Building lead list…" hint="Pulling this account's leads and their campaigns from the lead source. This page updates automatically." />
+              <EmptyState icon={<Loader2 size={22} className="animate-spin text-[#C94C1E]" />} title="Building lead list…" hint="Pulling this account's leads and their campaigns from the lead source. This page updates automatically." />
             ) : <EmptyState title="No leads linked to this account" hint="Leads are matched to accounts by domain. Map your leads sheet to populate this." />}
           </div>
         )}
@@ -722,7 +722,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                 </ul>
               </>
             ) : data.campaignsSyncing ? (
-              <EmptyState icon={<Loader2 size={22} className="animate-spin text-[#6800FF]" />} title="Finding campaigns…" hint="Pulling the campaigns this account's leads have run in. This page updates automatically." />
+              <EmptyState icon={<Loader2 size={22} className="animate-spin text-[#C94C1E]" />} title="Finding campaigns…" hint="Pulling the campaigns this account's leads have run in. This page updates automatically." />
             ) : <EmptyState title="No campaigns for this account yet" hint="This account's leads haven't been added to any campaign." />}
           </div>
         )}
@@ -730,9 +730,9 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
         {tab === "notes" && !isClient && (
           <div className="max-w-2xl">
             <div className="bg-white border border-slate-200 rounded-xl p-4 mb-4">
-              <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} rows={3} placeholder="Add a note about this account…" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[13px] focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF] resize-none" />
+              <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} rows={3} placeholder="Add a note about this account…" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[13px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E] resize-none" />
               <div className="flex justify-end mt-2">
-                <button onClick={addNote} disabled={savingNote || !noteText.trim()} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-white bg-[#6800FF] rounded-lg hover:bg-[#5800DD] disabled:opacity-50">{savingNote ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Add Note</button>
+                <button onClick={addNote} disabled={savingNote || !noteText.trim()} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] rounded-lg hover:bg-[#A93D18] disabled:opacity-50">{savingNote ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Add Note</button>
               </div>
             </div>
             {notes.length > 0 ? (

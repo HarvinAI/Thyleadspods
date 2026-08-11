@@ -59,7 +59,7 @@ export default function FlipStats({ kind, projectId, actor, children }: {
         </p>
         <button
           onClick={() => setFlipped((f) => !f)}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 hover:border-[#6800FF] hover:text-[#6800FF] rounded-lg transition-colors"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 hover:border-[#C94C1E] hover:text-[#C94C1E] rounded-lg transition-colors"
           title={flipped ? "Back to stats" : "Show added log with dates"}
         >
           <RefreshCw size={11} /> {flipped ? "Stats" : "Added log"}
@@ -93,7 +93,7 @@ export default function FlipStats({ kind, projectId, actor, children }: {
           >
             <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between shrink-0">
               <p className="text-[12.5px] font-bold text-slate-800 inline-flex items-center gap-1.5">
-                <CalendarClock size={14} className="text-[#6800FF]" /> {label} added
+                <CalendarClock size={14} className="text-[#C94C1E]" /> {label} added
               </p>
               <span className="text-[12px] font-semibold text-slate-500">
                 {loading ? "…" : `${(data?.count || 0).toLocaleString()} total`}

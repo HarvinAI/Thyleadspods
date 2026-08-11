@@ -7,7 +7,7 @@ export default function CompanyAvatar({ domain, company, size = 22 }: { domain: 
   const letter = (company || domain || "?").trim().charAt(0).toUpperCase() || "?";
   if (!domain || step >= 2) {
     return (
-      <span className="inline-flex items-center justify-center rounded-md bg-[#f0e6ff] text-[#6800FF] font-bold shrink-0" style={{ width: size, height: size, fontSize: size * 0.42 }}>{letter}</span>
+      <span className="inline-flex items-center justify-center rounded-md bg-[#FEF3EE] text-[#C94C1E] font-bold shrink-0" style={{ width: size, height: size, fontSize: size * 0.42 }}>{letter}</span>
     );
   }
   const src = step === 0

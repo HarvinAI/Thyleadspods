@@ -84,8 +84,8 @@ export default function StatCards({ selectedMonths, selectedYear }: StatCardsPro
       value: totalMembers,
       sub: `${totalProjects} projects`,
       icon: Users,
-      accent: "text-[#6800FF]",
-      bg: "bg-[#f0e6ff]",
+      accent: "text-[#C94C1E]",
+      bg: "bg-[#FEF3EE]",
       border: "border-[#e0ccff]",
     },
     {

@@ -51,7 +51,7 @@ export function PipelineFunnel({
           <button
             type="button"
             onClick={() => onSelect("all")}
-            className="text-[10px] font-semibold text-[#6800FF] hover:underline"
+            className="text-[10px] font-semibold text-[#C94C1E] hover:underline"
           >
             Clear filter
           </button>

@@ -61,11 +61,11 @@ export default function MasterLeadsView({ actorEmail, header }: { actorEmail: st
   }
 
   return (
-    <div className="h-full flex flex-col bg-[#F8F9FA]">
+    <div className="h-full flex flex-col bg-[#F8F8F7]">
       <header className="shrink-0 px-6 pt-5 pb-4 bg-white border-b border-slate-200 flex items-center justify-between gap-4 flex-wrap">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <Users size={18} className="text-[#6800FF]" /> Master Leads
+            <Users size={18} className="text-[#C94C1E]" /> Master Leads
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             {totals.leads.toLocaleString()} unique leads · {totals.clientsRepresented} clients
@@ -79,10 +79,10 @@ export default function MasterLeadsView({ actorEmail, header }: { actorEmail: st
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search lead, email, company, client…"
-              className="w-72 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+              className="w-72 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
             />
           </div>
-          <select value={emailFilter} onChange={(e) => setEmailFilter(e.target.value as "all" | "has" | "none")} className="px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" title="Filter by email">
+          <select value={emailFilter} onChange={(e) => setEmailFilter(e.target.value as "all" | "has" | "none")} className="px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" title="Filter by email">
             <option value="all">All</option>
             <option value="has">Has email</option>
             <option value="none">No email</option>
@@ -134,7 +134,7 @@ export default function MasterLeadsView({ actorEmail, header }: { actorEmail: st
                   <td className="px-3 py-3 border-b border-slate-100">
                     <div className="flex items-center gap-1 flex-wrap">
                       {l.clients.slice(0, 2).map((c) => (
-                        <span key={c.projectId} className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#6800FF]/10 text-[#6800FF] max-w-[130px] truncate">{c.clientName}</span>
+                        <span key={c.projectId} className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#C94C1E]/10 text-[#C94C1E] max-w-[130px] truncate">{c.clientName}</span>
                       ))}
                       {l.clients.length > 2 && <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">+{l.clients.length - 2}</span>}
                     </div>
@@ -146,7 +146,7 @@ export default function MasterLeadsView({ actorEmail, header }: { actorEmail: st
         )}
         {filtered.length > visible.length && (
           <div className="flex justify-center py-4">
-            <button onClick={() => setRenderLimit((n) => n + 300)} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold text-[#6800FF] bg-[#6800FF]/5 hover:bg-[#6800FF]/10 rounded-lg">
+            <button onClick={() => setRenderLimit((n) => n + 300)} className="inline-flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold text-[#C94C1E] bg-[#C94C1E]/5 hover:bg-[#C94C1E]/10 rounded-lg">
               Show more ({(filtered.length - visible.length).toLocaleString()} more)
             </button>
           </div>

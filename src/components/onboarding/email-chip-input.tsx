@@ -72,12 +72,12 @@ export default function EmailChipInput({ value, onChange, placeholder, autoFocus
   return (
     <div>
       <div
-        className={`min-h-[44px] flex flex-wrap items-center gap-1.5 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg transition-colors ${disabled ? "opacity-60" : "focus-within:border-[#6800FF] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#6800FF]/15"}`}
+        className={`min-h-[44px] flex flex-wrap items-center gap-1.5 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg transition-colors ${disabled ? "opacity-60" : "focus-within:border-[#C94C1E] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#C94C1E]/15"}`}
       >
         {value.map((email) => (
           <span
             key={email}
-            className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-md bg-[#f0e6ff] text-[#6800FF] text-[12px] font-semibold border border-[#6800FF]/30"
+            className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-md bg-[#FEF3EE] text-[#C94C1E] text-[12px] font-semibold border border-[#C94C1E]/30"
             title={email}
           >
             {email}
@@ -85,7 +85,7 @@ export default function EmailChipInput({ value, onChange, placeholder, autoFocus
               type="button"
               onClick={() => onChange(value.filter((e) => e !== email))}
               disabled={disabled}
-              className="hover:bg-[#6800FF] hover:text-white rounded p-0.5 transition-colors disabled:opacity-40"
+              className="hover:bg-[#C94C1E] hover:text-white rounded p-0.5 transition-colors disabled:opacity-40"
               aria-label={`Remove ${email}`}
             >
               <X size={10} />

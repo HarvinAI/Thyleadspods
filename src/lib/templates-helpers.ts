@@ -122,7 +122,7 @@ function sampleFor(rawKey: string): string {
 }
 
 const VAR_CHIP = (label: string) =>
-  `<span style="display:inline-block;padding:0 6px;border-radius:5px;background:#f0e6ff;color:#6800ff;font-size:0.82em;font-weight:600;line-height:1.7;white-space:nowrap">${label}</span>`;
+  `<span style="display:inline-block;padding:0 6px;border-radius:5px;background:#FEF3EE;color:#C94C1E;font-size:0.82em;font-weight:600;line-height:1.7;white-space:nowrap">${label}</span>`;
 
 // Turn a raw template body (HTML + spintax + {{vars}}/%vars%) into safe, READABLE
 // HTML. mode "chips" shows variables as pills; mode "sample" fills example values.

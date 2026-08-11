@@ -97,7 +97,7 @@ const CAMP_AUD_CACHE = new Map<string, Audience>();
 
 const SIGNAL_KEYS: SignalKey[] = ["funding", "hiring", "bulkHiring", "expansion", "firing"];
 const SIGNAL_LABEL: Record<SignalKey, string> = { funding: "Funding", hiring: "Hiring", bulkHiring: "Bulk Hiring", expansion: "Expansion", firing: "Layoffs" };
-const SIGNAL_COLOR: Record<SignalKey, string> = { funding: "#16a34a", hiring: "#0ea5e9", bulkHiring: "#6800FF", expansion: "#f59e0b", firing: "#ef4444" };
+const SIGNAL_COLOR: Record<SignalKey, string> = { funding: "#16a34a", hiring: "#0ea5e9", bulkHiring: "#C94C1E", expansion: "#f59e0b", firing: "#ef4444" };
 
 const TABS: Array<{ key: Tab; label: string; icon: React.ComponentType<{ size?: number; className?: string }> }> = [
   { key: "performance", label: "Performance", icon: Activity },
@@ -292,7 +292,7 @@ export default function CampaignIntelligence({
         <div className="min-w-0">
           <p className="text-[11px] text-slate-500 inline-flex items-center gap-1">
             {layout === "page" && (
-              <button onClick={onClose} className="inline-flex items-center gap-1 text-slate-500 hover:text-[#6800FF] mr-1">
+              <button onClick={onClose} className="inline-flex items-center gap-1 text-slate-500 hover:text-[#C94C1E] mr-1">
                 <ArrowLeft size={11} /> Back
               </button>
             )}
@@ -327,7 +327,7 @@ export default function CampaignIntelligence({
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"
               title="Sequence, schedule, mailboxes, leads, status"
             >
               <Settings size={12} /> Settings
@@ -357,11 +357,11 @@ export default function CampaignIntelligence({
               type="button"
               onClick={() => setTab(t.key)}
               className={`pb-3 -mb-px text-[12.5px] font-semibold transition-colors border-b-2 inline-flex items-center gap-1.5 whitespace-nowrap ${
-                active ? "text-[#6800FF] border-[#6800FF]" : "text-slate-500 hover:text-slate-700 border-transparent"
+                active ? "text-[#C94C1E] border-[#C94C1E]" : "text-slate-500 hover:text-slate-700 border-transparent"
               }`}
             >
               <Icon size={12} /> {t.label}
-              {typeof count === "number" && <span className={active ? "text-[#6800FF]/70" : "text-slate-400"}>({count})</span>}
+              {typeof count === "number" && <span className={active ? "text-[#C94C1E]/70" : "text-slate-400"}>({count})</span>}
             </button>
           );
         })}
@@ -413,7 +413,7 @@ export default function CampaignIntelligence({
 
   if (layout === "page") {
     return (
-      <div className="bg-[#F8F9FA] min-h-screen">
+      <div className="bg-[#F8F8F7] min-h-screen">
         {headerContent}
         {bodyContent}
         {settingsPanel}
@@ -424,7 +424,7 @@ export default function CampaignIntelligence({
   return (
     <div className="fixed inset-0 z-50">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="absolute inset-y-0 right-0 w-full max-w-6xl bg-[#F8F9FA] shadow-2xl overflow-y-auto">
+      <div className="absolute inset-y-0 right-0 w-full max-w-6xl bg-[#F8F8F7] shadow-2xl overflow-y-auto">
         {headerContent}
         {bodyContent}
       </div>
@@ -542,7 +542,7 @@ function OverviewTab({
                     type="button"
                     onClick={() => onRangeChange(opt.value)}
                     className={`px-2.5 py-1 text-[10.5px] font-semibold transition-colors ${
-                      active ? "bg-[#6800FF] text-white" : "bg-white text-slate-600 hover:bg-slate-50"
+                      active ? "bg-[#C94C1E] text-white" : "bg-white text-slate-600 hover:bg-slate-50"
                     }`}
                   >
                     {opt.label}
@@ -553,7 +553,7 @@ function OverviewTab({
           </div>
           <LineChart series={trend} empty={!hasTrendData} />
           <div className="flex items-center gap-3 mt-3 flex-wrap text-[10.5px]">
-            <Legend color="#6800FF" label="Sent" />
+            <Legend color="#C94C1E" label="Sent" />
             <Legend color="#0ea5e9" label="Opens" />
             <Legend color="#10b981" label="Replies" />
             <Legend color="#f59e0b" label="Meetings" />
@@ -764,7 +764,7 @@ function LineChart({ series, empty }: { series: TrendSeries; empty?: boolean }) 
       {series.labels.map((lbl, i) => (
         i % 2 === 0 ? <text key={i} x={xFor(i)} y={padT + innerH + 14} fontSize="9" fill="#94a3b8" textAnchor="middle">{lbl}</text> : null
       ))}
-      <path d={path(series.sent)} fill="none" stroke="#6800FF" strokeWidth={1.8} />
+      <path d={path(series.sent)} fill="none" stroke="#C94C1E" strokeWidth={1.8} />
       <path d={path(series.opens)} fill="none" stroke="#0ea5e9" strokeWidth={1.8} />
       <path d={path(series.replies)} fill="none" stroke="#10b981" strokeWidth={1.8} />
       <path d={path(series.meetings)} fill="none" stroke="#f59e0b" strokeWidth={1.8} />
@@ -870,7 +870,7 @@ function SequencesTab({ campaign }: { campaign: LocalCampaign }) {
           <div className="space-y-3">
             {steps.map((s, i) => (
               <div key={s.step} className="relative">
-                <span className="absolute -left-[29px] top-1 w-6 h-6 rounded-full bg-[#6800FF] text-white text-[11px] font-bold flex items-center justify-center shadow-sm">{s.step}</span>
+                <span className="absolute -left-[29px] top-1 w-6 h-6 rounded-full bg-[#C94C1E] text-white text-[11px] font-bold flex items-center justify-center shadow-sm">{s.step}</span>
                 <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[13px] font-semibold text-slate-900 truncate">{s.subject || <span className="text-slate-400 font-normal">(no subject)</span>}</p>
@@ -899,10 +899,10 @@ function TemplatesTab({ sequences, fallback, syncing }: { sequences: SeqStep[]; 
       ) : steps.map((s) => (
         <div key={s.step} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-slate-50/60">
-            <span className="text-[11px] font-bold text-[#6800FF]">STEP {s.step}{s.step > 1 ? ` · +${s.delayDays || 0}d` : ""}</span>
+            <span className="text-[11px] font-bold text-[#C94C1E]">STEP {s.step}{s.step > 1 ? ` · +${s.delayDays || 0}d` : ""}</span>
             <span className="text-[12.5px] font-semibold text-slate-800 truncate ml-3">{s.subject || "(no subject)"}</span>
           </div>
-          <div className="px-4 py-3 prose prose-sm max-w-none text-[13px] leading-[1.6] text-slate-700 [&_a]:text-[#6800FF] [&_p]:my-1.5"
+          <div className="px-4 py-3 prose prose-sm max-w-none text-[13px] leading-[1.6] text-slate-700 [&_a]:text-[#C94C1E] [&_p]:my-1.5"
             dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(s.body) || "<p class='text-slate-400'>No body.</p>" }} />
         </div>
       ))}
@@ -973,8 +973,8 @@ function PerformanceTab({ sl, slLoading, campaign, analytics }: { sl: SmartleadD
               <tbody>
                 {accts.map((x, i) => (
                   <tr key={x.fromEmail + i} className="border-b border-slate-50 hover:bg-slate-50/60">
-                    <td className="px-4 py-2"><div className="font-semibold text-slate-800 truncate max-w-[220px]">{x.fromName || x.fromEmail}</div><div className="text-[11px] text-[#6800FF] truncate max-w-[220px]">{x.fromEmail}</div></td>
-                    <td className="px-4 py-2"><div className="flex items-center gap-2"><div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-[#6800FF]" style={{ width: `${x.dailyLimit ? Math.min(100, (x.dailySent / x.dailyLimit) * 100) : 0}%` }} /></div><span className="text-[11px] tabular-nums text-slate-500 shrink-0">{x.dailySent}/{x.dailyLimit}</span></div></td>
+                    <td className="px-4 py-2"><div className="font-semibold text-slate-800 truncate max-w-[220px]">{x.fromName || x.fromEmail}</div><div className="text-[11px] text-[#C94C1E] truncate max-w-[220px]">{x.fromEmail}</div></td>
+                    <td className="px-4 py-2"><div className="flex items-center gap-2"><div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-[#C94C1E]" style={{ width: `${x.dailyLimit ? Math.min(100, (x.dailySent / x.dailyLimit) * 100) : 0}%` }} /></div><span className="text-[11px] tabular-nums text-slate-500 shrink-0">{x.dailySent}/{x.dailyLimit}</span></div></td>
                     <td className="px-4 py-2 text-center">{x.blocked ? <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700">Blocked</span> : (x.smtpOk && x.imapOk) ? <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">Healthy</span> : <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">Check</span>}</td>
                     <td className="px-4 py-2 text-slate-600 truncate max-w-[160px]">{x.warmupStatus || "—"}{x.warmupReputation ? ` · ${x.warmupReputation}` : ""}</td>
                   </tr>
@@ -1012,9 +1012,9 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
           <div className="flex items-end gap-2 h-44 overflow-x-auto">
             {daily.map((d) => (
               <div key={d.date} className="flex flex-col items-center gap-1 min-w-[44px] flex-1">
-                <span className="text-[10px] font-semibold text-[#6800FF]">{d.sent}</span>
+                <span className="text-[10px] font-semibold text-[#C94C1E]">{d.sent}</span>
                 <div className="w-full flex flex-col justify-end" style={{ height: 130 }}>
-                  <div className="w-full bg-[#6800FF] rounded-t" style={{ height: `${(d.sent / maxDay) * 100}%` }} title={`Sent ${d.sent}`} />
+                  <div className="w-full bg-[#C94C1E] rounded-t" style={{ height: `${(d.sent / maxDay) * 100}%` }} title={`Sent ${d.sent}`} />
                   {d.replied > 0 && <div className="w-full bg-emerald-400" style={{ height: `${Math.max(3, (d.replied / maxDay) * 100)}%` }} title={`Replied ${d.replied}`} />}
                 </div>
                 <span className="text-[9px] text-slate-400 whitespace-nowrap">{d.date.slice(5)}</span>
@@ -1022,7 +1022,7 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
             ))}
           </div>
         )}
-        <div className="mt-2 flex items-center gap-4 text-[10px] text-slate-500"><Legend2 c="#6800FF" l="Sent" /><Legend2 c="#34d399" l="Replied" /></div>
+        <div className="mt-2 flex items-center gap-4 text-[10px] text-slate-500"><Legend2 c="#C94C1E" l="Sent" /><Legend2 c="#34d399" l="Replied" /></div>
       </div>
 
       {/* Sequence breakup */}
@@ -1073,7 +1073,7 @@ function leadCategory(l: CampaignLead): string {
   return "not_contacted";
 }
 
-const AVATAR_COLORS = ["#6800FF", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6"];
+const AVATAR_COLORS = ["#C94C1E", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6"];
 function avatarColor(seed: string): string {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
@@ -1103,7 +1103,7 @@ function LeadListTab({ audience, loading }: { audience: Audience | null; loading
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         {tabs.map((t) => (
-          <button key={t.key} onClick={() => setTab(t.key)} className={`text-[12.5px] font-medium px-3 py-1.5 rounded-lg border transition ${tab === t.key ? "bg-[#6800FF] text-white border-[#6800FF]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}>
+          <button key={t.key} onClick={() => setTab(t.key)} className={`text-[12.5px] font-medium px-3 py-1.5 rounded-lg border transition ${tab === t.key ? "bg-[#C94C1E] text-white border-[#C94C1E]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}>
             {t.label} <span className={tab === t.key ? "opacity-90" : "text-slate-400"}>({t.n})</span>
           </button>
         ))}
@@ -1136,7 +1136,7 @@ function LeadListTab({ audience, loading }: { audience: Audience | null; loading
                         <span className="shrink-0 w-8 h-8 rounded-full grid place-items-center text-[11px] font-bold text-white" style={{ background: avatarColor(l.email) }}>{leadInitials(name)}</span>
                         <div className="min-w-0">
                           <div className="font-semibold text-slate-900 truncate max-w-[180px]">{name}</div>
-                          <div className="text-[11.5px] text-[#6800FF] truncate max-w-[180px]">{l.email}</div>
+                          <div className="text-[11.5px] text-[#C94C1E] truncate max-w-[180px]">{l.email}</div>
                         </div>
                       </div>
                     </td>
@@ -1191,7 +1191,7 @@ function LeadDetailPanel({ lead, sequences, senders, steps, onClose }: { lead: C
             <span className="shrink-0 w-11 h-11 rounded-full grid place-items-center text-[14px] font-bold text-white" style={{ background: avatarColor(lead.email) }}>{leadInitials(name)}</span>
             <div className="min-w-0">
               <h3 className="text-[17px] font-extrabold text-slate-900 truncate">{name}</h3>
-              <p className="text-[12.5px] text-[#6800FF] truncate">{lead.email}</p>
+              <p className="text-[12.5px] text-[#C94C1E] truncate">{lead.email}</p>
             </div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><X size={18} /></button>
@@ -1203,7 +1203,7 @@ function LeadDetailPanel({ lead, sequences, senders, steps, onClose }: { lead: C
         </div>
         <div className="px-5 border-b border-slate-100 flex items-center gap-4 text-[12.5px] font-semibold overflow-x-auto">
           {tabs.map((t) => (
-            <button key={t.k} onClick={() => setTab(t.k)} className={`py-2.5 border-b-2 whitespace-nowrap transition-colors ${tab === t.k ? "border-[#6800FF] text-[#6800FF]" : "border-transparent text-slate-500 hover:text-slate-800"}`}>{t.label}</button>
+            <button key={t.k} onClick={() => setTab(t.k)} className={`py-2.5 border-b-2 whitespace-nowrap transition-colors ${tab === t.k ? "border-[#C94C1E] text-[#C94C1E]" : "border-transparent text-slate-500 hover:text-slate-800"}`}>{t.label}</button>
           ))}
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">
@@ -1247,7 +1247,7 @@ function LeadDetailPanel({ lead, sequences, senders, steps, onClose }: { lead: C
               <p className="text-[12.5px] font-bold text-slate-800">Lead Activity Log ({acts.length})</p>
               {acts.length === 0 ? <Empty text="No activity yet." /> : [...acts].reverse().map((a, i) => (
                 <div key={i} className="flex items-start gap-2.5">
-                  <span className="mt-0.5 w-6 h-6 rounded-lg bg-[#6800FF]/10 text-[#6800FF] grid place-items-center shrink-0"><Mail size={12} /></span>
+                  <span className="mt-0.5 w-6 h-6 rounded-lg bg-[#C94C1E]/10 text-[#C94C1E] grid place-items-center shrink-0"><Mail size={12} /></span>
                   <div>
                     <p className="text-[12.5px] font-semibold text-slate-800">Lead Email Sent</p>
                     <p className="text-[11.5px] text-slate-500">Email sent to lead — {lead.email}</p>
@@ -1262,7 +1262,7 @@ function LeadDetailPanel({ lead, sequences, senders, steps, onClose }: { lead: C
               <p className="text-[12.5px] text-slate-500 mb-3">Sender accounts through which this lead was contacted.</p>
               {senders.length === 0 ? <Empty text="No sender accounts on record." /> : senders.map((s, i) => (
                 <div key={i} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 mb-2">
-                  <span className="w-9 h-9 rounded-lg bg-[#6800FF]/10 text-[#6800FF] grid place-items-center shrink-0"><Mail size={16} /></span>
+                  <span className="w-9 h-9 rounded-lg bg-[#C94C1E]/10 text-[#C94C1E] grid place-items-center shrink-0"><Mail size={16} /></span>
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Email account</p>
                     <p className="text-[13px] font-semibold text-slate-800 truncate">{s.fromEmail || s.fromName || "—"}</p>
@@ -1282,7 +1282,7 @@ function TimelineActivity({ a, senderEmail, leadEmail, fmtTs }: { a: LeadActivit
   const html = sanitizeEmailHtml(a.body || "");
   return (
     <div className="relative mb-4 last:mb-0">
-      <span className="absolute -left-6 top-0.5 w-3.5 h-3.5 rounded-full bg-[#6800FF]/15 border-2 border-[#6800FF] grid place-items-center"><Send size={7} className="text-[#6800FF]" /></span>
+      <span className="absolute -left-6 top-0.5 w-3.5 h-3.5 rounded-full bg-[#C94C1E]/15 border-2 border-[#C94C1E] grid place-items-center"><Send size={7} className="text-[#C94C1E]" /></span>
       <div className="flex items-center justify-between gap-2">
         <p className="text-[12.5px] font-bold text-slate-900">{a.step === 1 ? "Initial email sent" : "Follow-up email sent"}</p>
         {a.sentAt && <span className="text-[10.5px] text-slate-400 shrink-0">{fmtTs(a.sentAt)}</span>}
@@ -1295,7 +1295,7 @@ function TimelineActivity({ a, senderEmail, leadEmail, fmtTs }: { a: LeadActivit
           {(a.opened || a.replied) && <div className="mt-1 flex gap-2 text-[10.5px]">{a.opened && <span className="text-sky-600 font-semibold">Opened</span>}{a.replied && <span className="text-emerald-600 font-semibold">Replied</span>}</div>}
         </div>
         {open && html && (
-          <div className="px-3 py-2.5 border-t border-slate-200 bg-white prose prose-sm max-w-none text-[12.5px] leading-[1.6] text-slate-700 [&_a]:text-[#6800FF] [&_p]:my-1.5" dangerouslySetInnerHTML={{ __html: html }} />
+          <div className="px-3 py-2.5 border-t border-slate-200 bg-white prose prose-sm max-w-none text-[12.5px] leading-[1.6] text-slate-700 [&_a]:text-[#C94C1E] [&_p]:my-1.5" dangerouslySetInnerHTML={{ __html: html }} />
         )}
         {html ? (
           <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center justify-center gap-1 px-3 py-1.5 text-[11.5px] font-semibold text-slate-600 hover:bg-slate-100 border-t border-slate-200">
@@ -1367,7 +1367,7 @@ function SignalsTab({ audience, loading, campaign }: { audience: Audience | null
       {angles.length > 0 && (
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <h3 className="text-sm font-bold text-slate-900 mb-2">Campaign angles</h3>
-          <div className="flex flex-wrap gap-1.5">{angles.map((g, i) => <span key={i} className="text-[12px] font-medium text-[#6800FF] bg-[#f0e6ff] border border-[#6800FF]/20 rounded-md px-2 py-1">{g}</span>)}</div>
+          <div className="flex flex-wrap gap-1.5">{angles.map((g, i) => <span key={i} className="text-[12px] font-medium text-[#C94C1E] bg-[#FEF3EE] border border-[#C94C1E]/20 rounded-md px-2 py-1">{g}</span>)}</div>
         </div>
       )}
       <div className="rounded-xl border border-slate-200 bg-white p-4">

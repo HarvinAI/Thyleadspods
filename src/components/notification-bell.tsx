@@ -81,7 +81,7 @@ export default function NotificationBell() {
             {importantCount}
           </span>
         ) : count > 0 ? (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] flex items-center justify-center px-1 bg-[#6800FF] text-white text-[10px] font-bold rounded-full">
+          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] flex items-center justify-center px-1 bg-[#C94C1E] text-white text-[10px] font-bold rounded-full">
             {count}
           </span>
         ) : null}
@@ -145,7 +145,7 @@ export default function NotificationBell() {
                       className={`px-6 py-4 border-b border-slate-100 last:border-0 flex items-start gap-3.5 transition-colors ${isImportant ? "bg-rose-50/60 hover:bg-rose-50" : "hover:bg-slate-50/50"}`}
                     >
                       <div className="relative shrink-0">
-                        <div className={`w-11 h-11 rounded-full flex items-center justify-center ${isImportant ? "bg-rose-100 text-rose-600" : n.read ? "bg-slate-100 text-slate-400" : "bg-[#f0e6ff] text-[#6800FF]"}`}>
+                        <div className={`w-11 h-11 rounded-full flex items-center justify-center ${isImportant ? "bg-rose-100 text-rose-600" : n.read ? "bg-slate-100 text-slate-400" : "bg-[#FEF3EE] text-[#C94C1E]"}`}>
                           {isImportant ? <AlertTriangle size={17} /> : <Bell size={16} />}
                         </div>
                       </div>
@@ -167,7 +167,7 @@ export default function NotificationBell() {
                           </button>
                         )}
                       </div>
-                      {!n.read && !isImportant && <span className="w-2.5 h-2.5 rounded-full bg-[#6800FF] shrink-0 mt-1" />}
+                      {!n.read && !isImportant && <span className="w-2.5 h-2.5 rounded-full bg-[#C94C1E] shrink-0 mt-1" />}
                     </div>
                   );
                 })

@@ -32,14 +32,14 @@ export default function MultiMonthSelect({ selected, onChange, size = "md", alig
       {open && (
         <div className={`absolute z-50 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 max-h-[19rem] overflow-auto ${align === "left" ? "left-0" : "right-0"}`}>
           <button type="button" onClick={() => onChange([])} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] font-semibold text-slate-800 hover:bg-slate-50">
-            All months {selected.length === 0 && <Check size={14} className="text-[#6800FF]" />}
+            All months {selected.length === 0 && <Check size={14} className="text-[#C94C1E]" />}
           </button>
           <div className="h-px bg-slate-100 my-1" />
           {MONTHS.map((m) => {
             const on = selected.includes(m);
             return (
-              <button key={m} type="button" onClick={() => toggle(m)} className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] ${on ? "bg-[#6800FF]/5 text-[#6800FF] font-semibold" : "text-slate-700 hover:bg-slate-50"}`}>
-                {m} {on && <Check size={14} className="text-[#6800FF]" />}
+              <button key={m} type="button" onClick={() => toggle(m)} className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] ${on ? "bg-[#C94C1E]/5 text-[#C94C1E] font-semibold" : "text-slate-700 hover:bg-slate-50"}`}>
+                {m} {on && <Check size={14} className="text-[#C94C1E]" />}
               </button>
             );
           })}

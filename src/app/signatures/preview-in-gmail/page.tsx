@@ -126,15 +126,15 @@ export default function PreviewInGmailPage() {
   return (
     <div className="min-h-full">
       <div className="px-8 pt-6 pb-4">
-        <button onClick={() => router.push("/signatures")} className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-[#6800FF] transition-colors mb-4">
+        <button onClick={() => router.push("/signatures")} className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-[#C94C1E] transition-colors mb-4">
           <ArrowLeft size={14} />
           Back to signatures
         </button>
         <div className="flex items-start justify-between flex-wrap gap-3">
           <div>
-            <p className="text-sm font-medium text-[#6800FF] tracking-wide uppercase mb-1">Dev preview</p>
+            <p className="text-sm font-medium text-[#C94C1E] tracking-wide uppercase mb-1">Dev preview</p>
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              <Mail size={20} className="text-[#6800FF]" />
+              <Mail size={20} className="text-[#C94C1E]" />
               Preview in Gmail
             </h1>
             <p className="text-sm text-slate-500 mt-1 max-w-lg">
@@ -145,7 +145,7 @@ export default function PreviewInGmailPage() {
             <select
               value={selectedId}
               onChange={(e) => setSelectedId(e.target.value)}
-              className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF] shadow-sm"
+              className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E] shadow-sm"
             >
               {signatures.length === 0 && <option value="">No signatures yet</option>}
               {signatures.map((s) => (
@@ -155,13 +155,13 @@ export default function PreviewInGmailPage() {
             <div className="inline-flex rounded-xl border border-slate-200 overflow-hidden bg-white shadow-sm">
               <button
                 onClick={() => setSurface("desktop")}
-                className={`px-3 py-2 text-sm inline-flex items-center gap-1.5 transition-colors ${surface === "desktop" ? "bg-[#6800FF] text-white" : "text-slate-500 hover:bg-slate-50"}`}
+                className={`px-3 py-2 text-sm inline-flex items-center gap-1.5 transition-colors ${surface === "desktop" ? "bg-[#C94C1E] text-white" : "text-slate-500 hover:bg-slate-50"}`}
               >
                 <Monitor size={14} /> Desktop
               </button>
               <button
                 onClick={() => setSurface("mobile")}
-                className={`px-3 py-2 text-sm inline-flex items-center gap-1.5 transition-colors ${surface === "mobile" ? "bg-[#6800FF] text-white" : "text-slate-500 hover:bg-slate-50"}`}
+                className={`px-3 py-2 text-sm inline-flex items-center gap-1.5 transition-colors ${surface === "mobile" ? "bg-[#C94C1E] text-white" : "text-slate-500 hover:bg-slate-50"}`}
               >
                 <Smartphone size={14} /> Mobile
               </button>
@@ -175,7 +175,7 @@ export default function PreviewInGmailPage() {
             </button>
             <button
               onClick={copyRawHtml}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#6800FF] hover:bg-[#5800DD] text-white text-sm font-medium rounded-xl transition-colors shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-sm font-medium rounded-xl transition-colors shadow-sm"
             >
               {copiedRaw ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy frame HTML</>}
             </button>

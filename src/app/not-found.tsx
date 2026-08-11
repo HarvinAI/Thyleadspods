@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 function Sparkle({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <path d="M0,-9 C1.6,-1.6 1.6,-1.6 9,0 C1.6,1.6 1.6,1.6 0,9 C-1.6,1.6 -1.6,1.6 -9,0 C-1.6,-1.6 -1.6,-1.6 0,-9 Z" fill="#0a0a0a" />
+      <path d="M0,-9 C1.6,-1.6 1.6,-1.6 9,0 C1.6,1.6 1.6,1.6 0,9 C-1.6,1.6 -1.6,1.6 -9,0 C-1.6,-1.6 -1.6,-1.6 0,-9 Z" fill="#0D0D0C" />
     </g>
   );
 }
@@ -32,25 +32,25 @@ export default function NotFound() {
             <path
               d="M66 154 q7 -13 17 -6 q7 6 -4 13 q-9 5 -13 6 q11 0 19 -1"
               fill="none"
-              stroke="#0a0a0a"
+              stroke="#0D0D0C"
               strokeWidth={3.5}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
 
             <g transform="rotate(-16 100 122)">
-              <rect x="70" y="90" width="60" height="72" rx="7" fill="#fff" stroke="#0a0a0a" strokeWidth={4} />
-              <path d="M80 152 Q88 120 101 139 T124 129" fill="none" stroke="#0a0a0a" strokeWidth={3.5} strokeLinecap="round" />
+              <rect x="70" y="90" width="60" height="72" rx="7" fill="#fff" stroke="#0D0D0C" strokeWidth={4} />
+              <path d="M80 152 Q88 120 101 139 T124 129" fill="none" stroke="#0D0D0C" strokeWidth={3.5} strokeLinecap="round" />
             </g>
 
             <g transform="rotate(20 176 110)">
-              <rect x="148" y="78" width="58" height="68" rx="7" fill="#fff" stroke="#0a0a0a" strokeWidth={4} />
-              <path d="M155 120 L186 87 M164 132 L197 97 M177 141 L205 110" stroke="#0a0a0a" strokeWidth={3} strokeLinecap="round" />
+              <rect x="148" y="78" width="58" height="68" rx="7" fill="#fff" stroke="#0D0D0C" strokeWidth={4} />
+              <path d="M155 120 L186 87 M164 132 L197 97 M177 141 L205 110" stroke="#0D0D0C" strokeWidth={3} strokeLinecap="round" />
             </g>
 
-            <polygon points="130,168 202,205 130,242 58,205" fill="#0a0a0a" />
-            <polygon points="58,205 130,242 130,300 58,263" fill="#fff" stroke="#0a0a0a" strokeWidth={4} strokeLinejoin="round" />
-            <polygon points="202,205 130,242 130,300 202,263" fill="#fafafa" stroke="#0a0a0a" strokeWidth={4} strokeLinejoin="round" />
+            <polygon points="130,168 202,205 130,242 58,205" fill="#0D0D0C" />
+            <polygon points="58,205 130,242 130,300 58,263" fill="#fff" stroke="#0D0D0C" strokeWidth={4} strokeLinejoin="round" />
+            <polygon points="202,205 130,242 130,300 202,263" fill="#fafafa" stroke="#0D0D0C" strokeWidth={4} strokeLinejoin="round" />
           </svg>
         </div>
 
@@ -66,7 +66,7 @@ export default function NotFound() {
 
       <Link
         href="/"
-        className="mt-7 inline-flex items-center justify-center rounded-md bg-[#0a0a0a] px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-black/80"
+        className="mt-7 inline-flex items-center justify-center rounded-md bg-[#0D0D0C] px-7 py-3 text-sm font-semibold text-white transition-colors hover:bg-black/80"
       >
         Go Home
       </Link>

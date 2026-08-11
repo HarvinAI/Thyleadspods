@@ -47,7 +47,7 @@ export default function OutboundDashboard() {
       <div className="max-w-7xl mx-auto space-y-5">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-linear-to-br from-[#6800FF] to-[#9b00ff] text-white flex items-center justify-center shadow-md shadow-[#6800FF]/20">
+            <div className="w-10 h-10 rounded-xl bg-linear-to-br from-[#C94C1E] to-[#9b00ff] text-white flex items-center justify-center shadow-md shadow-[#C94C1E]/20">
               <Rocket size={18} />
             </div>
             <div>
@@ -56,7 +56,7 @@ export default function OutboundDashboard() {
             </div>
           </div>
           {canEdit && (
-            <button onClick={() => setShowCreate(true)} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#6800FF] hover:bg-[#5800DD] text-white text-sm font-semibold rounded-lg shadow-sm transition-colors">
+            <button onClick={() => setShowCreate(true)} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-sm font-semibold rounded-lg shadow-sm transition-colors">
               <Plus size={14} /> New pilot
             </button>
           )}
@@ -73,7 +73,7 @@ export default function OutboundDashboard() {
 
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 size={20} className="text-[#6800FF] animate-spin" />
+            <Loader2 size={20} className="text-[#C94C1E] animate-spin" />
           </div>
         ) : pilots.length === 0 ? (
           <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
@@ -113,7 +113,7 @@ function PilotRow({ pilot, onOpen, onDeleted, canEdit, actorRole }: { pilot: Pil
   }
 
   return (
-    <div onClick={onOpen} className="bg-white border border-slate-200 hover:border-[#6800FF]/40 rounded-2xl p-4 sm:p-5 transition-colors cursor-pointer">
+    <div onClick={onOpen} className="bg-white border border-slate-200 hover:border-[#C94C1E]/40 rounded-2xl p-4 sm:p-5 transition-colors cursor-pointer">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
@@ -175,10 +175,10 @@ function StatusBadge({ status }: { status: string }) {
 function PipelineHelp() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="bg-linear-to-br from-[#f8f5ff] to-white rounded-2xl border border-[#6800FF]/20">
+    <div className="bg-linear-to-br from-[#f8f5ff] to-white rounded-2xl border border-[#C94C1E]/20">
       <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center justify-between px-4 py-3">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-[#6800FF]/10 text-[#6800FF] flex items-center justify-center"><Rocket size={14} /></div>
+          <div className="w-7 h-7 rounded-lg bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center"><Rocket size={14} /></div>
           <p className="text-sm font-bold text-slate-900">How the outbound pipeline works</p>
         </div>
         <span className="text-[11px] text-slate-500">{open ? "Hide" : "Show"} 11 phases</span>
@@ -199,7 +199,7 @@ function PipelineHelp() {
             { n: 11, t: "Export", b: "Produce the leads XLSX with claude_prompt column + Project Instructions Markdown." },
           ].map((p) => (
             <div key={p.n} className="bg-white border border-slate-200 rounded-lg p-3 flex items-start gap-2.5">
-              <div className="shrink-0 w-7 h-7 rounded-lg bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center font-bold text-[11px]">{p.n}</div>
+              <div className="shrink-0 w-7 h-7 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center font-bold text-[11px]">{p.n}</div>
               <div className="flex-1 min-w-0">
                 <p className="text-[12px] font-bold text-slate-800">{p.t}</p>
                 <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{p.b}</p>
@@ -239,19 +239,19 @@ function CreatePilotForm({ onCreated, onCancel }: { onCreated: (id: string) => v
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-[#6800FF]/30 ring-1 ring-[#6800FF]/10 p-4 sm:p-5 space-y-3">
+    <div className="bg-white rounded-2xl border border-[#C94C1E]/30 ring-1 ring-[#C94C1E]/10 p-4 sm:p-5 space-y-3">
       <p className="text-sm font-bold text-slate-900">New VWO pilot</p>
       <label className="block">
         <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Pilot name *</span>
         <input
           type="text" value={pilotName} onChange={(e) => setPilotName(e.target.value)}
           placeholder="VWO India D2C — Wave 1"
-          className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/15"
+          className="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15"
         />
       </label>
       {err && <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded px-2 py-1">{err}</p>}
       <div className="flex items-center gap-2">
-        <button onClick={submit} disabled={busy || !pilotName.trim()} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors">
+        <button onClick={submit} disabled={busy || !pilotName.trim()} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors">
           {busy ? <><Loader2 size={13} className="animate-spin" /> Creating…</> : <><Plus size={13} /> Create pilot</>}
         </button>
         <button onClick={onCancel} className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg">Cancel</button>

@@ -132,7 +132,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
       <div className="fixed z-[60] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[96vw] max-w-6xl h-[90vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-3 bg-gradient-to-b from-slate-50/80 to-white">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><FileSpreadsheet size={18} /></span>
+            <span className="w-10 h-10 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><FileSpreadsheet size={18} /></span>
             <div>
               <h2 className="text-[16px] font-bold text-slate-900">Import {title}{toVerified ? " to Verified DB" : ""}</h2>
               <p className="text-[12px] text-slate-500">{clientName ? `${clientName} · ` : ""}download the template, fill it, then choose your file.</p>
@@ -145,12 +145,12 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
           {/* Required format — table view */}
           <div className="rounded-xl border border-violet-100 bg-violet-50/30 overflow-hidden">
             <div className="px-4 py-2.5 border-b border-violet-100/70 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 text-[13px] font-bold text-[#6800FF]"><Info size={14} /> Required Format</span>
-              {presetLabel && <span className="text-[10px] font-bold uppercase tracking-wider text-[#6800FF] bg-white border border-violet-200 rounded-full px-2 py-0.5">{presetLabel}</span>}
+              <span className="inline-flex items-center gap-2 text-[13px] font-bold text-[#C94C1E]"><Info size={14} /> Required Format</span>
+              {presetLabel && <span className="text-[10px] font-bold uppercase tracking-wider text-[#C94C1E] bg-white border border-violet-200 rounded-full px-2 py-0.5">{presetLabel}</span>}
             </div>
             <div className="px-4 py-3">
               <p className="text-[11.5px] text-slate-600 mb-2.5">
-                Choose which columns to include and reorder them — the preview, the downloaded template, and the import all follow your selection. <span className="text-[#6800FF] font-semibold">Purple</span> = recommended, grey = optional. You can include or exclude any of them.
+                Choose which columns to include and reorder them — the preview, the downloaded template, and the import all follow your selection. <span className="text-[#C94C1E] font-semibold">Purple</span> = recommended, grey = optional. You can include or exclude any of them.
               </p>
 
               {loading ? (
@@ -172,15 +172,15 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                             onClick={() => toggleInclude(col.key)}
                             disabled={col.mandatory}
                             title={col.mandatory ? "Mandatory column — always included" : "Include / exclude this column"}
-                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${col.mandatory ? "cursor-not-allowed opacity-70" : "cursor-pointer"} ${col.included ? "bg-[#6800FF] border-[#6800FF] text-white" : "bg-white border-slate-300"}`}
+                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${col.mandatory ? "cursor-not-allowed opacity-70" : "cursor-pointer"} ${col.included ? "bg-[#C94C1E] border-[#C94C1E] text-white" : "bg-white border-slate-300"}`}
                           >
                             {col.included && <Check size={11} />}
                           </button>
                           <span className="flex-1 min-w-0 text-[12.5px] text-slate-800 truncate">{col.label}</span>
-                          {!col.optional && <span className="text-[8.5px] font-bold uppercase tracking-wider text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5 shrink-0">Req</span>}
+                          {!col.optional && <span className="text-[8.5px] font-bold uppercase tracking-wider text-[#C94C1E] bg-[#FEF3EE] rounded px-1.5 py-0.5 shrink-0">Req</span>}
                           <div className="flex flex-col shrink-0">
-                            <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="text-slate-300 hover:text-[#6800FF] disabled:opacity-30 leading-none"><ChevronUp size={13} /></button>
-                            <button type="button" onClick={() => move(i, 1)} disabled={i === cols.length - 1} className="text-slate-300 hover:text-[#6800FF] disabled:opacity-30 leading-none"><ChevronDown size={13} /></button>
+                            <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="text-slate-300 hover:text-[#C94C1E] disabled:opacity-30 leading-none"><ChevronUp size={13} /></button>
+                            <button type="button" onClick={() => move(i, 1)} disabled={i === cols.length - 1} className="text-slate-300 hover:text-[#C94C1E] disabled:opacity-30 leading-none"><ChevronDown size={13} /></button>
                           </div>
                         </div>
                       ))}
@@ -195,8 +195,8 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                           <th className="sticky left-0 z-30 bg-slate-100 px-3 py-2.5 text-[10px] font-bold text-slate-400 border-b border-r border-slate-200 text-center">#</th>
                           {chosen.map((col) => (
                             <th key={col.key} className={`px-3 py-2 border-b border-r border-slate-200 whitespace-nowrap align-top ${col.optional ? "bg-slate-50" : "bg-[#f5f0ff]"}`}>
-                              <div className={`text-[12px] font-bold ${col.optional ? "text-slate-600" : "text-[#6800FF]"}`}>{col.label}</div>
-                              <div className={`text-[8.5px] font-bold uppercase tracking-wider mt-0.5 ${col.optional ? "text-slate-400" : "text-[#6800FF]/70"}`}>{col.optional ? "Optional" : "Required"}</div>
+                              <div className={`text-[12px] font-bold ${col.optional ? "text-slate-600" : "text-[#C94C1E]"}`}>{col.label}</div>
+                              <div className={`text-[8.5px] font-bold uppercase tracking-wider mt-0.5 ${col.optional ? "text-slate-400" : "text-[#C94C1E]/70"}`}>{col.optional ? "Optional" : "Required"}</div>
                             </th>
                           ))}
                         </tr>
@@ -221,7 +221,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                 <div className="flex items-center gap-2">
                   <a
                     href={`${base}?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}&cols=${colsParam}&download=xlsx`}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"
                   >
                     <Download size={13} /> Download template (.xlsx)
                   </a>
@@ -244,7 +244,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                 <button
                   onClick={() => fileRef.current?.click()}
                   disabled={uploading}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-60 rounded-xl"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-60 rounded-xl"
                 >
                   {uploading ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} {uploading ? "Uploading…" : "Choose Excel File"}
                 </button>

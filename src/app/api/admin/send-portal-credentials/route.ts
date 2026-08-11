@@ -119,7 +119,7 @@ export async function POST(req: NextRequest) {
         <p style="margin:6px 0 0 0;font-size:13px;color:#0f172a;"><strong>Password:</strong> <span style="font-family:ui-monospace,Consolas,monospace;background:#fff;padding:2px 6px;border-radius:4px;border:1px solid #e2e8f0;">${escapeHtml(portalPassword)}</span></p>
         <p style="margin:8px 0 0 0;font-size:11px;color:#64748b;">Keep this email safe — these credentials are unique to your team. You can change the password from your portal after logging in.</p>
       </div>
-      <p><a href="${portalUrl}" style="display:inline-block;background:#6800FF;color:#fff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:600;">Open my portal</a></p>
+      <p><a href="${portalUrl}" style="display:inline-block;background:#C94C1E;color:#fff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:600;">Open my portal</a></p>
       <p style="font-size:12px;color:#64748b;">Or paste this link: <a href="${portalUrl}">${portalUrl}</a></p>
       <p>— Thyleads</p>
     </div>`;

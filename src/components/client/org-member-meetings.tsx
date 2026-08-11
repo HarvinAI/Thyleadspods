@@ -57,12 +57,12 @@ export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <p className="text-sm font-medium text-[#6800FF] tracking-wide uppercase mb-1">Dashboard</p>
+          <p className="text-sm font-medium text-[#C94C1E] tracking-wide uppercase mb-1">Dashboard</p>
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Welcome{member?.name ? `, ${member.name}` : ""}</h1>
           <div className="flex items-center gap-2 mt-2 text-slate-500"><CalendarDays size={14} /><span className="text-sm">{todayStr}</span></div>
         </div>
         <div className="flex items-center gap-2 bg-white border border-slate-200/80 rounded-xl px-3 py-2 shadow-sm">
-          <CalendarDays size={16} className="text-[#6800FF]" />
+          <CalendarDays size={16} className="text-[#C94C1E]" />
           <MultiMonthSelect selected={months} onChange={setMonths} />
           <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="text-sm font-medium text-slate-700 bg-transparent focus:outline-none">{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
         </div>
@@ -70,7 +70,7 @@ export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
-          { label: "Assigned to me", value: meetings.length, icon: ClipboardList, bg: "bg-[#f0e6ff]", border: "border-[#e0ccff]", accent: "text-[#6800FF]" },
+          { label: "Assigned to me", value: meetings.length, icon: ClipboardList, bg: "bg-[#FEF3EE]", border: "border-[#e0ccff]", accent: "text-[#C94C1E]" },
           { label: "Closed", value: closed, icon: CheckCircle2, bg: "bg-emerald-50", border: "border-emerald-100", accent: "text-emerald-600" },
           { label: "My target", value: member?.target ?? 0, icon: CalendarDays, bg: "bg-sky-50", border: "border-sky-100", accent: "text-sky-600" },
         ].map((c) => { const Icon = c.icon; return (
@@ -88,7 +88,7 @@ export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-2 flex-wrap">
           <span className="text-[14px] font-bold text-slate-900">Meetings assigned to you <span className="text-slate-400 font-semibold">({filtered.length})</span></span>
-          <div className="relative"><Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="w-52 pl-8 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" /></div>
+          <div className="relative"><Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="w-52 pl-8 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" /></div>
         </div>
         {loading && meetings.length === 0 ? (
           <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
@@ -116,7 +116,7 @@ export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }
                   <td className="px-3 py-3">
                     <div className="inline-flex items-center gap-2">
                       <span className={`inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${outcomePillClass(m.outcome)}`}>{ORG_OUTCOME_LABEL[m.outcome] || "Pending"}</span>
-                      <select value={m.outcome} onChange={(e) => setOutcome(m, e.target.value)} disabled={busy === m.id} className="px-2 py-1.5 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]">
+                      <select value={m.outcome} onChange={(e) => setOutcome(m, e.target.value)} disabled={busy === m.id} className="px-2 py-1.5 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]">
                         {ORG_OUTCOME_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                       </select>
                       {busy === m.id && <Loader2 size={12} className="animate-spin text-slate-400" />}

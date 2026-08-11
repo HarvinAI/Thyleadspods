@@ -61,7 +61,7 @@ export default function OrgPerformancePanel({ actorEmail, onOpenMember }: { proj
   const todayStr = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
   const cards = [
-    { label: "Team Members", value: members.length, sub: "in your workspace", icon: Users, bg: "bg-[#f0e6ff]", border: "border-[#e0ccff]", accent: "text-[#6800FF]" },
+    { label: "Team Members", value: members.length, sub: "in your workspace", icon: Users, bg: "bg-[#FEF3EE]", border: "border-[#e0ccff]", accent: "text-[#C94C1E]" },
     { label: "Clients Onboarded", value: totalClosed, sub: "became clients", icon: CheckCircle2, bg: "bg-emerald-50", border: "border-emerald-100", accent: "text-emerald-600" },
     { label: "Combined Target", value: totalTarget, sub: "across the team", icon: Target, bg: "bg-sky-50", border: "border-sky-100", accent: "text-sky-600" },
     { label: "Unassigned", value: unassigned.assigned, sub: "assign in Meeting Details", icon: AlertTriangle, bg: "bg-amber-50", border: "border-amber-100", accent: "text-amber-600" },
@@ -71,12 +71,12 @@ export default function OrgPerformancePanel({ actorEmail, onOpenMember }: { proj
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <p className="text-sm font-medium text-[#6800FF] tracking-wide uppercase mb-1">Dashboard</p>
+          <p className="text-sm font-medium text-[#C94C1E] tracking-wide uppercase mb-1">Dashboard</p>
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Team Performance</h1>
           <div className="flex items-center gap-2 mt-2 text-slate-500"><CalendarDays size={14} /><span className="text-sm">{todayStr}</span></div>
         </div>
         <div className="flex items-center gap-2 bg-white border border-slate-200/80 rounded-xl px-3 py-2 shadow-sm">
-          <CalendarDays size={16} className="text-[#6800FF]" />
+          <CalendarDays size={16} className="text-[#C94C1E]" />
           <MultiMonthSelect selected={months} onChange={setMonths} />
           <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="text-sm font-medium text-slate-700 bg-transparent focus:outline-none">{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
         </div>
@@ -131,12 +131,12 @@ export default function OrgPerformancePanel({ actorEmail, onOpenMember }: { proj
                   <tr key={m.email} className="hover:bg-slate-50/80 transition-colors group">
                     <td className="px-6 py-4 overflow-hidden">
                       <button onClick={() => onOpenMember?.(m.email, m.name)} className="flex items-center gap-3 min-w-0 text-left group/m" title="View companies assigned to this member">
-                        <span className="w-8 h-8 rounded-md bg-[#f0e6ff] border border-[#e0ccff] text-[#6800FF] flex items-center justify-center text-[13px] font-bold shrink-0">{(m.name || m.email).charAt(0).toUpperCase()}</span>
-                        <p className="font-semibold text-slate-900 truncate group-hover/m:text-[#6800FF] transition-colors">{m.name}</p>
+                        <span className="w-8 h-8 rounded-md bg-[#FEF3EE] border border-[#e0ccff] text-[#C94C1E] flex items-center justify-center text-[13px] font-bold shrink-0">{(m.name || m.email).charAt(0).toUpperCase()}</span>
+                        <p className="font-semibold text-slate-900 truncate group-hover/m:text-[#C94C1E] transition-colors">{m.name}</p>
                       </button>
                     </td>
                     <td className="px-3 py-4 text-center">
-                      <input type="number" min={0} value={draft} onChange={(e) => setTargetDraft((p) => ({ ...p, [m.email]: Math.max(0, Number(e.target.value) || 0) }))} onBlur={() => saveTarget(m)} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} className="w-14 px-2 py-1 text-sm text-center text-slate-900 bg-transparent hover:bg-slate-50 border border-transparent hover:border-slate-200 focus:border-[#6800FF] focus:bg-white rounded-md focus:outline-none tabular-nums font-medium" />
+                      <input type="number" min={0} value={draft} onChange={(e) => setTargetDraft((p) => ({ ...p, [m.email]: Math.max(0, Number(e.target.value) || 0) }))} onBlur={() => saveTarget(m)} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} className="w-14 px-2 py-1 text-sm text-center text-slate-900 bg-transparent hover:bg-slate-50 border border-transparent hover:border-slate-200 focus:border-[#C94C1E] focus:bg-white rounded-md focus:outline-none tabular-nums font-medium" />
                       {busy === `t:${m.email}` && <Loader2 size={11} className="animate-spin inline ml-1 text-slate-400" />}
                     </td>
                     <td className="px-3 py-4 text-center text-sm text-slate-700 tabular-nums">{m.weeklyTarget}</td>
@@ -154,7 +154,7 @@ export default function OrgPerformancePanel({ actorEmail, onOpenMember }: { proj
                     </td>
                     <td className="px-3 py-4 text-center overflow-hidden">
                       {m.pipeline > 0
-                        ? <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border bg-violet-50 text-[#6800FF] border-violet-200 tabular-nums">{m.pipeline}</span>
+                        ? <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border bg-violet-50 text-[#C94C1E] border-violet-200 tabular-nums">{m.pipeline}</span>
                         : <span className="text-xs text-slate-300 tabular-nums">0</span>}
                     </td>
                     <td className="px-3 py-4 overflow-hidden">

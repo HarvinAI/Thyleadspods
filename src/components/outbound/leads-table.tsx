@@ -179,7 +179,7 @@ export default function LeadsTable({ leads, pilotId, onChanged, isTest }: { lead
             <button
               onClick={() => fileInputRef.current?.click()}
               disabled={importBusy}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 text-white text-sm font-semibold rounded-lg"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 text-white text-sm font-semibold rounded-lg"
             >
               {importBusy ? <><Loader2 size={13} className="animate-spin" /> Importing…</> : <><Upload size={13} /> Import .xlsx / .csv</>}
             </button>
@@ -207,7 +207,7 @@ export default function LeadsTable({ leads, pilotId, onChanged, isTest }: { lead
           <input
             type="text" value={q} onChange={(e) => setQ(e.target.value)}
             placeholder="Search lead, company, contact, observation…"
-            className="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/15"
+            className="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15"
           />
         </div>
         <FilterTab active={filter === "all"} onClick={() => setFilter("all")}>All ({leads.length})</FilterTab>
@@ -265,7 +265,7 @@ export default function LeadsTable({ leads, pilotId, onChanged, isTest }: { lead
                 </button>
                 <button
                   onClick={() => setPasteMode(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#6800FF] text-white hover:bg-[#5800DD]"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#C94C1E] text-white hover:bg-[#A93D18]"
                   title="Manual fallback: walk through pending leads, copy prompt → paste Claude JSON → auto-save"
                 >
                   <Zap size={13} /> Paste mode
@@ -400,13 +400,13 @@ export default function LeadsTable({ leads, pilotId, onChanged, isTest }: { lead
                               </div>
                             )}
                           </div>
-                          <div className="bg-white border border-[#6800FF]/30 rounded-lg overflow-hidden">
-                            <div className="bg-[#f0e6ff] border-b border-[#6800FF]/20 px-2.5 py-1.5 flex items-center justify-between">
-                              <p className="text-[10px] font-bold text-[#6800FF] uppercase tracking-wider">Claude prompt for this lead</p>
+                          <div className="bg-white border border-[#C94C1E]/30 rounded-lg overflow-hidden">
+                            <div className="bg-[#FEF3EE] border-b border-[#C94C1E]/20 px-2.5 py-1.5 flex items-center justify-between">
+                              <p className="text-[10px] font-bold text-[#C94C1E] uppercase tracking-wider">Claude prompt for this lead</p>
                               {expandedFull?.claudePrompt && (
                                 <button
                                   onClick={() => navigator.clipboard.writeText(expandedFull.claudePrompt)}
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-[#6800FF] text-white hover:bg-[#5800DD]"
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-[#C94C1E] text-white hover:bg-[#A93D18]"
                                 >
                                   <Copy size={9} /> Copy
                                 </button>
@@ -431,7 +431,7 @@ export default function LeadsTable({ leads, pilotId, onChanged, isTest }: { lead
 function FilterTab({ children, active, onClick, accent }: { children: React.ReactNode; active: boolean; onClick: () => void; accent?: boolean }) {
   const activeCls = accent
     ? "bg-amber-500 text-white border-amber-500"
-    : "bg-[#6800FF] text-white border-[#6800FF]";
+    : "bg-[#C94C1E] text-white border-[#C94C1E]";
   const idleCls = accent
     ? "bg-amber-50 text-amber-800 border-amber-200 hover:border-amber-300"
     : "bg-white text-slate-600 border-slate-200 hover:border-slate-300";
@@ -487,7 +487,7 @@ function LeadDetail({ lead, onBack, pilotId, isTest }: { lead: PilotLeadRow; onB
   const b3 = full?.body3 ?? lead.body3 ?? "";
   return (
     <div className="space-y-4">
-      <button onClick={onBack} className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#6800FF]">
+      <button onClick={onBack} className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#C94C1E]">
         <ChevronRight size={13} className="rotate-180" /> Back to leads
       </button>
 
@@ -533,7 +533,7 @@ function LeadDetail({ lead, onBack, pilotId, isTest }: { lead: PilotLeadRow; onB
                   <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">{lead.confidenceLevel} conf</span>
                 )}
                 {(lead.buyerSignalScore ?? 0) > 0 && (
-                  <span className="text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded bg-[#f0e6ff] text-[#6800FF]">signal {lead.buyerSignalScore}/100</span>
+                  <span className="text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded bg-[#FEF3EE] text-[#C94C1E]">signal {lead.buyerSignalScore}/100</span>
                 )}
               </div>
             </div>
@@ -587,8 +587,8 @@ function LeadDetail({ lead, onBack, pilotId, isTest }: { lead: PilotLeadRow; onB
         )}
 
         {(lead.theirCustomers || lead.topPain || lead.valueAngle) && (
-          <div className="mt-3 bg-linear-to-br from-[#f8f5ff] to-white border border-[#6800FF]/20 rounded-lg p-3 space-y-2">
-            <p className="text-[10px] font-bold text-[#6800FF] uppercase tracking-wider">Account-level research (shared across siblings)</p>
+          <div className="mt-3 bg-linear-to-br from-[#f8f5ff] to-white border border-[#C94C1E]/20 rounded-lg p-3 space-y-2">
+            <p className="text-[10px] font-bold text-[#C94C1E] uppercase tracking-wider">Account-level research (shared across siblings)</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
               {lead.whatTheySell && <Block label="What they sell" value={lead.whatTheySell} />}
               {lead.theirCustomers && <Block label="Their customers" value={lead.theirCustomers} />}
@@ -639,16 +639,16 @@ function ClaudePromptCard({ prompt }: { prompt: string }) {
     }).catch(() => {});
   }
   return (
-    <div className="bg-white rounded-2xl border border-[#6800FF]/30 ring-1 ring-[#6800FF]/10 overflow-hidden">
-      <div className="bg-[#f0e6ff] border-b border-[#6800FF]/20 px-3 py-2 flex items-center justify-between gap-3 flex-wrap">
+    <div className="bg-white rounded-2xl border border-[#C94C1E]/30 ring-1 ring-[#C94C1E]/10 overflow-hidden">
+      <div className="bg-[#FEF3EE] border-b border-[#C94C1E]/20 px-3 py-2 flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <p className="text-xs font-bold text-[#6800FF] inline-flex items-center gap-1.5">
+          <p className="text-xs font-bold text-[#C94C1E] inline-flex items-center gap-1.5">
             <Mail size={12} /> Claude prompt for this lead
           </p>
           <p className="text-[10px] text-slate-500 mt-0.5">Paste into a new chat in your Claude Project (with the Project Instructions loaded). Claude returns the JSON sequence.</p>
         </div>
         <div className="flex items-center gap-1.5">
-          <button onClick={copy} className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[11px] font-semibold transition-colors ${copied ? "bg-emerald-600 text-white" : "bg-[#6800FF] hover:bg-[#5800DD] text-white"}`}>
+          <button onClick={copy} className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[11px] font-semibold transition-colors ${copied ? "bg-emerald-600 text-white" : "bg-[#C94C1E] hover:bg-[#A93D18] text-white"}`}>
             {copied ? <><Check size={11} /> Copied</> : <><Copy size={11} /> Copy</>}
           </button>
           <a href="https://claude.ai/projects" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-[11px] font-semibold">
@@ -797,7 +797,7 @@ function PasteMode({ leads, pilotId, onClose, onChanged, isTest }: { leads: Pilo
       <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
         <p className="text-sm font-bold text-slate-700">No leads with Claude prompts</p>
         <p className="text-xs text-slate-500">Run the draft phase first to generate prompts.</p>
-        <button onClick={onClose} className="text-xs font-medium text-[#6800FF] hover:underline">Back</button>
+        <button onClick={onClose} className="text-xs font-medium text-[#C94C1E] hover:underline">Back</button>
       </div>
     );
   }
@@ -806,7 +806,7 @@ function PasteMode({ leads, pilotId, onClose, onChanged, isTest }: { leads: Pilo
     return (
       <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
         <p className="text-sm font-bold text-slate-700">No lead at this index.</p>
-        <button onClick={onClose} className="text-xs font-medium text-[#6800FF] hover:underline">Back</button>
+        <button onClick={onClose} className="text-xs font-medium text-[#C94C1E] hover:underline">Back</button>
       </div>
     );
   }
@@ -821,7 +821,7 @@ function PasteMode({ leads, pilotId, onClose, onChanged, isTest }: { leads: Pilo
           <button onClick={onClose} className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800">
             <X size={13} /> Close
           </button>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6800FF] bg-[#f0e6ff] px-2 py-0.5 rounded">Paste mode</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#C94C1E] bg-[#FEF3EE] px-2 py-0.5 rounded">Paste mode</span>
           <span className="text-[11px] text-slate-500 tabular-nums">
             Lead {idx + 1} / {queue.length} · #{lead?.rank ?? "—"} · {pendingRemaining} pending
           </span>
@@ -854,13 +854,13 @@ function PasteMode({ leads, pilotId, onClose, onChanged, isTest }: { leads: Pilo
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <div className="bg-white rounded-2xl border border-[#6800FF]/30 ring-1 ring-[#6800FF]/10 overflow-hidden">
-          <div className="bg-[#f0e6ff] border-b border-[#6800FF]/20 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
-            <p className="text-xs font-bold text-[#6800FF] inline-flex items-center gap-1.5">
+        <div className="bg-white rounded-2xl border border-[#C94C1E]/30 ring-1 ring-[#C94C1E]/10 overflow-hidden">
+          <div className="bg-[#FEF3EE] border-b border-[#C94C1E]/20 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+            <p className="text-xs font-bold text-[#C94C1E] inline-flex items-center gap-1.5">
               <Mail size={12} /> Step 1 — Copy this prompt
             </p>
             <div className="flex items-center gap-1.5">
-              <button onClick={() => { navigator.clipboard.writeText(fullPrompt || "").then(() => setPromptCopied(true)); }} disabled={!fullPrompt} className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold disabled:opacity-50 ${promptCopied ? "bg-emerald-600 text-white" : "bg-[#6800FF] text-white hover:bg-[#5800DD]"}`}>
+              <button onClick={() => { navigator.clipboard.writeText(fullPrompt || "").then(() => setPromptCopied(true)); }} disabled={!fullPrompt} className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold disabled:opacity-50 ${promptCopied ? "bg-emerald-600 text-white" : "bg-[#C94C1E] text-white hover:bg-[#A93D18]"}`}>
                 {promptCopied ? <><Check size={11} /> Copied</> : <><Copy size={11} /> Copy prompt</>}
               </button>
               <a href="https://claude.ai/projects" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-[11px] font-semibold">
@@ -1053,7 +1053,7 @@ function BulkMode({ leads, pilotId, onClose, onChanged, isTest }: { leads: Pilot
         <Layers size={20} className="mx-auto text-slate-300" />
         <p className="text-sm font-bold text-slate-700">No leads need bulk drafting</p>
         <p className="text-xs text-slate-500">Bulk mode shows leads with prompts + verified emails but no body sequence yet.</p>
-        <button onClick={onClose} className="text-xs font-medium text-[#6800FF] hover:underline">Back</button>
+        <button onClick={onClose} className="text-xs font-medium text-[#C94C1E] hover:underline">Back</button>
       </div>
     );
   }
@@ -1176,9 +1176,9 @@ function JumpToRank({ queueLength, onJump }: { queueLength: number; onJump: (raw
         onChange={(e) => { setVal(e.target.value); setErr(""); }}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); go(); } }}
         placeholder="715"
-        className="w-16 px-1.5 py-1 border border-slate-200 rounded text-xs tabular-nums focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/15"
+        className="w-16 px-1.5 py-1 border border-slate-200 rounded text-xs tabular-nums focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15"
       />
-      <button onClick={go} disabled={!val.trim()} className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-40 text-white font-semibold">
+      <button onClick={go} disabled={!val.trim()} className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-40 text-white font-semibold">
         Go
       </button>
       {err && <span className="text-[10px] text-red-700 ml-1">{err}</span>}
@@ -1201,7 +1201,7 @@ function BodyCard({ step, subject, body }: { step: number; subject: string; body
     <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
       <div className="bg-slate-50 border-b border-slate-200 px-3 py-2 flex items-center justify-between">
         <p className="text-xs font-bold text-slate-700 inline-flex items-center gap-1.5">
-          <Mail size={12} className="text-[#6800FF]" />
+          <Mail size={12} className="text-[#C94C1E]" />
           Step {step}
         </p>
         <span className="text-[10px] tabular-nums text-slate-500">{wc} words</span>

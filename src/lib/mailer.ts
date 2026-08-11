@@ -61,9 +61,9 @@ export async function sendOtpEmail(to: string, otp: string, type: "verify" | "re
   const subject = subjects[type];
 
   const html = `
-    <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 32px; background: #f8f9fa; border-radius: 16px;">
+    <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 32px; background: #F8F8F7; border-radius: 16px;">
       <div style="text-align: center; margin-bottom: 24px;">
-        <h1 style="color: #6800FF; font-size: 24px; margin: 0;">Thyleads</h1>
+        <h1 style="color: #C94C1E; font-size: 24px; margin: 0;">Thyleads</h1>
       </div>
       <div style="background: white; border-radius: 12px; padding: 32px; text-align: center;">
         <h2 style="color: #0f172a; font-size: 20px; margin: 0 0 8px;">
@@ -73,7 +73,7 @@ export async function sendOtpEmail(to: string, otp: string, type: "verify" | "re
           ${descriptions[type]}
         </p>
         <div style="background: #f1f5f9; border-radius: 12px; padding: 20px; margin: 0 auto; display: inline-block;">
-          <span style="font-size: 36px; font-weight: bold; letter-spacing: 8px; color: #6800FF; font-family: monospace;">${otp}</span>
+          <span style="font-size: 36px; font-weight: bold; letter-spacing: 8px; color: #C94C1E; font-family: monospace;">${otp}</span>
         </div>
         <p style="color: #94a3b8; font-size: 12px; margin: 24px 0 0;">
           This code expires in 10 minutes. Do not share it with anyone.

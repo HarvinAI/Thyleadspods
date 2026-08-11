@@ -8,7 +8,7 @@ export default function CampaignIntelligencePage({ params }: { params: Promise<{
   const { id, campaignId } = use(params);
   const router = useRouter();
   return (
-    <div className="min-h-screen bg-[#F8F9FA]">
+    <div className="min-h-screen bg-[#F8F8F7]">
       <CampaignIntelligence
         campaignId={campaignId}
         clientId={id}

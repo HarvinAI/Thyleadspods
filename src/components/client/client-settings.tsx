@@ -29,7 +29,7 @@ function SettingsLogo({ name, logoUrl, websiteUrl }: { name?: string; logoUrl?: 
   const [failed, setFailed] = useState(false);
   const initial = (name || "?").trim().charAt(0).toUpperCase() || "?";
   if (sources.length === 0 || failed) {
-    return <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#6800FF] to-[#4a00b8] text-white flex items-center justify-center font-bold text-[18px] shrink-0 shadow-sm">{initial}</div>;
+    return <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#C94C1E] to-[#4a00b8] text-white flex items-center justify-center font-bold text-[18px] shrink-0 shadow-sm">{initial}</div>;
   }
   return (
     <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
@@ -98,9 +98,9 @@ function PlanBadge({ projectId, actorEmail, isStaff }: { projectId: string; acto
   if (editing) {
     return (
       <div className="flex items-center gap-1.5 shrink-0">
-        <input value={pDraft} onChange={(e) => setPDraft(e.target.value)} placeholder="Plan" className="w-28 px-2 py-1 text-[12px] border border-slate-200 rounded-md focus:outline-none focus:border-[#6800FF]" />
-        <input value={sDraft} onChange={(e) => setSDraft(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Seats" className="w-16 px-2 py-1 text-[12px] border border-slate-200 rounded-md focus:outline-none focus:border-[#6800FF]" />
-        <button onClick={save} disabled={saving} className="px-2 py-1 text-[12px] font-semibold text-white bg-[#6800FF] rounded-md disabled:opacity-50">{saving ? <Loader2 size={12} className="animate-spin" /> : "Save"}</button>
+        <input value={pDraft} onChange={(e) => setPDraft(e.target.value)} placeholder="Plan" className="w-28 px-2 py-1 text-[12px] border border-slate-200 rounded-md focus:outline-none focus:border-[#C94C1E]" />
+        <input value={sDraft} onChange={(e) => setSDraft(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Seats" className="w-16 px-2 py-1 text-[12px] border border-slate-200 rounded-md focus:outline-none focus:border-[#C94C1E]" />
+        <button onClick={save} disabled={saving} className="px-2 py-1 text-[12px] font-semibold text-white bg-[#C94C1E] rounded-md disabled:opacity-50">{saving ? <Loader2 size={12} className="animate-spin" /> : "Save"}</button>
         <button onClick={() => setEditing(false)} className="px-2 py-1 text-[12px] font-semibold text-slate-500">Cancel</button>
       </div>
     );
@@ -110,9 +110,9 @@ function PlanBadge({ projectId, actorEmail, isStaff }: { projectId: string; acto
     <div className="shrink-0 text-right">
       <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Plan</p>
       <div className="flex items-center gap-1.5 justify-end mt-0.5">
-        <span className="inline-flex items-center px-2.5 py-1 text-[12px] font-semibold text-[#6800FF] bg-[#f0e6ff] rounded-full">{label}{seats > 0 ? ` · ${seats} seats` : ""}</span>
+        <span className="inline-flex items-center px-2.5 py-1 text-[12px] font-semibold text-[#C94C1E] bg-[#FEF3EE] rounded-full">{label}{seats > 0 ? ` · ${seats} seats` : ""}</span>
         {isStaff && (
-          <button onClick={() => { setPDraft(plan); setSDraft(String(seats)); setEditing(true); }} className="text-[11px] font-semibold text-slate-400 hover:text-[#6800FF]">Edit</button>
+          <button onClick={() => { setPDraft(plan); setSDraft(String(seats)); setEditing(true); }} className="text-[11px] font-semibold text-slate-400 hover:text-[#C94C1E]">Edit</button>
         )}
       </div>
     </div>
@@ -216,7 +216,7 @@ function DncSection({ projectId, actorEmail }: { projectId: string; actorEmail: 
             onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void add(); } }}
             rows={3}
             placeholder={"Paste one or many domains — one per line, or separated by commas/spaces.\ne.g.\ngroww.in\nacme.com, example.org"}
-            className="w-full px-3 py-2.5 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 resize-y font-mono leading-relaxed"
+            className="w-full px-3 py-2.5 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 resize-y font-mono leading-relaxed"
           />
           <div className="flex items-center justify-between gap-2 flex-wrap mt-2">
             <span className="text-[11.5px] text-slate-400">
@@ -226,7 +226,7 @@ function DncSection({ projectId, actorEmail }: { projectId: string; actorEmail: 
               <button onClick={() => fileRef.current?.click()} disabled={busy} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg">
                 <UploadCloud size={14} /> Upload file
               </button>
-              <button onClick={add} disabled={busy || detectedCount === 0} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg">
+              <button onClick={add} disabled={busy || detectedCount === 0} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg">
                 {busy ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add{detectedCount > 0 ? ` ${detectedCount}` : ""}
               </button>
             </div>
@@ -235,7 +235,7 @@ function DncSection({ projectId, actorEmail }: { projectId: string; actorEmail: 
         </div>
         <div className="relative">
           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search domains…" className="w-full pl-8 pr-3 py-2 text-[12.5px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-[#6800FF]" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search domains…" className="w-full pl-8 pr-3 py-2 text-[12.5px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-[#C94C1E]" />
         </div>
         {err && <p className="text-[12px] text-rose-600">{err}</p>}
         {msg && <p className="text-[12px] text-emerald-600">{msg}</p>}
@@ -341,13 +341,13 @@ function InvoicesSection({ projectId, actorEmail, isStaff }: { projectId: string
   return (
     <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <div className="px-5 py-4 border-b border-slate-100 flex items-start gap-3">
-        <span className="w-9 h-9 rounded-lg bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center shrink-0"><Receipt size={17} /></span>
+        <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0"><Receipt size={17} /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-[15px] font-bold text-slate-900">Invoices</h2>
           <p className="text-[12px] text-slate-500 mt-0.5">Download your invoices here.{isStaff ? " Upload new invoices for this client below." : ""}</p>
         </div>
         {isStaff && (
-          <button onClick={() => fileRef.current?.click()} disabled={uploading} className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg">
+          <button onClick={() => fileRef.current?.click()} disabled={uploading} className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg">
             {uploading ? <Loader2 size={13} className="animate-spin" /> : <UploadCloud size={13} />} Upload invoice
           </button>
         )}
@@ -387,7 +387,7 @@ function InvoicesSection({ projectId, actorEmail, isStaff }: { projectId: string
                     <td className="px-4 py-2.5 text-slate-500 tabular-nums">{fmtBytes(d.size)}</td>
                     <td className="px-4 py-2.5 text-right">
                       <div className="inline-flex items-center gap-1.5">
-                        <a href={`/api/portal/documents/${d.id}?download=1`} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold text-[#6800FF] bg-[#f0e6ff] hover:bg-[#e2d0ff] rounded-lg transition-colors">
+                        <a href={`/api/portal/documents/${d.id}?download=1`} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#e2d0ff] rounded-lg transition-colors">
                           <Download size={13} /> Download
                         </a>
                         {isStaff && (

@@ -59,7 +59,7 @@ const COMMON_TZ = [
   "Australia/Sydney",
 ];
 
-const inputCls = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]";
+const inputCls = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]";
 
 function isEmail(s: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
@@ -155,8 +155,8 @@ export default function CampaignSettingsPanel({
       <div className="fixed inset-0 z-50 bg-white flex flex-col">
         <header className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#6800FF] flex items-center gap-1.5">
-              <button onClick={onClose} className="inline-flex items-center gap-1 text-slate-500 hover:text-[#6800FF] mr-1"><ChevronLeft size={13} /> Back</button>
+            <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#C94C1E] flex items-center gap-1.5">
+              <button onClick={onClose} className="inline-flex items-center gap-1 text-slate-500 hover:text-[#C94C1E] mr-1"><ChevronLeft size={13} /> Back</button>
               Campaign settings
             </p>
             <h2 className="text-lg font-bold text-slate-900 truncate">{campaignName}</h2>
@@ -177,7 +177,7 @@ export default function CampaignSettingsPanel({
                   key={t.key}
                   onClick={() => setTab(t.key)}
                   className={`w-full flex items-center gap-2 px-3 py-2 text-[12.5px] rounded-lg transition-colors text-left ${
-                    active ? "bg-[#6800FF] text-white font-semibold shadow-sm" : "text-slate-700 hover:bg-slate-100"
+                    active ? "bg-[#C94C1E] text-white font-semibold shadow-sm" : "text-slate-700 hover:bg-slate-100"
                   }`}
                 >
                   <Icon size={13} className="shrink-0" />
@@ -218,7 +218,7 @@ function escapeHtml(s: string): string {
 }
 
 function highlightTokens(html: string): string {
-  return html.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, '<span class="inline-block bg-[#6800FF]/10 text-[#6800FF] px-1 rounded font-semibold">{{$1}}</span>');
+  return html.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, '<span class="inline-block bg-[#C94C1E]/10 text-[#C94C1E] px-1 rounded font-semibold">{{$1}}</span>');
 }
 
 function renderEmailBody(raw: string): string {
@@ -321,7 +321,7 @@ function SequenceTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
             <button
               type="button"
               onClick={() => setViewMode("preview")}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 ${viewMode === "preview" ? "bg-[#6800FF] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 ${viewMode === "preview" ? "bg-[#C94C1E] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
               title="See how the recipient will read the email"
             >
               <Eye size={11} /> Client view
@@ -329,13 +329,13 @@ function SequenceTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
             <button
               type="button"
               onClick={() => setViewMode("source")}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 border-l border-slate-200 ${viewMode === "source" ? "bg-[#6800FF] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 border-l border-slate-200 ${viewMode === "source" ? "bg-[#C94C1E] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
               title="Edit raw HTML"
             >
               <Code size={11} /> HTML source
             </button>
           </div>
-          <button type="button" onClick={addStep} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded-lg">
+          <button type="button" onClick={addStep} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#C94C1E] bg-violet-50 hover:bg-violet-100 rounded-lg">
             <Plus size={12} /> Add step
           </button>
         </div>
@@ -380,7 +380,7 @@ function SequenceTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
                     dangerouslySetInnerHTML={{ __html: renderEmailBody(s.body) }}
                   />
                   <div className="px-4 py-2 border-t border-slate-100 bg-slate-50/60 text-[10px] text-slate-500">
-                    This is how the recipient will read the email. Tokens like <span className="bg-[#6800FF]/10 text-[#6800FF] px-1 rounded font-semibold">{`{{first_name}}`}</span> are replaced with each lead&apos;s data at send time.
+                    This is how the recipient will read the email. Tokens like <span className="bg-[#C94C1E]/10 text-[#C94C1E] px-1 rounded font-semibold">{`{{first_name}}`}</span> are replaced with each lead&apos;s data at send time.
                   </div>
                 </div>
               ) : (
@@ -393,7 +393,7 @@ function SequenceTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
 
       <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
         {savedAt && <span className="text-[11.5px] text-emerald-600 font-semibold">✓ Saved</span>}
-        <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 text-white text-sm font-semibold rounded-lg">
+        <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-200 disabled:text-slate-500 text-white text-sm font-semibold rounded-lg">
           {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
           {saving ? "Saving…" : "Save sequence"}
         </button>
@@ -504,7 +504,7 @@ function ScheduleTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
             const on = days.has(d.value);
             return (
               <button key={d.value} type="button" onClick={() => toggleDay(d.value)} className={`px-3 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${
-                on ? "bg-[#6800FF] text-white border-[#6800FF]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                on ? "bg-[#C94C1E] text-white border-[#C94C1E]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
               }`}>{d.label}</button>
             );
           })}
@@ -513,7 +513,7 @@ function ScheduleTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
 
       <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
         {savedAt && <span className="text-[11.5px] text-emerald-600 font-semibold">✓ Saved</span>}
-        <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 text-white text-sm font-semibold rounded-lg">
+        <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-200 text-white text-sm font-semibold rounded-lg">
           {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
           {saving ? "Saving…" : "Save schedule"}
         </button>
@@ -614,7 +614,7 @@ function MailboxesTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlea
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search…" className="w-full pl-8 pr-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search…" className="w-full pl-8 pr-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
         </div>
         <button onClick={selectAllVisible} className="px-3 py-1.5 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Select visible</button>
       </div>
@@ -629,7 +629,7 @@ function MailboxesTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlea
             const rep = a.warmup_details?.warmup_reputation || "";
             return (
               <label key={a.id} className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-slate-50/80 ${checked ? "bg-violet-50/30" : ""}`}>
-                <input type="checkbox" checked={checked} onChange={() => toggle(a.id)} className="h-4 w-4 accent-[#6800FF]" />
+                <input type="checkbox" checked={checked} onChange={() => toggle(a.id)} className="h-4 w-4 accent-[#C94C1E]" />
                 <div className="flex-1 min-w-0">
                   <p className="text-[13px] font-semibold text-slate-900 truncate">{a.from_email || `#${a.id}`}</p>
                   <p className="text-[11px] text-slate-500 truncate">
@@ -648,7 +648,7 @@ function MailboxesTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlea
 
       <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
         {savedAt && <span className="text-[11.5px] text-emerald-600 font-semibold">✓ Saved</span>}
-        <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 text-white text-sm font-semibold rounded-lg">
+        <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-200 text-white text-sm font-semibold rounded-lg">
           {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
           {saving ? "Assigning…" : "Assign selected"}
         </button>
@@ -701,7 +701,7 @@ function LeadsTab({ smartleadCampaignId, projectId, actorEmail, onChanged }: { s
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setStagedLeads([])} disabled={stagedLeads.length === 0} className="px-3 py-1.5 text-[11.5px] font-semibold text-slate-600 hover:bg-slate-100 disabled:text-slate-300 rounded-lg">Clear staged</button>
-          <button onClick={push} disabled={stagedLeads.length === 0 || pushing} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[12px] font-semibold rounded-lg">
+          <button onClick={push} disabled={stagedLeads.length === 0 || pushing} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-200 disabled:text-slate-500 text-white text-[12px] font-semibold rounded-lg">
             {pushing ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />}
             {pushing ? "Pushing…" : `Push ${stagedLeads.length} to Campaign`}
           </button>
@@ -719,7 +719,7 @@ function LeadsTab({ smartleadCampaignId, projectId, actorEmail, onChanged }: { s
             const active = source === t.key;
             return (
               <button key={t.key} onClick={() => setSource(t.key)} className={`w-full flex items-center gap-2 px-3 py-2 text-[12.5px] rounded-lg transition-colors ${
-                active ? "bg-[#6800FF] text-white font-semibold" : "text-slate-700 hover:bg-slate-100"
+                active ? "bg-[#C94C1E] text-white font-semibold" : "text-slate-700 hover:bg-slate-100"
               }`}>
                 <Icon size={13} /> {t.label}
               </button>
@@ -831,7 +831,7 @@ function ExistingPanel({ projectId, actorEmail, onStage }: { projectId: string; 
           {columns.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
         </select>
         <button onClick={pickAllVisible} className="px-3 py-1.5 text-[11.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Select visible ({filtered.length})</button>
-        <button onClick={stage} disabled={picked.size === 0} className="px-3 py-1.5 text-[11.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 rounded-lg">Stage {picked.size > 0 ? `(${picked.size})` : ""}</button>
+        <button onClick={stage} disabled={picked.size === 0} className="px-3 py-1.5 text-[11.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-200 disabled:text-slate-500 rounded-lg">Stage {picked.size > 0 ? `(${picked.size})` : ""}</button>
       </div>
       <div className="border border-slate-200 rounded-lg overflow-hidden">
         <div className="max-h-[260px] overflow-y-auto divide-y divide-slate-100">
@@ -840,7 +840,7 @@ function ExistingPanel({ projectId, actorEmail, onStage }: { projectId: string; 
             const email = emailKey ? r.extras?.[emailKey] : Object.values(r.extras || {}).find((v) => /^[^\s@]+@[^\s@]+/.test(String(v)));
             return (
               <label key={r.id} className={`flex items-center gap-3 px-3 py-1.5 cursor-pointer hover:bg-slate-50 ${checked ? "bg-violet-50/30" : ""}`}>
-                <input type="checkbox" checked={checked} onChange={() => toggle(r.id)} className="h-3.5 w-3.5 accent-[#6800FF]" />
+                <input type="checkbox" checked={checked} onChange={() => toggle(r.id)} className="h-3.5 w-3.5 accent-[#C94C1E]" />
                 <span className="text-[12px] text-slate-700 truncate">{String(email || "—")}</span>
               </label>
             );
@@ -861,7 +861,7 @@ function PastePanel({ onStage }: { onStage: (rows: LeadInput[]) => void }) {
         placeholder={"Paste one email per line, or CSV with header:\n\nemail,first name,last name,company name\nalice@acme.com,Alice,Lee,Acme"} />
       <div className="flex items-center justify-between">
         <p className="text-[11.5px] text-slate-500">{parsed.length} valid leads detected</p>
-        <button onClick={() => { onStage(parsed); setText(""); }} disabled={parsed.length === 0} className="px-3 py-1.5 text-[11.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 rounded-lg">
+        <button onClick={() => { onStage(parsed); setText(""); }} disabled={parsed.length === 0} className="px-3 py-1.5 text-[11.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-200 disabled:text-slate-500 rounded-lg">
           Stage {parsed.length > 0 ? `(${parsed.length})` : ""}
         </button>
       </div>
@@ -900,7 +900,7 @@ function UploadPanel({ onStage }: { onStage: (rows: LeadInput[]) => void }) {
       {parsed.length > 0 && (
         <div className="flex items-center justify-between">
           <p className="text-[11.5px] text-slate-500">{parsed.length} valid leads from <code>{filename}</code></p>
-          <button onClick={() => { onStage(parsed); setParsed([]); setFilename(""); }} className="px-3 py-1.5 text-[11.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">Stage ({parsed.length})</button>
+          <button onClick={() => { onStage(parsed); setParsed([]); setFilename(""); }} className="px-3 py-1.5 text-[11.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg">Stage ({parsed.length})</button>
         </div>
       )}
     </div>
@@ -1011,7 +1011,7 @@ function StatusTab({ smartleadCampaignId, actorEmail, onChanged }: { smartleadCa
     kind === "paused" ? "bg-amber-100 text-amber-800 border-amber-200" :
     kind === "stopped" ? "bg-rose-100 text-rose-800 border-rose-200" :
     kind === "completed" ? "bg-slate-200 text-slate-700 border-slate-300" :
-    kind === "draft" ? "bg-violet-100 text-[#6800FF] border-violet-200" :
+    kind === "draft" ? "bg-violet-100 text-[#C94C1E] border-violet-200" :
     "bg-slate-100 text-slate-600 border-slate-200";
   const StatusIcon = kind === "active" ? Play : kind === "paused" ? Pause : kind === "stopped" ? Square : Power;
   const isActive = kind === "active";
@@ -1074,7 +1074,7 @@ function StatusTab({ smartleadCampaignId, actorEmail, onChanged }: { smartleadCa
       </div>
 
       {lastAction && (
-        <div className="bg-[#6800FF]/10 border border-[#6800FF]/20 rounded-lg p-3 text-[12px] text-[#6800FF] inline-flex items-center gap-1.5 font-semibold">
+        <div className="bg-[#C94C1E]/10 border border-[#C94C1E]/20 rounded-lg p-3 text-[12px] text-[#C94C1E] inline-flex items-center gap-1.5 font-semibold">
           <ArrowRight size={11} /> Status changed: {lastAction}
         </div>
       )}

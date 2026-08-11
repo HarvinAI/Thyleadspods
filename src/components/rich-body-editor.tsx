@@ -34,7 +34,7 @@ function ToolBtn({ onClick, title, children }: { onClick: () => void; title: str
       title={title}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-[#6800FF] transition-colors"
+      className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-[#C94C1E] transition-colors"
     >
       {children}
     </button>
@@ -66,7 +66,7 @@ export default function RichBody({ valueHtml, syncKey, onChange, placeholder, mi
   const insertText = (text: string) => { ref.current?.focus(); document.execCommand("insertText", false, text); sync(); };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-slate-200 bg-white overflow-hidden focus-within:border-[#6800FF] focus-within:ring-2 focus-within:ring-[#6800FF]/10">
+    <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-slate-200 bg-white overflow-hidden focus-within:border-[#C94C1E] focus-within:ring-2 focus-within:ring-[#C94C1E]/10">
       <div className="flex items-center gap-0.5 px-2 py-1.5 border-b border-slate-100 bg-slate-50/60 flex-wrap">
         <ToolBtn onClick={() => exec("bold")} title="Bold"><Bold size={15} /></ToolBtn>
         <ToolBtn onClick={() => exec("italic")} title="Italic"><Italic size={15} /></ToolBtn>
@@ -77,7 +77,7 @@ export default function RichBody({ valueHtml, syncKey, onChange, placeholder, mi
           onChange={(e) => { if (e.target.value) { exec("fontSize", e.target.value); e.target.value = ""; } }}
           defaultValue=""
           title="Text size"
-          className="h-7 text-[11.5px] font-medium text-slate-600 bg-white border border-slate-200 rounded-md px-1.5 focus:outline-none focus:border-[#6800FF] cursor-pointer"
+          className="h-7 text-[11.5px] font-medium text-slate-600 bg-white border border-slate-200 rounded-md px-1.5 focus:outline-none focus:border-[#C94C1E] cursor-pointer"
         >
           <option value="" disabled>Size</option>
           {SIZE_OPTIONS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
@@ -92,7 +92,7 @@ export default function RichBody({ valueHtml, syncKey, onChange, placeholder, mi
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setVarsOpen((v) => !v)}
-            className="inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11.5px] font-semibold text-[#6800FF] hover:bg-[#f0e6ff] transition-colors"
+            className="inline-flex items-center gap-1 h-7 px-2 rounded-md text-[11.5px] font-semibold text-[#C94C1E] hover:bg-[#FEF3EE] transition-colors"
             title="Insert a personalization variable"
           >
             <Braces size={13} /> Variables <ChevronDown size={12} />
@@ -110,7 +110,7 @@ export default function RichBody({ valueHtml, syncKey, onChange, placeholder, mi
                     className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center justify-between gap-2"
                   >
                     <span className="text-[12px] text-slate-700">{v.label}</span>
-                    <span className="text-[10.5px] font-mono text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5 shrink-0">{v.token}</span>
+                    <span className="text-[10.5px] font-mono text-[#C94C1E] bg-[#FEF3EE] rounded px-1.5 py-0.5 shrink-0">{v.token}</span>
                   </button>
                 ))}
               </div>

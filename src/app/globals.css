@@ -7,8 +7,8 @@
   --surface-hover: #f8fafc;
   --border: #e2e8f0;
   --border-subtle: #f1f5f9;
-  --primary: #6800FF;
-  --primary-light: #f0e6ff;
+  --primary: #C94C1E;
+  --primary-light: #FEF3EE;
   --primary-muted: rgba(104, 0, 255, 0.08);
   --secondary: #FF6B00;
   --secondary-light: #fff2e6;
@@ -112,7 +112,7 @@ body {
 .tpl-email-preview ol { list-style: decimal; padding-left: 1.4rem; margin: 0.25rem 0; }
 .tpl-email-preview b, .tpl-email-preview strong { font-weight: 700; }
 .reply-editor li { margin: 0.1rem 0; }
-.reply-editor a { color: #6800ff; text-decoration: underline; }
+.reply-editor a { color: #C94C1E; text-decoration: underline; }
 .reply-editor b, .reply-editor strong { font-weight: 700; }
 .reply-editor i, .reply-editor em { font-style: italic; }
 .reply-editor u { text-decoration: underline; }

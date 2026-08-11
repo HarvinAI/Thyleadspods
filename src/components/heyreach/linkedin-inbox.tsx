@@ -106,7 +106,7 @@ function hasReply(c: Raw): boolean {
 function Avatar({ name, size = 40 }: { name: string; size?: number; blue?: boolean }) {
   return (
     <span
-      className="rounded-lg flex items-center justify-center font-bold shrink-0 bg-violet-50 border border-violet-200 text-[#6800FF]"
+      className="rounded-lg flex items-center justify-center font-bold shrink-0 bg-violet-50 border border-violet-200 text-[#C94C1E]"
       style={{ width: size, height: size, fontSize: size * 0.38 }}
     >
       {(name || "?").charAt(0).toUpperCase()}
@@ -230,7 +230,7 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search conversations…"
-              className="w-full pl-8 pr-2 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
+              className="w-full pl-8 pr-2 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]"
             />
           </div>
           <button onClick={() => void load()} title="Refresh" className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 shrink-0">
@@ -255,7 +255,7 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
                   <li key={id}>
                     <button
                       onClick={() => { setSelectedId(id); setSendErr(""); }}
-                      className={`w-full text-left px-4 py-3 flex gap-3 transition-colors border-l-2 ${active ? "bg-[#f0e6ff] border-l-[#6800FF]" : "border-l-transparent hover:bg-slate-50"}`}
+                      className={`w-full text-left px-4 py-3 flex gap-3 transition-colors border-l-2 ${active ? "bg-[#FEF3EE] border-l-[#C94C1E]" : "border-l-transparent hover:bg-slate-50"}`}
                     >
                       <Avatar name={name} size={36} />
                       <div className="min-w-0 flex-1">
@@ -266,7 +266,7 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
                         {last && <p className="text-[12px] mt-1 truncate text-slate-600">{last}</p>}
                         <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                           {clientName && (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold rounded-md px-1.5 py-0.5 border bg-violet-50 text-[#6800FF] border-violet-200">{clientName}</span>
+                            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold rounded-md px-1.5 py-0.5 border bg-violet-50 text-[#C94C1E] border-violet-200">{clientName}</span>
                           )}
                           {camp && (
                             <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold rounded-md px-1.5 py-0.5 border bg-slate-50 text-slate-600 border-slate-200 truncate max-w-[160px]" title={camp}>{camp}</span>
@@ -305,7 +305,7 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
                   href={profileUrlOf(selected)}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#6800FF] hover:underline shrink-0"
+                  className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#C94C1E] hover:underline shrink-0"
                 >
                   Profile <ExternalLink size={12} />
                 </a>
@@ -320,7 +320,7 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
                   messages.map((m) => (
                     <div key={m.id} className={`flex items-end gap-2 ${m.mine ? "justify-end" : "justify-start"}`}>
                       {!m.mine && <Avatar name={nameOf(selected)} size={28} />}
-                      <div className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap break-words ${m.mine ? "bg-[#6800FF] text-white rounded-br-md" : "bg-white border border-slate-200 text-slate-800 rounded-bl-md"}`}>
+                      <div className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap break-words ${m.mine ? "bg-[#C94C1E] text-white rounded-br-md" : "bg-white border border-slate-200 text-slate-800 rounded-bl-md"}`}>
                         {m.body}
                         {m.at && <span className={`block text-[10px] mt-1 ${m.mine ? "text-white/70" : "text-slate-400"}`}>{fmtTime(m.at)}</span>}
                       </div>
@@ -341,13 +341,13 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
                     onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void sendReply(); } }}
                     rows={1}
                     placeholder={`Message ${nameOf(selected)}…`}
-                    className="flex-1 resize-none max-h-32 px-3.5 py-2.5 text-[13px] bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#6800FF] focus:bg-white"
+                    className="flex-1 resize-none max-h-32 px-3.5 py-2.5 text-[13px] bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#C94C1E] focus:bg-white"
                     style={{ minHeight: 42 }}
                   />
                   <button
                     onClick={() => void sendReply()}
                     disabled={sending || !reply.trim()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-xl transition-colors disabled:opacity-50 shrink-0"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-xl transition-colors disabled:opacity-50 shrink-0"
                   >
                     {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
                     Send

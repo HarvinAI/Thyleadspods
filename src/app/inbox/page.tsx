@@ -139,7 +139,7 @@ function categoryStyle(cat: string): { bg: string; text: string; border: string 
   if (/out.*of.*office|ooo|vacation|holiday/.test(v))   return { bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200" };
   if (/interest|positive|book|meeting|qualified|follow/.test(v)) return { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" };
   if (/info|later/.test(v))                             return { bg: "bg-indigo-50",  text: "text-indigo-700",  border: "border-indigo-200" };
-  return { bg: "bg-[#f0e6ff]", text: "text-[#6800FF]", border: "border-[#6800FF]/20" };
+  return { bg: "bg-[#FEF3EE]", text: "text-[#C94C1E]", border: "border-[#C94C1E]/20" };
 }
 
 type FolderIcon = React.ComponentType<{ size?: number; className?: string }>;
@@ -462,7 +462,7 @@ export default function MasterInboxPage() {
 
   if (channel === "linkedin") {
     return (
-      <div className="h-full flex flex-col bg-[#F8F9FA]">
+      <div className="h-full flex flex-col bg-[#F8F8F7]">
         <header className="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#0a66c2]/10 text-[#0a66c2] flex items-center justify-center"><Inbox size={16} /></div>
@@ -481,10 +481,10 @@ export default function MasterInboxPage() {
   }
 
   return (
-    <div className="h-full flex flex-col bg-[#F8F9FA]">
+    <div className="h-full flex flex-col bg-[#F8F8F7]">
       <header className="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center">
             <Inbox size={16} />
           </div>
           <div>
@@ -524,7 +524,7 @@ export default function MasterInboxPage() {
               return (
                 <div className="flex flex-col text-[11px] text-slate-600 min-w-[180px]">
                   <div className="flex items-center gap-1.5">
-                    <Loader2 size={12} className="animate-spin text-[#6800FF]" />
+                    <Loader2 size={12} className="animate-spin text-[#C94C1E]" />
                     <span className="font-semibold text-slate-700">{refreshing ? "Pulling new replies…" : "Finding new threads…"}</span>
                     {total > 0 && <span className="text-slate-400 tabular-nums">{done}/{total}</span>}
                     {!refreshing && (p.threadsPersisted || 0) > 0 && <span className="text-slate-400">· {p.threadsPersisted} new</span>}
@@ -532,7 +532,7 @@ export default function MasterInboxPage() {
                   </div>
                   {total > 0 && (
                     <div className="h-1 mt-1 bg-slate-100 rounded-full overflow-hidden">
-                      <div className="h-full bg-[#6800FF] rounded-full transition-all duration-300" style={{ width: `${pct}%` }} />
+                      <div className="h-full bg-[#C94C1E] rounded-full transition-all duration-300" style={{ width: `${pct}%` }} />
                     </div>
                   )}
                 </div>
@@ -549,7 +549,7 @@ export default function MasterInboxPage() {
                 <button
                   onClick={stuck ? async () => { await forceUnlock(); await triggerSync(); } : triggerSync}
                   disabled={syncing}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors disabled:opacity-60 shadow-sm"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg transition-colors disabled:opacity-60 shadow-sm"
                 >
                   <RefreshCw size={13} className={syncing ? "animate-spin" : ""} />
                   {syncing ? "Starting…" : stuck ? "Resync (stalled)" : "Sync emails"}
@@ -574,15 +574,15 @@ export default function MasterInboxPage() {
                       key={key}
                       onClick={() => setFolder(key)}
                       className={`w-full text-left px-2 py-1.5 rounded-lg text-[13px] flex items-center justify-between gap-2 transition-colors ${
-                        active ? "bg-[#f0e6ff] text-[#6800FF] font-semibold" : "text-slate-600 hover:bg-slate-50"
+                        active ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "text-slate-600 hover:bg-slate-50"
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
-                        <Icon size={15} className={active ? "text-[#6800FF] shrink-0" : "text-slate-400 shrink-0"} />
+                        <Icon size={15} className={active ? "text-[#C94C1E] shrink-0" : "text-slate-400 shrink-0"} />
                         <span className="truncate">{label}</span>
                       </span>
                       {count > 0 && (
-                        <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[#6800FF]" : "text-slate-400"}`}>{count}</span>
+                        <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[#C94C1E]" : "text-slate-400"}`}>{count}</span>
                       )}
                     </button>
                   );
@@ -599,7 +599,7 @@ export default function MasterInboxPage() {
                   {viewsOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
                   Views
                   {categories.size > 0 && (
-                    <span className="ml-1 px-1.5 py-px rounded-full bg-[#6800FF] text-white text-[9px] tabular-nums">{categories.size}</span>
+                    <span className="ml-1 px-1.5 py-px rounded-full bg-[#C94C1E] text-white text-[9px] tabular-nums">{categories.size}</span>
                   )}
                 </button>
                 <div className="flex items-center gap-2">
@@ -636,14 +636,14 @@ export default function MasterInboxPage() {
                         });
                       }}
                       className={`w-full text-left px-2 py-1.5 rounded-lg text-[13px] flex items-center justify-between gap-2 transition-colors ${
-                        checked ? "bg-[#f0e6ff] text-[#6800FF] font-semibold" : "text-slate-600 hover:bg-slate-50"
+                        checked ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "text-slate-600 hover:bg-slate-50"
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <Filter size={13} className={checked ? "text-[#6800FF] shrink-0" : "text-slate-400 shrink-0"} />
+                        <Filter size={13} className={checked ? "text-[#C94C1E] shrink-0" : "text-slate-400 shrink-0"} />
                         <span className="truncate">{c.key}</span>
                       </span>
-                      <span className={`text-[11px] tabular-nums shrink-0 ${checked ? "text-[#6800FF]" : "text-slate-400"}`}>{c.count}</span>
+                      <span className={`text-[11px] tabular-nums shrink-0 ${checked ? "text-[#C94C1E]" : "text-slate-400"}`}>{c.count}</span>
                     </button>
                   );
                 })}
@@ -660,7 +660,7 @@ export default function MasterInboxPage() {
                   {campaignsOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
                   Campaigns
                   {client !== "all" && (
-                    <span className="ml-1 px-1.5 py-px rounded-full bg-[#6800FF] text-white text-[9px]">1</span>
+                    <span className="ml-1 px-1.5 py-px rounded-full bg-[#C94C1E] text-white text-[9px]">1</span>
                   )}
                 </button>
                 {(client !== "all" || campaign !== "all") && (
@@ -692,11 +692,11 @@ export default function MasterInboxPage() {
                             setCampaign("all");
                           }}
                           className={`flex-1 min-w-0 text-left px-2 py-1.5 rounded-l-lg text-xs flex items-center justify-between gap-2 transition-colors ${
-                            isClientActive ? "bg-[#f0e6ff] text-[#6800FF] font-semibold" : "text-slate-700 hover:bg-slate-50"
+                            isClientActive ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "text-slate-700 hover:bg-slate-50"
                           }`}
                         >
                           <span className="truncate">{cli.name}</span>
-                          <span className={`text-[10px] tabular-nums shrink-0 ${isClientActive ? "text-[#6800FF]" : "text-slate-400"}`}>{cli.count}</span>
+                          <span className={`text-[10px] tabular-nums shrink-0 ${isClientActive ? "text-[#C94C1E]" : "text-slate-400"}`}>{cli.count}</span>
                         </button>
                         <button
                           onClick={() => {
@@ -728,7 +728,7 @@ export default function MasterInboxPage() {
                                   setCampaign(String(c.id));
                                 }}
                                 className={`w-full text-left px-2 py-1 rounded text-[11px] flex items-center justify-between gap-2 transition-colors ${
-                                  isActive ? "bg-[#6800FF] text-white font-semibold" : "text-slate-600 hover:bg-slate-50"
+                                  isActive ? "bg-[#C94C1E] text-white font-semibold" : "text-slate-600 hover:bg-slate-50"
                                 }`}
                               >
                                 <span className="truncate">{c.name}</span>
@@ -760,7 +760,7 @@ export default function MasterInboxPage() {
               aria-label="Refresh inbox"
               className="p-1.5 rounded-lg hover:bg-slate-100 transition-colors disabled:opacity-60"
             >
-              <RefreshCw size={14} className={refreshing ? "animate-spin text-[#6800FF]" : "text-slate-500"} />
+              <RefreshCw size={14} className={refreshing ? "animate-spin text-[#C94C1E]" : "text-slate-500"} />
             </button>
           </div>
           <div className="px-3 pb-2.5 border-b border-slate-200">
@@ -770,7 +770,7 @@ export default function MasterInboxPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search lead, company, subject…"
-                className="w-full pl-8 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+                className="w-full pl-8 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
               />
             </div>
           </div>
@@ -807,7 +807,7 @@ export default function MasterInboxPage() {
                         onClick={() => loadThread(t.threadKey)}
                         className={`w-full text-left px-4 py-3 flex gap-3 transition-colors border-l-2 ${
                           active
-                            ? "bg-[#f0e6ff] border-l-[#6800FF]"
+                            ? "bg-[#FEF3EE] border-l-[#C94C1E]"
                             : flashing
                               ? "border-l-emerald-400 bg-emerald-50/40"
                               : "border-l-transparent hover:bg-slate-50"
@@ -816,7 +816,7 @@ export default function MasterInboxPage() {
                         <div
                           className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
                             active
-                              ? "bg-[#6800FF] border-[#6800FF] text-white"
+                              ? "bg-[#C94C1E] border-[#C94C1E] text-white"
                               : "bg-white border-slate-200 text-slate-400"
                           }`}
                           aria-hidden
@@ -872,7 +872,7 @@ export default function MasterInboxPage() {
                               </span>
                             )}
                             {(() => { const cli = clientByCampaign.get(t.campaignName); return cli ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#6800FF] bg-violet-50 border border-violet-200 rounded-md px-2 py-0.5 truncate max-w-[160px]" title={cli}>
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C94C1E] bg-violet-50 border border-violet-200 rounded-md px-2 py-0.5 truncate max-w-[160px]" title={cli}>
                                 <span className="truncate">{cli}</span>
                               </span>
                             ) : null; })()}
@@ -1031,12 +1031,12 @@ function SidebarItem({ label, count, active, onClick, hideCount }: { label: stri
     <button
       onClick={onClick}
       className={`w-full text-left px-2 py-1.5 rounded-lg text-xs flex items-center justify-between transition-colors ${
-        active ? "bg-[#f0e6ff] text-[#6800FF] font-semibold" : "text-slate-600 hover:bg-slate-50"
+        active ? "bg-[#FEF3EE] text-[#C94C1E] font-semibold" : "text-slate-600 hover:bg-slate-50"
       }`}
     >
       <span className="truncate">{label}</span>
       {!hideCount && count > 0 && (
-        <span className={`text-[10px] tabular-nums shrink-0 ml-2 ${active ? "text-[#6800FF]" : "text-slate-400"}`}>{count}</span>
+        <span className={`text-[10px] tabular-nums shrink-0 ml-2 ${active ? "text-[#C94C1E]" : "text-slate-400"}`}>{count}</span>
       )}
     </button>
   );

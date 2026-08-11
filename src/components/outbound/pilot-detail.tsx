@@ -164,7 +164,7 @@ export default function PilotDetailView({ pilotId, onBack, canEdit }: { pilotId:
   if (loading || !data) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Loader2 size={20} className="text-[#6800FF] animate-spin" />
+        <Loader2 size={20} className="text-[#C94C1E] animate-spin" />
       </div>
     );
   }
@@ -176,7 +176,7 @@ export default function PilotDetailView({ pilotId, onBack, canEdit }: { pilotId:
     <div className="min-h-screen px-4 sm:px-6 lg:px-8 py-6">
       <div className="max-w-7xl mx-auto space-y-5">
         <div>
-          <button onClick={onBack} className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#6800FF] transition-colors">
+          <button onClick={onBack} className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#C94C1E] transition-colors">
             <ArrowLeft size={13} /> All pilots
           </button>
         </div>
@@ -218,7 +218,7 @@ export default function PilotDetailView({ pilotId, onBack, canEdit }: { pilotId:
                     <button
                       onClick={() => startRun()} disabled={busy || inputsReady === 0}
                       title={inputsReady === 0 ? "Upload your target list first." : ""}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors"
                     >
                       <Play size={13} /> Run full pipeline
                     </button>
@@ -226,7 +226,7 @@ export default function PilotDetailView({ pilotId, onBack, canEdit }: { pilotId:
                 )}
               </>
             )}
-            <a href={`/api/outbound/pilots/${pilotId}/claude-instructions`} className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#6800FF]/30 text-[#6800FF] hover:bg-[#f0e6ff] text-xs font-semibold rounded-lg transition-colors" title="Download the Claude Project instructions (paste into Claude.ai Project → Project instructions, once)">
+            <a href={`/api/outbound/pilots/${pilotId}/claude-instructions`} className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#C94C1E]/30 text-[#C94C1E] hover:bg-[#FEF3EE] text-xs font-semibold rounded-lg transition-colors" title="Download the Claude Project instructions (paste into Claude.ai Project → Project instructions, once)">
               <Download size={13} /> Project instructions (.md)
             </a>
             {data.leads.length > 0 && (
@@ -652,7 +652,7 @@ function AgentAngleTab({ leads, testLeads, canEdit, running, onRegenerate, onTes
             onChange={(e) => setCustomDomains(e.target.value)}
             placeholder="gadgets360.com&#10;blinkit.com&#10;sonyliv.com"
             rows={5}
-            className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded bg-white focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 resize-y"
+            className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded bg-white focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 resize-y"
           />
           <div className="flex items-center gap-2">
             <button
@@ -664,7 +664,7 @@ function AgentAngleTab({ leads, testLeads, canEdit, running, onRegenerate, onTes
             </button>
             <button
               onClick={() => setCustomDomains("gadgets360.com\nblinkit.com\nsonyliv.com")}
-              className="text-[11px] text-[#6800FF] hover:underline"
+              className="text-[11px] text-[#C94C1E] hover:underline"
             >
               fill example (gadgets360, blinkit, sonyliv)
             </button>
@@ -1082,7 +1082,7 @@ function StatTile({ label, value, sublabel }: { label: string; value: string; su
 
 function TabButton({ children, active, onClick, icon }: { children: React.ReactNode; active: boolean; onClick: () => void; icon?: React.ReactNode }) {
   return (
-    <button onClick={onClick} className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors ${active ? "text-[#6800FF] border-[#6800FF]" : "text-slate-500 border-transparent hover:text-slate-800"}`}>
+    <button onClick={onClick} className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors ${active ? "text-[#C94C1E] border-[#C94C1E]" : "text-slate-500 border-transparent hover:text-slate-800"}`}>
       {icon} {children}
     </button>
   );
@@ -1286,7 +1286,7 @@ function CalibrationTab({ pilotId, canEdit }: { pilotId: string; canEdit: boolea
         <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Operator review loop (6 sub-loops)</p>
           <div className="flex gap-2">
-            <button onClick={runLoop} disabled={busy} className="px-3 py-1.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-40 text-white text-xs font-semibold rounded">Run review (28-day window)</button>
+            <button onClick={runLoop} disabled={busy} className="px-3 py-1.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-40 text-white text-xs font-semibold rounded">Run review (28-day window)</button>
             <a href={`/api/outbound/audit/outcomes?format=csv&pilotId=${encodeURIComponent(pilotId)}`} className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-xs font-semibold rounded inline-flex items-center gap-1"><Download size={11} /> outcomes.csv</a>
           </div>
         </div>

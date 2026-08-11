@@ -78,7 +78,7 @@ export default function SheetEmbed({
               href={openUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-md"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-md"
               title="Open in Google Sheets (full editor)"
             >
               <ExternalLink size={11} /> Open in Sheets

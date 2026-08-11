@@ -50,7 +50,7 @@ const RecipientChips = forwardRef<ChipsHandle, { initial?: string; placeholder?:
           const invalid = !EMAIL_RE.test(email);
           return (
             <span key={email} title={email} className={`chip-pop inline-flex items-center gap-1.5 pl-1 pr-1 py-0.5 rounded-full border text-[12px] max-w-[220px] ${invalid ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-slate-100 border-slate-200 text-slate-700"}`}>
-              <span className={`w-4 h-4 rounded-full text-white text-[8px] font-bold flex items-center justify-center shrink-0 ${invalid ? "bg-rose-400" : "bg-[#6800FF]"}`}>{(email[0] || "?").toUpperCase()}</span>
+              <span className={`w-4 h-4 rounded-full text-white text-[8px] font-bold flex items-center justify-center shrink-0 ${invalid ? "bg-rose-400" : "bg-[#C94C1E]"}`}>{(email[0] || "?").toUpperCase()}</span>
               <span className="truncate">{email}</span>
               <button type="button" onClick={(e) => { e.stopPropagation(); setChips((prev) => prev.filter((x) => x !== email)); }} className="w-3.5 h-3.5 rounded-full hover:bg-black/10 flex items-center justify-center shrink-0"><X size={10} /></button>
             </span>
@@ -279,8 +279,8 @@ export function RichReplyComposer({
             <span className="text-slate-400 w-8 shrink-0 pt-1">To</span>
             <RecipientChips ref={toRef} initial={isForward ? initialTo : (initialTo || leadEmail)} placeholder="recipient@example.com" autoFocus={isForward} />
             <div className="flex items-center gap-2 shrink-0 pt-0.5">
-              {!showCc && <button onClick={() => setShowCc(true)} className="text-[12px] font-semibold text-[#6800FF] hover:underline">Cc</button>}
-              {!showBcc && <button onClick={() => setShowBcc(true)} className="text-[12px] font-semibold text-[#6800FF] hover:underline">Bcc</button>}
+              {!showCc && <button onClick={() => setShowCc(true)} className="text-[12px] font-semibold text-[#C94C1E] hover:underline">Cc</button>}
+              {!showBcc && <button onClick={() => setShowBcc(true)} className="text-[12px] font-semibold text-[#C94C1E] hover:underline">Bcc</button>}
             </div>
           </div>
           {showCc && (
@@ -343,7 +343,7 @@ export function RichReplyComposer({
           <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-t border-slate-100 bg-slate-50/60">
             <div className="flex items-center gap-2">
               {onGenerate && !isForward && (
-                <button onClick={generate} disabled={generating} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-[#6800FF] bg-[#f0e6ff] rounded-lg hover:bg-[#e6d4ff] disabled:opacity-60 transition-colors">
+                <button onClick={generate} disabled={generating} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-[#C94C1E] bg-[#FEF3EE] rounded-lg hover:bg-[#FDDECB] disabled:opacity-60 transition-colors">
                   {generating ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {generating ? "Generating…" : "Generate Reply"}
                 </button>
               )}
@@ -353,11 +353,11 @@ export function RichReplyComposer({
             </div>
             <div className="relative">
               <div className="flex items-stretch shadow-sm rounded-lg overflow-hidden">
-                <button onClick={send} disabled={empty || sending} className="inline-flex items-center gap-2 px-5 py-2 h-9 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 transition-colors">
+                <button onClick={send} disabled={empty || sending} className="inline-flex items-center gap-2 px-5 py-2 h-9 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 transition-colors">
                   {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} {isForward ? "Forward" : "Send Now"}
                 </button>
                 {onSchedule && !isForward && (
-                  <button onClick={() => setScheduleOpen((v) => !v)} disabled={empty} title="Schedule send" className="inline-flex items-center justify-center px-3 h-9 text-white bg-[#5800DD] hover:bg-[#4a00bb] border-l border-white/20 disabled:opacity-50 transition-colors">
+                  <button onClick={() => setScheduleOpen((v) => !v)} disabled={empty} title="Schedule send" className="inline-flex items-center justify-center px-3 h-9 text-white bg-[#A93D18] hover:bg-[#4a00bb] border-l border-white/20 disabled:opacity-50 transition-colors">
                     <CalendarClock size={16} />
                   </button>
                 )}
@@ -369,17 +369,17 @@ export function RichReplyComposer({
                     <p className="text-[12.5px] font-bold text-slate-800 mb-2">Schedule send</p>
                     <div className="space-y-2">
                       <label className="block text-[11px] font-medium text-slate-500">Date
-                        <input type="date" value={schedDate} onChange={(e) => setSchedDate(e.target.value)} className="mt-0.5 w-full px-2 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
+                        <input type="date" value={schedDate} onChange={(e) => setSchedDate(e.target.value)} className="mt-0.5 w-full px-2 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
                       </label>
                       <label className="block text-[11px] font-medium text-slate-500">Time
-                        <input type="time" value={schedTime} onChange={(e) => setSchedTime(e.target.value)} className="mt-0.5 w-full px-2 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
+                        <input type="time" value={schedTime} onChange={(e) => setSchedTime(e.target.value)} className="mt-0.5 w-full px-2 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
                       </label>
                       <label className="block text-[11px] font-medium text-slate-500">Timezone
-                        <select value={schedTz} onChange={(e) => setSchedTz(e.target.value)} className="mt-0.5 w-full px-2 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] bg-white">
+                        <select value={schedTz} onChange={(e) => setSchedTz(e.target.value)} className="mt-0.5 w-full px-2 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] bg-white">
                           {[schedTz, ...TIMEZONES.filter((t) => t !== schedTz)].map((tz) => <option key={tz} value={tz}>{tz}</option>)}
                         </select>
                       </label>
-                      <button onClick={scheduleSend} disabled={scheduling || !schedDate} className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[#6800FF] rounded-lg hover:bg-[#5800DD] disabled:opacity-50">
+                      <button onClick={scheduleSend} disabled={scheduling || !schedDate} className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] rounded-lg hover:bg-[#A93D18] disabled:opacity-50">
                         {scheduling ? <Loader2 size={13} className="animate-spin" /> : <CalendarClock size={13} />} Schedule send
                       </button>
                     </div>

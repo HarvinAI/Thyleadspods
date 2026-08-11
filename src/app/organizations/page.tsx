@@ -108,7 +108,7 @@ export default function OrganizationsPage() {
     <div className="p-6 space-y-4 max-w-6xl">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5">
-          <span className="w-9 h-9 rounded-xl bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><Building2 size={18} /></span>
+          <span className="w-9 h-9 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><Building2 size={18} /></span>
           <div>
             <h1 className="text-[20px] font-bold text-slate-900">Organizations</h1>
             <p className="text-[12px] text-slate-500">Each client is an organization. Set the subscription seats each one can invite team members into.</p>
@@ -117,7 +117,7 @@ export default function OrganizationsPage() {
         <div className="flex items-center gap-2">
           <div className="relative">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search organizations…" className="w-64 pl-8 pr-2 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search organizations…" className="w-64 pl-8 pr-2 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
           </div>
           <button onClick={load} disabled={loading} className="inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">{loading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCcw size={13} />} Refresh</button>
         </div>
@@ -172,19 +172,19 @@ export default function OrganizationsPage() {
                     <button onClick={() => setDetailOrg({ orgId: o.orgId, name: o.name })} className="flex items-center gap-2.5 min-w-0 text-left group/o" title="View tracking details">
                       <span className="w-8 h-8 rounded-lg bg-[#0a66c2]/10 text-[#0a66c2] flex items-center justify-center text-[12px] font-bold shrink-0">{(o.name || o.adminEmail || "?").charAt(0).toUpperCase()}</span>
                       <div className="min-w-0">
-                        <p className="text-[13px] font-semibold text-slate-900 truncate group-hover/o:text-[#6800FF]">{o.name || "—"}{o.archived && <span className="ml-1.5 text-[9px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">archived</span>}</p>
+                        <p className="text-[13px] font-semibold text-slate-900 truncate group-hover/o:text-[#C94C1E]">{o.name || "—"}{o.archived && <span className="ml-1.5 text-[9px] font-bold uppercase tracking-wider text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">archived</span>}</p>
                         <p className="text-[11px] text-slate-400 truncate">{o.projectId}</p>
                       </div>
                     </button>
                   </td>
                   <td className="px-3 py-3 text-slate-600 truncate max-w-[220px]">{o.adminEmail || "—"}</td>
                   <td className="px-3 py-3">
-                    <select value={d.plan} onChange={(e) => setDrafts((p) => ({ ...p, [o.orgId]: { ...d, plan: e.target.value } }))} className="px-2 py-1.5 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] capitalize">
+                    <select value={d.plan} onChange={(e) => setDrafts((p) => ({ ...p, [o.orgId]: { ...d, plan: e.target.value } }))} className="px-2 py-1.5 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] capitalize">
                       {(PLAN_OPTIONS.includes(d.plan) ? PLAN_OPTIONS : [d.plan, ...PLAN_OPTIONS]).map((p) => <option key={p} value={p} className="capitalize">{p}</option>)}
                     </select>
                   </td>
                   <td className="px-3 py-3 text-center">
-                    <input type="number" min={0} max={1000} value={d.seats} onChange={(e) => setDrafts((p) => ({ ...p, [o.orgId]: { ...d, seats: Math.max(0, Number(e.target.value) || 0) } }))} className={`w-20 px-2 py-1.5 text-[13px] text-center bg-slate-50 border rounded-lg focus:outline-none tabular-nums ${overCommitted ? "border-amber-400 text-amber-700" : "border-slate-200 focus:border-[#6800FF]"}`} />
+                    <input type="number" min={0} max={1000} value={d.seats} onChange={(e) => setDrafts((p) => ({ ...p, [o.orgId]: { ...d, seats: Math.max(0, Number(e.target.value) || 0) } }))} className={`w-20 px-2 py-1.5 text-[13px] text-center bg-slate-50 border rounded-lg focus:outline-none tabular-nums ${overCommitted ? "border-amber-400 text-amber-700" : "border-slate-200 focus:border-[#C94C1E]"}`} />
                     {overCommitted && <p className="text-[10px] text-amber-600 mt-0.5">below {o.used} used</p>}
                   </td>
                   <td className="px-3 py-3 text-center tabular-nums text-slate-700">{o.used}</td>
@@ -192,7 +192,7 @@ export default function OrganizationsPage() {
                   <td className="px-3 py-3 text-right">
                     <div className="inline-flex items-center gap-1.5">
                       <button onClick={() => setDetailOrg({ orgId: o.orgId, name: o.name })} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><History size={12} /> Details</button>
-                      <button onClick={() => save(o)} disabled={!dirty || savingId === o.orgId} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-40">
+                      <button onClick={() => save(o)} disabled={!dirty || savingId === o.orgId} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40">
                         {savingId === o.orgId ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Save
                       </button>
                     </div>

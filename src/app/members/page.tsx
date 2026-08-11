@@ -284,10 +284,10 @@ export default function MembersPage() {
             <input
               type="text" value={q} onChange={(e) => setQ(e.target.value)}
               placeholder="Search name, email, pod…"
-              className="pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/15 w-64"
+              className="pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15 w-64"
             />
           </div>
-          <button onClick={() => { setShowInvite((v) => !v); setInviteResult(null); }} className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#6800FF] hover:bg-[#5800DD] text-white text-xs font-semibold rounded-lg">
+          <button onClick={() => { setShowInvite((v) => !v); setInviteResult(null); }} className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-xs font-semibold rounded-lg">
             <UserPlus size={13} /> Invite member
           </button>
           <button onClick={fetchMembers} disabled={loading} className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-semibold rounded-lg disabled:opacity-50">
@@ -297,23 +297,23 @@ export default function MembersPage() {
       </div>
 
       {showInvite && (
-        <div className="bg-white rounded-2xl border border-[#6800FF]/30 ring-1 ring-[#6800FF]/10 p-4 space-y-3 max-w-2xl">
+        <div className="bg-white rounded-2xl border border-[#C94C1E]/30 ring-1 ring-[#C94C1E]/10 p-4 space-y-3 max-w-2xl">
           <p className="text-sm font-bold text-slate-900 inline-flex items-center gap-1.5">
-            <UserPlus size={14} className="text-[#6800FF]" /> Invite a Thyleads employee
+            <UserPlus size={14} className="text-[#C94C1E]" /> Invite a Thyleads employee
           </p>
           <p className="text-[11px] text-slate-500">Sends a one-time invitation email. They can sign in with their Google Workspace account or set a password from the link.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div className="sm:col-span-1">
               <label className="text-[11px] font-medium text-slate-600">Name</label>
-              <input type="text" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder="Riya Sharma" className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#6800FF]" />
+              <input type="text" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder="Riya Sharma" className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#C94C1E]" />
             </div>
             <div className="sm:col-span-1">
               <label className="text-[11px] font-medium text-slate-600">Google Workspace email</label>
-              <input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="riya@thyleads.com" className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm font-mono focus:outline-none focus:border-[#6800FF]" />
+              <input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="riya@thyleads.com" className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm font-mono focus:outline-none focus:border-[#C94C1E]" />
             </div>
             <div className="sm:col-span-1">
               <label className="text-[11px] font-medium text-slate-600">Role</label>
-              <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as "admin" | "pod" | "client")} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#6800FF]">
+              <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as "admin" | "pod" | "client")} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#C94C1E]">
                 <option value="pod">Member</option>
                 <option value="admin">Admin</option>
                 <option value="client">Client</option>
@@ -335,7 +335,7 @@ export default function MembersPage() {
             </div>
           )}
           <div className="flex items-center gap-2">
-            <button onClick={sendInvite} disabled={inviteBusy || !inviteName.trim() || !inviteEmail.trim()} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 text-white text-xs font-semibold rounded-md">
+            <button onClick={sendInvite} disabled={inviteBusy || !inviteName.trim() || !inviteEmail.trim()} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 text-white text-xs font-semibold rounded-md">
               {inviteBusy ? <><Loader2 size={12} className="animate-spin" /> Sending…</> : <><Send size={12} /> Send invite</>}
             </button>
             <button onClick={() => { setShowInvite(false); setInviteResult(null); }} className="text-xs font-medium text-slate-500 hover:text-slate-800">Cancel</button>
@@ -430,13 +430,13 @@ export default function MembersPage() {
                 <tr key={m.id} className={`hover:bg-slate-50 ${confirming ? "bg-red-50" : ""}`}>
                   <td className="px-3 py-2 font-medium text-slate-900">
                     {m.name}
-                    {isMe && <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wider text-[#6800FF]">you</span>}
+                    {isMe && <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wider text-[#C94C1E]">you</span>}
                   </td>
                   <td className="px-3 py-2 text-slate-600 font-mono text-xs">{m.email}</td>
                   <td className="px-3 py-2">
                     {isMe ? (
                       <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
-                        m.role === "superadmin" ? "bg-[#f0e6ff] text-[#6800FF]" :
+                        m.role === "superadmin" ? "bg-[#FEF3EE] text-[#C94C1E]" :
                         m.role === "admin" ? "bg-amber-50 text-amber-700" :
                         m.role === "client" ? "bg-sky-50 text-sky-700" :
                         "bg-slate-100 text-slate-600"
@@ -446,8 +446,8 @@ export default function MembersPage() {
                         value={m.role}
                         onChange={(e) => changeRole(m, e.target.value)}
                         disabled={busyId === m.id}
-                        className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 disabled:opacity-50 ${
-                          m.role === "superadmin" ? "bg-[#f0e6ff] text-[#6800FF]" :
+                        className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 disabled:opacity-50 ${
+                          m.role === "superadmin" ? "bg-[#FEF3EE] text-[#C94C1E]" :
                           m.role === "admin" ? "bg-amber-50 text-amber-700" :
                           m.role === "client" ? "bg-sky-50 text-sky-700" :
                           "bg-slate-100 text-slate-600"
@@ -490,7 +490,7 @@ export default function MembersPage() {
                         {isPrimarySuperadmin && m.role === "client" && (
                           <button
                             onClick={() => setImpersonateTarget(m)}
-                            className="inline-flex items-center gap-1 px-2 py-1 bg-[#f0e6ff] border border-[#6800FF]/30 text-[#6800FF] hover:bg-[#e7d8ff] text-[11px] font-semibold rounded"
+                            className="inline-flex items-center gap-1 px-2 py-1 bg-[#FEF3EE] border border-[#C94C1E]/30 text-[#C94C1E] hover:bg-[#e7d8ff] text-[11px] font-semibold rounded"
                             title={`Sign in to ${m.email}'s client portal`}
                           >
                             <LogIn size={11} /> Login as
@@ -595,7 +595,7 @@ function ImpersonateModal({ target, onClose, onSuccess }: {
       <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center">
+            <span className="w-8 h-8 rounded-md bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center">
               <LogIn size={14} />
             </span>
             <div>
@@ -618,7 +618,7 @@ function ImpersonateModal({ target, onClose, onSuccess }: {
             onChange={(e) => setPassword(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") void submit(); }}
             placeholder="Superadmin password"
-            className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+            className="w-full px-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
           />
           {error && <p className="text-[12px] text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg">{error}</p>}
         </div>
@@ -627,7 +627,7 @@ function ImpersonateModal({ target, onClose, onSuccess }: {
           <button
             onClick={submit}
             disabled={busy || !password}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg transition-colors"
           >
             {busy ? <Loader2 size={12} className="animate-spin" /> : <LogIn size={12} />}
             {busy ? "Signing in…" : "Sign in"}

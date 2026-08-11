@@ -281,7 +281,7 @@ export default function MasterMailboxesPage() {
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="min-w-0">
             <div className="inline-flex items-center gap-2">
-              <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-100 to-indigo-100 text-[#6800FF] inline-flex items-center justify-center"><Mail size={16} /></span>
+              <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-100 to-indigo-100 text-[#C94C1E] inline-flex items-center justify-center"><Mail size={16} /></span>
               <div>
                 <h1 className="text-[19px] font-bold text-slate-900 leading-tight">Master Infra</h1>
                 <p className="text-[10.5px] text-slate-500 leading-tight">
@@ -300,13 +300,13 @@ export default function MasterMailboxesPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search email, client, domain, server…"
-                className="w-80 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+                className="w-80 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
               />
             </div>
             <button
               onClick={() => fetchData({ force: true })}
               disabled={loading || forceRefreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-[#6800FF] to-[#8b3dff] hover:from-[#5800DD] hover:to-[#7a2eee] disabled:from-slate-300 disabled:to-slate-300 rounded-lg shadow-sm transition-all"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-[#C94C1E] to-[#8b3dff] hover:from-[#A93D18] hover:to-[#7a2eee] disabled:from-slate-300 disabled:to-slate-300 rounded-lg shadow-sm transition-all"
               title="Bypass cache and pull the latest from the sending platform"
             >
               {forceRefreshing ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
@@ -350,7 +350,7 @@ export default function MasterMailboxesPage() {
             <PanelCard title="Warm-up status" icon={Flame} accentBg="bg-orange-50" accentText="text-orange-700">
               <WarmupSplit active={totals.warmupActive} complete={totals.warmupComplete} total={totals.mailboxes} onSelect={setWarmupFilter} current={warmupFilter} />
             </PanelCard>
-            <PanelCard title="Provider mix" icon={Mail} accentBg="bg-violet-50" accentText="text-[#6800FF]">
+            <PanelCard title="Provider mix" icon={Mail} accentBg="bg-violet-50" accentText="text-[#C94C1E]">
               <ProviderBars
                 google={providerBreakdown.google}
                 microsoft={providerBreakdown.microsoft}
@@ -384,7 +384,7 @@ export default function MasterMailboxesPage() {
                   : s === "banned" ? effectiveBannedCount
                   : totals.unassigned ?? 0;
                 const lbl = s === "all" ? "All" : s === "ok" ? "Healthy" : s === "issues" ? "Issues" : s === "banned" ? "Banned" : "Unassigned";
-                const activeCls = s === "banned" ? "bg-rose-600 text-white" : s === "unassigned" ? "bg-slate-700 text-white" : s === "ok" ? "bg-emerald-600 text-white" : "bg-[#6800FF] text-white";
+                const activeCls = s === "banned" ? "bg-rose-600 text-white" : s === "unassigned" ? "bg-slate-700 text-white" : s === "ok" ? "bg-emerald-600 text-white" : "bg-[#C94C1E] text-white";
                 return (
                   <button
                     key={s}
@@ -435,7 +435,7 @@ export default function MasterMailboxesPage() {
                   <select
                     value={projectFilter}
                     onChange={(e) => setProjectFilter(e.target.value)}
-                    className="px-2 py-0.5 text-[10.5px] font-semibold text-slate-700 bg-white border border-slate-200 rounded focus:outline-none focus:border-[#6800FF]"
+                    className="px-2 py-0.5 text-[10.5px] font-semibold text-slate-700 bg-white border border-slate-200 rounded focus:outline-none focus:border-[#C94C1E]"
                   >
                     <option value="">All</option>
                     {projects.map((p) => <option key={p.projectId} value={p.projectId}>{p.clientName}</option>)}
@@ -621,7 +621,7 @@ function MiniMetric({ icon: Icon, label, value, sub, progress, progressColor, fo
       {progress != null && (
         <div className="mt-2">
           <div className="h-1.5 bg-slate-200/70 rounded-full overflow-hidden">
-            <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, Math.max(0, progress))}%`, background: progressColor || "#6800FF" }} />
+            <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, Math.max(0, progress))}%`, background: progressColor || "#C94C1E" }} />
           </div>
           {footer && <p className="text-[10px] text-slate-500 mt-1">{footer}</p>}
         </div>
@@ -683,7 +683,7 @@ function WarmupSplit({ active, complete, total, onSelect, current }: { active: n
           const isActive = current === r.key;
           return (
             <li key={r.key}>
-              <button onClick={() => onSelect(isActive ? "all" : r.key)} className={`w-full flex items-center justify-between text-[11.5px] px-1 py-0.5 rounded hover:bg-slate-50 -mx-1 ${isActive ? "font-bold text-[#6800FF]" : "text-slate-700"}`}>
+              <button onClick={() => onSelect(isActive ? "all" : r.key)} className={`w-full flex items-center justify-between text-[11.5px] px-1 py-0.5 rounded hover:bg-slate-50 -mx-1 ${isActive ? "font-bold text-[#C94C1E]" : "text-slate-700"}`}>
                 <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: r.color }} /> {r.label}</span>
                 <span className="tabular-nums font-bold text-slate-900">{r.value}</span>
               </button>
@@ -711,7 +711,7 @@ function ProviderBars({ google, microsoft, other, active, onSelect }: { google: 
           <li key={r.key}>
             <button onClick={() => onSelect(r.key)} className="w-full text-left group">
               <div className="flex items-center justify-between text-[11.5px] mb-1">
-                <span className={`inline-flex items-center gap-1.5 ${isActive ? "font-bold text-[#6800FF]" : "text-slate-700 group-hover:text-slate-900"}`}>
+                <span className={`inline-flex items-center gap-1.5 ${isActive ? "font-bold text-[#C94C1E]" : "text-slate-700 group-hover:text-slate-900"}`}>
                   <span className="w-2 h-2 rounded-full" style={{ background: r.color }} /> {r.label}
                 </span>
                 <span className="tabular-nums font-semibold text-slate-900">{r.value} <span className="text-slate-400 font-normal text-[10px]">{pct.toFixed(0)}%</span></span>
@@ -740,7 +740,7 @@ function BarList({ items, accent, active, onClick }: { items: Array<{ label: str
           <li key={it.label}>
             <button onClick={() => onClick?.(it.label)} className="w-full text-left group" disabled={!onClick}>
               <div className="flex items-center justify-between text-[11.5px] mb-0.5">
-                <span className={`truncate max-w-[180px] ${isActive ? "font-bold text-[#6800FF]" : "text-slate-700 group-hover:text-slate-900"}`} title={it.label}>{it.label}</span>
+                <span className={`truncate max-w-[180px] ${isActive ? "font-bold text-[#C94C1E]" : "text-slate-700 group-hover:text-slate-900"}`} title={it.label}>{it.label}</span>
                 <span className="tabular-nums text-slate-700 font-semibold ml-2">{it.value}</span>
               </div>
               <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -760,7 +760,7 @@ function ClientChips({ items, active, onClick }: { items: Array<{ projectId: str
       {items.map((it) => {
         const isActive = active === it.projectId;
         return (
-          <button key={it.projectId} onClick={() => onClick(it.projectId)} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all ${isActive ? "bg-[#6800FF] text-white" : "bg-white border border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50"}`}>
+          <button key={it.projectId} onClick={() => onClick(it.projectId)} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all ${isActive ? "bg-[#C94C1E] text-white" : "bg-white border border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50"}`}>
             <span className="truncate max-w-[160px]">{it.label}</span>
             <span className={`tabular-nums px-1 rounded text-[10px] ${isActive ? "bg-white/20" : "bg-slate-100"}`}>{it.value}</span>
           </button>
@@ -885,7 +885,7 @@ function MailboxTable({ mailboxes, actorEmail, onAfterUnblock, notifiedAt, onAft
                     const stale = Date.now() - ts > 24 * 60 * 60_000;
                     return (
                       <span
-                        className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold ${stale ? "bg-amber-50 text-amber-700" : "bg-violet-50 text-[#6800FF]"}`}
+                        className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold ${stale ? "bg-amber-50 text-amber-700" : "bg-violet-50 text-[#C94C1E]"}`}
                         title={`Notified ${new Date(ts).toLocaleString()}${stale ? " — over 24h ago, consider re-notifying" : ""}`}
                       >
                         <CheckCircle2 size={9} /> {stale ? "Notified · stale" : `Notified · ${fmtRelative(new Date(ts).toISOString())}`}
@@ -927,7 +927,7 @@ function MailboxTable({ mailboxes, actorEmail, onAfterUnblock, notifiedAt, onAft
                   ) : (
                     <div className="flex flex-wrap gap-1">
                       {m.projects.slice(0, 2).map((p) => (
-                        <a key={p.projectId} href={`/client/${encodeURIComponent(p.projectId)}`} className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] bg-violet-50 text-[#6800FF] hover:bg-violet-100" title={p.clientName}>{p.clientName}</a>
+                        <a key={p.projectId} href={`/client/${encodeURIComponent(p.projectId)}`} className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] bg-violet-50 text-[#C94C1E] hover:bg-violet-100" title={p.clientName}>{p.clientName}</a>
                       ))}
                       {m.projects.length > 2 && <span className="text-[10px] text-slate-500">+{m.projects.length - 2}</span>}
                     </div>
@@ -1012,7 +1012,7 @@ function UnblockActions({ m, unblocking, onRetry, actorEmail, onNotified }: { m:
         href={`https://app.smartlead.ai/app/email-account/${encodeURIComponent(String(m.id))}/warmup?email=${encodeURIComponent(m.fromEmail || "")}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center gap-1 px-2 py-1 text-[10.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-md transition-colors"
+        className="inline-flex items-center gap-1 px-2 py-1 text-[10.5px] font-semibold text-[#C94C1E] bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-md transition-colors"
         title="Open this mailbox in the sending platform"
       >
         <ExternalLink size={10} /> Open

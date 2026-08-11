@@ -26,10 +26,10 @@ export default function NotificationFlash() {
           className="pointer-events-auto bg-white rounded-2xl shadow-lg ring-1 ring-slate-200/80 border border-slate-100 px-4 py-3 flex items-start gap-3 animate-flash-slide overflow-hidden"
         >
           <div className="shrink-0 mt-0.5 p-1.5 bg-violet-50 rounded-lg border border-violet-100">
-            <Bell size={14} className="text-[#6800FF]" />
+            <Bell size={14} className="text-[#C94C1E]" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#6800FF]">New notification</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#C94C1E]">New notification</p>
             <p className="text-sm font-semibold leading-snug mt-0.5 text-slate-800 break-words">{f.message}</p>
           </div>
           <button

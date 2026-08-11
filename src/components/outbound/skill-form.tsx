@@ -149,9 +149,9 @@ export default function SkillForm({ pilotId, clientName, pipelineRunning, canEdi
 
   return (
     <div className="space-y-4">
-      <div className="bg-linear-to-br from-[#f8f5ff] to-white rounded-2xl border border-[#6800FF]/20 p-4 sm:p-5">
+      <div className="bg-linear-to-br from-[#f8f5ff] to-white rounded-2xl border border-[#C94C1E]/20 p-4 sm:p-5">
         <div className="flex items-start gap-3">
-          <div className="shrink-0 w-9 h-9 rounded-xl bg-[#6800FF]/10 text-[#6800FF] flex items-center justify-center">
+          <div className="shrink-0 w-9 h-9 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center">
             <BookOpen size={16} />
           </div>
           <div className="flex-1">
@@ -193,7 +193,7 @@ export default function SkillForm({ pilotId, clientName, pipelineRunning, canEdi
                 value={skillVersion}
                 onChange={(e) => setSkillVersion(e.target.value)}
                 disabled={!canEdit}
-                className="w-12 px-1.5 py-0.5 border border-slate-200 rounded font-mono text-[10px] focus:outline-none focus:border-[#6800FF]"
+                className="w-12 px-1.5 py-0.5 border border-slate-200 rounded font-mono text-[10px] focus:outline-none focus:border-[#C94C1E]"
               />
             </label>
             <span>{chars.toLocaleString()} chars</span>
@@ -228,7 +228,7 @@ export default function SkillForm({ pilotId, clientName, pipelineRunning, canEdi
       {canEdit && (
         <div className="space-y-2">
           <div className="flex items-center gap-2 flex-wrap">
-            <button onClick={save} disabled={busy || !dirty} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors">
+            <button onClick={save} disabled={busy || !dirty} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors">
               {busy ? <><Loader2 size={13} className="animate-spin" /> Saving…</> : <><Save size={13} /> Save SKILL for {clientName}</>}
             </button>
             {dirty && loaded && (

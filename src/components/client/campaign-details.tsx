@@ -625,7 +625,7 @@ export default function CampaignDetails({
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-lg bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center">
+          <div className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center">
             <Megaphone size={16} />
           </div>
           <div>
@@ -639,7 +639,7 @@ export default function CampaignDetails({
               type="button"
               onClick={startNewCampaign}
               disabled={creating}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors"
             >
               {creating ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} New Campaign
             </button>
@@ -658,7 +658,7 @@ export default function CampaignDetails({
         <div className="bg-white border border-slate-200 rounded-xl px-5 py-12 text-center text-sm text-slate-500">
           <Megaphone size={28} className="mx-auto mb-2 text-slate-300" />
           <p>No campaigns yet for this client.</p>
-          {isEditor && <p className="mt-1 text-[12px]">Click <span className="font-semibold text-[#6800FF]">New Campaign</span> to create the first one.</p>}
+          {isEditor && <p className="mt-1 text-[12px]">Click <span className="font-semibold text-[#C94C1E]">New Campaign</span> to create the first one.</p>}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 items-start">
@@ -744,7 +744,7 @@ function CardActionModal({ modal, onClose }: {
                 onChange={(e) => setValue(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !busy) void submit(); }}
                 placeholder={modal.placeholder || ""}
-                className="w-full px-3.5 py-2.5 text-[14px] border border-slate-200 rounded-xl focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/15"
+                className="w-full px-3.5 py-2.5 text-[14px] border border-slate-200 rounded-xl focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15"
               />
             </div>
           )}
@@ -754,7 +754,7 @@ function CardActionModal({ modal, onClose }: {
           <button
             onClick={() => void submit()}
             disabled={busy}
-            className={`inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white rounded-lg disabled:opacity-60 ${modal.danger ? "bg-rose-600 hover:bg-rose-700" : "bg-[#6800FF] hover:bg-[#5800DD]"}`}
+            className={`inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white rounded-lg disabled:opacity-60 ${modal.danger ? "bg-rose-600 hover:bg-rose-700" : "bg-[#C94C1E] hover:bg-[#A93D18]"}`}
           >
             {busy ? <Loader2 size={14} className="animate-spin" /> : null} {modal.confirmLabel}
           </button>
@@ -810,7 +810,7 @@ function CampaignCard({
       role="button"
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }}
-      className="bg-white border border-slate-200 rounded-xl p-4 hover:border-[#6800FF]/40 hover:shadow-md transition-all flex flex-col cursor-pointer"
+      className="bg-white border border-slate-200 rounded-xl p-4 hover:border-[#C94C1E]/40 hover:shadow-md transition-all flex flex-col cursor-pointer"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -948,14 +948,14 @@ function CampaignCard({
       {row.local?.tags && row.local.tags.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1">
           {row.local.tags.map((t) => (
-            <span key={t} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5"><Tag size={9} /> {t}</span>
+            <span key={t} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#C94C1E] bg-[#FEF3EE] rounded px-1.5 py-0.5"><Tag size={9} /> {t}</span>
           ))}
         </div>
       )}
 
       <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
         <span className="text-slate-400">{row.origin === "smartlead" ? "Click to link & view" : "Click card to open details"}</span>
-        <span className="inline-flex items-center gap-1 font-semibold text-[#6800FF]"><Eye size={12} /> Open →</span>
+        <span className="inline-flex items-center gap-1 font-semibold text-[#C94C1E]"><Eye size={12} /> Open →</span>
       </div>
     </div>
   );
@@ -986,7 +986,7 @@ function CompletionRing({ pct, size = 58 }: { pct: number; size?: number }) {
   const R = (size - stroke) / 2;
   const C = 2 * Math.PI * R;
   const off = C * (1 - p / 100);
-  const color = p > 0 ? "#6800FF" : "#cbd5e1";
+  const color = p > 0 ? "#C94C1E" : "#cbd5e1";
   const cx = size / 2;
   return (
     <span className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }} title={`${p}% contacted`}>
@@ -1134,7 +1134,7 @@ function LinkSmartleadModal({
               targetLeads, targetMeetings, targetSignups,
               angles: angles.split(",").map((a) => a.trim()).filter(Boolean),
             })}
-            className="px-4 py-2 text-sm font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"
+            className="px-4 py-2 text-sm font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"
           >
             Link & open
           </button>
@@ -1144,7 +1144,7 @@ function LinkSmartleadModal({
   );
 }
 
-const inputCls = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]";
+const inputCls = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

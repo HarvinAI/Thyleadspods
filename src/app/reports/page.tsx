@@ -15,7 +15,7 @@ export default function MasterReportsPage() {
   return (
     <div className="min-h-full">
       <div className="px-8 pt-5 pb-2 flex items-center justify-between gap-3">
-        <button onClick={() => router.push("/")} className="inline-flex items-center gap-1.5 text-[11.5px] text-slate-500 hover:text-[#6800FF] transition-colors">
+        <button onClick={() => router.push("/")} className="inline-flex items-center gap-1.5 text-[11.5px] text-slate-500 hover:text-[#C94C1E] transition-colors">
           <ArrowLeft size={12} /> Back to dashboard
         </button>
         <ChannelToggle value={channel} onChange={setChannel} />

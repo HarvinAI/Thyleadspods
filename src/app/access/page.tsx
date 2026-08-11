@@ -20,7 +20,7 @@ type ProjectLite = { id: string; clientName: string; clientPortalTabs: string[] 
 
 const ROLE_LABEL: Record<string, string> = { superadmin: "Super Admin", admin: "Admin", pod: "Member", client: "Client" };
 const ROLE_BADGE: Record<string, string> = {
-  superadmin: "bg-[#6800FF]/10 text-[#6800FF]",
+  superadmin: "bg-[#C94C1E]/10 text-[#C94C1E]",
   admin: "bg-sky-50 text-sky-700",
   pod: "bg-emerald-50 text-emerald-700",
   client: "bg-amber-50 text-amber-700",
@@ -147,10 +147,10 @@ export default function AccessControlPage() {
   if (user && user.role !== "superadmin") return null;
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] px-6 lg:px-10 py-6">
+    <div className="min-h-screen bg-[#F8F8F7] px-6 lg:px-10 py-6">
       <div className="max-w-6xl mx-auto">
         <div className="flex items-center gap-2.5 mb-1">
-          <span className="w-8 h-8 rounded-xl bg-[#6800FF] text-white flex items-center justify-center"><Shield size={16} /></span>
+          <span className="w-8 h-8 rounded-xl bg-[#C94C1E] text-white flex items-center justify-center"><Shield size={16} /></span>
           <div>
             <h1 className="text-[22px] font-bold text-slate-900">Access Control</h1>
             <p className="text-[12.5px] text-slate-500">Choose what each member can see and where they can write. Changes apply to their dashboard automatically.</p>
@@ -165,7 +165,7 @@ export default function AccessControlPage() {
             <div className="p-3 border-b border-slate-100">
               <div className="relative">
                 <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search members…" className="w-full pl-8 pr-2 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search members…" className="w-full pl-8 pr-2 py-2 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
               </div>
             </div>
             <div className="overflow-y-auto flex-1">
@@ -177,11 +177,11 @@ export default function AccessControlPage() {
                 const active = u.email === selectedEmail;
                 const restricted = Array.isArray(u.accessTabs) || Object.keys(u.clientAccess || {}).length > 0;
                 return (
-                  <button key={u.email} onClick={() => setSelectedEmail(u.email)} className={`w-full text-left px-3.5 py-2.5 border-b border-slate-50 flex items-center gap-2.5 transition-colors ${active ? "bg-[#f0e6ff]" : "hover:bg-slate-50"}`}>
+                  <button key={u.email} onClick={() => setSelectedEmail(u.email)} className={`w-full text-left px-3.5 py-2.5 border-b border-slate-50 flex items-center gap-2.5 transition-colors ${active ? "bg-[#FEF3EE]" : "hover:bg-slate-50"}`}>
                     <span className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[12px] font-bold shrink-0">{(u.name || u.email).charAt(0).toUpperCase()}</span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <p className={`text-[13px] font-semibold truncate ${active ? "text-[#6800FF]" : "text-slate-900"}`}>{u.name || u.email}</p>
+                        <p className={`text-[13px] font-semibold truncate ${active ? "text-[#C94C1E]" : "text-slate-900"}`}>{u.name || u.email}</p>
                         {restricted && <Lock size={10} className="text-amber-500 shrink-0" />}
                       </div>
                       <p className="text-[10.5px] text-slate-400 truncate">{u.email}</p>
@@ -201,7 +201,7 @@ export default function AccessControlPage() {
                 <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
                   <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div className="flex items-center gap-3">
-                      <span className="w-10 h-10 rounded-full bg-[#6800FF]/10 text-[#6800FF] flex items-center justify-center text-[15px] font-bold">{(selected.name || selected.email).charAt(0).toUpperCase()}</span>
+                      <span className="w-10 h-10 rounded-full bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center text-[15px] font-bold">{(selected.name || selected.email).charAt(0).toUpperCase()}</span>
                       <div>
                         <p className="text-[15px] font-bold text-slate-900">{selected.name || selected.email}</p>
                         <p className="text-[12px] text-slate-500">{selected.email} · <span className="font-semibold">{ROLE_LABEL[selected.role] || selected.role}</span></p>
@@ -221,8 +221,8 @@ export default function AccessControlPage() {
                     {tabCatalog.map((t) => {
                       const on = effectiveTabs.has(t.key);
                       return (
-                        <button key={t.key} onClick={() => toggleTab(t.key)} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-colors ${on ? "border-[#6800FF]/40 bg-[#6800FF]/5" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
-                          <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${on ? "bg-[#6800FF] text-white" : "bg-slate-100 text-transparent"}`}><Check size={13} /></span>
+                        <button key={t.key} onClick={() => toggleTab(t.key)} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-colors ${on ? "border-[#C94C1E]/40 bg-[#C94C1E]/5" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
+                          <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${on ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-transparent"}`}><Check size={13} /></span>
                           <span className={`text-[13px] font-medium ${on ? "text-slate-900" : "text-slate-500"}`}>{t.label}</span>
                         </button>
                       );
@@ -241,7 +241,7 @@ export default function AccessControlPage() {
                         <span className="text-[13px] font-medium text-slate-800 truncate">{projects.find((p) => p.id === selected.projectId)?.clientName || selected.projectId}</span>
                         <div className="inline-flex bg-slate-100 rounded-lg p-0.5 shrink-0">
                           {([
-                            { key: "write" as const, label: "Can Edit", icon: Pencil, cls: "text-[#6800FF]" },
+                            { key: "write" as const, label: "Can Edit", icon: Pencil, cls: "text-[#C94C1E]" },
                             { key: "read" as const, label: "View Only", icon: Eye, cls: "text-sky-700" },
                           ]).map((opt) => {
                             const lvl = (selected.clientAccess?.[selected.projectId] as ClientAccessLevel) || "read";
@@ -260,7 +260,7 @@ export default function AccessControlPage() {
                 ) : (
                   <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
                     <h3 className="text-[14px] font-bold text-slate-900 mb-1">Client Write Access</h3>
-                    <p className="text-[11.5px] text-slate-500 mb-3">Set per client: <span className="font-semibold text-[#6800FF]">Write</span> = can edit &amp; create, <span className="font-semibold text-sky-700">Read</span> = view only, <span className="font-semibold text-rose-600">None</span> = hidden.</p>
+                    <p className="text-[11.5px] text-slate-500 mb-3">Set per client: <span className="font-semibold text-[#C94C1E]">Write</span> = can edit &amp; create, <span className="font-semibold text-sky-700">Read</span> = view only, <span className="font-semibold text-rose-600">None</span> = hidden.</p>
                     {projects.length === 0 ? (
                       <p className="text-[12px] text-slate-400">No clients yet.</p>
                     ) : (
@@ -272,7 +272,7 @@ export default function AccessControlPage() {
                               <span className="text-[13px] font-medium text-slate-800 truncate">{p.clientName}</span>
                               <div className="inline-flex bg-slate-100 rounded-lg p-0.5 shrink-0">
                                 {([
-                                  { key: "write" as const, label: "Write", icon: Pencil, cls: "text-[#6800FF]" },
+                                  { key: "write" as const, label: "Write", icon: Pencil, cls: "text-[#C94C1E]" },
                                   { key: "read" as const, label: "Read", icon: Eye, cls: "text-sky-700" },
                                   { key: "none" as const, label: "None", icon: Ban, cls: "text-rose-600" },
                                 ]).map((opt) => {
@@ -299,9 +299,9 @@ export default function AccessControlPage() {
                     <p className="text-[11.5px] text-slate-500 mb-3">Let this member open the <span className="font-semibold">Member Attendance</span> view and see everyone&apos;s punch-in/out — not just their own.</p>
                     <button
                       onClick={() => void saveUser(selected, { canViewAllAttendance: !selected.canViewAllAttendance })}
-                      className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-colors w-full ${selected.canViewAllAttendance ? "border-[#6800FF]/40 bg-[#6800FF]/5" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+                      className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-colors w-full ${selected.canViewAllAttendance ? "border-[#C94C1E]/40 bg-[#C94C1E]/5" : "border-slate-200 bg-white hover:bg-slate-50"}`}
                     >
-                      <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${selected.canViewAllAttendance ? "bg-[#6800FF] text-white" : "bg-slate-100 text-transparent"}`}><Check size={13} /></span>
+                      <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${selected.canViewAllAttendance ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-transparent"}`}><Check size={13} /></span>
                       <span className={`text-[13px] font-medium ${selected.canViewAllAttendance ? "text-slate-900" : "text-slate-500"}`}>Can view all members&apos; attendance</span>
                     </button>
                   </div>

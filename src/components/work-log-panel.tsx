@@ -10,7 +10,7 @@ function catIcon(cat: string) {
   switch (cat) {
     case "leads": return <Building2 size={14} className="text-sky-500" />;
     case "meeting": return <CalendarDays size={14} className="text-emerald-500" />;
-    case "campaign": return <Megaphone size={14} className="text-[#6800FF]" />;
+    case "campaign": return <Megaphone size={14} className="text-[#C94C1E]" />;
     case "target": return <Target size={14} className="text-amber-500" />;
     case "client": return <Users size={14} className="text-indigo-500" />;
     default: return <FileText size={14} className="text-slate-400" />;
@@ -80,7 +80,7 @@ export default function WorkLogModal({ open, onClose, viewerEmail, viewerRole }:
       <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[85vh] overflow-hidden flex flex-col">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-9 h-9 rounded-lg bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center shrink-0"><Activity size={17} /></span>
+            <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0"><Activity size={17} /></span>
             <div className="min-w-0">
               <h2 className="text-[16px] font-bold text-slate-900 truncate">{heading}</h2>
               <p className="text-[11.5px] text-slate-500">Actions are tracked automatically through the day</p>
@@ -94,7 +94,7 @@ export default function WorkLogModal({ open, onClose, viewerEmail, viewerRole }:
             <select
               value={selected}
               onChange={(e) => setSelected(e.target.value)}
-              className="flex-1 min-w-[200px] text-[12.5px] px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#6800FF]"
+              className="flex-1 min-w-[200px] text-[12.5px] px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#C94C1E]"
             >
               {members.length === 0 ? <option value="">No members</option> : members.map((m) => (
                 <option key={m.email} value={m.email}>{m.name} · {m.email}</option>
@@ -106,7 +106,7 @@ export default function WorkLogModal({ open, onClose, viewerEmail, viewerRole }:
             value={date}
             max={todayISO()}
             onChange={(e) => setDate(e.target.value)}
-            className="text-[12.5px] px-3 py-2 border border-slate-200 rounded-lg text-slate-600 focus:outline-none focus:border-[#6800FF]"
+            className="text-[12.5px] px-3 py-2 border border-slate-200 rounded-lg text-slate-600 focus:outline-none focus:border-[#C94C1E]"
           />
         </div>
 

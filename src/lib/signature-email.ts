@@ -77,7 +77,7 @@ async function svgToPngDataUri(svg: string, width: number, height: number): Prom
 export async function buildLogoPngDataUri(): Promise<string> {
   if (cachedLogoPng) return cachedLogoPng;
   const size = LOGO_PNG_SIZE * 2;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 78 78"><path d="M33.54 78V20.0792H12.48V10.8119H67.86V27.0297H78V0H0V30.8911H21.84V78H33.54Z" fill="#6800FF"/><path d="M55.38 20.0792H43.68V78H78V68.7327H55.38V20.0792Z" fill="#6800FF"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 78 78"><path d="M33.54 78V20.0792H12.48V10.8119H67.86V27.0297H78V0H0V30.8911H21.84V78H33.54Z" fill="#C94C1E"/><path d="M55.38 20.0792H43.68V78H78V68.7327H55.38V20.0792Z" fill="#C94C1E"/></svg>`;
   cachedLogoPng = await svgToPngDataUri(svg, size, size);
   return cachedLogoPng;
 }
@@ -101,7 +101,7 @@ export async function buildGlobePngDataUri(): Promise<string> {
 export async function buildPhonePngDataUri(): Promise<string> {
   if (cachedPhonePng) return cachedPhonePng;
   const size = ICON_PX * 3;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92Z" fill="#6800FF"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92Z" fill="#C94C1E"/></svg>`;
   cachedPhonePng = await svgToPngDataUri(svg, size, size);
   return cachedPhonePng;
 }
@@ -170,7 +170,7 @@ export function renderSignatureHtml(sig: SignatureRecord, assets: EmailAssets = 
 
   const logoCell = logo
     ? `<img src="${logo}" alt="Thyleads logo" width="${LOGO_PNG_SIZE}" height="${LOGO_PNG_SIZE}" style="display:block;border:0;outline:none;margin:0 auto;"/>`
-    : `<div style="width:${LOGO_PNG_SIZE}px;height:${LOGO_PNG_SIZE}px;background:#6800FF;border-radius:8px;margin:0 auto;"></div>`;
+    : `<div style="width:${LOGO_PNG_SIZE}px;height:${LOGO_PNG_SIZE}px;background:#C94C1E;border-radius:8px;margin:0 auto;"></div>`;
 
   const phoneRow = formattedPhone
     ? `<div style="margin-top:8px;font-family:Inter,Arial,sans-serif;">` +
@@ -207,7 +207,7 @@ export function renderSignatureHtml(sig: SignatureRecord, assets: EmailAssets = 
             <div style="font-size:11px;color:#475569;margin-top:10px;font-weight:500;font-family:Inter,Arial,sans-serif;letter-spacing:0.2px;text-transform:uppercase;">Trusted by Top SaaS Companies</div>
           </td>
           <td style="vertical-align:middle;padding:4px 4px 4px 26px;">
-            <div style="font-size:22px;font-weight:800;color:#6800FF;line-height:1.1;font-family:Inter,Arial,sans-serif;">${sig.personName}</div>
+            <div style="font-size:22px;font-weight:800;color:#C94C1E;line-height:1.1;font-family:Inter,Arial,sans-serif;">${sig.personName}</div>
             <div style="font-size:14px;font-weight:700;color:#0f172a;margin-top:2px;line-height:1.2;font-family:Inter,Arial,sans-serif;">${sig.position}</div>
             ${phoneRow}
             ${addressRow}

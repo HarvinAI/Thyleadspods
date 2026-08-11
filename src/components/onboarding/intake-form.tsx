@@ -282,7 +282,7 @@ export default function IntakeForm({ clientName, onClientNameChange, answers, on
             <p className="text-[11.5px] text-slate-500 truncate mt-0.5">{clientName || "New client"}</p>
             <div className="mt-3 flex items-center gap-2">
               <div className="flex-1 h-1 rounded-full bg-slate-100 overflow-hidden">
-                <div className="h-full rounded-full bg-[#6800FF] transition-all duration-500" style={{ width: `${overallPct}%` }} />
+                <div className="h-full rounded-full bg-[#C94C1E] transition-all duration-500" style={{ width: `${overallPct}%` }} />
               </div>
               <span className="text-[10.5px] font-semibold text-slate-500 tabular-nums shrink-0">{overallPct}%</span>
             </div>
@@ -302,9 +302,9 @@ export default function IntakeForm({ clientName, onClientNameChange, answers, on
                   >
                     <span className={`relative z-10 shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold tabular-nums transition-colors ${
                       done
-                        ? "bg-[#6800FF] text-white"
+                        ? "bg-[#C94C1E] text-white"
                         : active
-                        ? "bg-white border-2 border-[#6800FF] text-[#6800FF]"
+                        ? "bg-white border-2 border-[#C94C1E] text-[#C94C1E]"
                         : "bg-white border border-slate-300 text-slate-400 group-hover:border-slate-400"
                     }`}>
                       {done ? <Check size={13} /> : i + 1}
@@ -352,7 +352,7 @@ export default function IntakeForm({ clientName, onClientNameChange, answers, on
               <button
                 type="button"
                 onClick={() => goTo(SECTIONS[idx + 1].key)}
-                className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg transition-colors"
               >
                 Continue <ArrowRight size={15} />
               </button>
@@ -415,7 +415,7 @@ function Text({ id, value, onChange, placeholder, disabled, type = "text" }: { i
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       disabled={disabled}
-      className="w-full px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 disabled:opacity-60 disabled:cursor-not-allowed"
+      className="w-full px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 disabled:opacity-60 disabled:cursor-not-allowed"
     />
   );
 }
@@ -429,7 +429,7 @@ function TextArea({ id, value, onChange, placeholder, rows = 3, disabled }: { id
       placeholder={placeholder}
       rows={rows}
       disabled={disabled}
-      className="w-full px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 disabled:opacity-60 disabled:cursor-not-allowed resize-y"
+      className="w-full px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 disabled:opacity-60 disabled:cursor-not-allowed resize-y"
     />
   );
 }
@@ -438,7 +438,7 @@ function RadioGroup({ name, options, value, onChange, disabled }: { name: string
   return (
     <div className="space-y-1">
       {options.map((opt) => (
-        <label key={opt.value} className={`flex items-start gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${value === opt.value ? "border-[#6800FF] bg-[#f0e6ff]/40" : "border-slate-200 hover:bg-slate-50"} ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}>
+        <label key={opt.value} className={`flex items-start gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${value === opt.value ? "border-[#C94C1E] bg-[#FEF3EE]/40" : "border-slate-200 hover:bg-slate-50"} ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}>
           <input
             type="radio"
             name={name}
@@ -446,7 +446,7 @@ function RadioGroup({ name, options, value, onChange, disabled }: { name: string
             checked={value === opt.value}
             onChange={(e) => onChange(e.target.value)}
             disabled={disabled}
-            className="mt-0.5 accent-[#6800FF] shrink-0"
+            className="mt-0.5 accent-[#C94C1E] shrink-0"
           />
           <span className="text-[12.5px] text-slate-700">{opt.label}</span>
         </label>
@@ -463,13 +463,13 @@ function CheckList({ options, values, onChange, disabled }: { options: { value: 
   return (
     <div className="space-y-1">
       {options.map((opt) => (
-        <label key={opt.value} className={`flex items-start gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${values.includes(opt.value) ? "border-[#6800FF] bg-[#f0e6ff]/40" : "border-slate-200 hover:bg-slate-50"} ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}>
+        <label key={opt.value} className={`flex items-start gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${values.includes(opt.value) ? "border-[#C94C1E] bg-[#FEF3EE]/40" : "border-slate-200 hover:bg-slate-50"} ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}>
           <input
             type="checkbox"
             checked={values.includes(opt.value)}
             onChange={() => toggle(opt.value)}
             disabled={disabled}
-            className="mt-0.5 accent-[#6800FF] shrink-0"
+            className="mt-0.5 accent-[#C94C1E] shrink-0"
           />
           <span className="text-[12.5px] text-slate-700">{opt.label}</span>
         </label>
@@ -889,17 +889,17 @@ function SectionC({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyo
         <div className="space-y-2">
           <div className="grid grid-cols-[auto_1fr] gap-3 items-center">
             <label className="flex items-center gap-2 text-[12.5px] text-slate-700">
-              <input type="checkbox" checked={a.hasApollo} onChange={(e) => set("hasApollo", e.target.checked)} disabled={disabled} className="accent-[#6800FF]" />
+              <input type="checkbox" checked={a.hasApollo} onChange={(e) => set("hasApollo", e.target.checked)} disabled={disabled} className="accent-[#C94C1E]" />
               Apollo seats already
             </label>
             {a.hasApollo && <Text id="c10-as" value={a.apolloSeats} onChange={(v) => set("apolloSeats", v)} placeholder="Number of seats" disabled={disabled} />}
           </div>
           <label className="flex items-center gap-2 text-[12.5px] text-slate-700">
-            <input type="checkbox" checked={a.hasLinkedInSalesNav} onChange={(e) => set("hasLinkedInSalesNav", e.target.checked)} disabled={disabled} className="accent-[#6800FF]" />
+            <input type="checkbox" checked={a.hasLinkedInSalesNav} onChange={(e) => set("hasLinkedInSalesNav", e.target.checked)} disabled={disabled} className="accent-[#C94C1E]" />
             LinkedIn Sales Navigator
           </label>
           <label className="flex items-center gap-2 text-[12.5px] text-slate-700">
-            <input type="checkbox" checked={a.hasSmartlead} onChange={(e) => set("hasSmartlead", e.target.checked)} disabled={disabled} className="accent-[#6800FF]" />
+            <input type="checkbox" checked={a.hasSmartlead} onChange={(e) => set("hasSmartlead", e.target.checked)} disabled={disabled} className="accent-[#C94C1E]" />
             Cold-email sending account already
           </label>
           <div className="grid grid-cols-2 gap-3">
@@ -1012,7 +1012,7 @@ function SectionE({ a, set, setMany, disabled, uploads }: { a: IntakeAnswers; se
       subtitle={uploads ? "Drop each file right here — no separate upload step" : "Required source material for the ingestion engine"}
       intro={
         <div className="flex items-center gap-2 text-[11.5px] text-slate-500">
-          <span className="inline-flex items-center gap-1"><UploadCloud size={13} className="text-[#6800FF]" /> {doneCount}/{DOC_ITEMS.length} provided</span>
+          <span className="inline-flex items-center gap-1"><UploadCloud size={13} className="text-[#C94C1E]" /> {doneCount}/{DOC_ITEMS.length} provided</span>
           <span className="text-slate-300">·</span>
           <span className="inline-flex items-center gap-1"><span className="inline-block w-1.5 h-1.5 rounded-full bg-rose-500" /> required</span>
         </div>
@@ -1042,7 +1042,7 @@ function SectionE({ a, set, setMany, disabled, uploads }: { a: IntakeAnswers; se
                   checked={Boolean(a[it.key])}
                   onChange={(e) => set(it.key, e.target.checked as IntakeAnswers[typeof it.key])}
                   disabled={disabled}
-                  className="mt-0.5 accent-[#6800FF] shrink-0"
+                  className="mt-0.5 accent-[#C94C1E] shrink-0"
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-[12.5px] font-semibold text-slate-800 flex items-center gap-1.5">
@@ -1081,7 +1081,7 @@ function DocSlot({ item, files, busy, disabled, onUpload, onDelete }: {
   return (
     <div
       className={`relative rounded-xl border p-3 transition-all ${
-        has ? "border-emerald-300 bg-emerald-50/40" : drag ? "border-[#6800FF] bg-[#f0e6ff]/60 ring-2 ring-[#6800FF]/20" : "border-slate-200 bg-slate-50/40 hover:border-slate-300"
+        has ? "border-emerald-300 bg-emerald-50/40" : drag ? "border-[#C94C1E] bg-[#FEF3EE]/60 ring-2 ring-[#C94C1E]/20" : "border-slate-200 bg-slate-50/40 hover:border-slate-300"
       }`}
       onDragOver={(e) => { if (readOnly) return; e.preventDefault(); setDrag(true); }}
       onDragLeave={() => setDrag(false)}
@@ -1122,7 +1122,7 @@ function DocSlot({ item, files, busy, disabled, onUpload, onDelete }: {
           onClick={() => inputRef.current?.click()}
           disabled={busy}
           className={`mt-2 w-full inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[11.5px] font-semibold transition-colors disabled:opacity-60 ${
-            has ? "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50" : "text-[#6800FF] bg-white border border-[#6800FF]/30 hover:bg-[#f0e6ff]"
+            has ? "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50" : "text-[#C94C1E] bg-white border border-[#C94C1E]/30 hover:bg-[#FEF3EE]"
           }`}
         >
           <UploadCloud size={12} /> {busy ? "Uploading…" : has ? "Add another" : "Upload or drop file"}
@@ -1165,7 +1165,7 @@ function SectionF({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyo
                 checked={Boolean(a[it.key])}
                 onChange={(e) => set(it.key, e.target.checked as IntakeAnswers[typeof it.key])}
                 disabled={disabled}
-                className="mt-0.5 accent-[#6800FF] shrink-0"
+                className="mt-0.5 accent-[#C94C1E] shrink-0"
               />
               <span className="text-[12.5px] text-slate-700" dangerouslySetInnerHTML={{ __html: it.label }} />
             </label>
@@ -1199,7 +1199,7 @@ function RepeatableList({ strings, onChange, placeholder, disabled, minItems = 1
               placeholder={placeholder}
               rows={2}
               disabled={disabled}
-              className="flex-1 px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 disabled:opacity-60 resize-y"
+              className="flex-1 px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 disabled:opacity-60 resize-y"
             />
           ) : (
             <input
@@ -1208,7 +1208,7 @@ function RepeatableList({ strings, onChange, placeholder, disabled, minItems = 1
               onChange={(e) => set(i, e.target.value)}
               placeholder={placeholder}
               disabled={disabled}
-              className="flex-1 px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 disabled:opacity-60"
+              className="flex-1 px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 disabled:opacity-60"
             />
           )}
           <button type="button" onClick={() => remove(i)} disabled={disabled} className="p-2 text-slate-400 hover:text-rose-600 disabled:opacity-40">
@@ -1230,8 +1230,8 @@ function CompetitorList({ items, onChange, disabled, minItems = 0, websiteRequir
     <div className="space-y-2">
       {items.map((c, i) => (
         <div key={i} className="grid grid-cols-[1fr_1.4fr_auto] gap-2">
-          <input type="text" value={c.name} onChange={(e) => update(i, { name: e.target.value })} placeholder="Competitor name" disabled={disabled} className="px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 disabled:opacity-60" />
-          <input type="url" value={c.website} onChange={(e) => update(i, { website: e.target.value })} placeholder={websiteRequired ? "Website (required)" : "Website"} disabled={disabled} className="px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 disabled:opacity-60" />
+          <input type="text" value={c.name} onChange={(e) => update(i, { name: e.target.value })} placeholder="Competitor name" disabled={disabled} className="px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 disabled:opacity-60" />
+          <input type="url" value={c.website} onChange={(e) => update(i, { website: e.target.value })} placeholder={websiteRequired ? "Website (required)" : "Website"} disabled={disabled} className="px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 disabled:opacity-60" />
           <button type="button" onClick={() => remove(i)} disabled={disabled} className="p-2 text-slate-400 hover:text-rose-600 disabled:opacity-40">
             <Trash2 size={13} />
           </button>
@@ -1251,8 +1251,8 @@ function IndirectCompetitorList({ items, onChange, disabled, minItems = 0 }: { i
     <div className="space-y-2">
       {items.map((c, i) => (
         <div key={i} className="grid grid-cols-[1fr_2fr_auto] gap-2">
-          <input type="text" value={c.name} onChange={(e) => update(i, { name: e.target.value })} placeholder="Competitor name" disabled={disabled} className="px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 disabled:opacity-60" />
-          <input type="text" value={c.note} onChange={(e) => update(i, { note: e.target.value })} placeholder="How they're different / what they replace" disabled={disabled} className="px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10 disabled:opacity-60" />
+          <input type="text" value={c.name} onChange={(e) => update(i, { name: e.target.value })} placeholder="Competitor name" disabled={disabled} className="px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 disabled:opacity-60" />
+          <input type="text" value={c.note} onChange={(e) => update(i, { note: e.target.value })} placeholder="How they're different / what they replace" disabled={disabled} className="px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10 disabled:opacity-60" />
           <button type="button" onClick={() => remove(i)} disabled={disabled} className="p-2 text-slate-400 hover:text-rose-600 disabled:opacity-40">
             <Trash2 size={13} />
           </button>

@@ -88,7 +88,7 @@ export default function LinkedSheets({
       {canManage && (
         <button
           onClick={onAdd}
-          className="w-full inline-flex items-center gap-1.5 px-2 py-1.5 text-[11.5px] font-semibold text-[#6800FF] hover:bg-[#6800FF]/5 rounded-lg"
+          className="w-full inline-flex items-center gap-1.5 px-2 py-1.5 text-[11.5px] font-semibold text-[#C94C1E] hover:bg-[#C94C1E]/5 rounded-lg"
         >
           <Plus size={12} /> Add another Google Sheet
         </button>

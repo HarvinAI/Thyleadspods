@@ -210,14 +210,14 @@ export default function LoginPage() {
   const inputClass = "w-full px-5 py-3.5 bg-[#F7F7F9] border border-transparent rounded-2xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-slate-300 focus:ring-4 focus:ring-slate-100 transition-all";
 
   return (
-    <div className="min-h-screen w-full bg-[#0a0a0a] p-4 sm:p-6 lg:p-8 flex items-center justify-center font-sans">
+    <div className="min-h-screen w-full bg-[#0D0D0C] p-4 sm:p-6 lg:p-8 flex items-center justify-center font-sans">
       <div className="w-full max-w-[1400px] h-[90vh] min-h-[700px] bg-white rounded-[2.5rem] flex overflow-hidden shadow-2xl relative">
 
         <div className="hidden lg:flex lg:w-[48%] relative m-3 rounded-[2rem] overflow-hidden flex-col justify-between p-12 bg-[#0a0014]">
           <div
             className="absolute inset-0"
             style={{
-              background: "radial-gradient(120% 80% at 20% 10%, #6800FF 0%, #3D0080 35%, #1A0040 65%, #0a0014 100%)",
+              background: "radial-gradient(120% 80% at 20% 10%, #C94C1E 0%, #3D0080 35%, #1A0040 65%, #0a0014 100%)",
             }}
           />
           <div
@@ -296,7 +296,7 @@ export default function LoginPage() {
                       </div>
                       <span className="text-slate-600 group-hover:text-slate-900 transition-colors">Remember me</span>
                     </label>
-                    <button type="button" onClick={() => goTo("forgot")} className="text-[#6800FF] hover:text-[#5800DD] font-medium transition-colors">
+                    <button type="button" onClick={() => goTo("forgot")} className="text-[#C94C1E] hover:text-[#A93D18] font-medium transition-colors">
                       Forgot password?
                     </button>
                   </div>
@@ -331,7 +331,7 @@ export default function LoginPage() {
 
                 <p className="text-center text-sm text-slate-500 mt-6">
                   Don&apos;t have an account?{" "}
-                  <button onClick={() => goTo("register")} className="text-[#6800FF] hover:text-[#5800DD] font-semibold transition-colors">
+                  <button onClick={() => goTo("register")} className="text-[#C94C1E] hover:text-[#A93D18] font-semibold transition-colors">
                     Sign Up
                   </button>
                 </p>
@@ -380,7 +380,7 @@ export default function LoginPage() {
                     <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className={inputClass} placeholder="Re-enter password" required />
                   </div>
 
-                  <button type="submit" disabled={loading} className="w-full py-3.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 text-white text-sm font-medium rounded-2xl transition-all mt-2 flex items-center justify-center gap-2">
+                  <button type="submit" disabled={loading} className="w-full py-3.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-medium rounded-2xl transition-all mt-2 flex items-center justify-center gap-2">
                     {loading ? <><Loader2 size={16} className="animate-spin" /> Creating account...</> : "Create Account"}
                   </button>
                 </form>
@@ -408,7 +408,7 @@ export default function LoginPage() {
 
                 <p className="text-center text-sm text-slate-500 mt-6">
                   Already have an account?{" "}
-                  <button onClick={() => goTo("login")} className="text-[#6800FF] hover:text-[#5800DD] font-semibold transition-colors">
+                  <button onClick={() => goTo("login")} className="text-[#C94C1E] hover:text-[#A93D18] font-semibold transition-colors">
                     Sign In
                   </button>
                 </p>
@@ -447,8 +447,8 @@ export default function LoginPage() {
             {view === "otp" && (
               <>
                 <div className="text-center mb-8">
-                  <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-[#6800FF]/10 flex items-center justify-center">
-                    <Mail size={28} className="text-[#6800FF]" />
+                  <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-[#C94C1E]/10 flex items-center justify-center">
+                    <Mail size={28} className="text-[#C94C1E]" />
                   </div>
                   <h2 className="text-3xl font-serif text-slate-900 tracking-tight mb-2">
                     {otpType === "login" ? "Verify Your Identity" : "Check Your Email"}
@@ -484,13 +484,13 @@ export default function LoginPage() {
                       onChange={(e) => handleOtpChange(i, e.target.value)}
                       onKeyDown={(e) => handleOtpKeyDown(i, e)}
                       className={`w-12 h-14 text-center text-xl font-bold rounded-xl border-2 transition-all focus:outline-none ${
-                        digit ? "border-[#6800FF] bg-[#6800FF]/5 text-[#6800FF]" : "border-slate-200 bg-[#F7F7F9] text-slate-900"
-                      } focus:border-[#6800FF] focus:ring-4 focus:ring-[#6800FF]/10`}
+                        digit ? "border-[#C94C1E] bg-[#C94C1E]/5 text-[#C94C1E]" : "border-slate-200 bg-[#F7F7F9] text-slate-900"
+                      } focus:border-[#C94C1E] focus:ring-4 focus:ring-[#C94C1E]/10`}
                     />
                   ))}
                 </div>
 
-                <button onClick={handleVerifyOtp} disabled={loading || otp.join("").length !== 6} className="w-full py-3.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 text-white text-sm font-medium rounded-2xl transition-all flex items-center justify-center gap-2">
+                <button onClick={handleVerifyOtp} disabled={loading || otp.join("").length !== 6} className="w-full py-3.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-medium rounded-2xl transition-all flex items-center justify-center gap-2">
                   {loading ? <><Loader2 size={16} className="animate-spin" /> Verifying...</> : "Verify Code"}
                 </button>
 
@@ -499,7 +499,7 @@ export default function LoginPage() {
                   {countdown > 0 ? (
                     <span className="text-slate-400">Resend in {countdown}s</span>
                   ) : (
-                    <button onClick={resendOtp} disabled={loading} className="text-[#6800FF] hover:text-[#5800DD] font-semibold transition-colors">
+                    <button onClick={resendOtp} disabled={loading} className="text-[#C94C1E] hover:text-[#A93D18] font-semibold transition-colors">
                       Resend
                     </button>
                   )}
@@ -540,7 +540,7 @@ export default function LoginPage() {
                     <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className={inputClass} placeholder="Re-enter password" required />
                   </div>
 
-                  <button type="submit" disabled={loading} className="w-full py-3.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 text-white text-sm font-medium rounded-2xl transition-all flex items-center justify-center gap-2">
+                  <button type="submit" disabled={loading} className="w-full py-3.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-medium rounded-2xl transition-all flex items-center justify-center gap-2">
                     {loading ? <><Loader2 size={16} className="animate-spin" /> Resetting...</> : "Reset Password"}
                   </button>
                 </form>

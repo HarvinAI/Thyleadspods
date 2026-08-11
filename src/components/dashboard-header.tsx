@@ -24,7 +24,7 @@ export default function DashboardHeader({ selectedMonths, selectedYear, onFilter
     <div className="px-8 pt-8 pb-2">
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-sm font-medium text-[#6800FF] tracking-wide uppercase mb-1">
+          <p className="text-sm font-medium text-[#C94C1E] tracking-wide uppercase mb-1">
             Admin Dashboard
           </p>
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight">
@@ -37,7 +37,7 @@ export default function DashboardHeader({ selectedMonths, selectedYear, onFilter
         </div>
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 bg-white border border-slate-200/80 rounded-xl px-3 py-2 shadow-sm">
-            <CalendarDays size={16} className="text-[#6800FF]" />
+            <CalendarDays size={16} className="text-[#C94C1E]" />
             <MultiMonthSelect selected={selectedMonths} onChange={(m) => onFilterChange(m, selectedYear)} />
             {selectedMonths.length > 0 && (
               <select

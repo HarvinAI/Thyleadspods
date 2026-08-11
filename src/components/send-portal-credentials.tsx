@@ -164,13 +164,13 @@ export default function SendPortalCredentials() {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#6800FF] hover:bg-[#5800DD] text-white text-sm font-semibold rounded-xl shadow-sm transition-colors"
+        className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-sm font-semibold rounded-xl shadow-sm transition-colors"
         title="Manage portal access for clients"
       >
         <KeyRound size={14} />
         Portal Access
         {pending.length > 0 && (
-          <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold bg-white text-[#6800FF] rounded-full">
+          <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold bg-white text-[#C94C1E] rounded-full">
             {pending.length}
           </span>
         )}
@@ -182,7 +182,7 @@ export default function SendPortalCredentials() {
           <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-3xl max-h-[90vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
             <div className="px-6 pt-5 pb-3 border-b border-slate-100 flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <span className="w-9 h-9 rounded-lg bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center">
+                <span className="w-9 h-9 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center">
                   <KeyRound size={17} />
                 </span>
                 <div>
@@ -194,7 +194,7 @@ export default function SendPortalCredentials() {
                 <button
                   onClick={fetchList}
                   disabled={refreshing}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-[#6800FF] hover:bg-[#f0e6ff] transition-colors disabled:opacity-50"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-[#C94C1E] hover:bg-[#FEF3EE] transition-colors disabled:opacity-50"
                   title="Refresh"
                 >
                   <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
@@ -215,18 +215,18 @@ export default function SendPortalCredentials() {
                   key={t.id}
                   onClick={() => { setTab(t.id); resetForm(); }}
                   className={`relative px-3 py-2 text-[12.5px] font-semibold transition-colors ${
-                    tab === t.id ? "text-[#6800FF]" : "text-slate-500 hover:text-slate-800"
+                    tab === t.id ? "text-[#C94C1E]" : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   {t.label}
                   {typeof t.count === "number" && (
                     <span className={`ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold rounded-full ${
-                      tab === t.id ? "bg-[#6800FF] text-white" : "bg-slate-100 text-slate-600"
+                      tab === t.id ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-slate-600"
                     }`}>
                       {t.count}
                     </span>
                   )}
-                  {tab === t.id && <span className="absolute bottom-0 left-2 right-2 h-0.5 rounded-full bg-[#6800FF]" />}
+                  {tab === t.id && <span className="absolute bottom-0 left-2 right-2 h-0.5 rounded-full bg-[#C94C1E]" />}
                 </button>
               ))}
             </div>
@@ -246,7 +246,7 @@ export default function SendPortalCredentials() {
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="Search by client or email…"
-                      className="w-full pl-8 pr-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
+                      className="w-full pl-8 pr-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
                     />
                   </div>
 
@@ -299,7 +299,7 @@ export default function SendPortalCredentials() {
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <button
                                   onClick={() => { setTab("send"); setProjectId(s.projectId); setRecipients(s.lastSentTo); }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#6800FF] bg-[#f0e6ff] hover:bg-[#e2d0ff] rounded-lg transition-colors"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#e2d0ff] rounded-lg transition-colors"
                                   title="Resend the existing credentials"
                                 >
                                   <Send size={11} /> Resend
@@ -333,7 +333,7 @@ export default function SendPortalCredentials() {
                               </div>
                               <button
                                 onClick={() => { setTab("send"); setProjectId(p.projectId); setRecipients([]); }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg transition-colors"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg transition-colors"
                               >
                                 <Send size={11} /> Send now
                               </button>
@@ -353,7 +353,7 @@ export default function SendPortalCredentials() {
                     <select
                       value={projectId}
                       onChange={(e) => setProjectId(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
+                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
                     >
                       <option value="">Select a client…</option>
                       <optgroup label="Pending (no credentials sent)">
@@ -409,7 +409,7 @@ export default function SendPortalCredentials() {
                     <button
                       onClick={() => handleSend()}
                       disabled={!projectId || recipients.length === 0 || sending}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors"
                     >
                       {sending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
                       Send to {recipients.length || "…"}
@@ -433,7 +433,7 @@ export default function SendPortalCredentials() {
                         <p className="text-[10.5px] text-slate-500">Username</p>
                         <p className="text-[13px] font-mono text-slate-900 truncate">{result.portalEmail}</p>
                       </div>
-                      <button onClick={() => copyText(result.portalEmail, "email")} className="shrink-0 inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-[#6800FF] bg-white border border-slate-200 rounded-md transition-colors">
+                      <button onClick={() => copyText(result.portalEmail, "email")} className="shrink-0 inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-[#C94C1E] bg-white border border-slate-200 rounded-md transition-colors">
                         {copied === "email" ? <Check size={11} /> : <Copy size={11} />}
                         {copied === "email" ? "Copied" : "Copy"}
                       </button>
@@ -443,7 +443,7 @@ export default function SendPortalCredentials() {
                         <p className="text-[10.5px] text-slate-500">Password</p>
                         <p className="text-[13px] font-mono text-slate-900 truncate">{result.portalPassword}</p>
                       </div>
-                      <button onClick={() => copyText(result.portalPassword, "password")} className="shrink-0 inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-[#6800FF] bg-white border border-slate-200 rounded-md transition-colors">
+                      <button onClick={() => copyText(result.portalPassword, "password")} className="shrink-0 inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-[#C94C1E] bg-white border border-slate-200 rounded-md transition-colors">
                         {copied === "password" ? <Check size={11} /> : <Copy size={11} />}
                         {copied === "password" ? "Copied" : "Copy"}
                       </button>
@@ -456,7 +456,7 @@ export default function SendPortalCredentials() {
                     <button onClick={resetForm} className="px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">
                       Send to another client
                     </button>
-                    <button onClick={() => { resetForm(); setTab("sent"); }} className="px-4 py-2 bg-[#6800FF] hover:bg-[#5800DD] text-white text-sm font-semibold rounded-lg transition-colors">
+                    <button onClick={() => { resetForm(); setTab("sent"); }} className="px-4 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-sm font-semibold rounded-lg transition-colors">
                       Done
                     </button>
                   </div>

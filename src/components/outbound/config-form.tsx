@@ -131,7 +131,7 @@ export default function ConfigForm({ pilotId, initial, eligibleCount, canEdit, p
     <div className="space-y-4">
       <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
         <div className="flex items-center gap-2 mb-3">
-          <Sliders size={14} className="text-[#6800FF]" />
+          <Sliders size={14} className="text-[#C94C1E]" />
           <p className="text-sm font-bold text-slate-900">Pipeline caps</p>
         </div>
         <p className="text-[11px] text-slate-500 mb-4">Three numbers control how many leads come out the other end. Bigger numbers = more leads = more Apollo credits.</p>
@@ -145,11 +145,11 @@ export default function ConfigForm({ pilotId, initial, eligibleCount, canEdit, p
                 key={p.key}
                 onClick={() => applyPreset(p)}
                 disabled={!canEdit}
-                className={`text-left rounded-lg p-3 border transition-colors ${active ? "border-[#6800FF] bg-[#f0e6ff] ring-1 ring-[#6800FF]/20" : "border-slate-200 bg-white hover:border-slate-300"} ${!canEdit ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+                className={`text-left rounded-lg p-3 border transition-colors ${active ? "border-[#C94C1E] bg-[#FEF3EE] ring-1 ring-[#C94C1E]/20" : "border-slate-200 bg-white hover:border-slate-300"} ${!canEdit ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
               >
                 <div className="flex items-center gap-1.5">
-                  <Icon size={12} className={active ? "text-[#6800FF]" : "text-slate-500"} />
-                  <p className={`text-xs font-bold ${active ? "text-[#6800FF]" : "text-slate-800"}`}>{p.label}</p>
+                  <Icon size={12} className={active ? "text-[#C94C1E]" : "text-slate-500"} />
+                  <p className={`text-xs font-bold ${active ? "text-[#C94C1E]" : "text-slate-800"}`}>{p.label}</p>
                 </div>
                 <p className="text-[10px] text-slate-500 mt-0.5">{p.enrichSubsetCap.toLocaleString()} → {p.topNAfterScore.toLocaleString()}</p>
                 <p className="text-[10px] text-slate-400 mt-0.5 leading-tight">{p.blurb}</p>
@@ -195,7 +195,7 @@ export default function ConfigForm({ pilotId, initial, eligibleCount, canEdit, p
           <button onClick={() => save(false)} disabled={busy} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:bg-slate-100 text-sm font-semibold rounded-lg transition-colors">
             {busy ? <><Loader2 size={13} className="animate-spin" /> Saving…</> : <><Save size={13} /> Save config</>}
           </button>
-          <button onClick={() => save(true)} disabled={busy || pipelineRunning} title={pipelineRunning ? "Wait for current run to finish" : "Save and re-run from Phase 3 (Subset) so the new caps take effect"} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors">
+          <button onClick={() => save(true)} disabled={busy || pipelineRunning} title={pipelineRunning ? "Wait for current run to finish" : "Save and re-run from Phase 3 (Subset) so the new caps take effect"} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-colors">
             {busy ? <><Loader2 size={13} className="animate-spin" /> Saving…</> : <><Zap size={13} /> Save & re-run from Phase 3</>}
           </button>
         </div>
@@ -212,7 +212,7 @@ function NumField({ label, sub, value, onChange, disabled, step, min, max }: { l
         <span className="text-[10px] tabular-nums text-slate-400">{value.toLocaleString()}</span>
       </div>
       <p className="text-[11px] text-slate-500 mt-0.5 mb-2">{sub}</p>
-      <input type="number" value={value} onChange={(e) => onChange(Math.max(min, Math.min(max, parseInt(e.target.value) || min)))} disabled={disabled} step={step} min={min} max={max} className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-xs font-mono focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/15 disabled:bg-slate-50" />
+      <input type="number" value={value} onChange={(e) => onChange(Math.max(min, Math.min(max, parseInt(e.target.value) || min)))} disabled={disabled} step={step} min={min} max={max} className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-xs font-mono focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15 disabled:bg-slate-50" />
     </label>
   );
 }
@@ -224,7 +224,7 @@ function ToggleField({ label, sub, checked, onChange, disabled }: { label: strin
         type="button"
         onClick={() => !disabled && onChange(!checked)}
         disabled={disabled}
-        className={`shrink-0 w-9 h-5 rounded-full relative transition-colors ${checked ? "bg-[#6800FF]" : "bg-slate-300"} ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+        className={`shrink-0 w-9 h-5 rounded-full relative transition-colors ${checked ? "bg-[#C94C1E]" : "bg-slate-300"} ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
       >
         <span className={`absolute top-0.5 ${checked ? "right-0.5" : "left-0.5"} w-4 h-4 rounded-full bg-white shadow transition-all`} />
       </button>
@@ -241,7 +241,7 @@ function TextField({ label, sub, value, onChange, disabled }: { label: string; s
     <label className="block bg-white border border-slate-200 rounded-xl p-3">
       <span className="text-xs font-bold text-slate-800">{label}</span>
       <p className="text-[11px] text-slate-500 mt-0.5 mb-2">{sub}</p>
-      <input type="text" value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-xs focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/15 disabled:bg-slate-50" />
+      <input type="text" value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-xs focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/15 disabled:bg-slate-50" />
     </label>
   );
 }

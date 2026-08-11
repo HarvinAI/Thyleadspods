@@ -74,7 +74,7 @@ export default function ClientLeadsPortal({ projectId, clientName }: { projectId
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search…"
-              className="w-44 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+              className="w-44 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
             />
           </div>
           <button onClick={fetchData} disabled={loading} className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
@@ -97,7 +97,7 @@ export default function ClientLeadsPortal({ projectId, clientName }: { projectId
           <table className="border-collapse text-[12.5px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0" style={{ minWidth: "100%" }}>
             <thead>
               <tr className="sticky top-0 z-20 bg-white text-slate-700">
-                <th className="sticky left-0 z-30 bg-[#f8f9fa] w-12 h-9 px-2 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">#</th>
+                <th className="sticky left-0 z-30 bg-[#F8F8F7] w-12 h-9 px-2 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">#</th>
                 {columns.map((c) => (
                   <th key={c.key} className="h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-[160px]">{c.label}</th>
                 ))}
@@ -106,14 +106,14 @@ export default function ClientLeadsPortal({ projectId, clientName }: { projectId
             <tbody>
               {filtered.map((r, i) => (
                 <tr key={r.id || i} className="hover:bg-[#f0fbff]">
-                  <td className="sticky left-0 z-10 bg-[#f8f9fa] w-12 h-8 px-2 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums">{i + 1}</td>
+                  <td className="sticky left-0 z-10 bg-[#F8F8F7] w-12 h-8 px-2 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums">{i + 1}</td>
                   {columns.map((c) => {
                     const v = r.extras?.[c.key] || "";
                     if (!v) return <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-slate-300">—</td>;
                     if (c.type === "url") {
                       const href = v.startsWith("http") ? v : `https://${v}`;
                       return (
-                        <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-[#6800FF] truncate max-w-[280px]">
+                        <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-[#C94C1E] truncate max-w-[280px]">
                           <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">{v}</a>
                         </td>
                       );

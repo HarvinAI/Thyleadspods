@@ -196,22 +196,22 @@ export default function MasterMeetingsPage() {
   const anyFilter = clientFilter !== "all" || statusFilter !== "all" || repFilter !== "all" || !!search.trim();
 
   return (
-    <div className="h-full flex flex-col bg-[#F8F9FA]">
+    <div className="h-full flex flex-col bg-[#F8F8F7]">
       <header className="px-6 pt-6 pb-3 bg-white border-b border-slate-200">
-        <p className="text-[12px] font-bold uppercase tracking-wider text-[#6800FF]">Master Meeting Details</p>
+        <p className="text-[12px] font-bold uppercase tracking-wider text-[#C94C1E]">Master Meeting Details</p>
         <h1 className="text-2xl font-bold text-slate-900 mt-0.5">Meetings across all clients</h1>
         <p className="text-[13px] text-slate-500 mt-1">Every meeting scheduled for — or that happened on — the selected day, across every client.</p>
 
         <div className="mt-4 flex items-center gap-2 flex-wrap">
           <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-1 py-0.5">
             <button onClick={() => setDay((d) => shiftDay(d, -1))} className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100" title="Previous day"><ChevronLeft size={15} /></button>
-            <span className="inline-flex items-center gap-1.5 px-2 text-[13px] font-semibold text-slate-700"><CalendarClock size={14} className="text-[#6800FF]" /> {prettyDay(day)}</span>
+            <span className="inline-flex items-center gap-1.5 px-2 text-[13px] font-semibold text-slate-700"><CalendarClock size={14} className="text-[#C94C1E]" /> {prettyDay(day)}</span>
             <button onClick={() => setDay((d) => shiftDay(d, 1))} className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100" title="Next day"><ChevronRight size={15} /></button>
           </div>
-          <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="px-2.5 py-1.5 text-[13px] border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#6800FF]" />
-          <button onClick={() => setDay(todayKey())} className="px-2.5 py-1.5 text-[12.5px] font-semibold text-[#6800FF] bg-[#f0e6ff] hover:bg-[#e6d4ff] rounded-lg">Today</button>
+          <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="px-2.5 py-1.5 text-[13px] border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#C94C1E]" />
+          <button onClick={() => setDay(todayKey())} className="px-2.5 py-1.5 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg">Today</button>
           <div className="flex-1" />
-          <button onClick={() => { setImportOpen(true); setImportResult(null); setImportError(""); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"><Upload size={14} /> Import from Sheet</button>
+          <button onClick={() => { setImportOpen(true); setImportResult(null); setImportError(""); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"><Upload size={14} /> Import from Sheet</button>
           <button onClick={exportCsv} disabled={filtered.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg"><Download size={14} /> Export CSV</button>
         </div>
 
@@ -221,7 +221,7 @@ export default function MasterMeetingsPage() {
           <FilterSelect value={repFilter} onChange={setRepFilter} options={[["all", "All reps"], ...repOptions.map((r) => [r, r] as [string, string])]} />
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search company, contact, rep…" className="w-56 pl-8 pr-3 py-1.5 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search company, contact, rep…" className="w-56 pl-8 pr-3 py-1.5 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
           </div>
           {anyFilter && <button onClick={() => { setClientFilter("all"); setStatusFilter("all"); setRepFilter("all"); setSearch(""); }} className="text-[12px] font-semibold text-slate-500 hover:text-slate-800">Clear</button>}
           <div className="flex-1" />
@@ -262,7 +262,7 @@ export default function MasterMeetingsPage() {
                       className={`transition-colors ${m.projectId ? "hover:bg-[#f6f0ff] cursor-pointer" : "hover:bg-slate-50/60"}`}
                       title={m.projectId ? `Open in ${m.clientLabel}` : "Imported meeting (past client — not linked)"}
                     >
-                      <td><span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold text-[#6800FF] bg-[#f0e6ff]">{m.clientLabel}</span></td>
+                      <td><span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold text-[#C94C1E] bg-[#FEF3EE]">{m.clientLabel}</span></td>
                       <td className="font-medium text-slate-900 max-w-[200px] truncate" title={m.companyName}>{m.companyName || "—"}</td>
                       <td className="text-slate-600">{m.month || "—"}</td>
                       <td className="text-slate-600 tabular-nums">{m.meetingDate || "—"}</td>
@@ -271,10 +271,10 @@ export default function MasterMeetingsPage() {
                       <td className="text-slate-700">{m.salesRep || "—"}</td>
                       <td className="text-slate-600">{OUTREACH_STATUS_LABELS[(m.outreachStatus || "email") as OutreachStatus] || "—"}</td>
                       <td><span className={`inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold border ${statusBadge(m.meetingStatus)}`}>{MEETING_STATUS_LABELS[m.meetingStatus as MeetingStatus] || m.meetingStatus}</span></td>
-                      <td onClick={(e) => e.stopPropagation()}>{m.meetingLink ? <a href={m.meetingLink} target="_blank" rel="noopener noreferrer" className="text-[#6800FF] hover:underline font-medium text-[12px]">Join</a> : <span className="text-slate-300">—</span>}</td>
+                      <td onClick={(e) => e.stopPropagation()}>{m.meetingLink ? <a href={m.meetingLink} target="_blank" rel="noopener noreferrer" className="text-[#C94C1E] hover:underline font-medium text-[12px]">Join</a> : <span className="text-slate-300">—</span>}</td>
                       <td className="text-slate-800 max-w-[160px] truncate" title={m.contactName}>{m.contactName || "—"}</td>
                       <td className="text-slate-500 max-w-[150px] truncate" title={m.contactTitle}>{m.contactTitle || "—"}</td>
-                      <td className="max-w-[190px] truncate" onClick={(e) => e.stopPropagation()}>{m.contactEmail ? <a href={`mailto:${m.contactEmail}`} className="text-[#6800FF] hover:underline">{m.contactEmail}</a> : <span className="text-slate-300">—</span>}</td>
+                      <td className="max-w-[190px] truncate" onClick={(e) => e.stopPropagation()}>{m.contactEmail ? <a href={`mailto:${m.contactEmail}`} className="text-[#C94C1E] hover:underline">{m.contactEmail}</a> : <span className="text-slate-300">—</span>}</td>
                       <td className="text-slate-600 tabular-nums">{m.contactNumber || "—"}</td>
                     </tr>
                   ))}
@@ -291,7 +291,7 @@ export default function MasterMeetingsPage() {
           <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <span className="w-9 h-9 rounded-xl bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><Upload size={17} /></span>
+                <span className="w-9 h-9 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><Upload size={17} /></span>
                 <div>
                   <h3 className="text-[15px] font-bold text-slate-900">Import meetings from Google Sheet</h3>
                   <p className="text-[12px] text-slate-500">Adds meetings across clients from your sheet.</p>
@@ -308,7 +308,7 @@ export default function MasterMeetingsPage() {
                   onChange={(e) => setImportUrl(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter" && !importing) void runImport(); }}
                   placeholder="https://docs.google.com/spreadsheets/d/…"
-                  className="mt-1 w-full px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+                  className="mt-1 w-full px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
                 />
                 <p className="mt-1.5 text-[11px] text-slate-400">Share the sheet with the service account, or set it to &ldquo;Anyone with the link can view&rdquo;.</p>
               </div>
@@ -332,7 +332,7 @@ export default function MasterMeetingsPage() {
 
             <div className="px-5 py-3 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-2">
               <button onClick={() => !importing && setImportOpen(false)} className="px-3.5 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg">{importResult ? "Close" : "Cancel"}</button>
-              <button onClick={runImport} disabled={importing || !importUrl.trim()} className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg">
+              <button onClick={runImport} disabled={importing || !importUrl.trim()} className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg">
                 {importing ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} {importing ? "Importing…" : "Import"}
               </button>
             </div>
@@ -346,7 +346,7 @@ export default function MasterMeetingsPage() {
 function FilterSelect({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: Array<[string, string]> }) {
   const active = value !== "all";
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={`text-[12.5px] font-semibold rounded-lg px-3 py-1.5 focus:outline-none cursor-pointer border transition-colors ${active ? "text-[#6800FF] bg-[#f6f0ff] border-[#6800FF]/30" : "text-slate-600 bg-white border-slate-200 hover:bg-slate-50"}`}>
+    <select value={value} onChange={(e) => onChange(e.target.value)} className={`text-[12.5px] font-semibold rounded-lg px-3 py-1.5 focus:outline-none cursor-pointer border transition-colors ${active ? "text-[#C94C1E] bg-[#f6f0ff] border-[#C94C1E]/30" : "text-slate-600 bg-white border-slate-200 hover:bg-slate-50"}`}>
       {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
     </select>
   );
