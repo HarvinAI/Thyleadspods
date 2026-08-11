@@ -3,6 +3,7 @@ import ClientCampaign from "./models/client-campaign";
 import CampaignSnapshot from "./models/campaign-snapshot";
 import {
   fetchCampaignAnalytics,
+  fetchAllCampaigns,
   fetchCampaignSequences,
   fetchCampaignEmailAccounts,
   fetchCampaignStatistics,
@@ -35,13 +36,33 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
     { upsert: true },
   );
   try {
-    const [analytics, sequencesRaw, accountsRaw, replyMetrics, scheduleRaw] = await Promise.all([
+    const [analyticsRaw, sequencesRaw, accountsRaw, replyMetrics, scheduleRaw, allCampaigns] = await Promise.all([
       fetchCampaignAnalytics(cid).catch(() => null),
       fetchCampaignSequences(cid).catch(() => []),
       fetchCampaignEmailAccounts(cid).catch(() => []),
       getCampaignReplyMetrics(cid).catch(() => ({ uniqueReplyCount: 0, positiveReplyCount: 0 })),
       fetchCampaignSchedule(cid).catch(() => null),
+      fetchAllCampaigns().catch(() => []),
     ]);
+
+    // The campaign card reads its stats from the campaigns-LIST endpoint, while the
+    // per-campaign ANALYTICS endpoint can report different sent/reply counts for the
+    // same campaign. Prefer the LIST numbers for the headline counts so the Campaign
+    // Details view matches the card exactly (fixes the 21% card / 19% detail mismatch).
+    const listRow = ((allCampaigns || []).find((c) => Number(c.id) === Number(cid)) as unknown) as (Record<string, unknown> | undefined);
+    const n = (v: unknown): number | undefined => (v != null && Number.isFinite(Number(v)) ? Number(v) : undefined);
+    const analytics: Record<string, unknown> | null = analyticsRaw ? { ...analyticsRaw } : (listRow ? {} : null);
+    if (analytics && listRow) {
+      for (const k of ["sent_count", "total_count", "open_count", "unique_open_count", "reply_count", "unique_reply_count", "positive_reply_count", "bounce_count", "unsubscribed_count", "click_count", "unique_click_count"] as const) {
+        const lv = n(listRow[k]);
+        if (lv !== undefined) analytics[k] = lv;
+      }
+    }
+    // Keep the separately-stored reply metrics aligned with the same LIST source.
+    const listUniqueReplies = n(listRow?.unique_reply_count) ?? n(listRow?.reply_count);
+    const listPositive = n(listRow?.positive_reply_count);
+    const uniqueReplyCount = listUniqueReplies ?? replyMetrics.uniqueReplyCount;
+    const positiveReplyCount = listPositive ?? replyMetrics.positiveReplyCount;
 
     const sequences = (sequencesRaw || [])
       .map((s) => {
@@ -167,7 +188,7 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
         analytics: safeAnalytics, sequences: safeSequences, emailAccounts: safeEmailAccounts, schedule: scheduleRaw, sequenceBreakup, dailyReach,
         leadSample: leadSample.slice(0, 500), totalLeads: totalLeads || leadSample.length,
         leadStatusCounts: statusCounts, coverageDomains: Array.from(domains),
-        uniqueReplies: replyMetrics.uniqueReplyCount, positiveReplies: replyMetrics.positiveReplyCount,
+        uniqueReplies: uniqueReplyCount, positiveReplies: positiveReplyCount,
         statsSampled, syncedAt: new Date(), syncingAt: null, requestedAt: null, lastError: "",
       } },
     );
