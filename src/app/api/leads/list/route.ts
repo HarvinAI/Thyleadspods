@@ -10,6 +10,7 @@ import InboxThread from "@/lib/models/inbox-thread";
 import ClientCampaign from "@/lib/models/client-campaign";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import { buildAccountLeadLinks } from "@/lib/account-lead-map";
+import { rebuildProjectAccounts } from "@/lib/accounts-collection";
 import { normalizeCategory } from "@/lib/lead-status";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { resyncAllLeadSheets, recordLeadsSyncError } from "@/lib/leads-sync";
@@ -214,7 +215,9 @@ export async function GET(req: NextRequest) {
   // each lead by joining the account↔lead links. Build them if missing.
   const links = await AccountLeadLink.find({ projectId }).select("leadRowId leadId accountId accountDomain name campaignIds campaignNames stage verified dnc addedAt").lean<{ leadRowId: string; leadId: string; accountId: string; accountDomain: string; name?: string; campaignIds?: string[]; campaignNames?: Record<string, string>; stage?: string; verified?: boolean; dnc?: boolean; addedAt?: Date | null }[]>();
   if (links.length === 0 && baseRows.length > 0) {
-    runOnce(`acct-links:${projectId}`, LEADS_SYNC_TTL_MS, () => buildAccountLeadLinks(projectId));
+    runOnce(`acct-links:${projectId}`, LEADS_SYNC_TTL_MS, () => buildAccountLeadLinks(projectId).then(() => rebuildProjectAccounts(projectId)).then(() => undefined));
+  } else if (baseRows.length > 0) {
+    runOnce(`acct-rebuild:${projectId}`, LEADS_SYNC_TTL_MS, () => rebuildProjectAccounts(projectId).then(() => undefined));
   }
   const linkByRow = new Map(links.map((l) => [l.leadRowId, l]));
   const baseStatus = baseRows.map((r) => {
