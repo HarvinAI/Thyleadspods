@@ -29,6 +29,7 @@ import ConfirmDelete from "@/components/confirm-delete";
 import CampaignDetails from "@/components/client/campaign-details";
 import ClientInbox from "@/components/client/client-inbox";
 import ClientLeads from "@/components/client/client-leads";
+import { useColumnWidths } from "@/lib/use-column-widths";
 import LookalikeSection from "@/components/client/lookalike-section";
 import FlipStats from "@/components/flip-stats";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
@@ -3127,16 +3128,17 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   // even when the source sheet had no explicit "added on" column.
   const hasAdded = true;
 
+  const { widths: acctColWidths, startResize: startAcctColResize, isResizing: isAcctColResizing } = useColumnWidths(`acct-col-w:${projectId}`);
   const colWidths = useMemo(() => {
     const w: number[] = [44, 240, 160];
-    for (let i = 0; i < visibleDynamicCols.length; i++) w.push(160);
+    for (let i = 0; i < visibleDynamicCols.length; i++) w.push(acctColWidths[visibleDynamicCols[i].key] || 160);
     if (hasLeadCounts) w.push(110);
     if (hasSubScores) w.push(72, 72, 72, 72);
     if (hasFinal) w.push(96, 120);
     if (hasAdded) w.push(120);
     w.push(48);
     return w;
-  }, [visibleDynamicCols.length, hasLeadCounts, hasSubScores, hasFinal, hasAdded]);
+  }, [visibleDynamicCols, acctColWidths, hasLeadCounts, hasSubScores, hasFinal, hasAdded]);
   const tableMinWidth = useMemo(() => colWidths.reduce((a, b) => a + b, 0), [colWidths]);
 
   const row2Filters: Array<{ label: string; type: "score" | "categorical"; bands?: ScoreBand[]; setBands?: React.Dispatch<React.SetStateAction<ScoreBand[]>>; detectedKey?: string }> = [];
@@ -3339,16 +3341,24 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                         <th
                           key={c.key}
                           rowSpan={hasSubScores ? 2 : 1}
-                          draggable
+                          draggable={!isAcctColResizing}
                           onDragStart={(e) => { acctDragColIdx.current = idx; e.dataTransfer.effectAllowed = "move"; }}
                           onDragOver={(e) => { e.preventDefault(); if (acctDragOverIdx !== idx) setAcctDragOverIdx(idx); }}
                           onDragLeave={() => setAcctDragOverIdx((v) => (v === idx ? null : v))}
                           onDrop={() => { const from = acctDragColIdx.current; acctDragColIdx.current = null; setAcctDragOverIdx(null); if (from !== null) reorderAccountCols(from, idx); }}
                           onDragEnd={() => { acctDragColIdx.current = null; setAcctDragOverIdx(null); }}
                           title="Drag to reorder column"
-                          className={`px-3 py-2.5 text-left align-bottom border-b border-slate-200 whitespace-nowrap min-w-[140px] cursor-move select-none ${acctDragOverIdx === idx ? "bg-violet-50 border-l-2 border-l-[#6800FF]" : ""}`}
+                          className={`relative px-3 py-2.5 text-left align-bottom border-b border-slate-200 whitespace-nowrap cursor-move select-none ${acctDragOverIdx === idx ? "bg-violet-50 border-l-2 border-l-[#6800FF]" : ""}`}
                         >
                           <span className="inline-flex items-center gap-1"><GripVertical size={11} className="text-slate-300 shrink-0" />{c.label}</span>
+                          <span
+                            onMouseDown={startAcctColResize(c.key, acctColWidths[c.key] || 160)}
+                            onClick={(e) => e.stopPropagation()}
+                            draggable={false}
+                            onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                            title="Drag to resize column"
+                            className="absolute top-0 right-0 h-full w-1.5 cursor-col-resize hover:bg-[#6800FF]/40 z-10"
+                          />
                         </th>
                       ))}
                       {hasLeadCounts && (

@@ -10,6 +10,7 @@ import EditRowModal from "@/components/client/edit-row-modal";
 import SheetEmbed from "@/components/client/sheet-embed";
 import { isImportOnlyClient } from "@/lib/client-data";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
+import { useColumnWidths } from "@/lib/use-column-widths";
 import AccountsFiltersModal, { type AccountFilterGroup } from "@/components/client/accounts-filters-modal";
 import CampaignSetupWizard, { type LeadInput } from "@/components/client/campaign-setup-wizard";
 import FlipStats from "@/components/flip-stats";
@@ -260,6 +261,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       })
       .map((x) => x.c);
   }, [data?.columns, data?.hiddenDefaultKeys, orderOverride]);
+
+  const { widths: colWidths, startResize: startColResize, isResizing: isColResizing } = useColumnWidths(`lead-col-w:${projectId}`);
 
   const saveColumnOrder = useCallback(async (order: string[]) => {
     if (!actorEmail) return;
@@ -1153,17 +1156,19 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                   )}
                 </th>
                 {columns.map((c, idx) => {
+                  const w = idx !== 0 ? colWidths[c.key] : undefined;
                   const th = (
                   <th
                     key={c.key}
-                    draggable
+                    draggable={!isColResizing}
                     onDragStart={(e) => { dragColIdx.current = idx; e.dataTransfer.effectAllowed = "move"; }}
                     onDragOver={(e) => { e.preventDefault(); if (dragOverIdx !== idx) setDragOverIdx(idx); }}
                     onDragLeave={() => setDragOverIdx((v) => (v === idx ? null : v))}
                     onDrop={() => { const from = dragColIdx.current; dragColIdx.current = null; setDragOverIdx(null); if (from !== null) reorderColumns(from, idx); }}
                     onDragEnd={() => { dragColIdx.current = null; setDragOverIdx(null); }}
                     title="Drag to reorder column"
-                    className={`px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-r border-slate-200 cursor-move select-none whitespace-nowrap ${idx === 0 ? "sticky left-10 z-30 bg-white w-[230px] min-w-[230px] max-w-[230px]" : "min-w-[160px]"} ${dragOverIdx === idx ? "bg-violet-50 border-l-2 border-l-[#6800FF]" : ""}`}
+                    style={w ? { width: w, minWidth: w, maxWidth: w } : undefined}
+                    className={`relative px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-r border-slate-200 cursor-move select-none whitespace-nowrap ${idx === 0 ? "sticky left-10 z-30 bg-white w-[230px] min-w-[230px] max-w-[230px]" : (w ? "" : "min-w-[160px]")} ${dragOverIdx === idx ? "bg-violet-50 border-l-2 border-l-[#6800FF]" : ""}`}
                   >
                     <span className="inline-flex items-center gap-1.5">
                       <GripVertical size={11} className="text-slate-300 shrink-0" />
@@ -1172,6 +1177,16 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                         <span className="ml-0.5 text-[9px] font-normal text-amber-600 normal-case" title="No matching column found in your sheet. Rename the sheet header to match this label.">· unmapped</span>
                       )}
                     </span>
+                    {idx !== 0 && (
+                      <span
+                        onMouseDown={startColResize(c.key, w || 160)}
+                        onClick={(e) => e.stopPropagation()}
+                        draggable={false}
+                        onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                        title="Drag to resize column"
+                        className="absolute top-0 right-0 h-full w-1.5 cursor-col-resize hover:bg-[#6800FF]/40 z-10"
+                      />
+                    )}
                   </th>
                   );
                   if (idx !== 0) return th;
@@ -1211,6 +1226,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                   </td>
                   {columns.map((c, ci) => {
                     const v = r.extras?.[c.key] || "";
+                    const cw = ci !== 0 ? colWidths[c.key] : undefined;
+                    const cwStyle = cw ? { width: cw, minWidth: cw, maxWidth: cw } : undefined;
                     if (ci === 0) {
                       const st = effectiveLeadStatus(r);
                       return (
@@ -1253,17 +1270,17 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                         </Fragment>
                       );
                     }
-                    if (!v) return <td key={c.key} className="px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 text-slate-300">—</td>;
+                    if (!v) return <td key={c.key} style={cwStyle} className="px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 text-slate-300">—</td>;
                     if (c.type === "url") {
                       const href = v.startsWith("http") ? v : `https://${v}`;
                       return (
-                        <td key={c.key} className="px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 text-[#6800FF] truncate max-w-[280px]">
+                        <td key={c.key} style={cwStyle} className="px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 text-[#6800FF] truncate max-w-[280px]">
                           <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">{v}</a>
                         </td>
                       );
                     }
                     return (
-                      <td key={c.key} className="px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 text-slate-700 truncate max-w-[280px]">{v}</td>
+                      <td key={c.key} style={cwStyle} className="px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 text-slate-700 truncate max-w-[280px]">{v}</td>
                     );
                   })}
                 </tr>
