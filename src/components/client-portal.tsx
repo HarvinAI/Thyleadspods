@@ -277,7 +277,7 @@ export default function ClientPortal() {
     const teamEnabled = base.includes("team");
     // Rest of the client's tabs (Dashboard/Members handled separately below). The
     // LinkedIn Campaign tab only shows when the client has a LinkedIn engine linked.
-    const rest = base.filter((t) => t !== "team" && t !== "orgmembers" && (t !== "linkedin-campaigns" || hasLinkedIn));
+    const rest = base.filter((t) => t !== "team" && t !== "orgmembers" && t !== "settings" && (t !== "linkedin-campaigns" || hasLinkedIn));
     // Superadmin enables "Dashboard" (team) per client; it + the Members tab are for
     // org users only. Dashboard shows to Org Admin (full) and members (their meetings);
     // the Members tab is Org-Admin-only. Both sit first.
@@ -287,7 +287,7 @@ export default function ClientPortal() {
     // Settings (DNC list + invoices) is always available to the main client login,
     // never to invited members.
     const tail: PortalTab[] = isMember ? [] : ["settings"];
-    return [...front, ...rest, ...tail];
+    return Array.from(new Set<PortalTab>([...front, ...rest, ...tail]));
   }, [project, user?.orgRole, hasLinkedIn]);
   // The "Assign to member" control in Meeting Details is only meaningful for an
   // Org Admin who can actually see BOTH the Dashboard and Members tabs — a client

@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import { hasTabAccess } from "@/lib/admin-tabs";
 import { useData } from "@/lib/data-context";
 import { MEETING_STATUS_LABELS, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
+import { isDemoProject } from "@/lib/demo-data";
 import { CalendarClock, Search, Download, ChevronLeft, ChevronRight, Upload, X, Loader2, CheckCircle2, AlertTriangle } from "lucide-react";
 
 const STATUS_BADGE: Record<string, string> = {
@@ -114,6 +115,7 @@ export default function MasterMeetingsPage() {
   const allMeetings = useMemo<MasterMeeting[]>(() => {
     const out: MasterMeeting[] = [];
     for (const [projectId, list] of Object.entries(details || {})) {
+      if (isDemoProject(projectId)) continue;
       const clientLabel = clientNameById.get(projectId) || (list[0]?.clientName ?? projectId);
       for (const d of list) out.push({ ...(d as ClientDetail), projectId, clientLabel });
     }
