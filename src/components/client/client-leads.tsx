@@ -246,7 +246,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
 
   const rows = useMemo(() => data?.rows || [], [data?.rows]);
   const columns = useMemo<LeadColumn[]>(() => {
-    const all = data?.columns || [];
+    const all = (data?.columns || []).filter((c) => c.key !== "website");
     const hidden = new Set(data?.hiddenDefaultKeys || []);
     const visible = all.filter((c) => !hidden.has(c.key));
     if (!orderOverride) return visible;

@@ -22,7 +22,6 @@ export const DEFAULT_LEAD_COLUMNS: LeadColumn[] = [
   { key: "job_title",        label: "Job Title",        type: "text", needles: ["job title", "title", "position", "role", "designation"], system: true },
   { key: "contact_linkedin", label: "Contact LinkedIn", type: "url",  needles: ["contact linkedin", "lead linkedin", "personal linkedin", "linkedin profile", "linkedin url", "li url", "linkedin"], system: true },
   { key: "company_name",     label: "Company Name",     type: "text", needles: ["company name", "company", "organization", "organisation", "account", "employer"], system: true },
-  { key: "website",          label: "Website",          type: "url",  needles: ["company website", "website", "url", "site", "web"], system: true },
   { key: "company_linkedin", label: "Company LinkedIn", type: "url",  needles: ["company linkedin", "company linkedin url", "company li", "org linkedin", "organisation linkedin", "organization linkedin"], system: true },
   { key: "domain",           label: "Domain",           type: "text", needles: ["domain", "website domain", "company domain", "email domain"], system: true },
 ];
@@ -35,7 +34,6 @@ export const LEAD_COLUMN_DISPLAY_ORDER: string[] = [
   "job_title",
   "contact_linkedin",
   "company_name",
-  "website",
   "company_linkedin",
   "domain",
 ];

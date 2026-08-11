@@ -79,7 +79,7 @@ const ACC_ONECAP: PresetColumn[] = [
 // LinkedIn are optional (Company LinkedIn can be mapped from the account).
 const LEAD_DEFAULT: PresetColumn[] = [
   c("Full Name"), c("First Name"), c("Last Name"), c("Email"), c("Job Title"), c("Contact LinkedIn"),
-  c("Company Name"), o("Website"), o("Company LinkedIn"), c("Domain"),
+  c("Company Name"), o("Company LinkedIn"), c("Domain"),
 ];
 
 const LEAD_CLEVERTAP_C4S: PresetColumn[] = [
@@ -88,12 +88,12 @@ const LEAD_CLEVERTAP_C4S: PresetColumn[] = [
 
 const LEAD_XFLOW: PresetColumn[] = [
   c("Full Name"), c("Last Name"), c("First Name"), c("Email"), c("Job Title"), c("Contact LinkedIn"),
-  c("Company Name"), o("Website"), o("Company LinkedIn"), c("Domain"),
+  c("Company Name"), o("Company LinkedIn"), c("Domain"),
 ];
 
 const LEAD_AKAMAI: PresetColumn[] = [
   c("Full Name"), c("First Name"), c("Last Name"), c("Email"), c("Job Title"), c("Contact LinkedIn"),
-  c("Company Name"), o("Website"), o("Company LinkedIn"), c("Domain"),
+  c("Company Name"), o("Company LinkedIn"), c("Domain"),
   o("Phone Number"), o("Secondary Phone Number"), o("Seniority"), o("Department"), o("Sub-department"),
   o("Employee Count"), o("Twitter URL"), o("City"), o("State"), o("Country"),
   o("Company Address"), o("Company City"), o("Company Country"), o("Company Phone Number"),

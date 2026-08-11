@@ -31,6 +31,7 @@ import { LeadAccountsSection } from "@/app/client/[id]/page";
 import ClientTemplatesPortal from "@/components/client/client-templates-portal";
 import ClientTemplates from "@/components/client/client-templates";
 import CampaignDetails from "@/components/client/campaign-details";
+import CampaignIntelligence from "@/components/client/campaign-intelligence";
 import { PageLoader } from "@/components/page-loader";
 import IntakeForm, { emptyAnswers, type IntakeAnswers } from "@/components/onboarding/intake-form";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
@@ -1316,6 +1317,7 @@ type CampaignDetail = {
 type DetailEntry = { loading?: boolean; data?: CampaignDetail; error?: string };
 
 function EditAccessCampaigns({ projectId, clientName, smartlead }: { projectId: string; clientName: string; smartlead: CampaignsSectionProps["smartlead"] }) {
+  const [openLocalId, setOpenLocalId] = useState<string | null>(null);
   const [openSid, setOpenSid] = useState<number | null>(null);
   const [detail, setDetail] = useState<DetailEntry>({});
   useEffect(() => {
@@ -1334,6 +1336,17 @@ function EditAccessCampaigns({ projectId, clientName, smartlead }: { projectId: 
     return () => { off = true; };
   }, [openSid, projectId]);
 
+  if (openLocalId) {
+    return (
+      <CampaignIntelligence
+        campaignId={openLocalId}
+        clientId={projectId}
+        layout="page"
+        onClose={() => setOpenLocalId(null)}
+        onEdit={() => setOpenLocalId(null)}
+      />
+    );
+  }
   if (openSid != null) {
     const summary = smartlead?.campaigns.find((c) => c.campaign_id === openSid) ?? null;
     return <CampaignDetailFullView campaignSummary={summary} detail={detail} onBack={() => setOpenSid(null)} />;
@@ -1342,7 +1355,7 @@ function EditAccessCampaigns({ projectId, clientName, smartlead }: { projectId: 
     <CampaignDetails
       projectId={projectId}
       clientName={clientName}
-      onOpenCampaign={(sid) => { if (sid != null) setOpenSid(sid); }}
+      onOpenCampaign={(sid, localId) => { if (localId) setOpenLocalId(localId); else if (sid != null) setOpenSid(sid); }}
     />
   );
 }
