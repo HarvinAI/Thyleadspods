@@ -1111,8 +1111,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       )}
 
       {(() => {
-        const unmapped = columns.filter((c) => !c.custom && !c.sourceHeader);
         const detected = data?.googleSheet?.detectedHeaders || [];
+        const unmapped = detected.length > 0 ? columns.filter((c) => !c.custom && !c.sourceHeader) : [];
         if (unmapped.length === 0) return null;
         return (
           <div className="mx-4 mt-3 px-3.5 py-2.5 rounded-lg bg-amber-50 border border-amber-200">

@@ -117,6 +117,7 @@ export default function CampaignDetails({
   onConsumedEditId,
   surfacedIds,
   onSurfacedIdsChange,
+  onOpenCampaign,
 }: {
   projectId: string;
   clientName?: string;
@@ -124,6 +125,7 @@ export default function CampaignDetails({
   onConsumedEditId?: () => void;
   surfacedIds?: Array<string | number>;
   onSurfacedIdsChange?: (ids: string[]) => void;
+  onOpenCampaign?: (smartleadCampaignId: number | null, localId?: string) => void;
 }) {
   const { user } = useAuth();
   const router = useRouter();
@@ -502,6 +504,10 @@ export default function CampaignDetails({
   }
 
   function openIntelligence(row: MergedRow) {
+    if (onOpenCampaign) {
+      onOpenCampaign(row.smartleadCampaignId ?? null, row.origin === "local" && row.local ? row.local.id : undefined);
+      return;
+    }
     // Full-page route (client sections sidebar hidden, complete width).
     if (row.origin === "local" && row.local) {
       router.push(`/client/${projectId}/campaigns/${encodeURIComponent(row.local.id)}`);
@@ -609,7 +615,10 @@ export default function CampaignDetails({
       angles: extras.angles || [],
       smartleadCampaignId: s.campaign_id,
     });
-    if (id) router.push(`/client/${projectId}/campaigns/${encodeURIComponent(id)}`);
+    if (id) {
+      if (onOpenCampaign) { onOpenCampaign(s.campaign_id ?? null, id); return; }
+      router.push(`/client/${projectId}/campaigns/${encodeURIComponent(id)}`);
+    }
   }
 
   return (

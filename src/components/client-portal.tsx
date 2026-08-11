@@ -30,6 +30,7 @@ import ClientLeads from "@/components/client/client-leads";
 import { LeadAccountsSection } from "@/app/client/[id]/page";
 import ClientTemplatesPortal from "@/components/client/client-templates-portal";
 import ClientTemplates from "@/components/client/client-templates";
+import CampaignDetails from "@/components/client/campaign-details";
 import { PageLoader } from "@/components/page-loader";
 import IntakeForm, { emptyAnswers, type IntakeAnswers } from "@/components/onboarding/intake-form";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
@@ -288,7 +289,9 @@ export default function ClientPortal() {
     const hasStoredConfig = Array.isArray(stored) && stored.length > 0;
     const settingsAllowed = hasStoredConfig ? base.includes("settings") : true;
     const tail: PortalTab[] = (!isMember && settingsAllowed) ? ["settings"] : [];
-    return Array.from(new Set<PortalTab>([...front, ...rest, ...tail]));
+    const set = new Set<PortalTab>([...front, ...rest, ...tail]);
+    const ORDER: PortalTab[] = ["team", "orgmembers", "meetings", "campaigns", "linkedin-campaigns", "inbox", "leads", "accounts", "watchlist", "lookalike", "intelligence", "templates", "reports", "mailboxes", "onboarding", "settings"];
+    return ORDER.filter((t) => set.has(t));
   }, [project, user?.orgRole, hasLinkedIn]);
   // The "Assign to member" control in Meeting Details is only meaningful for an
   // Org Admin who can actually see BOTH the Dashboard and Members tabs — a client
@@ -716,7 +719,11 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "campaigns" && (
-          <CampaignsSection smartlead={smartlead} loading={smartleadLoading} error={smartleadError} projectId={projectId} />
+          canWrite ? (
+            <EditAccessCampaigns projectId={projectId} clientName={project?.clientName || user.name} smartlead={smartlead} />
+          ) : (
+            <CampaignsSection smartlead={smartlead} loading={smartleadLoading} error={smartleadError} projectId={projectId} />
+          )
         )}
 
         {safeTab === "linkedin-campaigns" && projectId && (
@@ -1307,6 +1314,38 @@ type CampaignDetail = {
 };
 
 type DetailEntry = { loading?: boolean; data?: CampaignDetail; error?: string };
+
+function EditAccessCampaigns({ projectId, clientName, smartlead }: { projectId: string; clientName: string; smartlead: CampaignsSectionProps["smartlead"] }) {
+  const [openSid, setOpenSid] = useState<number | null>(null);
+  const [detail, setDetail] = useState<DetailEntry>({});
+  useEffect(() => {
+    if (openSid == null) return;
+    let off = false;
+    setDetail({ loading: true });
+    (async () => {
+      try {
+        const res = await fetch(`/api/portal/campaign/${openSid}?projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
+        const json = await res.json();
+        if (!off) setDetail(res.ok ? { data: json } : { error: json.error || "Failed to load" });
+      } catch (e) {
+        if (!off) setDetail({ error: e instanceof Error ? e.message : "Network error" });
+      }
+    })();
+    return () => { off = true; };
+  }, [openSid, projectId]);
+
+  if (openSid != null) {
+    const summary = smartlead?.campaigns.find((c) => c.campaign_id === openSid) ?? null;
+    return <CampaignDetailFullView campaignSummary={summary} detail={detail} onBack={() => setOpenSid(null)} />;
+  }
+  return (
+    <CampaignDetails
+      projectId={projectId}
+      clientName={clientName}
+      onOpenCampaign={(sid) => { if (sid != null) setOpenSid(sid); }}
+    />
+  );
+}
 
 function CampaignsSection({ smartlead, loading, error, projectId }: CampaignsSectionProps) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
