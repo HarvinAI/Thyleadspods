@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
-import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown, Settings as SettingsIcon } from "lucide-react";
+import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import CompanyAvatar from "@/components/company-avatar";
@@ -206,6 +206,9 @@ export default function ClientPortal() {
   const [activeTab, setActiveTab] = useState<PortalTab>("meetings");
   const [mountedTabs, setMountedTabs] = useState<Set<PortalTab>>(() => new Set<PortalTab>(["meetings"]));
   const markMounted = useCallback((t: PortalTab) => setMountedTabs((prev) => (prev.has(t) ? prev : new Set(prev).add(t))), []);
+  const [navCollapsed, setNavCollapsed] = useState(false);
+  useEffect(() => { try { setNavCollapsed(localStorage.getItem("portal_sidebar_collapsed") === "1"); } catch { /* ignore */ } }, []);
+  const toggleNav = useCallback(() => setNavCollapsed((v) => { const n = !v; try { localStorage.setItem("portal_sidebar_collapsed", n ? "1" : "0"); } catch { /* ignore */ } return n; }), []);
   useEffect(() => { markMounted(activeTab); }, [activeTab, markMounted]);
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
@@ -617,14 +620,21 @@ export default function ClientPortal() {
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 flex">
-      <aside className="w-60 shrink-0 bg-[#0a0a0a] border-r border-neutral-800 flex flex-col sticky top-0 h-screen">
-        <div className="px-5 py-4 border-b border-neutral-800 flex items-center gap-3">
-          <ClientLogo name={project?.clientName || user.name} size={36} websiteUrl={project?.websiteUrl} logoUrl={project?.logoUrl} />
-          <div className="min-w-0">
-            <p className="text-[14px] font-bold text-white leading-tight truncate">{user.name}</p>
-          </div>
+      <aside className={`${navCollapsed ? "w-16" : "w-60"} shrink-0 bg-[#0a0a0a] border-r border-neutral-800 flex flex-col sticky top-0 h-screen transition-[width] duration-200`}>
+        <div className={`border-b border-neutral-800 flex items-center py-4 ${navCollapsed ? "justify-center px-2" : "gap-3 px-4"}`}>
+          {!navCollapsed && (
+            <>
+              <ClientLogo name={project?.clientName || user.name} size={36} websiteUrl={project?.websiteUrl} logoUrl={project?.logoUrl} />
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] font-bold text-white leading-tight truncate">{user.name}</p>
+              </div>
+            </>
+          )}
+          <button onClick={toggleNav} title={navCollapsed ? "Expand sidebar" : "Collapse sidebar"} className="shrink-0 p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/10 transition-colors">
+            {navCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </button>
         </div>
-        <nav className="flex-1 px-3 py-3 space-y-1">
+        <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
             const active = safeTab === item.key;
             const Icon = item.icon;
@@ -634,15 +644,16 @@ export default function ClientPortal() {
                 onClick={() => { setActiveTab(item.key); }}
                 onMouseEnter={() => markMounted(item.key)}
                 onFocus={() => markMounted(item.key)}
-                className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center justify-between gap-2 transition-colors ${
+                title={navCollapsed ? item.label : undefined}
+                className={`w-full rounded-lg text-sm flex items-center transition-colors ${navCollapsed ? "justify-center px-0 py-2.5" : "text-left px-3 py-2 justify-between gap-2"} ${
                   active ? "bg-[#6800FF] text-white font-semibold shadow-sm" : "text-slate-400 hover:text-white hover:bg-white/5"
                 }`}
               >
-                <span className="inline-flex items-center gap-2">
+                <span className="inline-flex items-center gap-2 min-w-0">
                   <Icon size={15} />
-                  {item.label}
+                  {!navCollapsed && <span className="truncate">{item.label}</span>}
                 </span>
-                {typeof item.count === "number" && (
+                {!navCollapsed && typeof item.count === "number" && (
                   <span className={`text-[10px] tabular-nums rounded px-1.5 py-0.5 ${active ? "bg-white/20 text-white" : "bg-white/10 text-slate-300"}`}>{item.count}</span>
                 )}
               </button>
@@ -652,12 +663,13 @@ export default function ClientPortal() {
         <div className="px-3 pb-3 space-y-1 border-t border-neutral-800 pt-3">
           <button
             onClick={() => setPwOpen(true)}
-            className="w-full inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-400 hover:text-[#a78bfa] hover:bg-white/5 rounded-lg transition-colors"
+            title={navCollapsed ? "Change password" : undefined}
+            className={`w-full inline-flex items-center gap-2 py-2 text-xs font-semibold text-slate-400 hover:text-[#a78bfa] hover:bg-white/5 rounded-lg transition-colors ${navCollapsed ? "justify-center px-0" : "px-3"}`}
           >
-            <KeyRound size={13} /> Change password
+            <KeyRound size={13} /> {!navCollapsed && "Change password"}
           </button>
-          <button onClick={logout} className="w-full inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors">
-            <LogOut size={13} /> Sign out
+          <button onClick={logout} title={navCollapsed ? "Sign out" : undefined} className={`w-full inline-flex items-center gap-2 py-2 text-xs font-semibold text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors ${navCollapsed ? "justify-center px-0" : "px-3"}`}>
+            <LogOut size={13} /> {!navCollapsed && "Sign out"}
           </button>
         </div>
       </aside>
@@ -1319,6 +1331,7 @@ type DetailEntry = { loading?: boolean; data?: CampaignDetail; error?: string };
 function EditAccessCampaigns({ projectId, clientName, smartlead }: { projectId: string; clientName: string; smartlead: CampaignsSectionProps["smartlead"] }) {
   const [openLocalId, setOpenLocalId] = useState<string | null>(null);
   const [openSid, setOpenSid] = useState<number | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
   const [detail, setDetail] = useState<DetailEntry>({});
   useEffect(() => {
     if (openSid == null) return;
@@ -1343,7 +1356,7 @@ function EditAccessCampaigns({ projectId, clientName, smartlead }: { projectId: 
         clientId={projectId}
         layout="page"
         onClose={() => setOpenLocalId(null)}
-        onEdit={() => setOpenLocalId(null)}
+        onEdit={() => { setEditId(openLocalId); setOpenLocalId(null); }}
       />
     );
   }
@@ -1355,6 +1368,8 @@ function EditAccessCampaigns({ projectId, clientName, smartlead }: { projectId: 
     <CampaignDetails
       projectId={projectId}
       clientName={clientName}
+      editCampaignId={editId}
+      onConsumedEditId={() => setEditId(null)}
       onOpenCampaign={(sid, localId) => { if (localId) setOpenLocalId(localId); else if (sid != null) setOpenSid(sid); }}
     />
   );
