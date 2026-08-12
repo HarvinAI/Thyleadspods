@@ -47,15 +47,16 @@ const healthConfig: Record<HealthStatus, { bg: string; text: string; border: str
 
 // Soft, professional chip colors assigned per member (by name) so a row of
 // assigned members reads as distinct people rather than one block of amber.
+// Distinct cool tones only — NOT red/green/yellow (those signal health status) and
+// no purple (off-theme), so a row reads as distinct people without color clashes.
 const MEMBER_CHIP_PALETTE = [
-  "bg-[#FEF3EE] border-[#FBBA93] text-[#832F13]",
   "bg-blue-50 border-blue-200 text-blue-700",
-  "bg-emerald-50 border-emerald-200 text-emerald-700",
-  "bg-rose-50 border-rose-200 text-rose-700",
-  "bg-teal-50 border-teal-200 text-teal-700",
+  "bg-sky-50 border-sky-200 text-sky-700",
   "bg-cyan-50 border-cyan-200 text-cyan-700",
-  "bg-amber-50 border-amber-200 text-amber-800",
-  "bg-slate-100 border-slate-200 text-slate-700",
+  "bg-teal-50 border-teal-200 text-teal-700",
+  "bg-slate-100 border-slate-300 text-slate-700",
+  "bg-blue-100 border-blue-300 text-blue-800",
+  "bg-cyan-100 border-cyan-300 text-cyan-800",
 ];
 function memberChipColor(name: string): string {
   let h = 0;
