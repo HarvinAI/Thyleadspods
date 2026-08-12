@@ -196,7 +196,7 @@ export default function MasterMeetingsPage() {
   const anyFilter = clientFilter !== "all" || statusFilter !== "all" || repFilter !== "all" || !!search.trim();
 
   return (
-    <div className="h-full flex flex-col bg-[#F5F0E6]">
+    <div className="h-full flex flex-col bg-[#F8F8F7]">
       <header className="px-6 pt-6 pb-3 bg-white border-b border-slate-200">
         <p className="text-[12px] font-bold uppercase tracking-wider text-[#C94C1E]">Master Meeting Details</p>
         <h1 className="text-2xl font-bold text-slate-900 mt-0.5">Meetings across all clients</h1>

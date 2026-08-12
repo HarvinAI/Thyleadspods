@@ -61,7 +61,7 @@ export default function MasterLeadsView({ actorEmail, header }: { actorEmail: st
   }
 
   return (
-    <div className="h-full flex flex-col bg-[#F5F0E6]">
+    <div className="h-full flex flex-col bg-[#F8F8F7]">
       <header className="shrink-0 px-6 pt-5 pb-4 bg-white border-b border-slate-200 flex items-center justify-between gap-4 flex-wrap">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">

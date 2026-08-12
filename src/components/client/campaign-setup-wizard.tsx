@@ -289,7 +289,7 @@ export default function CampaignSetupWizard({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#F5F0E6] flex flex-col">
+    <div className="fixed inset-0 z-50 bg-[#F8F8F7] flex flex-col">
       <header className="bg-white border-b border-slate-200 px-5 py-3 flex items-center gap-4">
         <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100" title="Back to campaigns"><ArrowLeft size={18} /></button>
         <div className="h-9 w-9 rounded-xl bg-[#C94C1E] flex items-center justify-center flex-shrink-0"><Megaphone size={16} className="text-white" /></div>

@@ -184,7 +184,7 @@ export default function MasterAccountsPage() {
 
   if (channel === "linkedin") {
     return (
-      <div className="h-full flex flex-col bg-[#F5F0E6]">
+      <div className="h-full flex flex-col bg-[#F8F8F7]">
         <header className="shrink-0 px-6 pt-5 pb-4 bg-white border-b border-slate-200 flex items-center justify-between gap-4">
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2"><Building2 size={18} className="text-[#0a66c2]" /> Master Accounts</h1>
           <ChannelToggle value={channel} onChange={setChannel} />
@@ -199,7 +199,7 @@ export default function MasterAccountsPage() {
   const totals = data?.totals || { accounts: 0, shown: 0, clientsRepresented: 0, sharedAccounts: 0 };
 
   return (
-    <div className="h-full flex flex-col bg-[#F5F0E6]">
+    <div className="h-full flex flex-col bg-[#F8F8F7]">
       <header className="shrink-0 px-6 pt-5 pb-4 bg-white border-b border-slate-200 flex items-center justify-between gap-4 flex-wrap">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">

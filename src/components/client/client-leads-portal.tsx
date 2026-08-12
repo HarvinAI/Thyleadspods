@@ -97,7 +97,7 @@ export default function ClientLeadsPortal({ projectId, clientName }: { projectId
           <table className="border-collapse text-[12.5px] [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0" style={{ minWidth: "100%" }}>
             <thead>
               <tr className="sticky top-0 z-20 bg-white text-slate-700">
-                <th className="sticky left-0 z-30 bg-[#F5F0E6] w-12 h-9 px-2 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">#</th>
+                <th className="sticky left-0 z-30 bg-[#F8F8F7] w-12 h-9 px-2 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">#</th>
                 {columns.map((c) => (
                   <th key={c.key} className="h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-[160px]">{c.label}</th>
                 ))}
@@ -106,7 +106,7 @@ export default function ClientLeadsPortal({ projectId, clientName }: { projectId
             <tbody>
               {filtered.map((r, i) => (
                 <tr key={r.id || i} className="hover:bg-[#f0fbff]">
-                  <td className="sticky left-0 z-10 bg-[#F5F0E6] w-12 h-8 px-2 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums">{i + 1}</td>
+                  <td className="sticky left-0 z-10 bg-[#F8F8F7] w-12 h-8 px-2 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums">{i + 1}</td>
                   {columns.map((c) => {
                     const v = r.extras?.[c.key] || "";
                     if (!v) return <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-slate-300">—</td>;

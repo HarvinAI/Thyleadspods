@@ -61,7 +61,7 @@ export async function sendOtpEmail(to: string, otp: string, type: "verify" | "re
   const subject = subjects[type];
 
   const html = `
-    <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 32px; background: #F5F0E6; border-radius: 16px;">
+    <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 32px; background: #F8F8F7; border-radius: 16px;">
       <div style="text-align: center; margin-bottom: 24px;">
         <h1 style="color: #C94C1E; font-size: 24px; margin: 0;">Thyleads</h1>
       </div>

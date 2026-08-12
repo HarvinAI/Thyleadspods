@@ -157,7 +157,7 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
   const uniqueClicks = a?.unique_click_count || 0;
 
   return (
-    <div className="h-full flex flex-col bg-[#F5F0E6]">
+    <div className="h-full flex flex-col bg-[#F8F8F7]">
       <header className="bg-white border-b border-slate-200">
         <div className="px-6 pt-5 pb-3 flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">

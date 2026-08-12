@@ -535,7 +535,7 @@ export default function ClientPortal() {
 
   if (onboardingTab === "intake" && !intake) {
     return (
-      <div className="min-h-screen bg-[#F5F0E6]">
+      <div className="min-h-screen bg-[#F8F8F7]">
         <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
           <div className="max-w-6xl mx-auto px-6 py-3.5 flex items-center gap-2.5">
             <button onClick={() => setOnboardingTab("none")} className="p-1.5 rounded text-slate-400 hover:bg-slate-100 shrink-0" title="Back to portal">
@@ -554,7 +554,7 @@ export default function ClientPortal() {
   if (onboardingTab === "intake" && intake) {
     const isSubmitted = intake.status === "submitted";
     return (
-      <div className="min-h-screen bg-[#F5F0E6]">
+      <div className="min-h-screen bg-[#F8F8F7]">
         <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
           <div className="max-w-6xl mx-auto px-6 py-3.5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -612,14 +612,14 @@ export default function ClientPortal() {
 
   if (!projectLoaded) {
     return (
-      <div className="min-h-screen bg-[#F5F0E6] flex items-center justify-center">
+      <div className="min-h-screen bg-[#F8F8F7] flex items-center justify-center">
         <PageLoader label="Loading your portal" sublabel="Setting up your workspace" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F0E6] font-sans text-slate-900 flex">
+    <div className="min-h-screen bg-[#F8F8F7] font-sans text-slate-900 flex">
       <aside className={`${navCollapsed ? "w-16" : "w-60"} shrink-0 bg-[#0D0D0C] border-r border-neutral-800 flex flex-col sticky top-0 h-screen transition-[width] duration-200`}>
         <div className={`border-b border-neutral-800 flex items-center py-4 ${navCollapsed ? "justify-center px-2" : "gap-3 px-4"}`}>
           {!navCollapsed && (
@@ -2866,7 +2866,7 @@ function AccountsSection({ groups, columns, loading, error }: { groups: ClientAc
                   ))}
                 </tr>
                 <tr className="sticky top-7 z-20 bg-white text-slate-700">
-                  <th className="sticky left-0 z-30 bg-[#F5F0E6] w-12 h-9 px-2 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">1</th>
+                  <th className="sticky left-0 z-30 bg-[#F8F8F7] w-12 h-9 px-2 border-b border-r border-slate-300 text-[10.5px] font-bold text-center">1</th>
                   <th className="h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-65">Domain</th>
                   <th className="h-9 px-3 border-b border-r border-slate-300 text-left text-[11.5px] font-semibold min-w-80">Company</th>
                   {extraCols.map((c) => (
@@ -2877,7 +2877,7 @@ function AccountsSection({ groups, columns, loading, error }: { groups: ClientAc
               <tbody>
                 {filtered.map((r, i) => (
                   <tr key={`${r.domain}-${i}`} className="hover:bg-[#f0fbff]">
-                    <td className="sticky left-0 z-10 bg-[#F5F0E6] w-12 h-8 px-2 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums">{i + 2}</td>
+                    <td className="sticky left-0 z-10 bg-[#F8F8F7] w-12 h-8 px-2 border-b border-r border-slate-200 text-[10.5px] font-semibold text-slate-500 text-center tabular-nums">{i + 2}</td>
                     <td className="px-3 py-1.5 border-b border-r border-slate-200 text-slate-900 font-medium align-top">
                       <span>{r.domain}</span>
                       {r.variants.length > 0 && (

@@ -71,7 +71,7 @@ export default function OrgTrackingDrawer({ actorEmail, orgId, orgName, onClose 
   return (
     <>
       <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-[60] top-0 right-0 h-full w-full max-w-3xl bg-[#F5F0E6] shadow-2xl flex flex-col">
+      <div className="fixed z-[60] top-0 right-0 h-full w-full max-w-3xl bg-[#F8F8F7] shadow-2xl flex flex-col">
         <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#C94C1E] flex items-center gap-1.5"><Building2 size={12} /> Organization tracking</p>

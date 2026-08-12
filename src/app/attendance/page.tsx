@@ -652,7 +652,7 @@ export default function AttendancePage() {
   const wfhDays = monthRecords.filter((r) => (r as AttendanceRecord & { isWfh?: boolean }).isWfh).length;
 
   return (
-    <div className="min-h-screen bg-[#F5F0E6] p-4 lg:p-6 font-sans text-slate-900">
+    <div className="min-h-screen bg-[#F8F8F7] p-4 lg:p-6 font-sans text-slate-900">
       {canViewAll && (
         <div className="max-w-350 mx-auto mb-4 flex items-center justify-end gap-2">
           {podViewMode && (

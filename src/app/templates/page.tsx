@@ -229,7 +229,7 @@ export default function TemplateLibraryPage() {
 
   if (channel === "linkedin") {
     return (
-      <div className="h-full flex flex-col bg-[#F5F0E6]">
+      <div className="h-full flex flex-col bg-[#F8F8F7]">
         <header className="px-6 pt-6 pb-3 bg-white border-b border-slate-200 flex items-start justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold text-slate-900">Template Library</h1>
@@ -245,7 +245,7 @@ export default function TemplateLibraryPage() {
   }
 
   return (
-    <div className="h-full flex flex-col bg-[#F5F0E6]">
+    <div className="h-full flex flex-col bg-[#F8F8F7]">
       <div className="flex-1 overflow-auto px-6 py-6">
         <div className="space-y-4 max-w-[1400px] mx-auto">
           {/* ── Compact header ── */}

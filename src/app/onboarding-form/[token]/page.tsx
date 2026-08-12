@@ -77,7 +77,7 @@ export default function OnboardingFormPage({ params }: { params: Promise<{ token
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F0E6] font-sans text-slate-900 px-4 py-10 sm:py-16">
+    <div className="min-h-screen bg-[#F8F8F7] font-sans text-slate-900 px-4 py-10 sm:py-16">
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center gap-2.5 mb-8">
           <Image src="/logo.png" alt="Thyleads" width={32} height={32} className="rounded-lg" />

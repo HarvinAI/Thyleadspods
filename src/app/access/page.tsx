@@ -147,7 +147,7 @@ export default function AccessControlPage() {
   if (user && user.role !== "superadmin") return null;
 
   return (
-    <div className="min-h-screen bg-[#F5F0E6] px-6 lg:px-10 py-6">
+    <div className="min-h-screen bg-[#F8F8F7] px-6 lg:px-10 py-6">
       <div className="max-w-6xl mx-auto">
         <div className="flex items-center gap-2.5 mb-1">
           <span className="w-8 h-8 rounded-xl bg-[#C94C1E] text-white flex items-center justify-center"><Shield size={16} /></span>
