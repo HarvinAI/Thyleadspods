@@ -399,7 +399,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                     {list.map((a) => {
                       const ev = a.perCat[s.cat]?.[0];
                       return (
-                        <div key={a.account.domain} className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg border border-slate-100 hover:border-[#C94C1E]/30 hover:bg-violet-50/40 transition-colors">
+                        <div key={a.account.domain} className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg border border-slate-100 hover:border-[#C94C1E]/30 hover:bg-[#FEF3EE]/40 transition-colors">
                           <CompanyAvatar domain={a.account.domain} company={a.account.company} size={26} />
                           <button onClick={() => openAccount(a.account.domain)} className="min-w-0 flex-1 text-left group">
                             <p className="text-[15px] font-semibold text-slate-800 truncate group-hover:text-[#C94C1E] group-hover:underline">{a.account.company || a.account.domain}</p>
@@ -516,7 +516,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                 const ev = evidenceFor(a);
                 const amt = ev ? extractAmount(`${ev.title} ${ev.snippet}`) : "";
                 return (
-                  <tr key={a.account.domain} onClick={() => setDetailAcct(a)} className="border-b border-slate-50 hover:bg-violet-50/40 cursor-pointer">
+                  <tr key={a.account.domain} onClick={() => setDetailAcct(a)} className="border-b border-slate-50 hover:bg-[#FEF3EE]/40 cursor-pointer">
                     <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={checked} onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(a.account.domain)) n.delete(a.account.domain); else n.add(a.account.domain); return n; })} className="h-4 w-4 accent-[#C94C1E]" /></td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-3">

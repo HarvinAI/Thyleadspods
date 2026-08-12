@@ -15,9 +15,9 @@ const STAGE_PALETTE = [
   { dot: "bg-amber-500", text: "text-amber-700", soft: "bg-amber-50", ring: "ring-amber-500/40 border-amber-500" },
   { dot: "bg-sky-500", text: "text-sky-700", soft: "bg-sky-50", ring: "ring-sky-500/40 border-sky-500" },
   { dot: "bg-emerald-500", text: "text-emerald-700", soft: "bg-emerald-50", ring: "ring-emerald-500/40 border-emerald-500" },
-  { dot: "bg-indigo-500", text: "text-indigo-700", soft: "bg-indigo-50", ring: "ring-indigo-500/40 border-indigo-500" },
-  { dot: "bg-violet-500", text: "text-violet-700", soft: "bg-violet-50", ring: "ring-violet-500/40 border-violet-500" },
-  { dot: "bg-fuchsia-500", text: "text-fuchsia-700", soft: "bg-fuchsia-50", ring: "ring-fuchsia-500/40 border-fuchsia-500" },
+  { dot: "bg-[#C94C1E]", text: "text-[#832F13]", soft: "bg-[#FEF3EE]", ring: "ring-[#C94C1E]/40 border-[#C94C1E]" },
+  { dot: "bg-[#C94C1E]", text: "text-[#832F13]", soft: "bg-[#FEF3EE]", ring: "ring-[#C94C1E]/40 border-[#C94C1E]" },
+  { dot: "bg-[#C94C1E]", text: "text-[#832F13]", soft: "bg-[#FEF3EE]", ring: "ring-[#C94C1E]/40 border-[#C94C1E]" },
 ];
 
 export function PipelineFunnel({

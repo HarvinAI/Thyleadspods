@@ -20,14 +20,14 @@ const STAGE_ACCENT: Record<string, string> = {
   amber: "bg-amber-100 text-amber-700 ring-amber-200",
   slate: "bg-slate-100 text-slate-600 ring-slate-200",
   sky: "bg-sky-100 text-sky-700 ring-sky-200",
-  violet: "bg-violet-100 text-violet-700 ring-violet-200",
+  violet: "bg-[#FDDECB] text-[#832F13] ring-[#FBBA93]",
   emerald: "bg-emerald-100 text-emerald-700 ring-emerald-200",
   rose: "bg-rose-100 text-rose-700 ring-rose-200",
 };
 
 function LeadAvatar({ name }: { name: string }) {
   const initials = (name || "?").trim().split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "?";
-  return <span className="w-7 h-7 rounded-full bg-violet-100 text-[#C94C1E] text-[10px] font-bold flex items-center justify-center shrink-0">{initials}</span>;
+  return <span className="w-7 h-7 rounded-full bg-[#FDDECB] text-[#C94C1E] text-[10px] font-bold flex items-center justify-center shrink-0">{initials}</span>;
 }
 
 type SheetTab = { title: string; sheetId: number; rowCount: number; columnCount: number };
@@ -47,7 +47,7 @@ type LeadRow = { id: string; extras: Record<string, string>; leadCode?: string; 
 
 const STATUS_TONE: Record<string, string> = {
   emerald: "bg-emerald-100 text-emerald-700",
-  violet: "bg-violet-100 text-violet-700",
+  violet: "bg-[#FDDECB] text-[#832F13]",
   sky: "bg-sky-100 text-sky-700",
   amber: "bg-amber-100 text-amber-800",
   slate: "bg-slate-100 text-slate-600",
@@ -68,13 +68,13 @@ function effectiveLeadStatus(r: LeadRow): LeadStatusView {
   }
   if (r.inboxDnc) return { key: "inbox_dnc", label: "Inbox DNC", cls: "bg-rose-600 text-white", dot: "bg-white" };
   if (r.accountDnc) return { key: "dnc", label: "DNC", cls: "bg-rose-100 text-rose-700", dot: "bg-rose-500" };
-  if (r.inCampaign) return { key: "in_campaign", label: "In Campaign", cls: "bg-indigo-100 text-indigo-700", dot: "bg-indigo-500" };
+  if (r.inCampaign) return { key: "in_campaign", label: "In Campaign", cls: "bg-[#FDDECB] text-[#832F13]", dot: "bg-[#C94C1E]" };
   return { key: "none", label: "No reply", cls: "bg-slate-100 text-slate-500", dot: "bg-slate-300" };
 }
 
 const STATUS_DOT: Record<string, string> = {
   emerald: "bg-emerald-500",
-  violet: "bg-violet-500",
+  violet: "bg-[#C94C1E]",
   sky: "bg-sky-500",
   amber: "bg-amber-500",
   slate: "bg-slate-400",
@@ -86,7 +86,7 @@ const CARD_TONE: Record<string, { chip: string; bar: string }> = {
   amber: { chip: "bg-amber-100 text-amber-700", bar: "bg-amber-500" },
   slate: { chip: "bg-slate-100 text-slate-600", bar: "bg-slate-400" },
   sky: { chip: "bg-sky-100 text-sky-700", bar: "bg-sky-500" },
-  violet: { chip: "bg-violet-100 text-violet-700", bar: "bg-violet-500" },
+  violet: { chip: "bg-[#FDDECB] text-[#832F13]", bar: "bg-[#C94C1E]" },
   rose: { chip: "bg-rose-100 text-rose-700", bar: "bg-rose-500" },
 };
 
@@ -954,7 +954,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 <button onClick={createCampaignFromSelection} disabled={creatingCampaign || selectedLeadInputs.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-50" title={selectedLeadInputs.length === 0 ? "Select leads with an email" : "Create a new campaign from the selected leads"}>
                   {creatingCampaign ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Create Campaign{selectedLeadInputs.length > 0 ? ` (${selectedLeadInputs.length})` : ""}
                 </button>
-                <button onClick={() => setCampaignOpen(true)} disabled={selectedEmails.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#C94C1E] bg-white border border-[#C94C1E]/40 hover:bg-violet-50 rounded-lg disabled:opacity-50" title={selectedEmails.length === 0 ? "Selected leads have no email" : "Add to an existing campaign"}>
+                <button onClick={() => setCampaignOpen(true)} disabled={selectedEmails.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#C94C1E] bg-white border border-[#C94C1E]/40 hover:bg-[#FEF3EE] rounded-lg disabled:opacity-50" title={selectedEmails.length === 0 ? "Selected leads have no email" : "Add to an existing campaign"}>
                   <Zap size={12} /> Add to Campaign{selectedEmails.length > 0 ? ` (${selectedEmails.length})` : ""}
                 </button>
                 {canRemoveVerified && (
@@ -1168,7 +1168,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     onDragEnd={() => { dragColIdx.current = null; setDragOverIdx(null); }}
                     title="Drag to reorder column"
                     style={w ? { width: w, minWidth: w, maxWidth: w } : undefined}
-                    className={`relative px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-r border-slate-200 cursor-move select-none whitespace-nowrap ${idx === 0 ? "sticky left-10 z-30 bg-white w-[230px] min-w-[230px] max-w-[230px]" : (w ? "" : "min-w-[160px]")} ${dragOverIdx === idx ? "bg-violet-50 border-l-2 border-l-[#C94C1E]" : ""}`}
+                    className={`relative px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-r border-slate-200 cursor-move select-none whitespace-nowrap ${idx === 0 ? "sticky left-10 z-30 bg-white w-[230px] min-w-[230px] max-w-[230px]" : (w ? "" : "min-w-[160px]")} ${dragOverIdx === idx ? "bg-[#FEF3EE] border-l-2 border-l-[#C94C1E]" : ""}`}
                   >
                     <span className="inline-flex items-center gap-1.5">
                       <GripVertical size={11} className="text-slate-300 shrink-0" />
@@ -1209,9 +1209,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 <tr
                   key={r.id || i}
                   ref={(el) => { if (el && r.id) rowRefs.current.set(r.id, el); }}
-                  className={`group transition-colors ${isFocused ? "bg-violet-50 ring-2 ring-inset ring-[#C94C1E]" : isSelected ? "bg-violet-50/40" : "hover:bg-slate-50/70"} ${noLinkedin ? "opacity-55" : ""}`}
+                  className={`group transition-colors ${isFocused ? "bg-[#FEF3EE] ring-2 ring-inset ring-[#C94C1E]" : isSelected ? "bg-[#FEF3EE]/40" : "hover:bg-slate-50/70"} ${noLinkedin ? "opacity-55" : ""}`}
                 >
-                  <td className={`sticky left-0 z-10 w-10 px-3 py-2.5 text-center border-b border-r border-slate-100 border-r-slate-200 ${isSelected || isFocused ? "bg-violet-50" : "bg-white group-hover:bg-slate-50"}`}>
+                  <td className={`sticky left-0 z-10 w-10 px-3 py-2.5 text-center border-b border-r border-slate-100 border-r-slate-200 ${isSelected || isFocused ? "bg-[#FEF3EE]" : "bg-white group-hover:bg-slate-50"}`}>
                     {!readOnly && (
                     <input
                       type="checkbox"
@@ -1232,7 +1232,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       const st = effectiveLeadStatus(r);
                       return (
                         <Fragment key={c.key}>
-                        <td className={`sticky left-10 z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[230px] min-w-[230px] max-w-[230px] ${isSelected || isFocused ? "bg-violet-50" : "bg-white group-hover:bg-slate-50"}`}>
+                        <td className={`sticky left-10 z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[230px] min-w-[230px] max-w-[230px] ${isSelected || isFocused ? "bg-[#FEF3EE]" : "bg-white group-hover:bg-slate-50"}`}>
                           <div className="flex items-center gap-2.5 min-w-0">
                             <LeadAvatar name={v} />
                             <div className="min-w-0 flex-1">
@@ -1251,7 +1251,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                             )}
                           </div>
                         </td>
-                        <td className={`sticky left-[270px] z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[124px] min-w-[124px] max-w-[124px] ${isSelected || isFocused ? "bg-violet-50" : "bg-white group-hover:bg-slate-50"}`}>
+                        <td className={`sticky left-[270px] z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[124px] min-w-[124px] max-w-[124px] ${isSelected || isFocused ? "bg-[#FEF3EE]" : "bg-white group-hover:bg-slate-50"}`}>
                           <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${st.cls}`} title={r.replyStatus?.repliedAt ? `${st.label} · ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : st.label}>
                             <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} /> {st.label}
                           </span>
@@ -1260,7 +1260,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                           {(r.campaigns && r.campaigns.length > 0) ? (
                             <div className="flex flex-wrap gap-1">
                               {r.campaigns.map((c, ci2) => (
-                                <span key={ci2} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 whitespace-nowrap max-w-[200px] truncate" title={c}>
+                                <span key={ci2} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FEF3EE] text-[#832F13] whitespace-nowrap max-w-[200px] truncate" title={c}>
                                   <Zap size={9} className="shrink-0" /> {c}
                                 </span>
                               ))}
@@ -1665,7 +1665,7 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
                 {fields.map((f) => {
                   const sample = String(samplePreview[f.header] ?? "");
                   return (
-                    <div key={f.header} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors ${f.include ? (f.role !== "none" ? "border-[#C94C1E]/50 bg-violet-50/40" : "border-slate-200 bg-white") : "border-slate-200 bg-slate-50/60 opacity-60"}`}>
+                    <div key={f.header} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors ${f.include ? (f.role !== "none" ? "border-[#C94C1E]/50 bg-[#FEF3EE]/40" : "border-slate-200 bg-white") : "border-slate-200 bg-slate-50/60 opacity-60"}`}>
                       <button type="button" onClick={() => patchField(f.header, { include: !f.include })} className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${f.include ? "bg-[#C94C1E] border-[#C94C1E]" : "border-slate-300 bg-white"}`} aria-label={f.include ? "Exclude column" : "Include column"}>
                         {f.include && <Check size={10} className="text-white" strokeWidth={3} />}
                       </button>
@@ -1678,7 +1678,7 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
                         <option value="text">Text</option>
                         <option value="url">URL</option>
                       </select>
-                      <select value={f.role} onChange={(e) => setFieldRole(f.header, e.target.value as LeadSheetField["role"])} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg border focus:outline-none focus:border-[#C94C1E] shrink-0 ${f.role !== "none" ? "border-[#C94C1E] text-[#C94C1E] bg-violet-50" : "border-slate-200 bg-white text-slate-500"}`}>
+                      <select value={f.role} onChange={(e) => setFieldRole(f.header, e.target.value as LeadSheetField["role"])} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg border focus:outline-none focus:border-[#C94C1E] shrink-0 ${f.role !== "none" ? "border-[#C94C1E] text-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 bg-white text-slate-500"}`}>
                         <option value="none">Field</option>
                         <option value="email">Email ✉</option>
                         <option value="website">Website</option>
@@ -2003,7 +2003,7 @@ function LeadsCampaignModal({ actor, projectId, emails, creating, onCreateNew, o
         </div>
         <div className="px-5 py-4 space-y-2">
           {onCreateNew && (
-            <button onClick={onCreateNew} disabled={creating} className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[#C94C1E]/50 text-[#C94C1E] hover:bg-violet-50 text-[12.5px] font-semibold disabled:opacity-50">
+            <button onClick={onCreateNew} disabled={creating} className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[#C94C1E]/50 text-[#C94C1E] hover:bg-[#FEF3EE] text-[12.5px] font-semibold disabled:opacity-50">
               {creating ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Create a new campaign from these leads
             </button>
           )}
@@ -2014,7 +2014,7 @@ function LeadsCampaignModal({ actor, projectId, emails, creating, onCreateNew, o
           ) : (
             <div className="space-y-1 max-h-[300px] overflow-y-auto">
               {campaigns.map((c) => (
-                <button key={c.smartleadCampaignId} onClick={() => setPicked(c.smartleadCampaignId ?? null)} className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-left ${picked === c.smartleadCampaignId ? "border-[#C94C1E] bg-violet-50/50" : "border-slate-200 hover:border-slate-300"}`}>
+                <button key={c.smartleadCampaignId} onClick={() => setPicked(c.smartleadCampaignId ?? null)} className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-left ${picked === c.smartleadCampaignId ? "border-[#C94C1E] bg-[#FEF3EE]/50" : "border-slate-200 hover:border-slate-300"}`}>
                   <span className="text-[13px] font-semibold text-slate-800 truncate">{c.name || "Untitled campaign"}</span>
                   {picked === c.smartleadCampaignId && <Check size={14} className="text-[#C94C1E] shrink-0" />}
                 </button>

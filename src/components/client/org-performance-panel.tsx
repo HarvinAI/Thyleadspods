@@ -154,7 +154,7 @@ export default function OrgPerformancePanel({ actorEmail, onOpenMember }: { proj
                     </td>
                     <td className="px-3 py-4 text-center overflow-hidden">
                       {m.pipeline > 0
-                        ? <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border bg-violet-50 text-[#C94C1E] border-violet-200 tabular-nums">{m.pipeline}</span>
+                        ? <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border bg-[#FEF3EE] text-[#C94C1E] border-[#FBBA93] tabular-nums">{m.pipeline}</span>
                         : <span className="text-xs text-slate-300 tabular-nums">0</span>}
                     </td>
                     <td className="px-3 py-4 overflow-hidden">

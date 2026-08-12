@@ -143,10 +143,10 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
 
         <div className="px-6 py-5 flex-1 overflow-y-auto space-y-5">
           {/* Required format — table view */}
-          <div className="rounded-xl border border-violet-100 bg-violet-50/30 overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-violet-100/70 flex items-center justify-between gap-2">
+          <div className="rounded-xl border border-[#FDDECB] bg-[#FEF3EE]/30 overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-[#FDDECB]/70 flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-[13px] font-bold text-[#C94C1E]"><Info size={14} /> Required Format</span>
-              {presetLabel && <span className="text-[10px] font-bold uppercase tracking-wider text-[#C94C1E] bg-white border border-violet-200 rounded-full px-2 py-0.5">{presetLabel}</span>}
+              {presetLabel && <span className="text-[10px] font-bold uppercase tracking-wider text-[#C94C1E] bg-white border border-[#FBBA93] rounded-full px-2 py-0.5">{presetLabel}</span>}
             </div>
             <div className="px-4 py-3">
               <p className="text-[11.5px] text-slate-600 mb-2.5">

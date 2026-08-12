@@ -463,19 +463,19 @@ export default function PilotDetailView({ pilotId, onBack, canEdit }: { pilotId:
 
 function BucketToggle({ bucket, setBucket, prodCount, testCount }: { bucket: "prod" | "test"; setBucket: (b: "prod" | "test") => void; prodCount: number; testCount: number }) {
   return (
-    <div className="inline-flex items-center bg-white border border-violet-200 rounded-md overflow-hidden text-[11px]">
+    <div className="inline-flex items-center bg-white border border-[#FBBA93] rounded-md overflow-hidden text-[11px]">
       <button
         type="button"
         onClick={() => setBucket("prod")}
-        className={`px-2 py-1 font-semibold ${bucket === "prod" ? "bg-violet-100 text-violet-900" : "text-slate-600 hover:bg-slate-50"}`}
+        className={`px-2 py-1 font-semibold ${bucket === "prod" ? "bg-[#FDDECB] text-[#3D160A]" : "text-slate-600 hover:bg-slate-50"}`}
       >
         Production ({prodCount})
       </button>
-      <div className="w-px bg-violet-200 self-stretch" />
+      <div className="w-px bg-[#FBBA93] self-stretch" />
       <button
         type="button"
         onClick={() => setBucket("test")}
-        className={`px-2 py-1 font-semibold ${bucket === "test" ? "bg-violet-100 text-violet-900" : "text-slate-600 hover:bg-slate-50"}`}
+        className={`px-2 py-1 font-semibold ${bucket === "test" ? "bg-[#FDDECB] text-[#3D160A]" : "text-slate-600 hover:bg-slate-50"}`}
       >
         Test bucket ({testCount})
       </button>
@@ -558,10 +558,10 @@ function AgentAngleTab({ leads, testLeads, canEdit, running, onRegenerate, onTes
   if (activeLeads.length === 0) {
     return (
       <div className="space-y-3">
-        <div className="bg-linear-to-br from-violet-50 to-white border border-violet-200 rounded-lg px-3 py-2.5">
+        <div className="bg-linear-to-br from-[#FEF3EE] to-white border border-[#FBBA93] rounded-lg px-3 py-2.5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="text-xs text-violet-900 inline-flex items-start gap-1.5">
-              <Sparkles size={13} className="mt-0.5 shrink-0 text-violet-700" />
+            <div className="text-xs text-[#3D160A] inline-flex items-start gap-1.5">
+              <Sparkles size={13} className="mt-0.5 shrink-0 text-[#832F13]" />
               <span>
                 <strong>Agent angle</strong> — per-lead personalization combining account observation + person LinkedIn social proof. Each lead gets its own observation, top pain, value angle, and social angle tailored to their ICP role.
               </span>
@@ -579,7 +579,7 @@ function AgentAngleTab({ leads, testLeads, canEdit, running, onRegenerate, onTes
             <button
               onClick={onTest5x5}
               disabled={running}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-600 hover:bg-violet-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-md"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#A93D18] hover:bg-[#832F13] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-md"
             >
               <Play size={12} /> Test 5×5 (25 leads)
             </button>
@@ -591,12 +591,12 @@ function AgentAngleTab({ leads, testLeads, canEdit, running, onRegenerate, onTes
 
   return (
     <div className="space-y-3">
-      <div className="bg-linear-to-br from-violet-50 to-white border border-violet-200 rounded-lg px-3 py-2.5 flex items-center justify-between gap-3 flex-wrap">
-        <div className="text-xs text-violet-900 inline-flex items-start gap-1.5">
-          <Sparkles size={13} className="mt-0.5 shrink-0 text-violet-700" />
+      <div className="bg-linear-to-br from-[#FEF3EE] to-white border border-[#FBBA93] rounded-lg px-3 py-2.5 flex items-center justify-between gap-3 flex-wrap">
+        <div className="text-xs text-[#3D160A] inline-flex items-start gap-1.5">
+          <Sparkles size={13} className="mt-0.5 shrink-0 text-[#832F13]" />
           <span>
             <strong>Agent angle</strong> — per-lead personalization. Each row shows the lead's own observation angle, top pain, value angle, and social angle (from their LinkedIn). Grouped by account; duplicates flagged in red.
-            {running && <span className="block text-[10px] text-violet-700/80 mt-0.5">Pipeline is currently running.</span>}
+            {running && <span className="block text-[10px] text-[#832F13]/80 mt-0.5">Pipeline is currently running.</span>}
           </span>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -607,7 +607,7 @@ function AgentAngleTab({ leads, testLeads, canEdit, running, onRegenerate, onTes
               onClick={onTest5x5}
               disabled={running}
               title={running ? "Pipeline is running — wait or stop it first" : "Run 5 accounts × 5 ICPs = up to 25 personalized leads"}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-violet-600 hover:bg-violet-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-md whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#A93D18] hover:bg-[#832F13] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-md whitespace-nowrap"
             >
               <Play size={12} /> Test 5×5 (25 leads)
             </button>
@@ -631,7 +631,7 @@ function AgentAngleTab({ leads, testLeads, canEdit, running, onRegenerate, onTes
               onClick={onRegenerate}
               disabled={running}
               title={running ? "Pipeline is running" : "Regenerate observations + personalization on top 60 accounts"}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-violet-50 border border-violet-300 text-violet-700 text-xs font-semibold rounded-md whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-[#FEF3EE] border border-[#F48E56] text-[#832F13] text-xs font-semibold rounded-md whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Play size={12} /> Regenerate (60)
             </button>
@@ -688,7 +688,7 @@ function AgentAngleTab({ leads, testLeads, canEdit, running, onRegenerate, onTes
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by company, person, ICP role, or angle text…"
-          className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:border-violet-400 focus:ring-1 focus:ring-violet-200"
+          className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-md focus:outline-none focus:border-[#E56B2C] focus:ring-1 focus:ring-[#FBBA93]"
         />
       </div>
 
@@ -725,7 +725,7 @@ function AgentAngleTab({ leads, testLeads, canEdit, running, onRegenerate, onTes
                           <div className="font-semibold text-slate-900 truncate">{l.fullName || "—"}</div>
                           <div className="text-[10px] text-slate-500 truncate">{l.contactTitle || "—"}</div>
                           {l.icpRole && (
-                            <div className="mt-0.5 inline-flex items-center px-1.5 py-0.5 bg-violet-100 text-violet-700 rounded text-[9px] font-semibold">{l.icpRole}</div>
+                            <div className="mt-0.5 inline-flex items-center px-1.5 py-0.5 bg-[#FDDECB] text-[#832F13] rounded text-[9px] font-semibold">{l.icpRole}</div>
                           )}
                           {l.contactLinkedinUrl && (
                             <a href={l.contactLinkedinUrl} target="_blank" rel="noopener noreferrer" className="block text-[10px] text-blue-600 hover:underline mt-0.5 truncate">LinkedIn</a>
@@ -743,7 +743,7 @@ function AgentAngleTab({ leads, testLeads, canEdit, running, onRegenerate, onTes
                           {l.socialAngle ? l.socialAngle : <span className="text-slate-400 italic">no LinkedIn data</span>}
                           {l.personEvidence && l.personEvidence.length > 0 && (
                             <details className="mt-1">
-                              <summary className="cursor-pointer text-violet-700 font-semibold text-[10px]">person evidence ({l.personEvidence.length})</summary>
+                              <summary className="cursor-pointer text-[#832F13] font-semibold text-[10px]">person evidence ({l.personEvidence.length})</summary>
                               <ul className="mt-0.5 space-y-0.5 list-disc list-inside text-[10px] text-slate-600">
                                 {l.personEvidence.map((e, i) => <li key={i}>{e}</li>)}
                               </ul>
@@ -753,7 +753,7 @@ function AgentAngleTab({ leads, testLeads, canEdit, running, onRegenerate, onTes
                         <td className="px-2.5 py-2 text-slate-600">
                           {l.evidenceList && l.evidenceList.length > 0 ? (
                             <details>
-                              <summary className="cursor-pointer text-violet-700 font-semibold">{l.evidenceList.length}</summary>
+                              <summary className="cursor-pointer text-[#832F13] font-semibold">{l.evidenceList.length}</summary>
                               <ul className="mt-1 space-y-0.5 list-disc list-inside text-[10px] text-slate-600">
                                 {l.evidenceList.map((e, i) => <li key={i}>{e}</li>)}
                               </ul>
@@ -866,7 +866,7 @@ function PipelineProgressBanner({ phases, pilotStatus }: { phases: PhaseState[];
       ? `Just completed: Phase ${lastMeta.number} (${lastMeta.title}) in ${fmtDuration(lastCompleted.durationMs || 0)} →`
       : "Pipeline started →";
     return (
-      <div className="bg-linear-to-br from-blue-50 to-indigo-50 border border-blue-300 rounded-2xl px-4 py-3 ring-1 ring-blue-100">
+      <div className="bg-linear-to-br from-blue-50 to-[#FEF3EE] border border-blue-300 rounded-2xl px-4 py-3 ring-1 ring-blue-100">
         <div className="flex items-center gap-3 flex-wrap">
           <Loader2 size={18} className="text-blue-600 animate-spin shrink-0" />
           <div className="flex-1 min-w-0">
@@ -1428,7 +1428,7 @@ function TestAccountsTab({
             <button
               onClick={onTest5x5}
               disabled={running}
-              className="w-full px-3 py-1.5 bg-violet-600 text-white rounded-md text-xs font-semibold hover:bg-violet-700 disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+              className="w-full px-3 py-1.5 bg-[#A93D18] text-white rounded-md text-xs font-semibold hover:bg-[#832F13] disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
             >
               {running ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
               Test 5×5

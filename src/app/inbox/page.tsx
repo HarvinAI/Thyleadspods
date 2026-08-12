@@ -138,7 +138,7 @@ function categoryStyle(cat: string): { bg: string; text: string; border: string 
                                                        return { bg: "bg-rose-50",    text: "text-rose-700",    border: "border-rose-200" };
   if (/out.*of.*office|ooo|vacation|holiday/.test(v))   return { bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200" };
   if (/interest|positive|book|meeting|qualified|follow/.test(v)) return { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" };
-  if (/info|later/.test(v))                             return { bg: "bg-indigo-50",  text: "text-indigo-700",  border: "border-indigo-200" };
+  if (/info|later/.test(v))                             return { bg: "bg-[#FEF3EE]",  text: "text-[#832F13]",  border: "border-[#FBBA93]" };
   return { bg: "bg-[#FEF3EE]", text: "text-[#C94C1E]", border: "border-[#C94C1E]/20" };
 }
 
@@ -872,7 +872,7 @@ export default function MasterInboxPage() {
                               </span>
                             )}
                             {(() => { const cli = clientByCampaign.get(t.campaignName); return cli ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C94C1E] bg-violet-50 border border-violet-200 rounded-md px-2 py-0.5 truncate max-w-[160px]" title={cli}>
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C94C1E] bg-[#FEF3EE] border border-[#FBBA93] rounded-md px-2 py-0.5 truncate max-w-[160px]" title={cli}>
                                 <span className="truncate">{cli}</span>
                               </span>
                             ) : null; })()}

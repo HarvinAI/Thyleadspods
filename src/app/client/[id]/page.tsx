@@ -686,7 +686,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   <div className="mt-2 flex items-center gap-1 flex-wrap">
                     <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Handled by</span>
                     {project.assignedMembers.map((m) => (
-                      <span key={m} className="inline-flex items-center px-1.5 py-0 bg-violet-50 border border-violet-200 text-violet-700 rounded text-[10px] font-semibold">{m}</span>
+                      <span key={m} className="inline-flex items-center px-1.5 py-0 bg-[#FEF3EE] border border-[#FBBA93] text-[#832F13] rounded text-[10px] font-semibold">{m}</span>
                     ))}
                   </div>
                 )}
@@ -765,7 +765,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <Settings2 size={13} className="shrink-0 text-slate-500" />
                     <span className="font-semibold">Client portal</span>
                   </span>
-                  <span className="text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded bg-violet-50 text-[#C94C1E]">{effectivePortalTabs(project).length}/{CONFIGURABLE_PORTAL_TABS.length}</span>
+                  <span className="text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded bg-[#FEF3EE] text-[#C94C1E]">{effectivePortalTabs(project).length}/{CONFIGURABLE_PORTAL_TABS.length}</span>
                 </button>
                 <p className="text-[10px] text-slate-400 px-2.5 mt-1 leading-snug">
                   Client sees: <span className="text-slate-600">{effectivePortalTabs(project).map((k) => PORTAL_TAB_LABELS[k]).join(", ")}</span>
@@ -969,7 +969,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                             <button
                               type="button"
                               onClick={() => toggleSmartleadId(idStr)}
-                              className={`w-full text-left px-5 py-3 hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 ${checked ? "bg-violet-50/40" : ""}`}
+                              className={`w-full text-left px-5 py-3 hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 ${checked ? "bg-[#FEF3EE]/40" : ""}`}
                             >
                               <div className="min-w-0">
                                 <p className="text-sm font-medium text-slate-900 truncate">{c.name || `Campaign ${c.id}`}</p>
@@ -1260,7 +1260,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                             <CompanyAvatar domain={acctDomain} company={r.companyName} size={22} />
                             <div className="min-w-0">
                               {hasDetail ? (
-                                <button onClick={() => router.push(`/client/${id}/accounts/${encodeURIComponent(acctDomain)}`)} className="text-[#C94C1E] hover:text-indigo-800 hover:underline font-semibold transition-colors text-left truncate block max-w-full" title={`Open ${r.companyName || acctDomain} account`}>
+                                <button onClick={() => router.push(`/client/${id}/accounts/${encodeURIComponent(acctDomain)}`)} className="text-[#C94C1E] hover:text-[#5E220E] hover:underline font-semibold transition-colors text-left truncate block max-w-full" title={`Open ${r.companyName || acctDomain} account`}>
                                   {r.companyName || acctDomain}
                                 </button>
                               ) : (
@@ -1335,12 +1335,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     </td>
                     {!isClevertap && (
                       <td className="px-4 py-3 overflow-hidden">
-                        {r.meetingLink ? <a href={r.meetingLink} target="_blank" rel="noopener noreferrer" className="text-[#C94C1E] hover:text-indigo-800 text-xs font-medium">Join</a> : <span className="text-slate-300">—</span>}
+                        {r.meetingLink ? <a href={r.meetingLink} target="_blank" rel="noopener noreferrer" className="text-[#C94C1E] hover:text-[#5E220E] text-xs font-medium">Join</a> : <span className="text-slate-300">—</span>}
                       </td>
                     )}
                     <td className="px-4 py-3 font-medium text-slate-900 overflow-hidden truncate">{r.contactName}</td>
                     <td className="px-4 py-3 text-slate-500 overflow-hidden truncate">{r.contactTitle}</td>
-                    <td className="px-4 py-3 overflow-hidden truncate"><a href={`mailto:${r.contactEmail}`} className="text-[#C94C1E] hover:text-indigo-800">{r.contactEmail}</a></td>
+                    <td className="px-4 py-3 overflow-hidden truncate"><a href={`mailto:${r.contactEmail}`} className="text-[#C94C1E] hover:text-[#5E220E]">{r.contactEmail}</a></td>
                     <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.contactNumber}</td>
                     {isThyLeads && (
                       <td className="px-4 py-3 overflow-hidden truncate tabular-nums">
@@ -1714,21 +1714,21 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
 const STATUS_BADGE_CLASS: Record<MeetingStatus, string> = {
   scheduled: "bg-amber-50 text-amber-700",
   done: "bg-emerald-50 text-emerald-700",
-  pipeline: "bg-[#FEF3EE] text-indigo-700",
+  pipeline: "bg-[#FEF3EE] text-[#832F13]",
   notInterested: "bg-rose-50 text-rose-700",
   noShow: "bg-slate-100 text-slate-700",
-  signupInitiated: "bg-indigo-50 text-indigo-700",
-  signupCompleted: "bg-violet-50 text-violet-700",
+  signupInitiated: "bg-[#FEF3EE] text-[#832F13]",
+  signupCompleted: "bg-[#FEF3EE] text-[#832F13]",
   demoLinkShared: "bg-cyan-50 text-cyan-700",
-  firstTransactionDone: "bg-fuchsia-50 text-fuchsia-700",
+  firstTransactionDone: "bg-[#FEF3EE] text-[#832F13]",
   postMeetingFollowups: "bg-sky-50 text-sky-700",
-  opportunity: "bg-indigo-50 text-indigo-700",
-  meetingNurture: "bg-violet-50 text-violet-700",
-  contractSent: "bg-fuchsia-50 text-fuchsia-700",
+  opportunity: "bg-[#FEF3EE] text-[#832F13]",
+  meetingNurture: "bg-[#FEF3EE] text-[#832F13]",
+  contractSent: "bg-[#FEF3EE] text-[#832F13]",
   dealWon: "bg-emerald-100 text-emerald-800",
   dealLost: "bg-rose-50 text-rose-700",
   accountsReached: "bg-sky-50 text-sky-700",
-  prospectsReached: "bg-indigo-50 text-indigo-700",
+  prospectsReached: "bg-[#FEF3EE] text-[#832F13]",
   interested: "bg-emerald-50 text-emerald-700",
 };
 
@@ -1743,9 +1743,9 @@ const FILTER_DOT: Record<string, string> = {
   amber: "bg-amber-500",
   blue: "bg-blue-500",
   emerald: "bg-emerald-500",
-  indigo: "bg-indigo-500",
-  violet: "bg-violet-500",
-  fuchsia: "bg-fuchsia-500",
+  indigo: "bg-[#C94C1E]",
+  violet: "bg-[#C94C1E]",
+  fuchsia: "bg-[#C94C1E]",
   rose: "bg-rose-500",
 };
 
@@ -1754,9 +1754,9 @@ const FILTER_RING: Record<string, string> = {
   amber: "ring-amber-500/15 border-amber-500",
   blue: "ring-blue-500/15 border-blue-500",
   emerald: "ring-emerald-500/15 border-emerald-500",
-  indigo: "ring-indigo-500/15 border-indigo-500",
-  violet: "ring-violet-500/15 border-violet-500",
-  fuchsia: "ring-fuchsia-500/15 border-fuchsia-500",
+  indigo: "ring-[#C94C1E]/15 border-[#C94C1E]",
+  violet: "ring-[#C94C1E]/15 border-[#C94C1E]",
+  fuchsia: "ring-[#C94C1E]/15 border-[#C94C1E]",
   rose: "ring-rose-500/15 border-rose-500",
 };
 
@@ -1971,10 +1971,10 @@ const TAG_PALETTE = [
   "bg-amber-100 text-amber-800",
   "bg-emerald-100 text-emerald-700",
   "bg-sky-100 text-sky-700",
-  "bg-violet-100 text-violet-700",
-  "bg-fuchsia-100 text-fuchsia-700",
+  "bg-[#FDDECB] text-[#832F13]",
+  "bg-[#FDDECB] text-[#832F13]",
   "bg-teal-100 text-teal-700",
-  "bg-indigo-100 text-indigo-700",
+  "bg-[#FDDECB] text-[#832F13]",
 ];
 
 function tagChipClass(tag: string): string {
@@ -2055,7 +2055,7 @@ function CompanyAvatar({ domain, company, size = 32 }: { domain: string; company
   if (!src || errored) {
     return (
       <span
-        className="shrink-0 rounded-md bg-gradient-to-br from-violet-100 to-indigo-100 text-violet-700 inline-flex items-center justify-center font-bold"
+        className="shrink-0 rounded-md bg-gradient-to-br from-[#FDDECB] to-[#FDDECB] text-[#832F13] inline-flex items-center justify-center font-bold"
         style={{ width: size, height: size, fontSize: Math.round(size * 0.34) }}
       >
         {initials}
@@ -2121,12 +2121,12 @@ function StatCard({ label, value, pct, accent, icon: Icon, active, onClick, sub 
   sub?: string;
 }) {
   const accentMap: Record<string, { chip: string; bar: string }> = {
-    violet: { chip: "bg-violet-100 text-violet-700", bar: "bg-violet-500" },
+    violet: { chip: "bg-[#FDDECB] text-[#832F13]", bar: "bg-[#C94C1E]" },
     emerald: { chip: "bg-emerald-100 text-emerald-700", bar: "bg-emerald-500" },
     sky: { chip: "bg-sky-100 text-sky-700", bar: "bg-sky-500" },
     amber: { chip: "bg-amber-100 text-amber-700", bar: "bg-amber-500" },
     rose: { chip: "bg-rose-100 text-rose-700", bar: "bg-rose-500" },
-    indigo: { chip: "bg-indigo-100 text-indigo-700", bar: "bg-indigo-500" },
+    indigo: { chip: "bg-[#FDDECB] text-[#832F13]", bar: "bg-[#C94C1E]" },
     slate: { chip: "bg-slate-200 text-slate-700", bar: "bg-slate-500" },
   };
   const a = accentMap[accent];
@@ -2156,7 +2156,7 @@ type ReplyStatus = { key: string; label: string; tone: string; repliedAt?: strin
 
 const STATUS_TONE: Record<string, string> = {
   emerald: "bg-emerald-100 text-emerald-700",
-  violet: "bg-violet-100 text-violet-700",
+  violet: "bg-[#FDDECB] text-[#832F13]",
   sky: "bg-sky-100 text-sky-700",
   amber: "bg-amber-100 text-amber-800",
   slate: "bg-slate-100 text-slate-600",
@@ -3348,7 +3348,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                           onDrop={() => { const from = acctDragColIdx.current; acctDragColIdx.current = null; setAcctDragOverIdx(null); if (from !== null) reorderAccountCols(from, idx); }}
                           onDragEnd={() => { acctDragColIdx.current = null; setAcctDragOverIdx(null); }}
                           title="Drag to reorder column"
-                          className={`relative px-3 py-2.5 text-left align-bottom border-b border-slate-200 whitespace-nowrap cursor-move select-none ${acctDragOverIdx === idx ? "bg-violet-50 border-l-2 border-l-[#C94C1E]" : ""}`}
+                          className={`relative px-3 py-2.5 text-left align-bottom border-b border-slate-200 whitespace-nowrap cursor-move select-none ${acctDragOverIdx === idx ? "bg-[#FEF3EE] border-l-2 border-l-[#C94C1E]" : ""}`}
                         >
                           <span className="inline-flex items-center gap-1"><GripVertical size={11} className="text-slate-300 shrink-0" />{c.label}</span>
                           <span
@@ -3396,7 +3396,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                       const isSelected = selected.has(r.domain);
                       const dt = formatAddedOn(r.addedOn);
                       return (
-                        <tr key={r.domain} data-index={vrow.index} ref={rowVirtualizer.measureElement} className={`group transition-colors ${isSelected ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}>
+                        <tr key={r.domain} data-index={vrow.index} ref={rowVirtualizer.measureElement} className={`group transition-colors ${isSelected ? "bg-[#FEF3EE]/40" : "hover:bg-slate-50/70"}`}>
                           <td className={`relative px-3 py-3 text-center border-b border-slate-100 ${isSelected ? "before:absolute before:left-0 before:top-0 before:bottom-0 before:w-0.5 before:bg-[#C94C1E]" : ""}`}>
                             {!readOnly && <input type="checkbox" checked={isSelected} onChange={() => toggleAccountRow(r.domain)} className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]" />}
                           </td>
@@ -3407,7 +3407,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                                 <div className="flex items-center gap-1.5 flex-wrap cursor-pointer group/acct" onClick={() => openAccountDetail(r.domain)} title="View account detail">
                                   <p className="text-[13px] font-semibold text-slate-900 truncate group-hover/acct:text-[#C94C1E]">{r.company || r.domain}</p>
                                   {hasFinal && r.band === "high" && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800"><Sparkles size={8} /> Hot</span>}
-                                  {r.inCampaign && <span title={r.campaignName ? `In campaign: ${r.campaignName}` : "In a campaign"} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700"><Zap size={8} /> {r.campaignName || "Active"}</span>}
+                                  {r.inCampaign && <span title={r.campaignName ? `In campaign: ${r.campaignName}` : "In a campaign"} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-[#FDDECB] text-[#832F13]"><Zap size={8} /> {r.campaignName || "Active"}</span>}
                                   {r.replyStatus && <span title={r.replyStatus.repliedAt ? `Replied ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : "Replied"} className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${STATUS_TONE[r.replyStatus.tone] || STATUS_TONE.sky}`}><Mail size={8} /> {r.replyStatus.label}</span>}
                                   {r.verified && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700"><BadgeCheck size={8} /> Verified</span>}
                                   {r.dnc && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700"><Ban size={8} /> DNC</span>}
@@ -3417,7 +3417,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                                   {(r.variantDomains?.length ?? 0) > 0 && (
                                     <button
                                       onClick={() => setExpandedGroups((prev) => { const n = new Set(prev); if (n.has(r.domain)) n.delete(r.domain); else n.add(r.domain); return n; })}
-                                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold text-[#C94C1E] bg-violet-50 hover:bg-violet-100 whitespace-nowrap"
+                                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] whitespace-nowrap"
                                       title="Show grouped domains"
                                     >
                                       +{r.variantDomains!.length} domain{r.variantDomains!.length === 1 ? "" : "s"}
@@ -3457,7 +3457,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                                 </span>
                               ))}
                               {!readOnly ? (
-                              <button onClick={() => openTagModal(r.memberDomains || [r.domain])} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold text-slate-400 hover:text-[#C94C1E] hover:bg-violet-50 border border-dashed border-slate-200" title="Add tag">
+                              <button onClick={() => openTagModal(r.memberDomains || [r.domain])} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold text-slate-400 hover:text-[#C94C1E] hover:bg-[#FEF3EE] border border-dashed border-slate-200" title="Add tag">
                                 <Plus size={9} />{(r.tags || []).length === 0 ? "Tag" : ""}
                               </button>
                               ) : ((r.tags || []).length === 0 && <span className="text-slate-300 text-[11.5px]">—</span>)}
@@ -3515,7 +3515,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                                 });
                                 setRowMenuDomain(r.domain);
                               }}
-                              className="p-1.5 rounded-md text-slate-400 hover:text-[#C94C1E] hover:bg-violet-50 transition-colors"
+                              className="p-1.5 rounded-md text-slate-400 hover:text-[#C94C1E] hover:bg-[#FEF3EE] transition-colors"
                               title="Row actions"
                             >
                               <MoreVertical size={14} />
@@ -3825,7 +3825,7 @@ function AccountsAddToCampaignModal({
             <ul className="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-[300px] overflow-y-auto">
               {campaigns.map((c) => (
                 <li key={c.id}>
-                  <label className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer ${picked === c.smartleadCampaignId ? "bg-violet-50" : "hover:bg-slate-50"}`}>
+                  <label className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer ${picked === c.smartleadCampaignId ? "bg-[#FEF3EE]" : "hover:bg-slate-50"}`}>
                     <input type="radio" name="campaign" checked={picked === c.smartleadCampaignId} onChange={() => setPicked(c.smartleadCampaignId)} className="accent-[#C94C1E]" />
                     <div className="min-w-0">
                       <p className="text-[13px] font-semibold text-slate-900 truncate">{c.name}</p>
@@ -3950,7 +3950,7 @@ function DailyGrowthPanel({ projectId, refreshKey }: { projectId: string; refres
                     <div key={d.date} className="flex-1 min-w-0 flex flex-col items-center justify-end group">
                       <div
                         className={`w-full rounded-t transition-all ${
-                          d.newDomains === 0 ? "bg-slate-200" : isToday ? "bg-[#C94C1E]" : "bg-violet-300 group-hover:bg-violet-400"
+                          d.newDomains === 0 ? "bg-slate-200" : isToday ? "bg-[#C94C1E]" : "bg-[#F48E56] group-hover:bg-[#E56B2C]"
                         }`}
                         style={{ height: `${Math.max(4, h)}%` }}
                         title={`${d.date} · +${d.newDomains} new (total ${d.uniqueDomains})`}
@@ -4332,7 +4332,7 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
                 {fields.map((f) => {
                   const sample = String(samplePreview[f.header] ?? "");
                   return (
-                    <div key={f.header} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors ${f.include ? (f.role === "domain" ? "border-[#C94C1E]/50 bg-violet-50/40" : "border-slate-200 bg-white") : "border-slate-200 bg-slate-50/60 opacity-60"}`}>
+                    <div key={f.header} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors ${f.include ? (f.role === "domain" ? "border-[#C94C1E]/50 bg-[#FEF3EE]/40" : "border-slate-200 bg-white") : "border-slate-200 bg-slate-50/60 opacity-60"}`}>
                       <button type="button" onClick={() => patchField(f.header, { include: !f.include })} className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${f.include ? "bg-[#C94C1E] border-[#C94C1E]" : "border-slate-300 bg-white"}`} aria-label={f.include ? "Exclude column" : "Include column"}>
                         {f.include && <Check size={10} className="text-white" strokeWidth={3} />}
                       </button>
@@ -4346,7 +4346,7 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
                         <option value="number">Number</option>
                         <option value="url">URL</option>
                       </select>
-                      <select value={f.role} onChange={(e) => setFieldRole(f.header, e.target.value as SheetField["role"])} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg border focus:outline-none focus:border-[#C94C1E] shrink-0 ${f.role === "domain" ? "border-[#C94C1E] text-[#C94C1E] bg-violet-50" : f.role === "company" ? "border-slate-300 text-slate-700 bg-slate-50" : "border-slate-200 bg-white text-slate-500"}`}>
+                      <select value={f.role} onChange={(e) => setFieldRole(f.header, e.target.value as SheetField["role"])} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg border focus:outline-none focus:border-[#C94C1E] shrink-0 ${f.role === "domain" ? "border-[#C94C1E] text-[#C94C1E] bg-[#FEF3EE]" : f.role === "company" ? "border-slate-300 text-slate-700 bg-slate-50" : "border-slate-200 bg-white text-slate-500"}`}>
                         <option value="none">Field</option>
                         <option value="domain">Domain ★</option>
                         <option value="company">Company</option>
@@ -4575,7 +4575,7 @@ function ManageColumnsModal({ actor, projectId, current, onClose, onSaved }: {
                     onClick={() => toggleCatalog(col)}
                     className={`flex items-center justify-between px-3 py-2 rounded-lg border text-left transition-colors ${
                       on
-                        ? "bg-violet-50 border-violet-200 text-violet-900"
+                        ? "bg-[#FEF3EE] border-[#FBBA93] text-[#3D160A]"
                         : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
                     }`}
                   >
@@ -4702,7 +4702,7 @@ function LeadsCell({ count, leads, onOpenLead }: { count: number; leads: LeadRef
           <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100">{count} lead{count === 1 ? "" : "s"} · click to open</p>
           <div className="max-h-[280px] overflow-y-auto py-1">
             {leads.slice(0, 50).map((l) => (
-              <button key={l.id} onClick={() => onOpenLead(l.id)} className="w-full text-left px-3 py-1.5 hover:bg-violet-50 group/lead">
+              <button key={l.id} onClick={() => onOpenLead(l.id)} className="w-full text-left px-3 py-1.5 hover:bg-[#FEF3EE] group/lead">
                 <span className="block text-[12px] font-semibold text-slate-800 group-hover/lead:text-[#C94C1E] truncate">{l.name}</span>
                 {l.title && <span className="block text-[10.5px] text-slate-500 truncate">{l.title}</span>}
               </button>
@@ -4842,7 +4842,7 @@ function WatchlistPickerModal({ actor, projectId, targetDomains, onClose, onAdde
             ) : (
               <div className="space-y-1 max-h-[240px] overflow-y-auto">
                 {lists.map((w) => (
-                  <button key={w.id} onClick={() => void addTo(w.id)} disabled={busy} className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 hover:border-[#C94C1E] hover:bg-violet-50/40 text-left disabled:opacity-50">
+                  <button key={w.id} onClick={() => void addTo(w.id)} disabled={busy} className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 hover:border-[#C94C1E] hover:bg-[#FEF3EE]/40 text-left disabled:opacity-50">
                     <span className="inline-flex items-center gap-2 min-w-0"><Star size={12} className="text-amber-400 shrink-0" /><span className="text-[13px] font-semibold text-slate-800 truncate">{w.name}</span></span>
                     <span className="text-[11px] font-semibold text-slate-400 tabular-nums shrink-0">{w.count}</span>
                   </button>
@@ -5032,7 +5032,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
         {WIZARD_STEPS.map((s) => {
           const active = step === s.n; const done = step > s.n; const reachable = stepReachable(s.n);
           return (
-            <button key={s.n} disabled={!reachable} onClick={() => reachable && setStep(s.n)} className={`flex-1 min-w-[148px] inline-flex items-center gap-2 px-3 py-2 rounded-lg text-[12.5px] font-semibold transition-colors ${active ? "bg-[#C94C1E] text-white" : done ? "text-[#C94C1E] hover:bg-violet-50" : reachable ? "text-slate-600 hover:bg-slate-50" : "text-slate-300 cursor-not-allowed"}`}>
+            <button key={s.n} disabled={!reachable} onClick={() => reachable && setStep(s.n)} className={`flex-1 min-w-[148px] inline-flex items-center gap-2 px-3 py-2 rounded-lg text-[12.5px] font-semibold transition-colors ${active ? "bg-[#C94C1E] text-white" : done ? "text-[#C94C1E] hover:bg-[#FEF3EE]" : reachable ? "text-slate-600 hover:bg-slate-50" : "text-slate-300 cursor-not-allowed"}`}>
               <span className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-bold shrink-0 ${active ? "bg-white text-[#C94C1E]" : done ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-slate-400"}`}>{done ? <Check size={12} /> : s.n}</span>
               <span className="truncate">{s.label}</span>
             </button>
@@ -5125,7 +5125,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
                     const on = icpRoles.has(cat.label);
                     const cnt = roleCount[cat.label];
                     return (
-                      <button key={cat.label} onClick={() => toggleRole(cat.label)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold border ${on ? "border-[#C94C1E] bg-violet-50 text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                      <button key={cat.label} onClick={() => toggleRole(cat.label)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold border ${on ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
                         {on && <Check size={12} />} {cat.label}{hasAnyTitle && cnt != null ? <span className="text-[10.5px] text-slate-400">{cnt}</span> : null}
                       </button>
                     );
@@ -5148,7 +5148,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
                     {filteredTitleOptions.map((t) => {
                       const on = icpTitles.has(t.value);
                       return (
-                        <button key={t.value} onClick={() => toggleIcp(t.value)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold border ${on ? "border-[#C94C1E] bg-violet-50 text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                        <button key={t.value} onClick={() => toggleIcp(t.value)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold border ${on ? "border-[#C94C1E] bg-[#FEF3EE] text-[#C94C1E]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
                           {on && <Check size={12} />} {t.value} <span className="text-[10.5px] text-slate-400">{t.count}</span>
                         </button>
                       );
@@ -5197,7 +5197,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
                     const selectable = !!(c.email || c.linkedin);
                     const sel = selectable && selectedLeads.has(key);
                     return (
-                      <tr key={c.leadId || key || i} className={`${sel ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}>
+                      <tr key={c.leadId || key || i} className={`${sel ? "bg-[#FEF3EE]/40" : "hover:bg-slate-50/70"}`}>
                         <td className="w-10 px-3 py-2 text-center border-b border-slate-100">
                           <input type="checkbox" disabled={!selectable} checked={sel} onChange={() => selectable && toggleLead(key)} className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E] disabled:opacity-30" />
                         </td>

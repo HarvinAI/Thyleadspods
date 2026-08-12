@@ -220,7 +220,7 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
                   const disabled = !dimCol[d.key];
                   const Icon = d.icon;
                   return (
-                    <button key={d.key} onClick={() => !disabled && toggleDim(d.key)} disabled={disabled} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${on ? "bg-violet-50 text-[#C94C1E]" : "text-slate-600 hover:bg-slate-50"} ${disabled ? "opacity-40 cursor-not-allowed" : ""}`}>
+                    <button key={d.key} onClick={() => !disabled && toggleDim(d.key)} disabled={disabled} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${on ? "bg-[#FEF3EE] text-[#C94C1E]" : "text-slate-600 hover:bg-slate-50"} ${disabled ? "opacity-40 cursor-not-allowed" : ""}`}>
                       <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[#C94C1E] border-[#C94C1E]" : "border-slate-300"}`}>{on && <Check size={10} className="text-white" strokeWidth={3} />}</span>
                       <Icon size={13} /> {d.label}
                     </button>
@@ -270,7 +270,7 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
                 const reg = dimCol.region ? String(a.extras?.[dimCol.region] ?? "").trim() : "";
                 const name = a.company || titleCase(norm(a.domain).split(".")[0]);
                 return (
-                  <div key={a.domain} className={`flex items-center gap-3 px-5 py-3 ${sel ? "bg-violet-50/40" : "hover:bg-slate-50"}`}>
+                  <div key={a.domain} className={`flex items-center gap-3 px-5 py-3 ${sel ? "bg-[#FEF3EE]/40" : "hover:bg-slate-50"}`}>
                     <input type="checkbox" checked={sel} onChange={() => toggleOne(a.domain)} className="w-4 h-4 accent-[#C94C1E] shrink-0" />
                     <button onClick={() => openAccount(a.domain)} className="flex items-center gap-3 min-w-0 flex-1 text-left group">
                       <img src={`https://logo.clearbit.com/${norm(a.domain)}`} alt="" className="w-9 h-9 rounded-lg object-contain bg-slate-100 shrink-0" onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }} />
@@ -282,7 +282,7 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
                         <div className="text-[12px] text-slate-500 truncate mt-0.5">{[cat, reg].filter(Boolean).join(" · ") || "—"}</div>
                       </div>
                     </button>
-                    {cat && <span className="shrink-0 px-2.5 py-1 rounded-md text-[11px] font-semibold text-[#C94C1E] border border-[#C94C1E]/30 bg-violet-50 whitespace-nowrap">{cat}</span>}
+                    {cat && <span className="shrink-0 px-2.5 py-1 rounded-md text-[11px] font-semibold text-[#C94C1E] border border-[#C94C1E]/30 bg-[#FEF3EE] whitespace-nowrap">{cat}</span>}
                   </div>
                 );
               })}
@@ -391,7 +391,7 @@ function LookalikeWatchlistPicker({ actor, projectId, targetDomains, onClose, on
             ) : (
               <div className="space-y-1 max-h-[240px] overflow-y-auto">
                 {lists.map((w) => (
-                  <button key={w.id} onClick={() => void addTo(w.id)} disabled={busy} className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 hover:border-[#C94C1E] hover:bg-violet-50/40 text-left disabled:opacity-50">
+                  <button key={w.id} onClick={() => void addTo(w.id)} disabled={busy} className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 hover:border-[#C94C1E] hover:bg-[#FEF3EE]/40 text-left disabled:opacity-50">
                     <span className="inline-flex items-center gap-2 min-w-0"><Star size={12} className="text-amber-400 shrink-0" /><span className="text-[13px] font-semibold text-slate-800 truncate">{w.name}</span></span>
                     <span className="text-[11px] font-semibold text-slate-400 tabular-nums shrink-0">{w.count}</span>
                   </button>

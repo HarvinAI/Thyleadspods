@@ -604,8 +604,8 @@ const STATUS_STYLES: Record<IntakeStatus, StatusStyle> = {
   },
   sent: {
     label: "Sent",
-    badge: "bg-violet-50 text-violet-700",
-    iconBg: "bg-violet-50 text-[#C94C1E]",
+    badge: "bg-[#FEF3EE] text-[#832F13]",
+    iconBg: "bg-[#FEF3EE] text-[#C94C1E]",
     Icon: Send,
   },
   in_progress: {

@@ -281,7 +281,7 @@ export default function MasterMailboxesPage() {
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="min-w-0">
             <div className="inline-flex items-center gap-2">
-              <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-100 to-indigo-100 text-[#C94C1E] inline-flex items-center justify-center"><Mail size={16} /></span>
+              <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FDDECB] to-[#FDDECB] text-[#C94C1E] inline-flex items-center justify-center"><Mail size={16} /></span>
               <div>
                 <h1 className="text-[19px] font-bold text-slate-900 leading-tight">Master Infra</h1>
                 <p className="text-[10.5px] text-slate-500 leading-tight">
@@ -350,7 +350,7 @@ export default function MasterMailboxesPage() {
             <PanelCard title="Warm-up status" icon={Flame} accentBg="bg-orange-50" accentText="text-orange-700">
               <WarmupSplit active={totals.warmupActive} complete={totals.warmupComplete} total={totals.mailboxes} onSelect={setWarmupFilter} current={warmupFilter} />
             </PanelCard>
-            <PanelCard title="Provider mix" icon={Mail} accentBg="bg-violet-50" accentText="text-[#C94C1E]">
+            <PanelCard title="Provider mix" icon={Mail} accentBg="bg-[#FEF3EE]" accentText="text-[#C94C1E]">
               <ProviderBars
                 google={providerBreakdown.google}
                 microsoft={providerBreakdown.microsoft}
@@ -511,7 +511,7 @@ function HeadlineCard({ totals, healthyPct, coveragePct, utilizationPct, onFilte
   const safeUtil = Math.min(100, Math.max(0, utilizationPct));
   return (
     <div className="lg:col-span-3 bg-white border border-slate-200 rounded-xl p-5 shadow-sm relative overflow-hidden">
-      <div className="absolute -top-12 -right-12 w-48 h-48 rounded-full bg-gradient-to-br from-violet-100/40 to-indigo-100/40 blur-2xl pointer-events-none" />
+      <div className="absolute -top-12 -right-12 w-48 h-48 rounded-full bg-gradient-to-br from-[#FDDECB]/40 to-[#FDDECB]/40 blur-2xl pointer-events-none" />
       <div className="relative flex items-start justify-between gap-4 flex-wrap">
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total mailboxes</p>
@@ -730,7 +730,7 @@ function ProviderBars({ google, microsoft, other, active, onSelect }: { google: 
 function BarList({ items, accent, active, onClick }: { items: Array<{ label: string; value: number }>; accent: "violet" | "sky" | "amber"; active?: string; onClick?: (label: string) => void }) {
   if (items.length === 0) return <p className="text-[11.5px] text-slate-400">No data.</p>;
   const max = Math.max(1, ...items.map((i) => i.value));
-  const accentBg: Record<string, string> = { violet: "bg-violet-500", sky: "bg-sky-500", amber: "bg-amber-500" };
+  const accentBg: Record<string, string> = { violet: "bg-[#C94C1E]", sky: "bg-sky-500", amber: "bg-amber-500" };
   return (
     <ul className="space-y-1.5">
       {items.map((it) => {
@@ -772,7 +772,7 @@ function ClientChips({ items, active, onClick }: { items: Array<{ projectId: str
 
 function ActiveChip({ label, onClear }: { label: string; onClear: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-violet-50 border border-violet-200 text-violet-700 text-[10.5px] font-semibold">
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FEF3EE] border border-[#FBBA93] text-[#832F13] text-[10.5px] font-semibold">
       {label}
       <button onClick={onClear} className="hover:text-rose-600">×</button>
     </span>
@@ -885,7 +885,7 @@ function MailboxTable({ mailboxes, actorEmail, onAfterUnblock, notifiedAt, onAft
                     const stale = Date.now() - ts > 24 * 60 * 60_000;
                     return (
                       <span
-                        className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold ${stale ? "bg-amber-50 text-amber-700" : "bg-violet-50 text-[#C94C1E]"}`}
+                        className={`mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold ${stale ? "bg-amber-50 text-amber-700" : "bg-[#FEF3EE] text-[#C94C1E]"}`}
                         title={`Notified ${new Date(ts).toLocaleString()}${stale ? " — over 24h ago, consider re-notifying" : ""}`}
                       >
                         <CheckCircle2 size={9} /> {stale ? "Notified · stale" : `Notified · ${fmtRelative(new Date(ts).toISOString())}`}
@@ -927,7 +927,7 @@ function MailboxTable({ mailboxes, actorEmail, onAfterUnblock, notifiedAt, onAft
                   ) : (
                     <div className="flex flex-wrap gap-1">
                       {m.projects.slice(0, 2).map((p) => (
-                        <a key={p.projectId} href={`/client/${encodeURIComponent(p.projectId)}`} className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] bg-violet-50 text-[#C94C1E] hover:bg-violet-100" title={p.clientName}>{p.clientName}</a>
+                        <a key={p.projectId} href={`/client/${encodeURIComponent(p.projectId)}`} className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] bg-[#FEF3EE] text-[#C94C1E] hover:bg-[#FDDECB]" title={p.clientName}>{p.clientName}</a>
                       ))}
                       {m.projects.length > 2 && <span className="text-[10px] text-slate-500">+{m.projects.length - 2}</span>}
                     </div>
@@ -1012,7 +1012,7 @@ function UnblockActions({ m, unblocking, onRetry, actorEmail, onNotified }: { m:
         href={`https://app.smartlead.ai/app/email-account/${encodeURIComponent(String(m.id))}/warmup?email=${encodeURIComponent(m.fromEmail || "")}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center gap-1 px-2 py-1 text-[10.5px] font-semibold text-[#C94C1E] bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-md transition-colors"
+        className="inline-flex items-center gap-1 px-2 py-1 text-[10.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] border border-[#FBBA93] rounded-md transition-colors"
         title="Open this mailbox in the sending platform"
       >
         <ExternalLink size={10} /> Open

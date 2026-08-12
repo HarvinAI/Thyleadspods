@@ -450,7 +450,7 @@ function LeadAnalyticsTab({ projectId, actorEmail, campaignId }: { projectId: st
                     {r.lastAction ? <><p className="text-[12.5px] text-slate-700">{r.lastAction}</p>{r.lastActionAt && <p className="text-[11px] text-slate-400">{relTime(r.lastActionAt)}</p>}</> : <span className="text-slate-300">—</span>}
                   </td>
                   <td className="px-3 py-3">
-                    {r.tags.length ? <div className="flex flex-wrap gap-1">{r.tags.map((t, ti) => <span key={ti} className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700">{t}</span>)}</div> : <span className="text-slate-300">—</span>}
+                    {r.tags.length ? <div className="flex flex-wrap gap-1">{r.tags.map((t, ti) => <span key={ti} className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FEF3EE] text-[#832F13]">{t}</span>)}</div> : <span className="text-slate-300">—</span>}
                   </td>
                 </tr>
               ))}

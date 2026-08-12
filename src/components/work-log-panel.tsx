@@ -12,7 +12,7 @@ function catIcon(cat: string) {
     case "meeting": return <CalendarDays size={14} className="text-emerald-500" />;
     case "campaign": return <Megaphone size={14} className="text-[#C94C1E]" />;
     case "target": return <Target size={14} className="text-amber-500" />;
-    case "client": return <Users size={14} className="text-indigo-500" />;
+    case "client": return <Users size={14} className="text-[#C94C1E]" />;
     default: return <FileText size={14} className="text-slate-400" />;
   }
 }

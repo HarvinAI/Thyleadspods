@@ -157,7 +157,7 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
               >
                 <SlidersHorizontal size={14} /> Campaigns
-                <span className="text-[11px] tabular-nums font-semibold px-1.5 py-0.5 rounded bg-violet-50 text-[#C94C1E]">{selected.size}/{available.length}</span>
+                <span className="text-[11px] tabular-nums font-semibold px-1.5 py-0.5 rounded bg-[#FEF3EE] text-[#C94C1E]">{selected.size}/{available.length}</span>
                 <ChevronDown size={14} className={`text-slate-400 transition-transform ${pickerOpen ? "rotate-180" : ""}`} />
               </button>
               {pickerOpen && (
@@ -314,7 +314,7 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
                     <td className="px-4 py-2.5 text-slate-800 whitespace-nowrap">{l.firstName || "—"}</td>
                     <td className="px-4 py-2.5 text-slate-800 whitespace-nowrap">{l.lastName || "—"}</td>
                     <td className="px-4 py-2.5 whitespace-nowrap">
-                      <a href={`mailto:${l.email}`} className="text-[#C94C1E] hover:text-indigo-800">{l.email}</a>
+                      <a href={`mailto:${l.email}`} className="text-[#C94C1E] hover:text-[#5E220E]">{l.email}</a>
                     </td>
                     <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">{l.companyName || "—"}</td>
                     <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap max-w-[200px] truncate" title={l.jobTitle}>{l.jobTitle || "—"}</td>

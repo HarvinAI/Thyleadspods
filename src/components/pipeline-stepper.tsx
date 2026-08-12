@@ -138,13 +138,13 @@ export function PipelineStepper({
                   aria-pressed={isActive}
                   title={branch.label}
                   className={`relative flex-1 min-w-0 px-1.5 py-2 rounded-xl border transition-colors ${
-                    isActive ? "bg-[#C94C1E] border-[#C94C1E]" : "bg-violet-50/70 border-violet-200 hover:bg-violet-50"
+                    isActive ? "bg-[#C94C1E] border-[#C94C1E]" : "bg-[#FEF3EE]/70 border-[#FBBA93] hover:bg-[#FEF3EE]"
                   }`}
                 >
-                  <p className={`text-[8.5px] font-bold uppercase tracking-wide leading-tight truncate ${isActive ? "text-white/80" : "text-violet-500"}`}>
+                  <p className={`text-[8.5px] font-bold uppercase tracking-wide leading-tight truncate ${isActive ? "text-white/80" : "text-[#C94C1E]"}`}>
                     {branch.short || branch.label}
                   </p>
-                  <p className={`text-[19px] font-bold tabular-nums leading-none mt-1.5 ${isActive ? "text-white" : "text-violet-700"}`}>
+                  <p className={`text-[19px] font-bold tabular-nums leading-none mt-1.5 ${isActive ? "text-white" : "text-[#832F13]"}`}>
                     {branch.value.toLocaleString()}
                   </p>
                 </button>

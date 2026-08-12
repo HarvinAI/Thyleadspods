@@ -256,5 +256,5 @@ function tempStyle(t: Temperature): { cls: string; icon: React.ReactElement } {
 function lifeStyle(l: Lifecycle): { cls: string; icon: React.ReactElement } {
   if (l === "running") return { cls: "bg-emerald-50 text-emerald-700 border-emerald-200", icon: <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> };
   if (l === "past") return { cls: "bg-slate-100 text-slate-600 border-slate-200", icon: <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> };
-  return { cls: "bg-violet-50 text-violet-700 border-violet-200", icon: <Megaphone size={9} /> };
+  return { cls: "bg-[#FEF3EE] text-[#832F13] border-[#FBBA93]", icon: <Megaphone size={9} /> };
 }

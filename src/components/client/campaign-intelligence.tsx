@@ -471,12 +471,12 @@ type Tile = {
 };
 
 const ACCENT_BG: Record<TileAccent, string> = {
-  violet: "bg-violet-50 text-violet-700",
-  indigo: "bg-indigo-50 text-indigo-700",
+  violet: "bg-[#FEF3EE] text-[#832F13]",
+  indigo: "bg-[#FEF3EE] text-[#832F13]",
   sky: "bg-sky-50 text-sky-700",
   emerald: "bg-emerald-50 text-emerald-700",
   amber: "bg-amber-50 text-amber-700",
-  fuchsia: "bg-fuchsia-50 text-fuchsia-700",
+  fuchsia: "bg-[#FEF3EE] text-[#832F13]",
 };
 
 function OverviewTab({
@@ -1057,7 +1057,7 @@ const LEAD_CAT_META: Record<string, { label: string; pill: string; bar: string }
   active: { label: "Active", pill: "bg-blue-50 text-blue-700", bar: "bg-blue-500" },
   not_contacted: { label: "Not Contacted", pill: "bg-slate-100 text-slate-600", bar: "bg-slate-300" },
   completed: { label: "Completed", pill: "bg-emerald-50 text-emerald-700", bar: "bg-emerald-500" },
-  replied: { label: "Replied", pill: "bg-violet-50 text-violet-700", bar: "bg-violet-500" },
+  replied: { label: "Replied", pill: "bg-[#FEF3EE] text-[#832F13]", bar: "bg-[#C94C1E]" },
   paused: { label: "Paused", pill: "bg-amber-50 text-amber-700", bar: "bg-amber-400" },
   stopped: { label: "Stopped", pill: "bg-rose-50 text-rose-700", bar: "bg-rose-400" },
 };
@@ -1130,7 +1130,7 @@ function LeadListTab({ audience, loading }: { audience: Audience | null; loading
                 const pct = cat === "completed" ? 100 : cat === "not_contacted" ? 0 : steps > 0 ? Math.min(100, Math.round((reached / steps) * 100)) : 50;
                 const name = [l.firstName, l.lastName].filter(Boolean).join(" ") || l.email.split("@")[0];
                 return (
-                  <tr key={l.email + i} onClick={() => setDetailLead(l)} className="border-t border-slate-50 hover:bg-violet-50/50 cursor-pointer">
+                  <tr key={l.email + i} onClick={() => setDetailLead(l)} className="border-t border-slate-50 hover:bg-[#FEF3EE]/50 cursor-pointer">
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
                         <span className="shrink-0 w-8 h-8 rounded-full grid place-items-center text-[11px] font-bold text-white" style={{ background: avatarColor(l.email) }}>{leadInitials(name)}</span>

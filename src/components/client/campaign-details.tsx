@@ -819,7 +819,7 @@ function CampaignCard({
               {row.displayName}
             </span>
             {row.origin === "smartlead" && (
-              <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700">
+              <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-[#FEF3EE] text-[#832F13]">
                 <Zap size={8} /> Live
               </span>
             )}
@@ -911,7 +911,7 @@ function CampaignCard({
             </span>
           </div>
           <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-            <div className="h-full rounded-full bg-indigo-500" style={{ width: `${sentPct}%` }} />
+            <div className="h-full rounded-full bg-[#C94C1E]" style={{ width: `${sentPct}%` }} />
           </div>
           <div className="mt-2.5 grid grid-cols-4 gap-1.5">
             <LiveMini label="Opens" value={liveOpens} sub={liveSent ? pct(liveOpens, liveSent) : undefined} />
@@ -1019,7 +1019,7 @@ function LeadBreakdown({ stats, fallbackTotal, liveSent }: { stats?: { total: nu
     : { total, notStarted: Math.max(0, total - liveSent), inProgress: liveSent, completed: 0, blocked: 0 };
   const items: Array<{ label: string; value: number; dot: string }> = [
     { label: "Not started", value: s.notStarted, dot: "bg-slate-400" },
-    { label: "In progress", value: s.inProgress, dot: "bg-indigo-500" },
+    { label: "In progress", value: s.inProgress, dot: "bg-[#C94C1E]" },
     { label: "Completed", value: s.completed, dot: "bg-emerald-500" },
     { label: "Blocked", value: s.blocked, dot: "bg-rose-500" },
   ];

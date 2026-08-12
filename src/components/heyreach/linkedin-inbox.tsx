@@ -106,7 +106,7 @@ function hasReply(c: Raw): boolean {
 function Avatar({ name, size = 40 }: { name: string; size?: number; blue?: boolean }) {
   return (
     <span
-      className="rounded-lg flex items-center justify-center font-bold shrink-0 bg-violet-50 border border-violet-200 text-[#C94C1E]"
+      className="rounded-lg flex items-center justify-center font-bold shrink-0 bg-[#FEF3EE] border border-[#FBBA93] text-[#C94C1E]"
       style={{ width: size, height: size, fontSize: size * 0.38 }}
     >
       {(name || "?").charAt(0).toUpperCase()}
@@ -266,7 +266,7 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
                         {last && <p className="text-[12px] mt-1 truncate text-slate-600">{last}</p>}
                         <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                           {clientName && (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold rounded-md px-1.5 py-0.5 border bg-violet-50 text-[#C94C1E] border-violet-200">{clientName}</span>
+                            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold rounded-md px-1.5 py-0.5 border bg-[#FEF3EE] text-[#C94C1E] border-[#FBBA93]">{clientName}</span>
                           )}
                           {camp && (
                             <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold rounded-md px-1.5 py-0.5 border bg-slate-50 text-slate-600 border-slate-200 truncate max-w-[160px]" title={camp}>{camp}</span>

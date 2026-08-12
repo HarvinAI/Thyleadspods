@@ -147,10 +147,10 @@ const statusStyle: Record<string, { bg: string; text: string; label: string }> =
   pipeline: { bg: "bg-amber-50", text: "text-amber-700", label: MEETING_STATUS_LABELS.pipeline },
   notInterested: { bg: "bg-rose-50", text: "text-rose-700", label: MEETING_STATUS_LABELS.notInterested },
   noShow: { bg: "bg-slate-100", text: "text-slate-700", label: MEETING_STATUS_LABELS.noShow },
-  signupInitiated: { bg: "bg-indigo-50", text: "text-indigo-700", label: MEETING_STATUS_LABELS.signupInitiated },
-  signupCompleted: { bg: "bg-violet-50", text: "text-violet-700", label: MEETING_STATUS_LABELS.signupCompleted },
+  signupInitiated: { bg: "bg-[#FEF3EE]", text: "text-[#832F13]", label: MEETING_STATUS_LABELS.signupInitiated },
+  signupCompleted: { bg: "bg-[#FEF3EE]", text: "text-[#832F13]", label: MEETING_STATUS_LABELS.signupCompleted },
   demoLinkShared: { bg: "bg-cyan-50", text: "text-cyan-700", label: MEETING_STATUS_LABELS.demoLinkShared },
-  firstTransactionDone: { bg: "bg-fuchsia-50", text: "text-fuchsia-700", label: MEETING_STATUS_LABELS.firstTransactionDone },
+  firstTransactionDone: { bg: "bg-[#FEF3EE]", text: "text-[#832F13]", label: MEETING_STATUS_LABELS.firstTransactionDone },
 };
 
 
@@ -1805,7 +1805,7 @@ type OrgAssign = {
 };
 
 const SOURCE_BADGE: Record<OutreachStatus, string> = {
-  email: "bg-violet-50 text-violet-700",
+  email: "bg-[#FEF3EE] text-[#832F13]",
   linkedin: "bg-sky-50 text-sky-700",
   coldCall: "bg-amber-50 text-amber-700",
 };
@@ -2094,7 +2094,7 @@ function DashboardView({
                   const mon = parts[1] ? MONTH_NAMES[Number(parts[1]) - 1]?.slice(0, 3) : "";
                   const day = parts[2] || "";
                   return (
-                    <button key={m.id || m.meetingId || i} onClick={() => onOpen(m)} className="w-full text-left flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-100 hover:border-[#C94C1E]/30 hover:bg-violet-50/40 transition-colors">
+                    <button key={m.id || m.meetingId || i} onClick={() => onOpen(m)} className="w-full text-left flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-100 hover:border-[#C94C1E]/30 hover:bg-[#FEF3EE]/40 transition-colors">
                       <span className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex flex-col items-center justify-center shrink-0 leading-none">
                         <span className="text-[8px] font-bold uppercase">{mon}</span>
                         <span className="text-[13px] font-bold">{day}</span>
@@ -2111,7 +2111,7 @@ function DashboardView({
                 })}
               </div>
               <div className="mt-3 pt-3 border-t border-slate-100">
-                <button onClick={() => { setStatusFilter("scheduled"); setMonthFilter("all"); }} className="w-full flex items-center justify-center px-3 py-2 text-[12.5px] font-semibold text-[#C94C1E] bg-violet-50 hover:bg-violet-100 rounded-lg">View all upcoming meetings</button>
+                <button onClick={() => { setStatusFilter("scheduled"); setMonthFilter("all"); }} className="w-full flex items-center justify-center px-3 py-2 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg">View all upcoming meetings</button>
               </div>
             </>
           )}
@@ -2560,12 +2560,12 @@ function PortalRecentActivityCard({ meetings, onOpen }: { meetings: ClientDetail
         <ul className="divide-y divide-slate-100">
           {recent.map((m, idx) => {
             const dotMap: Record<MeetingStatus, string> = {
-              done: "bg-emerald-500", scheduled: "bg-amber-500", pipeline: "bg-indigo-500",
+              done: "bg-emerald-500", scheduled: "bg-amber-500", pipeline: "bg-[#C94C1E]",
               notInterested: "bg-rose-500", noShow: "bg-slate-500",
-              signupInitiated: "bg-indigo-500", signupCompleted: "bg-violet-500", demoLinkShared: "bg-cyan-500", firstTransactionDone: "bg-fuchsia-500",
-              postMeetingFollowups: "bg-sky-500", opportunity: "bg-indigo-500", meetingNurture: "bg-violet-500",
-              contractSent: "bg-fuchsia-500", dealWon: "bg-emerald-600", dealLost: "bg-rose-500",
-              accountsReached: "bg-sky-500", prospectsReached: "bg-indigo-500", interested: "bg-emerald-500",
+              signupInitiated: "bg-[#C94C1E]", signupCompleted: "bg-[#C94C1E]", demoLinkShared: "bg-cyan-500", firstTransactionDone: "bg-[#C94C1E]",
+              postMeetingFollowups: "bg-sky-500", opportunity: "bg-[#C94C1E]", meetingNurture: "bg-[#C94C1E]",
+              contractSent: "bg-[#C94C1E]", dealWon: "bg-emerald-600", dealLost: "bg-rose-500",
+              accountsReached: "bg-sky-500", prospectsReached: "bg-[#C94C1E]", interested: "bg-emerald-500",
             };
             const dot = dotMap[m.meetingStatus] || "bg-slate-400";
             const label = MEETING_STATUS_LABELS[m.meetingStatus] || m.meetingStatus;
@@ -2674,13 +2674,13 @@ function StatTile({ label, value, sub, accent, active, onClick }: { label: strin
   const valueColor =
     accent === "emerald" ? "text-emerald-600" :
     accent === "amber" ? "text-amber-600" :
-    accent === "indigo" ? "text-indigo-600" :
+    accent === "indigo" ? "text-[#A93D18]" :
     accent === "rose" ? "text-rose-600" :
     "text-slate-900";
   const ringColor =
     accent === "emerald" ? "ring-emerald-500" :
     accent === "amber" ? "ring-amber-500" :
-    accent === "indigo" ? "ring-indigo-500" :
+    accent === "indigo" ? "ring-[#C94C1E]" :
     accent === "rose" ? "ring-rose-500" :
     "ring-[#C94C1E]";
   const Tag = onClick ? "button" : "div";
@@ -2740,7 +2740,7 @@ function MeetingStatTile({ label, value, sub, badge, dot, active, onClick }: {
 
 function DetailMetric({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: "violet" | "amber" | "emerald" | "rose" }) {
   const colors: Record<NonNullable<typeof accent>, string> = {
-    violet: "text-violet-700",
+    violet: "text-[#832F13]",
     amber: "text-amber-700",
     emerald: "text-emerald-700",
     rose: "text-rose-700",

@@ -353,7 +353,7 @@ function Stat({ icon, label, value, accent }: { icon: React.ReactNode; label: st
 
 function MetricCard({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: "violet" | "amber" | "emerald" | "rose" | "slate" }) {
   const colors: Record<NonNullable<typeof accent>, string> = {
-    violet: "text-violet-700",
+    violet: "text-[#832F13]",
     amber: "text-amber-700",
     emerald: "text-emerald-700",
     rose: "text-rose-700",

@@ -28,7 +28,7 @@ export default function PodViewPage({ params }: { params: Promise<{ id: string }
     <div className="min-h-full">
       {(user.role === "admin" || user.role === "superadmin") && (
         <div className="px-8 pt-6">
-          <button onClick={() => router.push("/")} className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-indigo-600 transition-colors">
+          <button onClick={() => router.push("/")} className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-[#A93D18] transition-colors">
             <ArrowLeft size={14} />
             Back to dashboard
           </button>

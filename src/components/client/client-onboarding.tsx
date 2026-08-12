@@ -324,7 +324,7 @@ type StatusStyle = {
 
 const STATUS_STYLES: Record<IntakeStatus, StatusStyle> = {
   draft: { label: "Draft", badge: "bg-slate-100 text-slate-700", iconBg: "bg-slate-100 text-slate-600", Icon: ClipboardCheck },
-  sent: { label: "Sent", badge: "bg-violet-50 text-violet-700", iconBg: "bg-violet-50 text-[#C94C1E]", Icon: Send },
+  sent: { label: "Sent", badge: "bg-[#FEF3EE] text-[#832F13]", iconBg: "bg-[#FEF3EE] text-[#C94C1E]", Icon: Send },
   in_progress: { label: "In progress", badge: "bg-amber-50 text-amber-700", iconBg: "bg-amber-50 text-amber-700", Icon: Clock },
   submitted: { label: "Submitted", badge: "bg-emerald-50 text-emerald-700", iconBg: "bg-emerald-50 text-emerald-700", Icon: CheckCircle2 },
 };

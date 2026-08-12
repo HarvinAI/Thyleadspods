@@ -335,7 +335,7 @@ function SequenceTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
               <Code size={11} /> HTML source
             </button>
           </div>
-          <button type="button" onClick={addStep} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#C94C1E] bg-violet-50 hover:bg-violet-100 rounded-lg">
+          <button type="button" onClick={addStep} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg">
             <Plus size={12} /> Add step
           </button>
         </div>
@@ -628,7 +628,7 @@ function MailboxesTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlea
             const wasAssigned = assigned.has(a.id);
             const rep = a.warmup_details?.warmup_reputation || "";
             return (
-              <label key={a.id} className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-slate-50/80 ${checked ? "bg-violet-50/30" : ""}`}>
+              <label key={a.id} className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-slate-50/80 ${checked ? "bg-[#FEF3EE]/30" : ""}`}>
                 <input type="checkbox" checked={checked} onChange={() => toggle(a.id)} className="h-4 w-4 accent-[#C94C1E]" />
                 <div className="flex-1 min-w-0">
                   <p className="text-[13px] font-semibold text-slate-900 truncate">{a.from_email || `#${a.id}`}</p>
@@ -839,7 +839,7 @@ function ExistingPanel({ projectId, actorEmail, onStage }: { projectId: string; 
             const checked = picked.has(r.id);
             const email = emailKey ? r.extras?.[emailKey] : Object.values(r.extras || {}).find((v) => /^[^\s@]+@[^\s@]+/.test(String(v)));
             return (
-              <label key={r.id} className={`flex items-center gap-3 px-3 py-1.5 cursor-pointer hover:bg-slate-50 ${checked ? "bg-violet-50/30" : ""}`}>
+              <label key={r.id} className={`flex items-center gap-3 px-3 py-1.5 cursor-pointer hover:bg-slate-50 ${checked ? "bg-[#FEF3EE]/30" : ""}`}>
                 <input type="checkbox" checked={checked} onChange={() => toggle(r.id)} className="h-3.5 w-3.5 accent-[#C94C1E]" />
                 <span className="text-[12px] text-slate-700 truncate">{String(email || "—")}</span>
               </label>
@@ -1011,7 +1011,7 @@ function StatusTab({ smartleadCampaignId, actorEmail, onChanged }: { smartleadCa
     kind === "paused" ? "bg-amber-100 text-amber-800 border-amber-200" :
     kind === "stopped" ? "bg-rose-100 text-rose-800 border-rose-200" :
     kind === "completed" ? "bg-slate-200 text-slate-700 border-slate-300" :
-    kind === "draft" ? "bg-violet-100 text-[#C94C1E] border-violet-200" :
+    kind === "draft" ? "bg-[#FDDECB] text-[#C94C1E] border-[#FBBA93]" :
     "bg-slate-100 text-slate-600 border-slate-200";
   const StatusIcon = kind === "active" ? Play : kind === "paused" ? Pause : kind === "stopped" ? Square : Power;
   const isActive = kind === "active";

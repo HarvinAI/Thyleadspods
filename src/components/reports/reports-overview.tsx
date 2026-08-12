@@ -290,7 +290,7 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">{headerTitle}</h1>
-                {data && <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-violet-50 text-[#C94C1E]">{data.campaignsTracked} campaign{data.campaignsTracked === 1 ? "" : "s"}</span>}
+                {data && <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-[#FEF3EE] text-[#C94C1E]">{data.campaignsTracked} campaign{data.campaignsTracked === 1 ? "" : "s"}</span>}
               </div>
               <p className="text-[12px] text-slate-500 mt-0.5">{headerSub}{data && <span className="text-slate-400"> · {data.from} → {data.to}</span>}</p>
               <div className="mt-1.5 flex items-center gap-1.5 text-[11px]">
@@ -535,8 +535,8 @@ function SummaryTab({ data, onOpenCampaign }: { data: ReportPayload; onOpenCampa
 
 function KpiCard({ label, value, hint, accent, icon: Icon }: { label: string; value: string; hint?: string; accent: "violet" | "indigo" | "sky" | "emerald" | "amber" | "rose"; icon: React.ComponentType<{ size?: number; className?: string }> }) {
   const accentMap: Record<string, string> = {
-    violet: "bg-violet-50 text-violet-700",
-    indigo: "bg-indigo-50 text-indigo-700",
+    violet: "bg-[#FEF3EE] text-[#832F13]",
+    indigo: "bg-[#FEF3EE] text-[#832F13]",
     sky: "bg-sky-50 text-sky-700",
     emerald: "bg-emerald-50 text-emerald-700",
     amber: "bg-amber-50 text-amber-700",
@@ -1026,7 +1026,7 @@ function PersonasTab({ data }: { data: ReportPayload }) {
                   <td className="py-2 text-right">
                     <div className="inline-flex items-center gap-2">
                       <div className="w-24 h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-violet-500 rounded-full" style={{ width: `${Math.min(100, share)}%` }} />
+                        <div className="h-full bg-[#C94C1E] rounded-full" style={{ width: `${Math.min(100, share)}%` }} />
                       </div>
                       <span className="tabular-nums text-slate-600 text-[11px]">{share.toFixed(1)}%</span>
                     </div>
@@ -1301,7 +1301,7 @@ function MeetingsTab({ data, onOpenClient }: { data: ReportPayload; onOpenClient
                     <td className="py-2 text-right tabular-nums text-slate-700">{fmtInt(m.meetings)}</td>
                     <td className="py-2 text-right tabular-nums text-emerald-700 font-semibold">{fmtInt(m.completed)}</td>
                     <td className="py-2 text-right tabular-nums text-sky-700">{fmtInt(m.scheduled)}</td>
-                    <td className="py-2 text-right tabular-nums text-violet-700">{fmtInt(m.pipeline)}</td>
+                    <td className="py-2 text-right tabular-nums text-[#832F13]">{fmtInt(m.pipeline)}</td>
                     <td className="py-2 text-right tabular-nums text-slate-500">{fmtInt(m.noShow)}</td>
                     <td className="py-2 text-right tabular-nums text-rose-600">{fmtInt(m.notInterested)}</td>
                     <td className="py-2 text-right"><ScorePillNumeric value={m.completionRate} formatter={fmtPct} /></td>
@@ -1855,7 +1855,7 @@ function BarList({ items }: { items: Array<{ label: string; value: number }> }) 
             <span className="tabular-nums text-slate-500 ml-2">{fmtInt(it.value)}</span>
           </div>
           <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-            <div className="h-full bg-violet-500 rounded-full" style={{ width: `${(it.value / max) * 100}%` }} />
+            <div className="h-full bg-[#C94C1E] rounded-full" style={{ width: `${(it.value / max) * 100}%` }} />
           </div>
         </li>
       ))}

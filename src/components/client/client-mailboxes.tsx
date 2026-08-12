@@ -464,7 +464,7 @@ export function MailboxRow({ m, projectLabel, projectHref, actorEmail, editableL
         >
           {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         </button>
-        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${banned ? "bg-rose-100 text-rose-700 ring-2 ring-rose-300" : hasIssues ? "bg-rose-50 text-rose-600" : healthy ? "bg-violet-50 text-[#C94C1E]" : "bg-amber-50 text-amber-600"}`}>
+        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${banned ? "bg-rose-100 text-rose-700 ring-2 ring-rose-300" : hasIssues ? "bg-rose-50 text-rose-600" : healthy ? "bg-[#FEF3EE] text-[#C94C1E]" : "bg-amber-50 text-amber-600"}`}>
           {banned ? <Ban size={16} /> : <Mail size={16} />}
         </div>
         <div className="min-w-0 flex-1">
@@ -490,11 +490,11 @@ export function MailboxRow({ m, projectLabel, projectHref, actorEmail, editableL
             )}
             {projectLabel && (
               projectHref ? (
-                <a href={projectHref} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-violet-50 text-[#C94C1E] border-violet-200 hover:bg-violet-100 max-w-[200px] truncate">
+                <a href={projectHref} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-[#FEF3EE] text-[#C94C1E] border-[#FBBA93] hover:bg-[#FDDECB] max-w-[200px] truncate">
                   {projectLabel}
                 </a>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-violet-50 text-[#C94C1E] border-violet-200 max-w-[200px] truncate">
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-[#FEF3EE] text-[#C94C1E] border-[#FBBA93] max-w-[200px] truncate">
                   {projectLabel}
                 </span>
               )
@@ -538,7 +538,7 @@ export function MailboxRow({ m, projectLabel, projectHref, actorEmail, editableL
                   target="_blank"
                   rel="noopener noreferrer"
                   title={c.name}
-                  className="inline-flex items-center gap-1 text-[10.5px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 hover:text-[#C94C1E] hover:bg-violet-50 max-w-[200px]"
+                  className="inline-flex items-center gap-1 text-[10.5px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 hover:text-[#C94C1E] hover:bg-[#FEF3EE] max-w-[200px]"
                 >
                   <span className={`w-1 h-1 rounded-full shrink-0 ${c.status === "active" ? "bg-emerald-500" : c.status === "paused" ? "bg-amber-500" : "bg-slate-400"}`} />
                   <span className="truncate">{c.name}</span>
@@ -625,7 +625,7 @@ function WarmupPanel({ w }: { w: WarmupInfo }) {
         </div>
         <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
           <div
-            className={`h-full ${w.isComplete ? "bg-emerald-500" : w.progressPct >= 80 ? "bg-sky-500" : w.progressPct >= 40 ? "bg-violet-500" : "bg-orange-500"}`}
+            className={`h-full ${w.isComplete ? "bg-emerald-500" : w.progressPct >= 80 ? "bg-sky-500" : w.progressPct >= 40 ? "bg-[#C94C1E]" : "bg-orange-500"}`}
             style={{ width: `${w.progressPct}%` }}
           />
         </div>
@@ -677,7 +677,7 @@ function StatTab({ icon: Icon, label, value, sub, tone, active, onClick }: {
   onClick?: () => void;
 }) {
   const cls =
-    tone === "violet" ? "bg-violet-50 text-[#C94C1E] border-violet-100" :
+    tone === "violet" ? "bg-[#FEF3EE] text-[#C94C1E] border-[#FDDECB]" :
     tone === "sky" ? "bg-sky-50 text-sky-700 border-sky-100" :
     tone === "amber" ? "bg-amber-50 text-amber-700 border-amber-100" :
     tone === "emerald" ? "bg-emerald-50 text-emerald-700 border-emerald-100" :

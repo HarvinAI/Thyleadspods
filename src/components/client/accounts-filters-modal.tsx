@@ -64,7 +64,7 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
       <div className="fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] max-w-5xl bg-white rounded-2xl shadow-2xl border border-slate-200 h-[86vh] max-h-[860px] flex flex-col overflow-hidden">
         <header className="px-7 pt-6 pb-5 border-b border-slate-100 flex items-start justify-between bg-gradient-to-b from-slate-50/80 to-white">
           <div className="flex items-center gap-3">
-            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-violet-100 text-[#C94C1E]"><Filter size={18} /></span>
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#FDDECB] text-[#C94C1E]"><Filter size={18} /></span>
             <div>
               <h2 className="text-[19px] font-bold text-slate-900 leading-tight">Filters</h2>
               <p className="text-[12.5px] text-slate-500 mt-0.5">{viewLabel} · select one or more values in each filter — results update live.</p>
@@ -78,7 +78,7 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
             <div className="px-4 py-3 flex items-center justify-between">
               <span className="text-[13px] font-bold text-slate-900">Filters</span>
               <button onClick={onClearAll} disabled={appliedCount === 0} className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C94C1E] disabled:text-slate-300 hover:underline">
-                <span className="bg-violet-100 text-[#C94C1E] px-1.5 py-0.5 rounded-full">{appliedCount} applied</span>
+                <span className="bg-[#FDDECB] text-[#C94C1E] px-1.5 py-0.5 rounded-full">{appliedCount} applied</span>
                 {appliedCount > 0 && <X size={11} />}
               </button>
             </div>
@@ -90,12 +90,12 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                   <button
                     key={g.key}
                     onClick={() => { setActiveKey(g.key); setOptSearch(""); }}
-                    className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${isActive ? "border-[#C94C1E] bg-violet-50/40" : "border-slate-200 hover:bg-slate-50"}`}
+                    className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${isActive ? "border-[#C94C1E] bg-[#FEF3EE]/40" : "border-slate-200 hover:bg-slate-50"}`}
                   >
                     <div className="flex items-center gap-2">
                       <GroupIcon icon={g.icon} />
                       <span className="text-[13px] font-semibold text-slate-800 truncate flex-1">{g.label}</span>
-                      {chips.length > 0 && <span className="text-[10px] font-bold text-[#C94C1E] bg-violet-100 px-1.5 py-0.5 rounded-full">{chips.length}</span>}
+                      {chips.length > 0 && <span className="text-[10px] font-bold text-[#C94C1E] bg-[#FDDECB] px-1.5 py-0.5 rounded-full">{chips.length}</span>}
                       <ChevronRight size={14} className="text-slate-300" />
                     </div>
                     {chips.length > 0 && (
@@ -147,7 +147,7 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                         {filteredOptions.map((o) => {
                           const on = (active.values || []).includes(o.value);
                           return (
-                            <button key={o.value} onClick={() => active.onToggle?.(o.value)} className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-[13px] font-medium transition-colors ${on ? "border-[#C94C1E] bg-violet-50/50 text-[#C94C1E]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
+                            <button key={o.value} onClick={() => active.onToggle?.(o.value)} className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-[13px] font-medium transition-colors ${on ? "border-[#C94C1E] bg-[#FEF3EE]/50 text-[#C94C1E]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
                               <Checkbox on={on} /> <span className="truncate">{o.label}</span>
                             </button>
                           );

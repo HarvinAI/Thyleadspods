@@ -180,7 +180,7 @@ function EditableNameCell({ project, editable, onSave, href, remarkCount, static
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 group/name">
-            <Link href={href} className="font-medium text-[#C94C1E] hover:text-indigo-800 truncate transition-colors">{project.clientName}</Link>
+            <Link href={href} className="font-medium text-[#C94C1E] hover:text-[#5E220E] truncate transition-colors">{project.clientName}</Link>
             {editable && (
               <button
                 type="button"
@@ -288,7 +288,7 @@ function AssignedMembersCell({ members, editable, onSave }: { members: string[];
       ) : (
         <div className="flex items-center gap-1.5 flex-wrap">
           {members.slice(0, 3).map((m) => (
-            <span key={m} className="inline-flex items-center px-2 py-0.5 bg-violet-50 border border-violet-200 text-violet-700 rounded-md text-[11px] font-semibold">{m}</span>
+            <span key={m} className="inline-flex items-center px-2 py-0.5 bg-[#FEF3EE] border border-[#FBBA93] text-[#832F13] rounded-md text-[11px] font-semibold">{m}</span>
           ))}
           {members.length > 3 && (
             <span className="text-[10px] text-slate-500 font-semibold">+{members.length - 3}</span>
@@ -310,7 +310,7 @@ function AssignedMembersCell({ members, editable, onSave }: { members: string[];
             {draft.length > 0 && (
               <div className="flex flex-wrap gap-1 mb-3">
                 {draft.map((m) => (
-                  <span key={m} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-violet-50 border border-violet-200 rounded text-[11px] text-violet-700">
+                  <span key={m} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#FEF3EE] border border-[#FBBA93] rounded text-[11px] text-[#832F13]">
                     {m}
                     <button onClick={() => setDraft((prev) => prev.filter((x) => x !== m))} className="text-slate-400 hover:text-red-600">×</button>
                   </span>
@@ -350,7 +350,7 @@ function AssignedMembersCell({ members, editable, onSave }: { members: string[];
                           setDraft((prev) => [...prev, firstName]);
                         }
                       }}
-                      className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${isSelected ? "bg-violet-50" : ""}`}
+                      className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${isSelected ? "bg-[#FEF3EE]" : ""}`}
                     >
                       <div className="min-w-0">
                         <p className="font-medium text-slate-900 truncate">{u.name}</p>
@@ -746,7 +746,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                     {newClientMembers.length > 0 && (
                       <div className="px-2 py-1.5 border-b border-slate-100 flex flex-wrap gap-1">
                         {newClientMembers.map((m) => (
-                          <span key={m} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-violet-50 border border-violet-200 rounded text-[10px] text-violet-700">
+                          <span key={m} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#FEF3EE] border border-[#FBBA93] rounded text-[10px] text-[#832F13]">
                             {m}
                             <button type="button" onClick={() => setNewClientMembers((prev) => prev.filter((x) => x !== m))} className="text-slate-400 hover:text-red-600">×</button>
                           </span>
@@ -784,7 +784,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                                   setNewClientMembers((prev) => [...prev, firstName]);
                                 }
                               }}
-                              className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${isSelected ? "bg-violet-50" : ""}`}
+                              className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${isSelected ? "bg-[#FEF3EE]" : ""}`}
                             >
                               <div className="min-w-0">
                                 <p className="font-medium text-slate-900 truncate">{u.name}</p>
@@ -917,7 +917,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                           const pipelineCount = getFilteredPipeline(project);
                           return pipelineCount > 0 ? (
                             <span
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border bg-violet-50 text-[#C94C1E] border-violet-200 tabular-nums"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border bg-[#FEF3EE] text-[#C94C1E] border-[#FBBA93] tabular-nums"
                               title={`${pipelineCount} pipeline lead${pipelineCount === 1 ? "" : "s"} ${selectedMonths.length === 0 ? "in total" : `in ${selectedMonths.join(", ")} ${selectedYear}`}`}
                             >
                               {pipelineCount}

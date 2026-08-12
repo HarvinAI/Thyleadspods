@@ -16,9 +16,9 @@ const STAGE_TONE: Record<ClientStatus, string> = {
   new_client: "bg-slate-100 text-slate-700 border-slate-200",
   form_pending: "bg-amber-50 text-amber-700 border-amber-200",
   form_received: "bg-blue-50 text-blue-700 border-blue-200",
-  accounts_in_progress: "bg-purple-50 text-purple-700 border-purple-200",
+  accounts_in_progress: "bg-[#FEF3EE] text-[#832F13] border-[#FBBA93]",
   awaiting_approval: "bg-orange-50 text-orange-700 border-orange-200",
-  data_team_extracting: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  data_team_extracting: "bg-[#FEF3EE] text-[#832F13] border-[#FBBA93]",
   ready: "bg-emerald-50 text-emerald-700 border-emerald-200",
 };
 
@@ -103,10 +103,10 @@ function JourneyBar({ status }: { status: ClientStatus }) {
 const NEXT_ACTIONS: Record<ClientStatus, { who: string; what: string; tone: string }> = {
   new_client:           { who: "You",        what: "Send the onboarding form to the client below.",                                tone: "bg-blue-50 border-blue-200 text-blue-900" },
   form_pending:         { who: "Client",     what: "Waiting for the client to fill out the onboarding form.",                     tone: "bg-amber-50 border-amber-200 text-amber-900" },
-  form_received:        { who: "GTM Eng.",   what: "Form is in. Run the AI agents and source matching accounts via Apollo.",      tone: "bg-purple-50 border-purple-200 text-purple-900" },
-  accounts_in_progress: { who: "GTM Eng.",   what: "Keep adding accounts. When the list looks right, send it to the client.",     tone: "bg-purple-50 border-purple-200 text-purple-900" },
+  form_received:        { who: "GTM Eng.",   what: "Form is in. Run the AI agents and source matching accounts via Apollo.",      tone: "bg-[#FEF3EE] border-[#FBBA93] text-[#3D160A]" },
+  accounts_in_progress: { who: "GTM Eng.",   what: "Keep adding accounts. When the list looks right, send it to the client.",     tone: "bg-[#FEF3EE] border-[#FBBA93] text-[#3D160A]" },
   awaiting_approval:    { who: "Client",     what: "Account list sent. Waiting on the client to approve or reject.",              tone: "bg-orange-50 border-orange-200 text-orange-900" },
-  data_team_extracting: { who: "Data Team",  what: "Approved. Data team enriches contacts via Sales Nav → Google Sheet → Sync.",  tone: "bg-indigo-50 border-indigo-200 text-indigo-900" },
+  data_team_extracting: { who: "Data Team",  what: "Approved. Data team enriches contacts via Sales Nav → Google Sheet → Sync.",  tone: "bg-[#FEF3EE] border-[#FBBA93] text-[#3D160A]" },
   ready:                { who: "—",          what: "All set. Contacts are enriched and the client is campaign-ready.",            tone: "bg-emerald-50 border-emerald-200 text-emerald-900" },
 };
 
@@ -903,7 +903,7 @@ const AGENT_META: Record<AgentKind, { label: string; subtitle: string; explainer
     subtitle: "Which companies should we go after?",
     explainer: "Pulls candidates from Apollo using filters extracted from the client's form, then ranks the Top-10 with rationale and a list of disqualifiers. This is the seed list the GTM Engineer reviews.",
     icon: Target,
-    tone: "bg-purple-50 text-purple-700 border-purple-200",
+    tone: "bg-[#FEF3EE] text-[#832F13] border-[#FBBA93]",
   },
   synthesis: {
     label: "Agent 4 · Synthesis + verify",

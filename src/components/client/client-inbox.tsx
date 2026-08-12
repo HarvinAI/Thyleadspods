@@ -112,7 +112,7 @@ function categoryStyle(cat: string): { bg: string; text: string; border: string 
                                                         return { bg: "bg-rose-50",    text: "text-rose-700",    border: "border-rose-200" };
   if (c.includes("out of office") || c.includes("ooo")) return { bg: "bg-amber-50",   text: "text-amber-700",   border: "border-amber-200" };
   if (c === "interested" || c.includes("interest"))    return { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" };
-  if (c.includes("meeting") || c.includes("follow"))    return { bg: "bg-violet-50",  text: "text-violet-700",  border: "border-violet-200" };
+  if (c.includes("meeting") || c.includes("follow"))    return { bg: "bg-[#FEF3EE]",  text: "text-[#832F13]",  border: "border-[#FBBA93]" };
   if (c.includes("info"))                               return { bg: "bg-sky-50",     text: "text-sky-700",     border: "border-sky-200" };
   return { bg: "bg-slate-100", text: "text-slate-600", border: "border-slate-200" };
 }
@@ -718,7 +718,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
                           className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
                             active
                               ? "bg-[#C94C1E] border-[#C94C1E] text-white"
-                              : unread ? "bg-violet-50 border-violet-200 text-[#C94C1E]" : "bg-white border-slate-200 text-slate-400"
+                              : unread ? "bg-[#FEF3EE] border-[#FBBA93] text-[#C94C1E]" : "bg-white border-slate-200 text-slate-400"
                           }`}
                           aria-hidden
                         >

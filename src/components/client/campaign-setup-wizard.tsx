@@ -594,10 +594,10 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
                       <div className="w-px h-3 bg-slate-200" />
                     </div>
                   )}
-                  <button onClick={() => setActive(i)} className={`w-full text-left px-4 py-3 rounded-xl border transition-colors ${active === i ? "border-[#C94C1E] bg-violet-50 ring-1 ring-[#C94C1E]/20" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
+                  <button onClick={() => setActive(i)} className={`w-full text-left px-4 py-3 rounded-xl border transition-colors ${active === i ? "border-[#C94C1E] bg-[#FEF3EE] ring-1 ring-[#C94C1E]/20" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-violet-100 text-[#C94C1E] shrink-0"><Mail size={12} /></span>
+                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#FDDECB] text-[#C94C1E] shrink-0"><Mail size={12} /></span>
                         <span className="text-[13px] font-bold text-slate-900 truncate">Email Step {i + 1}</span>
                       </div>
                       {steps.length > 1 && (
@@ -617,7 +617,7 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
                 </div>
               ))}
             </div>
-            <button onClick={addStep} className="mt-3 w-full px-4 py-2.5 rounded-xl border border-dashed border-slate-300 text-[12.5px] font-semibold text-[#C94C1E] hover:bg-violet-50 hover:border-[#C94C1E]/40 transition-colors">+ Add Sequence</button>
+            <button onClick={addStep} className="mt-3 w-full px-4 py-2.5 rounded-xl border border-dashed border-slate-300 text-[12.5px] font-semibold text-[#C94C1E] hover:bg-[#FEF3EE] hover:border-[#C94C1E]/40 transition-colors">+ Add Sequence</button>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
@@ -662,7 +662,7 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
                 <label className="block text-[12px] font-bold uppercase tracking-wider text-slate-500">Subject</label>
                 <div className="flex items-center gap-1.5">
                   {MERGE_TAGS.map((m) => (
-                    <button key={m.tag} onClick={() => insertSubjectTag(m.tag)} title={`Insert ${m.label} into subject`} className="px-2 py-0.5 text-[11px] font-semibold text-[#C94C1E] bg-violet-50 hover:bg-violet-100 rounded">{m.label}</button>
+                    <button key={m.tag} onClick={() => insertSubjectTag(m.tag)} title={`Insert ${m.label} into subject`} className="px-2 py-0.5 text-[11px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded">{m.label}</button>
                   ))}
                 </div>
               </div>
@@ -900,7 +900,7 @@ function SetupRow({ done, title, subtitle, action, onClick }: { done: boolean; t
         <h3 className="text-[15px] font-bold text-slate-900">{title}</h3>
         <p className="text-[12.5px] text-slate-500 mt-0.5">{subtitle}</p>
       </div>
-      <button onClick={onClick} className="px-4 py-2 text-[13px] font-semibold text-[#C94C1E] bg-violet-50 hover:bg-violet-100 rounded-lg whitespace-nowrap">{action}</button>
+      <button onClick={onClick} className="px-4 py-2 text-[13px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg whitespace-nowrap">{action}</button>
     </div>
   );
 }
@@ -1029,7 +1029,7 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search Email Account" className="w-full pl-8 pr-3 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
         </div>
-        <span className="text-[12px] font-semibold text-[#C94C1E] bg-violet-50 px-2.5 py-1.5 rounded-lg">{selected.size} selected</span>
+        <span className="text-[12px] font-semibold text-[#C94C1E] bg-[#FEF3EE] px-2.5 py-1.5 rounded-lg">{selected.size} selected</span>
       </div>
 
       <div className="px-6">
@@ -1546,7 +1546,7 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
             ) : filteredLeads.map((l) => {
               const on = l.email === selectedEmail;
               return (
-                <button key={l.email} onClick={() => setSelectedEmail(l.email)} className={`w-full text-left px-4 py-3 border-l-2 border-b border-slate-50 ${on ? "border-l-[#C94C1E] bg-violet-50/50" : "border-l-transparent hover:bg-slate-50"}`}>
+                <button key={l.email} onClick={() => setSelectedEmail(l.email)} className={`w-full text-left px-4 py-3 border-l-2 border-b border-slate-50 ${on ? "border-l-[#C94C1E] bg-[#FEF3EE]/50" : "border-l-transparent hover:bg-slate-50"}`}>
                   <div className="text-[13.5px] font-semibold text-slate-900 truncate">{[l.first_name, l.last_name].filter(Boolean).join(" ") || l.email}</div>
                   <div className="text-[12px] text-slate-500 truncate">{l.email}</div>
                 </button>
@@ -1585,8 +1585,8 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
 
       <BottomBar>
         <GhostBtn onClick={onBack}><ArrowLeft size={14} /> Back</GhostBtn>
-        <button onClick={runSpamTest} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-violet-50 hover:bg-violet-100 text-[#C94C1E] text-sm font-semibold rounded-xl"><ShieldCheck size={14} /> Run Spam Test</button>
-        <button onClick={sendTest} disabled={sendingTest} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-violet-50 hover:bg-violet-100 disabled:opacity-50 text-[#C94C1E] text-sm font-semibold rounded-xl">{sendingTest ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Send Test Email</button>
+        <button onClick={runSpamTest} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#FEF3EE] hover:bg-[#FDDECB] text-[#C94C1E] text-sm font-semibold rounded-xl"><ShieldCheck size={14} /> Run Spam Test</button>
+        <button onClick={sendTest} disabled={sendingTest} className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#FEF3EE] hover:bg-[#FDDECB] disabled:opacity-50 text-[#C94C1E] text-sm font-semibold rounded-xl">{sendingTest ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Send Test Email</button>
         {isRunning && !dirty ? (
           <span className="inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-medium text-slate-400" title="Change the template, sender accounts or schedule to enable updating">
             <CheckCircle2 size={14} className="text-emerald-500" /> No changes to update
@@ -1603,7 +1603,7 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
           <div className="fixed inset-0 z-[70] bg-black/40" onClick={() => setConfirmOpen(false)} />
           <div className="fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
             <div className="px-6 pt-6 pb-4 flex items-start gap-3">
-              <span className="mt-0.5 inline-flex items-center justify-center w-10 h-10 rounded-full bg-violet-100 text-[#C94C1E] flex-shrink-0"><Zap size={18} /></span>
+              <span className="mt-0.5 inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#FDDECB] text-[#C94C1E] flex-shrink-0"><Zap size={18} /></span>
               <div>
                 <h2 className="text-[16px] font-bold text-slate-900">{isRunning ? "Update this campaign?" : "Start this campaign?"}</h2>
                 <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">
@@ -1762,7 +1762,7 @@ function ExistingLeadsPanel({ projectId, actorEmail, onStage }: { projectId: str
             const company = dk.company ? ex[dk.company] : "";
             const title = dk.title ? ex[dk.title] : "";
             return (
-              <label key={r.id} className={`flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-slate-50 ${checked ? "bg-violet-50/30" : ""}`}>
+              <label key={r.id} className={`flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-slate-50 ${checked ? "bg-[#FEF3EE]/30" : ""}`}>
                 <input type="checkbox" checked={checked} onChange={() => toggle(r.id)} className="h-3.5 w-3.5 accent-[#C94C1E] shrink-0" />
                 <div className="min-w-0 flex-1 grid grid-cols-[1.3fr_1.4fr_1fr] gap-3 items-center">
                   <span className="text-[12px] font-medium text-slate-800 truncate">{name || <span className="text-slate-400 font-normal">{String(email || "—")}</span>}</span>
@@ -1857,7 +1857,7 @@ function PreviousCampaignPanel({ projectId, currentSmartleadCampaignId, actorEma
               <p className="text-[12.5px] font-semibold text-slate-900 truncate">{c.name}</p>
               <p className="text-[10.5px] text-slate-500">{c.month || "—"} {c.year || ""}</p>
             </div>
-            <button onClick={() => c.smartleadCampaignId && pullFrom(c.smartleadCampaignId)} disabled={pulling != null} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-[#C94C1E] bg-violet-50 hover:bg-violet-100 rounded-md disabled:opacity-50">
+            <button onClick={() => c.smartleadCampaignId && pullFrom(c.smartleadCampaignId)} disabled={pulling != null} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-md disabled:opacity-50">
               {pulling === c.smartleadCampaignId ? <Loader2 size={11} className="animate-spin" /> : <ArrowRight size={11} />}
               {pulling === c.smartleadCampaignId ? "Pulling…" : "Stage all"}
             </button>

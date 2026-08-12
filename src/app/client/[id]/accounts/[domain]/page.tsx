@@ -46,8 +46,8 @@ const CATEGORY_LABEL: Record<string, string> = {
 
 const CATEGORY_CHIP: Record<string, string> = {
   funding: "bg-emerald-50 text-emerald-700", hiring: "bg-sky-50 text-sky-700",
-  layoff: "bg-rose-50 text-rose-700", scaling: "bg-violet-50 text-violet-700",
-  acquisition: "bg-amber-50 text-amber-700", product: "bg-indigo-50 text-indigo-700",
+  layoff: "bg-rose-50 text-rose-700", scaling: "bg-[#FEF3EE] text-[#832F13]",
+  acquisition: "bg-amber-50 text-amber-700", product: "bg-[#FEF3EE] text-[#832F13]",
   other: "bg-slate-100 text-slate-600",
 };
 
@@ -57,7 +57,7 @@ const MTG_STATUS: Record<string, { label: string; cls: string }> = {
   done: { label: "Meeting Happened", cls: "bg-emerald-50 text-emerald-700" },
   noShow: { label: "No Show", cls: "bg-rose-50 text-rose-700" },
   notInterested: { label: "Not Interested", cls: "bg-rose-50 text-rose-700" },
-  signupInitiated: { label: "Signup Initiated", cls: "bg-violet-50 text-violet-700" },
+  signupInitiated: { label: "Signup Initiated", cls: "bg-[#FEF3EE] text-[#832F13]" },
   signupCompleted: { label: "Signup Completed", cls: "bg-emerald-50 text-emerald-700" },
   firstTransactionDone: { label: "First Transaction", cls: "bg-emerald-50 text-emerald-700" },
 };
@@ -147,7 +147,7 @@ function CompanyLogo({ domain, size = 48 }: { domain: string; size?: number }) {
   const [step, setStep] = useState(0);
   if (!domain || step >= 2) {
     return (
-      <div style={{ width: size, height: size }} className="rounded-xl bg-gradient-to-br from-[#C94C1E] to-indigo-500 text-white flex items-center justify-center shrink-0">
+      <div style={{ width: size, height: size }} className="rounded-xl bg-gradient-to-br from-[#C94C1E] to-[#C94C1E] text-white flex items-center justify-center shrink-0">
         <Building2 size={Math.round(size * 0.46)} />
       </div>
     );
@@ -583,7 +583,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                             </div>
                           </dl>
                           {m.meetingLink && (
-                            <a href={m.meetingLink} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#C94C1E] bg-violet-50 hover:bg-violet-100 rounded-lg"><ExternalLink size={11} /> Join meeting</a>
+                            <a href={m.meetingLink} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg"><ExternalLink size={11} /> Join meeting</a>
                           )}
                         </div>
                       );
@@ -676,7 +676,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                           {l.campaigns.length > 0 && (
                             <div className="hidden sm:flex flex-wrap gap-1 justify-end max-w-[45%]">
                               {l.campaigns.map((c) => (
-                                <span key={c} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 text-[#C94C1E] text-[10.5px] font-medium truncate max-w-[160px]" title={c}>
+                                <span key={c} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FEF3EE] text-[#C94C1E] text-[10.5px] font-medium truncate max-w-[160px]" title={c}>
                                   <Megaphone size={9} /> {c}
                                 </span>
                               ))}

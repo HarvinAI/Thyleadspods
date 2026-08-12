@@ -25,7 +25,7 @@ export default function NotificationFlash() {
           key={f.id}
           className="pointer-events-auto bg-white rounded-2xl shadow-lg ring-1 ring-slate-200/80 border border-slate-100 px-4 py-3 flex items-start gap-3 animate-flash-slide overflow-hidden"
         >
-          <div className="shrink-0 mt-0.5 p-1.5 bg-violet-50 rounded-lg border border-violet-100">
+          <div className="shrink-0 mt-0.5 p-1.5 bg-[#FEF3EE] rounded-lg border border-[#FDDECB]">
             <Bell size={14} className="text-[#C94C1E]" />
           </div>
           <div className="flex-1 min-w-0">

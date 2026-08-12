@@ -35,7 +35,7 @@ function categoryStyle(cat: string): { bg: string; text: string; border: string;
   const found = DOC_CATEGORIES.find((c) => c.value === cat);
   const color = found?.color || "slate";
   const map: Record<string, { bg: string; text: string; border: string; dot: string }> = {
-    violet: { bg: "bg-violet-50", text: "text-violet-700", border: "border-violet-200", dot: "bg-violet-500" },
+    violet: { bg: "bg-[#FEF3EE]", text: "text-[#832F13]", border: "border-[#FBBA93]", dot: "bg-[#C94C1E]" },
     sky: { bg: "bg-sky-50", text: "text-sky-700", border: "border-sky-200", dot: "bg-sky-500" },
     emerald: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200", dot: "bg-emerald-500" },
     amber: { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200", dot: "bg-amber-500" },
@@ -218,7 +218,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone: "eme
   const cls =
     tone === "emerald" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
     tone === "amber" ? "bg-amber-50 text-amber-700 border-amber-200" :
-    tone === "violet" ? "bg-violet-50 text-[#C94C1E] border-violet-200" :
+    tone === "violet" ? "bg-[#FEF3EE] text-[#C94C1E] border-[#FBBA93]" :
     "bg-slate-50 text-slate-600 border-slate-200";
   return (
     <div className={`rounded-lg border ${cls} px-3 py-1.5 min-w-[110px]`}>
@@ -331,7 +331,7 @@ function DocumentsSection(props: {
           }}
           onClick={() => inputRef.current?.click()}
           className={`border-2 border-dashed rounded-xl px-6 py-8 text-center cursor-pointer transition-colors ${
-            dragOver ? "border-[#C94C1E] bg-violet-50" : "border-slate-300 bg-slate-50/40 hover:border-[#C94C1E] hover:bg-violet-50/40"
+            dragOver ? "border-[#C94C1E] bg-[#FEF3EE]" : "border-slate-300 bg-slate-50/40 hover:border-[#C94C1E] hover:bg-[#FEF3EE]/40"
           }`}
         >
           <div className="w-12 h-12 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center mx-auto mb-2">
@@ -378,7 +378,7 @@ function DocumentsSection(props: {
               const catLabel = (DOC_CATEGORIES.find((c) => c.value === d.category)?.label) || "Other";
               return (
                 <li key={d.id} className="px-5 py-3 flex items-start gap-2.5 hover:bg-slate-50/60 transition-colors">
-                  <div className="w-8 h-8 rounded-lg bg-violet-50 text-[#C94C1E] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0">
                     <Icon size={14} />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -398,7 +398,7 @@ function DocumentsSection(props: {
                   <div className="flex flex-col items-end gap-1 shrink-0">
                     <a
                       href={`/api/portal/documents/${d.id}?download=1`}
-                      className="inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-500 hover:text-[#C94C1E] hover:bg-violet-50"
+                      className="inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-500 hover:text-[#C94C1E] hover:bg-[#FEF3EE]"
                       title="Download"
                     >
                       <Download size={13} />

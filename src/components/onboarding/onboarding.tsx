@@ -11,9 +11,9 @@ const STAGE_ACCENT: Record<ClientStatus, string> = {
   new_client: "text-slate-700 bg-slate-100",
   form_pending: "text-amber-700 bg-amber-100",
   form_received: "text-blue-700 bg-blue-100",
-  accounts_in_progress: "text-purple-700 bg-purple-100",
+  accounts_in_progress: "text-[#832F13] bg-[#FDDECB]",
   awaiting_approval: "text-orange-700 bg-orange-100",
-  data_team_extracting: "text-indigo-700 bg-indigo-100",
+  data_team_extracting: "text-[#832F13] bg-[#FDDECB]",
   ready: "text-emerald-700 bg-emerald-100",
 };
 

@@ -720,7 +720,7 @@ export default function AttendancePage() {
             const todayPendingLeave = memberLeaveHistory.find((lr) => lr.leaveDate === todayStr && lr.status === "approved");
             const todayStatus: { label: string; cls: string; dot: string } =
               todayRec?.status === "present" && !todayIsWfh ? { label: "Present today", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500" }
-              : todayIsWfh ? { label: "WFH today", cls: "bg-indigo-50 text-indigo-700 border-indigo-200", dot: "bg-indigo-600" }
+              : todayIsWfh ? { label: "WFH today", cls: "bg-[#FEF3EE] text-[#832F13] border-[#FBBA93]", dot: "bg-[#A93D18]" }
               : todayRec?.status === "half-day" ? { label: "Half-day today", cls: "bg-amber-50 text-amber-700 border-amber-200", dot: "bg-amber-500" }
               : todayRec?.status === "leave" || todayPendingLeave ? { label: "On leave today", cls: "bg-red-50 text-red-700 border-red-200", dot: "bg-red-500" }
               : { label: "Not punched in", cls: "bg-slate-50 text-slate-500 border-slate-200", dot: "bg-slate-400" };
@@ -842,7 +842,7 @@ export default function AttendancePage() {
                     <p className="text-[10px] text-slate-500 mt-2.5">Partial days</p>
                   </div>
                   <div className="bg-white border border-slate-200 rounded-xl p-4">
-                    <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />WFH</p>
+                    <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-[#C94C1E]" />WFH</p>
                     <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{wfh}</p>
                     <p className="text-[10px] text-slate-500 mt-2.5">Remote days</p>
                   </div>
@@ -876,7 +876,7 @@ export default function AttendancePage() {
                       <div className="flex flex-wrap gap-2.5 text-[10px] font-medium text-slate-600">
                         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-emerald-400" />Present</span>
                         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-amber-400" />Half</span>
-                        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-indigo-400" />WFH</span>
+                        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-[#E56B2C]" />WFH</span>
                         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-red-400" />Leave</span>
                         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-sky-400" />Holiday</span>
                         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-rose-300" />Absent</span>
@@ -896,8 +896,8 @@ export default function AttendancePage() {
                         if (isFuture) {
                           cls = "bg-white text-slate-300 border-slate-100";
                         } else if (isWfh) {
-                          cls = "bg-indigo-50 text-indigo-900 border-indigo-200";
-                          dotColor = "bg-indigo-500";
+                          cls = "bg-[#FEF3EE] text-[#3D160A] border-[#FBBA93]";
+                          dotColor = "bg-[#C94C1E]";
                         } else if (rec?.status === "present") {
                           cls = "bg-emerald-50 text-emerald-900 border-emerald-200";
                           dotColor = "bg-emerald-500";
@@ -952,7 +952,7 @@ export default function AttendancePage() {
                         {[
                           { label: "Present", value: present, color: "bg-emerald-500" },
                           { label: "Half-day", value: halfDay, color: "bg-amber-500" },
-                          { label: "WFH", value: wfh, color: "bg-indigo-500" },
+                          { label: "WFH", value: wfh, color: "bg-[#C94C1E]" },
                           { label: "Leave", value: leave, color: "bg-red-500" },
                           { label: "Absent", value: absent, color: "bg-rose-400" },
                         ].map((row) => {
@@ -1032,7 +1032,7 @@ export default function AttendancePage() {
                                 </td>
                                 <td className="px-5 py-3 text-slate-700 tabular-nums">{r.totalMinutes ? `${mh}h ${mrem}m` : <span className="text-slate-300">—</span>}</td>
                                 <td className="px-5 py-3">
-                                  {isWfh ? <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded">WFH</span> : <span className="text-[10px] font-semibold text-slate-500">Office</span>}
+                                  {isWfh ? <span className="text-[10px] font-bold text-[#832F13] bg-[#FEF3EE] border border-[#FDDECB] px-2 py-0.5 rounded">WFH</span> : <span className="text-[10px] font-semibold text-slate-500">Office</span>}
                                 </td>
                                 <td className="px-5 py-3 text-right">
                                   <span className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-1 rounded-md capitalize ${
@@ -1247,7 +1247,7 @@ export default function AttendancePage() {
                   userId: rec?.userId || getUserId(u.name),
                   podId: "",
                   podName: label,
-                  podColor: u.role === "superadmin" ? "bg-[#C94C1E]" : "bg-indigo-500",
+                  podColor: u.role === "superadmin" ? "bg-[#C94C1E]" : "bg-[#C94C1E]",
                   roleLabel: label,
                   rec,
                   status,
@@ -1277,7 +1277,7 @@ export default function AttendancePage() {
                   : "absent";
                 const pod = m.podId ? pods.find((p) => p.id === m.podId) : undefined;
                 const label = pod ? pod.name : m.role === "superadmin" ? "Super admin" : m.role === "admin" ? "Admin" : "Unassigned";
-                const color = pod ? pod.color : m.role === "superadmin" ? "bg-[#C94C1E]" : m.role === "admin" ? "bg-indigo-500" : "bg-slate-400";
+                const color = pod ? pod.color : m.role === "superadmin" ? "bg-[#C94C1E]" : m.role === "admin" ? "bg-[#C94C1E]" : "bg-slate-400";
                 rows.push({
                   key: `member:${m.email || key}`,
                   userName: rec?.userName || m.name,

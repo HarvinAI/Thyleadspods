@@ -186,7 +186,7 @@ export default function AccountSignals({ projectId, actorEmail }: { projectId: s
                   const score = a.signalScore ?? 0;
                   const sel = selected.has(a.domain);
                   return (
-                    <tr key={a.domain} className={`border-b border-slate-50 ${sel ? "bg-violet-50/40" : "hover:bg-slate-50/60"}`}>
+                    <tr key={a.domain} className={`border-b border-slate-50 ${sel ? "bg-[#FEF3EE]/40" : "hover:bg-slate-50/60"}`}>
                       <td className="px-3 py-2"><input type="checkbox" className="w-3.5 h-3.5 accent-[#C94C1E] align-middle" checked={sel} onChange={() => toggleSel(a.domain)} /></td>
                       <td className="px-4 py-2 text-[11px] font-semibold text-slate-400 tabular-nums">{i + 1}</td>
                       <td className="px-4 py-2">
