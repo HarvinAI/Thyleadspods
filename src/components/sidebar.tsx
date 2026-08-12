@@ -175,7 +175,7 @@ export default function Sidebar() {
   if (collapsed) {
     return (
       <aside className="w-16 bg-[#0D0D0C] text-slate-300 h-screen flex flex-col items-center border-r border-neutral-800 py-3 shrink-0 z-10 transition-all duration-200">
-        <img src="/harvin-logo.svg" alt="HarvinAI" width={36} height={36} className="rounded-lg mb-2" />
+        <img src="/harvin-logo.svg" alt="Harvin" width={36} height={36} className="rounded-lg mb-2" />
 
         <button onClick={toggle} className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/5 transition-colors mb-2" title="Expand sidebar">
           <PanelLeftOpen size={18} />
@@ -213,9 +213,9 @@ export default function Sidebar() {
   return (
     <aside className="w-64 bg-[#0D0D0C] text-slate-300 h-screen flex flex-col border-r border-neutral-800 font-sans z-10 transition-all duration-200">
       <div className="p-4 flex items-center gap-3 border-b border-neutral-800 shrink-0">
-        <img src="/harvin-logo.svg" alt="HarvinAI" width={32} height={32} className="rounded-lg shadow-lg shadow-[#C94C1E]/30" />
+        <img src="/harvin-logo.svg" alt="Harvin" width={32} height={32} className="rounded-lg shadow-lg shadow-[#C94C1E]/30" />
         <div className="flex-1">
-          <h1 className="text-base font-bold text-white tracking-wide">Harvin<span className="opacity-40">AI</span></h1>
+          <h1 className="text-base font-bold text-white tracking-wide">Harvin</h1>
           <p className="text-[11px] text-slate-400">{user?.role === "superadmin" ? "Super Admin" : isAdmin ? "Admin" : user?.name}</p>
         </div>
         <button onClick={toggle} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors" title="Collapse sidebar">

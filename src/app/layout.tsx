@@ -22,15 +22,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "HarvinAI",
-  description: "HarvinAI portal",
-  icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/icon.png", type: "image/png" },
-    ],
-    apple: "/icon.png",
-  },
+  title: "Harvin",
+  description: "Harvin portal",
 };
 
 export default function RootLayout({

@@ -134,7 +134,7 @@ export default function Dashboard() {
                   <button
                     key={m.firstName}
                     onClick={() => impersonate(m.firstName)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-[#C94C1E]/10 hover:text-[#C94C1E] text-slate-600 transition-colors group"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-200 hover:bg-[#C94C1E]/10 hover:border-[#C94C1E]/30 hover:text-[#C94C1E] text-slate-600 transition-colors group"
                     title={`${m.firstName} — ${projectsForMember.length} project${projectsForMember.length === 1 ? "" : "s"}${m.podName ? ` · ${m.podName}` : ""}`}
                   >
                     {pod && <span className={`w-1.5 h-1.5 rounded-full ${pod.color}`} />}
