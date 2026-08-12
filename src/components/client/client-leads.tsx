@@ -1871,7 +1871,7 @@ function LeadsColumnsModal({ actor, projectId, current, initialHidden, onClose, 
                     className={`px-2.5 py-1.5 rounded-lg border text-[12px] truncate text-left transition-colors flex items-center gap-1.5 ${
                       isHidden
                         ? "bg-white border-slate-200 text-slate-400 line-through hover:border-slate-300"
-                        : "bg-[#FEF3EE] border-[#C94C1E]/30 text-[#C94C1E] hover:bg-[#e6d5ff]"
+                        : "bg-[#FEF3EE] border-[#C94C1E]/30 text-[#C94C1E] hover:bg-[#FDDECB]"
                     }`}
                   >
                     <span className={`shrink-0 w-3.5 h-3.5 rounded border flex items-center justify-center ${isHidden ? "border-slate-300 bg-white" : "border-[#C94C1E] bg-[#C94C1E] text-white"}`}>

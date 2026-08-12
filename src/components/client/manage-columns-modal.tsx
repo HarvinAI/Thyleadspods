@@ -128,11 +128,11 @@ export default function ManageColumnsModal({ apiPath, scopeLabel, allowNumber = 
                       className={`pl-2.5 pr-1.5 py-1.5 rounded-lg border text-[12px] transition-colors flex items-center gap-1.5 ${
                         isHidden
                           ? "bg-white border-slate-200 text-slate-400 hover:border-slate-300"
-                          : "bg-[#f0e6ff] border-[#6800FF]/30 text-[#6800FF] hover:bg-[#e6d5ff]"
+                          : "bg-[#FEF3EE] border-[#C94C1E]/30 text-[#C94C1E] hover:bg-[#FDDECB]"
                       }`}
                     >
                       <button type="button" onClick={() => toggleDefault(c.key)} title={isHidden ? `Show "${c.label}"` : `Hide "${c.label}"`} className="flex items-center gap-1.5 min-w-0 flex-1 text-left">
-                        <span className={`shrink-0 w-3.5 h-3.5 rounded border flex items-center justify-center ${isHidden ? "border-slate-300 bg-white" : "border-[#6800FF] bg-[#6800FF] text-white"}`}>
+                        <span className={`shrink-0 w-3.5 h-3.5 rounded border flex items-center justify-center ${isHidden ? "border-slate-300 bg-white" : "border-[#C94C1E] bg-[#C94C1E] text-white"}`}>
                           {!isHidden && <Check size={9} strokeWidth={3} />}
                         </span>
                         <span className={`truncate ${isHidden ? "line-through" : ""}`}>{c.label}</span>
