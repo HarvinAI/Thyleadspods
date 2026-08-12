@@ -99,7 +99,9 @@ export async function POST(req: NextRequest) {
       let key = slugLeadKey(h); while (usedKeys.has(key)) key = `${key}_x`; usedKeys.add(key);
       resolved.push({ key, label: h, type: "text", needles: [normLabel(h)], custom: true, system: false, sourceHeader: h } as LeadColumn);
     }
-    mandatoryKeys = presetCols.filter((c) => c.label && c.optional !== true).map((c) => slugLeadKey(String(c.label)));
+    mandatoryKeys = (existing?.mandatoryColumns && existing.mandatoryColumns.length)
+      ? existing.mandatoryColumns.map(String).filter(Boolean)
+      : presetCols.filter((c) => c.label && c.optional !== true).map((c) => slugLeadKey(String(c.label)));
   } else {
     mandatoryKeys = (existing?.mandatoryColumns || []).map(String).filter(Boolean);
     const baseCols: LeadColumn[] = (existing?.columns && existing.columns.length > 0)

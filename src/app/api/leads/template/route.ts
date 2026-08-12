@@ -6,6 +6,7 @@ import Project from "@/lib/models/project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { presetColumns } from "@/lib/client-column-presets";
 import AccountsSheet from "@/lib/models/accounts-sheet";
+import LeadsSheet from "@/lib/models/leads-sheet";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -56,29 +57,45 @@ export async function GET(req: NextRequest) {
   }
 
   const sheet = await AccountsSheet.findOne({ projectId }).select("templateExcludedLeadsCols").lean<{ templateExcludedLeadsCols?: string[] }>();
+  const leadCfg = await LeadsSheet.findOne({ projectId }).select("templateCustomLeadsCols mandatoryColumns").lean<{ templateCustomLeadsCols?: Array<{ key: string; label: string }>; mandatoryColumns?: string[] }>();
+
+  const slugCol = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
+  const merged: Array<{ key: string; label: string; optional?: boolean }> = cols.map((c) => ({ key: c.key, label: c.label, optional: c.optional }));
+  const present = new Set(merged.map((c) => c.key));
+  for (const cc of (leadCfg?.templateCustomLeadsCols || [])) {
+    const key = (cc?.key || slugCol(String(cc?.label || ""))).trim();
+    if (key && cc?.label && !present.has(key)) { merged.push({ key, label: String(cc.label), optional: true }); present.add(key); }
+  }
+  const adminMandatory = new Set((leadCfg?.mandatoryColumns || []).map(String).filter(Boolean));
+  const useAdmin = adminMandatory.size > 0;
+  const columns = merged.map((c) => {
+    const mandatory = useAdmin ? adminMandatory.has(c.key) : !c.optional;
+    return { key: c.key, label: c.label, optional: !mandatory, mandatory };
+  });
 
   return NextResponse.json({
-    columns: cols.map((c) => ({ key: c.key, label: c.label, optional: c.optional, mandatory: !c.optional })),
-    mandatoryColumns: cols.filter((c) => !c.optional).map((c) => c.key),
+    columns,
+    mandatoryColumns: columns.filter((c) => c.mandatory).map((c) => c.key),
     excludedCols: sheet?.templateExcludedLeadsCols || [],
     presetKey,
     presetLabel,
-    canEditMandatory: false,
+    canEditMandatory: role === "admin" || role === "superadmin",
   });
 }
 
 // Mandatory columns are now fixed by the client's preset format (non-optional
 // columns), so there is nothing to save — this endpoint just echoes them back.
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string; excludedCols?: string[] };
+  let body: { actor?: string; projectId?: string; excludedCols?: string[]; customCols?: Array<{ label?: string }>; mandatoryCols?: string[] };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
   const projectId = String(body.projectId || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
   const role = await actorRole(String(body.actor || ""));
   if (!isStaff(role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const isAdmin = role === "admin" || role === "superadmin";
   await connectDB();
-  const project = await Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string }>();
-  const { columns } = presetColumns(project?.clientName || "", "leads");
+  const slugCol = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
+
   if (Array.isArray(body.excludedCols)) {
     const excluded = Array.from(new Set(body.excludedCols.map((c) => String(c || "").trim()).filter(Boolean)));
     await AccountsSheet.updateOne(
@@ -87,5 +104,26 @@ export async function POST(req: NextRequest) {
       { upsert: true },
     );
   }
-  return NextResponse.json({ ok: true, mandatoryColumns: columns.filter((c) => !c.optional).map((c) => c.key) });
+
+  const leadSet: Record<string, unknown> = {};
+  if (Array.isArray(body.customCols)) {
+    const existing = await LeadsSheet.findOne({ projectId }).select("templateCustomLeadsCols").lean<{ templateCustomLeadsCols?: Array<{ key: string; label: string }> }>();
+    const byKey = new Map<string, { key: string; label: string }>();
+    for (const cc of (existing?.templateCustomLeadsCols || [])) if (cc?.key) byKey.set(cc.key, { key: cc.key, label: String(cc.label || cc.key) });
+    for (const cc of body.customCols) {
+      const label = String(cc?.label || "").trim();
+      if (!label) continue;
+      const key = slugCol(label);
+      if (key) byKey.set(key, { key, label });
+    }
+    leadSet.templateCustomLeadsCols = Array.from(byKey.values());
+  }
+  if (Array.isArray(body.mandatoryCols) && isAdmin) {
+    leadSet.mandatoryColumns = Array.from(new Set(body.mandatoryCols.map((c) => String(c || "").trim()).filter(Boolean)));
+  }
+  if (Object.keys(leadSet).length > 0) {
+    await LeadsSheet.updateOne({ projectId }, { $set: leadSet, $setOnInsert: { projectId, rows: [] } }, { upsert: true });
+  }
+
+  return NextResponse.json({ ok: true });
 }

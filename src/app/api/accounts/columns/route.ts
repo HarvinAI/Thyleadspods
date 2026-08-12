@@ -77,13 +77,13 @@ export async function GET(req: NextRequest) {
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
   await connectDB();
   await migrateLegacyGlobalSheet();
-  const sheet = await AccountsSheet.findOne({ projectId }).select("columns").lean<{ columns?: AccountColumn[] }>();
+  const sheet = await AccountsSheet.findOne({ projectId }).select("columns mandatoryColumns").lean<{ columns?: AccountColumn[]; mandatoryColumns?: string[] }>();
   const columns = sheet?.columns && sheet.columns.length > 0 ? sheet.columns : SYSTEM_COLUMNS.map((c) => ({ ...c }));
-  return NextResponse.json({ columns, catalog: CATALOG_COLUMNS });
+  return NextResponse.json({ columns, catalog: CATALOG_COLUMNS, mandatoryColumns: sheet?.mandatoryColumns || [] });
 }
 
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string; columns?: IncomingColumn[]; hiddenDefaultKeys?: string[] };
+  let body: { actor?: string; projectId?: string; columns?: IncomingColumn[]; hiddenDefaultKeys?: string[]; mandatoryColumns?: string[] };
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
@@ -115,6 +115,10 @@ export async function POST(req: NextRequest) {
   }
   if (hasHidden) {
     set.hiddenDefaultKeys = Array.from(new Set((body.hiddenDefaultKeys as string[]).map((k) => String(k || "").trim()).filter(Boolean)));
+  }
+  if (Array.isArray(body.mandatoryColumns)) {
+    const validKeys = new Set(normalized.map((c) => c.key));
+    set.mandatoryColumns = Array.from(new Set((body.mandatoryColumns as string[]).map((k) => String(k || "").trim()).filter((k) => k && validKeys.has(k))));
   }
 
   await AccountsSheet.updateOne(

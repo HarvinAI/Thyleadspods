@@ -126,7 +126,9 @@ export async function POST(req: NextRequest) {
       let key = slugKey(h); while (usedKeys.has(key)) key = `${key}_x`; usedKeys.add(key);
       resolvedCols.push({ key, label: h, type: "text", needles: [normLabel(h)], custom: true, system: false, sourceHeader: h } as AccountColumn & { sourceHeader: string });
     }
-    mandatoryKeys = presetCols.filter((c) => c.label && c.optional !== true).map((c) => slugKey(String(c.label)));
+    mandatoryKeys = (existingConfig?.mandatoryColumns && existingConfig.mandatoryColumns.length)
+      ? existingConfig.mandatoryColumns.map(String).filter(Boolean)
+      : presetCols.filter((c) => c.label && c.optional !== true).map((c) => slugKey(String(c.label)));
   } else {
     mandatoryKeys = (existingConfig?.mandatoryColumns || []).map(String).filter(Boolean);
     const existingUserCols = (existingConfig?.columns || []).filter((c) => !c.system);

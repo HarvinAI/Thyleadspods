@@ -43,6 +43,7 @@ const LeadsSheetSchema = new Schema({
     detectedHeaders: { type: [String], default: [] },
   },
   updatedAt: { type: Date, default: null },
+  templateCustomLeadsCols: { type: Array, default: undefined },
 }, { strict: false, timestamps: true });
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];

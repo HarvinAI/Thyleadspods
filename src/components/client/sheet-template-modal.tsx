@@ -73,6 +73,8 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
   const base = kind === "accounts" ? "/api/accounts/template" : "/api/leads/template";
   const [cols, setCols] = useState<Array<Col & { included: boolean }>>([]);
   const [presetLabel, setPresetLabel] = useState("");
+  const [canEditMandatory, setCanEditMandatory] = useState(false);
+  const [newCol, setNewCol] = useState("");
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
 
@@ -88,6 +90,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
       const excludedSet = new Set<string>(Array.isArray(j.excludedCols) ? j.excludedCols.map(String) : []);
       setCols(((j.columns || []) as Col[]).map((c) => ({ ...c, included: c.mandatory ? true : !excludedSet.has(c.key) })));
       setPresetLabel(String(j.presetLabel || ""));
+      setCanEditMandatory(!!j.canEditMandatory);
     } catch (e) { setErr(e instanceof Error ? e.message : "Network error"); }
     finally { setLoading(false); }
   }, [base, projectId, actorEmail]);
@@ -124,6 +127,22 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
       body: JSON.stringify({ actor: actorEmail, projectId, excludedCols: excluded }),
     }).catch(() => {});
   }
+  async function addCustomCol() {
+    const label = newCol.trim();
+    if (!label) return;
+    setNewCol("");
+    try {
+      await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, customCols: [{ label }] }) });
+      await load();
+    } catch { /* ignore */ }
+  }
+  function toggleMandatory(key: string) {
+    if (!canEditMandatory) return;
+    const next = cols.map((c) => (c.key === key ? { ...c, mandatory: !c.mandatory, optional: c.mandatory, included: c.mandatory ? c.included : true } : c));
+    setCols(next);
+    const mandatoryCols = next.filter((c) => c.mandatory).map((c) => c.key);
+    void fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, mandatoryCols }) }).catch(() => {});
+  }
   const doUpload = (f: File) => { if (onUpload) void onUpload(f, columnsJson); };
 
   return createPortal(
@@ -150,7 +169,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
             </div>
             <div className="px-4 py-3">
               <p className="text-[11.5px] text-slate-600 mb-2.5">
-                Choose which columns to include and reorder them — the preview, the downloaded template, and the import all follow your selection. <span className="text-[#C94C1E] font-semibold">Purple</span> = recommended, grey = optional. You can include or exclude any of them.
+                Choose which columns to include and reorder them, or <span className="font-semibold text-slate-700">add your own</span> below. {canEditMandatory ? <>As an admin you can click a column&apos;s <span className="font-semibold text-[#6800FF]">Req/Opt</span> badge to set which are <span className="font-semibold">mandatory</span> (rows missing them are rejected on import).</> : <><span className="text-[#6800FF] font-semibold">Req</span> columns are mandatory and can&apos;t be unselected.</>}
               </p>
 
               {loading ? (
@@ -177,13 +196,27 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                             {col.included && <Check size={11} />}
                           </button>
                           <span className="flex-1 min-w-0 text-[12.5px] text-slate-800 truncate">{col.label}</span>
-                          {!col.optional && <span className="text-[8.5px] font-bold uppercase tracking-wider text-[#C94C1E] bg-[#FEF3EE] rounded px-1.5 py-0.5 shrink-0">Req</span>}
+                          {canEditMandatory ? (
+                            <button type="button" onClick={() => toggleMandatory(col.key)} title={col.mandatory ? "Mandatory — click to make optional" : "Optional — click to make mandatory"} className={`text-[8.5px] font-bold uppercase tracking-wider rounded px-1.5 py-0.5 shrink-0 border transition-colors ${col.mandatory ? "text-[#6800FF] bg-[#f0e6ff] border-[#6800FF]/30" : "text-slate-400 bg-white border-slate-200 hover:border-[#6800FF]/40"}`}>{col.mandatory ? "Req" : "Opt"}</button>
+                          ) : (
+                            !col.optional && <span className="text-[8.5px] font-bold uppercase tracking-wider text-[#6800FF] bg-[#f0e6ff] rounded px-1.5 py-0.5 shrink-0">Req</span>
+                          )}
                           <div className="flex flex-col shrink-0">
                             <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="text-slate-300 hover:text-[#C94C1E] disabled:opacity-30 leading-none"><ChevronUp size={13} /></button>
                             <button type="button" onClick={() => move(i, 1)} disabled={i === cols.length - 1} className="text-slate-300 hover:text-[#C94C1E] disabled:opacity-30 leading-none"><ChevronDown size={13} /></button>
                           </div>
                         </div>
                       ))}
+                    </div>
+                    <div className="px-2.5 py-2 border-t border-slate-100 bg-slate-50/50 flex items-center gap-1.5">
+                      <input
+                        value={newCol}
+                        onChange={(e) => setNewCol(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addCustomCol(); } }}
+                        placeholder="Add a column…"
+                        className="flex-1 min-w-0 px-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-md focus:outline-none focus:border-[#6800FF]"
+                      />
+                      <button type="button" onClick={() => void addCustomCol()} disabled={!newCol.trim()} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#6800FF] bg-[#f0e6ff] hover:bg-[#e6d5ff] rounded-md disabled:opacity-50 shrink-0"><Plus size={12} /> Add</button>
                     </div>
                   </div>
 

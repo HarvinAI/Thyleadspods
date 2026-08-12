@@ -70,6 +70,7 @@ const SheetSchema = new Schema({
   // per project (global for all users), so unselected columns stay unselected.
   templateExcludedAccountsCols: { type: [String], default: [] },
   templateExcludedLeadsCols: { type: [String], default: [] },
+  templateCustomAccountsCols: { type: Array, default: undefined },
 }, { strict: false, timestamps: true });
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];
