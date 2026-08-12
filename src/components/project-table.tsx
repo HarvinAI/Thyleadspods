@@ -40,9 +40,9 @@ function getHealthStatus(percent: number): HealthStatus {
 }
 
 const healthConfig: Record<HealthStatus, { bg: string; text: string; border: string; label: string; icon: LucideIcon; iconColor: string }> = {
-  red: { bg: "bg-red-50", text: "text-red-800", border: "border-red-200", label: "At Risk", icon: AlertCircle, iconColor: "text-red-600" },
-  amber: { bg: "bg-amber-50", text: "text-amber-900", border: "border-amber-300", label: "Needs Attention", icon: AlertTriangle, iconColor: "text-amber-600" },
-  green: { bg: "bg-emerald-50", text: "text-emerald-800", border: "border-emerald-200", label: "On Track", icon: CheckCircle2, iconColor: "text-emerald-600" },
+  red: { bg: "bg-red-100", text: "text-red-800", border: "border-red-300", label: "At Risk", icon: AlertCircle, iconColor: "text-red-600" },
+  amber: { bg: "bg-amber-100", text: "text-amber-900", border: "border-amber-400", label: "Needs Attention", icon: AlertTriangle, iconColor: "text-amber-600" },
+  green: { bg: "bg-emerald-100", text: "text-emerald-800", border: "border-emerald-300", label: "On Track", icon: CheckCircle2, iconColor: "text-emerald-600" },
 };
 
 // Soft, professional chip colors assigned per member (by name) so a row of
