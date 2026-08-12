@@ -41,7 +41,7 @@ export default function OrgMemberDetail({ actorEmail, memberEmail, memberName, o
 
   const stats = data?.stats || { assigned: 0, onboarded: 0, lost: 0, pending: 0 };
   const cards = [
-    { label: "Accounts Handled", value: stats.assigned, icon: Building2, bg: "bg-[#FEF3EE]", border: "border-[#e0ccff]", accent: "text-[#C94C1E]" },
+    { label: "Accounts Handled", value: stats.assigned, icon: Building2, bg: "bg-[#FEF3EE]", border: "border-[#FDDECB]", accent: "text-[#C94C1E]" },
     { label: "Clients Onboarded", value: stats.onboarded, icon: CheckCircle2, bg: "bg-emerald-50", border: "border-emerald-100", accent: "text-emerald-600" },
     { label: "Pending", value: stats.pending, icon: Clock, bg: "bg-amber-50", border: "border-amber-100", accent: "text-amber-600" },
     { label: "Monthly Target", value: data?.member.target ?? 0, icon: Target, bg: "bg-sky-50", border: "border-sky-100", accent: "text-sky-600" },

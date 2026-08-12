@@ -229,7 +229,7 @@ export default function TemplateLibraryPage() {
 
   if (channel === "linkedin") {
     return (
-      <div className="h-full flex flex-col bg-[#F8F8F7]">
+      <div className="h-full flex flex-col bg-[#F5F0E6]">
         <header className="px-6 pt-6 pb-3 bg-white border-b border-slate-200 flex items-start justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold text-slate-900">Template Library</h1>
@@ -245,13 +245,13 @@ export default function TemplateLibraryPage() {
   }
 
   return (
-    <div className="h-full flex flex-col bg-[#F8F8F7]">
+    <div className="h-full flex flex-col bg-[#F5F0E6]">
       <div className="flex-1 overflow-auto px-6 py-6">
         <div className="space-y-4 max-w-[1400px] mx-auto">
           {/* ── Compact header ── */}
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#C94C1E] to-[#9a4dff] text-white flex items-center justify-center shrink-0 shadow-sm"><FileText size={20} /></span>
+              <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shrink-0 shadow-sm"><FileText size={20} /></span>
               <div className="min-w-0">
                 <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Template Library</h1>
                 <p className="text-[12.5px] text-slate-500 truncate">{(data?.templates || []).length} template{(data?.templates || []).length === 1 ? "" : "s"} across every client</p>
@@ -336,7 +336,7 @@ export default function TemplateLibraryPage() {
                   <section>
                     <button onClick={() => setActiveShelf(null)} className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-500 hover:text-[#C94C1E] mb-3"><ChevronLeft size={14} /> All categories</button>
                     <div className="flex items-center gap-2.5 mb-4">
-                      <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FEF3EE] to-[#e8dcff] text-[#C94C1E] flex items-center justify-center shrink-0">{groupIcon(17)}</span>
+                      <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shrink-0">{groupIcon(17)}</span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <h3 className="text-[16px] font-bold text-slate-900 truncate">{activeShelf}</h3>
@@ -411,7 +411,7 @@ function CategoryTile({ label, items, icon, onClick }: { label: string; items: L
   return (
     <button onClick={onClick} className="group text-left bg-white border border-slate-200 rounded-xl p-3.5 hover:border-[#C94C1E]/40 hover:shadow-md transition-all">
       <div className="flex items-center justify-between mb-2.5">
-        <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FEF3EE] to-[#e8dcff] text-[#C94C1E] flex items-center justify-center shrink-0">{icon}</span>
+        <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shrink-0">{icon}</span>
         <span className="text-[11px] font-bold text-[#C94C1E] bg-[#FEF3EE] rounded-full px-2 py-0.5">{items.length}</span>
       </div>
       <h4 className="text-[13.5px] font-bold text-slate-900 truncate" title={label}>{label}</h4>
@@ -427,7 +427,7 @@ function FilterSelect({ value, onChange, options, icon }: { value: string; onCha
   return (
     <div className="relative">
       {LeadIcon && <LeadIcon size={13} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#C94C1E]" : "text-slate-400"}`} />}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={`appearance-none text-[12.5px] font-semibold rounded-lg ${LeadIcon ? "pl-8" : "pl-3"} pr-8 py-1.5 focus:outline-none cursor-pointer transition-colors ${active ? "text-[#C94C1E] bg-[#f6f0ff] border border-[#C94C1E]/30" : "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 focus:border-[#C94C1E]"}`}>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={`appearance-none text-[12.5px] font-semibold rounded-lg ${LeadIcon ? "pl-8" : "pl-3"} pr-8 py-1.5 focus:outline-none cursor-pointer transition-colors ${active ? "text-[#C94C1E] bg-[#FEF3EE] border border-[#C94C1E]/30" : "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 focus:border-[#C94C1E]"}`}>
         {options.map(([val, lbl]) => <option key={val} value={val}>{lbl}</option>)}
       </select>
       <ChevronDown size={13} className={`absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#C94C1E]" : "text-slate-400"}`} />
@@ -500,7 +500,7 @@ function TopTemplateCard({ t, rank, onOpen }: { t: LibraryTemplate; rank: number
           <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-[#C94C1E] bg-[#FEF3EE] rounded px-1.5 py-0.5"><UserSquare size={9} />{persona}</span>
           {segment !== "Unassigned" && <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wide text-sky-700 bg-sky-50 rounded px-1.5 py-0.5"><LayoutGrid size={9} />{segment}</span>}
         </div>
-        <span className={`shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full text-white text-[10px] font-bold ${rank <= 3 ? "bg-gradient-to-br from-[#C94C1E] to-[#8b3bff]" : "bg-slate-300"}`}>{rank}</span>
+        <span className={`shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full text-white text-[10px] font-bold ${rank <= 3 ? "bg-gradient-to-br from-[#C94C1E] to-[#E56B2C]" : "bg-slate-300"}`}>{rank}</span>
       </div>
       <p className="text-[13px] font-bold text-slate-900 truncate">{scrubVendor(t.name)}</p>
       <p className="text-[11px] text-slate-500 truncate mt-0.5">{scrubVendor(t.subject) || "(no subject)"}</p>
@@ -520,7 +520,7 @@ function TemplateListRow({ t, hideClient, onOpen }: { t: LibraryTemplate; hideCl
   const persona = personaOf(t);
   return (
     <div onClick={onOpen} className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 hover:border-[#C94C1E]/40 hover:shadow-sm cursor-pointer transition-all">
-      <div className="w-10 h-12 rounded-lg bg-gradient-to-b from-[#f6f0ff] to-white border border-slate-100 shrink-0 flex items-center justify-center"><Mail size={16} className="text-[#C94C1E]/50" /></div>
+      <div className="w-10 h-12 rounded-lg bg-gradient-to-b from-[#FEF3EE] to-white border border-slate-100 shrink-0 flex items-center justify-center"><Mail size={16} className="text-[#C94C1E]/50" /></div>
       <div className="min-w-0 flex-1">
         <p className="text-[13.5px] font-bold text-slate-900 truncate">{scrubVendor(t.name)}</p>
         <p className="text-[11.5px] text-slate-500 truncate">{scrubVendor(t.subject) || preview || "(empty)"}</p>

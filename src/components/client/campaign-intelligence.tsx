@@ -413,7 +413,7 @@ export default function CampaignIntelligence({
 
   if (layout === "page") {
     return (
-      <div className="bg-[#F8F8F7] min-h-screen">
+      <div className="bg-[#F5F0E6] min-h-screen">
         {headerContent}
         {bodyContent}
         {settingsPanel}
@@ -424,7 +424,7 @@ export default function CampaignIntelligence({
   return (
     <div className="fixed inset-0 z-50">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="absolute inset-y-0 right-0 w-full max-w-6xl bg-[#F8F8F7] shadow-2xl overflow-y-auto">
+      <div className="absolute inset-y-0 right-0 w-full max-w-6xl bg-[#F5F0E6] shadow-2xl overflow-y-auto">
         {headerContent}
         {bodyContent}
       </div>

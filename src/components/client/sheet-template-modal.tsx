@@ -227,7 +227,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                         <tr>
                           <th className="sticky left-0 z-30 bg-slate-100 px-3 py-2.5 text-[10px] font-bold text-slate-400 border-b border-r border-slate-200 text-center">#</th>
                           {chosen.map((col) => (
-                            <th key={col.key} className={`px-3 py-2 border-b border-r border-slate-200 whitespace-nowrap align-top ${col.optional ? "bg-slate-50" : "bg-[#f5f0ff]"}`}>
+                            <th key={col.key} className={`px-3 py-2 border-b border-r border-slate-200 whitespace-nowrap align-top ${col.optional ? "bg-slate-50" : "bg-[#FEF3EE]"}`}>
                               <div className={`text-[12px] font-bold ${col.optional ? "text-slate-600" : "text-[#C94C1E]"}`}>{col.label}</div>
                               <div className={`text-[8.5px] font-bold uppercase tracking-wider mt-0.5 ${col.optional ? "text-slate-400" : "text-[#C94C1E]/70"}`}>{col.optional ? "Optional" : "Required"}</div>
                             </th>

@@ -462,7 +462,7 @@ export default function MasterInboxPage() {
 
   if (channel === "linkedin") {
     return (
-      <div className="h-full flex flex-col bg-[#F8F8F7]">
+      <div className="h-full flex flex-col bg-[#F5F0E6]">
         <header className="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#0a66c2]/10 text-[#0a66c2] flex items-center justify-center"><Inbox size={16} /></div>
@@ -481,7 +481,7 @@ export default function MasterInboxPage() {
   }
 
   return (
-    <div className="h-full flex flex-col bg-[#F8F8F7]">
+    <div className="h-full flex flex-col bg-[#F5F0E6]">
       <header className="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center">

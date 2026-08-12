@@ -61,7 +61,7 @@ export default function OrgPerformancePanel({ actorEmail, onOpenMember }: { proj
   const todayStr = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
   const cards = [
-    { label: "Team Members", value: members.length, sub: "in your workspace", icon: Users, bg: "bg-[#FEF3EE]", border: "border-[#e0ccff]", accent: "text-[#C94C1E]" },
+    { label: "Team Members", value: members.length, sub: "in your workspace", icon: Users, bg: "bg-[#FEF3EE]", border: "border-[#FDDECB]", accent: "text-[#C94C1E]" },
     { label: "Clients Onboarded", value: totalClosed, sub: "became clients", icon: CheckCircle2, bg: "bg-emerald-50", border: "border-emerald-100", accent: "text-emerald-600" },
     { label: "Combined Target", value: totalTarget, sub: "across the team", icon: Target, bg: "bg-sky-50", border: "border-sky-100", accent: "text-sky-600" },
     { label: "Unassigned", value: unassigned.assigned, sub: "assign in Meeting Details", icon: AlertTriangle, bg: "bg-amber-50", border: "border-amber-100", accent: "text-amber-600" },
@@ -131,7 +131,7 @@ export default function OrgPerformancePanel({ actorEmail, onOpenMember }: { proj
                   <tr key={m.email} className="hover:bg-slate-50/80 transition-colors group">
                     <td className="px-6 py-4 overflow-hidden">
                       <button onClick={() => onOpenMember?.(m.email, m.name)} className="flex items-center gap-3 min-w-0 text-left group/m" title="View companies assigned to this member">
-                        <span className="w-8 h-8 rounded-md bg-[#FEF3EE] border border-[#e0ccff] text-[#C94C1E] flex items-center justify-center text-[13px] font-bold shrink-0">{(m.name || m.email).charAt(0).toUpperCase()}</span>
+                        <span className="w-8 h-8 rounded-md bg-[#FEF3EE] border border-[#FDDECB] text-[#C94C1E] flex items-center justify-center text-[13px] font-bold shrink-0">{(m.name || m.email).charAt(0).toUpperCase()}</span>
                         <p className="font-semibold text-slate-900 truncate group-hover/m:text-[#C94C1E] transition-colors">{m.name}</p>
                       </button>
                     </td>

@@ -306,7 +306,7 @@ export default function MasterMailboxesPage() {
             <button
               onClick={() => fetchData({ force: true })}
               disabled={loading || forceRefreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-[#C94C1E] to-[#8b3dff] hover:from-[#A93D18] hover:to-[#7a2eee] disabled:from-slate-300 disabled:to-slate-300 rounded-lg shadow-sm transition-all"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-[#C94C1E] to-[#E56B2C] hover:from-[#A93D18] hover:to-[#A93D18] disabled:from-slate-300 disabled:to-slate-300 rounded-lg shadow-sm transition-all"
               title="Bypass cache and pull the latest from the sending platform"
             >
               {forceRefreshing ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}

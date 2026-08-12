@@ -130,7 +130,7 @@ export default function HeyReachCampaignIntelligence({ projectId, actorEmail, ca
     // Full-page (route) — full width, no client sections sidebar, like the email
     // Campaign Intelligence page.
     return (
-      <div className="bg-[#F8F8F7] min-h-screen">
+      <div className="bg-[#F5F0E6] min-h-screen">
         {header}
         {tabsBar}
         {body}
@@ -141,7 +141,7 @@ export default function HeyReachCampaignIntelligence({ projectId, actorEmail, ca
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-50 inset-y-0 right-0 w-full max-w-6xl bg-[#F8F8F7] shadow-2xl flex flex-col overflow-y-auto">
+      <div className="fixed z-50 inset-y-0 right-0 w-full max-w-6xl bg-[#F5F0E6] shadow-2xl flex flex-col overflow-y-auto">
         {header}
         {tabsBar}
         {body}

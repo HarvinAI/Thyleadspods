@@ -587,7 +587,7 @@ function LeadDetail({ lead, onBack, pilotId, isTest }: { lead: PilotLeadRow; onB
         )}
 
         {(lead.theirCustomers || lead.topPain || lead.valueAngle) && (
-          <div className="mt-3 bg-linear-to-br from-[#f8f5ff] to-white border border-[#C94C1E]/20 rounded-lg p-3 space-y-2">
+          <div className="mt-3 bg-linear-to-br from-[#FEF3EE] to-white border border-[#C94C1E]/20 rounded-lg p-3 space-y-2">
             <p className="text-[10px] font-bold text-[#C94C1E] uppercase tracking-wider">Account-level research (shared across siblings)</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
               {lead.whatTheySell && <Block label="What they sell" value={lead.whatTheySell} />}

@@ -103,7 +103,7 @@ export default function OnboardingDashboard() {
         </div>
 
         {helpOpen && (
-          <div className="bg-linear-to-br from-[#f8f5ff] to-white rounded-2xl border border-[#C94C1E]/20 p-4 sm:p-5">
+          <div className="bg-linear-to-br from-[#FEF3EE] to-white rounded-2xl border border-[#C94C1E]/20 p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3 mb-3">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-[#C94C1E] text-white flex items-center justify-center"><Bot size={16} /></div>

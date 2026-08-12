@@ -86,7 +86,7 @@ export default function StatCards({ selectedMonths, selectedYear }: StatCardsPro
       icon: Users,
       accent: "text-[#C94C1E]",
       bg: "bg-[#FEF3EE]",
-      border: "border-[#e0ccff]",
+      border: "border-[#FDDECB]",
     },
     {
       label: "Total Targets",

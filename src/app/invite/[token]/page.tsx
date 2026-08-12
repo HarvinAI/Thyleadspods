@@ -135,7 +135,7 @@ export default function InviteAcceptPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-slate-50 to-slate-100 px-4 py-10">
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xl shadow-slate-900/5 max-w-md w-full overflow-hidden">
-        <div className="bg-linear-to-br from-[#C94C1E] to-[#9b00ff] text-white px-6 py-5">
+        <div className="bg-linear-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] px-6 py-5">
           <p className="text-[11px] font-bold uppercase tracking-wider opacity-80 inline-flex items-center gap-1.5">
             <Sparkles size={12} /> Thyleads dashboard
           </p>

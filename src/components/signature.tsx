@@ -579,7 +579,7 @@ export default function Signature() {
                     </button>
                     <button
                       onClick={() => downloadSignatureFile(sig)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FEF3EE] hover:bg-[#e0ccff] text-[#C94C1E] text-xs font-medium rounded-lg transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FEF3EE] hover:bg-[#FDDECB] text-[#C94C1E] text-xs font-medium rounded-lg transition-colors"
                     >
                       <Download size={13} /> Download
                     </button>
@@ -672,7 +672,7 @@ export default function Signature() {
                   {shareEmails.map((e) => (
                     <span key={e} className="inline-flex items-center gap-1 pl-2 pr-1 py-1 bg-[#FEF3EE] text-[#C94C1E] text-xs font-medium rounded-lg">
                       {e}
-                      <button onClick={() => removeEmail(e)} className="p-0.5 hover:bg-[#e0ccff] rounded">
+                      <button onClick={() => removeEmail(e)} className="p-0.5 hover:bg-[#FDDECB] rounded">
                         <X size={11} />
                       </button>
                     </span>

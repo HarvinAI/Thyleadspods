@@ -10,7 +10,7 @@ export default function LinkedInCampaignIntelligencePage({ params }: { params: P
   const router = useRouter();
   const { user } = useAuth();
   return (
-    <div className="min-h-screen bg-[#F8F8F7]">
+    <div className="min-h-screen bg-[#F5F0E6]">
       <HeyReachCampaignIntelligence
         layout="page"
         projectId={id}

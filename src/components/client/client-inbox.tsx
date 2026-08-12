@@ -842,7 +842,7 @@ function SidebarItem({ label, count, active, onClick }: { label: string; count: 
 function EmptyThreadPane() {
   return (
     <div className="flex-1 flex flex-col items-center justify-center text-center px-8 py-12">
-      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#C94C1E] to-[#9F5BFF] text-white flex items-center justify-center shadow-lg shadow-[#C94C1E]/20 mb-4">
+      <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shadow-lg shadow-[#C94C1E]/20 mb-4">
         <Inbox size={28} />
       </div>
       <p className="text-[14px] font-bold text-slate-800">Pick a reply to read the full conversation</p>

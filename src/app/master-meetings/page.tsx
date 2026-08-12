@@ -196,7 +196,7 @@ export default function MasterMeetingsPage() {
   const anyFilter = clientFilter !== "all" || statusFilter !== "all" || repFilter !== "all" || !!search.trim();
 
   return (
-    <div className="h-full flex flex-col bg-[#F8F8F7]">
+    <div className="h-full flex flex-col bg-[#F5F0E6]">
       <header className="px-6 pt-6 pb-3 bg-white border-b border-slate-200">
         <p className="text-[12px] font-bold uppercase tracking-wider text-[#C94C1E]">Master Meeting Details</p>
         <h1 className="text-2xl font-bold text-slate-900 mt-0.5">Meetings across all clients</h1>
@@ -259,7 +259,7 @@ export default function MasterMeetingsPage() {
                     <tr
                       key={`${m.projectId}-${m.id}`}
                       onClick={m.projectId ? () => router.push(`/client/${m.projectId}?tab=meetings&meeting=${encodeURIComponent(m.id)}`) : undefined}
-                      className={`transition-colors ${m.projectId ? "hover:bg-[#f6f0ff] cursor-pointer" : "hover:bg-slate-50/60"}`}
+                      className={`transition-colors ${m.projectId ? "hover:bg-[#FEF3EE] cursor-pointer" : "hover:bg-slate-50/60"}`}
                       title={m.projectId ? `Open in ${m.clientLabel}` : "Imported meeting (past client — not linked)"}
                     >
                       <td><span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold text-[#C94C1E] bg-[#FEF3EE]">{m.clientLabel}</span></td>
@@ -346,7 +346,7 @@ export default function MasterMeetingsPage() {
 function FilterSelect({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: Array<[string, string]> }) {
   const active = value !== "all";
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={`text-[12.5px] font-semibold rounded-lg px-3 py-1.5 focus:outline-none cursor-pointer border transition-colors ${active ? "text-[#C94C1E] bg-[#f6f0ff] border-[#C94C1E]/30" : "text-slate-600 bg-white border-slate-200 hover:bg-slate-50"}`}>
+    <select value={value} onChange={(e) => onChange(e.target.value)} className={`text-[12.5px] font-semibold rounded-lg px-3 py-1.5 focus:outline-none cursor-pointer border transition-colors ${active ? "text-[#C94C1E] bg-[#FEF3EE] border-[#C94C1E]/30" : "text-slate-600 bg-white border-slate-200 hover:bg-slate-50"}`}>
       {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
     </select>
   );

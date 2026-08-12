@@ -652,7 +652,7 @@ export default function AttendancePage() {
   const wfhDays = monthRecords.filter((r) => (r as AttendanceRecord & { isWfh?: boolean }).isWfh).length;
 
   return (
-    <div className="min-h-screen bg-[#F8F8F7] p-4 lg:p-6 font-sans text-slate-900">
+    <div className="min-h-screen bg-[#F5F0E6] p-4 lg:p-6 font-sans text-slate-900">
       {canViewAll && (
         <div className="max-w-350 mx-auto mb-4 flex items-center justify-end gap-2">
           {podViewMode && (
@@ -1344,7 +1344,7 @@ export default function AttendancePage() {
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-full border border-emerald-100"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />{counts.present} Present</span>
                     {counts.half > 0 && <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-amber-50 text-amber-700 px-3 py-1.5 rounded-full border border-amber-100"><span className="w-1.5 h-1.5 rounded-full bg-amber-500" />{counts.half} Half-day</span>}
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-red-50 text-red-700 px-3 py-1.5 rounded-full border border-red-100"><span className="w-1.5 h-1.5 rounded-full bg-red-500" />{counts.leave} Leave</span>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#FEF3EE] text-[#C94C1E] px-3 py-1.5 rounded-full border border-[#e0ccff]"><span className="w-1.5 h-1.5 rounded-full bg-[#C94C1E]" />{counts.wfh} WFH</span>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#FEF3EE] text-[#C94C1E] px-3 py-1.5 rounded-full border border-[#FDDECB]"><span className="w-1.5 h-1.5 rounded-full bg-[#C94C1E]" />{counts.wfh} WFH</span>
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold bg-rose-50 text-rose-600 px-3 py-1.5 rounded-full border border-rose-100"><span className="w-1.5 h-1.5 rounded-full bg-rose-400" />{counts.absent} Absent</span>
                   </div>
 
@@ -1357,7 +1357,7 @@ export default function AttendancePage() {
                         "present": { pill: "bg-emerald-50 text-emerald-700 border-emerald-100", ring: "ring-emerald-100", dot: "bg-emerald-500", label: "Present" },
                         "half-day": { pill: "bg-amber-50 text-amber-700 border-amber-100", ring: "ring-amber-100", dot: "bg-amber-500", label: "Half-day" },
                         "leave": { pill: "bg-red-50 text-red-700 border-red-100", ring: "ring-red-100", dot: "bg-red-500", label: "On leave" },
-                        "wfh": { pill: "bg-[#FEF3EE] text-[#C94C1E] border-[#e0ccff]", ring: "ring-[#e0ccff]", dot: "bg-[#C94C1E]", label: "WFH" },
+                        "wfh": { pill: "bg-[#FEF3EE] text-[#C94C1E] border-[#FDDECB]", ring: "ring-[#FDDECB]", dot: "bg-[#C94C1E]", label: "WFH" },
                         "absent": { pill: "bg-rose-50 text-rose-600 border-rose-100", ring: "ring-rose-100", dot: "bg-rose-400", label: "Absent" },
                       };
                       const s = statusStyles[status];
@@ -1380,7 +1380,7 @@ export default function AttendancePage() {
                         >
                           <div className="flex items-start justify-between gap-3 mb-4">
                             <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FEF3EE] to-[#e0ccff] text-[#C94C1E] flex items-center justify-center text-lg font-bold shrink-0">
+                              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center text-lg font-bold shrink-0">
                                 {userName[0]}
                               </div>
                               <div className="min-w-0">
@@ -2150,7 +2150,7 @@ export default function AttendancePage() {
                 <div className="space-y-5">
                   <div className="bg-slate-50 rounded-xl p-6 border border-slate-100">
                     <div className="flex items-center gap-3 mb-4 pb-4 border-b border-slate-200">
-                      <div className="w-10 h-10 rounded-full bg-[#e0ccff] text-[#C94C1E] flex items-center justify-center text-sm font-bold">
+                      <div className="w-10 h-10 rounded-full bg-[#FDDECB] text-[#C94C1E] flex items-center justify-center text-sm font-bold">
                         {user.name[0]}
                       </div>
                       <div>

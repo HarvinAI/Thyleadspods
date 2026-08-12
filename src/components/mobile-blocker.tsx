@@ -9,7 +9,7 @@ export default function MobileBlocker() {
           <Image src="/logo.png" alt="Thyleads" width={28} height={28} className="rounded-lg" />
           <span className="text-[13px] font-bold text-slate-900">Thyleads</span>
         </div>
-        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#C94C1E] to-[#4a00b8] mx-auto flex items-center justify-center shadow-lg shadow-[#C94C1E]/20">
+        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#C94C1E] to-[#A93D18] mx-auto flex items-center justify-center shadow-lg shadow-[#C94C1E]/20">
           <Laptop size={28} className="text-white" />
         </div>
         <h1 className="text-lg font-bold text-slate-900 mt-5">Desktop only</h1>

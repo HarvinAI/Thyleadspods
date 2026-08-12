@@ -47,7 +47,7 @@ const SIGNALS: Array<{ key: SignalKey; label: string; wkey: WeightKey; def: numb
   { key: "funding", label: "Funding", wkey: "funding", def: 30, cat: "funding", color: "#C94C1E", icon: DollarSign },
   { key: "hiring", label: "Hiring", wkey: "hiring", def: 20, cat: "hiring", color: "#0ea5e9", icon: UsersIcon },
   { key: "scaling", label: "Scaling & Expansion", wkey: "expansion", def: 40, cat: "scaling", color: "#10b981", icon: TrendingUp },
-  { key: "acquisition", label: "M&A", wkey: "bulkHiring", def: 10, cat: "acquisition", color: "#8b3dff", icon: Briefcase },
+  { key: "acquisition", label: "M&A", wkey: "bulkHiring", def: 10, cat: "acquisition", color: "#E56B2C", icon: Briefcase },
   { key: "layoff", label: "Firing", wkey: "firing", def: -10, cat: "layoff", color: "#e11d48", icon: AlertTriangle },
 ];
 const DEFAULT_WEIGHTS: Record<WeightKey, number> = { funding: 30, hiring: 20, bulkHiring: 10, expansion: 40, firing: -10 };
@@ -306,7 +306,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
       {/* ── Header ── */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#C94C1E] to-[#8b3dff] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#C94C1E]/20"><Newspaper size={17} /></div>
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shrink-0 shadow-sm shadow-[#C94C1E]/20"><Newspaper size={17} /></div>
           <div className="min-w-0">
             <h2 className="text-[15px] font-bold text-slate-900">Account Intelligence</h2>
             <p className="text-[11px] text-slate-500">Accounts scored from live signals — funding, hiring, scaling, M&amp;A and layoffs.</p>

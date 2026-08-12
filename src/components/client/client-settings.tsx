@@ -29,7 +29,7 @@ function SettingsLogo({ name, logoUrl, websiteUrl }: { name?: string; logoUrl?: 
   const [failed, setFailed] = useState(false);
   const initial = (name || "?").trim().charAt(0).toUpperCase() || "?";
   if (sources.length === 0 || failed) {
-    return <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#C94C1E] to-[#4a00b8] text-white flex items-center justify-center font-bold text-[18px] shrink-0 shadow-sm">{initial}</div>;
+    return <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center font-bold text-[18px] shrink-0 shadow-sm">{initial}</div>;
   }
   return (
     <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">

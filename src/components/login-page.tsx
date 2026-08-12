@@ -223,7 +223,7 @@ export default function LoginPage() {
           <div
             className="absolute inset-0 opacity-60 mix-blend-screen"
             style={{
-              background: "radial-gradient(60% 60% at 80% 100%, #9F5BFF 0%, transparent 70%)",
+              background: "radial-gradient(60% 60% at 80% 100%, #E56B2C 0%, transparent 70%)",
             }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />

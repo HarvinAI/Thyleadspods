@@ -104,7 +104,7 @@ export default function BriefForm({ pilotId, clientName, canEdit }: BriefFormPro
 
   return (
     <div className="space-y-4">
-      <div className="bg-linear-to-br from-[#f8f5ff] to-white rounded-2xl border border-[#C94C1E]/20 p-4 sm:p-5">
+      <div className="bg-linear-to-br from-[#FEF3EE] to-white rounded-2xl border border-[#C94C1E]/20 p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <div className="shrink-0 w-9 h-9 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center">
             <Briefcase size={16} />

@@ -1018,10 +1018,10 @@ function LeadBreakdown({ stats, fallbackTotal, liveSent }: { stats?: { total: nu
     ? stats
     : { total, notStarted: Math.max(0, total - liveSent), inProgress: liveSent, completed: 0, blocked: 0 };
   const items: Array<{ label: string; value: number; dot: string }> = [
-    { label: "Not started", value: s.notStarted, dot: "bg-slate-400" },
-    { label: "In progress", value: s.inProgress, dot: "bg-[#C94C1E]" },
-    { label: "Completed", value: s.completed, dot: "bg-emerald-500" },
-    { label: "Blocked", value: s.blocked, dot: "bg-rose-500" },
+    { label: "Not started", value: s.notStarted, dot: "bg-slate-300" },
+    { label: "In progress", value: s.inProgress, dot: "bg-[#F48E56]" },
+    { label: "Completed", value: s.completed, dot: "bg-emerald-400" },
+    { label: "Blocked", value: s.blocked, dot: "bg-rose-400" },
   ];
   const pctOf = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
   return (

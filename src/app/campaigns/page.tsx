@@ -187,7 +187,7 @@ export default function CampaignsPage() {
 
   if (channel === "linkedin") {
     return (
-      <div className="h-full flex flex-col bg-[#F8F8F7]">
+      <div className="h-full flex flex-col bg-[#F5F0E6]">
         <header className="px-6 pt-6 pb-3 bg-white border-b border-slate-200 flex items-start justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold text-slate-900">LinkedIn Campaigns</h1>
@@ -213,7 +213,7 @@ export default function CampaignsPage() {
   ];
 
   return (
-    <div className="h-full flex flex-col bg-[#F8F8F7]">
+    <div className="h-full flex flex-col bg-[#F5F0E6]">
       <header className="px-6 pt-6 pb-3 bg-white border-b border-slate-200">
         <div className="flex items-start justify-between gap-4">
           <div>

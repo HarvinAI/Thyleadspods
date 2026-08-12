@@ -366,7 +366,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
 
   if (loading && !data) {
     return (
-      <div className="min-h-screen bg-[#F8F8F7] p-6" role="status" aria-live="polite">
+      <div className="min-h-screen bg-[#F5F0E6] p-6" role="status" aria-live="polite">
         <div className="max-w-[1200px] mx-auto space-y-4">
           <div className="flex items-center gap-3">
             <div className="skln w-14 h-14 rounded-2xl" />
@@ -386,7 +386,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
   }
   if (error || !data) {
     return (
-      <div className="min-h-screen bg-[#F8F8F7] flex flex-col items-center justify-center gap-3">
+      <div className="min-h-screen bg-[#F5F0E6] flex flex-col items-center justify-center gap-3">
         <p className="text-sm text-rose-600">{error || "Account not found"}</p>
         <button onClick={() => router.push(`/client/${id}?tab=accounts`)} className="text-[13px] font-semibold text-[#C94C1E]">← Back to Accounts</button>
       </div>
@@ -405,7 +405,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
   const enrichSourceVal = p.enrichSource || (data.news.items.length > 0 ? "Web Intelligence" : "Google Sheet");
 
   return (
-    <div className="min-h-screen bg-[#F8F8F7]">
+    <div className="min-h-screen bg-[#F5F0E6]">
       <div className="max-w-[1320px] mx-auto px-6 py-5">
         <div className="flex items-center gap-1.5 text-[12px] text-slate-400 mb-4">
           <button onClick={() => router.push(`/client/${id}?tab=accounts`)} className="hover:text-slate-600">Accounts</button>

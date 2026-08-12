@@ -69,7 +69,7 @@ function MiniClientLogo({ name, size, websiteUrl, logoUrl }: { name: string; siz
   const initial = (name || "?").trim().charAt(0).toUpperCase() || "?";
   if (sources.length === 0 || failed) {
     return (
-      <div className="rounded-lg bg-gradient-to-br from-[#C94C1E] to-[#4a00b8] text-white flex items-center justify-center font-bold shrink-0" style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }} title={name}>
+      <div className="rounded-lg bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center font-bold shrink-0" style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }} title={name}>
         {initial}
       </div>
     );
@@ -1239,7 +1239,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             const renderRows = (rows: ClientDetail[], emptyText: string) => (
               <tbody className="divide-y divide-slate-100">
                 {rows.map((r) => (
-                  <tr key={r.id} id={`meeting-row-${r.id}`} className={`hover:bg-slate-50/80 transition-colors group ${highlightMeetingId === r.id ? "ring-2 ring-inset ring-[#C94C1E] bg-[#f6f0ff]" : selectedMeetings.has(r.id) ? "bg-[#f6f0ff]" : ""}`}>
+                  <tr key={r.id} id={`meeting-row-${r.id}`} className={`hover:bg-slate-50/80 transition-colors group ${highlightMeetingId === r.id ? "ring-2 ring-inset ring-[#C94C1E] bg-[#FEF3EE]" : selectedMeetings.has(r.id) ? "bg-[#FEF3EE]" : ""}`}>
                     {isSuperadmin && (
                       <td className="px-2 py-3 text-center">
                         <input

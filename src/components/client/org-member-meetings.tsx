@@ -70,7 +70,7 @@ export default function OrgMemberMeetings({ actorEmail }: { actorEmail: string }
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
-          { label: "Assigned to me", value: meetings.length, icon: ClipboardList, bg: "bg-[#FEF3EE]", border: "border-[#e0ccff]", accent: "text-[#C94C1E]" },
+          { label: "Assigned to me", value: meetings.length, icon: ClipboardList, bg: "bg-[#FEF3EE]", border: "border-[#FDDECB]", accent: "text-[#C94C1E]" },
           { label: "Closed", value: closed, icon: CheckCircle2, bg: "bg-emerald-50", border: "border-emerald-100", accent: "text-emerald-600" },
           { label: "My target", value: member?.target ?? 0, icon: CalendarDays, bg: "bg-sky-50", border: "border-sky-100", accent: "text-sky-600" },
         ].map((c) => { const Icon = c.icon; return (

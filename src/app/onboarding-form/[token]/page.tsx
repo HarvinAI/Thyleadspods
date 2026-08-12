@@ -77,7 +77,7 @@ export default function OnboardingFormPage({ params }: { params: Promise<{ token
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 px-4 py-10 sm:py-16">
+    <div className="min-h-screen bg-[#F5F0E6] font-sans text-slate-900 px-4 py-10 sm:py-16">
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center gap-2.5 mb-8">
           <Image src="/logo.png" alt="Thyleads" width={32} height={32} className="rounded-lg" />
@@ -191,7 +191,7 @@ function TagsInput({ value, onChange, placeholder, missing }: { value: string[];
         {value.map((tag, i) => (
           <span key={i} className="inline-flex items-center gap-1 pl-2 pr-1 py-1 bg-[#FEF3EE] text-[#C94C1E] text-xs font-medium rounded-md">
             {tag}
-            <button onClick={() => remove(i)} className="p-0.5 hover:bg-[#e0ccff] rounded" type="button"><X size={11} /></button>
+            <button onClick={() => remove(i)} className="p-0.5 hover:bg-[#FDDECB] rounded" type="button"><X size={11} /></button>
           </span>
         ))}
         <div className="flex items-center gap-1 flex-1 min-w-[160px]">

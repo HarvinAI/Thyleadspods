@@ -483,7 +483,7 @@ function AccountsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
         </div>
         {canEdit && (
           <div className="flex items-center gap-1.5 flex-wrap">
-            <button onClick={() => { setShowApollo(true); setShowPaste(false); setShowSend(false); }} className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#FEF3EE] hover:bg-[#e0ccff] text-[#C94C1E] text-[11px] font-semibold rounded">
+            <button onClick={() => { setShowApollo(true); setShowPaste(false); setShowSend(false); }} className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#FEF3EE] hover:bg-[#FDDECB] text-[#C94C1E] text-[11px] font-semibold rounded">
               <Sparkles size={11} /> Find via Apollo
             </button>
             <button onClick={() => { setShowPaste(true); setShowApollo(false); setShowSend(false); }} className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold rounded">
@@ -1012,7 +1012,7 @@ function AgentInsightsPanel({ client, canEdit }: { client: OnboardingClientDoc; 
       </div>
 
       {/* Plain-English explainer of what this panel does */}
-      <div className="bg-[#f8f5ff] border border-[#C94C1E]/15 rounded-lg p-2.5 text-[11px] text-slate-600">
+      <div className="bg-[#FEF3EE] border border-[#C94C1E]/15 rounded-lg p-2.5 text-[11px] text-slate-600">
         <p className="font-semibold text-[#C94C1E] mb-0.5">What is this?</p>
         <p>
           Four AI agents read the client&apos;s onboarding form and run in parallel — one researches the client, one checks market demand,

@@ -47,7 +47,7 @@ export default function OutboundDashboard() {
       <div className="max-w-7xl mx-auto space-y-5">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-linear-to-br from-[#C94C1E] to-[#9b00ff] text-white flex items-center justify-center shadow-md shadow-[#C94C1E]/20">
+            <div className="w-10 h-10 rounded-xl bg-linear-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shadow-md shadow-[#C94C1E]/20">
               <Rocket size={18} />
             </div>
             <div>
@@ -175,7 +175,7 @@ function StatusBadge({ status }: { status: string }) {
 function PipelineHelp() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="bg-linear-to-br from-[#f8f5ff] to-white rounded-2xl border border-[#C94C1E]/20">
+    <div className="bg-linear-to-br from-[#FEF3EE] to-white rounded-2xl border border-[#C94C1E]/20">
       <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center justify-between px-4 py-3">
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center"><Rocket size={14} /></div>

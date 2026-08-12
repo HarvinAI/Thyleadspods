@@ -49,7 +49,7 @@ export default function PhaseCard({ phase, meta, canResume, resumable, pipelineR
       <button onClick={() => setOpen((v) => !v)} className="w-full text-left p-4 cursor-pointer">
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="flex items-start gap-3 flex-1 min-w-0">
-            <div className="shrink-0 w-9 h-9 rounded-xl bg-linear-to-br from-[#FEF3EE] to-[#fafaff] text-[#C94C1E] flex items-center justify-center font-bold text-sm">
+            <div className="shrink-0 w-9 h-9 rounded-xl bg-linear-to-br from-[#FEF3EE] to-[#FEF3EE] text-[#C94C1E] flex items-center justify-center font-bold text-sm">
               {meta.number}
             </div>
             <div className="flex-1 min-w-0">

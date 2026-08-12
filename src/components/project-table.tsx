@@ -40,8 +40,8 @@ function getHealthStatus(percent: number): HealthStatus {
 }
 
 const healthConfig: Record<HealthStatus, { bg: string; text: string; border: string; label: string; icon: LucideIcon; iconColor: string }> = {
-  red: { bg: "bg-red-50", text: "text-red-700", border: "border-red-200", label: "At Risk", icon: AlertCircle, iconColor: "text-red-500" },
-  amber: { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200", label: "Needs Attention", icon: AlertTriangle, iconColor: "text-amber-500" },
+  red: { bg: "bg-rose-50", text: "text-rose-700", border: "border-rose-200", label: "At Risk", icon: AlertCircle, iconColor: "text-rose-500" },
+  amber: { bg: "bg-[#FEF3EE]", text: "text-[#A93D18]", border: "border-[#FBBA93]", label: "Needs Attention", icon: AlertTriangle, iconColor: "text-[#E56B2C]" },
   green: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200", label: "On Track", icon: CheckCircle2, iconColor: "text-emerald-500" },
 };
 
@@ -174,13 +174,13 @@ function EditableNameCell({ project, editable, onSave, href, remarkCount, static
         {logoSrc && !logoBroken ? (
           <img src={logoSrc} alt={project.clientName} onError={() => setLogoBroken(true)} className="w-8 h-8 rounded-md object-contain bg-white border border-slate-200 shrink-0" />
         ) : (
-          <div className="w-8 h-8 rounded-md bg-[#FEF3EE] border border-[#e0ccff] flex items-center justify-center text-[#C94C1E] shrink-0">
+          <div className="w-8 h-8 rounded-md bg-[#FEF3EE] border border-[#FDDECB] flex items-center justify-center text-[#C94C1E] shrink-0">
             <Building2 size={16} />
           </div>
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 group/name">
-            <Link href={href} className="font-medium text-[#C94C1E] hover:text-[#5E220E] truncate transition-colors">{project.clientName}</Link>
+            <Link href={href} className="font-medium text-slate-900 hover:text-[#C94C1E] truncate transition-colors">{project.clientName}</Link>
             {editable && (
               <button
                 type="button"
@@ -885,7 +885,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                           <div className="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
                             <div
                               className={`h-full rounded-full transition-all duration-500 ease-out ${
-                                completionStatus === "green" ? "bg-emerald-500" : completionStatus === "amber" ? "bg-amber-400" : "bg-red-500"
+                                completionStatus === "green" ? "bg-emerald-500" : completionStatus === "amber" ? "bg-[#E56B2C]" : "bg-rose-500"
                               }`}
                               style={{ width: `${Math.min(percent, 100)}%` }}
                             />

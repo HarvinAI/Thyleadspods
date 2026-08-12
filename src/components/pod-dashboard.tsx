@@ -258,7 +258,7 @@ function ClientLogo({ project }: { project: { clientName: string; websiteUrl?: s
   const src = resolveProjectLogo(project);
   if (!src || broken) {
     return (
-      <div className="w-10 h-10 rounded-lg bg-[#FEF3EE] border border-[#e0ccff] flex items-center justify-center text-[#C94C1E] shrink-0">
+      <div className="w-10 h-10 rounded-lg bg-[#FEF3EE] border border-[#FDDECB] flex items-center justify-center text-[#C94C1E] shrink-0">
         <Building2 size={20} />
       </div>
     );

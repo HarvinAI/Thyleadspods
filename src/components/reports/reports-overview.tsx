@@ -185,7 +185,7 @@ function ClientAvatar({ name, logoUrl, websiteUrl, size = 44 }: { name: string; 
   const initial = (name || "?").trim().charAt(0).toUpperCase() || "?";
   if (sources.length === 0 || failed) {
     return (
-      <span className="rounded-2xl bg-gradient-to-br from-[#C94C1E] to-[#9a4dff] text-white flex items-center justify-center font-bold shrink-0 shadow-sm" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }} title={name}>{initial}</span>
+      <span className="rounded-2xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center font-bold shrink-0 shadow-sm" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }} title={name}>{initial}</span>
     );
   }
   // eslint-disable-next-line @next/next/no-img-element
@@ -285,7 +285,7 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
             {projectId ? (
               <ClientAvatar name={clientName || data?.projectName || "Client"} logoUrl={logoUrl} websiteUrl={websiteUrl} />
             ) : (
-              <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#C94C1E] to-[#9a4dff] text-white flex items-center justify-center shrink-0 shadow-sm"><TrendingUp size={20} /></span>
+              <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] flex items-center justify-center shrink-0 shadow-sm"><TrendingUp size={20} /></span>
             )}
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
@@ -1817,7 +1817,7 @@ function ReportsGatheringLoader() {
 
 function TabHead({ icon: Icon, title, desc, takeaway }: { icon: React.ComponentType<{ size?: number; className?: string }>; title: string; desc: string; takeaway?: React.ReactNode }) {
   return (
-    <div className="bg-gradient-to-r from-[#f7f3ff] via-white to-white border border-slate-200 rounded-2xl p-4 flex items-start gap-3 shadow-sm">
+    <div className="bg-gradient-to-r from-[#FEF3EE] via-white to-white border border-slate-200 rounded-2xl p-4 flex items-start gap-3 shadow-sm">
       <span className="w-10 h-10 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center shrink-0"><Icon size={19} /></span>
       <div className="min-w-0">
         <h2 className="text-[16px] font-bold text-slate-900 leading-tight">{title}</h2>
