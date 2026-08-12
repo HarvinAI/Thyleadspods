@@ -3213,11 +3213,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
             <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-9 h-9 shrink-0 text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Refresh">
               <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
             </button>
-            {canManage && !scoped && (
-              <button onClick={() => setColumnsModalOpen(true)} className="inline-flex items-center gap-1.5 h-9 px-3 shrink-0 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Add / manage columns & set mandatory fields">
-                <Settings2 size={12} /> Columns
-              </button>
-            )}
             <button onClick={() => exportAccounts("all")} disabled={stats.total === 0} className="inline-flex items-center gap-1.5 h-9 px-3 shrink-0 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
               <Download size={12} /> Export
             </button>

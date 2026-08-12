@@ -831,11 +831,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-9 h-9 shrink-0 text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
           </button>
-          {canManageSheets && !readOnly && !pickMode && (
-            <button onClick={() => setColumnsModalOpen(true)} className="inline-flex items-center gap-1.5 h-9 px-3 shrink-0 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Add / manage columns & set mandatory fields">
-              <Settings2 size={12} /> Columns
-            </button>
-          )}
           <button onClick={() => exportRows(selected.size > 0 ? "selected" : "all")} disabled={filtered.length === 0} className="inline-flex items-center gap-1.5 h-9 px-3 shrink-0 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60" title={selected.size > 0 ? `Export ${selected.size} selected` : "Export all visible leads as CSV"}>
             <Download size={12} /> {selected.size > 0 ? `Export ${selected.size}` : "Export"}
           </button>
