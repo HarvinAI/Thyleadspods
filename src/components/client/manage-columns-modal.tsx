@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { X, Settings2, Check, Trash2, Plus, Loader2, Save } from "lucide-react";
+import { useEffect, useState } from "react";
+import { X, Settings2, Check, Trash2, Plus, Loader2, Save, Star } from "lucide-react";
 
 export type ManageColumn = {
   key: string;
@@ -17,23 +17,30 @@ export type ManageColumn = {
 // two behave identically: it shows the ACTUAL columns mapped from the uploaded
 // sheet/file (not a hardcoded catalog), lets you hide/show each, add custom
 // fields, and persists hidden columns via the given API path.
-export default function ManageColumnsModal({ apiPath, scopeLabel, allowNumber = false, persistAllColumns = false, actor, projectId, current, initialHidden, onClose, onSaved }: {
+export default function ManageColumnsModal({ apiPath, scopeLabel, allowNumber = false, persistAllColumns = false, actor, projectId, current, initialHidden, initialMandatory, onClose, onSaved }: {
   apiPath: string;
   scopeLabel: string;
   allowNumber?: boolean;
-  // Accounts store the FULL mapped column set in `columns`; Leads store only
-  // custom columns (defaults are implicit). When true, save the mapped columns
-  // too so they aren't wiped.
   persistAllColumns?: boolean;
   actor: string;
   projectId: string;
   current: ManageColumn[];
   initialHidden: string[];
+  initialMandatory?: string[];
   onClose: () => void;
   onSaved: () => Promise<void> | void;
 }) {
   const [selected, setSelected] = useState<ManageColumn[]>(current.filter((c) => c.custom));
   const [hidden, setHidden] = useState<Set<string>>(() => new Set(initialHidden));
+  const [mandatory, setMandatory] = useState<Set<string>>(() => new Set(initialMandatory || []));
+  useEffect(() => {
+    let off = false;
+    fetch(`${apiPath}?projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => { if (!off && Array.isArray(j.mandatoryColumns)) setMandatory(new Set(j.mandatoryColumns.map(String))); })
+      .catch(() => {});
+    return () => { off = true; };
+  }, [apiPath, projectId]);
   const [customLabel, setCustomLabel] = useState("");
   const [customType, setCustomType] = useState<"text" | "number" | "url">("text");
   const [customNeedles, setCustomNeedles] = useState("");
@@ -51,6 +58,9 @@ export default function ManageColumnsModal({ apiPath, scopeLabel, allowNumber = 
   function toggleDefault(key: string) {
     setHidden((prev) => { const next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); return next; });
   }
+  function toggleMandatory(key: string) {
+    setMandatory((prev) => { const next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); return next; });
+  }
   function addCustom() {
     const label = customLabel.trim();
     if (!label) return;
@@ -67,10 +77,11 @@ export default function ManageColumnsModal({ apiPath, scopeLabel, allowNumber = 
     setErr("");
     try {
       const columnsToSave = persistAllColumns ? [...defaults, ...selected] : selected;
+      const validKeys = new Set([...defaults.map((c) => c.key), ...selected.map((c) => c.key)]);
       const res = await fetch(apiPath, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor, projectId, columns: columnsToSave, hiddenDefaultKeys: Array.from(hidden) }),
+        body: JSON.stringify({ actor, projectId, columns: columnsToSave, hiddenDefaultKeys: Array.from(hidden), mandatoryColumns: Array.from(mandatory).filter((k) => validKeys.has(k)) }),
       });
       const json = await res.json();
       if (!res.ok) { setErr(json.error || "Failed to save columns"); return; }
@@ -90,7 +101,7 @@ export default function ManageColumnsModal({ apiPath, scopeLabel, allowNumber = 
             <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><Settings2 size={15} /></span>
             <div>
               <h2 className="text-[14px] font-bold text-slate-900">Manage columns · {scopeLabel}</h2>
-              <p className="text-[11px] text-slate-500">These are the columns mapped from your uploaded data. Toggle any on/off, or add your own.</p>
+              <p className="text-[11px] text-slate-500">Toggle columns on/off, ★ star to make a column mandatory (rows missing it are rejected on import), or add your own.</p>
             </div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"><X size={15} /></button>
@@ -110,23 +121,26 @@ export default function ManageColumnsModal({ apiPath, scopeLabel, allowNumber = 
               <div className="grid grid-cols-3 gap-1.5">
                 {defaults.map((c) => {
                   const isHidden = hidden.has(c.key);
+                  const isReq = mandatory.has(c.key);
                   return (
-                    <button
+                    <div
                       key={c.key}
-                      type="button"
-                      onClick={() => toggleDefault(c.key)}
-                      title={isHidden ? `Click to show "${c.label}"` : `Click to hide "${c.label}"`}
-                      className={`px-2.5 py-1.5 rounded-lg border text-[12px] truncate text-left transition-colors flex items-center gap-1.5 ${
+                      className={`pl-2.5 pr-1.5 py-1.5 rounded-lg border text-[12px] transition-colors flex items-center gap-1.5 ${
                         isHidden
-                          ? "bg-white border-slate-200 text-slate-400 line-through hover:border-slate-300"
+                          ? "bg-white border-slate-200 text-slate-400 hover:border-slate-300"
                           : "bg-[#f0e6ff] border-[#6800FF]/30 text-[#6800FF] hover:bg-[#e6d5ff]"
                       }`}
                     >
-                      <span className={`shrink-0 w-3.5 h-3.5 rounded border flex items-center justify-center ${isHidden ? "border-slate-300 bg-white" : "border-[#6800FF] bg-[#6800FF] text-white"}`}>
-                        {!isHidden && <Check size={9} strokeWidth={3} />}
-                      </span>
-                      <span className="truncate">{c.label}</span>
-                    </button>
+                      <button type="button" onClick={() => toggleDefault(c.key)} title={isHidden ? `Show "${c.label}"` : `Hide "${c.label}"`} className="flex items-center gap-1.5 min-w-0 flex-1 text-left">
+                        <span className={`shrink-0 w-3.5 h-3.5 rounded border flex items-center justify-center ${isHidden ? "border-slate-300 bg-white" : "border-[#6800FF] bg-[#6800FF] text-white"}`}>
+                          {!isHidden && <Check size={9} strokeWidth={3} />}
+                        </span>
+                        <span className={`truncate ${isHidden ? "line-through" : ""}`}>{c.label}</span>
+                      </button>
+                      <button type="button" onClick={() => toggleMandatory(c.key)} title={isReq ? "Mandatory — click to make optional" : "Mark as mandatory"} className="shrink-0 p-0.5">
+                        <Star size={12} className={isReq ? "fill-amber-400 text-amber-500" : "text-slate-300 hover:text-amber-400"} />
+                      </button>
+                    </div>
                   );
                 })}
               </div>
@@ -140,17 +154,25 @@ export default function ManageColumnsModal({ apiPath, scopeLabel, allowNumber = 
               <p className="text-[11.5px] text-slate-400 italic">No custom columns yet.</p>
             ) : (
               <ul className="space-y-1.5">
-                {selected.map((c) => (
-                  <li key={c.key} className="flex items-center justify-between px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                {selected.map((c) => {
+                  const isReq = mandatory.has(c.key);
+                  return (
+                  <li key={c.key} className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white">
                     <div className="min-w-0">
                       <p className="text-[12.5px] font-semibold text-slate-800 truncate">{c.label}</p>
                       <p className="text-[10.5px] text-slate-500 truncate">{c.type} · matches: {(c.needles || []).join(", ") || c.label.toLowerCase()}</p>
                     </div>
-                    <button onClick={() => removeColumn(c.key)} className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50">
-                      <Trash2 size={13} />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button onClick={() => toggleMandatory(c.key)} title={isReq ? "Mandatory — click to make optional" : "Mark as mandatory"} className="p-1.5 rounded hover:bg-amber-50">
+                        <Star size={13} className={isReq ? "fill-amber-400 text-amber-500" : "text-slate-300 hover:text-amber-400"} />
+                      </button>
+                      <button onClick={() => removeColumn(c.key)} className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50">
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </div>

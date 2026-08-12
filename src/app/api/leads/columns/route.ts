@@ -59,13 +59,13 @@ export async function GET(req: NextRequest) {
   const projectId = req.nextUrl.searchParams.get("projectId") || "";
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
   await connectDB();
-  const sheet = await LeadsSheet.findOne({ projectId }).select("columns").lean<{ columns?: LeadColumn[] }>();
+  const sheet = await LeadsSheet.findOne({ projectId }).select("columns mandatoryColumns").lean<{ columns?: LeadColumn[]; mandatoryColumns?: string[] }>();
   const columns = (sheet?.columns && sheet.columns.length > 0) ? sheet.columns : defaultLeadColumns();
-  return NextResponse.json({ columns });
+  return NextResponse.json({ columns, mandatoryColumns: sheet?.mandatoryColumns || [] });
 }
 
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string; columns?: IncomingColumn[]; hiddenDefaultKeys?: string[] };
+  let body: { actor?: string; projectId?: string; columns?: IncomingColumn[]; hiddenDefaultKeys?: string[]; mandatoryColumns?: string[] };
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
@@ -91,10 +91,14 @@ export async function POST(req: NextRequest) {
           .filter((k) => k && isDefaultLeadKey(k))
       ))
     : [];
+  const validKeys = new Set(normalized.map((c) => c.key));
+  const mandatoryColumns = Array.isArray(body.mandatoryColumns)
+    ? Array.from(new Set(body.mandatoryColumns.map((k) => String(k || "").trim()).filter((k) => k && validKeys.has(k))))
+    : [];
 
   await LeadsSheet.updateOne(
     { projectId },
-    { $set: { columns: normalized, hiddenDefaultKeys }, $setOnInsert: { projectId, rows: [] } },
+    { $set: { columns: normalized, hiddenDefaultKeys, mandatoryColumns }, $setOnInsert: { projectId, rows: [] } },
     { upsert: true },
   );
 
