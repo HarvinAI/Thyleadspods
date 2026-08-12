@@ -40,10 +40,28 @@ function getHealthStatus(percent: number): HealthStatus {
 }
 
 const healthConfig: Record<HealthStatus, { bg: string; text: string; border: string; label: string; icon: LucideIcon; iconColor: string }> = {
-  red: { bg: "bg-rose-50", text: "text-rose-700", border: "border-rose-200", label: "At Risk", icon: AlertCircle, iconColor: "text-rose-500" },
-  amber: { bg: "bg-[#FEF3EE]", text: "text-[#A93D18]", border: "border-[#FBBA93]", label: "Needs Attention", icon: AlertTriangle, iconColor: "text-[#E56B2C]" },
+  red: { bg: "bg-red-50", text: "text-red-700", border: "border-red-200", label: "At Risk", icon: AlertCircle, iconColor: "text-red-500" },
+  amber: { bg: "bg-amber-50", text: "text-amber-800", border: "border-amber-300", label: "Needs Attention", icon: AlertTriangle, iconColor: "text-amber-500" },
   green: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200", label: "On Track", icon: CheckCircle2, iconColor: "text-emerald-500" },
 };
+
+// Soft, professional chip colors assigned per member (by name) so a row of
+// assigned members reads as distinct people rather than one block of amber.
+const MEMBER_CHIP_PALETTE = [
+  "bg-[#FEF3EE] border-[#FBBA93] text-[#832F13]",
+  "bg-blue-50 border-blue-200 text-blue-700",
+  "bg-emerald-50 border-emerald-200 text-emerald-700",
+  "bg-rose-50 border-rose-200 text-rose-700",
+  "bg-teal-50 border-teal-200 text-teal-700",
+  "bg-cyan-50 border-cyan-200 text-cyan-700",
+  "bg-amber-50 border-amber-200 text-amber-800",
+  "bg-slate-100 border-slate-200 text-slate-700",
+];
+function memberChipColor(name: string): string {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return MEMBER_CHIP_PALETTE[h % MEMBER_CHIP_PALETTE.length];
+}
 
 function PodDropdown({ value, onChange, pods, podMap, editable = true }: { value: string; onChange: (pod: string) => void; pods: PodInfo[]; podMap: Record<string, PodInfo>; editable?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -288,7 +306,7 @@ function AssignedMembersCell({ members, editable, onSave }: { members: string[];
       ) : (
         <div className="flex items-center gap-1.5 flex-wrap">
           {members.slice(0, 3).map((m) => (
-            <span key={m} className="inline-flex items-center px-2 py-0.5 bg-[#FEF3EE] border border-[#FBBA93] text-[#832F13] rounded-md text-[11px] font-semibold">{m}</span>
+            <span key={m} className={`inline-flex items-center px-2 py-0.5 border rounded-md text-[11px] font-semibold ${memberChipColor(m)}`}>{m}</span>
           ))}
           {members.length > 3 && (
             <span className="text-[10px] text-slate-500 font-semibold">+{members.length - 3}</span>
@@ -917,7 +935,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                           const pipelineCount = getFilteredPipeline(project);
                           return pipelineCount > 0 ? (
                             <span
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border bg-[#FEF3EE] text-[#C94C1E] border-[#FBBA93] tabular-nums"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border bg-blue-50 text-blue-700 border-blue-200 tabular-nums"
                               title={`${pipelineCount} pipeline lead${pipelineCount === 1 ? "" : "s"} ${selectedMonths.length === 0 ? "in total" : `in ${selectedMonths.join(", ")} ${selectedYear}`}`}
                             >
                               {pipelineCount}
