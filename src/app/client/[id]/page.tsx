@@ -1862,6 +1862,7 @@ type LeadListResponse = {
   updatedAt: string | null;
   dncCount?: number;
   hiddenDefaultKeys?: string[];
+  rejectedRows?: Array<{ company: string; domain: string; missing: string[] }>;
   processing?: boolean;
 };
 
@@ -2187,7 +2188,7 @@ type PagedAccount = {
 };
 
 function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> | null): LeadListResponse {
-  const m = (meta || {}) as { columns?: LeadAccountColumn[]; googleSheet?: LeadGoogleSheetMeta | null; updatedAt?: string | null; totals?: { uploaded?: number; net?: number; uniqueDomains?: number }; manualDnc?: string[]; primaryDomains?: string[]; stats?: { dnc?: number }; hiddenDefaultKeys?: string[] };
+  const m = (meta || {}) as { columns?: LeadAccountColumn[]; googleSheet?: LeadGoogleSheetMeta | null; updatedAt?: string | null; totals?: { uploaded?: number; net?: number; uniqueDomains?: number }; manualDnc?: string[]; primaryDomains?: string[]; stats?: { dnc?: number }; hiddenDefaultKeys?: string[]; rejectedRows?: Array<{ company?: string; domain: string; missing?: string[] }> };
   const primaryDomains = (m.primaryDomains || []).map((d) => d.toLowerCase()).filter(Boolean);
   const pinned = new Set(primaryDomains);
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
@@ -2222,6 +2223,7 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
     updatedAt: m.updatedAt ?? null,
     dncCount: m.stats?.dnc || 0,
     hiddenDefaultKeys: m.hiddenDefaultKeys || [],
+    rejectedRows: (m.rejectedRows || []).map((r) => ({ company: r.company || r.domain, domain: r.domain, missing: Array.isArray(r.missing) ? r.missing : [] })),
     syncError: "",
     processing: !!(m as { processing?: boolean }).processing,
   };
@@ -2340,6 +2342,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [uploadFlash, setUploadFlash] = useState("");
   const [rejectedRows, setRejectedRows] = useState<Array<{ company: string; domain: string; missing: string[] }>>([]);
   const [rejectedOpen, setRejectedOpen] = useState(false);
+  const dataRejected = data?.rejectedRows;
+  useEffect(() => { if (Array.isArray(dataRejected)) setRejectedRows(dataRejected); }, [dataRejected]);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [editAccount, setEditAccount] = useState<{ domain: string; company?: string; extras?: Record<string, string> } | null>(null);
   const [uploadError, setUploadError] = useState("");
@@ -3321,10 +3325,18 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
-            <button onClick={() => setFiltersModalOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
-              <Filter size={12} /> Filters
-              {appliedFilterCount > 0 && <span className="ml-0.5 text-[10px] font-bold text-white bg-[#6800FF] px-1.5 py-0.5 rounded-full leading-none">{appliedFilterCount}</span>}
-            </button>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setFiltersModalOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+                <Filter size={12} /> Filters
+                {appliedFilterCount > 0 && <span className="ml-0.5 text-[10px] font-bold text-white bg-[#6800FF] px-1.5 py-0.5 rounded-full leading-none">{appliedFilterCount}</span>}
+              </button>
+              {rejectedRows.length > 0 && (
+                <button onClick={() => setRejectedOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 rounded-lg" title="Accounts not imported because they were missing mandatory columns">
+                  <Ban size={12} /> Rejected
+                  <span className="ml-0.5 text-[10px] font-bold text-white bg-rose-600 px-1.5 py-0.5 rounded-full leading-none">{rejectedRows.length.toLocaleString()}</span>
+                </button>
+              )}
+            </div>
             <div className="flex items-center gap-2">
               <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline">Showing <span className="font-semibold text-slate-700">{sorted.length.toLocaleString()}</span> of {stats.total.toLocaleString()}</span>
               <div className="inline-flex items-center gap-1">

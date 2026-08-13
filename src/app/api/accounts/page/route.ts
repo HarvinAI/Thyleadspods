@@ -206,8 +206,8 @@ export async function GET(req: NextRequest) {
       : Promise.resolve(null),
     includeMeta
       ? AccountsSheet.findOne({ projectId })
-          .select("columns googleSheet source updatedAt totals manualDnc primaryDomains hiddenDefaultKeys")
-          .lean<{ columns?: unknown[]; googleSheet?: { spreadsheetId?: string } & Record<string, unknown>; source?: string; updatedAt?: Date; totals?: Record<string, number>; manualDnc?: string[]; primaryDomains?: string[]; hiddenDefaultKeys?: string[] }>()
+          .select("columns googleSheet source updatedAt totals manualDnc primaryDomains hiddenDefaultKeys rejectedRows")
+          .lean<{ columns?: unknown[]; googleSheet?: { spreadsheetId?: string } & Record<string, unknown>; source?: string; updatedAt?: Date; totals?: Record<string, number>; manualDnc?: string[]; primaryDomains?: string[]; hiddenDefaultKeys?: string[]; rejectedRows?: Array<{ company?: string; domain: string; missing?: string[] }> }>()
       : Promise.resolve(null),
     includeMeta ? ProjectAccount.countDocuments({ projectId, dnc: true }) : Promise.resolve(0),
     AccountsSheet.findOne({ projectId }).select("accountIds").lean<{ accountIds?: Record<string, string> }>(),
@@ -269,6 +269,7 @@ export async function GET(req: NextRequest) {
     out.manualDnc = meta?.manualDnc || [];
     out.primaryDomains = meta?.primaryDomains || [];
     out.hiddenDefaultKeys = meta?.hiddenDefaultKeys || [];
+    out.rejectedRows = meta?.rejectedRows || [];
   }
 
   return NextResponse.json(out);

@@ -44,6 +44,7 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
     verifiedDomains?: string[];
     junkDomains?: string[];
     mandatoryColumns?: string[];
+    rejectedRows?: Array<{ company?: string; domain: string; missing?: string[] }>;
   }>();
   if (!snapshot) {
     return 0;
@@ -136,6 +137,36 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
       await ProjectAccount.deleteMany({ projectId, acctKey: { $in: stale } });
     } else {
       await ProjectAccount.updateMany({ projectId, acctKey: { $in: stale } }, { $set: { inSheet: false } });
+    }
+  }
+
+  // Reconcile pre-fix data: any accounts already stored in the sheet that miss a
+  // mandatory column are moved out of `rows` into the persisted rejected list so
+  // they stop showing in the tab yet stay viewable under "Rejected accounts".
+  if (hasMandatory) {
+    const incomplete = sheetRows.filter((r) => !meetsMandatory(r));
+    const keptDomains = new Set(rows.map((r) => r.domain));
+    const labelByKey = new Map(columns.map((c) => [c.key, c.label]));
+    const rejectedMerged = new Map<string, { company: string; domain: string; missing: string[] }>();
+    for (const r of snapshot.rejectedRows || []) {
+      if (r?.domain && !keptDomains.has(r.domain)) rejectedMerged.set(r.domain, { company: r.company || r.domain, domain: r.domain, missing: Array.isArray(r.missing) ? r.missing : [] });
+    }
+    for (const r of incomplete) {
+      const missing = enforceKeys.filter((k) => !valueForRow(r, k)).map((k) => labelByKey.get(k) || k);
+      rejectedMerged.set(r.domain, { company: r.company || r.domain, domain: r.domain, missing });
+    }
+    const rejectedRows = Array.from(rejectedMerged.values());
+    const needsRowRewrite = incomplete.length > 0;
+    if (needsRowRewrite || rejectedRows.length !== (snapshot.rejectedRows || []).length) {
+      const uniqueDomains = new Set(rows.map((r) => r.rootKey || rootKeyFor(r.domain) || r.domain)).size;
+      const set: Record<string, unknown> = { rejectedRows };
+      if (needsRowRewrite) {
+        set.rows = rows;
+        set["totals.uploaded"] = rows.length;
+        set["totals.net"] = rows.length;
+        set["totals.uniqueDomains"] = uniqueDomains;
+      }
+      await AccountsSheet.updateOne({ projectId }, { $set: set });
     }
   }
   return ops.length;

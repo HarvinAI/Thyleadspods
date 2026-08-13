@@ -20,9 +20,16 @@ const ColumnConfigSchema = new Schema({
   sourceHeader: { type: String, default: "" },
 }, { _id: false });
 
+const RejectedRowSchema = new Schema({
+  company: { type: String, default: "" },
+  domain: { type: String, required: true },
+  missing: { type: [String], default: [] },
+}, { _id: false });
+
 const SheetSchema = new Schema({
   projectId: { type: String, required: true, unique: true },
   rows: { type: [AccountRowSchema], default: [] },
+  rejectedRows: { type: [RejectedRowSchema], default: [] },
   totals: {
     uploaded: { type: Number, default: 0 },
     dnc: { type: Number, default: 0 },
