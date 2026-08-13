@@ -2338,6 +2338,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadFlash, setUploadFlash] = useState("");
+  const [rejectedRows, setRejectedRows] = useState<Array<{ company: string; domain: string; missing: string[] }>>([]);
+  const [rejectedOpen, setRejectedOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [editAccount, setEditAccount] = useState<{ domain: string; company?: string; extras?: Record<string, string> } | null>(null);
   const [uploadError, setUploadError] = useState("");
@@ -2396,7 +2398,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       const res = await fetch("/api/accounts/upload", { method: "POST", body: fd });
       const json = await res.json();
       if (!res.ok) { setUploadError(json.error || "Upload failed"); return; }
-      { const rej = Number(json.rejectedMandatory || 0); setUploadFlash(`Uploaded ${json.uploaded} rows · ${json.uniqueDomains} unique${rej > 0 ? ` · ${rej} rejected (missing ${(json.mandatoryColumns || []).join(", ")})` : ""}`); }
+      { const rej = Number(json.rejectedMandatory || 0); setRejectedRows(Array.isArray(json.rejectedSample) ? json.rejectedSample : []); setUploadFlash(`Uploaded ${json.uploaded} rows · ${json.uniqueDomains} unique${rej > 0 ? ` · ${rej} rejected (missing ${(json.mandatoryColumns || []).join(", ")})` : ""}`); }
       await fetchData();
     } catch (e) {
       setUploadError(e instanceof Error ? e.message : "Network error");
@@ -3266,8 +3268,42 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         </div>
 
         {(uploadError || uploadFlash) && (
-          <div className={`mb-3 text-xs px-3 py-2 rounded-lg border ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
-            {uploadError || uploadFlash}
+          <div className={`mb-3 text-xs px-3 py-2 rounded-lg border flex items-center justify-between gap-3 ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
+            <span>{uploadError || uploadFlash}</span>
+            {!uploadError && rejectedRows.length > 0 && (
+              <button onClick={() => setRejectedOpen(true)} className="shrink-0 inline-flex items-center gap-1 font-semibold text-rose-700 hover:text-rose-800 underline">
+                View {rejectedRows.length} rejected
+              </button>
+            )}
+          </div>
+        )}
+
+        {rejectedOpen && (
+          <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setRejectedOpen(false)} />
+            <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                  <h3 className="text-[15px] font-bold text-slate-900">Rejected accounts ({rejectedRows.length})</h3>
+                  <p className="text-[12px] text-slate-500">Not imported — missing one or more mandatory columns.</p>
+                </div>
+                <button onClick={() => setRejectedOpen(false)} className="p-1.5 rounded-md text-slate-400 hover:bg-slate-100"><X size={16} /></button>
+              </div>
+              <div className="max-h-[60vh] overflow-y-auto divide-y divide-slate-100">
+                {rejectedRows.map((r, i) => (
+                  <div key={`${r.domain}-${i}`} className="px-5 py-2.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-semibold text-slate-800 truncate">{r.company || r.domain}</p>
+                      <p className="text-[11px] text-slate-400 truncate">{r.domain}</p>
+                    </div>
+                    <span className="shrink-0 text-[10.5px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded px-2 py-0.5">missing: {r.missing.join(", ")}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="px-5 py-3 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end">
+                <button onClick={() => setRejectedOpen(false)} className="px-3.5 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg">Close</button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -3684,6 +3720,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
           uploadFlash={uploadFlash}
           uploadError={uploadError}
           toVerified={verifiedOnly}
+          rejectedCount={rejectedRows.length}
+          onViewRejected={() => setRejectedOpen(true)}
           onClose={() => setTemplateOpen(false)}
         />
       )}

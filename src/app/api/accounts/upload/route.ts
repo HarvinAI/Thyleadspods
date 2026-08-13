@@ -211,7 +211,25 @@ export async function POST(req: NextRequest) {
     const key = accountKeyFor(r.domain, r.company);
     if (key) mergedMap.set(key, r);
   }
-  const mergedRows = Array.from(mergedMap.values());
+  let mergedRows = Array.from(mergedMap.values());
+  if (enforceKeys.length > 0) {
+    const seenReject = new Set(rejectedSample.map((r) => r.domain));
+    const kept: ParsedAcctRow[] = [];
+    for (const r of mergedRows) {
+      const valueFor = (k: string): string => k === "domain" ? r.domain : k === "company" ? (r.company || "") : String(r.extras?.[k] ?? "").trim();
+      const missing = enforceKeys.filter((k) => !valueFor(k));
+      if (missing.length > 0) {
+        if (!seenReject.has(r.domain)) {
+          rejectedMandatory++;
+          seenReject.add(r.domain);
+          if (rejectedSample.length < 50) rejectedSample.push({ company: r.company || r.domain, domain: r.domain, missing: missing.map((k) => labelByKey.get(k) || k) });
+        }
+        continue;
+      }
+      kept.push(r);
+    }
+    mergedRows = kept;
+  }
   const mergedDomainsList = Array.from(new Set(mergedRows.map((r) => r.rootKey)));
   const mergedUniqueDomains = mergedDomainsList.length;
 

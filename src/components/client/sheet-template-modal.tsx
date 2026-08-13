@@ -57,7 +57,7 @@ function sampleFor(label: string): [string, string] {
 // an admin-only mandatory-column picker, AND a Choose-File area so importing and
 // seeing the format live in one place. Rows missing mandatory fields are rejected
 // server-side on upload.
-export default function SheetTemplateModal({ kind, projectId, actorEmail, clientName, onClose, onUpload, uploading, uploadFlash, uploadError, toVerified }: {
+export default function SheetTemplateModal({ kind, projectId, actorEmail, clientName, onClose, onUpload, uploading, uploadFlash, uploadError, toVerified, rejectedCount, onViewRejected }: {
   kind: "accounts" | "leads";
   projectId: string;
   actorEmail: string;
@@ -68,6 +68,8 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
   uploadFlash?: string;
   uploadError?: string;
   toVerified?: boolean;
+  rejectedCount?: number;
+  onViewRejected?: () => void;
 }) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const base = kind === "accounts" ? "/api/accounts/template" : "/api/leads/template";
@@ -284,8 +286,11 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                 <p className="text-[11.5px] text-slate-400 mt-2.5">Your file&apos;s headers are matched to the {chosen.length} chosen columns — extra columns are kept too. Supports .xlsx, .xls, .csv{toVerified ? " — imported straight into the Verified Database" : ""}</p>
               </div>
               {(uploadError || uploadFlash) && (
-                <div className={`mt-3 text-[12px] px-3 py-2 rounded-lg border inline-flex items-center gap-1.5 w-full ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
-                  {uploadError ? <ShieldAlert size={13} /> : <Check size={13} />} {uploadError || uploadFlash}
+                <div className={`mt-3 text-[12px] px-3 py-2 rounded-lg border flex items-center justify-between gap-3 w-full ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
+                  <span className="inline-flex items-center gap-1.5">{uploadError ? <ShieldAlert size={13} /> : <Check size={13} />} {uploadError || uploadFlash}</span>
+                  {!uploadError && (rejectedCount || 0) > 0 && onViewRejected && (
+                    <button onClick={onViewRejected} className="shrink-0 font-semibold text-rose-700 hover:text-rose-800 underline">View {rejectedCount} rejected</button>
+                  )}
                 </div>
               )}
               <input
