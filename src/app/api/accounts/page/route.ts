@@ -129,6 +129,15 @@ export async function GET(req: NextRequest) {
           await recordSyncError(projectId, e instanceof Error ? e.message : "Sync failed").catch(() => undefined);
         }
       });
+    } else {
+      runOnce(`acct-links:${projectId}`, ACCT_SYNC_TTL_MS, async () => {
+        try {
+          await buildAccountLeadLinks(projectId);
+          await rebuildProjectAccounts(projectId);
+        } catch (e) {
+          await recordSyncError(projectId, e instanceof Error ? e.message : "Map failed").catch(() => undefined);
+        }
+      });
     }
   }
 
