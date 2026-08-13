@@ -63,9 +63,15 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
   const hasMandatory = enforceKeys.length > 0;
   const meetsMandatory = (r: StoredRow): boolean => enforceKeys.every((k) => valueForRow(r, k));
 
-  const rows = hasMandatory
+  // rejectedRows is the authoritative "never build these" list. A rejected domain
+  // must never re-enter the accounts tab — not as a sheet row, not as a lead-derived
+  // account — regardless of whether mandatory-key detection fires this pass.
+  const rejectedSet = new Set((snapshot.rejectedRows || []).map((r) => normalizeDomain(r.domain)).filter(Boolean));
+  const notRejected = (r: StoredRow): boolean => !rejectedSet.has(normalizeDomain(r.domain));
+
+  const rows = (hasMandatory
     ? sheetRows.filter(meetsMandatory)
-    : [...sheetRows, ...derived];
+    : [...sheetRows, ...derived]).filter(notRejected);
   const columns = snapshot.columns || [];
   const tagsMap = snapshot.accountTags || {};
   const linksMap = snapshot.leadLinks || {};
@@ -138,6 +144,11 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
     } else {
       await ProjectAccount.updateMany({ projectId, acctKey: { $in: stale } }, { $set: { inSheet: false } });
     }
+  }
+  // Rejected domains are always purged from the collection, even when the DNC/verify
+  // path rebuilds without re-detecting mandatory columns.
+  if (rejectedSet.size > 0) {
+    await ProjectAccount.deleteMany({ projectId, domain: { $in: Array.from(rejectedSet) } });
   }
 
   // Reconcile pre-fix data: any accounts already stored in the sheet that miss a
