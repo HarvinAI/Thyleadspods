@@ -43,6 +43,7 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
     manualDnc?: string[];
     verifiedDomains?: string[];
     junkDomains?: string[];
+    mandatoryColumns?: string[];
   }>();
   if (!snapshot) {
     return 0;
@@ -53,7 +54,17 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
   const sheetRows = snapshot.rows || [];
   const sheetKeys = new Set(sheetRows.map((r) => accountKeyFor(r.domain, r.company)));
   const derived = (snapshot.leadDerivedRows || []).filter((r) => !sheetKeys.has(accountKeyFor(r.domain, r.company)));
-  const rows = [...sheetRows, ...derived];
+
+  const valueForRow = (r: StoredRow, k: string): string =>
+    k === "domain" ? (r.domain || "") : k === "company" ? (r.company || "") : String(r.extras?.[k] ?? "").trim();
+  const mandatoryKeys = (snapshot.mandatoryColumns || []).map(String).filter(Boolean);
+  const enforceKeys = mandatoryKeys.filter((k) => sheetRows.some((r) => valueForRow(r, k)));
+  const hasMandatory = enforceKeys.length > 0;
+  const meetsMandatory = (r: StoredRow): boolean => enforceKeys.every((k) => valueForRow(r, k));
+
+  const rows = hasMandatory
+    ? sheetRows.filter(meetsMandatory)
+    : [...sheetRows, ...derived];
   const columns = snapshot.columns || [];
   const tagsMap = snapshot.accountTags || {};
   const linksMap = snapshot.leadLinks || {};
@@ -121,7 +132,11 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
   const existing = await ProjectAccount.find({ projectId }).select("acctKey").lean<{ acctKey?: string }[]>();
   const stale = existing.map((e) => e.acctKey || "").filter((k) => k && !currentKeys.has(k));
   if (stale.length > 0) {
-    await ProjectAccount.updateMany({ projectId, acctKey: { $in: stale } }, { $set: { inSheet: false } });
+    if (hasMandatory) {
+      await ProjectAccount.deleteMany({ projectId, acctKey: { $in: stale } });
+    } else {
+      await ProjectAccount.updateMany({ projectId, acctKey: { $in: stale } }, { $set: { inSheet: false } });
+    }
   }
   return ops.length;
 }
