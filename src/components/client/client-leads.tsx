@@ -129,7 +129,7 @@ type LeadListResponse = {
   rejectedRows?: Array<{ name?: string; missing?: string[]; extras?: Record<string, string> }>;
 };
 
-export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false, isAdmin = false, canDnc = false, readOnly = false, pickMode }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean; isAdmin?: boolean; canDnc?: boolean; readOnly?: boolean; pickMode?: { onStage: (leads: LeadInput[]) => void; selectedEmails?: string[]; label?: string; channel?: "email" | "linkedin" } }) {
+export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false, isAdmin = false, canDnc = false, readOnly = false, pickMode }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean; isAdmin?: boolean; canDnc?: boolean; readOnly?: boolean; pickMode?: { onStage: (leads: LeadInput[]) => void; selectedEmails?: string[]; label?: string; channel?: "email" | "linkedin"; fill?: boolean } }) {
   const { user: authUser } = useAuth();
   const canRemoveVerified = authUser?.role === "superadmin";
   const isSuperadmin = authUser?.role === "superadmin";
@@ -1169,7 +1169,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         </div>
       ) : (
       <>
-      <div className={pickMode ? "min-h-[320px] max-h-[58vh] overflow-auto" : "min-h-[calc(100vh-240px)] max-h-[calc(100vh-150px)] overflow-auto"}>
+      <div className={pickMode ? (pickMode.fill ? "min-h-[60vh] max-h-[calc(100vh-290px)] overflow-auto" : "min-h-[320px] max-h-[58vh] overflow-auto") : "min-h-[calc(100vh-240px)] max-h-[calc(100vh-150px)] overflow-auto"}>
         {loading && rows.length === 0 ? (
           <PageLoader label="Loading leads" />
         ) : error ? (
