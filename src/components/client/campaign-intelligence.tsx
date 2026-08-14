@@ -1054,6 +1054,14 @@ function RingChart({ segments, size = 190, thickness = 30, centerTop, centerSub 
   );
 }
 
+function niceAxisMax(v: number): number {
+  if (v <= 4) return 4;
+  const pow = Math.pow(10, Math.floor(Math.log10(v)));
+  const n = v / pow;
+  const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+  return Math.ceil(step * pow);
+}
+
 function ReachTile({ value, label, color, bg }: { value: string; label: string; color: string; bg: string }) {
   return (
     <div className={`rounded-lg border-l-[3px] px-4 py-3 ${bg}`} style={{ borderLeftColor: color }}>
@@ -1083,6 +1091,10 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
     : (trend?.isoDates || []).map((date, i) => ({ date, sent: trend?.sent[i] || 0, opened: 0, clicked: 0, replied: trend?.replies[i] || 0, bounced: 0 }));
   const activeDaily = daily.filter((d) => REACH_SERIES.some((s) => (d[s.key] || 0) > 0));
   const maxDay = Math.max(1, ...activeDaily.map((d) => Math.max(...REACH_SERIES.map((s) => d[s.key] || 0))));
+  // Round the axis up to a "nice" number so the gridlines land on readable values.
+  const axisMax = niceAxisMax(maxDay);
+  const yTicks = Array.from({ length: 5 }, (_, i) => Math.round((axisMax / 4) * i));
+  const PLOT_H = 230;
 
   const ls = seqData?.leadStats;
   const leadSegments = LEAD_SEGMENTS.map((s) => ({ label: s.label, value: ls ? ls[s.key] || 0 : 0, color: s.color })).filter((s) => s.value > 0);
@@ -1111,34 +1123,69 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
           <p className="text-[11.5px] text-slate-400 mt-0.5">Daily activity across the campaign&apos;s sending window</p>
         </div>
         <div className="p-5">
-          <h4 className="text-[13px] font-bold text-slate-800 mb-4">Email Reach Breakup</h4>
-          {activeDaily.length === 0 ? (
-            <p className="text-[13px] text-slate-400 py-10 text-center">No send activity yet.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <div className="flex items-end gap-5 h-52 min-w-full px-1" style={{ minWidth: Math.max(320, activeDaily.length * 90) }}>
-                {activeDaily.map((d) => (
-                  <div key={d.date} className="flex flex-col items-center gap-1.5 flex-1 min-w-[72px]">
-                    <div className="w-full flex items-end justify-center gap-[3px]" style={{ height: 170 }}>
-                      {REACH_SERIES.map((s) => {
-                        const v = d[s.key] || 0;
-                        if (v === 0) return <div key={s.key} className="w-2.5" />;
-                        return (
-                          <div key={s.key} className="w-2.5 flex flex-col items-center justify-end h-full" title={`${s.label}: ${v}`}>
-                            <span className="text-[9px] font-semibold mb-0.5" style={{ color: s.color }}>{v}</span>
-                            <div className="w-full rounded-t" style={{ height: `${Math.max(2, (v / maxDay) * 100)}%`, background: s.color }} />
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <span className="text-[10px] text-slate-400 whitespace-nowrap">{d.date}</span>
-                  </div>
-                ))}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-4">
+            <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+              <h4 className="text-[13px] font-bold text-slate-800">Email Reach Breakup</h4>
+              <div className="flex items-center gap-3.5 text-[10.5px] text-slate-500 flex-wrap">
+                {REACH_SERIES.map((s) => <Legend2 key={s.key} c={s.color} l={s.label} />)}
               </div>
             </div>
-          )}
-          <div className="mt-4 flex items-center justify-center gap-4 text-[10.5px] text-slate-500 flex-wrap">
-            {REACH_SERIES.map((s) => <Legend2 key={s.key} c={s.color} l={s.label} />)}
+            {activeDaily.length === 0 ? (
+              <p className="text-[13px] text-slate-400 py-12 text-center">No send activity yet.</p>
+            ) : (
+              <div className="flex">
+                {/* Y axis */}
+                <div className="relative shrink-0 w-9 pr-1.5" style={{ height: PLOT_H }}>
+                  {yTicks.map((t) => (
+                    <span key={t} className="absolute right-1.5 -translate-y-1/2 text-[10px] tabular-nums text-slate-400" style={{ top: `${100 - (t / axisMax) * 100}%` }}>{t}</span>
+                  ))}
+                </div>
+                {/* Plot */}
+                <div className="flex-1 min-w-0 overflow-x-auto">
+                  <div style={{ minWidth: Math.max(280, activeDaily.length * 108) }}>
+                    <div className="relative border-l border-b border-slate-200 bg-white" style={{ height: PLOT_H }}>
+                      {yTicks.map((t) => (
+                        <div key={t} className="absolute left-0 right-0 border-t border-dashed border-slate-100" style={{ top: `${100 - (t / axisMax) * 100}%` }} />
+                      ))}
+                      <div className="absolute inset-0 flex items-end">
+                        {activeDaily.map((d) => (
+                          <div key={d.date} className="group/day flex-1 h-full flex items-end justify-center gap-1.5 px-2 hover:bg-violet-50/40 transition-colors">
+                            {REACH_SERIES.map((s) => {
+                              const v = d[s.key] || 0;
+                              const pct = v > 0 ? Math.max(1.5, (v / axisMax) * 100) : 0;
+                              return (
+                                <div key={s.key} className="relative flex-1 max-w-[16px] h-full flex items-end" title={`${d.date} · ${s.label}: ${v}`}>
+                                  {v > 0 && (
+                                    <>
+                                      <span
+                                        className="absolute left-1/2 -translate-x-1/2 text-[9.5px] font-bold tabular-nums whitespace-nowrap"
+                                        style={{ bottom: `calc(${pct}% + 3px)`, color: s.color }}
+                                      >{v}</span>
+                                      <div
+                                        className="w-full rounded-t-[3px] transition-opacity group-hover/day:opacity-100"
+                                        style={{ height: `${pct}%`, background: s.color }}
+                                      />
+                                    </>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    {/* X axis */}
+                    <div className="flex">
+                      {activeDaily.map((d) => (
+                        <div key={d.date} className="flex-1 text-center pt-2">
+                          <span className="text-[10px] text-slate-500 whitespace-nowrap">{d.date}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
