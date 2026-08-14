@@ -2370,8 +2370,11 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [campaignFilter, setCampaignFilter] = useState<string[]>([]);
   // Where the account came from: "uploaded" = an account row the user uploaded /
   // synced (has account columns); "leads" = created only because a lead pointed at
-  // that domain (no account row, so every account column is blank).
-  const [sourceFilter, setSourceFilter] = useState<"all" | "uploaded" | "leads">("all");
+  // that domain (no account row, so every account column is blank). The main tab
+  // opens on the uploaded list; scoped views (verified / watchlist) show everything
+  // so a shortlisted or verified account is never silently hidden.
+  const defaultSourceFilter: "all" | "uploaded" | "leads" = scoped ? "all" : "uploaded";
+  const [sourceFilter, setSourceFilter] = useState<"all" | "uploaded" | "leads">(defaultSourceFilter);
   const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
   const [colMenuOpen, setColMenuOpen] = useState(false);
@@ -3024,7 +3027,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     setLeadStatusFilter([]);
     setHasEmailFilter([]);
     setCampaignFilter([]);
-    setSourceFilter("all");
+    setSourceFilter(defaultSourceFilter);
   }
 
   function exportAccounts(scope: "selected" | "all") {
@@ -3368,7 +3371,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
               )}
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline">Showing <span className="font-semibold text-slate-700">{sorted.length.toLocaleString()}</span> of {stats.total.toLocaleString()}</span>
+              <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline">Showing <span className="font-semibold text-slate-700">{sorted.length.toLocaleString()}</span> of {(sourceFilter === "uploaded" ? stats.uploaded : sourceFilter === "leads" ? stats.leadDerived : stats.total).toLocaleString()}</span>
               <div className="inline-flex items-center gap-1">
                 <ArrowUpDown size={11} className="text-slate-400" />
                 <label className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Sort by</label>
