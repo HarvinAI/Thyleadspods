@@ -98,8 +98,8 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
     }));
 
     // ── sequence breakup + daily reach from /statistics (parallel batches, bounded)
-    const seq = new Map<number, { step: number; sent: number; opened: number; replied: number; bounced: number; unsubscribed: number }>();
-    const days = new Map<string, { date: string; sent: number; replied: number }>();
+    const seq = new Map<number, { step: number; sent: number; opened: number; clicked: number; replied: number; bounced: number; unsubscribed: number }>();
+    const days = new Map<string, { date: string; sent: number; opened: number; clicked: number; replied: number; bounced: number }>();
     const perLead = new Map<string, { step: number; subject: string; sentAt: string; opened: boolean; replied: boolean; activities: Array<{ step: number; sentAt: string; subject: string; body: string; opened: boolean; replied: boolean }> }>();
     let statsSampled = false;
     const SBATCH = 3, SMAX = 12;
@@ -112,10 +112,11 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
         if (rows.length === 100) anyFull = true;
         for (const r of rows) {
           const step = Number(r.sequence_number) || 1;
-          if (!seq.has(step)) seq.set(step, { step, sent: 0, opened: 0, replied: 0, bounced: 0, unsubscribed: 0 });
+          if (!seq.has(step)) seq.set(step, { step, sent: 0, opened: 0, clicked: 0, replied: 0, bounced: 0, unsubscribed: 0 });
           const s = seq.get(step)!;
           if (r.sent_time) s.sent++;
           if (r.open_time) s.opened++;
+          if (r.click_time) s.clicked++;
           if (r.reply_time) s.replied++;
           if (r.is_bounced) s.bounced++;
           if (r.is_unsubscribed) s.unsubscribed++;
@@ -130,7 +131,17 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
             if (step >= cur.step) { cur.step = step; cur.subject = String(r.email_subject || cur.subject); cur.sentAt = String(r.sent_time || cur.sentAt); }
           }
           const dk = r.sent_time ? new Date(String(r.sent_time)).toISOString().slice(0, 10) : "";
-          if (dk) { if (!days.has(dk)) days.set(dk, { date: dk, sent: 0, replied: 0 }); const d = days.get(dk)!; d.sent++; if (r.reply_time) d.replied++; }
+          // Per-day reach: the Analytics chart plots each of these series, so capture
+          // them all here rather than re-deriving from a coarser trend.
+          if (dk) {
+            if (!days.has(dk)) days.set(dk, { date: dk, sent: 0, opened: 0, clicked: 0, replied: 0, bounced: 0 });
+            const d = days.get(dk)!;
+            d.sent++;
+            if (r.open_time) d.opened++;
+            if (r.click_time) d.clicked++;
+            if (r.reply_time) d.replied++;
+            if (r.is_bounced) d.bounced++;
+          }
         }
       }
       if (!anyFull) break;
@@ -166,7 +177,7 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
       const activities = (pl?.activities || []).slice().sort((x, y) => (x.step - y.step) || Date.parse(x.sentAt || "") - Date.parse(y.sentAt || ""));
       const repliedFromActs = activities.filter((x) => x.replied).length;
       const repliedCount = Number(map.total_replied_count) || repliedFromActs || 0;
-      return { email, firstName: String(lead.first_name || ""), lastName: String(lead.last_name || ""), company: String(lead.company_name || ""), title, status, lastRepliedAt: (map.last_replied_at as string) || null, repliedCount, replied: repliedCount > 0 || !!pl?.replied, domain: d, sentCount: lastSeqSent, lastSeqSent, opened, lastMessage: pl?.subject || "", activities };
+      return { leadId: String(lead.id || ""), email, firstName: String(lead.first_name || ""), lastName: String(lead.last_name || ""), company: String(lead.company_name || ""), title, status, lastRepliedAt: (map.last_replied_at as string) || null, repliedCount, replied: repliedCount > 0 || !!pl?.replied, domain: d, sentCount: lastSeqSent, lastSeqSent, opened, lastMessage: pl?.subject || "", activities };
     });
 
     // Never let a transient Smartlead failure (rate limit, timeout) wipe good

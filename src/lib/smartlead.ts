@@ -1667,3 +1667,24 @@ export async function addSmartleadSequences(campaignId: number, steps: PushSeque
 }
 
 
+
+// Remove one lead from a campaign. User-initiated write, so a bounded await here is
+// fine — unlike the read paths, which must never block on the sending platform.
+export async function deleteCampaignLead(campaignId: string, leadId: string): Promise<void> {
+  const key = apiKey();
+  const url = `${BASE_URL}/campaigns/${encodeURIComponent(campaignId)}/leads/${encodeURIComponent(leadId)}?api_key=${encodeURIComponent(key)}`;
+  await waitForRateBudget(true);
+  await acquireSlot();
+  let res: Response;
+  try {
+    res = await fetch(url, { method: "DELETE", cache: "no-store" });
+  } finally {
+    releaseSlot();
+  }
+  const text = await res.text().catch(() => "");
+  let json: unknown = null;
+  try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+  if (!smartleadResponseIsOk(res.status, json)) {
+    throw new Error(`Delete failed (${res.status})${text ? `: ${text.slice(0, 200)}` : ""}`);
+  }
+}

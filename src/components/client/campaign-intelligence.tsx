@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { X, Loader2, Pencil, Download, ArrowLeft, ChevronRight, Send, MessageSquare, Calendar, CheckCircle2, ThumbsUp, ThumbsDown, Activity, Layers, Users, BarChart3, FileText, Sparkles, Settings, ThumbsUp as PositiveIcon, Building2, Globe, Briefcase, Mail } from "lucide-react";
+import { X, Loader2, Pencil, Download, ArrowLeft, ChevronRight, Send, MessageSquare, Calendar, CheckCircle2, ThumbsUp, ThumbsDown, Activity, Layers, Users, BarChart3, FileText, Sparkles, Settings, ThumbsUp as PositiveIcon, Building2, Globe, Briefcase, Mail, Trash2 } from "lucide-react";
 import type { LocalCampaign } from "@/components/client/campaign-details";
 import CampaignSettingsPanel from "@/components/client/campaign-settings-panel";
 import { PageLoader } from "@/components/page-loader";
@@ -87,7 +87,11 @@ type Audience = {
 type EmailAccount = { fromName: string; fromEmail: string; dailyLimit: number; dailySent: number; minTimeGap: number; smtpOk: boolean; imapOk: boolean; warmupStatus: string; warmupReputation: string | number | null; blocked: boolean; issue: string };
 type SeqRow = { step: number; sent: number; opened: number; clicked: number; replied: number; bounced: number; unsubscribed: number };
 type SmartleadDetail = { configured: boolean; analytics: Record<string, unknown> | null; emailAccounts: EmailAccount[]; syncing?: boolean };
-type SeqData = { configured: boolean; sequenceBreakup: SeqRow[]; statsSampled: boolean; syncing?: boolean };
+type DailyRow = { date: string; sent: number; opened: number; clicked: number; replied: number; bounced: number };
+type SeqTotals = { sent: number; uniqueSent: number; opened: number; clicked: number; replied: number; positive: number; bounced: number; unsubscribed: number; totalLeads: number; sequenceCount: number };
+type LeadStatSplit = { total: number; notStarted: number; inProgress: number; completed: number; blocked: number; paused: number; stopped: number; interested: number };
+type SenderHealth = { total: number; high: number; mid: number; low: number };
+type SeqData = { configured: boolean; sequenceBreakup: SeqRow[]; dailyReach?: DailyRow[]; totals?: SeqTotals; leadStats?: LeadStatSplit; senderHealth?: SenderHealth; statsSampled: boolean; syncing?: boolean };
 
 // Per-campaign client caches so re-opening a campaign/tab is instant (the data
 // is also shared-cached server-side; this avoids even the round-trip on revisit).
@@ -384,7 +388,14 @@ export default function CampaignIntelligence({
       ) : tab === "templates" ? (
         <TemplatesTab sequences={(liveSeq && liveSeq.length ? liveSeq : (detail?.smartleadSequences as SeqStep[] | undefined)) || []} fallback={resolvedCampaign.sequenceSteps || []} syncing={!!detail?.syncing && !liveSeq} />
       ) : tab === "leads" ? (
-        <LeadListTab audience={audience} loading={audienceLoading} />
+        <LeadListTab
+          audience={audience}
+          loading={audienceLoading}
+          campaignId={resolvedId || ""}
+          actorEmail={user?.email || ""}
+          canWrite={["pod", "admin", "superadmin"].includes(user?.role || "")}
+          onDeleted={() => { if (resolvedId) CAMP_AUD_CACHE.delete(resolvedId); setAudience(null); }}
+        />
       ) : tab === "signals" ? (
         <SignalsTab audience={audience} loading={audienceLoading} campaign={resolvedCampaign} />
       ) : null}
@@ -988,65 +999,296 @@ function PerformanceTab({ sl, slLoading, campaign, analytics }: { sl: SmartleadD
   );
 }
 
-// ── Analytics: email reach + daily reach + sequence breakup ──
+// ── Analytics: overall reach, per-day reach, sequence breakup, lead + sender health ──
+const REACH_SERIES = [
+  { key: "sent" as const, label: "Sent", color: "#7c6cf5" },
+  { key: "opened" as const, label: "Opened", color: "#c026d3" },
+  { key: "clicked" as const, label: "Clicked", color: "#eab308" },
+  { key: "replied" as const, label: "Replied", color: "#14b8a6" },
+  { key: "bounced" as const, label: "Bounced", color: "#ef4444" },
+];
+
+const LEAD_SEGMENTS = [
+  { key: "notStarted" as const, label: "Not started", color: "#6366f1" },
+  { key: "inProgress" as const, label: "In progress", color: "#0ea5e9" },
+  { key: "completed" as const, label: "Completed", color: "#10b981" },
+  { key: "interested" as const, label: "Interested", color: "#8b5cf6" },
+  { key: "paused" as const, label: "Paused", color: "#f59e0b" },
+  { key: "stopped" as const, label: "Stopped", color: "#fb7185" },
+  { key: "blocked" as const, label: "Blocked", color: "#ef4444" },
+];
+
+function RingChart({ segments, size = 190, thickness = 30, centerTop, centerSub }: {
+  segments: Array<{ label: string; value: number; color: string }>;
+  size?: number; thickness?: number; centerTop?: string; centerSub?: string;
+}) {
+  const total = segments.reduce((n, s) => n + s.value, 0);
+  const r = (size - thickness) / 2;
+  const c = 2 * Math.PI * r;
+  let offset = 0;
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#f1f5f9" strokeWidth={thickness} />
+        {total > 0 && segments.filter((s) => s.value > 0).map((s) => {
+          const len = (s.value / total) * c;
+          const el = (
+            <circle
+              key={s.label}
+              cx={size / 2} cy={size / 2} r={r} fill="none"
+              stroke={s.color} strokeWidth={thickness}
+              strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-offset}
+            />
+          );
+          offset += len;
+          return el;
+        })}
+      </svg>
+      {(centerTop || centerSub) && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          {centerTop && <span className="text-[20px] font-bold text-slate-900 leading-none">{centerTop}</span>}
+          {centerSub && <span className="text-[10.5px] text-slate-500 mt-1">{centerSub}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReachTile({ value, label, color, bg }: { value: string; label: string; color: string; bg: string }) {
+  return (
+    <div className={`rounded-lg border-l-[3px] px-4 py-3 ${bg}`} style={{ borderLeftColor: color }}>
+      <div className="text-[22px] font-bold text-slate-900 leading-tight">{value}</div>
+      <div className="text-[11.5px] text-slate-500 mt-0.5">{label}</div>
+    </div>
+  );
+}
+
 function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqData | null; seqLoading: boolean; trend?: Trend; analytics: { sent: number; uniqueOpens: number; uniqueReplies: number; positive: number; bounces: number; total: number } }) {
-  const a = analytics;
+  const t = seqData?.totals;
+  // Snapshot totals when present; the already-loaded campaign figures otherwise, so the
+  // tab renders immediately instead of waiting on the breakup call.
+  const sent = t?.sent ?? analytics.sent;
+  const opened = t?.opened ?? analytics.uniqueOpens;
+  const clicked = t?.clicked ?? 0;
+  const replied = t?.replied ?? analytics.uniqueReplies;
+  const positive = t?.positive ?? analytics.positive;
+  const bounced = t?.bounced ?? analytics.bounces;
+  const unsubscribed = t?.unsubscribed ?? 0;
   const seq = seqData?.sequenceBreakup || [];
-  // Daily reach comes from the already-loaded campaign trend — instant, no extra call.
-  const daily = (trend?.isoDates || []).map((date, i) => ({ date, sent: trend?.sent[i] || 0, replied: trend?.replies[i] || 0 })).filter((d) => d.sent > 0 || d.replied > 0);
-  const maxDay = Math.max(1, ...daily.map((d) => d.sent));
   const rate = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : "—");
+
+  // Per-day series from the snapshot; fall back to the campaign trend (sent/replied only).
+  const daily = (seqData?.dailyReach && seqData.dailyReach.length > 0)
+    ? seqData.dailyReach
+    : (trend?.isoDates || []).map((date, i) => ({ date, sent: trend?.sent[i] || 0, opened: 0, clicked: 0, replied: trend?.replies[i] || 0, bounced: 0 }));
+  const activeDaily = daily.filter((d) => REACH_SERIES.some((s) => (d[s.key] || 0) > 0));
+  const maxDay = Math.max(1, ...activeDaily.map((d) => Math.max(...REACH_SERIES.map((s) => d[s.key] || 0))));
+
+  const ls = seqData?.leadStats;
+  const leadSegments = LEAD_SEGMENTS.map((s) => ({ label: s.label, value: ls ? ls[s.key] || 0 : 0, color: s.color })).filter((s) => s.value > 0);
+  const leadTotal = ls?.total || analytics.total || 0;
+  const sh = seqData?.senderHealth;
+  const reached = Math.max(0, sent - bounced);
+
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Metric label="Total Leads Contacted" value={a.sent.toLocaleString()} />
-        <Metric label="Unique Replied" value={`${a.uniqueReplies.toLocaleString()}`} sub={rate(a.uniqueReplies, a.sent)} />
-        <Metric label="Positive Replies" value={`${a.positive.toLocaleString()}`} sub={a.uniqueReplies ? rate(a.positive, a.uniqueReplies) + " of replies" : undefined} />
-        <Metric label="Bounce Rate" value={rate(a.bounces, a.sent)} sub={`${a.bounces.toLocaleString()} bounced`} tone={a.sent && a.bounces / a.sent > 0.05 ? "bad" : "ok"} />
+      {/* Overall Email Reach */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <h3 className="text-[15px] font-bold text-slate-900">Overall Email Reach</h3>
+        <p className="text-[11.5px] text-slate-400 mt-0.5">Lifetime totals for this campaign</p>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+          <ReachTile value={sent.toLocaleString()} label="Total Leads Contacted" color="#7c6cf5" bg="bg-violet-50/60" />
+          <ReachTile value={replied.toLocaleString()} label="Unique Replied" color="#14b8a6" bg="bg-teal-50/60" />
+          <ReachTile value={positive.toLocaleString()} label="Unique Positive Replies" color="#10b981" bg="bg-emerald-50/60" />
+          <ReachTile value={bounced.toLocaleString()} label="Bounced" color="#ef4444" bg="bg-rose-50/60" />
+        </div>
       </div>
 
-      {/* Daily email reach */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5">
-        <h3 className="text-sm font-bold text-slate-900 mb-4">Email Reach Breakup <span className="text-[11px] font-normal text-slate-400">(active days)</span></h3>
-        {daily.length === 0 ? <p className="text-[13px] text-slate-400 py-6 text-center">No send activity yet.</p> : (
-          <div className="flex items-end gap-2 h-44 overflow-x-auto">
-            {daily.map((d) => (
-              <div key={d.date} className="flex flex-col items-center gap-1 min-w-[44px] flex-1">
-                <span className="text-[10px] font-semibold text-[#6800FF]">{d.sent}</span>
-                <div className="w-full flex flex-col justify-end" style={{ height: 130 }}>
-                  <div className="w-full bg-[#6800FF] rounded-t" style={{ height: `${(d.sent / maxDay) * 100}%` }} title={`Sent ${d.sent}`} />
-                  {d.replied > 0 && <div className="w-full bg-emerald-400" style={{ height: `${Math.max(3, (d.replied / maxDay) * 100)}%` }} title={`Replied ${d.replied}`} />}
-                </div>
-                <span className="text-[9px] text-slate-400 whitespace-nowrap">{d.date.slice(5)}</span>
+      {/* Campaign Reach and Sequencing Distribution */}
+      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100">
+          <h3 className="text-[15px] font-bold text-slate-900">Campaign Reach and Sequencing Distribution</h3>
+          <p className="text-[11.5px] text-slate-400 mt-0.5">Daily activity across the campaign&apos;s sending window</p>
+        </div>
+        <div className="p-5">
+          <h4 className="text-[13px] font-bold text-slate-800 mb-4">Email Reach Breakup</h4>
+          {activeDaily.length === 0 ? (
+            <p className="text-[13px] text-slate-400 py-10 text-center">No send activity yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <div className="flex items-end gap-5 h-52 min-w-full px-1" style={{ minWidth: Math.max(320, activeDaily.length * 90) }}>
+                {activeDaily.map((d) => (
+                  <div key={d.date} className="flex flex-col items-center gap-1.5 flex-1 min-w-[72px]">
+                    <div className="w-full flex items-end justify-center gap-[3px]" style={{ height: 170 }}>
+                      {REACH_SERIES.map((s) => {
+                        const v = d[s.key] || 0;
+                        if (v === 0) return <div key={s.key} className="w-2.5" />;
+                        return (
+                          <div key={s.key} className="w-2.5 flex flex-col items-center justify-end h-full" title={`${s.label}: ${v}`}>
+                            <span className="text-[9px] font-semibold mb-0.5" style={{ color: s.color }}>{v}</span>
+                            <div className="w-full rounded-t" style={{ height: `${Math.max(2, (v / maxDay) * 100)}%`, background: s.color }} />
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <span className="text-[10px] text-slate-400 whitespace-nowrap">{d.date}</span>
+                  </div>
+                ))}
               </div>
-            ))}
+            </div>
+          )}
+          <div className="mt-4 flex items-center justify-center gap-4 text-[10.5px] text-slate-500 flex-wrap">
+            {REACH_SERIES.map((s) => <Legend2 key={s.key} c={s.color} l={s.label} />)}
+          </div>
+        </div>
+      </div>
+
+      {/* Sequence Breakup */}
+      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-100 text-[15px] font-bold text-slate-900">
+          Sequence Breakup{seqData?.statsSampled && <span className="ml-2 text-[10px] font-normal text-amber-600">(sampled — large campaign)</span>}
+        </div>
+        {seqLoading && !seqData ? <TabLoading /> : seq.length === 0 ? (
+          <div className="px-4 py-8 text-center text-[13px] text-slate-400">{seqData?.syncing ? "Syncing sequence breakup — it appears within ~30s." : "No sequence activity yet."}</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-[12.5px]">
+              <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50"><tr>
+                <th className="text-left px-4 py-2">Step</th>
+                <th className="text-right px-4 py-2">Sent</th>
+                <th className="text-right px-4 py-2">Opened</th>
+                <th className="text-right px-4 py-2">Clicked</th>
+                <th className="text-right px-4 py-2">Replied</th>
+                <th className="text-right px-4 py-2">Bounced</th>
+                <th className="text-right px-4 py-2">Unsubscribed</th>
+              </tr></thead>
+              <tbody>
+                {seq.map((s) => (
+                  <tr key={s.step} className="border-b border-slate-50">
+                    <td className="px-4 py-2.5 font-semibold text-slate-800 whitespace-nowrap">{s.step}. Email</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-slate-900">{s.sent.toLocaleString()}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">{s.opened.toLocaleString()} <span className="text-slate-400 text-[10px]">{rate(s.opened, s.sent)}</span></td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">{(s.clicked || 0).toLocaleString()}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-emerald-700">{s.replied.toLocaleString()} <span className="text-slate-400 text-[10px]">{rate(s.replied, s.sent)}</span></td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-rose-600">{s.bounced.toLocaleString()} <span className="text-slate-400 text-[10px]">{rate(s.bounced, s.sent)}</span></td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-500">{s.unsubscribed.toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
-        <div className="mt-2 flex items-center gap-4 text-[10px] text-slate-500"><Legend2 c="#6800FF" l="Sent" /><Legend2 c="#34d399" l="Replied" /></div>
       </div>
 
-      {/* Sequence breakup */}
-      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-slate-100 text-sm font-bold text-slate-900">Sequence Breakup{seqData?.statsSampled && <span className="ml-2 text-[10px] font-normal text-amber-600">(sampled — large campaign)</span>}</div>
-        {seqLoading && !seqData ? <TabLoading /> : seq.length === 0 ? <div className="px-4 py-8 text-center text-[13px] text-slate-400">{seqData?.syncing ? "Syncing sequence breakup — it appears within ~30s." : "No sequence activity yet."}</div> : (
-          <table className="w-full text-[12.5px]">
-            <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50"><tr>
-              <th className="text-left px-4 py-2">Step</th><th className="text-right px-4 py-2">Sent</th><th className="text-right px-4 py-2">Opened</th><th className="text-right px-4 py-2">Replied</th><th className="text-right px-4 py-2">Bounced</th><th className="text-right px-4 py-2">Unsub</th>
-            </tr></thead>
-            <tbody>
-              {seq.map((s) => (
-                <tr key={s.step} className="border-b border-slate-50">
-                  <td className="px-4 py-2.5 font-semibold text-slate-800">{s.step}. Email</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-slate-900">{s.sent.toLocaleString()}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">{s.opened.toLocaleString()} <span className="text-slate-400 text-[10px]">{rate(s.opened, s.sent)}</span></td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-emerald-700">{s.replied.toLocaleString()} <span className="text-slate-400 text-[10px]">{rate(s.replied, s.sent)}</span></td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-rose-600">{s.bounced.toLocaleString()}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-slate-500">{s.unsubscribed.toLocaleString()}</td>
-                </tr>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Lead Stats */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <h3 className="text-[15px] font-bold text-slate-900">Lead Stats ({leadTotal.toLocaleString()})</h3>
+          {leadSegments.length === 0 ? (
+            <p className="text-[13px] text-slate-400 py-10 text-center">No lead status data yet.</p>
+          ) : (
+            <div className="mt-4 flex items-center gap-6 flex-wrap">
+              <RingChart segments={leadSegments} />
+              <div className="space-y-2 min-w-[150px]">
+                {leadSegments.map((s) => (
+                  <div key={s.label} className="flex items-center gap-2 text-[12px]">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: s.color }} />
+                    <span className="text-slate-600 flex-1">{s.label}</span>
+                    <span className="font-semibold text-slate-900 tabular-nums">{s.value.toLocaleString()}</span>
+                    <span className="text-slate-400 tabular-nums w-12 text-right">{rate(s.value, leadTotal)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Campaign Reach */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <h3 className="text-[15px] font-bold text-slate-900">Campaign Reach</h3>
+          <div className="mt-6 grid grid-cols-2 gap-4 items-center">
+            <div className="text-center border-r border-slate-100">
+              <div className="text-[30px] font-bold text-slate-900 leading-none">{sent.toLocaleString()}</div>
+              <div className="text-[11.5px] text-slate-500 mt-1.5">Total Messages Sent</div>
+            </div>
+            <div className="flex items-center justify-center gap-2.5">
+              <span className="w-9 h-9 rounded-lg bg-violet-50 text-[#6800FF] inline-flex items-center justify-center"><Mail size={16} /></span>
+              <div>
+                <div className="text-[15px] font-bold text-slate-900">{sent.toLocaleString()} Emails</div>
+                <div className="text-[11px] text-slate-400">{seqData?.totals?.sequenceCount ? `${seqData.totals.sequenceCount} sequence step${seqData.totals.sequenceCount === 1 ? "" : "s"}` : "Email channel"}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Sender Email Health Breakdown */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <h3 className="text-[15px] font-bold text-slate-900">Sender Email Health Breakdown</h3>
+          {!sh || sh.total === 0 ? (
+            <p className="text-[13px] text-slate-400 py-10 text-center">No sender accounts on this campaign yet.</p>
+          ) : (
+            <div className="mt-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <span className="inline-flex items-center gap-2 text-[13.5px] font-bold text-slate-900">
+                  <RingChart segments={[
+                    { label: "high", value: sh.high, color: "#10b981" },
+                    { label: "mid", value: sh.mid, color: "#eab308" },
+                    { label: "low", value: sh.low, color: "#ef4444" },
+                  ]} size={20} thickness={7} />
+                  Total Sender Email
+                </span>
+                <span className="text-[15px] font-bold text-slate-900 tabular-nums">{sh.total}</span>
+              </div>
+              {[
+                { label: "Health score between 90–100", n: sh.high, color: "#10b981" },
+                { label: "Health score between 70–90", n: sh.mid, color: "#eab308" },
+                { label: "Health score between 0–70", n: sh.low, color: "#ef4444" },
+              ].map((r) => (
+                <div key={r.label} className="flex items-center justify-between py-2.5 border-b border-slate-50 last:border-0">
+                  <span className="inline-flex items-center gap-2 text-[12.5px] text-slate-600">
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ background: r.color }} /> {r.label}
+                  </span>
+                  <span className="text-[13px] font-semibold text-slate-900 tabular-nums">{r.n}</span>
+                </div>
               ))}
-            </tbody>
-          </table>
-        )}
+            </div>
+          )}
+        </div>
+
+        {/* Lead Quality */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <h3 className="text-[15px] font-bold text-slate-900">Lead Quality</h3>
+          <div className="mt-5 flex flex-col items-center">
+            <div className="text-center">
+              <div className="text-[26px] font-bold text-slate-900 leading-none">
+                {bounced.toLocaleString()} <span className="text-[13px] font-semibold text-slate-400">{rate(bounced, sent)}</span>
+              </div>
+              <div className="text-[11.5px] text-slate-500 mt-1 inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-300" /> Leads Bounced</div>
+            </div>
+            <div className="mt-4 grid grid-cols-3 items-center gap-3 w-full">
+              <div className="text-center">
+                <div className="text-[20px] font-bold text-slate-900 leading-none">{unsubscribed.toLocaleString()}</div>
+                <div className="text-[11px] text-slate-500 mt-1 inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-slate-300" /> Unsubscribed</div>
+              </div>
+              <div className="flex justify-center">
+                <RingChart
+                  size={92} thickness={13}
+                  segments={[
+                    { label: "Reached", value: reached, color: "#f5c99b" },
+                    { label: "Bounced", value: bounced, color: "#fde3c8" },
+                    { label: "Unsubscribed", value: unsubscribed, color: "#cbd5e1" },
+                  ]}
+                />
+              </div>
+              <div className="text-center">
+                <div className="text-[20px] font-bold text-slate-900 leading-none">{reached.toLocaleString()}</div>
+                <div className="text-[11px] text-slate-500 mt-1 inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-orange-300" /> Leads Reached</div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -1086,10 +1328,35 @@ function leadInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function LeadListTab({ audience, loading }: { audience: Audience | null; loading: boolean }) {
+function LeadListTab({ audience, loading, campaignId, actorEmail, canWrite, onDeleted }: { audience: Audience | null; loading: boolean; campaignId: string; actorEmail: string; canWrite: boolean; onDeleted: () => void }) {
   const [q, setQ] = useState("");
   const [tab, setTab] = useState("all");
   const [detailLead, setDetailLead] = useState<CampaignLead | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+
+  const removeLeads = async (emails: string[]) => {
+    if (emails.length === 0) return;
+    const label = emails.length === 1 ? emails[0] : `${emails.length} leads`;
+    if (!window.confirm(`Remove ${label} from this campaign? They stop receiving any remaining emails. This can't be undone.`)) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/client-campaigns/${encodeURIComponent(campaignId)}/leads/delete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, emails }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { alert(j.error || "Couldn't remove the leads."); return; }
+      if (j.failed?.length) alert(`Removed ${j.deleted}. ${j.failed.length} could not be removed: ${j.failed.map((f: { email: string; error: string }) => `${f.email} (${f.error})`).slice(0, 3).join(", ")}`);
+      setPicked(new Set());
+      onDeleted();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setDeleting(false);
+    }
+  };
   if (loading || !audience) return <TabLoading />;
   if (!audience.configured) return <Empty text="Link a campaign to see its leads." />;
   if (audience.leads.length === 0) return <Empty text={audience.syncing ? "Syncing campaign leads — they appear within ~30s." : "No leads in this campaign yet."} />;
@@ -1108,19 +1375,38 @@ function LeadListTab({ audience, loading }: { audience: Audience | null; loading
           </button>
         ))}
       </div>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <p className="text-[12px] text-slate-500">{audience.totalLeads.toLocaleString()} total{audience.leadsShown < audience.totalLeads ? ` · ${audience.leadsShown.toLocaleString()} synced` : ""} · showing {rows.length.toLocaleString()}</p>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search leads by name, email…" className="text-[12.5px] border border-slate-200 rounded-lg px-3 py-1.5 w-64" />
+        <div className="flex items-center gap-2">
+          {canWrite && picked.size > 0 && (
+            <button onClick={() => void removeLeads(Array.from(picked))} disabled={deleting} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 rounded-lg">
+              {deleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />} Remove {picked.size}
+            </button>
+          )}
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search leads by name, email…" className="text-[12.5px] border border-slate-200 rounded-lg px-3 py-1.5 w-64" />
+        </div>
       </div>
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="max-h-[560px] overflow-auto">
           <table className="w-full text-[12.5px]">
             <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 bg-slate-50 z-10"><tr>
+              {canWrite && (
+                <th className="w-10 px-3 py-2.5 text-center">
+                  <input
+                    type="checkbox"
+                    checked={rows.length > 0 && rows.every(({ l }) => picked.has(l.email))}
+                    ref={(el) => { if (el) el.indeterminate = picked.size > 0 && !rows.every(({ l }) => picked.has(l.email)); }}
+                    onChange={(e) => setPicked(e.target.checked ? new Set(rows.map(({ l }) => l.email)) : new Set())}
+                    className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
+                  />
+                </th>
+              )}
               <th className="text-left px-4 py-2.5">Lead</th>
               <th className="text-left px-4 py-2.5">Company</th>
               <th className="text-left px-4 py-2.5 w-52">Sequence Progress</th>
               <th className="text-left px-4 py-2.5 w-32">Status</th>
               <th className="text-center px-4 py-2.5 w-24">Engagement</th>
+              {canWrite && <th className="w-10 px-3 py-2.5" />}
             </tr></thead>
             <tbody>
               {rows.map(({ l, cat }, i) => {
@@ -1130,7 +1416,17 @@ function LeadListTab({ audience, loading }: { audience: Audience | null; loading
                 const pct = cat === "completed" ? 100 : cat === "not_contacted" ? 0 : steps > 0 ? Math.min(100, Math.round((reached / steps) * 100)) : 50;
                 const name = [l.firstName, l.lastName].filter(Boolean).join(" ") || l.email.split("@")[0];
                 return (
-                  <tr key={l.email + i} onClick={() => setDetailLead(l)} className="border-t border-slate-50 hover:bg-violet-50/50 cursor-pointer">
+                  <tr key={l.email + i} onClick={() => setDetailLead(l)} className={`border-t border-slate-50 cursor-pointer ${picked.has(l.email) ? "bg-violet-50/60" : "hover:bg-violet-50/50"}`}>
+                    {canWrite && (
+                      <td className="w-10 px-3 py-2.5 text-center" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={picked.has(l.email)}
+                          onChange={() => setPicked((prev) => { const n = new Set(prev); if (n.has(l.email)) n.delete(l.email); else n.add(l.email); return n; })}
+                          className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
+                        />
+                      </td>
+                    )}
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
                         <span className="shrink-0 w-8 h-8 rounded-full grid place-items-center text-[11px] font-bold text-white" style={{ background: avatarColor(l.email) }}>{leadInitials(name)}</span>
@@ -1155,6 +1451,13 @@ function LeadListTab({ audience, loading }: { audience: Audience | null; loading
                     <td className="px-4 py-2.5 text-center text-[11px] text-slate-500">
                       {l.repliedCount > 0 ? <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold"><MessageSquare size={11} /> {l.repliedCount} repl{l.repliedCount === 1 ? "y" : "ies"}</span> : l.opened ? <span className="text-sky-600 font-medium">Opened</span> : <span className="text-slate-300">No reply</span>}
                     </td>
+                    {canWrite && (
+                      <td className="w-10 px-3 py-2.5 text-center" onClick={(e) => e.stopPropagation()}>
+                        <button onClick={() => void removeLeads([l.email])} disabled={deleting} title="Remove this lead from the campaign" className="text-slate-300 hover:text-rose-600 disabled:opacity-40">
+                          <Trash2 size={13} />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 );
               })}
