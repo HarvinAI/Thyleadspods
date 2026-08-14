@@ -3135,12 +3135,12 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     })),
     [rejectedRows],
   );
-  const exportRejected = useCallback(() => {
-    if (rejectedPaneRows.length === 0) return;
+  const exportRejected = useCallback((rows: Array<{ values: Record<string, string>; missing: string[] }>) => {
+    if (rows.length === 0) return;
     const headerRow = ["Missing columns", ...rejectedColumns.map((c) => c.label)];
-    const dataRows = rejectedPaneRows.map((r) => [r.missing.join(", "), ...rejectedColumns.map((c) => r.values[c.key] || "")]);
-    downloadCsvRows([headerRow, ...dataRows], `${(clientName || "accounts").replace(/\s+/g, "_")}_rejected_accounts_${rejectedPaneRows.length}_${new Date().toISOString().slice(0, 10)}.csv`);
-  }, [rejectedPaneRows, rejectedColumns, clientName]);
+    const dataRows = rows.map((r) => [r.missing.join(", "), ...rejectedColumns.map((c) => r.values[c.key] || "")]);
+    downloadCsvRows([headerRow, ...dataRows], `${(clientName || "accounts").replace(/\s+/g, "_")}_rejected_accounts_${rows.length}_${new Date().toISOString().slice(0, 10)}.csv`);
+  }, [rejectedColumns, clientName]);
 
 
   const reorderAccountCols = useCallback((from: number, to: number) => {

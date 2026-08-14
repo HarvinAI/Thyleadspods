@@ -725,12 +725,12 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     () => (data?.rejectedRows || []).map((r) => ({ values: r.extras || {}, missing: Array.isArray(r.missing) ? r.missing : [] })),
     [data?.rejectedRows],
   );
-  const exportRejectedLeads = useCallback(() => {
-    if (rejectedLeadRows.length === 0) return;
+  const exportRejectedLeads = useCallback((rows: Array<{ values: Record<string, string>; missing: string[] }>) => {
+    if (rows.length === 0) return;
     const headerRow = ["Missing columns", ...rejectedLeadColumns.map((c) => c.label)];
-    const dataRows = rejectedLeadRows.map((r) => [r.missing.join(", "), ...rejectedLeadColumns.map((c) => r.values[c.key] || "")]);
-    downloadCsv([headerRow, ...dataRows], `${(clientName || "leads").replace(/\s+/g, "_")}_rejected_leads_${rejectedLeadRows.length}_${new Date().toISOString().slice(0, 10)}.csv`);
-  }, [rejectedLeadRows, rejectedLeadColumns, clientName]);
+    const dataRows = rows.map((r) => [r.missing.join(", "), ...rejectedLeadColumns.map((c) => r.values[c.key] || "")]);
+    downloadCsv([headerRow, ...dataRows], `${(clientName || "leads").replace(/\s+/g, "_")}_rejected_leads_${rows.length}_${new Date().toISOString().slice(0, 10)}.csv`);
+  }, [rejectedLeadColumns, clientName]);
 
   function colLetter(n: number): string {
     let s = "";

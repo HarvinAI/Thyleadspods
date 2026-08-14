@@ -6,12 +6,16 @@ import { X, ChevronRight, Search, ListX, Filter, Tag, Building2, Gauge, Hash, Ch
 // The rejected rows (kept out for missing a mandatory column) live inside this modal
 // rather than as their own toolbar button: they are a VIEW of the data, and the user
 // needs every field plus an export to know what to fill in before re-uploading.
+export type RejectedRow = { values: Record<string, string>; missing: string[] };
+
 export type RejectedPane = {
   label: string;
   emptyHint: string;
   columns: Array<{ key: string; label: string }>;
-  rows: Array<{ values: Record<string, string>; missing: string[] }>;
-  onExport: () => void;
+  rows: RejectedRow[];
+  // Receives exactly the rows to write out — the ticked ones, or every row when the
+  // user has not ticked any.
+  onExport: (rows: RejectedRow[]) => void;
 };
 
 const REJECTED_KEY = "__rejected__";
@@ -64,16 +68,31 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
   const [activeKey, setActiveKey] = useState<string>(initialKey || groups[0]?.key || "");
   const [optSearch, setOptSearch] = useState("");
   const [rejectedSearch, setRejectedSearch] = useState("");
+  const [rejectedSelected, setRejectedSelected] = useState<Set<number>>(new Set());
   const showRejected = !!rejected && activeKey === REJECTED_KEY;
   const active = showRejected ? undefined : (groups.find((g) => g.key === activeKey) || groups[0]);
   const appliedCount = useMemo(() => groups.filter(isAccountGroupApplied).length, [groups]);
 
+  // Keep the row's original index alongside it so selection survives searching.
   const rejectedRows = useMemo(() => {
     if (!rejected) return [];
+    const all = rejected.rows.map((r, i) => ({ r, i }));
     const q = rejectedSearch.trim().toLowerCase();
-    if (!q) return rejected.rows;
-    return rejected.rows.filter((r) => Object.values(r.values).join(" ").toLowerCase().includes(q));
+    if (!q) return all;
+    return all.filter(({ r }) => Object.values(r.values).join(" ").toLowerCase().includes(q));
   }, [rejected, rejectedSearch]);
+
+  const visibleSelectedCount = rejectedRows.filter(({ i }) => rejectedSelected.has(i)).length;
+  const allVisibleSelected = rejectedRows.length > 0 && visibleSelectedCount === rejectedRows.length;
+  const toggleRejectedRow = (i: number) =>
+    setRejectedSelected((prev) => { const n = new Set(prev); if (n.has(i)) n.delete(i); else n.add(i); return n; });
+  const toggleAllRejected = () =>
+    setRejectedSelected((prev) => {
+      const n = new Set(prev);
+      if (allVisibleSelected) for (const { i } of rejectedRows) n.delete(i);
+      else for (const { i } of rejectedRows) n.add(i);
+      return n;
+    });
 
   const filteredOptions = useMemo(() => {
     if (!active || active.kind === "range") return [];
@@ -85,7 +104,8 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
   return (
     <>
       <div className="fixed inset-0 z-[70] bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] max-w-5xl bg-white rounded-2xl shadow-2xl border border-slate-200 h-[86vh] max-h-[860px] flex flex-col overflow-hidden">
+      {/* The rejected pane is a wide data table — give it the full viewport width. */}
+      <div className={`fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] ${showRejected ? "max-w-[1600px]" : "max-w-5xl"} bg-white rounded-2xl shadow-2xl border border-slate-200 h-[86vh] max-h-[860px] flex flex-col overflow-hidden`}>
         <header className="px-7 pt-6 pb-5 border-b border-slate-100 flex items-start justify-between bg-gradient-to-b from-slate-50/80 to-white">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-violet-100 text-[#6800FF]"><Filter size={18} /></span>
@@ -151,7 +171,9 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
             </div>
           </div>
 
-          <div className="flex flex-col min-h-0">
+          {/* min-w-0: without it this 1fr grid child sizes to the table's intrinsic
+              width and the extra columns are clipped by the modal instead of scrolling. */}
+          <div className="flex flex-col min-h-0 min-w-0">
             {showRejected && rejected ? (
               <>
                 <div className="px-6 pt-4 pb-2 flex items-start justify-between gap-3">
@@ -159,14 +181,21 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                     <h3 className="text-[15px] font-bold text-slate-900">{rejected.label}</h3>
                     <p className="text-[12px] text-slate-500 mt-0.5">{rejected.emptyHint}</p>
                   </div>
-                  <button
-                    onClick={rejected.onExport}
-                    disabled={rejected.rows.length === 0}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg"
-                    title="Export the rejected rows (all fields) as CSV"
-                  >
-                    <Download size={13} /> Export CSV
-                  </button>
+                  <div className="shrink-0 flex items-center gap-2">
+                    {rejectedSelected.size > 0 && (
+                      <button onClick={() => setRejectedSelected(new Set())} className="text-[11.5px] font-semibold text-slate-500 hover:text-slate-800">
+                        Clear {rejectedSelected.size}
+                      </button>
+                    )}
+                    <button
+                      onClick={() => rejected.onExport(rejectedSelected.size > 0 ? rejected.rows.filter((_, i) => rejectedSelected.has(i)) : rejectedRows.map(({ r }) => r))}
+                      disabled={rejected.rows.length === 0}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg"
+                      title={rejectedSelected.size > 0 ? `Export the ${rejectedSelected.size} selected rows as CSV` : "Export these rejected rows (all fields) as CSV"}
+                    >
+                      <Download size={13} /> {rejectedSelected.size > 0 ? `Export ${rejectedSelected.size}` : "Export CSV"}
+                    </button>
+                  </div>
                 </div>
                 {rejected.rows.length > 0 && (
                   <div className="px-6 pb-2">
@@ -182,9 +211,18 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                   ) : rejectedRows.length === 0 ? (
                     <p className="text-[12.5px] text-slate-400 py-6">No rejected rows match your search.</p>
                   ) : (
-                    <table className="w-full text-[12px] border-separate border-spacing-0">
+                    <table className="text-[12px] border-separate border-spacing-0 min-w-full w-max">
                       <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur text-slate-500 text-[10px] font-bold uppercase tracking-wider">
                         <tr>
+                          <th className="sticky left-0 z-20 bg-slate-50/95 backdrop-blur w-10 px-3 py-2 text-center border-b border-slate-200">
+                            <input
+                              type="checkbox"
+                              checked={allVisibleSelected}
+                              ref={(el) => { if (el) el.indeterminate = visibleSelectedCount > 0 && !allVisibleSelected; }}
+                              onChange={toggleAllRejected}
+                              className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
+                            />
+                          </th>
                           <th className="px-3 py-2 text-left border-b border-slate-200 whitespace-nowrap">Missing</th>
                           {rejected.columns.map((c) => (
                             <th key={c.key} className="px-3 py-2 text-left border-b border-slate-200 whitespace-nowrap">{c.label}</th>
@@ -192,26 +230,32 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                         </tr>
                       </thead>
                       <tbody>
-                        {rejectedRows.map((r, i) => (
-                          <tr key={i} className="hover:bg-slate-50/70">
-                            <td className="px-3 py-2 border-b border-slate-100 align-top">
-                              <div className="flex flex-wrap gap-1">
-                                {r.missing.length === 0 ? <span className="text-slate-300">—</span> : r.missing.map((m) => (
-                                  <span key={m} className="inline-block text-[10px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded px-1.5 py-0.5 whitespace-nowrap">{m}</span>
-                                ))}
-                              </div>
-                            </td>
-                            {rejected.columns.map((c) => {
-                              const v = String(r.values[c.key] ?? "").trim();
-                              const isMissing = r.missing.includes(c.label);
-                              return (
-                                <td key={c.key} className={`px-3 py-2 border-b border-slate-100 align-top max-w-[220px] ${isMissing ? "bg-rose-50/60" : ""}`}>
-                                  {v ? <span className="text-slate-700 break-words">{v}</span> : <span className="text-rose-400 italic">empty</span>}
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        ))}
+                        {rejectedRows.map(({ r, i }) => {
+                          const on = rejectedSelected.has(i);
+                          return (
+                            <tr key={i} className={on ? "bg-violet-50/40" : "hover:bg-slate-50/70"}>
+                              <td className={`sticky left-0 z-10 px-3 py-2 text-center border-b border-slate-100 align-top ${on ? "bg-violet-50" : "bg-white"}`}>
+                                <input type="checkbox" checked={on} onChange={() => toggleRejectedRow(i)} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />
+                              </td>
+                              <td className="px-3 py-2 border-b border-slate-100 align-top">
+                                <div className="flex flex-wrap gap-1">
+                                  {r.missing.length === 0 ? <span className="text-slate-300">—</span> : r.missing.map((m) => (
+                                    <span key={m} className="inline-block text-[10px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded px-1.5 py-0.5 whitespace-nowrap">{m}</span>
+                                  ))}
+                                </div>
+                              </td>
+                              {rejected.columns.map((c) => {
+                                const v = String(r.values[c.key] ?? "").trim();
+                                const isMissing = r.missing.includes(c.label);
+                                return (
+                                  <td key={c.key} className={`px-3 py-2 border-b border-slate-100 align-top min-w-[140px] max-w-[320px] ${isMissing ? "bg-rose-50/60" : ""}`}>
+                                    {v ? <span className="text-slate-700 break-words">{v}</span> : <span className="text-rose-400 italic">empty</span>}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   )}
