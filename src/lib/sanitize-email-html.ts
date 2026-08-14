@@ -17,17 +17,43 @@ export function normalizeInboxHtml(html: string | null | undefined): string {
     .trim();
 }
 
+// Collapse every way an email body can stack MORE THAN ONE blank line between two
+// paragraphs down to exactly one. Verified in Chrome against the real line-box rules:
+// a <br> always ends the current line, a block boundary only ends a line that has
+// content — so an empty block (<div><br></div>) and a stray <br> between blocks are
+// each worth one blank line, and any two of them in a row read as double spacing.
+// A single blank line is never removed, and tight lines are never pushed apart.
+export function collapseBlankLines(html: string | null | undefined): string {
+  if (!html) return "";
+  let s = String(html);
+  let prev = "";
+  let guard = 0;
+  while (prev !== s && guard < 20) {
+    prev = s;
+    s = s
+      // stray <br> immediately before an empty block (or after one) — the empty block
+      // already supplies the blank line, so the <br> would add a second one.
+      .replace(/<br\s*\/?>\s*(?=<(div|p)\b[^>]*>(?:\s|&nbsp;|<br\s*\/?>)*<\/\1>)/gi, "")
+      .replace(/(<(div|p)\b[^>]*>(?:\s|&nbsp;|<br\s*\/?>)*<\/\2>)\s*<br\s*\/?>\s*(?=<)/gi, "$1")
+      // runs of empty blocks (Gmail/Outlook stack <div><br></div> / <p>&nbsp;</p>)
+      .replace(/(?:<(div|p)\b[^>]*>(?:\s|&nbsp;|<br\s*\/?>)*<\/\1>\s*){2,}/gi, "<div><br></div>")
+      // long runs of <br> — two <br> is already one blank line
+      .replace(/(?:<br\s*\/?>\s*){3,}/gi, "<br><br>")
+      // <br><br> sitting BETWEEN two blocks: the block boundary breaks the line, so the
+      // pair would render as two blank lines.
+      .replace(/<\/(div|p)>\s*(?:<br\s*\/?>\s*){2,}(?=<(div|p)\b)/gi, "</$1><br>");
+    guard++;
+  }
+  return s;
+}
+
 export function sanitizeEmailHtml(html: string | null | undefined): string {
   if (!html) return "";
-  return html
-    .replace(/<img\b[^>]*\bsrc\s*=\s*["']?\s*cid:[^>]*>/gi, "")
-    .replace(/<v:imagedata\b[^>]*\bsrc\s*=\s*["']?\s*cid:[^>]*>/gi, "")
-    .replace(/\b(src|background|href)\s*=\s*["']\s*cid:[^"']*["']/gi, '$1=""')
-    .replace(/url\(\s*["']?\s*cid:[^)]*\)/gi, "none")
-    // Collapse RUNS of blank-line separators (Gmail/Outlook stack <div><br></div> /
-    // <p><br></p> / <p>&nbsp;</p>) into a single paragraph gap — so paragraphs keep one
-    // gap between them instead of piling up 2-3 empty lines.
-    .replace(/(?:<(div|p)\b[^>]*>(?:\s|&nbsp;|<br\s*\/?>)*<\/\1>\s*){2,}/gi, "<div><br></div>")
-    // Collapse long runs of <br> down to a single blank line.
-    .replace(/(?:<br\s*\/?>\s*){3,}/gi, "<br><br>");
+  return collapseBlankLines(
+    html
+      .replace(/<img\b[^>]*\bsrc\s*=\s*["']?\s*cid:[^>]*>/gi, "")
+      .replace(/<v:imagedata\b[^>]*\bsrc\s*=\s*["']?\s*cid:[^>]*>/gi, "")
+      .replace(/\b(src|background|href)\s*=\s*["']\s*cid:[^"']*["']/gi, '$1=""')
+      .replace(/url\(\s*["']?\s*cid:[^)]*\)/gi, "none"),
+  );
 }

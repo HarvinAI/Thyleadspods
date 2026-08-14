@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase, Trash2 } from "lucide-react";
-import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
+import { sanitizeEmailHtml, collapseBlankLines } from "@/lib/sanitize-email-html";
 import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeTokens } from "@/lib/templates-helpers";
 import RichBody from "@/components/rich-body-editor";
 
-const toBodyHtml = (b: string): string => (b && !/<[a-z][\s\S]*>/i.test(b) ? readableTextToHtml(b) : (b || ""));
+// Bodies arrive from templates / Smartlead with blank-line separators stacked two or
+// three deep (<div><br></div><div><br></div>). The send path already collapses those
+// to a single blank line, so collapse here too — otherwise the editor shows double
+// spacing for an email that goes out single-spaced.
+const toBodyHtml = (b: string): string => collapseBlankLines(b && !/<[a-z][\s\S]*>/i.test(b) ? readableTextToHtml(b) : (b || ""));
 import dynamic from "next/dynamic";
 
 const ClientLeadsPicker = dynamic(() => import("@/components/client/client-leads"), { ssr: false });
