@@ -42,6 +42,7 @@ import ClientSettings from "@/components/client/client-settings";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import EditRowModal from "@/components/client/edit-row-modal";
 import { downloadCsv as downloadCsvRows } from "@/lib/csv-download";
+import CampaignSetupWizard, { type LeadInput as WizardLeadInput } from "@/components/client/campaign-setup-wizard";
 import { FileSpreadsheet } from "lucide-react";
 import { Settings as SettingsIcon } from "lucide-react";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
@@ -4999,12 +5000,15 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
   const [renameValue, setRenameValue] = useState("");
   const [contacts, setContacts] = useState<WLContact[] | null>(null);
   const [contactsLoading, setContactsLoading] = useState(false);
+  const [contactsLoadedFor, setContactsLoadedFor] = useState("");
   const [icpTitles, setIcpTitles] = useState<Set<string>>(new Set());
   const [icpRoles, setIcpRoles] = useState<Set<string>>(new Set());
   const [icpSearch, setIcpSearch] = useState("");
   const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set());
   const [campaignOpen, setCampaignOpen] = useState(false);
   const [linkedinOpen, setLinkedinOpen] = useState(false);
+  const [creatingCampaign, setCreatingCampaign] = useState(false);
+  const [wlWizard, setWlWizard] = useState<{ smartleadCampaignId: number; campaignName: string; localCampaignId?: string; staged: WizardLeadInput[] } | null>(null);
 
   const load = useCallback(async () => {
     if (!actorEmail) return;
@@ -5060,8 +5064,17 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
       const r = await fetch(`/api/watchlists/${wid}/leads?actor=${encodeURIComponent(actorEmail)}`);
       const j = await r.json();
       setContacts(Array.isArray(j.contacts) ? j.contacts : []);
-    } catch { setContacts([]); } finally { setContactsLoading(false); }
+    } catch { setContacts([]); } finally { setContactsLoadedFor(wid); setContactsLoading(false); }
   }, [actorEmail]);
+
+  // The stepper lets you jump straight to step 2/3 without going through goToIcp(), which
+  // used to leave `contacts` null — and a null list reads as "no job titles", showing the
+  // "these leads have no titles" warning over data that actually has them. Load on entry.
+  useEffect(() => {
+    if (step < 2 || !selectedId || contactsLoading) return;
+    if (contactsLoadedFor === selectedId && contacts !== null) return;
+    void loadContacts(selectedId);
+  }, [step, selectedId, contacts, contactsLoadedFor, contactsLoading, loadContacts]);
 
   const titleOptions = useMemo(() => {
     const m = new Map<string, number>();
@@ -5107,6 +5120,55 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
   const selectedEmailsForPush = Array.from(new Set(selectedContacts.map((c) => c.email).filter(Boolean)));
   const selectedDomainsForPush = Array.from(new Set(selectedContacts.map((c) => c.accountDomain).filter(Boolean)));
   const selectedLinkedinLeads = selectedContacts.filter((c) => c.linkedin).map((c) => ({ name: c.name, url: c.linkedin }));
+
+  const startNewCampaign = async () => {
+    const staged: WizardLeadInput[] = selectedContacts
+      .filter((c) => c.email)
+      .map((c) => ({
+        email: c.email,
+        first_name: c.firstName || "",
+        last_name: c.lastName || "",
+        company_name: c.company || "",
+        website: c.accountDomain || "",
+        job_title: c.title || "",
+        linkedin_url: c.linkedin || "",
+      }));
+    if (staged.length === 0) { alert("Select at least one contact that has an email address."); return; }
+    setCreatingCampaign(true);
+    try {
+      const now = new Date();
+      const res = await fetch("/api/client-campaigns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: `${selected?.name || clientName || "New"} — ${now.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`,
+          month: now.toLocaleString("en-US", { month: "long" }),
+          year: now.getFullYear(),
+          status: "planning",
+          owner: actorEmail,
+          pushToSmartlead: true,
+          projectId,
+          clientName: clientName || "",
+          createdBy: actorEmail,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.smartleadPushError || !data.campaign?.smartleadCampaignId) {
+        alert(data.smartleadPushError || data.error || "Couldn't create the campaign.");
+        return;
+      }
+      setWlWizard({
+        smartleadCampaignId: Number(data.campaign.smartleadCampaignId),
+        campaignName: data.campaign.name || "New campaign",
+        localCampaignId: data.campaign.id,
+        staged,
+      });
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setCreatingCampaign(false);
+    }
+  };
 
   const exportContacts = () => {
     const head = ["Full Name", "First Name", "Last Name", "Title", "Company", "Email", "LinkedIn", "Domain"];
@@ -5205,9 +5267,9 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
         <section className="bg-white border border-slate-200 rounded-xl p-5">
           <h2 className="text-[17px] font-bold text-slate-900">Decision-Maker ICP Setup</h2>
           <p className="text-[12.5px] text-slate-500 mt-1">Pick the decision-maker roles to target across <b>{selected?.name}</b>&apos;s {selected?.count} accounts — we&apos;ll show the matching contacts next.</p>
-          {contactsLoading ? (
+          {contactsLoading || contacts === null ? (
             <p className="py-10 text-center text-[12.5px] text-slate-400">Loading contacts…</p>
-          ) : (contacts && contacts.length === 0) ? (
+          ) : (contacts.length === 0) ? (
             <p className="py-10 text-center text-[12.5px] text-slate-400">No contacts found for these accounts yet. Add leads in the Leads tab, then come back.</p>
           ) : (
             <div className="mt-4 space-y-4">
@@ -5226,7 +5288,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
                 </div>
               </div>
 
-              {!hasAnyTitle && (
+              {contacts !== null && contacts.length > 0 && !hasAnyTitle && (
                 <p className="text-[11.5px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 inline-flex items-start gap-1.5"><AlertTriangle size={13} className="mt-0.5 shrink-0" /> These accounts&apos; leads don&apos;t have job titles in the data — pick the roles you&apos;re targeting and we&apos;ll show all their contacts to select from.</p>
               )}
 
@@ -5270,7 +5332,8 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
               <button onClick={() => setStep(2)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><ArrowLeft size={12} /> Edit ICP</button>
               <button onClick={exportContacts} disabled={matched.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50"><Download size={12} /> Export</button>
               <button onClick={() => setLinkedinOpen(true)} disabled={selectedLinkedinLeads.length === 0} title={selectedLinkedinLeads.length === 0 ? "Select leads that have a LinkedIn profile" : ""} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#0a66c2] hover:bg-[#075299] rounded-lg disabled:opacity-50"><Users size={12} /> LinkedIn Campaign{selectedLinkedinLeads.length > 0 ? ` (${selectedLinkedinLeads.length})` : ""}</button>
-              <button onClick={() => setCampaignOpen(true)} disabled={selectedEmailsForPush.length === 0} title={selectedEmailsForPush.length === 0 ? "Select leads that have an email" : ""} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50"><Zap size={12} /> Email Campaign{selectedEmailsForPush.length > 0 ? ` (${selectedEmailsForPush.length})` : ""}</button>
+              <button onClick={() => setCampaignOpen(true)} disabled={selectedEmailsForPush.length === 0} title={selectedEmailsForPush.length === 0 ? "Select leads that have an email" : "Add to an existing campaign"} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#6800FF] bg-white border border-[#6800FF]/40 hover:bg-violet-50 rounded-lg disabled:opacity-50"><Zap size={12} /> Add to Campaign{selectedEmailsForPush.length > 0 ? ` (${selectedEmailsForPush.length})` : ""}</button>
+              <button onClick={() => void startNewCampaign()} disabled={creatingCampaign || selectedEmailsForPush.length === 0} title={selectedEmailsForPush.length === 0 ? "Select contacts that have an email" : "Create a new campaign from the selected contacts"} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50">{creatingCampaign ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Start New Campaign{selectedEmailsForPush.length > 0 ? ` (${selectedEmailsForPush.length})` : ""}</button>
             </div>
           </div>
           {matched.length === 0 ? (
@@ -5332,6 +5395,18 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
           leads={selectedLinkedinLeads}
           onClose={() => setLinkedinOpen(false)}
           onSuccess={() => { setLinkedinOpen(false); setSelectedLeads(new Set()); }}
+        />
+      )}
+      {wlWizard && (
+        <CampaignSetupWizard
+          smartleadCampaignId={wlWizard.smartleadCampaignId}
+          campaignName={wlWizard.campaignName}
+          localCampaignId={wlWizard.localCampaignId}
+          initialStagedLeads={wlWizard.staged}
+          projectId={projectId}
+          actorEmail={actorEmail}
+          onClose={() => setWlWizard(null)}
+          onDone={() => { setWlWizard(null); setSelectedLeads(new Set()); }}
         />
       )}
     </div>
