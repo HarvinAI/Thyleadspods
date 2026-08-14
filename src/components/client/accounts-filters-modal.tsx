@@ -1,7 +1,20 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { X, ChevronRight, Search, ListX, Filter, Tag, Building2, Gauge, Hash, Check } from "lucide-react";
+import { X, ChevronRight, Search, ListX, Filter, Tag, Building2, Gauge, Hash, Check, Ban, Download } from "lucide-react";
+
+// The rejected rows (kept out for missing a mandatory column) live inside this modal
+// rather than as their own toolbar button: they are a VIEW of the data, and the user
+// needs every field plus an export to know what to fill in before re-uploading.
+export type RejectedPane = {
+  label: string;
+  emptyHint: string;
+  columns: Array<{ key: string; label: string }>;
+  rows: Array<{ values: Record<string, string>; missing: string[] }>;
+  onExport: () => void;
+};
+
+const REJECTED_KEY = "__rejected__";
 
 export type AccountFilterGroup = {
   key: string;
@@ -39,17 +52,28 @@ function GroupIcon({ icon }: { icon?: AccountFilterGroup["icon"] }) {
   return <Building2 size={15} className={cls} />;
 }
 
-export default function AccountsFiltersModal({ viewLabel, groups, resultCount, onClearAll, onClose }: {
+export default function AccountsFiltersModal({ viewLabel, groups, resultCount, onClearAll, onClose, rejected, initialKey }: {
   viewLabel: string;
   groups: AccountFilterGroup[];
   resultCount: number;
   onClearAll: () => void;
   onClose: () => void;
+  rejected?: RejectedPane;
+  initialKey?: string;
 }) {
-  const [activeKey, setActiveKey] = useState<string>(groups[0]?.key || "");
+  const [activeKey, setActiveKey] = useState<string>(initialKey || groups[0]?.key || "");
   const [optSearch, setOptSearch] = useState("");
-  const active = groups.find((g) => g.key === activeKey) || groups[0];
+  const [rejectedSearch, setRejectedSearch] = useState("");
+  const showRejected = !!rejected && activeKey === REJECTED_KEY;
+  const active = showRejected ? undefined : (groups.find((g) => g.key === activeKey) || groups[0]);
   const appliedCount = useMemo(() => groups.filter(isAccountGroupApplied).length, [groups]);
+
+  const rejectedRows = useMemo(() => {
+    if (!rejected) return [];
+    const q = rejectedSearch.trim().toLowerCase();
+    if (!q) return rejected.rows;
+    return rejected.rows.filter((r) => Object.values(r.values).join(" ").toLowerCase().includes(q));
+  }, [rejected, rejectedSearch]);
 
   const filteredOptions = useMemo(() => {
     if (!active || active.kind === "range") return [];
@@ -83,8 +107,21 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
               </button>
             </div>
             <div className="flex-1 overflow-y-auto px-3 pb-3 space-y-1.5">
+              {rejected && (
+                <button
+                  onClick={() => { setActiveKey(REJECTED_KEY); setRejectedSearch(""); }}
+                  className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${showRejected ? "border-rose-500 bg-rose-50/50" : "border-slate-200 hover:bg-slate-50"}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <Ban size={15} className="text-rose-500" />
+                    <span className="text-[13px] font-semibold text-slate-800 truncate flex-1">{rejected.label}</span>
+                    <span className="text-[10px] font-bold text-white bg-rose-600 px-1.5 py-0.5 rounded-full">{rejected.rows.length.toLocaleString()}</span>
+                    <ChevronRight size={14} className="text-slate-300" />
+                  </div>
+                </button>
+              )}
               {groups.map((g) => {
-                const isActive = g.key === activeKey;
+                const isActive = !showRejected && g.key === activeKey;
                 const chips = selectedChips(g);
                 return (
                   <button
@@ -115,7 +152,72 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
           </div>
 
           <div className="flex flex-col min-h-0">
-            {active ? (
+            {showRejected && rejected ? (
+              <>
+                <div className="px-6 pt-4 pb-2 flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="text-[15px] font-bold text-slate-900">{rejected.label}</h3>
+                    <p className="text-[12px] text-slate-500 mt-0.5">{rejected.emptyHint}</p>
+                  </div>
+                  <button
+                    onClick={rejected.onExport}
+                    disabled={rejected.rows.length === 0}
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg"
+                    title="Export the rejected rows (all fields) as CSV"
+                  >
+                    <Download size={13} /> Export CSV
+                  </button>
+                </div>
+                {rejected.rows.length > 0 && (
+                  <div className="px-6 pb-2">
+                    <div className="relative">
+                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
+                      <input value={rejectedSearch} onChange={(e) => setRejectedSearch(e.target.value)} placeholder="Search rejected rows…" className="w-full pl-8 pr-3 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
+                    </div>
+                  </div>
+                )}
+                <div className="flex-1 overflow-auto px-6 pb-4">
+                  {rejected.rows.length === 0 ? (
+                    <p className="text-[12.5px] text-slate-400 py-6">Nothing rejected — every row had all the mandatory columns filled in.</p>
+                  ) : rejectedRows.length === 0 ? (
+                    <p className="text-[12.5px] text-slate-400 py-6">No rejected rows match your search.</p>
+                  ) : (
+                    <table className="w-full text-[12px] border-separate border-spacing-0">
+                      <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+                        <tr>
+                          <th className="px-3 py-2 text-left border-b border-slate-200 whitespace-nowrap">Missing</th>
+                          {rejected.columns.map((c) => (
+                            <th key={c.key} className="px-3 py-2 text-left border-b border-slate-200 whitespace-nowrap">{c.label}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rejectedRows.map((r, i) => (
+                          <tr key={i} className="hover:bg-slate-50/70">
+                            <td className="px-3 py-2 border-b border-slate-100 align-top">
+                              <div className="flex flex-wrap gap-1">
+                                {r.missing.length === 0 ? <span className="text-slate-300">—</span> : r.missing.map((m) => (
+                                  <span key={m} className="inline-block text-[10px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded px-1.5 py-0.5 whitespace-nowrap">{m}</span>
+                                ))}
+                              </div>
+                            </td>
+                            {rejected.columns.map((c) => {
+                              const v = String(r.values[c.key] ?? "").trim();
+                              const isMissing = r.missing.includes(c.label);
+                              return (
+                                <td key={c.key} className={`px-3 py-2 border-b border-slate-100 align-top max-w-[220px] ${isMissing ? "bg-rose-50/60" : ""}`}>
+                                  {v ? <span className="text-slate-700 break-words">{v}</span> : <span className="text-rose-400 italic">empty</span>}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </>
+            ) : active ? (
               <>
                 <div className="px-6 pt-4 pb-2 flex items-start justify-between gap-3">
                   <div>

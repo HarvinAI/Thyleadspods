@@ -41,6 +41,7 @@ import ClientOnboarding from "@/components/client/client-onboarding";
 import ClientSettings from "@/components/client/client-settings";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import EditRowModal from "@/components/client/edit-row-modal";
+import { downloadCsv as downloadCsvRows } from "@/lib/csv-download";
 import { FileSpreadsheet } from "lucide-react";
 import { Settings as SettingsIcon } from "lucide-react";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
@@ -1862,7 +1863,7 @@ type LeadListResponse = {
   updatedAt: string | null;
   dncCount?: number;
   hiddenDefaultKeys?: string[];
-  rejectedRows?: Array<{ company: string; domain: string; missing: string[] }>;
+  rejectedRows?: Array<{ company: string; domain: string; missing: string[]; extras?: Record<string, string> }>;
   processing?: boolean;
 };
 
@@ -2190,7 +2191,7 @@ type PagedAccount = {
 };
 
 function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> | null): LeadListResponse {
-  const m = (meta || {}) as { columns?: LeadAccountColumn[]; googleSheet?: LeadGoogleSheetMeta | null; updatedAt?: string | null; totals?: { uploaded?: number; net?: number; uniqueDomains?: number }; manualDnc?: string[]; primaryDomains?: string[]; stats?: { dnc?: number }; hiddenDefaultKeys?: string[]; rejectedRows?: Array<{ company?: string; domain: string; missing?: string[] }> };
+  const m = (meta || {}) as { columns?: LeadAccountColumn[]; googleSheet?: LeadGoogleSheetMeta | null; updatedAt?: string | null; totals?: { uploaded?: number; net?: number; uniqueDomains?: number }; manualDnc?: string[]; primaryDomains?: string[]; stats?: { dnc?: number }; hiddenDefaultKeys?: string[]; rejectedRows?: Array<{ company?: string; domain: string; missing?: string[]; extras?: Record<string, string> }> };
   const primaryDomains = (m.primaryDomains || []).map((d) => d.toLowerCase()).filter(Boolean);
   const pinned = new Set(primaryDomains);
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
@@ -2225,7 +2226,7 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
     updatedAt: m.updatedAt ?? null,
     dncCount: m.stats?.dnc || 0,
     hiddenDefaultKeys: m.hiddenDefaultKeys || [],
-    rejectedRows: (m.rejectedRows || []).map((r) => ({ company: r.company || r.domain, domain: r.domain, missing: Array.isArray(r.missing) ? r.missing : [] })),
+    rejectedRows: (m.rejectedRows || []).map((r) => ({ company: r.company || r.domain, domain: r.domain, missing: Array.isArray(r.missing) ? r.missing : [], extras: r.extras || {} })),
     syncError: "",
     processing: !!(m as { processing?: boolean }).processing,
   };
@@ -2339,8 +2340,9 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadFlash, setUploadFlash] = useState("");
-  const [rejectedRows, setRejectedRows] = useState<Array<{ company: string; domain: string; missing: string[] }>>([]);
-  const [rejectedOpen, setRejectedOpen] = useState(false);
+  const [rejectedRows, setRejectedRows] = useState<Array<{ company: string; domain: string; missing: string[]; extras?: Record<string, string> }>>([]);
+  const [filtersInitialKey, setFiltersInitialKey] = useState<string | undefined>(undefined);
+  const openRejected = useCallback(() => { setFiltersInitialKey("__rejected__"); setFiltersModalOpen(true); }, []);
   const dataRejected = data?.rejectedRows;
   useEffect(() => { if (Array.isArray(dataRejected)) setRejectedRows(dataRejected); }, [dataRejected]);
   const [templateOpen, setTemplateOpen] = useState(false);
@@ -3110,6 +3112,37 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   }, [allDynamicCols, accountColOrder]);
   const visibleDynamicCols = useMemo(() => orderedDynamicCols.filter((c) => !hiddenCols.has(c.key)), [orderedDynamicCols, hiddenCols]);
 
+  // Rejected accounts are shown INSIDE the Filters modal with every column, so the user
+  // can see exactly which mandatory field is blank and export the list to fix it.
+  // Union the accepted rows' columns with any key present only on rejected rows — when
+  // EVERY row is rejected there are no accepted rows to derive columns from.
+  const rejectedColumns = useMemo(() => {
+    const out = [{ key: "company", label: "Company" }, { key: "domain", label: "Domain" }, ...allDynamicCols.map((c) => ({ key: c.key, label: c.label }))];
+    const seen = new Set(out.map((c) => c.key));
+    for (const r of rejectedRows) {
+      for (const k of Object.keys(r.extras || {})) {
+        if (seen.has(k) || SYSTEM_LIKE_DC.has(k)) continue;
+        seen.add(k);
+        out.push({ key: k, label: humanizeDC(k) });
+      }
+    }
+    return out;
+  }, [allDynamicCols, rejectedRows]);
+  const rejectedPaneRows = useMemo(
+    () => rejectedRows.map((r) => ({
+      values: { company: r.company || "", domain: r.domain, ...(r.extras || {}) } as Record<string, string>,
+      missing: r.missing || [],
+    })),
+    [rejectedRows],
+  );
+  const exportRejected = useCallback(() => {
+    if (rejectedPaneRows.length === 0) return;
+    const headerRow = ["Missing columns", ...rejectedColumns.map((c) => c.label)];
+    const dataRows = rejectedPaneRows.map((r) => [r.missing.join(", "), ...rejectedColumns.map((c) => r.values[c.key] || "")]);
+    downloadCsvRows([headerRow, ...dataRows], `${(clientName || "accounts").replace(/\s+/g, "_")}_rejected_accounts_${rejectedPaneRows.length}_${new Date().toISOString().slice(0, 10)}.csv`);
+  }, [rejectedPaneRows, rejectedColumns, clientName]);
+
+
   const reorderAccountCols = useCallback((from: number, to: number) => {
     if (from === to) return;
     const visible = orderedDynamicCols.filter((c) => !hiddenCols.has(c.key)).map((c) => c.key);
@@ -3290,39 +3323,10 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
           <div className={`mb-3 text-xs px-3 py-2 rounded-lg border flex items-center justify-between gap-3 ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
             <span>{uploadError || uploadFlash}</span>
             {!uploadError && rejectedRows.length > 0 && (
-              <button onClick={() => setRejectedOpen(true)} className="shrink-0 inline-flex items-center gap-1 font-semibold text-rose-700 hover:text-rose-800 underline">
+              <button onClick={openRejected} className="shrink-0 inline-flex items-center gap-1 font-semibold text-rose-700 hover:text-rose-800 underline">
                 View {rejectedRows.length} rejected
               </button>
             )}
-          </div>
-        )}
-
-        {rejectedOpen && (
-          <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setRejectedOpen(false)} />
-            <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-                <div>
-                  <h3 className="text-[15px] font-bold text-slate-900">Rejected accounts ({rejectedRows.length})</h3>
-                  <p className="text-[12px] text-slate-500">Not imported — missing one or more mandatory columns.</p>
-                </div>
-                <button onClick={() => setRejectedOpen(false)} className="p-1.5 rounded-md text-slate-400 hover:bg-slate-100"><X size={16} /></button>
-              </div>
-              <div className="max-h-[60vh] overflow-y-auto divide-y divide-slate-100">
-                {rejectedRows.map((r, i) => (
-                  <div key={`${r.domain}-${i}`} className="px-5 py-2.5 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-semibold text-slate-800 truncate">{r.company || r.domain}</p>
-                      <p className="text-[11px] text-slate-400 truncate">{r.domain}</p>
-                    </div>
-                    <span className="shrink-0 text-[10.5px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded px-2 py-0.5">missing: {r.missing.join(", ")}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="px-5 py-3 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end">
-                <button onClick={() => setRejectedOpen(false)} className="px-3.5 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg">Close</button>
-              </div>
-            </div>
           </div>
         )}
 
@@ -3362,12 +3366,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                     </button>
                   ))}
                 </div>
-              )}
-              {rejectedRows.length > 0 && (
-                <button onClick={() => setRejectedOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 rounded-lg" title="Accounts not imported because they were missing mandatory columns">
-                  <Ban size={12} /> Rejected
-                  <span className="ml-0.5 text-[10px] font-bold text-white bg-rose-600 px-1.5 py-0.5 rounded-full leading-none">{rejectedRows.length.toLocaleString()}</span>
-                </button>
               )}
             </div>
             <div className="flex items-center gap-2">
@@ -3767,7 +3765,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
           uploadError={uploadError}
           toVerified={verifiedOnly}
           rejectedCount={rejectedRows.length}
-          onViewRejected={() => setRejectedOpen(true)}
+          onViewRejected={openRejected}
           onClose={() => setTemplateOpen(false)}
         />
       )}
@@ -3776,10 +3774,13 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         <EditRowModal
           title="Edit account"
           subtitle={editAccount.company || editAccount.domain}
+          // allDynamicCols, not `columns` — upload-only clients have no saved column
+          // config, so their fields exist only as keys observed in the row data. Using
+          // `columns` there left the modal with just Domain + Company.
           fields={[
             { key: "domain", label: "Domain", readOnly: true },
             { key: "company", label: "Company" },
-            ...columns.map((c) => ({ key: c.key, label: c.label, type: c.type })),
+            ...allDynamicCols.map((c) => ({ key: c.key, label: c.label, type: c.type })),
           ]}
           values={{ domain: editAccount.domain, company: editAccount.company || "", ...(editAccount.extras || {}) }}
           onSave={async (updates) => {
@@ -3811,8 +3812,16 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
           viewLabel={verifiedOnly ? "Verified accounts" : "All accounts"}
           groups={filterGroups}
           resultCount={sorted.length}
+          initialKey={filtersInitialKey}
+          rejected={rejectedRows.length > 0 ? {
+            label: "Rejected accounts",
+            emptyHint: "Not imported — missing one or more mandatory columns. Fill these in and re-upload.",
+            columns: rejectedColumns,
+            rows: rejectedPaneRows,
+            onExport: exportRejected,
+          } : undefined}
           onClearAll={clearAllFilters}
-          onClose={() => setFiltersModalOpen(false)}
+          onClose={() => { setFiltersModalOpen(false); setFiltersInitialKey(undefined); }}
         />
       )}
     </div>

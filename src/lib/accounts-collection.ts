@@ -44,7 +44,7 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
     verifiedDomains?: string[];
     junkDomains?: string[];
     mandatoryColumns?: string[];
-    rejectedRows?: Array<{ company?: string; domain: string; missing?: string[] }>;
+    rejectedRows?: Array<{ company?: string; domain: string; missing?: string[]; extras?: Record<string, string> }>;
   }>();
   if (!snapshot) {
     return 0;
@@ -162,13 +162,13 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
     const incomplete = sheetRows.filter((r) => !meetsMandatory(r));
     const keptDomains = new Set(rows.map((r) => r.domain));
     const labelByKey = new Map(columns.map((c) => [c.key, c.label]));
-    const rejectedMerged = new Map<string, { company: string; domain: string; missing: string[] }>();
+    const rejectedMerged = new Map<string, { company: string; domain: string; missing: string[]; extras: Record<string, string> }>();
     for (const r of snapshot.rejectedRows || []) {
-      if (r?.domain && !keptDomains.has(r.domain)) rejectedMerged.set(r.domain, { company: r.company || r.domain, domain: r.domain, missing: Array.isArray(r.missing) ? r.missing : [] });
+      if (r?.domain && !keptDomains.has(r.domain)) rejectedMerged.set(r.domain, { company: r.company || r.domain, domain: r.domain, missing: Array.isArray(r.missing) ? r.missing : [], extras: r.extras || {} });
     }
     for (const r of incomplete) {
       const missing = enforceKeys.filter((k) => !valueForRow(r, k)).map((k) => labelByKey.get(k) || k);
-      rejectedMerged.set(r.domain, { company: r.company || r.domain, domain: r.domain, missing });
+      rejectedMerged.set(r.domain, { company: r.company || r.domain, domain: r.domain, missing, extras: r.extras || {} });
     }
     const rejectedRows = Array.from(rejectedMerged.values());
     const needsRowRewrite = incomplete.length > 0;

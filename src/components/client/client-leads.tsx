@@ -7,6 +7,7 @@ import { PageLoader } from "@/components/page-loader";
 import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays, FileSpreadsheet, Pencil, FileText } from "lucide-react";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import EditRowModal from "@/components/client/edit-row-modal";
+import { downloadCsv } from "@/lib/csv-download";
 import SheetEmbed from "@/components/client/sheet-embed";
 import { isImportOnlyClient } from "@/lib/client-data";
 import SharedManageColumnsModal, { type ManageColumn } from "@/components/client/manage-columns-modal";
@@ -125,6 +126,7 @@ type LeadListResponse = {
   updatedAt: string | null;
   stageCounts?: Record<string, number>;
   verifiedAccounts?: number;
+  rejectedRows?: Array<{ name?: string; missing?: string[]; extras?: Record<string, string> }>;
 };
 
 export default function ClientLeads({ projectId, clientName, actorEmail, focusLeadId, onFocusConsumed, verifiedOnly = false, hideStats = false, isAdmin = false, canDnc = false, readOnly = false, pickMode }: { projectId: string; clientName: string; actorEmail: string; focusLeadId?: string | null; onFocusConsumed?: () => void; verifiedOnly?: boolean; hideStats?: boolean; isAdmin?: boolean; canDnc?: boolean; readOnly?: boolean; pickMode?: { onStage: (leads: LeadInput[]) => void; selectedEmails?: string[]; label?: string; channel?: "email" | "linkedin" } }) {
@@ -156,6 +158,8 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [stageFilter, setStageFilter] = useState("all");
   const [titleFilter, setTitleFilter] = useState<Set<string>>(new Set());
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersInitialKey, setFiltersInitialKey] = useState<string | undefined>(undefined);
+  const openRejected = useCallback(() => { setFiltersInitialKey("__rejected__"); setFiltersOpen(true); }, []);
   const [acctFilters, setAcctFilters] = useState<Record<string, Set<string>>>({});
   const [acctNumFilters, setAcctNumFilters] = useState<Record<string, { min: string; max: string }>>({});
   const [campaignFilter, setCampaignFilter] = useState<Set<string>>(new Set());
@@ -700,6 +704,34 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const appliedFilterCount = (titleFilter.size > 0 ? 1 : 0) + (statusFilter.size > 0 ? 1 : 0) + (emailFilter.size > 0 ? 1 : 0) + (campaignFilter.size > 0 ? 1 : 0) + acctAppliedCount;
   const clearAllLeadFilters = useCallback(() => { setTitleFilter(new Set()); setStatusFilter(new Set()); setEmailFilter(new Set()); setCampaignFilter(new Set()); setAcctFilters({}); setAcctNumFilters({}); }, []);
 
+  // Leads kept OUT of the tab for missing a mandatory column. Shown inside the Filters
+  // modal with every column so the user can see which field is blank, and exported so
+  // they can fill it in and re-upload.
+  const rejectedLeadColumns = useMemo(() => {
+    const out = (data?.columns || []).filter((c) => c.key !== "website").map((c) => ({ key: c.key, label: c.label }));
+    const seen = new Set(out.map((c) => c.key));
+    // A key that exists only on rejected rows still needs a column, otherwise a file
+    // whose rows were ALL rejected would show nothing.
+    for (const r of (data?.rejectedRows || [])) {
+      for (const k of Object.keys(r.extras || {})) {
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push({ key: k, label: k.replace(/[_-]+/g, " ").replace(/\b\w/g, (m) => m.toUpperCase()) });
+      }
+    }
+    return out;
+  }, [data?.columns, data?.rejectedRows]);
+  const rejectedLeadRows = useMemo(
+    () => (data?.rejectedRows || []).map((r) => ({ values: r.extras || {}, missing: Array.isArray(r.missing) ? r.missing : [] })),
+    [data?.rejectedRows],
+  );
+  const exportRejectedLeads = useCallback(() => {
+    if (rejectedLeadRows.length === 0) return;
+    const headerRow = ["Missing columns", ...rejectedLeadColumns.map((c) => c.label)];
+    const dataRows = rejectedLeadRows.map((r) => [r.missing.join(", "), ...rejectedLeadColumns.map((c) => r.values[c.key] || "")]);
+    downloadCsv([headerRow, ...dataRows], `${(clientName || "leads").replace(/\s+/g, "_")}_rejected_leads_${rejectedLeadRows.length}_${new Date().toISOString().slice(0, 10)}.csv`);
+  }, [rejectedLeadRows, rejectedLeadColumns, clientName]);
+
   function colLetter(n: number): string {
     let s = "";
     let x = n;
@@ -892,8 +924,13 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       </div>
 
       {(uploadError || uploadFlash) && (
-        <div className={`mb-3 text-xs px-3 py-2 rounded-lg border ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
-          {uploadError || uploadFlash}
+        <div className={`mb-3 text-xs px-3 py-2 rounded-lg border flex items-center justify-between gap-3 ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>
+          <span>{uploadError || uploadFlash}</span>
+          {!uploadError && rejectedLeadRows.length > 0 && (
+            <button onClick={openRejected} className="shrink-0 inline-flex items-center gap-1 font-semibold text-rose-700 hover:text-rose-800 underline">
+              View {rejectedLeadRows.length} rejected
+            </button>
+          )}
         </div>
       )}
 
@@ -1018,8 +1055,16 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           viewLabel={verifiedOnly ? "Verified Leads" : "Leads"}
           groups={leadFilterGroups}
           resultCount={filtered.length}
+          initialKey={filtersInitialKey}
+          rejected={rejectedLeadRows.length > 0 ? {
+            label: "Rejected leads",
+            emptyHint: "Not imported — missing one or more mandatory columns. Fill these in and re-upload.",
+            columns: rejectedLeadColumns,
+            rows: rejectedLeadRows,
+            onExport: exportRejectedLeads,
+          } : undefined}
           onClearAll={clearAllLeadFilters}
-          onClose={() => setFiltersOpen(false)}
+          onClose={() => { setFiltersOpen(false); setFiltersInitialKey(undefined); }}
         />
       )}
 
@@ -1088,7 +1133,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         <EditRowModal
           title={`Edit lead${editLead.leadCode ? ` · ${editLead.leadCode}` : ""}`}
           subtitle={editLead.extras?.["full_name"] || editLead.extras?.["email"] || ""}
-          fields={columns.map((c) => ({ key: c.key, label: c.label, type: c.type }))}
+          fields={(data?.columns || []).filter((c) => c.key !== "website").map((c) => ({ key: c.key, label: c.label, type: c.type }))}
           values={editLead.extras || {}}
           onSave={async (updates) => {
             const res = await fetch("/api/leads/edit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, rowId: editLead.id, updates }) });

@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
 
   await migrateLegacyGlobalSheet();
   type ParsedAcctRow = { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> };
-  const existingConfig = await AccountsSheet.findOne({ projectId }).select("columns rows mandatoryColumns rejectedRows").lean<{ columns?: AccountColumn[]; rows?: ParsedAcctRow[]; mandatoryColumns?: string[]; rejectedRows?: Array<{ company?: string; domain: string; missing?: string[] }> }>();
+  const existingConfig = await AccountsSheet.findOne({ projectId }).select("columns rows mandatoryColumns rejectedRows").lean<{ columns?: AccountColumn[]; rows?: ParsedAcctRow[]; mandatoryColumns?: string[]; rejectedRows?: Array<{ company?: string; domain: string; missing?: string[]; extras?: Record<string, string> }> }>();
   const slugKey = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
   const normLabel = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\boptional\b/g, "").trim();
 
@@ -159,7 +159,7 @@ export async function POST(req: NextRequest) {
   // its extras[key]. rejectedSample surfaces the first few in the UI.
   let rejectedMandatory = 0;
   const rejectedSample: Array<{ company: string; domain: string; missing: string[] }> = [];
-  const rejectedByDomain = new Map<string, { company: string; domain: string; missing: string[] }>();
+  const rejectedByDomain = new Map<string, { company: string; domain: string; missing: string[]; extras: Record<string, string> }>();
   const labelByKey = new Map(resolvedCols.map((c) => [c.key, c.label]));
   // Only enforce mandatory columns that actually mapped to a header (or are the
   // domain/company system columns), so a config-mismatched required column can't
@@ -186,7 +186,7 @@ export async function POST(req: NextRequest) {
       if (missing.length > 0) {
         rejectedMandatory++;
         const miss = missing.map((k) => labelByKey.get(k) || k);
-        rejectedByDomain.set(domain, { company: company || domain, domain, missing: miss });
+        rejectedByDomain.set(domain, { company: company || domain, domain, missing: miss, extras });
         if (rejectedSample.length < 20) rejectedSample.push({ company: company || domain, domain, missing: miss });
         continue;
       }
@@ -223,7 +223,7 @@ export async function POST(req: NextRequest) {
       const missing = enforceKeys.filter((k) => !valueFor(k));
       if (missing.length > 0) {
         const miss = missing.map((k) => labelByKey.get(k) || k);
-        rejectedByDomain.set(r.domain, { company: r.company || r.domain, domain: r.domain, missing: miss });
+        rejectedByDomain.set(r.domain, { company: r.company || r.domain, domain: r.domain, missing: miss, extras: r.extras || {} });
         if (!seenReject.has(r.domain)) {
           rejectedMandatory++;
           seenReject.add(r.domain);
@@ -242,9 +242,9 @@ export async function POST(req: NextRequest) {
   // shown at any time, not just right after an import. Carry prior rejects forward,
   // drop any domain that now made it into the accounts list (data was completed).
   const keptDomains = new Set(mergedRows.map((r) => r.domain));
-  const rejectedMerged = new Map<string, { company: string; domain: string; missing: string[] }>();
+  const rejectedMerged = new Map<string, { company: string; domain: string; missing: string[]; extras: Record<string, string> }>();
   for (const r of existingConfig?.rejectedRows || []) {
-    if (r?.domain && !keptDomains.has(r.domain)) rejectedMerged.set(r.domain, { company: r.company || r.domain, domain: r.domain, missing: Array.isArray(r.missing) ? r.missing : [] });
+    if (r?.domain && !keptDomains.has(r.domain)) rejectedMerged.set(r.domain, { company: r.company || r.domain, domain: r.domain, missing: Array.isArray(r.missing) ? r.missing : [], extras: r.extras || {} });
   }
   for (const [dom, r] of rejectedByDomain) {
     if (!keptDomains.has(dom)) rejectedMerged.set(dom, r);
