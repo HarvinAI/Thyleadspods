@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase, Trash2, Star, Users } from "lucide-react";
 import { sanitizeEmailHtml, normalizeComposedBodyHtml } from "@/lib/sanitize-email-html";
-import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeTokens } from "@/lib/templates-helpers";
+import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeTokens, templateBodyToHtml } from "@/lib/templates-helpers";
 import RichBody from "@/components/rich-body-editor";
 
 // Canonicalize to the <div> dialect the send path produces: pasted <p> paragraphs pick
@@ -826,6 +826,172 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
   );
 }
 
+type TemplateRow = {
+  id: string; name: string; subject: string; body: string;
+  status?: string; temperature?: string; updatedAt?: string;
+  stats?: { sent?: number; replies?: number; positive?: number; positiveRate?: number };
+  linkedCampaigns?: Array<{ id: number; name: string; status?: string }>;
+};
+
+// Auto-imported templates carry vendor-named titles ("Smartlead Step 3"). The client
+// must never see the vendor name, so scrub it for DISPLAY — what gets applied to the
+// campaign is untouched.
+function scrubVendorName(s: string): string {
+  return (s || "").replace(/smart\s*lead/gi, "Campaign").replace(/\s{2,}/g, " ").trim();
+}
+
+const TEMP_PILL: Record<string, string> = {
+  hot: "bg-rose-50 text-rose-700 border-rose-200",
+  mild: "bg-amber-50 text-amber-700 border-amber-200",
+  cold: "bg-sky-50 text-sky-700 border-sky-200",
+  unknown: "bg-slate-100 text-slate-500 border-slate-200",
+};
+
+function relativeDay(iso?: string): string {
+  if (!iso) return "";
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "";
+  const days = Math.floor((Date.now() - t) / 86400000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 30) return `${days}d ago`;
+  return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+// A searchable, previewable template browser. The old picker was a 320px dropdown of
+// names — unusable for a client with 100+ templates, many of which share a name and
+// differ only in subject or body.
+function TemplatePickerModal({ templates, loading, onPick, onClose }: {
+  templates: TemplateRow[]; loading: boolean; onPick: (t: TemplateRow) => void; onClose: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const [temp, setTemp] = useState<"all" | "hot" | "mild" | "cold">("all");
+  const [sort, setSort] = useState<"recent" | "sent" | "name">("recent");
+  const [activeId, setActiveId] = useState("");
+
+  const rows = useMemo(() => {
+    const ql = q.trim().toLowerCase();
+    let out = templates.filter((t) => {
+      if (temp !== "all" && (t.temperature || "unknown") !== temp) return false;
+      if (!ql) return true;
+      return `${scrubVendorName(t.name)} ${t.subject} ${htmlToReadableText(t.body || "").slice(0, 400)}`.toLowerCase().includes(ql);
+    });
+    out = [...out].sort((a, b) => {
+      if (sort === "name") return a.name.localeCompare(b.name);
+      if (sort === "sent") return (b.stats?.sent || 0) - (a.stats?.sent || 0);
+      return Date.parse(b.updatedAt || "") - Date.parse(a.updatedAt || "");
+    });
+    return out;
+  }, [templates, q, temp, sort]);
+
+  const active = useMemo(() => rows.find((t) => t.id === activeId) || rows[0] || null, [rows, activeId]);
+
+  return (
+    <>
+      <div className="fixed inset-0 z-[80] bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed z-[80] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] max-w-6xl h-[86vh] max-h-[900px] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+        <header className="px-6 pt-5 pb-4 border-b border-slate-100">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-[17px] font-bold text-slate-900">Choose a template</h2>
+              <p className="text-[12.5px] text-slate-500 mt-0.5">Search your templates, preview the email, then apply it to this step.</p>
+            </div>
+            <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={18} /></button>
+          </div>
+          <div className="mt-3.5 flex items-center gap-2 flex-wrap">
+            <div className="relative flex-1 min-w-[240px] max-w-md">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, subject or body…" className="w-full pl-8 pr-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]" />
+            </div>
+            <div className="inline-flex items-center rounded-lg border border-slate-200 p-0.5">
+              {(["all", "hot", "mild", "cold"] as const).map((k) => (
+                <button key={k} onClick={() => setTemp(k)} className={`px-2.5 py-1 text-[12px] font-semibold rounded-md capitalize transition-colors ${temp === k ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-50"}`}>{k}</button>
+              ))}
+            </div>
+            <select value={sort} onChange={(e) => setSort(e.target.value as "recent" | "sent" | "name")} className="px-2.5 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]">
+              <option value="recent">Recently updated</option>
+              <option value="sent">Most sent</option>
+              <option value="name">Name (A–Z)</option>
+            </select>
+          </div>
+        </header>
+
+        <div className="flex-1 grid grid-cols-[380px_1fr] min-h-0">
+          <div className="border-r border-slate-100 overflow-y-auto bg-slate-50/40">
+            {loading ? (
+              <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-16 rounded-xl" /><div className="skln h-16 rounded-xl" /><span className="sr-only">Loading</span></div>
+            ) : rows.length === 0 ? (
+              <p className="p-5 text-[12.5px] text-slate-400">{templates.length === 0 ? "No templates yet. Create them in the Templates tab." : "No templates match your search."}</p>
+            ) : (
+              <div className="p-2.5 space-y-1.5">
+                {rows.map((t) => {
+                  const on = active?.id === t.id;
+                  const sent = t.stats?.sent || 0;
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => setActiveId(t.id)}
+                      onDoubleClick={() => onPick(t)}
+                      className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${on ? "border-[#6800FF] bg-white shadow-sm" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[13px] font-bold text-slate-900 line-clamp-1 flex-1">{scrubVendorName(t.name)}</span>
+                        {t.temperature && <span className={`shrink-0 text-[9.5px] font-bold uppercase tracking-wider border rounded px-1.5 py-0.5 ${TEMP_PILL[t.temperature] || TEMP_PILL.unknown}`}>{t.temperature}</span>}
+                      </div>
+                      <p className="text-[11.5px] text-slate-500 line-clamp-1 mt-0.5">{scrubVendorName(t.subject) || "(no subject)"}</p>
+                      <div className="flex items-center gap-2 mt-1.5 text-[10.5px] text-slate-400">
+                        {sent > 0 ? <span className="tabular-nums">{sent.toLocaleString()} sent · {(t.stats?.replies || 0).toLocaleString()} replies</span> : <span>Not sent yet</span>}
+                        {t.updatedAt && <><span>·</span><span>{relativeDay(t.updatedAt)}</span></>}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col min-h-0 min-w-0">
+            {!active ? (
+              <div className="flex-1 grid place-items-center text-[13px] text-slate-400">Select a template to preview it.</div>
+            ) : (
+              <>
+                <div className="px-6 py-4 border-b border-slate-100">
+                  <h3 className="text-[15px] font-bold text-slate-900">{scrubVendorName(active.name)}</h3>
+                  <div className="flex items-center gap-2 mt-1.5 flex-wrap text-[11.5px] text-slate-500">
+                    {(active.stats?.sent || 0) > 0 && <span className="tabular-nums">{(active.stats?.sent || 0).toLocaleString()} sent · {(active.stats?.replies || 0).toLocaleString()} replies · {(active.stats?.positive || 0).toLocaleString()} positive</span>}
+                    {active.linkedCampaigns && active.linkedCampaigns.length > 0 && (
+                      <span className="inline-flex items-center gap-1 text-slate-400">· used in {active.linkedCampaigns.length} campaign{active.linkedCampaigns.length === 1 ? "" : "s"}</span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex-1 overflow-auto px-6 py-5">
+                  <div className="rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-100 text-[12.5px]">
+                      <span className="text-slate-400">Subject:&nbsp;</span>
+                      <span className="font-semibold text-slate-900" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(scrubVendorName(active.subject) || "(no subject)", "chips") }} />
+                    </div>
+                    <div className="px-4 py-4 text-[13px] leading-relaxed text-slate-800 bg-white" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(active.body || "", "chips") || "<p class='text-slate-400'>This template has no body.</p>" }} />
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        <footer className="px-6 py-3.5 border-t border-slate-100 flex items-center justify-between gap-3">
+          <span className="text-[12.5px] text-slate-500">{rows.length.toLocaleString()} of {templates.length.toLocaleString()} template{templates.length === 1 ? "" : "s"}</span>
+          <div className="flex items-center gap-2">
+            <button onClick={onClose} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
+            <button onClick={() => active && onPick(active)} disabled={!active} className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-50 rounded-lg">
+              <Check size={14} /> Use this template
+            </button>
+          </div>
+        </footer>
+      </div>
+    </>
+  );
+}
+
 function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, importedLeads, onChange, onDirty, onBack, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; value: SeqStep[] | null; importedLeads: ReviewLead[]; onChange: (s: SeqStep[]) => void; onDirty?: () => void; onBack: () => void; onNext: () => void }) {
   const [steps, setSteps] = useState<SeqStep[]>(value && value.length ? value.map((s) => ({ ...s, body: toBodyHtml(s.body) })) : [{ subject: "", body: "", delayDays: 0 }]);
   const [active, setActive] = useState(0);
@@ -833,7 +999,7 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
   const [bodySync, setBodySync] = useState(0);
   const [preview, setPreview] = useState(false);
   const [tplOpen, setTplOpen] = useState(false);
-  const [templates, setTemplates] = useState<Array<{ id: string; name: string; subject: string; body: string }>>([]);
+  const [templates, setTemplates] = useState<TemplateRow[]>([]);
   const [tplLoading, setTplLoading] = useState(false);
   const [tplLoaded, setTplLoaded] = useState(false);
 
@@ -846,12 +1012,22 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
       const res = await fetch(`/api/templates?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`);
       const data = await res.json();
       const list = Array.isArray(data.templates) ? data.templates : [];
-      setTemplates(list.map((t: { id?: string; name?: string; subject?: string; body?: string }) => ({ id: String(t.id || ""), name: t.name || "Untitled", subject: t.subject || "", body: t.body || "" })));
+      setTemplates(list.map((t: Partial<TemplateRow> & { id?: string }) => ({
+        id: String(t.id || ""),
+        name: t.name || "Untitled",
+        subject: t.subject || "",
+        body: t.body || "",
+        status: t.status || "",
+        temperature: t.temperature || "",
+        updatedAt: t.updatedAt || "",
+        stats: t.stats || {},
+        linkedCampaigns: t.linkedCampaigns || [],
+      })));
       setTplLoaded(true);
     } catch { /* ignore */ } finally { setTplLoading(false); }
   }
 
-  function applyTemplate(t: { subject: string; body: string }) {
+  function applyTemplate(t: TemplateRow) {
     // Templates are stored as HTML; the body keeps its formatting in the rich
     // editor, the subject is a plain input so we flatten it to readable text.
     update(active, { subject: htmlToReadableText(t.subject), body: toBodyHtml(t.body) });
@@ -961,26 +1137,7 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
             <div className="flex items-center justify-between">
               <h2 className="text-[15px] font-bold text-slate-900">Email {active + 1}</h2>
               <div className="flex items-center gap-3">
-                <div className="relative">
-                  <button onClick={() => { setTplOpen((o) => !o); void loadTemplates(); }} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#6800FF] hover:text-[#5800DD]"><Layers size={13} /> Use template</button>
-                  {tplOpen && (
-                    <>
-                      <div className="fixed inset-0 z-20" onClick={() => setTplOpen(false)} />
-                      <div className="absolute right-0 top-full mt-1 z-30 w-[320px] max-h-[360px] overflow-auto bg-white border border-slate-200 rounded-xl shadow-lg py-1">
-                        {tplLoading ? (
-                          <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
-                        ) : templates.length === 0 ? (
-                          <div className="px-3 py-3 text-[12px] text-slate-400">No templates yet. Create them in the Templates tab.</div>
-                        ) : templates.map((t) => (
-                          <button key={t.id} onClick={() => applyTemplate(t)} className="w-full text-left px-3 py-2 hover:bg-slate-50">
-                            <div className="text-[12.5px] font-semibold text-slate-800 truncate">{t.name}</div>
-                            <div className="text-[11px] text-slate-400 truncate">{t.subject || "(no subject)"}</div>
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
+                <button onClick={() => { setTplOpen(true); void loadTemplates(); }} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#6800FF] hover:text-[#5800DD]"><Layers size={13} /> Use template</button>
                 <button onClick={() => setPreview(true)} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#6800FF] hover:text-[#5800DD]"><Play size={13} /> Preview</button>
                 {steps.length > 1 && <button onClick={() => removeStep(active)} className="text-[12px] font-semibold text-rose-500 hover:text-rose-600">Remove step</button>}
               </div>
@@ -1028,6 +1185,15 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
           {saving ? <Loader2 size={14} className="animate-spin" /> : null} {saving ? "Saving…" : "Save & Next"} {!saving && <ChevronRight size={15} />}
         </PrimaryBtn>
       </BottomBar>
+
+      {tplOpen && (
+        <TemplatePickerModal
+          templates={templates}
+          loading={tplLoading}
+          onPick={(t) => applyTemplate(t)}
+          onClose={() => setTplOpen(false)}
+        />
+      )}
 
       {preview && (
         <SequencePreview
