@@ -55,6 +55,9 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
   const sheetRows = snapshot.rows || [];
   const sheetKeys = new Set(sheetRows.map((r) => accountKeyFor(r.domain, r.company)));
   const derived = (snapshot.leadDerivedRows || []).filter((r) => !sheetKeys.has(accountKeyFor(r.domain, r.company)));
+  // Accounts that exist ONLY because a lead pointed at them — they carry no uploaded
+  // columns. Flagged so the tab can show/hide them separately from uploaded accounts.
+  const derivedKeys = new Set(derived.map((r) => accountKeyFor(r.domain, r.company)));
 
   const valueForRow = (r: StoredRow, k: string): string =>
     k === "domain" ? (r.domain || "") : k === "company" ? (r.company || "") : String(r.extras?.[k] ?? "").trim();
@@ -119,6 +122,7 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
             verified: (verified.has(r.domain) || verified.has(normalizeDomain(r.domain))) && !dnc,
             junk: junkSet.has(r.domain) || junkSet.has(normalizeDomain(r.domain)),
             inSheet: sheetKeys.has(acctKey),
+            leadDerived: derivedKeys.has(acctKey),
             addedOn: keys.addedOn ? String(extras[keys.addedOn] || "") : "",
             syncedAt: now,
           },

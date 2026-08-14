@@ -1817,7 +1817,7 @@ type LeadAccountGroup = {
   rootKey: string;
   displayDomain: string;
   company: string;
-  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; replyStatus?: ReplyStatus | null; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; score?: number | null; verified?: boolean; dnc?: boolean; junk?: boolean; leadStatuses?: string[]; leadTitles?: string[]; campaigns?: string[]; addedOn?: string; addedAt?: string; createdAt?: string }[];
+  domains: { domain: string; company: string; accountCode?: string; campaignName?: string; replyStatus?: ReplyStatus | null; extras?: Record<string, string>; leadCount?: number; leadList?: LeadRef[]; tags?: string[]; score?: number | null; verified?: boolean; dnc?: boolean; junk?: boolean; leadDerived?: boolean; leadStatuses?: string[]; leadTitles?: string[]; campaigns?: string[]; addedOn?: string; addedAt?: string; createdAt?: string }[];
   extras?: Record<string, string>;
   leads?: number;
   tags?: string[];
@@ -1883,6 +1883,7 @@ type AccountRow = {
   variantDomains?: string[];
   memberDomains?: string[];
   junk?: boolean;
+  leadDerived?: boolean;
   leadStatuses?: string[];
   leadTitles?: string[];
   campaigns?: string[];
@@ -2183,6 +2184,7 @@ type PagedAccount = {
   verified?: boolean;
   dnc?: boolean;
   junk?: boolean;
+  leadDerived?: boolean;
   leadStatuses?: string[];
   leadTitles?: string[];
 };
@@ -2194,7 +2196,7 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
     const entries = [...members]
       .sort((a, b) => a.domain.localeCompare(b.domain))
-      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", campaignName: (r.campaignIds && r.campaignIds.length > 0) ? (Object.values(r.campaignNames || {})[0] || "Campaign") : "", replyStatus: r.replyStatus || null, extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], score: r.score ?? null, verified: r.verified || false, dnc: r.dnc || false, junk: r.junk || false, leadStatuses: r.leadStatuses || [], leadTitles: r.leadTitles || [], addedAt: r.addedAt || r.createdAt || "", campaigns: (Object.values(r.campaignNames || {}) as string[]).map((c) => String(c || "").trim()).filter(Boolean) }));
+      .map((r) => ({ domain: r.domain, company: r.company || "", accountCode: r.accountCode || "", campaignName: (r.campaignIds && r.campaignIds.length > 0) ? (Object.values(r.campaignNames || {})[0] || "Campaign") : "", replyStatus: r.replyStatus || null, extras: r.extras || {}, leadCount: r.leadCount || 0, leadList: r.leadList || [], tags: r.tags || [], score: r.score ?? null, verified: r.verified || false, dnc: r.dnc || false, junk: r.junk || false, leadDerived: r.leadDerived || false, leadStatuses: r.leadStatuses || [], leadTitles: r.leadTitles || [], addedAt: r.addedAt || r.createdAt || "", campaigns: (Object.values(r.campaignNames || {}) as string[]).map((c) => String(c || "").trim()).filter(Boolean) }));
     const extras: Record<string, string> = {};
     const tags: string[] = [];
     let company = "";
@@ -2231,9 +2233,8 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
 
 const ACCOUNTS_CACHE = new Map<string, LeadListResponse>();
 
-function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = false, watchlistId = "", sheetOnly = false) {
-  const baseKey = watchlistId ? `${projectId}:wl:${watchlistId}` : verifiedOnly ? `${projectId}:verified` : projectId;
-  const cacheKey = sheetOnly ? `${baseKey}:sheet` : baseKey;
+function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = false, watchlistId = "") {
+  const cacheKey = watchlistId ? `${projectId}:wl:${watchlistId}` : verifiedOnly ? `${projectId}:verified` : projectId;
   const [data, setData] = useState<LeadListResponse | null>(() => ACCOUNTS_CACHE.get(cacheKey) ?? null);
   const [loading, setLoading] = useState<boolean>(() => !ACCOUNTS_CACHE.has(cacheKey));
   const [refreshing, setRefreshing] = useState(false);
@@ -2254,9 +2255,8 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
       let meta: Record<string, unknown> | null = null;
       let completed = true;
       const verifiedParam = watchlistId ? `&watchlist=${encodeURIComponent(watchlistId)}&withDnc=1` : verifiedOnly ? "&verified=true" : "&withDnc=1";
-      const sheetParam = sheetOnly ? "&source=sheet" : "";
       while (cursor != null) {
-        const res: Response = await fetch(`/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&limit=${PAGE}&cursor=${cursor}&sort=final_score_desc${verifiedParam}${sheetParam}`, { cache: "no-store" });
+        const res: Response = await fetch(`/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&limit=${PAGE}&cursor=${cursor}&sort=final_score_desc${verifiedParam}`, { cache: "no-store" });
         const json: { items?: PagedAccount[]; nextCursor?: number | null; error?: string } & Record<string, unknown> = await res.json();
         if (my !== reqId.current) return;
         if (!res.ok) { if (!cached) setError(json.error || "Failed to load accounts"); completed = false; break; }
@@ -2281,7 +2281,7 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
     } finally {
       if (my === reqId.current) { setLoading(false); setRefreshing(false); }
     }
-  }, [projectId, actorEmail, cacheKey, verifiedOnly, watchlistId, sheetOnly]);
+  }, [projectId, actorEmail, cacheKey, verifiedOnly, watchlistId]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === "visible") void load(); };
@@ -2323,7 +2323,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const canRemoveVerified = isSuperadmin;
   // Pod members (not just admins) may link Google Sheets and manage the DNC list.
   const canManage = ["pod", "admin", "superadmin"].includes(authUser?.role || "") && !readOnly;
-  const [sheetOnly, setSheetOnly] = useState(false);
   const accountsRouter = useRouter();
   const accountsScrollRef = useRef<HTMLDivElement | null>(null);
   const acctScrollKey = `acctScroll:${projectId}:${verifiedOnly ? "v" : "a"}:${watchlistId || ""}`;
@@ -2334,7 +2333,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     } catch {}
     accountsRouter.push(`/client/${projectId}/accounts/${encodeURIComponent(domain)}`);
   }, [accountsRouter, projectId, acctScrollKey]);
-  const { data, loading, refreshing, error, refresh: fetchData, setData } = useAccountsPaged(projectId, actorEmail, verifiedOnly, watchlistId, sheetOnly);
+  const { data, loading, refreshing, error, refresh: fetchData, setData } = useAccountsPaged(projectId, actorEmail, verifiedOnly, watchlistId);
   const [watchlistPickerOpen, setWatchlistPickerOpen] = useState(false);
   const [search, setSearch] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -2369,6 +2368,10 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [hasEmailFilter, setHasEmailFilter] = useState<string[]>([]);
   const [companyLinkedinFilter, setCompanyLinkedinFilter] = useState<string[]>([]);
   const [campaignFilter, setCampaignFilter] = useState<string[]>([]);
+  // Where the account came from: "uploaded" = an account row the user uploaded /
+  // synced (has account columns); "leads" = created only because a lead pointed at
+  // that domain (no account row, so every account column is blank).
+  const [sourceFilter, setSourceFilter] = useState<"all" | "uploaded" | "leads">("all");
   const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
   const [colMenuOpen, setColMenuOpen] = useState(false);
@@ -2629,6 +2632,9 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       let verified = false;
       let dnc = false;
       let junk = false;
+      // A grouped row counts as uploaded as soon as ONE of its domains came from the
+      // upload/sheet — it is lead-derived only when every member came from a lead.
+      let leadDerived = true;
       let score: number | null = null;
       let addedOnDb = "";
       let createdAtDb = "";
@@ -2649,6 +2655,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         if (d.verified) verified = true;
         if (d.dnc) dnc = true;
         if (d.junk) junk = true;
+        if (!d.leadDerived) leadDerived = false;
         if (typeof d.score === "number") score = Math.max(score ?? 0, d.score);
       }
       for (const l of leadList) { const t = String(l.title || "").trim(); if (t) leadTitlesSet.add(t); }
@@ -2667,6 +2674,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         verified,
         dnc,
         junk,
+        leadDerived,
         variantDomains: members.map((d) => d.domain).filter((d) => d !== primary),
         memberDomains: members.map((d) => d.domain),
         leadStatuses: Array.from(leadStatusesSet),
@@ -2844,6 +2852,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         const matchesNone = campaignFilter.includes("__none") && cs.length === 0;
         if (!matchesNone && !cs.some((c) => campaignFilter.includes(c))) return false;
       }
+      if (sourceFilter === "uploaded" && r.leadDerived) return false;
+      if (sourceFilter === "leads" && !r.leadDerived) return false;
       for (const [k, vals] of Object.entries(filters)) {
         if (!vals || !vals.length) continue;
         if (!vals.includes(String(r.extras[k] || "").trim())) return false;
@@ -2880,7 +2890,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       }
       return true;
     });
-  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, hasEmailFilter, companyLinkedinFilter, campaignFilter, addedFrom, addedTo]);
+  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, hasEmailFilter, companyLinkedinFilter, campaignFilter, sourceFilter, addedFrom, addedTo]);
 
   const sorted = useMemo(() => {
     const out = [...filtered];
@@ -2962,11 +2972,12 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const virtualPadBottom = virtualRows.length > 0 ? virtualTotal - virtualRows[virtualRows.length - 1].end : virtualTotal;
 
   const stats = useMemo(() => {
-    let total = 0, high = 0, good = 0, needs = 0, low = 0, inCampaign = 0, verified = 0, dnc = 0, junk = 0;
+    let total = 0, high = 0, good = 0, needs = 0, low = 0, inCampaign = 0, verified = 0, dnc = 0, junk = 0, leadDerived = 0;
     for (const r of enriched) {
       if (r.dnc) { dnc++; continue; }
       if (r.junk) { junk++; continue; }
       total++;
+      if (r.leadDerived) leadDerived++;
       if (r.band === "high") high++;
       else if (r.band === "good") good++;
       else if (r.band === "needs") needs++;
@@ -2974,7 +2985,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       if (r.inCampaign) inCampaign++;
       if (r.verified) verified++;
     }
-    return { total, high, good, needs, low, inCampaign, verified, dnc, junk };
+    return { total, high, good, needs, low, inCampaign, verified, dnc, junk, leadDerived, uploaded: Math.max(0, total - leadDerived) };
   }, [enriched]);
 
   const filteredKeys = useMemo(() => sorted.map((r) => r.domain), [sorted]);
@@ -3013,6 +3024,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     setLeadStatusFilter([]);
     setHasEmailFilter([]);
     setCampaignFilter([]);
+    setSourceFilter("all");
   }
 
   function exportAccounts(scope: "selected" | "all") {
@@ -3330,6 +3342,24 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                 <Filter size={12} /> Filters
                 {appliedFilterCount > 0 && <span className="ml-0.5 text-[10px] font-bold text-white bg-[#6800FF] px-1.5 py-0.5 rounded-full leading-none">{appliedFilterCount}</span>}
               </button>
+              {stats.leadDerived > 0 && (
+                <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5" title="Accounts created from a lead have no uploaded account details — switch to Uploaded to see only the accounts you imported">
+                  {([
+                    { key: "all", label: "All", count: stats.total },
+                    { key: "uploaded", label: "Uploaded", count: stats.uploaded },
+                    { key: "leads", label: "From leads", count: stats.leadDerived },
+                  ] as const).map((o) => (
+                    <button
+                      key={o.key}
+                      onClick={() => setSourceFilter(o.key)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-semibold rounded-md transition-colors ${sourceFilter === o.key ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-50"}`}
+                    >
+                      {o.label}
+                      <span className={`text-[10px] font-bold ${sourceFilter === o.key ? "text-white/80" : "text-slate-400"}`}>{o.count.toLocaleString()}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               {rejectedRows.length > 0 && (
                 <button onClick={() => setRejectedOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 rounded-lg" title="Accounts not imported because they were missing mandatory columns">
                   <Ban size={12} /> Rejected
@@ -3459,6 +3489,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                                   {r.replyStatus && <span title={r.replyStatus.repliedAt ? `Replied ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : "Replied"} className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${STATUS_TONE[r.replyStatus.tone] || STATUS_TONE.sky}`}><Mail size={8} /> {r.replyStatus.label}</span>}
                                   {r.verified && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700"><BadgeCheck size={8} /> Verified</span>}
                                   {r.dnc && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700"><Ban size={8} /> DNC</span>}
+                                  {r.leadDerived && <span title="Created from a lead — no account row was uploaded for this domain, so account columns are empty" className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600"><Users size={8} /> From lead</span>}
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   <a href={`https://${r.domain}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-[10.5px] text-slate-500 truncate cursor-pointer hover:text-[#6800FF] hover:underline">{r.domain}</a>

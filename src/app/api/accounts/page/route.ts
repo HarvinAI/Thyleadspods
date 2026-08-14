@@ -165,11 +165,12 @@ export async function GET(req: NextRequest) {
     filter.$or = [{ domain: rx }, { company: rx }];
   }
   if (req.nextUrl.searchParams.get("verified") === "true") filter.verified = true;
-  if (req.nextUrl.searchParams.get("source") === "sheet") {
-    const sheetSnap = await AccountsSheet.findOne({ projectId }).select("rows").lean<{ rows?: Array<{ domain: string; company?: string }> }>();
-    const sheetKeys = (sheetSnap?.rows || []).map((r) => accountKeyFor(r.domain, r.company));
-    filter.acctKey = { $in: sheetKeys };
-  }
+  // source=sheet → only accounts the user actually uploaded / synced from a sheet.
+  // source=leads → only accounts that exist because a lead pointed at them (no
+  // uploaded account row, so every account column is blank).
+  const source = (req.nextUrl.searchParams.get("source") || "").trim();
+  if (source === "sheet") filter.leadDerived = { $ne: true };
+  else if (source === "leads") filter.leadDerived = true;
 
   // Scope to a watchlist (shared per-project shortlist of accounts) when requested.
   const watchlistId = (req.nextUrl.searchParams.get("watchlist") || "").trim();
@@ -185,11 +186,11 @@ export async function GET(req: NextRequest) {
       .sort(sortSpec(sort))
       .skip(offset)
       .limit(limit)
-      .select("domain company rootKey dnc junk extras tags leadCount leadList score signalScore signals signalsRefreshedAt addedOn importedAt createdAt verified campaignIds campaignNames inCampaignAt")
+      .select("domain company rootKey dnc junk extras tags leadCount leadList score signalScore signals signalsRefreshedAt addedOn importedAt createdAt verified campaignIds campaignNames inCampaignAt leadDerived")
       .lean(),
     ProjectAccount.countDocuments(filter),
     includeMeta
-      ? ProjectAccount.aggregate<{ _id: null; total: number; high: number; good: number; needs: number; low: number; verified: number }>([
+      ? ProjectAccount.aggregate<{ _id: null; total: number; high: number; good: number; needs: number; low: number; verified: number; leadDerived: number }>([
           { $match: { projectId, dnc: { $ne: true }, junk: { $ne: true } } },
           {
             $group: {
@@ -200,6 +201,7 @@ export async function GET(req: NextRequest) {
               needs: { $sum: { $cond: [{ $and: [{ $gte: ["$score", 40] }, { $lt: ["$score", 60] }] }, 1, 0] } },
               low: { $sum: { $cond: [{ $lt: ["$score", 40] }, 1, 0] } },
               verified: { $sum: { $cond: ["$verified", 1, 0] } },
+              leadDerived: { $sum: { $cond: ["$leadDerived", 1, 0] } },
             },
           },
         ])
@@ -259,8 +261,8 @@ export async function GET(req: NextRequest) {
   const out: Record<string, unknown> = { items: itemsWithCode, total, nextCursor };
   if (includeMeta) {
     out.processing = isRunning(`acct-sync:${projectId}`) || isRunning(`acct-links:${projectId}`);
-    const s = (statsAgg && statsAgg[0]) || { total: 0, high: 0, good: 0, needs: 0, low: 0, verified: 0 };
-    out.stats = { total: s.total, high: s.high, good: s.good, needs: s.needs, low: s.low, verified: s.verified || 0, dnc: dncCount || 0, junk: junkCount || 0 };
+    const s = (statsAgg && statsAgg[0]) || { total: 0, high: 0, good: 0, needs: 0, low: 0, verified: 0, leadDerived: 0 };
+    out.stats = { total: s.total, high: s.high, good: s.good, needs: s.needs, low: s.low, verified: s.verified || 0, dnc: dncCount || 0, junk: junkCount || 0, leadDerived: s.leadDerived || 0, uploaded: Math.max(0, s.total - (s.leadDerived || 0)) };
     out.columns = (meta?.columns || []).map((c) => { const col = c as { custom?: boolean; sourceHeader?: string }; return { ...col, custom: !!col.custom && !col.sourceHeader }; });
     out.googleSheet = meta?.googleSheet?.spreadsheetId ? meta.googleSheet : null;
     out.source = meta?.source || "upload";
