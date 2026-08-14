@@ -47,6 +47,22 @@ export function collapseBlankLines(html: string | null | undefined): string {
   return s;
 }
 
+// Canonicalize a body WE compose (template / sequence) to the <div> dialect the send
+// path already produces. Pasted markup arrives as <p>, which has NO margin in the
+// editor (Tailwind's preflight zeroes it) but DOES have one in the preview
+// ([&_p]:my-2) and in every real email client — so a body typed with tight lines was
+// previewed and delivered with a gap after every paragraph. As <div>s it renders the
+// same everywhere. Never use this on RECEIVED mail (the inbox), where <p> spacing is
+// the sender's own formatting.
+export function normalizeComposedBodyHtml(html: string | null | undefined): string {
+  if (!html) return "";
+  const asDivs = String(html)
+    .replace(/<p\b[^>]*>(?:\s|&nbsp;|<br\s*\/?>)*<\/p>/gi, "<div><br></div>")
+    .replace(/<p\b[^>]*>/gi, "<div>")
+    .replace(/<\/p\s*>/gi, "</div>");
+  return collapseBlankLines(asDivs);
+}
+
 export function sanitizeEmailHtml(html: string | null | undefined): string {
   if (!html) return "";
   return collapseBlankLines(
