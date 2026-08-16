@@ -447,16 +447,24 @@ const SCAN_CAT_PRIORITY = [
   'Buy now, pay later', 'Cookie compliance', 'Accessibility',
   'Hosting', 'Font scripts', 'Maps', 'Video players',
 ];
-const SCAN_CAT_SET = new Set(SCAN_CAT_PRIORITY.map((c) => c.toLowerCase()));
+
+export function canonicalCategory(name: string): string {
+  const hit = SCAN_CAT_PRIORITY.find((c) => c.toLowerCase() === (name || "").toLowerCase());
+  return hit || name;
+}
 
 export function sortTechCategories(grouped: Record<string, unknown[]>): string[] {
   const all = Object.keys(grouped);
-  const lower = new Map(all.map((c) => [c.toLowerCase(), c]));
   const priority: string[] = [];
+  const placed = new Set<string>();
   for (const p of SCAN_CAT_PRIORITY) {
-    const actual = lower.get(p.toLowerCase());
-    if (actual) priority.push(actual);
+    for (const actual of all) {
+      if (!placed.has(actual) && actual.toLowerCase() === p.toLowerCase()) {
+        priority.push(actual);
+        placed.add(actual);
+      }
+    }
   }
-  const rest = all.filter((c) => !SCAN_CAT_SET.has(c.toLowerCase())).sort((a, b) => a.localeCompare(b));
+  const rest = all.filter((c) => !placed.has(c)).sort((a, b) => a.localeCompare(b));
   return [...priority, ...rest];
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { Globe, Loader2, Radar, RotateCcw } from "lucide-react";
-import { techIconUrl, sortTechCategories } from "@/lib/techscan/tech-icons";
+import { techIconUrl, sortTechCategories, canonicalCategory } from "@/lib/techscan/tech-icons";
 
 type Tech = { name: string; category?: string; color?: string };
 type Meta = {
@@ -118,17 +118,25 @@ export default function TechScanner({ actorEmail, initialDomain = "" }: { actorE
   const visibleTechs = useMemo(() => scanResult?.technologies || [], [scanResult]);
   const grouped = useMemo(() => {
     const acc: Record<string, Tech[]> = {};
+    const display = new Map<string, string>();
+    const seen = new Set<string>();
     for (const t of visibleTechs) {
-      const c = t.category || "Other";
-      if (!acc[c]) acc[c] = [];
-      acc[c].push(t);
+      const raw = t.category || "Other";
+      const key = raw.toLowerCase();
+      let name = display.get(key);
+      if (!name) { name = canonicalCategory(raw); display.set(key, name); }
+      const dedupeKey = `${key}|${(t.name || "").toLowerCase()}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      if (!acc[name]) acc[name] = [];
+      acc[name].push(t);
     }
     return acc;
   }, [visibleTechs]);
   const categories = useMemo(() => sortTechCategories(grouped), [grouped]);
   const filteredCats = activeCat ? categories.filter((c) => c === activeCat) : categories;
-  const allTechs = filteredCats.flatMap((cat) => grouped[cat]);
-  const totalTech = visibleTechs.length;
+  const allTechs = filteredCats.flatMap((cat) => grouped[cat].map((t) => ({ ...t, category: cat })));
+  const totalTech = categories.reduce((n, c) => n + grouped[c].length, 0);
   const meta = scanResult?.companyMeta;
 
   const donutData = categories.map((cat, i) => ({ name: cat, count: grouped[cat].length, color: RING_COLORS[i % RING_COLORS.length] }));
@@ -258,7 +266,7 @@ export default function TechScanner({ actorEmail, initialDomain = "" }: { actorE
 
                 {scanResult.blocked && (
                   <p className="text-[11.5px] text-amber-700 bg-amber-50 border border-amber-200/70 rounded-lg px-3 py-2 mb-4">
-                    {scanResult.message || "This site blocks automated requests, so the technology list may be incomplete. Company details are still accurate."}
+                    This site blocks automated requests, so the technology list may be incomplete. Company details are still accurate.
                   </p>
                 )}
 
