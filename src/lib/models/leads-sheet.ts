@@ -7,6 +7,15 @@ const LeadRowSchema = new Schema({
   extras: { type: Schema.Types.Mixed, default: {} },
 }, { _id: false });
 
+// A lead kept OUT of the leads tab for missing a mandatory column. `extras` holds the
+// row exactly as uploaded so the rejected view can show every field (and export them),
+// which is what tells the user what to fill in before re-uploading.
+const RejectedLeadRowSchema = new Schema({
+  name: { type: String, default: "" },
+  missing: { type: [String], default: [] },
+  extras: { type: Schema.Types.Mixed, default: {} },
+}, { _id: false });
+
 const ColumnConfigSchema = new Schema({
   key: { type: String, required: true },
   label: { type: String, required: true },
@@ -20,6 +29,7 @@ const ColumnConfigSchema = new Schema({
 const LeadsSheetSchema = new Schema({
   projectId: { type: String, required: true, unique: true },
   rows: { type: [LeadRowSchema], default: [] },
+  rejectedRows: { type: [RejectedLeadRowSchema], default: [] },
   totals: {
     uploaded: { type: Number, default: 0 },
   },

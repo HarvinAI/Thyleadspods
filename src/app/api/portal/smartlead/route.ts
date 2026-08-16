@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
 import { fetchAllCampaigns, fetchCampaignAnalytics, getCampaignReplyMetrics } from "@/lib/smartlead";
 import { isDemoProject, demoCampaigns } from "@/lib/demo-data";
+import { persistCampaignAnalytics } from "@/lib/campaign-analytics-store";
 
 const EMPTY_TOTALS = {
   sent: 0, replies: 0, uniqueReplies: 0, positiveReplies: 0, bounces: 0, unsubscribes: 0,
@@ -104,6 +105,9 @@ export async function GET(req: NextRequest) {
     }));
     const base = settled.filter((c): c is NonNullable<typeof c> => c !== null);
     const campaigns = await enrichWithReplyMetrics(base);
+    // These cards are usually the freshest numbers in the app — store them so every other
+    // view (Performance, Analytics, reports) renders the SAME figures instead of its own copy.
+    await Promise.all(campaigns.map((c) => persistCampaignAnalytics(c.campaign_id, c as unknown as Record<string, unknown>)));
     const totals = aggregateClientTotals(campaigns);
     return NextResponse.json({
       campaigns,

@@ -20,9 +20,20 @@ const ColumnConfigSchema = new Schema({
   sourceHeader: { type: String, default: "" },
 }, { _id: false });
 
+// A row kept OUT of the accounts tab for missing a mandatory column. `extras` holds the
+// row exactly as uploaded so the rejected view can show every field (and export them),
+// which is what tells the user what to fill in before re-uploading.
+const RejectedRowSchema = new Schema({
+  company: { type: String, default: "" },
+  domain: { type: String, required: true },
+  missing: { type: [String], default: [] },
+  extras: { type: Schema.Types.Mixed, default: {} },
+}, { _id: false });
+
 const SheetSchema = new Schema({
   projectId: { type: String, required: true, unique: true },
   rows: { type: [AccountRowSchema], default: [] },
+  rejectedRows: { type: [RejectedRowSchema], default: [] },
   totals: {
     uploaded: { type: Number, default: 0 },
     dnc: { type: Number, default: 0 },

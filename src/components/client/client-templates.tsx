@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createPortal } from "react-dom";
 import { FileText, Plus, Search, X, Loader2, Pencil, Trash2, UploadCloud, Megaphone, FileUp, ClipboardEdit, RefreshCw, Save, ChevronRight, ChevronLeft, ChevronDown, LayoutGrid, List as ListIcon, Mail, UserSquare, UserRound, CalendarDays, Folder, FolderPlus, FolderOpen, Check, TrendingUp } from "lucide-react";
 import { htmlToPlainPreview, parseEmailFile, templateBodyToHtml, readableTextToHtml, type Temperature } from "@/lib/templates-helpers";
+import { normalizeComposedBodyHtml } from "@/lib/sanitize-email-html";
 import RichBody from "@/components/rich-body-editor";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { templatesKey } from "@/lib/tab-endpoints";
@@ -810,7 +811,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
   const [mode, setMode] = useState<"paste" | "upload" | "smartlead">("paste");
   const [name, setName] = useState(editing?.name || "");
   const [subject, setSubject] = useState(editing?.subject || "");
-  const [body, setBody] = useState(editing?.body || "");
+  const [body, setBody] = useState(normalizeComposedBodyHtml(editing?.body || ""));
   const [bodySync, setBodySync] = useState(0);
   const [description, setDescription] = useState(editing?.description || "");
   const [tagsInput, setTagsInput] = useState((editing?.tags || []).filter((x) => !HIDDEN_LABEL.test(x)).join(", "));
@@ -835,7 +836,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
       const parsed = parseEmailFile(text, ext);
       if (!name) setName(file.name.replace(/\.[^.]+$/, ""));
       if (parsed.subject && !subject) setSubject(parsed.subject);
-      setBody(/<[a-z][\s\S]*>/i.test(parsed.body) ? parsed.body : readableTextToHtml(parsed.body));
+      setBody(normalizeComposedBodyHtml(/<[a-z][\s\S]*>/i.test(parsed.body) ? parsed.body : readableTextToHtml(parsed.body)));
       setBodySync((v) => v + 1);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Failed to read file");
@@ -866,7 +867,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
       setName(`${camp?.name || "Campaign"} · Step ${step.seq_number ?? 1}`);
     }
     if (step.subject) setSubject(step.subject);
-    if (step.email_body) { setBody(step.email_body); setBodySync((v) => v + 1); }
+    if (step.email_body) { setBody(normalizeComposedBodyHtml(step.email_body)); setBodySync((v) => v + 1); }
     if (smartleadPickerCampaign && !linkedIds.includes(smartleadPickerCampaign)) {
       setLinkedIds([...linkedIds, smartleadPickerCampaign]);
     }

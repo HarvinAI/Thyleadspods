@@ -54,7 +54,7 @@ export type BuildResult = {
 // REUSED on every rebuild, so adding/removing rows never renumbers existing IDs.
 export async function buildAccountLeadLinks(projectId: string): Promise<BuildResult> {
   const [acc, ls, project] = await Promise.all([
-    AccountsSheet.findOne({ projectId }).select("rows accountIds leadCodes accountSeq leadSeq verifiedLeadRowIds leadStages").lean<{
+    AccountsSheet.findOne({ projectId }).select("rows accountIds leadCodes accountSeq leadSeq verifiedLeadRowIds leadStages rejectedRows").lean<{
       rows?: Array<{ domain: string; company?: string; dnc?: boolean; rootKey?: string }>;
       accountIds?: Record<string, string>;
       leadCodes?: Record<string, string>;
@@ -62,12 +62,16 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
       leadSeq?: number;
       verifiedLeadRowIds?: string[];
       leadStages?: Record<string, string>;
+      rejectedRows?: Array<{ domain: string }>;
     }>(),
     LeadsSheet.findOne({ projectId }).select("rows").lean<{ rows?: Array<{ id: string; extras?: Record<string, string> }> }>(),
     Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string }>(),
   ]);
 
   const token = clientToken(project?.clientName || "");
+  // Domains rejected for missing mandatory columns must never be resurrected as an
+  // account off the back of their leads — they stay out of Data Building entirely.
+  const rejectedDomains = new Set((acc?.rejectedRows || []).map((r) => normalizeDomain(r.domain)).filter(Boolean));
   const prevAccountIds = (acc?.accountIds || {}) as Record<string, string>;
   const prevLeadCodes = (acc?.leadCodes || {}) as Record<string, string>;
   const verifiedRowIds = new Set((acc?.verifiedLeadRowIds || []).map((r) => String(r)).filter(Boolean));
@@ -118,8 +122,10 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
     let acctKey: string | undefined;
     if (candidates.length === 1) acctKey = candidates[0].acctKey;
     else if (candidates.length > 1) acctKey = candidates.find((c) => c.companyKey && c.companyKey === leadCompanyKey)?.acctKey;
-    // No account matches this lead's (domain + company) — create one from the lead.
+    // No account matches this lead's (domain + company) — create one from the lead,
+    // unless the domain was rejected (missing mandatory columns): skip it entirely.
     if (!acctKey) {
+      if (rejectedDomains.has(domain)) continue;
       acctKey = accountKeyFor(domain, leadCompany);
       if (!accountByKey.has(acctKey)) {
         let code = prevAccountIds[acctKey];

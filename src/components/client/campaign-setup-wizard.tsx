@@ -1,12 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase, Trash2 } from "lucide-react";
-import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
-import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeTokens } from "@/lib/templates-helpers";
+import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase, Trash2, Star, Users } from "lucide-react";
+import { sanitizeEmailHtml, normalizeComposedBodyHtml } from "@/lib/sanitize-email-html";
+import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeTokens, templateBodyToHtml } from "@/lib/templates-helpers";
 import RichBody from "@/components/rich-body-editor";
 
-const toBodyHtml = (b: string): string => (b && !/<[a-z][\s\S]*>/i.test(b) ? readableTextToHtml(b) : (b || ""));
+// Canonicalize to the <div> dialect the send path produces: pasted <p> paragraphs pick
+// up a margin in the preview and in real email clients that the editor never shows, and
+// stacked blank-line separators read as double spacing. Editor, preview and delivered
+// mail all have to agree with what was typed.
+const toBodyHtml = (b: string): string => normalizeComposedBodyHtml(b && !/<[a-z][\s\S]*>/i.test(b) ? readableTextToHtml(b) : (b || ""));
 import dynamic from "next/dynamic";
 
 const ClientLeadsPicker = dynamic(() => import("@/components/client/client-leads"), { ssr: false });
@@ -289,7 +293,7 @@ export default function CampaignSetupWizard({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#F8F8F7] flex flex-col">
+    <div className="fixed inset-0 z-50 bg-[#F8F9FA] flex flex-col">
       <header className="bg-white border-b border-slate-200 px-5 py-3 flex items-center gap-4">
         <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100" title="Back to campaigns"><ArrowLeft size={18} /></button>
         <div className="h-9 w-9 rounded-xl bg-[#C94C1E] flex items-center justify-center flex-shrink-0"><Megaphone size={16} className="text-white" /></div>
@@ -395,10 +399,208 @@ function GhostBtn({ onClick, children }: { onClick: () => void; children: React.
   );
 }
 
+// Full-screen picker so the lead table gets the whole viewport — picking 200 leads in a
+// 360px-tall inline box was the main complaint about this step.
+function PickerOverlay({ title, subtitle, count, adding, onCancel, onAdd, children }: {
+  title: string; subtitle: string; count: number; adding?: boolean;
+  onCancel: () => void; onAdd: () => void; children: React.ReactNode;
+}) {
+  return (
+    <div className="fixed inset-0 z-[80] bg-white flex flex-col">
+      <header className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+        <div className="min-w-0">
+          <h2 className="text-[16px] font-bold text-slate-900 truncate">{title}</h2>
+          <p className="text-[12px] text-slate-500 mt-0.5 truncate">{subtitle}</p>
+        </div>
+        <button onClick={onCancel} className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0"><X size={18} /></button>
+      </header>
+      <div className="flex-1 min-h-0 overflow-hidden">{children}</div>
+      <footer className="px-6 py-3.5 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0 bg-white">
+        <span className="text-[13px] text-slate-600">
+          <span className="font-bold text-slate-900 tabular-nums">{count.toLocaleString()}</span> selected
+        </span>
+        <div className="flex items-center gap-2">
+          <button onClick={onCancel} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
+          <button onClick={onAdd} disabled={count === 0 || adding} className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg">
+            {adding ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Add {count > 0 ? count.toLocaleString() : ""} lead{count === 1 ? "" : "s"}
+          </button>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+type WLItem = { id: string; name: string; count: number };
+type WLContactRow = { name: string; firstName: string; lastName: string; title: string; email: string; linkedin: string; accountDomain: string; company: string };
+
+// Watchlist route: pick a shortlist on the left, tick its contacts on the right.
+function WatchlistPicker({ projectId, actorEmail, alreadyStaged, onCancel, onAdd }: {
+  projectId: string; actorEmail: string; alreadyStaged: Set<string>;
+  onCancel: () => void; onAdd: (leads: LeadInput[]) => void;
+}) {
+  const [lists, setLists] = useState<WLItem[] | null>(null);
+  const [activeId, setActiveId] = useState("");
+  const [contacts, setContacts] = useState<WLContactRow[] | null>(null);
+  const [loadingContacts, setLoadingContacts] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [q, setQ] = useState("");
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await fetch(`/api/watchlists?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+        const j = await r.json();
+        const rows: WLItem[] = (j.watchlists || []).map((w: { _id?: string; id?: string; name?: string; count?: number }) => ({ id: String(w._id || w.id || ""), name: w.name || "Untitled", count: Number(w.count) || 0 }));
+        setLists(rows);
+        if (rows[0]) setActiveId(rows[0].id);
+      } catch { setLists([]); }
+    })();
+  }, [projectId, actorEmail]);
+
+  useEffect(() => {
+    if (!activeId) return;
+    let cancelled = false;
+    setLoadingContacts(true); setContacts(null);
+    (async () => {
+      try {
+        const r = await fetch(`/api/watchlists/${activeId}/leads?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+        const j = await r.json();
+        if (!cancelled) setContacts(Array.isArray(j.contacts) ? j.contacts : []);
+      } catch { if (!cancelled) setContacts([]); } finally { if (!cancelled) setLoadingContacts(false); }
+    })();
+    return () => { cancelled = true; };
+  }, [activeId, actorEmail]);
+
+  const withEmail = useMemo(() => (contacts || []).filter((c) => c.email), [contacts]);
+  const rows = useMemo(() => {
+    const ql = q.trim().toLowerCase();
+    if (!ql) return withEmail;
+    return withEmail.filter((c) => `${c.name} ${c.email} ${c.company} ${c.title}`.toLowerCase().includes(ql));
+  }, [withEmail, q]);
+  const allShown = rows.length > 0 && rows.every((c) => picked.has(c.email));
+
+  const commit = () => {
+    const byEmail = new Map(withEmail.map((c) => [c.email, c]));
+    const leads: LeadInput[] = Array.from(picked).map((em) => {
+      const c = byEmail.get(em);
+      return {
+        email: em,
+        first_name: c?.firstName || "",
+        last_name: c?.lastName || "",
+        company_name: c?.company || "",
+        website: c?.accountDomain || "",
+        job_title: c?.title || "",
+        linkedin_url: c?.linkedin || "",
+      };
+    });
+    onAdd(leads);
+  };
+
+  return (
+    <PickerOverlay
+      title="Select leads from a watchlist"
+      subtitle="Pick a shortlist, then choose the contacts to add to this campaign"
+      count={picked.size}
+      onCancel={onCancel}
+      onAdd={commit}
+    >
+      <div className="h-full grid grid-cols-[280px_1fr]">
+        <div className="border-r border-slate-200 overflow-y-auto p-3 space-y-1.5 bg-slate-50/40">
+          {lists === null ? (
+            <p className="text-[12.5px] text-slate-400 p-3">Loading watchlists…</p>
+          ) : lists.length === 0 ? (
+            <p className="text-[12.5px] text-slate-400 p-3">No watchlists yet. Create one in the Watchlist tab.</p>
+          ) : lists.map((w) => (
+            <button
+              key={w.id}
+              onClick={() => { setActiveId(w.id); setQ(""); }}
+              className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${activeId === w.id ? "border-[#C94C1E] bg-[#FEF3EE]/60" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+            >
+              <div className="flex items-center gap-2">
+                <Star size={14} className="text-amber-500 shrink-0" />
+                <span className="text-[13px] font-semibold text-slate-800 truncate flex-1">{w.name}</span>
+                <span className="text-[10.5px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-full">{w.count}</span>
+              </div>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-col min-h-0">
+          <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-sm">
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search contacts…" className="w-full pl-8 pr-3 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
+            </div>
+            <button
+              onClick={() => setPicked((prev) => { const n = new Set(prev); if (allShown) for (const c of rows) n.delete(c.email); else for (const c of rows) n.add(c.email); return n; })}
+              disabled={rows.length === 0}
+              className="text-[12px] font-semibold text-[#C94C1E] hover:underline disabled:text-slate-300"
+            >
+              {allShown ? "Clear all" : `Select all ${rows.length.toLocaleString()}`}
+            </button>
+          </div>
+          <div className="flex-1 overflow-auto">
+            {loadingContacts ? (
+              <p className="text-[12.5px] text-slate-400 p-6 text-center">Loading contacts…</p>
+            ) : rows.length === 0 ? (
+              <p className="text-[12.5px] text-slate-400 p-6 text-center">{contacts === null ? "Pick a watchlist to see its contacts." : "No contacts with an email address in this watchlist."}</p>
+            ) : (
+              <table className="w-full text-[12.5px]">
+                <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 z-10"><tr>
+                  <th className="w-10 px-3 py-2.5" />
+                  <th className="text-left px-4 py-2.5">Name</th>
+                  <th className="text-left px-4 py-2.5">Title</th>
+                  <th className="text-left px-4 py-2.5">Company</th>
+                  <th className="text-left px-4 py-2.5">Email</th>
+                </tr></thead>
+                <tbody>
+                  {rows.map((c) => {
+                    const on = picked.has(c.email);
+                    const already = alreadyStaged.has(c.email);
+                    return (
+                      <tr key={c.email} onClick={() => setPicked((prev) => { const n = new Set(prev); if (n.has(c.email)) n.delete(c.email); else n.add(c.email); return n; })} className={`border-t border-slate-50 cursor-pointer ${on ? "bg-[#FEF3EE]/50" : "hover:bg-slate-50"}`}>
+                        <td className="w-10 px-3 py-2 text-center"><input type="checkbox" readOnly checked={on} className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]" /></td>
+                        <td className="px-4 py-2 font-semibold text-slate-800">
+                          {c.name || "—"}
+                          {already && <span className="ml-2 text-[9.5px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">already added</span>}
+                        </td>
+                        <td className="px-4 py-2 text-slate-600">{c.title || "—"}</td>
+                        <td className="px-4 py-2 text-slate-600">{c.company || "—"}</td>
+                        <td className="px-4 py-2 text-[#C94C1E]">{c.email}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      </div>
+    </PickerOverlay>
+  );
+}
+
+function SourceCard({ icon, title, desc, cta, onClick }: { icon: React.ReactNode; title: string; desc: string; cta: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="group text-left rounded-2xl border border-slate-200 bg-white p-5 hover:border-[#C94C1E] hover:shadow-sm transition-all">
+      <span className="w-10 h-10 rounded-xl bg-[#FEF3EE] text-[#C94C1E] inline-flex items-center justify-center">{icon}</span>
+      <h3 className="text-[14.5px] font-bold text-slate-900 mt-3">{title}</h3>
+      <p className="text-[12px] text-slate-500 mt-1 leading-relaxed">{desc}</p>
+      <span className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#C94C1E]">{cta} <ChevronRight size={14} className="group-hover:translate-x-0.5 transition-transform" /></span>
+    </button>
+  );
+}
+
 function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedLeads, initialStagedLeads, onImported, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; importedLeads: ReviewLead[]; initialStagedLeads?: LeadInput[]; onImported: (rows: ReviewLead[]) => void; onNext: () => void }) {
   const [stagedLeads, setStagedLeads] = useState<LeadInput[]>(() => dedupe(initialStagedLeads || []));
   const [pushing, setPushing] = useState(false);
   const [result, setResult] = useState<string>("");
+  const [source, setSource] = useState<"none" | "verified" | "watchlist">("none");
+  const [pendingVerified, setPendingVerified] = useState<LeadInput[]>([]);
+  const [q, setQ] = useState("");
+  // Which picker each staged lead came from, so re-opening a picker and unticking a lead
+  // removes it instead of the union silently re-adding it.
+  const [sourceByEmail, setSourceByEmail] = useState<Record<string, "verified" | "watchlist">>({});
   const stagedCount = stagedLeads.length;
 
   async function pushLeads(): Promise<boolean> {
@@ -426,6 +628,7 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
       }
       onImported(stagedLeads.map((l) => ({ email: l.email, first_name: l.first_name || "", last_name: l.last_name || "", company_name: l.company_name || "" })));
       setStagedLeads([]);
+      setSourceByEmail({});
       return true;
     } catch (e) {
       alert(e instanceof Error ? e.message : "Failed to push leads");
@@ -435,38 +638,162 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
     }
   }
 
-  const onPick = useCallback((rows: LeadInput[]) => setStagedLeads(dedupe(rows)), []);
   const stagedEmails = useMemo(() => stagedLeads.map((l) => l.email), [stagedLeads]);
+  const stagedEmailSet = useMemo(() => new Set(stagedEmails), [stagedEmails]);
+  const importedEmailSet = useMemo(() => new Set(importedLeads.map((l) => l.email)), [importedLeads]);
+
+  // Commit a picker's selection: replace everything previously taken from THAT source.
+  const commitFrom = useCallback((src: "verified" | "watchlist", picked: LeadInput[]) => {
+    setStagedLeads((prev) => {
+      const kept = prev.filter((l) => sourceByEmail[l.email] !== src);
+      return dedupe([...kept, ...picked]);
+    });
+    setSourceByEmail((prev) => {
+      const next: Record<string, "verified" | "watchlist"> = {};
+      for (const [em, s] of Object.entries(prev)) if (s !== src) next[em] = s;
+      for (const l of picked) next[l.email] = src;
+      return next;
+    });
+    setSource("none");
+  }, [sourceByEmail]);
+
+  const removeStaged = (email: string) => {
+    setStagedLeads((prev) => prev.filter((l) => l.email !== email));
+    setSourceByEmail((prev) => { const n = { ...prev }; delete n[email]; return n; });
+  };
+
+  const shownStaged = useMemo(() => {
+    const ql = q.trim().toLowerCase();
+    if (!ql) return stagedLeads;
+    return stagedLeads.filter((l) => `${l.first_name || ""} ${l.last_name || ""} ${l.email} ${l.company_name || ""} ${l.job_title || ""}`.toLowerCase().includes(ql));
+  }, [stagedLeads, q]);
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex-1 w-full px-8 py-6 space-y-4">
+      <div className="flex-1 w-full px-8 py-6 space-y-5 overflow-y-auto">
         <div>
           <h1 className="text-lg font-bold text-slate-900">Import your leads</h1>
           <p className="text-[13px] text-slate-500 mt-0.5">
-            {stagedCount > 0 ? <><strong className="text-slate-700">{stagedCount}</strong> leads staged{result && <span className="ml-2 text-emerald-600 font-semibold">· ✓ {result}</span>}</> : result ? <span className="text-emerald-600 font-semibold">✓ {result}</span> : "Pick a source to add leads to this campaign."}
+            {stagedCount > 0
+              ? <><strong className="text-slate-700">{stagedCount.toLocaleString()}</strong> lead{stagedCount === 1 ? "" : "s"} ready to import{importedLeads.length > 0 ? <> · {importedLeads.length.toLocaleString()} already in this campaign</> : null}</>
+              : importedLeads.length > 0
+                ? <><strong className="text-slate-700">{importedLeads.length.toLocaleString()}</strong> lead{importedLeads.length === 1 ? "" : "s"} already in this campaign — add more below</>
+                : "Choose where to bring leads in from."}
+            {result && <span className="ml-2 text-emerald-600 font-semibold">· ✓ {result}</span>}
           </p>
         </div>
 
-        {importedLeads.length > 0 && (
-          <details className="bg-emerald-50/60 border border-emerald-200 rounded-xl" open>
-            <summary className="cursor-pointer px-4 py-2.5 text-[13px] font-semibold text-emerald-800 flex items-center gap-2">
-              <CheckCircle2 size={15} className="text-emerald-600" /> {importedLeads.length} lead{importedLeads.length === 1 ? "" : "s"} added to this campaign
-            </summary>
-            <div className="max-h-[160px] overflow-y-auto px-4 pb-3 divide-y divide-emerald-100/70">
-              {importedLeads.slice(0, 300).map((l, i) => (
-                <div key={l.email + i} className="py-1.5 text-[12px] flex items-center gap-2">
-                  <span className="font-medium text-slate-800">{[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}</span>
-                  <span className="text-slate-500">{l.email}</span>
-                  {l.company_name && <span className="text-slate-400">· {l.company_name}</span>}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-3xl">
+          <SourceCard
+            icon={<Database size={18} />}
+            title="Verified Database"
+            desc="Browse every verified lead for this client and pick the ones you want."
+            cta="Choose leads"
+            onClick={() => { setPendingVerified(stagedLeads.filter((l) => sourceByEmail[l.email] === "verified")); setSource("verified"); }}
+          />
+          <SourceCard
+            icon={<Star size={18} />}
+            title="Watchlist"
+            desc="Start from an account shortlist and pick the decision-makers on those accounts."
+            cta="Choose a watchlist"
+            onClick={() => setSource("watchlist")}
+          />
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2">
+              <h3 className="text-[14px] font-bold text-slate-900">Selected leads</h3>
+              <span className="text-[11px] font-bold text-white bg-[#C94C1E] px-2 py-0.5 rounded-full tabular-nums">{stagedCount.toLocaleString()}</span>
+            </div>
+            {stagedCount > 0 && (
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search selected…" className="w-56 pl-8 pr-3 py-1.5 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
                 </div>
-              ))}
-              {importedLeads.length > 300 && <div className="py-1.5 text-[11px] text-slate-400">…and {importedLeads.length - 300} more</div>}
+                <button onClick={() => { setStagedLeads([]); setSourceByEmail({}); }} className="text-[12px] font-semibold text-slate-500 hover:text-rose-600">Clear all</button>
+              </div>
+            )}
+          </div>
+          {stagedCount === 0 ? (
+            <div className="px-5 py-14 text-center">
+              <span className="w-11 h-11 rounded-xl bg-slate-100 text-slate-400 inline-flex items-center justify-center"><Users size={19} /></span>
+              <p className="text-[13px] font-semibold text-slate-700 mt-3">No leads selected yet</p>
+              <p className="text-[12px] text-slate-400 mt-1">Pick a source above to choose who this campaign goes to.</p>
+            </div>
+          ) : (
+            <div className="max-h-[42vh] overflow-auto">
+              <table className="w-full text-[12.5px]">
+                <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 z-10"><tr>
+                  <th className="text-left px-5 py-2.5">Name</th>
+                  <th className="text-left px-4 py-2.5">Title</th>
+                  <th className="text-left px-4 py-2.5">Company</th>
+                  <th className="text-left px-4 py-2.5">Email</th>
+                  <th className="text-left px-4 py-2.5 w-28">Source</th>
+                  <th className="w-10 px-3 py-2.5" />
+                </tr></thead>
+                <tbody>
+                  {shownStaged.map((l) => {
+                    const name = [l.first_name, l.last_name].filter(Boolean).join(" ");
+                    const src = sourceByEmail[l.email];
+                    return (
+                      <tr key={l.email} className="border-t border-slate-50 hover:bg-slate-50/70">
+                        <td className="px-5 py-2 font-semibold text-slate-800">
+                          {name || "—"}
+                          {importedEmailSet.has(l.email) && <span className="ml-2 text-[9.5px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">already added</span>}
+                        </td>
+                        <td className="px-4 py-2 text-slate-600">{l.job_title || "—"}</td>
+                        <td className="px-4 py-2 text-slate-600">{l.company_name || "—"}</td>
+                        <td className="px-4 py-2 text-[#C94C1E]">{l.email}</td>
+                        <td className="px-4 py-2 text-slate-400 text-[11.5px]">{src === "watchlist" ? "Watchlist" : src === "verified" ? "Verified DB" : "—"}</td>
+                        <td className="px-3 py-2 text-center">
+                          <button onClick={() => removeStaged(l.email)} title="Remove from this campaign" className="text-slate-300 hover:text-rose-600"><Trash2 size={13} /></button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {shownStaged.length === 0 && (
+                    <tr><td colSpan={6} className="px-5 py-8 text-center text-[12.5px] text-slate-400">No selected leads match your search.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {importedLeads.length > 0 && (
+          <details className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+            <summary className="cursor-pointer px-5 py-3 text-[13px] font-semibold text-slate-700 flex items-center gap-2">
+              <CheckCircle2 size={15} className="text-emerald-600" />
+              {importedLeads.length.toLocaleString()} lead{importedLeads.length === 1 ? "" : "s"} already in this campaign
+            </summary>
+            <div className="max-h-[240px] overflow-auto border-t border-slate-100">
+              <table className="w-full text-[12.5px]">
+                <tbody>
+                  {importedLeads.slice(0, 500).map((l, i) => (
+                    <tr key={l.email + i} className="border-b border-slate-50 last:border-0">
+                      <td className="px-5 py-2 font-medium text-slate-800">{[l.first_name, l.last_name].filter(Boolean).join(" ") || "—"}</td>
+                      <td className="px-4 py-2 text-slate-500">{l.company_name || "—"}</td>
+                      <td className="px-4 py-2 text-slate-500">{l.email}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {importedLeads.length > 500 && <p className="px-5 py-2 text-[11px] text-slate-400">…and {(importedLeads.length - 500).toLocaleString()} more</p>}
             </div>
           </details>
         )}
+      </div>
 
-        <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white min-h-[360px]">
+      {source === "verified" && (
+        <PickerOverlay
+          title="Select from the Verified Database"
+          subtitle="Every verified lead for this client — tick the ones this campaign should reach"
+          count={pendingVerified.length}
+          onCancel={() => setSource("none")}
+          onAdd={() => commitFrom("verified", pendingVerified)}
+        >
           <ClientLeadsPicker
             projectId={projectId}
             clientName=""
@@ -474,18 +801,194 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
             verifiedOnly
             hideStats
             isAdmin
-            pickMode={{ onStage: onPick, selectedEmails: stagedEmails, label: "Add to campaign" }}
+            pickMode={{ onStage: setPendingVerified, selectedEmails: stagedEmails, label: "Add to campaign", fill: true }}
           />
-        </div>
-      </div>
+        </PickerOverlay>
+      )}
+
+      {source === "watchlist" && (
+        <WatchlistPicker
+          projectId={projectId}
+          actorEmail={actorEmail}
+          alreadyStaged={stagedEmailSet}
+          onCancel={() => setSource("none")}
+          onAdd={(leads) => commitFrom("watchlist", leads)}
+        />
+      )}
 
       <BottomBar>
         <PrimaryBtn onClick={async () => { const ok = await pushLeads(); if (ok) onNext(); }} disabled={pushing}>
           {pushing ? <Loader2 size={14} className="animate-spin" /> : null}
-          {pushing ? "Importing…" : "Save & Next"} {!pushing && <ChevronRight size={15} />}
+          {pushing ? "Importing…" : stagedCount > 0 ? `Import ${stagedCount.toLocaleString()} & Next` : "Save & Next"} {!pushing && <ChevronRight size={15} />}
         </PrimaryBtn>
       </BottomBar>
     </div>
+  );
+}
+
+type TemplateRow = {
+  id: string; name: string; subject: string; body: string;
+  status?: string; temperature?: string; updatedAt?: string;
+  stats?: { sent?: number; replies?: number; positive?: number; positiveRate?: number };
+  linkedCampaigns?: Array<{ id: number; name: string; status?: string }>;
+};
+
+// Auto-imported templates carry vendor-named titles ("Smartlead Step 3"). The client
+// must never see the vendor name, so scrub it for DISPLAY — what gets applied to the
+// campaign is untouched.
+function scrubVendorName(s: string): string {
+  return (s || "").replace(/smart\s*lead/gi, "Campaign").replace(/\s{2,}/g, " ").trim();
+}
+
+const TEMP_PILL: Record<string, string> = {
+  hot: "bg-rose-50 text-rose-700 border-rose-200",
+  mild: "bg-amber-50 text-amber-700 border-amber-200",
+  cold: "bg-sky-50 text-sky-700 border-sky-200",
+  unknown: "bg-slate-100 text-slate-500 border-slate-200",
+};
+
+function relativeDay(iso?: string): string {
+  if (!iso) return "";
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "";
+  const days = Math.floor((Date.now() - t) / 86400000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 30) return `${days}d ago`;
+  return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+// A searchable, previewable template browser. The old picker was a 320px dropdown of
+// names — unusable for a client with 100+ templates, many of which share a name and
+// differ only in subject or body.
+function TemplatePickerModal({ templates, loading, onPick, onClose }: {
+  templates: TemplateRow[]; loading: boolean; onPick: (t: TemplateRow) => void; onClose: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const [temp, setTemp] = useState<"all" | "hot" | "mild" | "cold">("all");
+  const [sort, setSort] = useState<"recent" | "sent" | "name">("recent");
+  const [activeId, setActiveId] = useState("");
+
+  const rows = useMemo(() => {
+    const ql = q.trim().toLowerCase();
+    let out = templates.filter((t) => {
+      if (temp !== "all" && (t.temperature || "unknown") !== temp) return false;
+      if (!ql) return true;
+      return `${scrubVendorName(t.name)} ${t.subject} ${htmlToReadableText(t.body || "").slice(0, 400)}`.toLowerCase().includes(ql);
+    });
+    out = [...out].sort((a, b) => {
+      if (sort === "name") return a.name.localeCompare(b.name);
+      if (sort === "sent") return (b.stats?.sent || 0) - (a.stats?.sent || 0);
+      return Date.parse(b.updatedAt || "") - Date.parse(a.updatedAt || "");
+    });
+    return out;
+  }, [templates, q, temp, sort]);
+
+  const active = useMemo(() => rows.find((t) => t.id === activeId) || rows[0] || null, [rows, activeId]);
+
+  return (
+    <>
+      <div className="fixed inset-0 z-[80] bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed z-[80] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] max-w-6xl h-[86vh] max-h-[900px] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+        <header className="px-6 pt-5 pb-4 border-b border-slate-100">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-[17px] font-bold text-slate-900">Choose a template</h2>
+              <p className="text-[12.5px] text-slate-500 mt-0.5">Search your templates, preview the email, then apply it to this step.</p>
+            </div>
+            <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={18} /></button>
+          </div>
+          <div className="mt-3.5 flex items-center gap-2 flex-wrap">
+            <div className="relative flex-1 min-w-[240px] max-w-md">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, subject or body…" className="w-full pl-8 pr-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
+            </div>
+            <div className="inline-flex items-center rounded-lg border border-slate-200 p-0.5">
+              {(["all", "hot", "mild", "cold"] as const).map((k) => (
+                <button key={k} onClick={() => setTemp(k)} className={`px-2.5 py-1 text-[12px] font-semibold rounded-md capitalize transition-colors ${temp === k ? "bg-[#C94C1E] text-white" : "text-slate-600 hover:bg-slate-50"}`}>{k}</button>
+              ))}
+            </div>
+            <select value={sort} onChange={(e) => setSort(e.target.value as "recent" | "sent" | "name")} className="px-2.5 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]">
+              <option value="recent">Recently updated</option>
+              <option value="sent">Most sent</option>
+              <option value="name">Name (A–Z)</option>
+            </select>
+          </div>
+        </header>
+
+        <div className="flex-1 grid grid-cols-[380px_1fr] min-h-0">
+          <div className="border-r border-slate-100 overflow-y-auto bg-slate-50/40">
+            {loading ? (
+              <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-16 rounded-xl" /><div className="skln h-16 rounded-xl" /><span className="sr-only">Loading</span></div>
+            ) : rows.length === 0 ? (
+              <p className="p-5 text-[12.5px] text-slate-400">{templates.length === 0 ? "No templates yet. Create them in the Templates tab." : "No templates match your search."}</p>
+            ) : (
+              <div className="p-2.5 space-y-1.5">
+                {rows.map((t) => {
+                  const on = active?.id === t.id;
+                  const sent = t.stats?.sent || 0;
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => setActiveId(t.id)}
+                      onDoubleClick={() => onPick(t)}
+                      className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${on ? "border-[#C94C1E] bg-white shadow-sm" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[13px] font-bold text-slate-900 line-clamp-1 flex-1">{scrubVendorName(t.name)}</span>
+                        {t.temperature && <span className={`shrink-0 text-[9.5px] font-bold uppercase tracking-wider border rounded px-1.5 py-0.5 ${TEMP_PILL[t.temperature] || TEMP_PILL.unknown}`}>{t.temperature}</span>}
+                      </div>
+                      <p className="text-[11.5px] text-slate-500 line-clamp-1 mt-0.5">{scrubVendorName(t.subject) || "(no subject)"}</p>
+                      <div className="flex items-center gap-2 mt-1.5 text-[10.5px] text-slate-400">
+                        {sent > 0 ? <span className="tabular-nums">{sent.toLocaleString()} sent · {(t.stats?.replies || 0).toLocaleString()} replies</span> : <span>Not sent yet</span>}
+                        {t.updatedAt && <><span>·</span><span>{relativeDay(t.updatedAt)}</span></>}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col min-h-0 min-w-0">
+            {!active ? (
+              <div className="flex-1 grid place-items-center text-[13px] text-slate-400">Select a template to preview it.</div>
+            ) : (
+              <>
+                <div className="px-6 py-4 border-b border-slate-100">
+                  <h3 className="text-[15px] font-bold text-slate-900">{scrubVendorName(active.name)}</h3>
+                  <div className="flex items-center gap-2 mt-1.5 flex-wrap text-[11.5px] text-slate-500">
+                    {(active.stats?.sent || 0) > 0 && <span className="tabular-nums">{(active.stats?.sent || 0).toLocaleString()} sent · {(active.stats?.replies || 0).toLocaleString()} replies · {(active.stats?.positive || 0).toLocaleString()} positive</span>}
+                    {active.linkedCampaigns && active.linkedCampaigns.length > 0 && (
+                      <span className="inline-flex items-center gap-1 text-slate-400">· used in {active.linkedCampaigns.length} campaign{active.linkedCampaigns.length === 1 ? "" : "s"}</span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex-1 overflow-auto px-6 py-5">
+                  <div className="rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-100 text-[12.5px]">
+                      <span className="text-slate-400">Subject:&nbsp;</span>
+                      <span className="font-semibold text-slate-900" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(scrubVendorName(active.subject) || "(no subject)", "chips") }} />
+                    </div>
+                    <div className="px-4 py-4 text-[13px] leading-relaxed text-slate-800 bg-white" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(active.body || "", "chips") || "<p class='text-slate-400'>This template has no body.</p>" }} />
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        <footer className="px-6 py-3.5 border-t border-slate-100 flex items-center justify-between gap-3">
+          <span className="text-[12.5px] text-slate-500">{rows.length.toLocaleString()} of {templates.length.toLocaleString()} template{templates.length === 1 ? "" : "s"}</span>
+          <div className="flex items-center gap-2">
+            <button onClick={onClose} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
+            <button onClick={() => active && onPick(active)} disabled={!active} className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg">
+              <Check size={14} /> Use this template
+            </button>
+          </div>
+        </footer>
+      </div>
+    </>
   );
 }
 
@@ -496,7 +999,7 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
   const [bodySync, setBodySync] = useState(0);
   const [preview, setPreview] = useState(false);
   const [tplOpen, setTplOpen] = useState(false);
-  const [templates, setTemplates] = useState<Array<{ id: string; name: string; subject: string; body: string }>>([]);
+  const [templates, setTemplates] = useState<TemplateRow[]>([]);
   const [tplLoading, setTplLoading] = useState(false);
   const [tplLoaded, setTplLoaded] = useState(false);
 
@@ -509,12 +1012,22 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
       const res = await fetch(`/api/templates?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`);
       const data = await res.json();
       const list = Array.isArray(data.templates) ? data.templates : [];
-      setTemplates(list.map((t: { id?: string; name?: string; subject?: string; body?: string }) => ({ id: String(t.id || ""), name: t.name || "Untitled", subject: t.subject || "", body: t.body || "" })));
+      setTemplates(list.map((t: Partial<TemplateRow> & { id?: string }) => ({
+        id: String(t.id || ""),
+        name: t.name || "Untitled",
+        subject: t.subject || "",
+        body: t.body || "",
+        status: t.status || "",
+        temperature: t.temperature || "",
+        updatedAt: t.updatedAt || "",
+        stats: t.stats || {},
+        linkedCampaigns: t.linkedCampaigns || [],
+      })));
       setTplLoaded(true);
     } catch { /* ignore */ } finally { setTplLoading(false); }
   }
 
-  function applyTemplate(t: { subject: string; body: string }) {
+  function applyTemplate(t: TemplateRow) {
     // Templates are stored as HTML; the body keeps its formatting in the rich
     // editor, the subject is a plain input so we flatten it to readable text.
     update(active, { subject: htmlToReadableText(t.subject), body: toBodyHtml(t.body) });
@@ -624,26 +1137,7 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
             <div className="flex items-center justify-between">
               <h2 className="text-[15px] font-bold text-slate-900">Email {active + 1}</h2>
               <div className="flex items-center gap-3">
-                <div className="relative">
-                  <button onClick={() => { setTplOpen((o) => !o); void loadTemplates(); }} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#C94C1E] hover:text-[#A93D18]"><Layers size={13} /> Use template</button>
-                  {tplOpen && (
-                    <>
-                      <div className="fixed inset-0 z-20" onClick={() => setTplOpen(false)} />
-                      <div className="absolute right-0 top-full mt-1 z-30 w-[320px] max-h-[360px] overflow-auto bg-white border border-slate-200 rounded-xl shadow-lg py-1">
-                        {tplLoading ? (
-                          <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
-                        ) : templates.length === 0 ? (
-                          <div className="px-3 py-3 text-[12px] text-slate-400">No templates yet. Create them in the Templates tab.</div>
-                        ) : templates.map((t) => (
-                          <button key={t.id} onClick={() => applyTemplate(t)} className="w-full text-left px-3 py-2 hover:bg-slate-50">
-                            <div className="text-[12.5px] font-semibold text-slate-800 truncate">{t.name}</div>
-                            <div className="text-[11px] text-slate-400 truncate">{t.subject || "(no subject)"}</div>
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
+                <button onClick={() => { setTplOpen(true); void loadTemplates(); }} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#C94C1E] hover:text-[#A93D18]"><Layers size={13} /> Use template</button>
                 <button onClick={() => setPreview(true)} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#C94C1E] hover:text-[#A93D18]"><Play size={13} /> Preview</button>
                 {steps.length > 1 && <button onClick={() => removeStep(active)} className="text-[12px] font-semibold text-rose-500 hover:text-rose-600">Remove step</button>}
               </div>
@@ -691,6 +1185,15 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
           {saving ? <Loader2 size={14} className="animate-spin" /> : null} {saving ? "Saving…" : "Save & Next"} {!saving && <ChevronRight size={15} />}
         </PrimaryBtn>
       </BottomBar>
+
+      {tplOpen && (
+        <TemplatePickerModal
+          templates={templates}
+          loading={tplLoading}
+          onPick={(t) => applyTemplate(t)}
+          onClose={() => setTplOpen(false)}
+        />
+      )}
 
       {preview && (
         <SequencePreview

@@ -1,3 +1,5 @@
+import { normalizeComposedBodyHtml } from "@/lib/sanitize-email-html";
+
 export type Temperature = "hot" | "mild" | "cold" | "unknown";
 
 const HOT_THRESHOLD = 5;
@@ -140,7 +142,8 @@ export function templateBodyToHtml(body: string, mode: "chips" | "sample" = "chi
   const replace = (key: string) => (mode === "sample" ? sampleFor(key) : VAR_CHIP(key.trim()));
   html = html.replace(/\{\{\s*([^{}|]+?)\s*\}\}/g, (_, k: string) => replace(k));
   html = html.replace(/%([a-zA-Z][a-zA-Z0-9_-]*)%/g, (_, k: string) => replace(k));
-  return html;
+  // Render with the same spacing the editor shows and the send path produces.
+  return normalizeComposedBodyHtml(html);
 }
 
 // HTML body (Smartlead's <div>…</div><br> format) -> plain, readable text with

@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
   const slugLeadKey = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
   const normLabel = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\boptional\b/g, "").trim();
 
-  const existing = await LeadsSheet.findOne({ projectId }).select("columns rows mandatoryColumns").lean<{ columns?: LeadColumn[]; rows?: { id: string; extras: Record<string, string> }[]; mandatoryColumns?: string[] }>();
+  const existing = await LeadsSheet.findOne({ projectId }).select("columns rows mandatoryColumns rejectedRows").lean<{ columns?: LeadColumn[]; rows?: { id: string; extras: Record<string, string> }[]; mandatoryColumns?: string[]; rejectedRows?: Array<{ name?: string; missing?: string[]; extras?: Record<string, string> }> }>();
 
   // When the import modal supplies the exact ordered column set the user chose, that
   // set is AUTHORITATIVE: map every column to the uploaded header by exact (normalized)
@@ -131,14 +131,20 @@ export async function POST(req: NextRequest) {
   const leadLabelByKey = new Map(resolved.map((c) => [c.key, c.label]));
   let rejectedMandatory = 0;
   const rejectedSample: Array<{ name: string; missing: string[] }> = [];
+  // Every rejected lead is kept WITH its full row so the Leads tab can show all its
+  // fields and export them — the user needs to see what to fill in before re-uploading.
+  const leadDisplayName = (extras: Record<string, string>): string =>
+    String(extras?.["full_name"] || `${extras?.["first_name"] || ""} ${extras?.["last_name"] || ""}`.trim() || extras?.["email"] || "Lead");
+  const rejectedByIdentity = new Map<string, { name: string; missing: string[]; extras: Record<string, string> }>();
   const parsed = enforceKeys.length === 0 ? allParsed : allParsed.filter((r) => {
     const missing = enforceKeys.filter((k) => !String(r.extras?.[k] ?? "").trim());
     if (missing.length === 0) return true;
     rejectedMandatory++;
-    if (rejectedSample.length < 20) {
-      const nm = String(r.extras?.["full_name"] || `${r.extras?.["first_name"] || ""} ${r.extras?.["last_name"] || ""}`.trim() || r.extras?.["email"] || "Lead");
-      rejectedSample.push({ name: nm, missing: missing.map((k) => leadLabelByKey.get(k) || k) });
-    }
+    const nm = leadDisplayName(r.extras || {});
+    const miss = missing.map((k) => leadLabelByKey.get(k) || k);
+    const ident = leadRowIdentity(r.extras || {});
+    if (ident) rejectedByIdentity.set(ident, { name: nm, missing: miss, extras: r.extras || {} });
+    if (rejectedSample.length < 20) rejectedSample.push({ name: nm, missing: miss });
     return false;
   });
 
@@ -151,7 +157,37 @@ export async function POST(req: NextRequest) {
     const k = leadRowIdentity(r.extras || {});
     if (k) mergedLeadsMap.set(k, { extras: r.extras });
   }
-  const mergedLeadRows = Array.from(mergedLeadsMap.values()).map((r, i) => ({ id: `r${i + 1}`, extras: r.extras }));
+  let mergedLeadValues = Array.from(mergedLeadsMap.values());
+  // Reconcile pre-existing leads the same way accounts do: a stored lead that misses a
+  // mandatory column moves OUT of the tab and into the rejected list (it is never
+  // discarded — the full row stays under Rejected, viewable and exportable).
+  if (enforceKeys.length > 0) {
+    const kept: Array<{ extras: Record<string, string> }> = [];
+    for (const r of mergedLeadValues) {
+      const missing = enforceKeys.filter((k) => !String(r.extras?.[k] ?? "").trim());
+      if (missing.length === 0) { kept.push(r); continue; }
+      const ident = leadRowIdentity(r.extras || {});
+      if (ident && !rejectedByIdentity.has(ident)) {
+        rejectedByIdentity.set(ident, { name: leadDisplayName(r.extras || {}), missing: missing.map((k) => leadLabelByKey.get(k) || k), extras: r.extras || {} });
+      }
+    }
+    mergedLeadValues = kept;
+  }
+  const mergedLeadRows = mergedLeadValues.map((r, i) => ({ id: `r${i + 1}`, extras: r.extras }));
+
+  // Carry prior rejects forward, dropping any lead that now made it in (data completed).
+  const keptIdentities = new Set(mergedLeadRows.map((r) => leadRowIdentity(r.extras || {})).filter(Boolean));
+  const rejectedMerged = new Map<string, { name: string; missing: string[]; extras: Record<string, string> }>();
+  for (const r of existing?.rejectedRows || []) {
+    const ident = leadRowIdentity(r.extras || {});
+    if (ident && !keptIdentities.has(ident)) {
+      rejectedMerged.set(ident, { name: r.name || leadDisplayName(r.extras || {}), missing: Array.isArray(r.missing) ? r.missing : [], extras: r.extras || {} });
+    }
+  }
+  for (const [ident, r] of rejectedByIdentity) {
+    if (!keptIdentities.has(ident)) rejectedMerged.set(ident, r);
+  }
+  const rejectedRows = Array.from(rejectedMerged.values());
 
   await LeadsSheet.updateOne(
     { projectId },
@@ -159,6 +195,7 @@ export async function POST(req: NextRequest) {
       $set: {
         projectId,
         rows: mergedLeadRows,
+        rejectedRows,
         totals: { uploaded: mergedLeadRows.length },
         columns: resolved,
         source: "upload",

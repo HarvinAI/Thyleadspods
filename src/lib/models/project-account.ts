@@ -27,6 +27,7 @@ const ProjectAccountSchema = new Schema({
   inCampaignAt: { type: Date, default: null },
   junk: { type: Boolean, default: false },
   inSheet: { type: Boolean, default: false },
+  leadDerived: { type: Boolean, default: false },
   syncedAt: { type: Date, default: null },
 }, { timestamps: true });
 
@@ -37,6 +38,7 @@ ProjectAccountSchema.index({ projectId: 1, signalScore: -1 });
 ProjectAccountSchema.index({ projectId: 1, company: 1 });
 ProjectAccountSchema.index({ projectId: 1, rootKey: 1 });
 ProjectAccountSchema.index({ projectId: 1, verified: 1 });
+ProjectAccountSchema.index({ projectId: 1, leadDerived: 1 });
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];
 const schemas = mongoose as unknown as { modelSchemas?: Record<string, unknown> };

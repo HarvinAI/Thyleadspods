@@ -78,6 +78,7 @@ export async function GET(req: NextRequest) {
       columns?: LeadColumn[];
       hiddenDefaultKeys?: string[];
       columnOrder?: string[];
+      rejectedRows?: Array<{ name?: string; missing?: string[]; extras?: Record<string, string> }>;
     }>(),
   ]);
   if (!project) {
@@ -107,6 +108,7 @@ export async function GET(req: NextRequest) {
       googleSheet: null,
       columns: sortForDisplay(defaultLeadColumns()),
       hiddenDefaultKeys: [],
+      rejectedRows: [],
       syncedNow: false,
       syncError: "",
     });
@@ -326,6 +328,7 @@ export async function GET(req: NextRequest) {
     accountColumns,
     hiddenDefaultKeys: snapshot.hiddenDefaultKeys || [],
     columnOrder: snapshot.columnOrder || [],
+    rejectedRows: (snapshot.rejectedRows || []).map((r) => ({ name: r.name || "", missing: Array.isArray(r.missing) ? r.missing : [], extras: r.extras || {} })),
     stageCounts,
     verifiedAccounts,
     syncedNow,

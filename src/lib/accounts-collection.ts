@@ -43,6 +43,8 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
     manualDnc?: string[];
     verifiedDomains?: string[];
     junkDomains?: string[];
+    mandatoryColumns?: string[];
+    rejectedRows?: Array<{ company?: string; domain: string; missing?: string[]; extras?: Record<string, string> }>;
   }>();
   if (!snapshot) {
     return 0;
@@ -53,7 +55,26 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
   const sheetRows = snapshot.rows || [];
   const sheetKeys = new Set(sheetRows.map((r) => accountKeyFor(r.domain, r.company)));
   const derived = (snapshot.leadDerivedRows || []).filter((r) => !sheetKeys.has(accountKeyFor(r.domain, r.company)));
-  const rows = [...sheetRows, ...derived];
+  // Accounts that exist ONLY because a lead pointed at them — they carry no uploaded
+  // columns. Flagged so the tab can show/hide them separately from uploaded accounts.
+  const derivedKeys = new Set(derived.map((r) => accountKeyFor(r.domain, r.company)));
+
+  const valueForRow = (r: StoredRow, k: string): string =>
+    k === "domain" ? (r.domain || "") : k === "company" ? (r.company || "") : String(r.extras?.[k] ?? "").trim();
+  const mandatoryKeys = (snapshot.mandatoryColumns || []).map(String).filter(Boolean);
+  const enforceKeys = mandatoryKeys.filter((k) => sheetRows.some((r) => valueForRow(r, k)));
+  const hasMandatory = enforceKeys.length > 0;
+  const meetsMandatory = (r: StoredRow): boolean => enforceKeys.every((k) => valueForRow(r, k));
+
+  // rejectedRows is the authoritative "never build these" list. A rejected domain
+  // must never re-enter the accounts tab — not as a sheet row, not as a lead-derived
+  // account — regardless of whether mandatory-key detection fires this pass.
+  const rejectedSet = new Set((snapshot.rejectedRows || []).map((r) => normalizeDomain(r.domain)).filter(Boolean));
+  const notRejected = (r: StoredRow): boolean => !rejectedSet.has(normalizeDomain(r.domain));
+
+  const rows = (hasMandatory
+    ? sheetRows.filter(meetsMandatory)
+    : [...sheetRows, ...derived]).filter(notRejected);
   const columns = snapshot.columns || [];
   const tagsMap = snapshot.accountTags || {};
   const linksMap = snapshot.leadLinks || {};
@@ -101,6 +122,7 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
             verified: (verified.has(r.domain) || verified.has(normalizeDomain(r.domain))) && !dnc,
             junk: junkSet.has(r.domain) || junkSet.has(normalizeDomain(r.domain)),
             inSheet: sheetKeys.has(acctKey),
+            leadDerived: derivedKeys.has(acctKey),
             addedOn: keys.addedOn ? String(extras[keys.addedOn] || "") : "",
             syncedAt: now,
           },
@@ -121,7 +143,46 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
   const existing = await ProjectAccount.find({ projectId }).select("acctKey").lean<{ acctKey?: string }[]>();
   const stale = existing.map((e) => e.acctKey || "").filter((k) => k && !currentKeys.has(k));
   if (stale.length > 0) {
-    await ProjectAccount.updateMany({ projectId, acctKey: { $in: stale } }, { $set: { inSheet: false } });
+    if (hasMandatory) {
+      await ProjectAccount.deleteMany({ projectId, acctKey: { $in: stale } });
+    } else {
+      await ProjectAccount.updateMany({ projectId, acctKey: { $in: stale } }, { $set: { inSheet: false } });
+    }
+  }
+  // Rejected domains are always purged from the collection, even when the DNC/verify
+  // path rebuilds without re-detecting mandatory columns.
+  if (rejectedSet.size > 0) {
+    await ProjectAccount.deleteMany({ projectId, domain: { $in: Array.from(rejectedSet) } });
+  }
+
+  // Reconcile pre-fix data: any accounts already stored in the sheet that miss a
+  // mandatory column are moved out of `rows` into the persisted rejected list so
+  // they stop showing in the tab yet stay viewable under "Rejected accounts".
+  if (hasMandatory) {
+    const incomplete = sheetRows.filter((r) => !meetsMandatory(r));
+    const keptDomains = new Set(rows.map((r) => r.domain));
+    const labelByKey = new Map(columns.map((c) => [c.key, c.label]));
+    const rejectedMerged = new Map<string, { company: string; domain: string; missing: string[]; extras: Record<string, string> }>();
+    for (const r of snapshot.rejectedRows || []) {
+      if (r?.domain && !keptDomains.has(r.domain)) rejectedMerged.set(r.domain, { company: r.company || r.domain, domain: r.domain, missing: Array.isArray(r.missing) ? r.missing : [], extras: r.extras || {} });
+    }
+    for (const r of incomplete) {
+      const missing = enforceKeys.filter((k) => !valueForRow(r, k)).map((k) => labelByKey.get(k) || k);
+      rejectedMerged.set(r.domain, { company: r.company || r.domain, domain: r.domain, missing, extras: r.extras || {} });
+    }
+    const rejectedRows = Array.from(rejectedMerged.values());
+    const needsRowRewrite = incomplete.length > 0;
+    if (needsRowRewrite || rejectedRows.length !== (snapshot.rejectedRows || []).length) {
+      const uniqueDomains = new Set(rows.map((r) => r.rootKey || rootKeyFor(r.domain) || r.domain)).size;
+      const set: Record<string, unknown> = { rejectedRows };
+      if (needsRowRewrite) {
+        set.rows = rows;
+        set["totals.uploaded"] = rows.length;
+        set["totals.net"] = rows.length;
+        set["totals.uniqueDomains"] = uniqueDomains;
+      }
+      await AccountsSheet.updateOne({ projectId }, { $set: set });
+    }
   }
   return ops.length;
 }
