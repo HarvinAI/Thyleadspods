@@ -1,6 +1,7 @@
 import { connectDB } from "./mongodb";
 import ClientCampaign from "./models/client-campaign";
 import CampaignSnapshot from "./models/campaign-snapshot";
+import { mergeCampaignAnalytics } from "./campaign-analytics-store";
 import {
   fetchCampaignAnalytics,
   fetchAllCampaigns,
@@ -191,7 +192,9 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
     const safeSequences = sequences.length > 0
       ? sequences
       : (Array.isArray(prev?.sequences) && prev!.sequences.length > 0 ? prev!.sequences : sequences);
-    const safeAnalytics = analytics || prev?.analytics || analytics;
+    // Merge rather than overwrite: the cards may have stored fresher counters since this
+    // sync started, and a monotonic counter must never go backwards.
+    const safeAnalytics = mergeCampaignAnalytics(prev?.analytics as Record<string, unknown> | null, (analytics || null) as Record<string, unknown> | null);
 
     await CampaignSnapshot.updateOne(
       { localId: local.id },

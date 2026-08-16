@@ -3,7 +3,6 @@ import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import ClientDetail from "@/lib/models/client-detail";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
-import { getCachedCampaignAnalytics } from "@/lib/smartlead";
 import Template from "@/lib/models/template";
 import {
   fetchCampaignAnalytics,
@@ -195,24 +194,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       .lean<{ analytics?: Record<string, unknown>; sequences?: unknown[]; dailyReach?: Array<{ date: string; sent: number; replied: number }>; uniqueReplies?: number; positiveReplies?: number; syncedAt?: Date } | null>();
     if (snap?.syncedAt) {
       smartleadAnalytics = snap.analytics ? { ...snap.analytics, unique_reply_count: snap.uniqueReplies || 0, positive_reply_count: snap.positiveReplies || 0 } : null;
-      // The campaign CARDS render the cached /campaigns list while this detail reads the
-      // worker snapshot. The two refresh on different cadences, so the same "% contacted"
-      // drifted between the card and the Performance tab. Overlay the list row's counters
-      // (cache-only — no live call) so both views compute from identical numbers.
-      if (smartleadAnalytics) {
-        const live = await getCachedCampaignAnalytics(campaign.smartleadCampaignId).catch(() => null);
-        if (live) {
-          const n = (v: unknown): number | null => { const x = Number(v); return Number.isFinite(x) ? x : null; };
-          for (const key of ["sent_count", "unique_sent_count", "total_count", "open_count", "unique_open_count", "click_count", "unique_click_count", "bounce_count", "unsubscribed_count", "block_count", "drafted_count", "campaign_lead_stats"]) {
-            const raw = live[key];
-            if (raw == null) continue;
-            if (key === "campaign_lead_stats") { smartleadAnalytics[key] = raw; continue; }
-            const v = n(raw);
-            if (v != null) smartleadAnalytics[key] = v;
-          }
-          if (typeof live.status === "string" && live.status) smartleadAnalytics.status = live.status;
-        }
-      }
       smartleadSequences = snap.sequences || [];
       const { labels, isoDates } = buildDayWindow(rangeDays);
       const reach = new Map((snap.dailyReach || []).map((d) => [d.date, d]));

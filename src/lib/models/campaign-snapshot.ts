@@ -23,6 +23,7 @@ const CampaignSnapshotSchema = new Schema({
   uniqueReplies: { type: Number, default: 0 },
   positiveReplies: { type: Number, default: 0 },
   statsSampled: { type: Boolean, default: false },
+  analyticsSyncedAt: { type: Date, default: null },   // last time ANY path stored fresh counters
   syncedAt: { type: Date, default: null },
   requestedAt: { type: Date, default: null },        // a page asked for a fresh sync
   syncingAt: { type: Date, default: null },
