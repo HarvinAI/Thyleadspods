@@ -1,5 +1,5 @@
 import OnboardingEmailEvent from "@/lib/models/onboarding/email-event";
-import { isSmtpConfigured, sendHtmlEmail } from "@/lib/mailer";
+import { isSmtpConfigured, sendHtmlEmail, MAIL_FROM_ADDRESS } from "@/lib/mailer";
 
 export interface SendEmailInput {
   to: string | string[];
@@ -19,7 +19,7 @@ export interface SendEmailResult {
   eventId: string;
 }
 
-const FROM = process.env.ONBOARDING_EMAIL_FROM || "noreply@thyleads.com";
+const FROM = process.env.ONBOARDING_EMAIL_FROM || MAIL_FROM_ADDRESS;
 
 // Email sender for the onboarding flow. Tries:
 //   1. SMTP / nodemailer (SMTP_USER + SMTP_PASS set) — primary path so the

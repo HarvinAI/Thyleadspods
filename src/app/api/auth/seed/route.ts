@@ -63,6 +63,15 @@ export async function POST() {
       tombstoned++;
       continue;
     }
+    // The client seeds are the portal logins, and this route runs on every app
+    // load. If a project already has one under a different address (a legacy
+    // @thyleads.com login, or a rename), creating the seed would leave two
+    // portal users on the project — and the de-dupe in ensureClientPortalUser
+    // would then pick between them arbitrarily.
+    if (u.role === "client" && u.projectId) {
+      const already = await UserModel.exists({ projectId: u.projectId, role: "client", orgRole: { $ne: "member" } });
+      if (already) { skipped++; continue; }
+    }
     const hashed = await bcrypt.hash(u.password, 10);
     await UserModel.create({
       name: u.name,

@@ -100,7 +100,6 @@ export async function POST(req: NextRequest) {
     to: email,
     subject: `You're invited to the Thyleads dashboard`,
     html: inviteEmailHtml({ inviteUrl, inviterName: "Akash @ Thyleads", recipientName: name, role }),
-    fromName: "Thyleads",
   });
 
   return NextResponse.json({

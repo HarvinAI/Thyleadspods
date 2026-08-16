@@ -5,6 +5,11 @@ import type { Types } from "mongoose";
 
 const DEFAULT_PORTAL_PASSWORD = "client123";
 
+// Client portal logins live on harvin.ai. Older clients were provisioned as
+// <client>@thyleads.com — see /api/admin/migrate-portal-domain for the rename.
+export const PORTAL_EMAIL_DOMAIN = "harvin.ai";
+export const LEGACY_PORTAL_EMAIL_DOMAIN = "thyleads.com";
+
 async function isTombstoned(email: string): Promise<boolean> {
   const e = (email || "").toLowerCase().trim();
   if (!e) return false;
@@ -20,7 +25,7 @@ function slug(s: string): string {
 
 function desiredEmail(project: { id: string; clientName?: string; clientId?: string }): string {
   const base = slug(project.clientName || "") || slug(project.clientId || "") || slug(project.id) || "client";
-  return `${base}@thyleads.com`;
+  return `${base}@${PORTAL_EMAIL_DOMAIN}`;
 }
 
 type PortalUserRow = {
@@ -74,7 +79,7 @@ async function createPortalUser(project: { id: string; clientName?: string; clie
   const cleared = await tryClearCollision(desired, project.id, null);
   if (!cleared) {
     const suffix = slug(project.clientId || "") || slug(project.id) || Date.now().toString(36);
-    email = desired.replace("@thyleads.com", `-${suffix}@thyleads.com`);
+    email = desired.replace(`@${PORTAL_EMAIL_DOMAIN}`, `-${suffix}@${PORTAL_EMAIL_DOMAIN}`);
   }
   if (await isTombstoned(email)) return null;
   const password = await bcrypt.hash(DEFAULT_PORTAL_PASSWORD, 10);

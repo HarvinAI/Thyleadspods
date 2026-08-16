@@ -104,7 +104,6 @@ export async function POST(req: NextRequest) {
     to: email,
     subject: `Join the ${org.name || "Thyleads"} workspace`,
     html: joinEmailHtml({ inviteUrl, orgName: org.name || "your", recipientEmail: email }),
-    fromName: "Thyleads",
   });
 
   await writeAudit({ orgId: ctx.orgId, projectId: ctx.projectId, actorEmail: actor, action: isReinvite ? "member.reinvited" : "member.invited", targetEmail: email });

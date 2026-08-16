@@ -1,14 +1,30 @@
 import nodemailer from "nodemailer";
 
+// Port 465 is implicit TLS; 587 upgrades via STARTTLS. Reading it off the port
+// (rather than hardcoding false) matches the standalone Harvin mailer.
+const SMTP_PORT = Number(process.env.SMTP_PORT) || 587;
+
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST || "smtp.gmail.com",
-  port: Number(process.env.SMTP_PORT) || 587,
-  secure: false,
+  port: SMTP_PORT,
+  secure: SMTP_PORT === 465,
   auth: {
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
   },
 });
+
+// Every transactional mail the portal sends goes out as Harvin. Gmail rewrites
+// the From header to the authenticated mailbox unless the address is a verified
+// send-as alias on that account, so MAIL_FROM_ADDRESS is expected to match
+// SMTP_USER (admin@harvin.ai) — it stays configurable for other providers.
+export const MAIL_FROM_NAME = process.env.MAIL_FROM_NAME || "Harvin";
+export const MAIL_FROM_ADDRESS =
+  process.env.MAIL_FROM_ADDRESS || process.env.SMTP_USER || "admin@harvin.ai";
+
+export function defaultFrom(): string {
+  return `"${MAIL_FROM_NAME}" <${MAIL_FROM_ADDRESS}>`;
+}
 
 export function isSmtpConfigured(): boolean {
   return Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
@@ -25,9 +41,7 @@ export async function sendHtmlEmail(args: {
     return { ok: false, error: "SMTP not configured (missing SMTP_USER / SMTP_PASS)" };
   }
   const to = Array.isArray(args.to) ? args.to.join(", ") : args.to;
-  const from = args.from
-    || process.env.ONBOARDING_EMAIL_FROM
-    || `Thyleads <${process.env.SMTP_USER}>`;
+  const from = args.from || defaultFrom();
   try {
     const info = await transporter.sendMail({
       from,
@@ -44,9 +58,9 @@ export async function sendHtmlEmail(args: {
 
 export async function sendOtpEmail(to: string, otp: string, type: "verify" | "reset" | "login") {
   const subjects: Record<string, string> = {
-    verify: "Thyleads — Verify Your Email",
-    reset: "Thyleads — Reset Your Password",
-    login: "Thyleads — Login Verification Code",
+    verify: `${MAIL_FROM_NAME} — Verify Your Email`,
+    reset: `${MAIL_FROM_NAME} — Reset Your Password`,
+    login: `${MAIL_FROM_NAME} — Login Verification Code`,
   };
   const headings: Record<string, string> = {
     verify: "Verify Your Email",
@@ -63,7 +77,7 @@ export async function sendOtpEmail(to: string, otp: string, type: "verify" | "re
   const html = `
     <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 32px; background: #F8F8F7; border-radius: 16px;">
       <div style="text-align: center; margin-bottom: 24px;">
-        <h1 style="color: #C94C1E; font-size: 24px; margin: 0;">Thyleads</h1>
+        <h1 style="color: #C94C1E; font-size: 24px; margin: 0;">${MAIL_FROM_NAME}</h1>
       </div>
       <div style="background: white; border-radius: 12px; padding: 32px; text-align: center;">
         <h2 style="color: #0f172a; font-size: 20px; margin: 0 0 8px;">
@@ -83,7 +97,7 @@ export async function sendOtpEmail(to: string, otp: string, type: "verify" | "re
   `;
 
   await transporter.sendMail({
-    from: `"Thyleads" <${process.env.SMTP_USER}>`,
+    from: defaultFrom(),
     to,
     subject,
     html,
@@ -109,8 +123,7 @@ export function isMailerLive(): boolean {
 }
 
 export async function sendMail(input: SendMailInput): Promise<SendMailResult> {
-  const fromAddr = process.env.SMTP_USER;
-  if (!fromAddr || !process.env.SMTP_PASS) {
+  if (!isSmtpConfigured()) {
     if (process.env.NODE_ENV !== "production") {
       const recipients = Array.isArray(input.to) ? input.to.join(", ") : input.to;
       console.log(`[mailer:mock] to=${recipients} subject="${input.subject}" (SMTP_USER/SMTP_PASS not set)`);
@@ -119,7 +132,7 @@ export async function sendMail(input: SendMailInput): Promise<SendMailResult> {
   }
   try {
     const info = await transporter.sendMail({
-      from: `"${input.fromName || "Thyleads"}" <${fromAddr}>`,
+      from: input.fromName ? `"${input.fromName}" <${MAIL_FROM_ADDRESS}>` : defaultFrom(),
       to: input.to,
       subject: input.subject,
       html: input.html,

@@ -8,6 +8,7 @@ import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import SmartleadCache from "@/lib/models/smartlead-cache";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { PORTAL_EMAIL_DOMAIN } from "@/lib/client-portal-user";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ function mapStatus(s: string): string {
 }
 
 const PROJECT_ID = "p1";
-const CLIENT_EMAIL = "thyleads@thyleads.com";
+const CLIENT_EMAIL = `thyleads@${PORTAL_EMAIL_DOMAIN}`;
 const CLIENT_NAME = "Thyleads";
 const DEFAULT_PASSWORD = "client123";
 const PORTAL_TABS = ["meetings", "campaigns", "inbox", "accounts", "leads", "watchlist", "reports", "onboarding", "team", "orgmembers"];
