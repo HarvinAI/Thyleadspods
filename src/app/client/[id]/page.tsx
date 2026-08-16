@@ -48,6 +48,7 @@ import { Settings as SettingsIcon } from "lucide-react";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 import ReportsOverview from "@/components/reports/reports-overview";
 import AccountIntelligence from "@/components/client/account-intelligence";
+import TechScanner from "@/components/client/tech-scanner";
 
 const inputClass = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]";
 
@@ -229,7 +230,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     if (resolved === "linkedin-campaigns") return "linkedin" as const;
     return resolved === "accounts" || resolved === "leads" ? "lead-building" as const : resolved;
   })();
-  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "linkedin-campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "look-a-like" | "intelligence" | "templates" | "reports" | "mailboxes" | "onboarding" | "linkedin" | "settings">(initialTab);
+  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "linkedin-campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "look-a-like" | "intelligence" | "tech-scanner" | "templates" | "reports" | "mailboxes" | "onboarding" | "linkedin" | "settings">(initialTab);
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
   const focusMeetingId = searchParams.get("meeting");
@@ -708,6 +709,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 { key: "watchlist" as const, label: "Watchlist", icon: Star },
                 { key: "look-a-like" as const, label: "Look-a-like", icon: Target },
                 { key: "intelligence" as const, label: "Account Intelligence", icon: Sparkles },
+                ...(isPod ? [{ key: "tech-scanner" as const, label: "Tech Scanner", icon: Search }] : []),
                 { key: "templates" as const, label: "Templates", icon: FileText },
                 { key: "reports" as const, label: "Reports", icon: BarChart3 },
                 { key: "mailboxes" as const, label: "Mailboxes", icon: Mail },
@@ -1525,6 +1527,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         {project && mountedTabs.has("intelligence") && (
           <div style={{ display: activeTab === "intelligence" ? undefined : "none" }}>
             <MemoAccountIntelligence projectId={project.id} actorEmail={user?.email || ""} />
+          </div>
+        )}
+
+        {project && mountedTabs.has("tech-scanner") && (
+          <div style={{ display: activeTab === "tech-scanner" ? undefined : "none" }}>
+            <TechScanner actorEmail={user?.email || ""} />
           </div>
         )}
 
