@@ -31,7 +31,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 ENV PUPPETEER_SKIP_DOWNLOAD=true
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
-RUN groupadd -g 1001 nodejs && useradd -u 1001 -g nodejs nextjs
+# Install the puppeteer packages into their own tree and expose it via NODE_PATH. Next's
+# tracer cannot follow the dynamic requires in the scan engine, and hand-listing them
+# missed transitive deps (puppeteer-extra needs is-plain-object, merge-deep, ...), so let
+# npm resolve the full closure instead of enumerating it.
+RUN npm install --prefix /opt/pptr --omit=dev --no-audit --no-fund --no-package-lock \
+      puppeteer@^24 puppeteer-extra@^3.3.6 puppeteer-extra-plugin-stealth@^2.11.2 \
+    && npm cache clean --force
+ENV NODE_PATH=/opt/pptr/node_modules
+# -m: Chrome needs a writable HOME for its profile, otherwise the process dies at launch
+# with a bare "Failed to launch the browser process: Code: null".
+RUN groupadd -g 1001 nodejs && useradd -u 1001 -g nodejs -m nextjs
+ENV HOME=/home/nextjs
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/fonts ./fonts
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./

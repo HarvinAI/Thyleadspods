@@ -13,16 +13,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@resvg/resvg-js", "sharp", "puppeteer", "puppeteer-core", "puppeteer-extra", "puppeteer-extra-plugin-stealth"],
   outputFileTracingIncludes: {
     "/api/signatures/shine-animation": ["./fonts/**/*"],
-    "/api/tech-scan": [
-      "./node_modules/puppeteer/**/*",
-      "./node_modules/puppeteer-core/**/*",
-      "./node_modules/puppeteer-extra/**/*",
-      "./node_modules/puppeteer-extra-plugin-stealth/**/*",
-      "./node_modules/puppeteer-extra-plugin/**/*",
-      "./node_modules/puppeteer-extra-plugin-user-preferences/**/*",
-      "./node_modules/puppeteer-extra-plugin-user-data-dir/**/*",
-      "./src/lib/techscan/**/*",
-    ],
+    "/api/tech-scan": ["./src/lib/techscan/**/*"],
   },
   async headers() {
     return [
