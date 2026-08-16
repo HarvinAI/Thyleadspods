@@ -1017,11 +1017,15 @@ function LeadBreakdown({ stats, fallbackTotal, liveSent }: { stats?: { total: nu
   const s = stats && stats.total > 0
     ? stats
     : { total, notStarted: Math.max(0, total - liveSent), inProgress: liveSent, completed: 0, blocked: 0 };
+  // Muted, even-weight swatches. The previous set mixed a light saturated orange,
+  // a mint green and a hot pink at very different lightnesses, which read as candy
+  // next to the ember brand chrome; these sit at a similar saturation and value so
+  // the bar looks like one deliberate palette.
   const items: Array<{ label: string; value: number; dot: string }> = [
-    { label: "Not started", value: s.notStarted, dot: "bg-slate-300" },
-    { label: "In progress", value: s.inProgress, dot: "bg-[#F48E56]" },
-    { label: "Completed", value: s.completed, dot: "bg-emerald-400" },
-    { label: "Blocked", value: s.blocked, dot: "bg-rose-400" },
+    { label: "Not started", value: s.notStarted, dot: "bg-[#9AA5B1]" },
+    { label: "In progress", value: s.inProgress, dot: "bg-[#D9A441]" },
+    { label: "Completed", value: s.completed, dot: "bg-[#3F7D62]" },
+    { label: "Blocked", value: s.blocked, dot: "bg-[#9E4B42]" },
   ];
   const pctOf = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
   return (
