@@ -9,6 +9,7 @@ import RichBody from "@/components/rich-body-editor";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { templatesKey } from "@/lib/tab-endpoints";
 import { SkeletonCards } from "@/components/page-loader";
+import { personaOf, segmentOf, shelfOf, titleCaseTag, isCatchAllShelf, HIDDEN_LABEL } from "@/lib/template-grouping";
 
 type TemplatesResponse = { templates: TemplateRow[]; smartleadConfigured: boolean };
 
@@ -54,54 +55,10 @@ type Folder = {
   updatedAt: string | null;
 };
 
-// Persona/category rules — derive a "shelf" from the template's tags or name so
-// the library groups templates the way a bookshelf groups books (e.g. CEO).
-const CATEGORY_RULES: Array<{ label: string; re: RegExp }> = [
-  { label: "CEO", re: /\bceo\b|chief executive/i },
-  { label: "Founder", re: /\bfounders?\b|co-?founder/i },
-  { label: "CTO / Engineering", re: /\bcto\b|chief technology|engineering|vp eng|head of eng|\bdevelopers?\b/i },
-  { label: "CFO / Finance", re: /\bcfo\b|chief financial|\bfinance\b|controller|\baccounts?\b/i },
-  { label: "CMO / Marketing", re: /\bcmo\b|marketing|growth|demand gen|\bbrand\b/i },
-  { label: "Sales / Revenue", re: /\bsales\b|revenue|\bcro\b|account exec|\bae\b|\bsdr\b|\bbdr\b|business development/i },
-  { label: "Product", re: /\bproduct\b|\bcpo\b|\bpm\b/i },
-  { label: "HR / People", re: /\bhr\b|human resource|people ops|\btalent\b|recruit|\bchro\b/i },
-  { label: "Operations", re: /\boperations?\b|\bcoo\b|\bops\b|supply chain/i },
-  { label: "IT / Security", re: /\bciso\b|\bcio\b|\bit\b|security|infosec/i },
-  { label: "Leadership / C-Suite", re: /\bleadership|executive|c-?suite|\bvp\b|\bdirector\b|head of|\bmanager\b/i },
-];
-function titleCaseTag(s: string): string {
-  return s.trim().split(/\s+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-}
-function personaFromText(text: string): string | null {
-  for (const r of CATEGORY_RULES) if (r.re.test(text)) return r.label;
-  return null;
-}
-const HIDDEN_LABEL = /smart\s*lead/i;
 function scrubVendor(s: string): string {
   return (s || "").replace(/smart\s*lead/gi, "Campaign").replace(/\s{2,}/g, " ").trim();
 }
-function firstMeaningfulTag(tags: string[] | undefined): string | null {
-  const tag = (tags || []).map((x) => x.trim()).find((x) => x && !HIDDEN_LABEL.test(x));
-  return tag || null;
-}
-function shelfOf(t: TemplateRow): string {
-  const tag = firstMeaningfulTag(t.tags);
-  if (tag) return titleCaseTag(tag);
-  return personaFromText(`${t.name} ${t.subject}`) || "General";
-}
-const isCatchAllShelf = (label: string) => /general|not linked|uncategor|unassigned|unfiled/i.test(label);
 
-// Explicit persona/segment fields take priority; otherwise fall back to the
-// heuristic shelf so older templates still slot somewhere sensible.
-function personaOf(t: TemplateRow): string {
-  const p = (t.persona || "").trim();
-  if (p && !HIDDEN_LABEL.test(p)) return titleCaseTag(p);
-  return shelfOf(t);
-}
-function segmentOf(t: TemplateRow): string {
-  const s = (t.segment || "").trim();
-  return s && !HIDDEN_LABEL.test(s) ? titleCaseTag(s) : "Unassigned";
-}
 function authorLabel(email: string): string {
   const e = (email || "").trim();
   if (!e) return "Unknown";
