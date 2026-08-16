@@ -121,7 +121,11 @@ async function scanSingleUrl(rawUrl, { forceRefresh = false, pageData = null, me
     try {
       const result = await Promise.race([
         fetchWithBrowser(url),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('browser_timeout')), 12000)),
+        // DELIBERATE DEVIATION from the upstream copy: 12s was too tight for heavy
+        // bot-protected sites — the browser fetch of nykaa.com succeeds in ~15s, so the
+        // race cancelled a working fetch and the scan reported 0 technologies. This runs
+        // in a route with a 120s budget, so give it room (override with TECHSCAN_BROWSER_TIMEOUT_MS).
+        new Promise((_, reject) => setTimeout(() => reject(new Error('browser_timeout')), Number(process.env.TECHSCAN_BROWSER_TIMEOUT_MS) || 35000)),
       ]);
       html       = result.html || html;
       headers    = result.headers || headers;
