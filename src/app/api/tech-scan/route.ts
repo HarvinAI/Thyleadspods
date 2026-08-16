@@ -43,8 +43,27 @@ async function enrichMonthlyVisits(domain: string, meta: ScanResult["companyMeta
 
   const cruxKey = process.env.GOOGLE_API_KEY;
   if (!cruxKey) return;
-  const estimate = await new Promise<number | null>((resolve) => {
-    const postData = JSON.stringify({ origin: `https://${domain}` });
+  // CrUX is keyed by EXACT origin: https://flipkart.com has no record while
+  // https://www.flipkart.com does. We normalise domains with www stripped, so query both
+  // or MAU comes back empty for most large sites.
+  const estimate = await cruxEstimate(cruxKey, `https://${domain}`)
+    ?? await cruxEstimate(cruxKey, `https://www.${domain}`);
+
+  if (estimate == null) return;
+  meta.monthlyVisits = estimate;
+  meta.monthlyVisitsFormatted = fmtVisits(estimate);
+  if (db) {
+    await db.collection("company_meta").updateOne(
+      { normalizedDomain: domain },
+      { $set: { monthlyVisits: estimate, monthlyVisitsFormatted: fmtVisits(estimate), trafficSource: "crux", trafficUpdatedAt: new Date() } },
+      { upsert: true },
+    ).catch(() => undefined);
+  }
+}
+
+function cruxEstimate(cruxKey: string, origin: string): Promise<number | null> {
+  return new Promise<number | null>((resolve) => {
+    const postData = JSON.stringify({ origin });
     const req = https.request({
       hostname: "chromeuxreport.googleapis.com",
       path: `/v1/records:queryRecord?key=${cruxKey}`,
@@ -68,17 +87,6 @@ async function enrichMonthlyVisits(domain: string, meta: ScanResult["companyMeta
     req.write(postData);
     req.end();
   });
-
-  if (estimate == null) return;
-  meta.monthlyVisits = estimate;
-  meta.monthlyVisitsFormatted = fmtVisits(estimate);
-  if (db) {
-    await db.collection("company_meta").updateOne(
-      { normalizedDomain: domain },
-      { $set: { monthlyVisits: estimate, monthlyVisitsFormatted: fmtVisits(estimate), trafficSource: "crux", trafficUpdatedAt: new Date() } },
-      { upsert: true },
-    ).catch(() => undefined);
-  }
 }
 
 async function handle(req: NextRequest, rawUrl: string, actor: string, forceRefresh: boolean) {
