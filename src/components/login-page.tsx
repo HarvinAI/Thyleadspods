@@ -2,7 +2,6 @@
 
 import { useState, useRef, useEffect } from "react";
 import { AlertCircle, Eye, EyeOff, ArrowLeft, Loader2, CheckCircle2, Mail } from "lucide-react";
-import Image from "next/image";
 import { useAuth } from "@/lib/auth-context";
 import { GoogleLogin } from "@react-oauth/google";
 
@@ -250,7 +249,7 @@ export default function LoginPage() {
         <div className="flex-1 flex flex-col items-center p-8 lg:p-12 overflow-y-auto">
           <div className="w-full flex justify-center mb-auto pt-2">
             <div className="flex items-center gap-2.5">
-              <Image src="/harvin-logo.svg" alt="Harvin" width={32} height={32} className="rounded-lg" />
+              <img src="/harvin-logo.svg" alt="Harvin" width={32} height={32} className="rounded-lg" />
               <span className="text-xl font-medium tracking-tight text-slate-900">Harvin</span>
             </div>
           </div>
