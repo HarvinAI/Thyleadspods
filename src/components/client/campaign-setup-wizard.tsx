@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase, Trash2, Star, Users } from "lucide-react";
+import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase, Trash2, Star, Users, Folder, LayoutGrid, UserSquare } from "lucide-react";
+import { personaOf, segmentOf, sortShelves } from "@/lib/template-grouping";
 import { sanitizeEmailHtml, normalizeComposedBodyHtml } from "@/lib/sanitize-email-html";
 import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeTokens, templateBodyToHtml } from "@/lib/templates-helpers";
 import RichBody from "@/components/rich-body-editor";
@@ -829,9 +830,13 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
 type TemplateRow = {
   id: string; name: string; subject: string; body: string;
   status?: string; temperature?: string; updatedAt?: string;
+  tags?: string[]; persona?: string; segment?: string;
   stats?: { sent?: number; replies?: number; positive?: number; positiveRate?: number };
   linkedCampaigns?: Array<{ id: number; name: string; status?: string }>;
 };
+
+type TemplateFolder = { id: string; name: string; color?: string; templateIds: string[] };
+type TplGroupBy = "persona" | "segment" | "campaign" | "folder";
 
 // Auto-imported templates carry vendor-named titles ("Smartlead Step 3"). The client
 // must never see the vendor name, so scrub it for DISPLAY — what gets applied to the
@@ -861,18 +866,115 @@ function relativeDay(iso?: string): string {
 // A searchable, previewable template browser. The old picker was a 320px dropdown of
 // names — unusable for a client with 100+ templates, many of which share a name and
 // differ only in subject or body.
-function TemplatePickerModal({ templates, loading, onPick, onClose }: {
-  templates: TemplateRow[]; loading: boolean; onPick: (t: TemplateRow) => void; onClose: () => void;
+function TemplateRail({ groupBy, setGroupBy, shelves, activeShelf, setActiveShelf, overviewCount, folders, folderFilter, setFolderFilter, unfiledCount, totalCount }: {
+  groupBy: TplGroupBy;
+  setGroupBy: (g: TplGroupBy) => void;
+  shelves: Array<[string, TemplateRow[]]>;
+  activeShelf: string | null;
+  setActiveShelf: (s: string | null) => void;
+  overviewCount: number;
+  folders: TemplateFolder[];
+  folderFilter: string;
+  setFolderFilter: (f: string) => void;
+  unfiledCount: number;
+  totalCount: number;
+}) {
+  const icon = groupBy === "folder" ? <Folder size={14} /> : groupBy === "campaign" ? <Megaphone size={14} /> : <UserSquare size={14} />;
+  return (
+    <aside className="w-[236px] shrink-0 border-r border-slate-200 bg-slate-50/60 overflow-y-auto p-3 space-y-3">
+      <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm">
+        <p className="px-1.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Group by</p>
+        <div className="grid grid-cols-2 gap-1">
+          {(["persona", "segment", "campaign", "folder"] as const).map((g) => (
+            <button
+              key={g}
+              onClick={() => { setGroupBy(g); setActiveShelf(null); }}
+              className={`px-2 py-1.5 text-[12px] font-semibold rounded-lg capitalize transition-colors ${groupBy === g ? "bg-[#C94C1E] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm">
+        <p className="px-1.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Categories</p>
+        <nav className="space-y-0.5">
+          <TplRailItem active={!activeShelf} icon={<LayoutGrid size={14} />} label="Overview" count={overviewCount} onClick={() => setActiveShelf(null)} />
+          {shelves.map(([label, items]) => (
+            <TplRailItem key={label} active={activeShelf === label} icon={icon} label={label} count={items.length} onClick={() => setActiveShelf(label)} />
+          ))}
+        </nav>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm">
+        <p className="px-1.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400 inline-flex items-center gap-1.5">
+          <Folder size={12} /> My folders
+        </p>
+        <nav className="space-y-0.5">
+          <TplRailItem active={folderFilter === "all"} icon={<Folder size={14} />} label="All templates" count={totalCount} onClick={() => setFolderFilter("all")} />
+          {folders.map((f) => (
+            <TplRailItem key={f.id} active={folderFilter === f.id} icon={<Folder size={14} />} label={f.name} count={f.templateIds.length} onClick={() => setFolderFilter(f.id)} />
+          ))}
+          <TplRailItem active={folderFilter === "unfiled"} icon={<Folder size={14} />} label="Unfiled" count={unfiledCount} onClick={() => setFolderFilter("unfiled")} muted />
+        </nav>
+      </div>
+    </aside>
+  );
+}
+
+function TplRailItem({ active, icon, label, count, onClick, muted }: {
+  active: boolean; icon: React.ReactNode; label: string; count: number; onClick: () => void; muted?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      title={label}
+      className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left transition-colors ${
+        active ? "bg-[#FEF3EE] text-[#C94C1E]" : muted ? "text-slate-400 hover:bg-slate-50" : "text-slate-600 hover:bg-slate-50"
+      }`}
+    >
+      <span className={active ? "text-[#C94C1E]" : "text-slate-400"}>{icon}</span>
+      <span className={`flex-1 min-w-0 truncate text-[12.5px] ${active ? "font-bold" : "font-medium"}`}>{label}</span>
+      <span className={`text-[11.5px] tabular-nums ${active ? "text-[#C94C1E]" : "text-slate-400"}`}>{count}</span>
+    </button>
+  );
+}
+
+function TemplatePickerModal({ templates, folders, loading, onPick, onClose }: {
+  templates: TemplateRow[]; folders: TemplateFolder[]; loading: boolean; onPick: (t: TemplateRow) => void; onClose: () => void;
 }) {
   const [q, setQ] = useState("");
   const [temp, setTemp] = useState<"all" | "hot" | "mild" | "cold">("all");
   const [sort, setSort] = useState<"recent" | "sent" | "name">("recent");
   const [activeId, setActiveId] = useState("");
+  const [groupBy, setGroupBy] = useState<TplGroupBy>("persona");
+  const [activeShelf, setActiveShelf] = useState<string | null>(null);
+  const [folderFilter, setFolderFilter] = useState<string>("all");
 
-  const rows = useMemo(() => {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  // templateId → folders containing it, for the folder grouping and filter.
+  const folderOf = useMemo(() => {
+    const m = new Map<string, TemplateFolder[]>();
+    for (const f of folders) for (const tid of f.templateIds) {
+      const list = m.get(tid) || [];
+      list.push(f);
+      m.set(tid, list);
+    }
+    return m;
+  }, [folders]);
+
+  const searched = useMemo(() => {
     const ql = q.trim().toLowerCase();
     let out = templates.filter((t) => {
       if (temp !== "all" && (t.temperature || "unknown") !== temp) return false;
+      if (folderFilter === "unfiled" && (folderOf.get(t.id)?.length ?? 0) > 0) return false;
+      if (folderFilter !== "all" && folderFilter !== "unfiled" && !(folderOf.get(t.id) || []).some((f) => f.id === folderFilter)) return false;
       if (!ql) return true;
       return `${scrubVendorName(t.name)} ${t.subject} ${htmlToReadableText(t.body || "").slice(0, 400)}`.toLowerCase().includes(ql);
     });
@@ -882,113 +984,166 @@ function TemplatePickerModal({ templates, loading, onPick, onClose }: {
       return Date.parse(b.updatedAt || "") - Date.parse(a.updatedAt || "");
     });
     return out;
-  }, [templates, q, temp, sort]);
+  }, [templates, q, temp, sort, folderFilter, folderOf]);
 
+  const shelves = useMemo(() => {
+    const m = new Map<string, TemplateRow[]>();
+    const add = (label: string, t: TemplateRow) => { const list = m.get(label) || []; list.push(t); m.set(label, list); };
+    for (const t of searched) {
+      if (groupBy === "folder") {
+        const fs = folderOf.get(t.id);
+        if (!fs || fs.length === 0) add("Unfiled", t);
+        else for (const f of fs) add(f.name, t);
+      } else if (groupBy === "campaign") {
+        if (!t.linkedCampaigns || t.linkedCampaigns.length === 0) add("Not linked to a campaign", t);
+        else for (const c of t.linkedCampaigns) add(c.name || `Campaign ${c.id}`, t);
+      } else if (groupBy === "segment") {
+        add(segmentOf(t), t);
+      } else {
+        add(personaOf(t), t);
+      }
+    }
+    return sortShelves([...m.entries()]);
+  }, [searched, groupBy, folderOf]);
+
+  const rows = useMemo(() => {
+    if (!activeShelf) return searched;
+    return shelves.find(([l]) => l === activeShelf)?.[1] ?? [];
+  }, [searched, shelves, activeShelf]);
+
+  const unfiledCount = useMemo(() => templates.filter((t) => (folderOf.get(t.id)?.length ?? 0) === 0).length, [templates, folderOf]);
   const active = useMemo(() => rows.find((t) => t.id === activeId) || rows[0] || null, [rows, activeId]);
+  const isFiltering = !!q.trim() || temp !== "all" || folderFilter !== "all" || !!activeShelf;
 
   return (
-    <>
-      <div className="fixed inset-0 z-[80] bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed z-[80] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] max-w-6xl h-[86vh] max-h-[900px] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
-        <header className="px-6 pt-5 pb-4 border-b border-slate-100">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-[17px] font-bold text-slate-900">Choose a template</h2>
-              <p className="text-[12.5px] text-slate-500 mt-0.5">Search your templates, preview the email, then apply it to this step.</p>
-            </div>
-            <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={18} /></button>
-          </div>
-          <div className="mt-3.5 flex items-center gap-2 flex-wrap">
-            <div className="relative flex-1 min-w-[240px] max-w-md">
-              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, subject or body…" className="w-full pl-8 pr-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
-            </div>
-            <div className="inline-flex items-center rounded-lg border border-slate-200 p-0.5">
-              {(["all", "hot", "mild", "cold"] as const).map((k) => (
-                <button key={k} onClick={() => setTemp(k)} className={`px-2.5 py-1 text-[12px] font-semibold rounded-md capitalize transition-colors ${temp === k ? "bg-[#C94C1E] text-white" : "text-slate-600 hover:bg-slate-50"}`}>{k}</button>
-              ))}
-            </div>
-            <select value={sort} onChange={(e) => setSort(e.target.value as "recent" | "sent" | "name")} className="px-2.5 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]">
-              <option value="recent">Recently updated</option>
-              <option value="sent">Most sent</option>
-              <option value="name">Name (A–Z)</option>
-            </select>
-          </div>
-        </header>
-
-        <div className="flex-1 grid grid-cols-[380px_1fr] min-h-0">
-          <div className="border-r border-slate-100 overflow-y-auto bg-slate-50/40">
-            {loading ? (
-              <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-16 rounded-xl" /><div className="skln h-16 rounded-xl" /><span className="sr-only">Loading</span></div>
-            ) : rows.length === 0 ? (
-              <p className="p-5 text-[12.5px] text-slate-400">{templates.length === 0 ? "No templates yet. Create them in the Templates tab." : "No templates match your search."}</p>
-            ) : (
-              <div className="p-2.5 space-y-1.5">
-                {rows.map((t) => {
-                  const on = active?.id === t.id;
-                  const sent = t.stats?.sent || 0;
-                  return (
-                    <button
-                      key={t.id}
-                      onClick={() => setActiveId(t.id)}
-                      onDoubleClick={() => onPick(t)}
-                      className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${on ? "border-[#C94C1E] bg-white shadow-sm" : "border-slate-200 bg-white hover:bg-slate-50"}`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-[13px] font-bold text-slate-900 line-clamp-1 flex-1">{scrubVendorName(t.name)}</span>
-                        {t.temperature && <span className={`shrink-0 text-[9.5px] font-bold uppercase tracking-wider border rounded px-1.5 py-0.5 ${TEMP_PILL[t.temperature] || TEMP_PILL.unknown}`}>{t.temperature}</span>}
-                      </div>
-                      <p className="text-[11.5px] text-slate-500 line-clamp-1 mt-0.5">{scrubVendorName(t.subject) || "(no subject)"}</p>
-                      <div className="flex items-center gap-2 mt-1.5 text-[10.5px] text-slate-400">
-                        {sent > 0 ? <span className="tabular-nums">{sent.toLocaleString()} sent · {(t.stats?.replies || 0).toLocaleString()} replies</span> : <span>Not sent yet</span>}
-                        {t.updatedAt && <><span>·</span><span>{relativeDay(t.updatedAt)}</span></>}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-col min-h-0 min-w-0">
-            {!active ? (
-              <div className="flex-1 grid place-items-center text-[13px] text-slate-400">Select a template to preview it.</div>
-            ) : (
-              <>
-                <div className="px-6 py-4 border-b border-slate-100">
-                  <h3 className="text-[15px] font-bold text-slate-900">{scrubVendorName(active.name)}</h3>
-                  <div className="flex items-center gap-2 mt-1.5 flex-wrap text-[11.5px] text-slate-500">
-                    {(active.stats?.sent || 0) > 0 && <span className="tabular-nums">{(active.stats?.sent || 0).toLocaleString()} sent · {(active.stats?.replies || 0).toLocaleString()} replies · {(active.stats?.positive || 0).toLocaleString()} positive</span>}
-                    {active.linkedCampaigns && active.linkedCampaigns.length > 0 && (
-                      <span className="inline-flex items-center gap-1 text-slate-400">· used in {active.linkedCampaigns.length} campaign{active.linkedCampaigns.length === 1 ? "" : "s"}</span>
-                    )}
-                  </div>
-                </div>
-                <div className="flex-1 overflow-auto px-6 py-5">
-                  <div className="rounded-xl border border-slate-200 overflow-hidden">
-                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-100 text-[12.5px]">
-                      <span className="text-slate-400">Subject:&nbsp;</span>
-                      <span className="font-semibold text-slate-900" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(scrubVendorName(active.subject) || "(no subject)", "chips") }} />
-                    </div>
-                    <div className="px-4 py-4 text-[13px] leading-relaxed text-slate-800 bg-white" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(active.body || "", "chips") || "<p class='text-slate-400'>This template has no body.</p>" }} />
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
+    <div className="fixed inset-0 z-[80] bg-white flex flex-col">
+      <header className="px-5 py-3 border-b border-slate-200 flex items-center gap-3 shrink-0">
+        <span className="w-9 h-9 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center shrink-0"><Layers size={17} /></span>
+        <div className="min-w-0">
+          <h2 className="text-[15.5px] font-bold text-slate-900 leading-tight">Choose a template</h2>
+          <p className="text-[11.5px] text-slate-500">Browse the library, preview the email, then apply it to this step.</p>
         </div>
 
-        <footer className="px-6 py-3.5 border-t border-slate-100 flex items-center justify-between gap-3">
-          <span className="text-[12.5px] text-slate-500">{rows.length.toLocaleString()} of {templates.length.toLocaleString()} template{templates.length === 1 ? "" : "s"}</span>
-          <div className="flex items-center gap-2">
-            <button onClick={onClose} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
-            <button onClick={() => active && onPick(active)} disabled={!active} className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg">
-              <Check size={14} /> Use this template
-            </button>
-          </div>
-        </footer>
+        <div className="relative flex-1 min-w-[200px] max-w-md ml-4">
+          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search by name, subject or body…"
+            className="w-full pl-8 pr-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:bg-white"
+          />
+        </div>
+        <div className="inline-flex items-center rounded-lg border border-slate-200 p-0.5 shrink-0">
+          {(["all", "hot", "mild", "cold"] as const).map((k) => (
+            <button key={k} onClick={() => setTemp(k)} className={`px-2.5 py-1 text-[12px] font-semibold rounded-md capitalize transition-colors ${temp === k ? "bg-[#C94C1E] text-white" : "text-slate-600 hover:bg-slate-50"}`}>{k}</button>
+          ))}
+        </div>
+        <select value={sort} onChange={(e) => setSort(e.target.value as "recent" | "sent" | "name")} className="shrink-0 px-2.5 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]">
+          <option value="recent">Recently updated</option>
+          <option value="sent">Most sent</option>
+          <option value="name">Name (A–Z)</option>
+        </select>
+        {isFiltering && (
+          <button
+            onClick={() => { setQ(""); setTemp("all"); setFolderFilter("all"); setActiveShelf(null); }}
+            className="shrink-0 inline-flex items-center gap-1 px-2.5 py-2 text-[12px] font-semibold text-slate-500 hover:text-[#C94C1E] hover:bg-[#FEF3EE] rounded-lg"
+          >
+            Clear <X size={12} />
+          </button>
+        )}
+        <button onClick={onClose} title="Close (Esc)" className="shrink-0 p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={18} /></button>
+      </header>
+
+      <div className="flex-1 flex min-h-0">
+        <TemplateRail
+          groupBy={groupBy}
+          setGroupBy={setGroupBy}
+          shelves={shelves}
+          activeShelf={activeShelf}
+          setActiveShelf={setActiveShelf}
+          overviewCount={searched.length}
+          folders={folders}
+          folderFilter={folderFilter}
+          setFolderFilter={setFolderFilter}
+          unfiledCount={unfiledCount}
+          totalCount={templates.length}
+        />
+
+        <div className="w-[360px] shrink-0 border-r border-slate-200 overflow-y-auto bg-white">
+          {loading ? (
+            <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-16 rounded-xl" /><div className="skln h-16 rounded-xl" /><span className="sr-only">Loading</span></div>
+          ) : rows.length === 0 ? (
+            <p className="p-5 text-[12.5px] text-slate-400">{templates.length === 0 ? "No templates yet. Create them in the Templates tab." : "No templates match these filters."}</p>
+          ) : (
+            <div className="p-2.5 space-y-1.5">
+              {rows.map((t) => {
+                const on = active?.id === t.id;
+                const sent = t.stats?.sent || 0;
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => setActiveId(t.id)}
+                    onDoubleClick={() => onPick(t)}
+                    className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${on ? "border-[#C94C1E] bg-[#FEF3EE]/40 shadow-sm" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-[13px] font-bold text-slate-900 line-clamp-1 flex-1">{scrubVendorName(t.name)}</span>
+                      {t.temperature && <span className={`shrink-0 text-[9.5px] font-bold uppercase tracking-wider border rounded px-1.5 py-0.5 ${TEMP_PILL[t.temperature] || TEMP_PILL.unknown}`}>{t.temperature}</span>}
+                    </div>
+                    <p className="text-[11.5px] text-slate-500 line-clamp-1 mt-0.5">{scrubVendorName(t.subject) || "(no subject)"}</p>
+                    <div className="flex items-center gap-2 mt-1.5 text-[10.5px] text-slate-400">
+                      {sent > 0 ? <span className="tabular-nums">{sent.toLocaleString()} sent · {(t.stats?.replies || 0).toLocaleString()} replies</span> : <span>Not sent yet</span>}
+                      {t.updatedAt && <><span>·</span><span>{relativeDay(t.updatedAt)}</span></>}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-slate-50/40">
+          {!active ? (
+            <div className="flex-1 grid place-items-center text-[13px] text-slate-400">Select a template to preview it.</div>
+          ) : (
+            <>
+              <div className="px-6 py-4 border-b border-slate-200 bg-white">
+                <h3 className="text-[15px] font-bold text-slate-900">{scrubVendorName(active.name)}</h3>
+                <div className="flex items-center gap-2 mt-1.5 flex-wrap text-[11.5px] text-slate-500">
+                  {(active.stats?.sent || 0) > 0 && <span className="tabular-nums">{(active.stats?.sent || 0).toLocaleString()} sent · {(active.stats?.replies || 0).toLocaleString()} replies · {(active.stats?.positive || 0).toLocaleString()} positive</span>}
+                  {active.linkedCampaigns && active.linkedCampaigns.length > 0 && (
+                    <span className="inline-flex items-center gap-1 text-slate-400">· used in {active.linkedCampaigns.length} campaign{active.linkedCampaigns.length === 1 ? "" : "s"}</span>
+                  )}
+                </div>
+              </div>
+              <div className="flex-1 overflow-auto px-6 py-5">
+                <div className="max-w-3xl mx-auto rounded-xl border border-slate-200 overflow-hidden bg-white shadow-sm">
+                  <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-100 text-[12.5px]">
+                    <span className="text-slate-400">Subject:&nbsp;</span>
+                    <span className="font-semibold text-slate-900" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(scrubVendorName(active.subject) || "(no subject)", "chips") }} />
+                  </div>
+                  <div className="px-5 py-5 text-[13px] leading-relaxed text-slate-800 bg-white" dangerouslySetInnerHTML={{ __html: templateBodyToHtml(active.body || "", "chips") || "<p class='text-slate-400'>This template has no body.</p>" }} />
+                </div>
+              </div>
+            </>
+          )}
+        </div>
       </div>
-    </>
+
+      <footer className="px-5 py-3 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+        <span className="text-[12.5px] text-slate-500">
+          {rows.length.toLocaleString()} of {templates.length.toLocaleString()} template{templates.length === 1 ? "" : "s"}
+          {activeShelf && <span className="text-slate-400"> · {activeShelf}</span>}
+        </span>
+        <div className="flex items-center gap-2">
+          <button onClick={onClose} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
+          <button onClick={() => active && onPick(active)} disabled={!active} className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg">
+            <Check size={14} /> Use this template
+          </button>
+        </div>
+      </footer>
+    </div>
   );
 }
 
@@ -1002,11 +1157,30 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
   const [tplLoading, setTplLoading] = useState(false);
   const [tplLoaded, setTplLoaded] = useState(false);
+  const [tplFolders, setTplFolders] = useState<TemplateFolder[]>([]);
+
+  // Personal folders power the "My folders" rail; a failure here just means the
+  // rail shows no folders — it must never block the picker from opening.
+  async function loadFolders() {
+    try {
+      const res = await fetch(`/api/templates/folders?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
+      const json = await res.json();
+      if (res.ok && Array.isArray(json.folders)) {
+        setTplFolders(json.folders.map((f: { id?: string; name?: string; color?: string; templateIds?: string[] }) => ({
+          id: String(f.id || ""),
+          name: f.name || "Untitled folder",
+          color: f.color || "",
+          templateIds: Array.isArray(f.templateIds) ? f.templateIds.map(String) : [],
+        })));
+      }
+    } catch { /* rail degrades to no folders */ }
+  }
 
   useEffect(() => { onChange(steps); }, [steps, onChange]);
 
   async function loadTemplates() {
     if (tplLoaded) return;
+    void loadFolders();
     setTplLoading(true);
     try {
       const res = await fetch(`/api/templates?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`);
@@ -1020,6 +1194,9 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
         status: t.status || "",
         temperature: t.temperature || "",
         updatedAt: t.updatedAt || "",
+        tags: Array.isArray(t.tags) ? t.tags : [],
+        persona: t.persona || "",
+        segment: t.segment || "",
         stats: t.stats || {},
         linkedCampaigns: t.linkedCampaigns || [],
       })));
@@ -1189,6 +1366,7 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
       {tplOpen && (
         <TemplatePickerModal
           templates={templates}
+          folders={tplFolders}
           loading={tplLoading}
           onPick={(t) => applyTemplate(t)}
           onClose={() => setTplOpen(false)}
