@@ -1688,3 +1688,18 @@ export async function deleteCampaignLead(campaignId: string, leadId: string): Pr
     throw new Error(`Delete failed (${res.status})${text ? `: ${text.slice(0, 200)}` : ""}`);
   }
 }
+
+// Cache-ONLY read of a campaign's analytics (L1 memory, then the durable L2 cache).
+// Never hits the sending platform, so a DB-first request path can reconcile against the
+// exact numbers the campaign cards render without breaking the no-live-calls rule.
+export async function getCachedCampaignAnalytics(campaignId: string | number): Promise<Record<string, unknown> | null> {
+  const path = `/campaigns/${encodeURIComponent(String(campaignId))}/analytics`;
+  const mem = responseCache.get(path);
+  if (mem && mem.value && typeof mem.value === "object") return mem.value as Record<string, unknown>;
+  try {
+    await connectDB();
+    const stored = await SmartleadCache.findOne({ path }).lean<{ data: unknown }>();
+    if (stored?.data && typeof stored.data === "object") return stored.data as Record<string, unknown>;
+  } catch { /* cache miss — caller falls back to the snapshot */ }
+  return null;
+}
