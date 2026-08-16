@@ -51,6 +51,11 @@ async function getBrowser() {
   if (_browserLaunchFailed) throw new Error('Browser engine unavailable');
 
   const isServerless = !!(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.LAMBDA_TASK_ROOT);
+  try {
+    const fsMod = require('fs');
+    const execPath = process.env.PUPPETEER_EXECUTABLE_PATH || '';
+    console.warn(`[getBrowser] launching — execPath=${execPath || '(unset)'} exists=${execPath ? fsMod.existsSync(execPath) : 'n/a'} serverless=${isServerless}`);
+  } catch {}
 
   // ── Serverless (Vercel/Lambda): puppeteer-core + @sparticuz/chromium + stealth ──
   if (isServerless) {
@@ -97,14 +102,14 @@ async function getBrowser() {
       args: BROWSER_ARGS,
     });
     return _browser;
-  } catch {}
+  } catch (e) { console.warn('[getBrowser] puppeteer-extra failed:', e && e.message); }
 
   // ── Fallback: plain puppeteer ──
   try {
     const puppeteer = require('puppeteer');
     _browser = await puppeteer.launch({ headless: true, args: BROWSER_ARGS });
     return _browser;
-  } catch {}
+  } catch (e) { console.warn('[getBrowser] puppeteer failed:', e && e.message); }
 
   // ── Last resort: puppeteer-core + @sparticuz/chromium (non-serverless) ──
   if (!isServerless) {
@@ -118,7 +123,7 @@ async function getBrowser() {
         headless: chromium.headless,
       });
       return _browser;
-    } catch {}
+    } catch (e) { console.warn('[getBrowser] puppeteer-core+chromium failed:', e && e.message); }
   }
 
   // Mark as permanently failed (puppeteer not installed) so we don't retry on every request
