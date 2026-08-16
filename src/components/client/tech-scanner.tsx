@@ -1,9 +1,8 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { Search, Loader2, Globe, AlertTriangle, Crosshair, RefreshCw } from "lucide-react";
-import { PageLoader } from "@/components/page-loader";
-import { techIconUrl } from "@/lib/techscan/tech-icons";
+import { Globe, Loader2, Radar, RotateCcw } from "lucide-react";
+import { techIconUrl, sortTechCategories } from "@/lib/techscan/tech-icons";
 
 type Tech = { name: string; category?: string; color?: string };
 type Meta = {
@@ -19,67 +18,86 @@ type ScanResponse = {
   companyMeta?: Meta; blocked?: boolean; message?: string; error?: string;
 };
 
-const CAT_COLORS = ["#C94C1E", "#E08A3C", "#8B5E34", "#5B8DEF", "#3FA796", "#A855F7", "#EC4899", "#0EA5E9", "#84CC16", "#F43F5E", "#6366F1", "#14B8A6"];
+const RING_COLORS = ["#C94C1E", "#3B82F6", "#8B5CF6", "#10B981", "#F59E0B", "#EC4899", "#6366F1", "#0EA5E9", "#F97316", "#14B8A6", "#A855F7", "#EF4444", "#64748B", "#84CC16", "#06B6D4"];
 
-function brandNameOf(domain: string): string {
-  const first = (domain || "").split(".")[0] || domain || "";
-  return first.charAt(0).toUpperCase() + first.slice(1);
+const NO_SPLIT = new Set(["nykaa", "myntra", "meesho", "zepto", "swiggy", "zomato", "flipkart", "snapdeal", "paytm", "razorpay", "phonepe", "groww", "cred", "pepperfry", "lenskart", "bewakoof", "ajio", "mamaearth", "mokobara", "caratlane", "shopclues", "oneplus", "realme", "urbancompany", "makemytrip", "policybazaar", "ixigo", "rapido", "dunzo", "bigbasket", "blinkit", "jiomart", "hotstar", "unacademy", "vedantu", "curefit", "wakefit", "atomberg", "portronics", "zebronics", "furlenco", "bluestone", "minimalist", "boldfit"]);
+const SPLIT_SUFFIXES = new Set(["shop", "store", "mart", "hub", "club", "box", "lab", "labs", "studio", "house", "home", "world", "zone", "tech", "digital", "online", "global", "india", "express", "market", "fashion", "style", "wear", "clothing", "beauty", "skin", "care", "hair", "health", "wellness", "fitness", "food", "foods", "kitchen", "cafe", "coffee", "organic", "fresh", "farm", "baby", "kids", "pet", "life", "lifestyle", "living", "decor", "gold", "jewel", "auto", "car", "bike", "travel", "pay", "money", "capital", "bank", "learn", "academy", "game", "play", "sport", "media", "news", "basket", "cart", "bag", "kart", "shoes", "cosmetics", "goods", "garden", "tools", "works", "craft", "crafts", "bazaar", "direct", "brand", "brands", "point", "centre", "center", "space", "place", "lane", "street", "corner", "way", "base", "desk", "nest", "room", "yard", "land", "deals", "picks", "spot", "stop", "eats", "glow", "leaf", "root", "bloom", "berry", "mint", "luxe", "loom", "thread", "stitch", "print", "prints", "wrap", "pack", "packs"]);
+const SPLIT_PREFIXES = new Set(["smart", "fast", "easy", "quick", "super", "big", "new", "first", "best", "top", "pro", "blue", "green", "red", "black", "white", "star", "sun", "urban", "city", "royal", "king", "queen", "daily", "fresh", "happy", "little", "tiny", "mini", "mega", "pure", "true", "real", "open", "free", "clean", "clear", "fine", "flat", "cool", "wild", "bold", "brave", "ever", "lucky", "golden", "silver", "country", "native", "modern", "classic", "vintage", "pocket", "simple"]);
+
+function domainToName(domain: string): string {
+  let base = (domain || "").replace(/^www\d*\./, "").split(".")[0] || "";
+  if (!base) return "";
+  const prefixMatch = /^(with|get|try|use|go|hey|the|my|our|join|meet|hello)(?=[a-z]{3,})/i.exec(base);
+  if (prefixMatch && base.length > prefixMatch[1].length + 2) base = base.slice(prefixMatch[1].length);
+  const l = base.toLowerCase();
+  if (base.includes("-") || base.includes("_")) {
+    return base.split(/[-_]/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  }
+  if (NO_SPLIT.has(l) || base.length <= 6) return base.charAt(0).toUpperCase() + base.slice(1);
+  let bestSplit: [string, string] | null = null;
+  let bestScore = 0;
+  for (let i = 3; i < l.length - 2; i++) {
+    const left = l.slice(0, i), right = l.slice(i);
+    const rightIsSuffix = SPLIT_SUFFIXES.has(right);
+    const leftIsPrefix = SPLIT_PREFIXES.has(left);
+    if (!rightIsSuffix && !leftIsPrefix) continue;
+    const score = (rightIsSuffix ? right.length * 3 : 0) + (leftIsPrefix ? left.length : 0);
+    if (score > bestScore) { bestScore = score; bestSplit = [left, right]; }
+  }
+  if (bestSplit) return bestSplit.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  return base.charAt(0).toUpperCase() + base.slice(1);
 }
 
-function storeChip(band?: string, raw?: number): string | null {
-  if (!band || band === "Unknown") return null;
-  if (band === "Online") return "Online only";
-  return raw && raw > 0 ? `${raw} stores` : `${band} stores`;
+function formatStores(band?: string, rawCount?: number): string {
+  if (!band || band === "Online" || band === "Online Only" || band === "Unknown") return band || "Unknown";
+  if (rawCount && rawCount > 0) return `${band} (${rawCount} stores)`;
+  return band;
 }
 
-function TechIcon({ name, size = 34 }: { name: string; size?: number }) {
+function TechCard({ tech }: { tech: Tech }) {
   const [failed, setFailed] = useState(false);
-  const src = techIconUrl(name);
+  const src = techIconUrl(tech.name);
   return (
-    <span
-      className="rounded-full bg-white border border-slate-200/80 flex items-center justify-center overflow-hidden shrink-0"
-      style={{ width: size, height: size }}
-    >
-      {src && !failed ? (
-        <img src={src} alt="" width={size - 14} height={size - 14} className="object-contain" onError={() => setFailed(true)} />
-      ) : (
-        <span className="text-[10.5px] font-bold text-slate-400">{name.slice(0, 2).toUpperCase()}</span>
-      )}
-    </span>
+    <div className="relative flex items-center gap-3 px-4 py-4 bg-white border-l-[3px] border-l-transparent hover:bg-slate-50 transition-colors">
+      <div className="w-[36px] h-[36px] min-w-[36px] rounded-full flex items-center justify-center flex-shrink-0 bg-slate-50">
+        {src && !failed && (
+          <img src={src} alt="" className="w-[20px] h-[20px] object-contain rounded" onError={() => setFailed(true)} />
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="text-[13px] font-semibold truncate text-slate-800">{tech.name}</div>
+        <div className="text-[11px] text-slate-400 truncate">{tech.category}</div>
+      </div>
+    </div>
   );
 }
 
-function SiteFavicon({ domain }: { domain: string }) {
-  const [idx, setIdx] = useState(0);
-  const sources = [
-    `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`,
-    `https://icon.horse/icon/${domain}`,
-  ];
-  if (!domain || idx >= sources.length) {
-    return (
-      <span className="w-[58px] h-[58px] rounded-2xl bg-[#FEF3EE] border border-[#FBBA93] flex items-center justify-center shrink-0">
-        <span className="text-[18px] font-bold text-[#C94C1E]">{brandNameOf(domain).slice(0, 1) || "?"}</span>
-      </span>
-    );
-  }
+function BrandFavicon({ domain, className }: { domain: string; className: string }) {
+  const [hidden, setHidden] = useState(false);
+  if (hidden || !domain) return null;
   return (
-    <span className="w-[58px] h-[58px] rounded-2xl bg-white border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden">
-      <img src={sources[idx]} alt="" width={36} height={36} className="object-contain" onError={() => setIdx((i) => i + 1)} />
-    </span>
+    <img
+      src={`https://www.google.com/s2/favicons?domain=${domain}&sz=64`}
+      alt=""
+      className={className}
+      onError={() => setHidden(true)}
+    />
   );
 }
 
 export default function TechScanner({ actorEmail, initialDomain = "" }: { actorEmail: string; initialDomain?: string }) {
-  const [input, setInput] = useState(initialDomain);
+  const [scanInput, setScanInput] = useState(initialDomain);
+  const [scanDomain, setScanDomain] = useState("");
   const [scanning, setScanning] = useState(false);
-  const [data, setData] = useState<ScanResponse | null>(null);
-  const [error, setError] = useState("");
+  const [scanResult, setScanResult] = useState<ScanResponse | null>(null);
+  const [scanError, setScanError] = useState("");
   const [activeCat, setActiveCat] = useState<string | null>(null);
 
-  const run = useCallback(async (refresh: boolean) => {
-    const url = input.trim();
+  const runScan = useCallback(async (raw: string, refresh = false) => {
+    const url = (raw || "").trim();
     if (!url) return;
-    setScanning(true); setError(""); setActiveCat(null); if (!refresh) setData(null);
+    const clean = url.replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
+    setScanning(true); setScanError(""); setActiveCat(null); setScanDomain(clean); setScanResult(null);
     try {
       const res = await fetch("/api/tech-scan", {
         method: "POST",
@@ -87,214 +105,211 @@ export default function TechScanner({ actorEmail, initialDomain = "" }: { actorE
         body: JSON.stringify({ url, actor: actorEmail, refresh }),
       });
       const json: ScanResponse = await res.json();
-      if (!res.ok) { setError(json.error || "Scan failed"); return; }
-      setData(json);
+      if (!res.ok) { setScanError(json.error || "Scan failed"); return; }
+      setScanResult(json);
+      if (json.domain) setScanDomain(json.domain);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error");
+      setScanError(e instanceof Error ? e.message : "Network error");
     } finally {
       setScanning(false);
     }
-  }, [input, actorEmail]);
+  }, [actorEmail]);
 
-  const meta = data?.companyMeta || {};
-  const techs = useMemo(() => data?.technologies || [], [data?.technologies]);
-
-  const groups = useMemo(() => {
-    const m = new Map<string, Tech[]>();
-    for (const t of techs) {
+  const visibleTechs = useMemo(() => scanResult?.technologies || [], [scanResult]);
+  const grouped = useMemo(() => {
+    const acc: Record<string, Tech[]> = {};
+    for (const t of visibleTechs) {
       const c = t.category || "Other";
-      if (!m.has(c)) m.set(c, []);
-      m.get(c)!.push(t);
+      if (!acc[c]) acc[c] = [];
+      acc[c].push(t);
     }
-    return [...m.entries()]
-      .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
-      .map(([name, list], i) => ({ name, list, color: CAT_COLORS[i % CAT_COLORS.length] }));
-  }, [techs]);
+    return acc;
+  }, [visibleTechs]);
+  const categories = useMemo(() => sortTechCategories(grouped), [grouped]);
+  const filteredCats = activeCat ? categories.filter((c) => c === activeCat) : categories;
+  const allTechs = filteredCats.flatMap((cat) => grouped[cat]);
+  const totalTech = visibleTechs.length;
+  const meta = scanResult?.companyMeta;
 
-  const chips = useMemo(() => {
-    const loc = [meta.city, meta.state].filter(Boolean).join(", ");
-    return [
-      meta.category,
-      meta.subCategory && meta.subCategory !== "General" ? meta.subCategory : null,
-      meta.region ? (loc ? `${meta.region} · ${loc}` : meta.region) : null,
-      storeChip(meta.offlineStores, meta.storeRawCount),
-      meta.businessModel,
-      meta.appPresence && meta.appPresence !== "No App" ? meta.appPresence : null,
-      meta.monthlyVisitsFormatted ? `${meta.monthlyVisitsFormatted} MAU` : null,
-    ].filter(Boolean) as string[];
-  }, [meta]);
-
-  const shownGroups = activeCat ? groups.filter((g) => g.name === activeCat) : groups;
-  const shownTechs = shownGroups.flatMap((g) => g.list);
-
-  const RING = 176, STROKE = 15;
-  const radius = (RING - STROKE) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const gap = groups.length > 1 ? 5 : 0;
-  let cursor = 0;
-  const arcs = groups.map((g) => {
-    const len = Math.max(1, (g.list.length / Math.max(1, techs.length)) * circumference - gap);
-    const arc = { color: g.color, len, offset: cursor, name: g.name };
-    cursor += len + gap;
-    return arc;
-  });
-
-  const domain = data?.domain || (data?.url || "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const donutData = categories.map((cat, i) => ({ name: cat, count: grouped[cat].length, color: RING_COLORS[i % RING_COLORS.length] }));
+  const circumference = 2 * Math.PI * 54;
+  let donutOffset = 0;
 
   return (
-    <div className="space-y-4">
-      <section>
-        <div className="flex items-center gap-2">
-          <Search size={18} className="text-[#C94C1E]" />
-          <h2 className="text-[18px] font-bold text-slate-900">Tech Scanner</h2>
-        </div>
-        <p className="text-[11.5px] text-slate-500 mt-0.5">
-          Scan any website for its technology stack, category, region, store footprint and monthly traffic.
-        </p>
-      </section>
-
-      <div className="bg-white border border-slate-200 rounded-xl p-4">
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative flex-1 min-w-[260px]">
-            <Globe size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !scanning) void run(false); }}
-              placeholder="Enter a website — e.g. nykaa.com"
-              className="w-full pl-9 pr-3 py-2.5 text-[13.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] focus:ring-2 focus:ring-[#C94C1E]/10"
-            />
+    <div className="space-y-5">
+      <div className="bg-white border border-slate-200 rounded-2xl p-5">
+        <form onSubmit={(e) => { e.preventDefault(); void runScan(scanInput); }} className="flex items-center gap-3">
+          <div className="flex-shrink-0 text-slate-400">
+            <Globe size={18} />
           </div>
-          <button
-            onClick={() => void run(false)}
-            disabled={scanning || !input.trim()}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg"
-          >
-            {scanning ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />} {scanning ? "Scanning…" : "Scan"}
-          </button>
-          {data && !scanning && (
+          <input
+            type="text"
+            value={scanInput}
+            onChange={(e) => setScanInput(e.target.value)}
+            placeholder="Enter domain — e.g. mamaearth.in"
+            className="flex-1 bg-transparent outline-none text-[14px] text-slate-900 placeholder:text-slate-400 min-w-0"
+          />
+          {scanResult && !scanning && (
             <button
-              onClick={() => void run(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2.5 text-[12.5px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"
+              type="button"
+              onClick={() => void runScan(scanDomain, true)}
               title="Ignore cached results and scan again"
+              className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-semibold text-slate-500 border border-slate-200 hover:bg-slate-50 transition-colors"
             >
-              <RefreshCw size={13} /> Rescan
+              <RotateCcw size={14} /> Rescan
             </button>
           )}
-        </div>
-        {error && <p className="mt-3 text-[12.5px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{error}</p>}
+          <button
+            type="submit"
+            disabled={!scanInput.trim() || scanning}
+            className="flex-shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#b5431a] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          >
+            {scanning ? <Loader2 size={15} className="animate-spin" /> : <Radar size={15} />}
+            {scanning ? "Scanning..." : "Scan"}
+          </button>
+        </form>
       </div>
 
-      {scanning && !data && <PageLoader label="Scanning website" />}
+      {scanning && !scanResult && (
+        <div className="flex flex-col items-center py-16">
+          <div className="relative w-12 h-12 mb-4">
+            <div className="absolute inset-0 rounded-full border-[2.5px] border-slate-200" />
+            <div className="absolute inset-0 rounded-full border-[2.5px] border-transparent border-t-[#C94C1E] animate-spin" />
+          </div>
+          <p className="text-[14px] font-semibold text-slate-700">Scanning {scanDomain}</p>
+          <p className="text-[12px] text-slate-400 mt-1">Detecting technologies and company info...</p>
+        </div>
+      )}
 
-      {data && (
-        <>
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-            <div className="grid grid-cols-1 md:grid-cols-[300px_1fr]">
-              <div className="flex flex-col items-center justify-center py-9 px-6 border-b md:border-b-0 md:border-r border-slate-200">
-                <div className="relative" style={{ width: RING, height: RING }}>
-                  <svg width={RING} height={RING} viewBox={`0 0 ${RING} ${RING}`} style={{ transform: "rotate(-90deg)" }}>
-                    <circle cx={RING / 2} cy={RING / 2} r={radius} fill="none" stroke="#F1F5F9" strokeWidth={STROKE} />
-                    {arcs.map((a) => (
-                      <circle
-                        key={a.name}
-                        cx={RING / 2} cy={RING / 2} r={radius} fill="none"
-                        stroke={a.color} strokeWidth={STROKE} strokeLinecap="butt"
-                        strokeDasharray={`${a.len} ${Math.max(0, circumference - a.len)}`}
-                        strokeDashoffset={-a.offset}
-                        opacity={activeCat && activeCat !== a.name ? 0.2 : 1}
-                        style={{ transition: "opacity .15s" }}
-                      />
-                    ))}
+      {scanError && !scanning && (
+        <div className="text-center py-12">
+          <p className="text-[14px] font-semibold text-slate-700 mb-1">Scan failed</p>
+          <p className="text-[12px] text-slate-400 mb-4">{scanError}</p>
+          <button onClick={() => void runScan(scanDomain || scanInput)} className="px-4 py-2 rounded-lg text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#b5431a] transition-colors">Retry</button>
+        </div>
+      )}
+
+      {scanResult && !scanning && (
+        <div className="space-y-5">
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="flex flex-col sm:flex-row">
+              <div className="sm:w-[220px] flex-shrink-0 flex flex-col items-center justify-center py-6 px-4 bg-slate-50/50 border-b sm:border-b-0 sm:border-r border-slate-100">
+                <div className="relative w-[130px] h-[130px]">
+                  <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
+                    {totalTech === 0 && <circle cx="60" cy="60" r="54" fill="none" stroke="#e2e8f0" strokeWidth="10" />}
+                    {donutData.map((seg) => {
+                      const segLen = (seg.count / totalTech) * circumference;
+                      const gap = 2;
+                      const d = (
+                        <circle
+                          key={seg.name} cx="60" cy="60" r="54" fill="none" stroke={seg.color}
+                          strokeWidth={activeCat && activeCat !== seg.name ? "6" : "10"}
+                          strokeDasharray={`${Math.max(0, segLen - gap)} ${circumference - segLen + gap}`}
+                          strokeDashoffset={-donutOffset} strokeLinecap="round"
+                          className="transition-all duration-300 cursor-pointer"
+                          style={{ opacity: activeCat && activeCat !== seg.name ? 0.2 : 1 }}
+                          onClick={() => setActiveCat(activeCat === seg.name ? null : seg.name)}
+                        />
+                      );
+                      donutOffset += segLen;
+                      return d;
+                    })}
                   </svg>
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-[40px] font-bold text-slate-900 leading-none tracking-[-0.03em]">{data.count || 0}</span>
-                    <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400 mt-2">Techs</span>
+                    <span className="text-[28px] font-black text-slate-800 tabular-nums leading-none">{totalTech}</span>
+                    <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-widest mt-1">Techs</span>
                   </div>
                 </div>
-                <p className="mt-6 text-[10.5px] font-bold uppercase tracking-[0.22em] text-slate-400">
-                  {groups.length} {groups.length === 1 ? "Category" : "Categories"}
-                </p>
+                <div className="mt-3 text-center">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{categories.length} categories</p>
+                </div>
               </div>
 
-              <div className="p-6">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-4 min-w-0">
-                    <SiteFavicon domain={domain} />
-                    <div className="min-w-0">
-                      <h3 className="text-[26px] font-bold tracking-[-0.025em] text-slate-900 leading-tight truncate">{brandNameOf(domain)}</h3>
-                      <p className="text-[13px] text-slate-400 truncate">{domain}</p>
+              <div className="flex-1 p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-3">
+                    <BrandFavicon domain={scanDomain} className="w-9 h-9 rounded-xl border border-slate-200/60" />
+                    <div>
+                      <h3 className="text-[16px] font-bold text-slate-800 leading-tight">{domainToName(scanDomain)}</h3>
+                      <p className="text-[11px] text-slate-400">{scanDomain}</p>
                     </div>
                   </div>
                   <button
-                    onClick={() => { setData(null); setInput(""); setError(""); setActiveCat(null); }}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-slate-500 hover:text-[#C94C1E] hover:bg-[#FEF3EE] rounded-lg transition-colors"
+                    onClick={() => { setScanResult(null); setScanDomain(""); setScanInput(""); setScanError(""); setActiveCat(null); }}
+                    className="text-[11px] font-medium text-slate-400 hover:text-[#C94C1E] flex items-center gap-1 transition-colors"
                   >
-                    <Crosshair size={13} /> New scan
+                    <Radar size={12} /> New scan
                   </button>
                 </div>
 
-                {chips.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mt-6">
-                    {chips.map((c) => (
-                      <span key={c} className="text-[12.5px] font-semibold text-slate-700 bg-slate-50 border border-slate-200 px-3.5 py-2 rounded-lg">{c}</span>
+                {meta && (
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    {[
+                      meta.category, meta.subCategory,
+                      meta.region,
+                      meta.offlineStores !== "Online" && meta.offlineStores !== "Unknown" ? `${formatStores(meta.offlineStores, meta.storeRawCount)} stores` : null,
+                      meta.businessModel, meta.appPresence !== "No App" ? meta.appPresence : null,
+                      meta.monthlyVisitsFormatted ? `${meta.monthlyVisitsFormatted}/mo` : null,
+                    ].filter(Boolean).map((v) => (
+                      <span key={v as string} className="text-[13px] font-semibold text-slate-600 bg-slate-100 px-3 py-1 rounded-lg border border-slate-200/60">{v}</span>
                     ))}
                   </div>
                 )}
 
-                {groups.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 mt-6 pt-5 border-t border-slate-100">
-                    {groups.map((g) => (
-                      <button
-                        key={g.name}
-                        onClick={() => setActiveCat(activeCat === g.name ? null : g.name)}
-                        title={activeCat === g.name ? "Show all technologies" : `Show only ${g.name}`}
-                        className={`inline-flex items-center gap-2 text-[12.5px] transition-opacity ${activeCat && activeCat !== g.name ? "opacity-35 hover:opacity-70" : ""}`}
-                      >
-                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: g.color }} />
-                        <span className="text-slate-600 font-medium">{g.name}</span>
-                        <span className="text-slate-400">{g.list.length}</span>
-                      </button>
-                    ))}
-                  </div>
+                {scanResult.blocked && (
+                  <p className="text-[11.5px] text-amber-700 bg-amber-50 border border-amber-200/70 rounded-lg px-3 py-2 mb-4">
+                    {scanResult.message || "This site blocks automated requests, so the technology list may be incomplete. Company details are still accurate."}
+                  </p>
                 )}
+
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  {donutData.slice(0, 8).map((seg) => (
+                    <button
+                      key={seg.name}
+                      onClick={() => setActiveCat(activeCat === seg.name ? null : seg.name)}
+                      className={`inline-flex items-center gap-1.5 text-[10px] transition-all ${activeCat === seg.name ? "font-bold text-slate-800" : "text-slate-500 hover:text-slate-700"}`}
+                    >
+                      <span className="w-[6px] h-[6px] rounded-full flex-shrink-0" style={{ backgroundColor: seg.color, opacity: activeCat && activeCat !== seg.name ? 0.3 : 1 }} />
+                      {seg.name} <span className="opacity-50">{seg.count}</span>
+                    </button>
+                  ))}
+                  {donutData.length > 8 && <span className="text-[10px] text-slate-400">+{donutData.length - 8} more</span>}
+                </div>
               </div>
             </div>
           </div>
 
-          {data.blocked && (
-            <p className="text-[12px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5 flex items-start gap-2">
-              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-              {data.message || "This site blocks automated requests, so the technology list may be incomplete. Company details above are still accurate."}
-            </p>
-          )}
-
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
-              <span className="text-[14px] font-bold text-slate-900">
-                {activeCat || "All Technologies"} <span className="font-semibold text-slate-300 ml-1.5">{shownTechs.length}</span>
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+              <span className="text-[13px] font-bold text-slate-700">
+                {activeCat || "All Technologies"} <span className="font-normal text-slate-400 ml-1">{allTechs.length}</span>
               </span>
               {activeCat && (
-                <button onClick={() => setActiveCat(null)} className="text-[12px] font-semibold text-[#C94C1E] hover:underline">Show all</button>
+                <button onClick={() => setActiveCat(null)} className="text-[10px] font-medium text-slate-400 hover:text-[#C94C1E] transition-colors">Clear filter</button>
               )}
             </div>
-            {shownTechs.length === 0 ? (
-              <p className="px-4 py-14 text-center text-[13px] text-slate-400">No technologies detected on this site.</p>
+
+            {allTechs.length === 0 ? (
+              <div className="text-center py-12">
+                <p className="text-[14px] text-slate-400">
+                  No technologies detected — the site may block bots or require JavaScript to load.
+                </p>
+                <button
+                  onClick={() => void runScan(scanDomain, true)}
+                  className="mt-4 px-5 py-2.5 rounded-xl text-[13px] font-semibold text-[#C94C1E] border border-[#C94C1E]/30 hover:bg-[#C94C1E]/5 transition-all"
+                >
+                  Retry scan
+                </button>
+              </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-px bg-slate-100">
-                {shownTechs.map((t, i) => (
-                  <div key={`${t.name}-${i}`} className="flex items-center gap-3 px-5 py-4 bg-white hover:bg-slate-50/70 transition-colors">
-                    <TechIcon name={t.name} />
-                    <span className="min-w-0">
-                      <span className="block text-[13.5px] font-bold text-slate-900 truncate">{t.name}</span>
-                      <span className="block text-[11.5px] text-slate-400 truncate">{t.category || "Other"}</span>
-                    </span>
-                  </div>
+              <div className="p-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-[1px] bg-slate-100 rounded-b-xl overflow-hidden">
+                {allTechs.map((tech, idx) => (
+                  <TechCard key={`${tech.name}-${tech.category}-${idx}`} tech={tech} />
                 ))}
               </div>
             )}
           </div>
-        </>
+        </div>
       )}
     </div>
   );
