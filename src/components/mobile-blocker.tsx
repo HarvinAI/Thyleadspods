@@ -6,8 +6,8 @@ export default function MobileBlocker() {
     <div className="lg:hidden fixed inset-0 z-[200] bg-gradient-to-br from-slate-50 via-white to-slate-100 flex items-center justify-center px-6">
       <div className="max-w-sm w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-8 text-center">
         <div className="flex items-center justify-center gap-2.5 mb-6">
-          <Image src="/logo.png" alt="Thyleads" width={28} height={28} className="rounded-lg" />
-          <span className="text-[13px] font-bold text-slate-900">Thyleads</span>
+          <Image src="/harvin-logo.svg" alt="Harvin" width={28} height={28} className="rounded-lg" />
+          <span className="text-[13px] font-bold text-slate-900">Harvin</span>
         </div>
         <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#C94C1E] to-[#A93D18] mx-auto flex items-center justify-center shadow-lg shadow-[#C94C1E]/20">
           <Laptop size={28} className="text-white" />

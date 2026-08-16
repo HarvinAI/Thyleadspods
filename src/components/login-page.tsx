@@ -230,7 +230,7 @@ export default function LoginPage() {
 
           <div className="relative z-10 flex items-center gap-4">
             <span className="text-white/90 text-xs font-semibold tracking-[0.2em] uppercase">
-              Thyleads
+              Harvin
             </span>
             <div className="h-[1px] w-12 bg-white/40" />
           </div>
@@ -250,8 +250,8 @@ export default function LoginPage() {
         <div className="flex-1 flex flex-col items-center p-8 lg:p-12 overflow-y-auto">
           <div className="w-full flex justify-center mb-auto pt-2">
             <div className="flex items-center gap-2.5">
-              <Image src="/logo.png" alt="Thyleads" width={32} height={32} className="rounded-lg" />
-              <span className="text-xl font-medium tracking-tight text-slate-900">Thyleads</span>
+              <Image src="/harvin-logo.svg" alt="Harvin" width={32} height={32} className="rounded-lg" />
+              <span className="text-xl font-medium tracking-tight text-slate-900">Harvin</span>
             </div>
           </div>
 

@@ -137,7 +137,7 @@ export default function InviteAcceptPage() {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xl shadow-slate-900/5 max-w-md w-full overflow-hidden">
         <div className="bg-linear-to-br from-[#FEF3EE] to-[#FDDECB] text-[#C94C1E] px-6 py-5">
           <p className="text-[11px] font-bold uppercase tracking-wider opacity-80 inline-flex items-center gap-1.5">
-            <Sparkles size={12} /> Thyleads dashboard
+            <Sparkles size={12} /> Harvin dashboard
           </p>
           <h1 className="text-xl font-bold mt-1">Welcome, {invite.name}</h1>
           <p className="text-sm opacity-90 mt-0.5">You&apos;ve been invited as <strong>{invite.role}</strong>.</p>
