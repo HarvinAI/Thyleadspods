@@ -83,15 +83,28 @@ export async function POST(req: NextRequest) {
     if (!email || senderDomains.has(domain)) continue;
 
     const derived = humanizeLocalPart(email);
+    const to = `${derived.first} ${derived.last}`.trim();
     if (!derived.first) {
       unfixable.push({ threadKey: t.threadKey, leadEmail: email, name: stored, reason: "address has no usable name" });
       continue;
     }
+    // Only overwrite when the address yields a name that actually reads as one. Addresses
+    // like fa1@, nakulb4@ or akash21052000singh@ derive to junk — writing that would be
+    // worse than the wrong-but-human name already stored, so leave those for a human.
+    if (/\d/.test(to)) {
+      unfixable.push({ threadKey: t.threadKey, leadEmail: email, name: stored, reason: "address derives to a name containing digits" });
+      continue;
+    }
+    if (derived.first.length < 2 || (derived.last && derived.last.length < 2)) {
+      unfixable.push({ threadKey: t.threadKey, leadEmail: email, name: stored, reason: "address derives to initials, not a name" });
+      continue;
+    }
+    if (norm(to) === stored) continue; // already correct
     repairs.push({
       threadKey: t.threadKey,
       leadEmail: email,
       from: `${t.leadFirstName || ""} ${t.leadLastName || ""}`.trim(),
-      to: `${derived.first} ${derived.last}`.trim(),
+      to,
     });
   }
 
