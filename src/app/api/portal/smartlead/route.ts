@@ -4,6 +4,12 @@ import Project from "@/lib/models/project";
 import { fetchAllCampaigns, fetchCampaignAnalytics, getCampaignReplyMetrics } from "@/lib/smartlead";
 import { isDemoProject, demoCampaigns } from "@/lib/demo-data";
 import { persistCampaignAnalytics } from "@/lib/campaign-analytics-store";
+import ClientCampaign from "@/lib/models/client-campaign";
+
+// How long a user-set status outranks the Smartlead list. Long enough to cover the
+// list's 2-minute cache plus their API's own propagation lag; short enough that a
+// status changed directly in Smartlead still wins soon after.
+const STATUS_GRACE_MS = 10 * 60_000;
 
 const EMPTY_TOTALS = {
   sent: 0, replies: 0, uniqueReplies: 0, positiveReplies: 0, bounces: 0, unsubscribes: 0,
@@ -86,6 +92,19 @@ export async function GET(req: NextRequest) {
     const all = await fetchAllCampaigns();
     const byId = new Map(all.map((c) => [String(c.id), c]));
 
+    // A status the user set in the last few minutes outranks whatever the (cached, and
+    // slightly lagging) Smartlead list reports. Every view that renders a campaign
+    // status reads this endpoint, so applying the override here fixes all of them at
+    // once instead of each screen doing its own reconciliation.
+    const recentlySet = await ClientCampaign.find({
+      smartleadCampaignId: { $in: unionIds.map(Number).filter(Number.isFinite) },
+      statusUpdatedAt: { $gte: new Date(Date.now() - STATUS_GRACE_MS) },
+    }).select("smartleadCampaignId status statusUpdatedAt").lean<Array<{ smartleadCampaignId?: number; status?: string }>>();
+    const pinnedStatus = new Map<string, string>();
+    for (const r of recentlySet) {
+      if (r.smartleadCampaignId != null && r.status) pinnedStatus.set(String(r.smartleadCampaignId), r.status);
+    }
+
     const settled = await Promise.all(unionIds.map(async (id) => {
       const meta = byId.get(id);
       try {
@@ -94,7 +113,7 @@ export async function GET(req: NextRequest) {
           ...stats,
           campaign_id: Number(id),
           name: meta?.name || stats.campaign_name || `Campaign ${id}`,
-          status: meta?.status || stats.campaign_status || "unknown",
+          status: pinnedStatus.get(id) || meta?.status || stats.campaign_status || "unknown",
           created_at: meta?.created_at,
           start_date: meta?.start_date,
           pinned: manualSet.has(id),

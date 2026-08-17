@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import CampaignsListSnapshot from "@/lib/models/campaigns-list-snapshot";
+import ClientCampaign from "@/lib/models/client-campaign";
 import { fetchAllCampaigns, fetchCampaignAnalytics, getCampaignReplyMetrics, mapLimited } from "@/lib/smartlead";
 
 const STALE_MS = 5 * 60_000;
@@ -36,8 +37,27 @@ type Row = {
   positiveReplyCount: number;
 };
 
+// A status set from the dashboard in the last few minutes outranks the Smartlead list,
+// which is cached for 2 minutes and lags its own writes. Mirrors the override in
+// /api/portal/smartlead so both campaign views agree the moment a status changes.
+const STATUS_GRACE_MS = 10 * 60_000;
+
+async function recentlySetStatuses(): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  try {
+    await connectDB();
+    const rows = await ClientCampaign.find({
+      statusUpdatedAt: { $gte: new Date(Date.now() - STATUS_GRACE_MS) },
+    }).select("smartleadCampaignId status").lean<Array<{ smartleadCampaignId?: number; status?: string }>>();
+    for (const r of rows) {
+      if (r.smartleadCampaignId != null && r.status) out.set(String(r.smartleadCampaignId), r.status);
+    }
+  } catch { /* fall back to the Smartlead value */ }
+  return out;
+}
+
 async function buildFreshSnapshot(): Promise<{ campaigns: Row[]; counts: Record<string, number> }> {
-  const campaigns = await fetchAllCampaigns();
+  const [campaigns, pinnedStatus] = await Promise.all([fetchAllCampaigns(), recentlySetStatuses()]);
   const rows = await mapLimited(campaigns, async (c) => {
     const id = c.id;
     if (id === undefined) return null;
@@ -48,7 +68,7 @@ async function buildFreshSnapshot(): Promise<{ campaigns: Row[]; counts: Record<
     return {
       id,
       name: c.name || `Campaign ${id}`,
-      status: (c.status || stats?.campaign_status || "unknown").toLowerCase(),
+      status: (pinnedStatus.get(String(id)) || c.status || stats?.campaign_status || "unknown").toLowerCase(),
       createdAt: c.created_at || null,
       sentCount: stats?.sent_count || 0,
       openCount: stats?.open_count || 0,
@@ -69,15 +89,18 @@ async function buildFreshSnapshot(): Promise<{ campaigns: Row[]; counts: Record<
     const bt = b.createdAt ? new Date(b.createdAt).getTime() : 0;
     return bt - at;
   });
-  const counts = {
-    all: filtered.length,
-    active: filtered.filter((c) => c.status === "active").length,
-    paused: filtered.filter((c) => c.status === "paused").length,
-    stopped: filtered.filter((c) => c.status === "stopped").length,
-    completed: filtered.filter((c) => c.status === "completed").length,
-    drafted: filtered.filter((c) => c.status === "drafted").length,
+  return { campaigns: filtered, counts: countByStatus(filtered) };
+}
+
+function countByStatus(rows: Row[]): Record<string, number> {
+  return {
+    all: rows.length,
+    active: rows.filter((c) => c.status === "active").length,
+    paused: rows.filter((c) => c.status === "paused").length,
+    stopped: rows.filter((c) => c.status === "stopped").length,
+    completed: rows.filter((c) => c.status === "completed").length,
+    drafted: rows.filter((c) => c.status === "drafted").length,
   };
-  return { campaigns: filtered, counts };
 }
 
 // Background refresher. Acquires a soft lock via `refreshingAt`. Fire-and-forget
@@ -165,9 +188,18 @@ export async function GET(req: NextRequest) {
     void refreshSnapshot();
   }
 
+  // The snapshot can be minutes old, so re-apply any status the user just set before
+  // serving it — otherwise pausing a campaign here shows the old badge until the
+  // snapshot rebuilds.
+  const pinnedStatus = await recentlySetStatuses();
+  const rows = (snapshot!.campaigns || []).map((c) => {
+    const pinned = pinnedStatus.get(String(c.id));
+    return pinned && pinned !== c.status ? { ...c, status: pinned } : c;
+  });
+
   return NextResponse.json({
-    campaigns: snapshot!.campaigns || [],
-    counts: snapshot!.counts || {},
+    campaigns: rows,
+    counts: pinnedStatus.size > 0 ? countByStatus(rows) : (snapshot!.counts || {}),
     source: isStale ? "stale" : "cache",
     refreshing: isStale,
     updatedAt: snapshot!.updatedAt?.toISOString?.() || null,

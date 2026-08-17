@@ -17,6 +17,10 @@ const ClientCampaignSchema = new Schema({
   month: { type: String, default: "" },
   year: { type: Number, default: 0 },
   status: { type: String, enum: ["planning", "active", "paused", "completed", "archived"], default: "planning" },
+  // When a human last set the status from the UI. Smartlead's campaign list is cached
+  // for 2 minutes and its own API lags a moment behind a status write, so within a short
+  // grace window the local value wins — otherwise a pause visibly flips back to Active.
+  statusUpdatedAt: { type: Date, default: null },
   owner: { type: String, default: "" },
   description: { type: String, default: "" },
   targetLeads: { type: Number, default: 0 },

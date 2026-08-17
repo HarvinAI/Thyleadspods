@@ -138,6 +138,9 @@ export default function CampaignDetails({
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<LocalCampaign | null>(null);
   const [linkingFor, setLinkingFor] = useState<SmartleadCampaign | null>(null);
+  // Optimistic status per Smartlead campaign id, applied on top of whatever the server
+  // last reported. Cleared once a reload comes back carrying the same value.
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, string>>({});
   const [setupWizard, setSetupWizard] = useState<{ smartleadCampaignId: number; campaignName: string; localCampaignId?: string; initialSequences?: Array<{ subject: string; body: string; delayDays: number }>; initialLeads?: Array<{ email: string; first_name: string; last_name: string; company_name: string }>; initialStatus?: string } | null>(null);
   // Styled in-app modal for card actions (replaces browser prompt/confirm).
   const [actionModal, setActionModal] = useState<null | {
@@ -209,7 +212,7 @@ export default function CampaignDetails({
         // When a campaign is linked to Smartlead, its status is ALWAYS the live
         // Smartlead status (active/paused/completed/stopped/…) — never the manual
         // local value. Only unlinked/local campaigns keep their own status.
-        status: linked ? inferStatus(linked.status) : (c.status || "planning"),
+        status: statusOverrides[String(c.smartleadCampaignId ?? "")] || (linked ? inferStatus(linked.status) : (c.status || "planning")),
         owner: c.owner,
         month: c.month,
         year: c.year,
@@ -233,7 +236,7 @@ export default function CampaignDetails({
         origin: "smartlead",
         smartlead: s,
         displayName: s.name,
-        status: inferStatus(s.status),
+        status: statusOverrides[String(s.campaign_id)] || inferStatus(s.status),
         owner: "",
         month: "",
         year: s.created_at ? new Date(s.created_at).getFullYear() : "",
@@ -285,7 +288,7 @@ export default function CampaignDetails({
     const surfaced = new Set((surfacedIds || []).map((v) => String(v).trim()).filter(Boolean));
     if (surfaced.size === 0) return deduped;
     return deduped.filter((r) => r.smartleadCampaignId == null || surfaced.has(String(r.smartleadCampaignId)));
-  }, [campaigns, smartleadCampaigns, surfacedIds]);
+  }, [campaigns, smartleadCampaigns, surfacedIds, statusOverrides]);
 
   async function editInWizard(c: LocalCampaign) {
     setCreating(true);
@@ -535,10 +538,14 @@ export default function CampaignDetails({
   }
 
   // Smartlead status: START (resume) / PAUSED / STOPPED — the real sending state.
+  // The badge flips immediately and is rolled back if the write fails, so the card never
+  // sits on the old status while the (rate-limited) call to the sending platform lands.
   async function doStatus(row: MergedRow, action: "START" | "PAUSED" | "STOPPED") {
     const id = row.smartleadCampaignId;
     if (!id) { setError("This campaign isn't linked to the sending platform yet."); return; }
     const label = action === "START" ? "resume" : action === "PAUSED" ? "pause" : "stop";
+    const next = action === "START" ? "active" : action === "PAUSED" ? "paused" : "archived";
+    setStatusOverrides((prev) => ({ ...prev, [String(id)]: next }));
     try {
       const res = await fetch(`/api/smartlead/campaigns/${id}/status`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -546,8 +553,10 @@ export default function CampaignDetails({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `Failed to ${label}`);
-      await load();
+      if (data.localStatus) setStatusOverrides((prev) => ({ ...prev, [String(id)]: String(data.localStatus) }));
+      void load();
     } catch (e) {
+      setStatusOverrides((prev) => { const n = { ...prev }; delete n[String(id)]; return n; });
       alert(e instanceof Error ? e.message : `Failed to ${label} campaign`);
     }
   }
