@@ -198,10 +198,32 @@ function humanizeLocalPart(email: string): { first: string; last: string } {
 // Pull the sender's name from an email's sign-off (e.g. "Regards,\nShobhit Sharma").
 // Smartlead's message API strips the From display name, so the signature is the only
 // place the real name (e.g. a colleague replying for the lead) survives.
-function nameFromSignature(bodyHtml: string): { first: string; last: string } {
-  const text = (bodyHtml || "")
+// A reply quotes the mail it answers, so OUR original sign-off ("Regards, Prachi Dev")
+// sits inside the replier's body. Cut everything from the first quote marker before
+// looking for a signature — otherwise we read our own name as the replier's, which is
+// exactly how threads ended up labelled with the sending mailbox's owner.
+function stripQuotedReply(text: string): string {
+  const markers = [
+    /^\s*On\s.{0,160}?\bwrote:\s*$/im,
+    /^\s*-{2,}\s*Original Message\s*-{2,}/im,
+    /^\s*-{2,}\s*Forwarded message\s*-{2,}/im,
+    /^\s*_{5,}\s*$/m,
+    /^\s*From:\s+.+$/im,
+    /^\s*>+\s?/m,
+  ];
+  let cut = text.length;
+  for (const re of markers) {
+    const m = re.exec(text);
+    if (m && m.index >= 0 && m.index < cut) cut = m.index;
+  }
+  return text.slice(0, cut);
+}
+
+function nameFromSignature(bodyHtml: string, rejectFirst?: Set<string>): { first: string; last: string } {
+  const raw = (bodyHtml || "")
     .replace(/<\/(p|div|br|tr)>/gi, "\n").replace(/<br\s*\/?>(?=)/gi, "\n")
     .replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+  const text = stripQuotedReply(raw);
   const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
   const signoff = /^(regards|thanks|thank you|thanks & regards|best|best regards|warm regards|kind regards|sincerely|cheers|warmly|br)[\s,!.]*$/i;
   const looksLikeName = (c: string) => /^[A-Za-z][A-Za-z.'-]*(\s+[A-Za-z][A-Za-z.'-]*){0,3}$/.test(c) && c.length <= 40 && !c.includes("@");
@@ -210,6 +232,9 @@ function nameFromSignature(bodyHtml: string): { first: string; last: string } {
       for (let j = i + 1; j < Math.min(lines.length, i + 4); j++) {
         if (looksLikeName(lines[j])) {
           const [f = "", ...r] = lines[j].split(/\s+/);
+          // Backstop: never return one of our own sender names even if the quote strip
+          // missed a client's quoting style.
+          if (rejectFirst && rejectFirst.has(f.toLowerCase())) return { first: "", last: "" };
           return { first: f, last: r.join(" ") };
         }
       }
@@ -348,7 +373,10 @@ async function persistThreadFromMessages(args: {
   const replyFrom = parseFromAddress(replyMessages[0]?.from || lastReply?.from);
   const counterpartyEmail = (replyFrom.email || "").toLowerCase();
   const isExternalReplier = !!counterpartyEmail && !sentFroms.has(counterpartyEmail);
-  const sig = nameFromSignature(replyMessages[0]?.email_body || lastReply?.email_body || "");
+  const ourFirstNames = new Set(
+    [...sentFroms].map((a) => humanizeLocalPart(a).first.toLowerCase()).filter(Boolean),
+  );
+  const sig = nameFromSignature(replyMessages[0]?.email_body || lastReply?.email_body || "", ourFirstNames);
   const localName = humanizeLocalPart(counterpartyEmail);
   const displayEmail = isExternalReplier ? counterpartyEmail : (lead.email || lastReply?.from || "");
   const displayFirst = (isExternalReplier ? (replyFrom.first || sig.first || localName.first) : "") || lead.first_name || "";
@@ -700,7 +728,10 @@ export async function syncThreadMessages(leadId: number, campaignId: number, opt
     // real replier so the thread shows who engaged, matching the sending platform.
     // Derive their name from: From display name → the reply's sign-off signature →
     // the email local part — since the message API strips the From display name.
-    const sig = nameFromSignature(replyMessages[0]?.email_body || last?.email_body || "");
+    const ourFirstNames = new Set(
+      [...sentFroms].map((a) => humanizeLocalPart(a).first.toLowerCase()).filter(Boolean),
+    );
+    const sig = nameFromSignature(replyMessages[0]?.email_body || last?.email_body || "", ourFirstNames);
     const localName = humanizeLocalPart(counterpartyEmail);
     const replierFirst = replyFrom.first || sig.first || localName.first;
     const replierLast = replyFrom.last || sig.last || localName.last;
