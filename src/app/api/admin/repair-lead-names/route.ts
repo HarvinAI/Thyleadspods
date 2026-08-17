@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import InboxThread from "@/lib/models/inbox-thread";
 import ClientDetail from "@/lib/models/client-detail";
+import InboxMessage from "@/lib/models/inbox-message";
 import { fetchAllEmailAccounts } from "@/lib/smartlead";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
@@ -57,13 +58,25 @@ export async function POST(req: NextRequest) {
 
   await connectDB();
 
-  const accounts = await fetchAllEmailAccounts().catch(() => []);
+  // The mailbox list is behind a deadline-raced cache and can come back partial (prod
+  // returned 14 of ~70), so it is only a hint. The reliable evidence is per-thread: a
+  // message we SENT names the mailbox that sent it, and the buggy code copied exactly
+  // that mailbox's display name onto the lead.
+  const accounts = await fetchAllEmailAccounts({ force: true }).catch(() => []);
   const senderNames = new Set(accounts.map((a) => norm(a.from_name || "")).filter(Boolean));
   const senderDomains = new Set(
     accounts.map((a) => (a.from_email || "").toLowerCase().split("@")[1] || "").filter(Boolean),
   );
-  if (senderNames.size === 0) {
-    return NextResponse.json({ error: "Could not read the sending mailboxes — refusing to guess which names are wrong" }, { status: 502 });
+
+  const sentRows = await InboxMessage.find({ type: { $not: /reply/i }, fromEmail: { $nin: ["", null] } })
+    .select("threadKey fromEmail").lean<Array<{ threadKey?: string; fromEmail?: string }>>();
+  const sentByThread = new Map<string, Set<string>>();
+  for (const m of sentRows) {
+    if (!m.threadKey || !m.fromEmail) continue;
+    const set = sentByThread.get(m.threadKey) || new Set<string>();
+    set.add(m.fromEmail.toLowerCase());
+    sentByThread.set(m.threadKey, set);
+    senderDomains.add(m.fromEmail.toLowerCase().split("@")[1] || "");
   }
 
   const threads = await InboxThread.find({
@@ -75,7 +88,18 @@ export async function POST(req: NextRequest) {
 
   for (const t of threads) {
     const stored = norm(`${t.leadFirstName || ""} ${t.leadLastName || ""}`);
-    if (!stored || !senderNames.has(stored)) continue;
+    if (!stored) continue;
+    const storedFirst = norm(t.leadFirstName || "");
+
+    // Wrong if the stored name is one of our mailbox display names, OR if its first name
+    // is the local part of an address THIS thread was sent from (e.g. "Prachi Dev" on a
+    // thread sent from prachi@…). The second test needs no Smartlead data at all.
+    const ourSends = sentByThread.get(t.threadKey) || new Set<string>();
+    const matchesOwnSender = [...ourSends].some((addr) => {
+      const h = humanizeLocalPart(addr);
+      return !!h.first && norm(h.first) === storedFirst;
+    });
+    if (!senderNames.has(stored) && !matchesOwnSender) continue;
 
     const email = (t.leadEmail || "").toLowerCase();
     const domain = email.split("@")[1] || "";
