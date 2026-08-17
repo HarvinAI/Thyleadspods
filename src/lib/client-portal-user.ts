@@ -5,10 +5,11 @@ import type { Types } from "mongoose";
 
 const DEFAULT_PORTAL_PASSWORD = "client123";
 
-// Client portal logins live on harvin.ai. Older clients were provisioned as
-// <client>@thyleads.com — see /api/admin/migrate-portal-domain for the rename.
-export const PORTAL_EMAIL_DOMAIN = "harvin.ai";
-export const LEGACY_PORTAL_EMAIL_DOMAIN = "thyleads.com";
+// Client portal logins live on thyleads.com. /api/admin/migrate-portal-domain can
+// move them between domains, but note stage and prod share ONE database — a rename
+// there is visible in both, it cannot be scoped to an environment.
+export const PORTAL_EMAIL_DOMAIN = "thyleads.com";
+export const ALT_PORTAL_EMAIL_DOMAIN = "harvin.ai";
 
 async function isTombstoned(email: string): Promise<boolean> {
   const e = (email || "").toLowerCase().trim();

@@ -5,7 +5,7 @@ import UserModel from "@/lib/models/user";
 import Organization from "@/lib/models/organization";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { PORTAL_EMAIL_DOMAIN, LEGACY_PORTAL_EMAIL_DOMAIN } from "@/lib/client-portal-user";
+import { PORTAL_EMAIL_DOMAIN, ALT_PORTAL_EMAIL_DOMAIN } from "@/lib/client-portal-user";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -26,16 +26,23 @@ function slug(s: string): string {
   return (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "").replace(/^-+|-+$/g, "");
 }
 
-// Renames the client portal logins from <client>@thyleads.com to
-// <client>@harvin.ai. Defaults to a dry run — `apply: true` is what actually
-// writes, because the moment it runs the old username stops working and the
-// client can only get back in once the new credentials are re-sent.
+// Moves the client portal logins between domains. `from`/`to` default to
+// harvin.ai -> thyleads.com (the revert); pass them explicitly to go the other way.
+//
+// IMPORTANT: stage and prod share ONE database, so this is never environment-scoped
+// — whatever it renames is what BOTH portals will show. Defaults to a dry run;
+// `apply: true` writes, and the old username stops working the moment it does.
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; apply?: boolean };
+  let body: { actor?: string; apply?: boolean; from?: string; to?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
   const actor = String(body.actor || "").toLowerCase().trim();
   const apply = body.apply === true;
+  const fromDomain = String(body.from || ALT_PORTAL_EMAIL_DOMAIN).toLowerCase().replace(/^@/, "").trim();
+  const toDomain = String(body.to || PORTAL_EMAIL_DOMAIN).toLowerCase().replace(/^@/, "").trim();
+  if (!fromDomain || !toDomain || fromDomain === toDomain) {
+    return NextResponse.json({ error: "'from' and 'to' must be different domains" }, { status: 400 });
+  }
 
   await connectDB();
 
@@ -48,7 +55,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden — superadmin only" }, { status: 403 });
   }
 
-  const legacy = new RegExp(`@${LEGACY_PORTAL_EMAIL_DOMAIN.replace(/\./g, "\\.")}$`, "i");
+  const legacy = new RegExp(`@${fromDomain.replace(/\./g, "\\.")}$`, "i");
 
   // Invited team members keep their own real addresses — only the org admin (or
   // a legacy client with no orgRole) is the generated portal login.
@@ -64,7 +71,7 @@ export async function POST(req: NextRequest) {
 
   for (const c of migratable) {
     const from = (c.email || "").toLowerCase();
-    const to = from.replace(legacy, `@${PORTAL_EMAIL_DOMAIN}`);
+    const to = from.replace(legacy, `@${toDomain}`);
     if (from === to) continue;
 
     const clash = await UserModel.findOne({ email: to, _id: { $ne: c._id } }).select("_id").lean<{ _id: unknown }>();
@@ -82,9 +89,8 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // A tombstone stops a deleted login being auto-reprovisioned. Now that new
-  // logins are generated on harvin.ai, mirror the tombstone across or a deleted
-  // client would quietly come back under the new domain.
+  // A tombstone stops a deleted login being auto-reprovisioned. Mirror it onto the
+  // target domain or a deleted client would quietly come back under the new name.
   const projects = await Project.find({}).select("id clientName clientId").lean<{ id: string; clientName?: string; clientId?: string }[]>();
   const liveLocalParts = new Set(
     projects.map((p) => slug(p.clientName || "") || slug(p.clientId || "") || slug(p.id)).filter(Boolean),
@@ -94,7 +100,7 @@ export async function POST(req: NextRequest) {
   for (const t of tombstones) {
     const local = (t.email || "").split("@")[0];
     if (!liveLocalParts.has(local)) continue;
-    const mirrored = `${local}@${PORTAL_EMAIL_DOMAIN}`;
+    const mirrored = `${local}@${toDomain}`;
     if (await DeletedSeedEmail.exists({ email: mirrored })) continue;
     tombstonesToMirror.push(mirrored);
   }
@@ -102,6 +108,8 @@ export async function POST(req: NextRequest) {
   if (!apply) {
     return NextResponse.json({
       dryRun: true,
+      from: fromDomain,
+      to: toDomain,
       wouldMigrate: plans.length,
       plans,
       conflicts,
@@ -131,13 +139,28 @@ export async function POST(req: NextRequest) {
     await DeletedSeedEmail.updateOne({ email }, { $set: { email } }, { upsert: true }).catch(() => undefined);
   }
 
+  // Drop the mirrors this endpoint previously created on the domain we are leaving:
+  // a tombstone there is only a mirror if the same local part is also tombstoned on
+  // the domain we are moving to. Anything else is left alone.
+  const staleMirrors: string[] = [];
+  for (const t of tombstones) {
+    const local = (t.email || "").split("@")[0];
+    if (!liveLocalParts.has(local)) continue;
+    if (!(await DeletedSeedEmail.exists({ email: `${local}@${toDomain}` }))) continue;
+    staleMirrors.push(t.email);
+  }
+  if (staleMirrors.length > 0) await DeletedSeedEmail.deleteMany({ email: { $in: staleMirrors } }).catch(() => undefined);
+
   return NextResponse.json({
     dryRun: false,
+    from: fromDomain,
+    to: toDomain,
     migrated: migrated.length,
     plans: migrated,
     failures,
     conflicts,
     skippedMembers,
     tombstonesMirrored: tombstonesToMirror.length,
+    staleMirrorsRemoved: staleMirrors,
   });
 }
