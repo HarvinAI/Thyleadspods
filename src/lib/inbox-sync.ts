@@ -741,9 +741,17 @@ export async function syncThreadMessages(leadId: number, campaignId: number, opt
         // lead record / existing value, and never overwrite with a sending mailbox.
         const metaEmail = (leadMeta?.email || "").toLowerCase();
         const safeMeta = metaEmail && !sentFroms.has(metaEmail) ? metaEmail : "";
-        setFields.leadEmail = counterpartyEmail && !sentFroms.has(counterpartyEmail) ? counterpartyEmail : (safeMeta || leadFromAddr.email || existing?.leadEmail || "");
-        setFields.leadFirstName = (setFields.leadFirstName as string) || leadMeta?.first_name || leadFromAddr.first || "";
-        setFields.leadLastName = (setFields.leadLastName as string) || leadMeta?.last_name || leadFromAddr.last || "";
+        // `leadFromAddr` is the first reply's From — but with no replies yet it falls back
+        // to the last message in the history, which is one of OUR sent mails. Using its
+        // display name labelled the thread (and the pipeline row it creates) with the
+        // sending mailbox's owner instead of the lead. Drop it when it is ours, and
+        // humanize the lead's own address instead.
+        const fromIsOurs = !!leadFromAddr.email && sentFroms.has(leadFromAddr.email.toLowerCase());
+        const safeFrom = fromIsOurs ? { first: "", last: "", email: "" } : leadFromAddr;
+        setFields.leadEmail = counterpartyEmail && !sentFroms.has(counterpartyEmail) ? counterpartyEmail : (safeMeta || safeFrom.email || existing?.leadEmail || "");
+        const fromAddress = humanizeLocalPart(String(setFields.leadEmail || ""));
+        setFields.leadFirstName = (setFields.leadFirstName as string) || leadMeta?.first_name || safeFrom.first || fromAddress.first || "";
+        setFields.leadLastName = (setFields.leadLastName as string) || leadMeta?.last_name || safeFrom.last || fromAddress.last || "";
         if (leadMeta?.company_name) setFields.leadCompany = leadMeta.company_name;
         if (leadMeta?.job_title) setFields.leadTitle = leadMeta.job_title;
         if (leadMeta?.phone_number) setFields.leadPhone = leadMeta.phone_number;
