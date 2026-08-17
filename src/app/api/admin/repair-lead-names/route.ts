@@ -124,6 +124,15 @@ export async function POST(req: NextRequest) {
       continue;
     }
     if (norm(to) === stored) continue; // already correct
+    // If the stored name already contains everything the address yields, it is richer
+    // than what we would write — e.g. a real "Sandeep Malu" at sandeep@voltas.com whose
+    // first name merely coincides with one of our mailboxes. Keep the fuller name.
+    const storedTokens = new Set(stored.split(" ").filter(Boolean));
+    const derivedTokens = to.toLowerCase().split(" ").filter(Boolean);
+    if (derivedTokens.every((t) => storedTokens.has(t))) {
+      unfixable.push({ threadKey: t.threadKey, leadEmail: email, name: stored, reason: "stored name already contains the address-derived name — kept as richer" });
+      continue;
+    }
     repairs.push({
       threadKey: t.threadKey,
       leadEmail: email,
