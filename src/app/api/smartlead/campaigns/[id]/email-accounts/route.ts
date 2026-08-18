@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { setCampaignEmailAccounts, fetchCampaignEmailAccounts } from "@/lib/smartlead";
 import { canActorWriteCampaign } from "@/lib/campaign-access";
+import { persistMailboxes } from "@/lib/execution/spec-writer";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -46,6 +47,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // removes deselected) so changing the sender actually takes effect instead of
     // keeping the previous account.
     const result = await setCampaignEmailAccounts(id, ids);
+    // Store the senders in Harvin as EMAIL ADDRESSES. The provider's numeric account ids
+    // are meaningless anywhere else, so a campaign recorded by id could never be rebuilt.
+    const attached = await fetchCampaignEmailAccounts(id).catch(() => []);
+    const emails = attached
+      .filter((a) => ids.includes(Number((a as { id?: number }).id)))
+      .map((a) => String(a.from_email || ""))
+      .filter(Boolean);
+    if (emails.length) await persistMailboxes(id, emails).catch(() => undefined);
     return NextResponse.json({ ok: true, assigned: ids, added: result.added, removed: result.removed });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error" }, { status: 502 });

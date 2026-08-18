@@ -3,7 +3,8 @@ import ExecutionBinding from "@/lib/models/execution-binding";
 import ExecutionAudit from "@/lib/models/execution-audit";
 import { enqueue } from "./queue";
 import { getEmailProvider } from "./provider";
-import type { DesiredStatus, LeadInput, ProviderId, SequenceStepInput } from "./types";
+import type { DesiredStatus, LeadInput, ProviderId, ScheduleInput, SequenceStepInput, SettingsInput } from "./types";
+import { filterSuppressed } from "./suppression";
 
 // The only thing product code should import. Routes and components call
 // emailEngine.stopCampaign(...); they never learn which provider runs it.
@@ -60,14 +61,79 @@ export const emailEngine = {
   pauseCampaign: (ctx: Ctx) => requestStatus(ctx, "paused", "pauseCampaign"),
   stopCampaign: (ctx: Ctx) => requestStatus(ctx, "stopped", "stopCampaign"),
 
+  /**
+   * Enrol leads. Suppression is applied HERE rather than in an adapter, so the promise
+   * not to email someone is kept no matter which provider ends up doing the sending —
+   * and cannot be lost by swapping one out.
+   */
   async addLeads(ctx: Ctx, leads: LeadInput[]) {
     const provider = providerId(ctx.provider);
     const b = await bindingFor(ctx.harvinId, provider);
-    return enqueue({
+    const { allowed, blocked } = await filterSuppressed(leads, ctx.projectId);
+    if (!allowed.length) {
+      return { jobId: "", created: false, idempotencyKey: "", suppressed: blocked.length, accepted: 0 };
+    }
+    const job = await enqueue({
       operation: "addLeads", provider, harvinId: ctx.harvinId,
       externalId: b?.externalId || "", projectId: ctx.projectId, requestedBy: ctx.actor,
-      payload: { leads },
+      payload: { leads: allowed },
     });
+    return { ...job, suppressed: blocked.length, accepted: allowed.length };
+  },
+
+  /** Attach senders by EMAIL ADDRESS; the runner resolves them per provider. */
+  async setMailboxes(ctx: Ctx, emails: string[]) {
+    const provider = providerId(ctx.provider);
+    const b = await bindingFor(ctx.harvinId, provider);
+    return enqueue({
+      operation: "connectMailbox", provider, harvinId: ctx.harvinId,
+      externalId: b?.externalId || "", projectId: ctx.projectId, requestedBy: ctx.actor,
+      payload: { mailboxEmails: emails.map((e) => e.trim().toLowerCase()).filter(Boolean) },
+    });
+  },
+
+  async setSchedule(ctx: Ctx, schedule: ScheduleInput) {
+    const provider = providerId(ctx.provider);
+    const b = await bindingFor(ctx.harvinId, provider);
+    return enqueue({
+      operation: "setSchedule", provider, harvinId: ctx.harvinId,
+      externalId: b?.externalId || "", projectId: ctx.projectId, requestedBy: ctx.actor,
+      payload: { schedule: schedule as unknown as Record<string, unknown> },
+    });
+  },
+
+  async applySettings(ctx: Ctx, settings: SettingsInput) {
+    const provider = providerId(ctx.provider);
+    const b = await bindingFor(ctx.harvinId, provider);
+    return enqueue({
+      operation: "applySettings", provider, harvinId: ctx.harvinId,
+      externalId: b?.externalId || "", projectId: ctx.projectId, requestedBy: ctx.actor,
+      payload: { settings: settings as unknown as Record<string, unknown> },
+    });
+  },
+
+  /**
+   * Create the campaign at the provider and bind it. Runs inline rather than queued:
+   * the caller needs the id back to continue the wizard.
+   */
+  async createCampaign(ctx: Ctx & { name: string }) {
+    const provider = providerId(ctx.provider);
+    const r = await getEmailProvider(provider).createCampaign({ name: ctx.name });
+    if (!r.ok || !r.data?.externalId) {
+      return { ok: false as const, error: r.error || "provider did not return a campaign id" };
+    }
+    await emailEngine.bind({
+      harvinId: ctx.harvinId, provider, externalId: r.data.externalId,
+      projectId: ctx.projectId, actor: ctx.actor,
+    });
+    return { ok: true as const, provider, externalId: r.data.externalId };
+  },
+
+  /** Where a Harvin campaign currently executes, if anywhere. */
+  async resolve(harvinId: string, provider?: ProviderId) {
+    const p = providerId(provider);
+    const b = await bindingFor(harvinId, p);
+    return b?.externalId ? { provider: p, externalId: b.externalId } : null;
   },
 
   async pushSequence(ctx: Ctx, steps: SequenceStepInput[]) {

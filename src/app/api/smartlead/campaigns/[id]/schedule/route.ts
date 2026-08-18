@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { fetchCampaignSchedule, updateCampaignSchedule } from "@/lib/smartlead";
 import { canActorWriteCampaign } from "@/lib/campaign-access";
+import { persistSchedule } from "@/lib/execution/spec-writer";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -57,6 +58,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       max_new_leads_per_day: schedule.max_new_leads_per_day != null ? Number(schedule.max_new_leads_per_day) : undefined,
       schedule_start_time: scheduleStart,
     });
+    // Record the decision in Harvin too, so the campaign can be rebuilt elsewhere
+    // without reading it back from whichever provider currently holds it.
+    await persistSchedule(id, {
+      timezone: schedule.timezone,
+      daysOfWeek: Array.isArray(schedule.days_of_the_week) ? schedule.days_of_the_week.map(Number) : undefined,
+      startHour: schedule.start_hour,
+      endHour: schedule.end_hour,
+      minGapMinutes: schedule.min_time_btw_emails != null ? Number(schedule.min_time_btw_emails) : undefined,
+      maxNewLeadsPerDay: schedule.max_new_leads_per_day != null ? Number(schedule.max_new_leads_per_day) : undefined,
+      startDate: scheduleStart,
+    }).catch(() => undefined);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error" }, { status: 502 });

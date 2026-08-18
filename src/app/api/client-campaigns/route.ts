@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
-import { createSmartleadCampaign, addSmartleadSequences } from "@/lib/smartlead";
+import { addSmartleadSequences } from "@/lib/smartlead";
+import { emailEngine } from "@/lib/execution";
 import { isDemoProject, demoClientCampaigns } from "@/lib/demo-data";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
@@ -143,17 +144,23 @@ export async function POST(req: NextRequest) {
 
   if (wantsPush) {
     try {
-      const created = await createSmartleadCampaign(campaignName);
-      smartleadCampaignId = created.id;
-      if (sequenceSteps.length > 0) {
+      // Through the engine: it creates the campaign on whichever provider is active and
+      // records the binding, so this route never names a vendor and the campaign can be
+      // repointed later without touching it.
+      const created = await emailEngine.createCampaign({
+        harvinId: id, projectId: String(body.projectId), actor: actor || undefined, name: campaignName,
+      });
+      if (!created.ok) throw new Error(created.error);
+      smartleadCampaignId = Number(created.externalId) || null;
+      if (sequenceSteps.length > 0 && smartleadCampaignId) {
         try {
-          await addSmartleadSequences(created.id, sequenceSteps);
+          await addSmartleadSequences(smartleadCampaignId, sequenceSteps);
         } catch (e) {
-          smartleadPushError = `Campaign created on Smartlead, but sequences failed: ${e instanceof Error ? e.message : String(e)}`;
+          smartleadPushError = `Campaign created, but sequences failed: ${e instanceof Error ? e.message : String(e)}`;
         }
       }
     } catch (e) {
-      smartleadPushError = e instanceof Error ? e.message : "Smartlead push failed";
+      smartleadPushError = e instanceof Error ? e.message : "campaign creation failed";
     }
   }
 

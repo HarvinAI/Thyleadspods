@@ -1,5 +1,6 @@
 import type {
   CampaignStatusReport, LeadInput, ProviderId, ProviderResult, SequenceStepInput,
+  ProviderMailbox, ScheduleInput, SettingsInput,
 } from "./types";
 
 // The contract every execution provider implements. Application code calls the engine,
@@ -24,6 +25,21 @@ export interface EmailExecutionProvider {
   disconnectMailbox(externalId: string, providerMailboxIds: string[]): Promise<ProviderResult>;
 
   pushSequence(externalId: string, steps: SequenceStepInput[]): Promise<ProviderResult>;
+
+  /**
+   * Apply the sending window and per-campaign options. These used to be set by calling
+   * vendor endpoints directly from route handlers, which meant a campaign could only
+   * ever be rebuilt on the vendor that already held them.
+   */
+  setSchedule(externalId: string, schedule: ScheduleInput): Promise<ProviderResult>;
+  applySettings(externalId: string, settings: SettingsInput): Promise<ProviderResult>;
+
+  /**
+   * Senders the provider has connected, keyed by email address. This is what lets the
+   * engine attach mailboxes by address — the portable identity — instead of by an account
+   * id that means nothing on any other provider.
+   */
+  listMailboxes(): Promise<ProviderResult<ProviderMailbox[]>>;
 
   /** Verification read — the engine uses this to confirm an action actually landed. */
   getCampaignStatus(externalId: string): Promise<ProviderResult<CampaignStatusReport>>;

@@ -21,7 +21,7 @@ export type OperationName =
   | "startCampaign" | "pauseCampaign" | "stopCampaign"
   | "addLeads" | "removeLead"
   | "connectMailbox" | "disconnectMailbox"
-  | "pushSequence"
+  | "pushSequence" | "setSchedule" | "applySettings"
   | "getCampaignStatus" | "getCampaignStats" | "getReplies" | "getBounces";
 
 export type ProviderResult<T = unknown> = {
@@ -52,4 +52,35 @@ export type SequenceStepInput = {
   delayDays: number;
   subject: string;
   body: string;
+};
+
+/** A sender as the provider knows it. `email` is the identity that survives a swap. */
+export type ProviderMailbox = {
+  externalId: string;
+  email: string;
+  name?: string;
+  /** False when the provider says this sender cannot currently send. */
+  healthy: boolean;
+  dailyLimit?: number;
+  issue?: string;
+};
+
+export type ScheduleInput = {
+  timezone: string;
+  daysOfWeek: number[];
+  startHour: string;
+  endHour: string;
+  minGapMinutes: number;
+  maxNewLeadsPerDay: number;
+  startDate: string | null;
+};
+
+export type SettingsInput = {
+  stopOn: "reply" | "click" | "open";
+  trackOpens: boolean;
+  trackClicks: boolean;
+  plainText: boolean;
+  espMatching: boolean;
+  followUpPercentage: number;
+  unsubscribeText: string;
 };

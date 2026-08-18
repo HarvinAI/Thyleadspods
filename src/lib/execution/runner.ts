@@ -3,7 +3,7 @@ import ExecutionBinding from "@/lib/models/execution-binding";
 import ExecutionAudit from "@/lib/models/execution-audit";
 import { getEmailProvider } from "./provider";
 import { claimNextJob, completeJob, failJob, scheduleVerification } from "./queue";
-import type { DesiredStatus, LeadInput, ProviderResult, SequenceStepInput } from "./types";
+import type { DesiredStatus, LeadInput, ProviderResult, ScheduleInput, SequenceStepInput, SettingsInput } from "./types";
 
 // Executes one queued job: perform the action, then VERIFY it against the provider.
 // "The API returned 200" is not success — the campaign actually being stopped is.
@@ -14,6 +14,25 @@ const DESIRED_TO_PROVIDER: Record<string, string> = {
 
 async function audit(entry: Record<string, unknown>) {
   await ExecutionAudit.create(entry).catch(() => undefined);
+}
+
+/**
+ * Turn Harvin's portable sender identities (email addresses) into whatever account ids
+ * the current provider uses. Storing provider ids on the campaign instead would make the
+ * sender list unusable the moment the provider changes.
+ */
+async function resolveMailboxIds(provider: string, emails: string[]): Promise<{ ids: string[]; missing: string[] }> {
+  const p = getEmailProvider(provider as never);
+  const listed = await p.listMailboxes();
+  if (!listed.ok) return { ids: [], missing: emails };
+  const byEmail = new Map((listed.data || []).map((m) => [m.email.toLowerCase(), m.externalId]));
+  const ids: string[] = [];
+  const missing: string[] = [];
+  for (const e of emails) {
+    const id = byEmail.get(e.toLowerCase());
+    if (id) ids.push(id); else missing.push(e);
+  }
+  return { ids, missing };
 }
 
 async function perform(job: {
@@ -27,7 +46,25 @@ async function perform(job: {
     case "stopCampaign": return p.stopCampaign(ext);
     case "addLeads": return p.addLeads(ext, (job.payload?.leads || []) as LeadInput[]);
     case "pushSequence": return p.pushSequence(ext, (job.payload?.steps || []) as SequenceStepInput[]);
-    case "connectMailbox": return p.connectMailbox(ext, (job.payload?.mailboxIds || []) as string[]);
+    case "connectMailbox": {
+      const emails = (job.payload?.mailboxEmails || []) as string[];
+      if (emails.length) {
+        const { ids, missing } = await resolveMailboxIds(job.provider, emails);
+        if (!ids.length) {
+          // Permanent: the addresses are simply not connected on this provider yet, and
+          // retrying cannot connect them — a human has to authorise the mailbox there.
+          return { ok: false, error: `none of these senders are connected to ${job.provider}: ${missing.join(", ")}`, permanent: true };
+        }
+        const r = await p.connectMailbox(ext, ids);
+        if (r.ok && missing.length) {
+          return { ...r, error: `attached ${ids.length}, but not connected to ${job.provider}: ${missing.join(", ")}` };
+        }
+        return r;
+      }
+      return p.connectMailbox(ext, (job.payload?.mailboxIds || []) as string[]);
+    }
+    case "setSchedule": return p.setSchedule(ext, job.payload?.schedule as unknown as ScheduleInput);
+    case "applySettings": return p.applySettings(ext, job.payload?.settings as unknown as SettingsInput);
     case "disconnectMailbox": return p.disconnectMailbox(ext, (job.payload?.mailboxIds || []) as string[]);
     case "updateCampaign": return p.updateCampaign(ext, { name: String(job.payload?.name || "") });
     default: return { ok: false, error: `unknown operation ${job.operation}`, permanent: true };

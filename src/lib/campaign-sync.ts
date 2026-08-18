@@ -14,6 +14,7 @@ import {
   isSmartleadRateLimited,
   smartleadUsageInWindow,
 } from "./smartlead";
+import { recordEnrolments } from "@/lib/execution/enrolment";
 
 const LIVE_RESERVE = 110;
 
@@ -101,7 +102,7 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
     // ── sequence breakup + daily reach from /statistics (parallel batches, bounded)
     const seq = new Map<number, { step: number; sent: number; opened: number; clicked: number; replied: number; bounced: number; unsubscribed: number }>();
     const days = new Map<string, { date: string; sent: number; opened: number; clicked: number; replied: number; bounced: number }>();
-    const perLead = new Map<string, { step: number; subject: string; sentAt: string; opened: boolean; replied: boolean; activities: Array<{ step: number; sentAt: string; subject: string; body: string; opened: boolean; replied: boolean }> }>();
+    const perLead = new Map<string, { step: number; subject: string; sentAt: string; opened: boolean; replied: boolean; bounced: boolean; unsubscribed: boolean; activities: Array<{ step: number; sentAt: string; subject: string; body: string; opened: boolean; replied: boolean }> }>();
     let statsSampled = false;
     const SBATCH = 3, SMAX = 12;
     for (let base = 0; base < SMAX; base += SBATCH) {
@@ -124,7 +125,9 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
           const le = String(r.lead_email || "").toLowerCase();
           if (le) {
             let cur = perLead.get(le);
-            if (!cur) { cur = { step: 0, subject: "", sentAt: "", opened: false, replied: false, activities: [] }; perLead.set(le, cur); }
+            if (!cur) { cur = { step: 0, subject: "", sentAt: "", opened: false, replied: false, bounced: false, unsubscribed: false, activities: [] }; perLead.set(le, cur); }
+            cur.bounced = cur.bounced || !!r.is_bounced;
+            cur.unsubscribed = cur.unsubscribed || !!r.is_unsubscribed;
             const opened = !!r.open_time, replied = !!r.reply_time;
             cur.activities.push({ step, sentAt: String(r.sent_time || ""), subject: String(r.email_subject || ""), body: String(r.email_message || "").slice(0, 6000), opened, replied });
             cur.opened = cur.opened || opened;
@@ -183,6 +186,33 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
       const repliedCount = Number(map.total_replied_count) || repliedFromActs || 0;
       return { leadId: String(lead.id || ""), email, firstName: String(lead.first_name || ""), lastName: String(lead.last_name || ""), company: String(lead.company_name || ""), title, status, lastRepliedAt: (map.last_replied_at as string) || null, repliedCount, replied: repliedCount > 0 || !!pl?.replied, domain: d, sentCount: lastSeqSent, lastSeqSent, opened, lastMessage: pl?.subject || "", activities };
     });
+
+    // Record where each lead stands in Harvin's own store. This uses data the sync has
+    // already paid for; without it the only account of per-lead progress lives inside the
+    // provider, and a migration would have to restart everyone at step 1.
+    if (leadSample.length) {
+      await recordEnrolments({
+        harvinId: local.id,
+        projectId: local.projectId || "",
+        provider: "smartlead",
+        sequenceLength: sequences.length,
+        observations: leadSample.map((l) => {
+          const pl = perLead.get(String(l.email || "").toLowerCase());
+          return {
+            email: l.email,
+            firstName: l.firstName,
+            lastName: l.lastName,
+            companyName: l.company,
+            step: l.lastSeqSent,
+            lastSentAt: pl?.sentAt || null,
+            replied: l.replied,
+            bounced: !!pl?.bounced,
+            unsubscribed: !!pl?.unsubscribed,
+            providerLeadId: l.leadId,
+          };
+        }),
+      }).catch(() => undefined);
+    }
 
     // Never let a transient Smartlead failure (rate limit, timeout) wipe good
     // data: if a fetch came back empty, keep whatever the snapshot already has.

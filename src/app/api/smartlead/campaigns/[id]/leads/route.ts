@@ -4,6 +4,9 @@ import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { addLeadsToCampaign, fetchCampaignLeads, type SmartleadLeadInput } from "@/lib/smartlead";
 import { canActorWriteCampaign } from "@/lib/campaign-access";
+import { seedEnrolments } from "@/lib/execution/enrolment";
+import { filterSuppressed } from "@/lib/execution/suppression";
+import { harvinCampaignFor } from "@/lib/execution/spec-writer";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -74,13 +77,36 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (leads.length === 0) {
     return NextResponse.json({ error: "No valid leads (email is required)" }, { status: 400 });
   }
+
+  // Suppression is checked here, in Harvin, before anything reaches a provider — an
+  // unsubscribe has to be honoured whichever vendor is doing the sending.
+  const owner = await harvinCampaignFor(id);
+  const { allowed, blocked } = await filterSuppressed(leads, owner?.projectId);
+  if (allowed.length === 0) {
+    return NextResponse.json({ error: `All ${blocked.length} lead(s) are on the suppression list.`, suppressed: blocked.length }, { status: 400 });
+  }
+
+  // Record the enrolment in Harvin first: if the provider call fails, or the provider is
+  // replaced tomorrow, Harvin still knows who belongs to this campaign.
+  if (owner) {
+    void seedEnrolments({
+      harvinId: owner.id,
+      projectId: owner.projectId,
+      leads: allowed.map((l) => ({
+        email: l.email,
+        firstName: (l as { first_name?: string }).first_name || "",
+        lastName: (l as { last_name?: string }).last_name || "",
+        companyName: (l as { company_name?: string }).company_name || "",
+      })),
+    }).catch(() => undefined);
+  }
   // Push to the sending platform in the BACKGROUND and return immediately, so
   // importing thousands of leads is instant for the user and never times out
   // (which previously returned an HTML 502 → "Unexpected token '<'" in the UI).
   // addLeadsToCampaign batches by 1000 and retries through the rate limiter.
   const settings = body.settings || undefined;
-  void addLeadsToCampaign(id, leads, settings)
-    .then((r) => console.log(`[import] campaign ${id}: pushed ${leads.length} leads`, JSON.stringify(r).slice(0, 200)))
+  void addLeadsToCampaign(id, allowed, settings)
+    .then((r) => console.log(`[import] campaign ${id}: pushed ${allowed.length} leads`, JSON.stringify(r).slice(0, 200)))
     .catch((e) => console.error(`[import] campaign ${id} push failed:`, e instanceof Error ? e.message : e));
-  return NextResponse.json({ ok: true, submitted: leads.length, background: true });
+  return NextResponse.json({ ok: true, submitted: allowed.length, suppressed: blocked.length, background: true });
 }

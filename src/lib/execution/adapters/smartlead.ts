@@ -3,11 +3,14 @@ import {
   addLeadsToCampaign, deleteCampaignLead, setCampaignEmailAccounts,
   fetchCampaign, fetchCampaignAnalytics, renameSmartleadCampaign,
   fetchCampaignEmailAccounts, invalidateSmartleadCache, probeSmartleadRateHeaders,
-  type SmartleadLeadInput,
+  updateCampaignSchedule, updateCampaignGeneralSettings, fetchAllEmailAccounts,
+  type SmartleadLeadInput, type TrackSetting,
 } from "@/lib/smartlead";
+import { getConnectionFlags } from "@/lib/mailbox-health";
 import type { EmailExecutionProvider } from "../provider";
 import type {
   CampaignStatusReport, LeadInput, ProviderResult, ProviderStatus, SequenceStepInput,
+  ProviderMailbox, ScheduleInput, SettingsInput,
 } from "../types";
 
 // Everything vendor-specific lives behind this file. If Smartlead changes an endpoint,
@@ -109,6 +112,52 @@ export const smartleadAdapter: EmailExecutionProvider = {
     return call(() => addSmartleadSequences(Number(externalId), steps.map((s) => ({
       step: s.step, delayDays: s.delayDays, subject: s.subject, body: s.body,
     }))));
+  },
+
+  setSchedule(externalId, schedule: ScheduleInput) {
+    return call(() => updateCampaignSchedule(externalId, {
+      timezone: schedule.timezone,
+      days_of_the_week: schedule.daysOfWeek,
+      start_hour: schedule.startHour,
+      end_hour: schedule.endHour,
+      min_time_btw_emails: schedule.minGapMinutes,
+      max_new_leads_per_day: schedule.maxNewLeadsPerDay,
+      schedule_start_time: schedule.startDate,
+    }));
+  },
+
+  applySettings(externalId, settings: SettingsInput) {
+    // Smartlead expresses tracking as opt-OUT flags, so Harvin's positive "trackOpens"
+    // becomes the absence of a DONT_TRACK entry.
+    const track: TrackSetting[] = [];
+    if (!settings.trackOpens) track.push("DONT_TRACK_EMAIL_OPEN");
+    if (!settings.trackClicks) track.push("DONT_TRACK_LINK_CLICK");
+    return call(() => updateCampaignGeneralSettings(externalId, {
+      stop_lead_settings: settings.stopOn === "click" ? "CLICK_ON_A_LINK"
+        : settings.stopOn === "open" ? "OPEN_AN_EMAIL" : "REPLY_TO_AN_EMAIL",
+      track_settings: track,
+      send_as_plain_text: settings.plainText,
+      follow_up_percentage: settings.followUpPercentage,
+      enable_ai_esp_matching: settings.espMatching,
+      unsubscribe_text: settings.unsubscribeText,
+    }));
+  },
+
+  async listMailboxes(): Promise<ProviderResult<ProviderMailbox[]>> {
+    const r = await call(() => fetchAllEmailAccounts());
+    if (!r.ok) return { ok: false, error: r.error, permanent: r.permanent };
+    const rows = (r.data || []).map((a) => {
+      const flags = getConnectionFlags(a);
+      return {
+        externalId: String((a as { id?: number }).id ?? ""),
+        email: String(a.from_email || "").toLowerCase(),
+        name: String((a as { from_name?: string }).from_name || ""),
+        healthy: flags.smtpOk,
+        dailyLimit: Number(a.message_per_day || 0) || undefined,
+        issue: flags.smtpOk ? undefined : "sender cannot currently send",
+      } satisfies ProviderMailbox;
+    }).filter((m) => m.email && m.externalId);
+    return { ok: true, data: rows };
   },
 
   async getCampaignStatus(externalId): Promise<ProviderResult<CampaignStatusReport>> {

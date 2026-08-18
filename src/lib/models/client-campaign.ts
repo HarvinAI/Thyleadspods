@@ -2,6 +2,29 @@ import mongoose, { Schema } from "mongoose";
 
 const modelName = "ClientCampaign";
 
+// Harvin authors these, rather than mirroring whatever the provider happens to report.
+// A mirror can only describe the campaign that already exists somewhere; a spec can
+// rebuild it somewhere else, which is what makes a provider swap possible at all.
+const ScheduleSchema = new Schema({
+  timezone: { type: String, default: "Asia/Kolkata" },
+  daysOfWeek: { type: [Number], default: [1, 2, 3, 4, 5] },   // 0=Sun … 6=Sat
+  startHour: { type: String, default: "09:00" },
+  endHour: { type: String, default: "18:00" },
+  minGapMinutes: { type: Number, default: 20 },
+  maxNewLeadsPerDay: { type: Number, default: 100 },
+  startDate: { type: Date, default: null },
+}, { _id: false });
+
+const SettingsSchema = new Schema({
+  stopOn: { type: String, enum: ["reply", "click", "open"], default: "reply" },
+  trackOpens: { type: Boolean, default: true },
+  trackClicks: { type: Boolean, default: true },
+  plainText: { type: Boolean, default: false },
+  espMatching: { type: Boolean, default: false },
+  followUpPercentage: { type: Number, default: 100 },
+  unsubscribeText: { type: String, default: "" },
+}, { _id: false });
+
 const SequenceStepSchema = new Schema({
   step: { type: Number, default: 1 },
   delayDays: { type: Number, default: 0 },
@@ -31,6 +54,14 @@ const ClientCampaignSchema = new Schema({
   notWorkingNotes: { type: String, default: "" },
   smartleadCampaignId: { type: Number, default: null },
   sequenceSteps: { type: [SequenceStepSchema], default: [] },
+
+  // --- The portable half of the campaign definition -------------------------------
+  schedule: { type: ScheduleSchema, default: () => ({}) },
+  settings: { type: SettingsSchema, default: () => ({}) },
+  // Senders are stored by EMAIL ADDRESS, not by provider account id. The address is the
+  // mailbox's real identity and survives a provider change; "smartlead account 20459157"
+  // does not exist anywhere else.
+  mailboxes: { type: [String], default: [] },
   createdBy: { type: String, default: "" },
   archived: { type: Boolean, default: false },
   tags: { type: [String], default: [] },

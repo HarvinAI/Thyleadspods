@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Activity, AlertTriangle, CheckCircle2, Loader2, RefreshCw, Server, Play, XCircle, Clock } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, Loader2, RefreshCw, Server, Play, XCircle, Clock, ArrowRightLeft, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
 type Provider = { id: string; ok: boolean; latencyMs: number; error?: string };
@@ -16,6 +16,20 @@ type Data = {
   deadJobs: DeadJob[];
   audit: Audit[];
   generatedAt: string;
+};
+
+type MigrationPreview = {
+  ok: boolean; campaignName: string; from: string | null; to: string;
+  canProceed: boolean; blockers: string[]; unsupported: string[];
+  mailboxes: { ready: string[]; missing: string[] };
+  totals: { leads: number; suppressed: number; terminalSkipped: number };
+  sequenceSteps: number;
+  cohorts: Array<{ label: string; fromStep: number; leads: number; remainingSteps: number; firstSendInDays: number }>;
+};
+type MigrationRun = {
+  ok: boolean; created: Array<{ externalId: string; cohort: string; leads: number }>;
+  steps: Array<{ step: string; ok: boolean; detail?: string; ms: number }>;
+  oldPaused: boolean; error?: string;
 };
 
 const OUTCOME_TONE: Record<string, string> = {
@@ -47,6 +61,40 @@ export default function ExecutionControlCenter() {
     const t = setInterval(() => { void load(); }, 15_000);
     return () => clearInterval(t);
   }, [load]);
+
+  // --- provider migration -----------------------------------------------------------
+  const [migId, setMigId] = useState("");
+  const [migTo, setMigTo] = useState("instantly");
+  const [preview, setPreview] = useState<MigrationPreview | null>(null);
+  const [migResult, setMigResult] = useState<MigrationRun | null>(null);
+  const [migError, setMigError] = useState("");
+
+  async function previewMigration() {
+    if (!migId.trim()) return;
+    setBusy("preview"); setMigError(""); setMigResult(null); setPreview(null);
+    try {
+      const res = await fetch(`/api/execution/migrate?actor=${encodeURIComponent(user?.email || "")}&harvinId=${encodeURIComponent(migId.trim())}&to=${encodeURIComponent(migTo)}`, { cache: "no-store" });
+      const json = await res.json();
+      if (!res.ok && !json.blockers) { setMigError(json.error || "Preview failed"); return; }
+      setPreview(json);
+    } catch (e) { setMigError(e instanceof Error ? e.message : "Network error"); }
+    finally { setBusy(""); }
+  }
+
+  async function runMigrationNow(acceptUnsupported: boolean) {
+    setBusy("migrate"); setMigError("");
+    try {
+      const res = await fetch("/api/execution/migrate", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: user?.email || "", harvinId: migId.trim(), to: migTo, acceptUnsupported }),
+      });
+      const json = await res.json();
+      setMigResult(json);
+      if (!res.ok && json.error) setMigError(json.error);
+      await load();
+    } catch (e) { setMigError(e instanceof Error ? e.message : "Network error"); }
+    finally { setBusy(""); }
+  }
 
   async function act(path: string, label: string) {
     setBusy(label);
@@ -111,6 +159,135 @@ export default function ExecutionControlCenter() {
           <p className={`text-[15px] font-bold mt-1 ${data.campaigns.outOfSync > 0 ? "text-[#D9A441]" : "text-slate-900"}`}>{data.campaigns.outOfSync} out of sync</p>
           <p className="text-[11px] text-slate-400 mt-0.5">{data.campaigns.bound} bound to a provider</p>
         </div>
+      </div>
+
+      {/* Provider migration */}
+      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-2">
+          <ArrowRightLeft size={14} className="text-[#C94C1E]" />
+          <span className="text-[13.5px] font-bold text-slate-900">Move a campaign to another provider</span>
+          <span className="text-[11.5px] text-slate-400 ml-1">rebuilt from Harvin&apos;s spec — leads resume at the step they had reached</span>
+        </div>
+
+        <div className="px-5 py-4 flex items-end gap-2 flex-wrap">
+          <label className="flex flex-col gap-1">
+            <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Campaign id</span>
+            <input value={migId} onChange={(e) => setMigId(e.target.value)} placeholder="cmp_…"
+              className="w-[320px] px-3 py-2 border border-slate-200 rounded-lg text-[12.5px] font-mono focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]" />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Move to</span>
+            <select value={migTo} onChange={(e) => setMigTo(e.target.value)}
+              className="px-3 py-2 border border-slate-200 rounded-lg text-[12.5px] bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20">
+              {data.providers.map((p) => <option key={p.id} value={p.id}>{p.id}</option>)}
+            </select>
+          </label>
+          <button onClick={() => void previewMigration()} disabled={!!busy || !migId.trim()}
+            className="px-4 py-2 text-[12.5px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">
+            {busy === "preview" ? <Loader2 size={13} className="animate-spin inline" /> : "Preview"}
+          </button>
+        </div>
+
+        {migError && <p className="mx-5 mb-4 px-3 py-2 text-[12px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{migError}</p>}
+
+        {preview && (
+          <div className="px-5 pb-5 space-y-3">
+            <div className="flex items-center gap-2 text-[13px]">
+              <span className="font-bold text-slate-900">{preview.campaignName || migId}</span>
+              <span className="text-slate-400">{preview.from || "unbound"}</span>
+              <ArrowRightLeft size={12} className="text-slate-300" />
+              <span className="font-semibold text-[#C94C1E]">{preview.to}</span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                ["Leads to move", preview.totals.leads],
+                ["Sequence steps", preview.sequenceSteps],
+                ["Suppressed (skipped)", preview.totals.suppressed],
+                ["Replied/bounced (kept out)", preview.totals.terminalSkipped],
+              ].map(([label, value]) => (
+                <div key={String(label)} className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+                  <p className="text-[15px] font-bold text-slate-900 tabular-nums">{value}</p>
+                </div>
+              ))}
+            </div>
+
+            {preview.cohorts.length > 0 && (
+              <div className="rounded-lg border border-slate-200 overflow-hidden">
+                <div className="px-3 py-1.5 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  How leads resume — nobody restarts at step 1
+                </div>
+                <table className="w-full text-[12px]">
+                  <tbody className="divide-y divide-slate-100">
+                    {preview.cohorts.map((c) => (
+                      <tr key={c.fromStep}>
+                        <td className="px-3 py-2 text-slate-700">{c.label}</td>
+                        <td className="px-3 py-2 tabular-nums text-slate-900 font-semibold">{c.leads} leads</td>
+                        <td className="px-3 py-2 text-slate-500">{c.remainingSteps} step{c.remainingSteps === 1 ? "" : "s"} left</td>
+                        <td className="px-3 py-2 text-slate-500">next send in {c.firstSendInDays}d</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {preview.mailboxes.missing.length > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5">
+                <p className="text-[12px] font-bold text-amber-900 flex items-center gap-1.5"><ShieldAlert size={13} /> Reconnect these senders on {preview.to} first</p>
+                <p className="text-[11.5px] text-amber-800 mt-1">{preview.mailboxes.missing.join(", ")}</p>
+                <p className="text-[11px] text-amber-700/80 mt-1">A mailbox&apos;s authorisation belongs to the provider that holds it — it cannot be transferred, so this step is manual.</p>
+              </div>
+            )}
+
+            {preview.unsupported.length > 0 && (
+              <div className="rounded-lg border border-[#D9A441]/40 bg-[#D9A441]/10 px-3 py-2.5">
+                <p className="text-[12px] font-bold text-[#8a6410]">{preview.to} cannot carry over:</p>
+                <ul className="text-[11.5px] text-[#8a6410] mt-1 list-disc pl-4 space-y-0.5">
+                  {preview.unsupported.map((u, i) => <li key={i}>{u}</li>)}
+                </ul>
+              </div>
+            )}
+
+            {preview.blockers.length > 0 ? (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5">
+                <p className="text-[12px] font-bold text-rose-900">Cannot migrate yet:</p>
+                <ul className="text-[11.5px] text-rose-800 mt-1 list-disc pl-4 space-y-0.5">
+                  {preview.blockers.map((b, i) => <li key={i}>{b}</li>)}
+                </ul>
+              </div>
+            ) : (
+              <button onClick={() => void runMigrationNow(preview.unsupported.length > 0)} disabled={!!busy}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-50">
+                {busy === "migrate" ? <Loader2 size={13} className="animate-spin" /> : <ArrowRightLeft size={13} />}
+                Migrate to {preview.to}
+                {preview.unsupported.length > 0 ? " anyway" : ""}
+              </button>
+            )}
+          </div>
+        )}
+
+        {migResult && (
+          <div className="px-5 pb-5">
+            <div className={`rounded-lg border px-3 py-2.5 ${migResult.ok ? "border-[#3F7D62]/30 bg-[#3F7D62]/8" : "border-rose-200 bg-rose-50"}`}>
+              <p className={`text-[12.5px] font-bold ${migResult.ok ? "text-[#3F7D62]" : "text-rose-900"}`}>
+                {migResult.ok ? `Migrated — ${migResult.created.length} campaign(s) built` : "Migration did not complete"}
+              </p>
+              {migResult.oldPaused && <p className="text-[11.5px] text-slate-600 mt-0.5">The previous provider&apos;s campaign was paused, not deleted, so replies to mail already sent keep arriving.</p>}
+              <ul className="mt-2 space-y-0.5">
+                {migResult.steps.map((s, i) => (
+                  <li key={i} className="text-[11.5px] flex items-center gap-2">
+                    {s.ok ? <CheckCircle2 size={11} className="text-[#3F7D62] shrink-0" /> : <XCircle size={11} className="text-[#9E4B42] shrink-0" />}
+                    <span className="text-slate-700">{s.step}</span>
+                    <span className="text-slate-400 tabular-nums">{s.ms}ms</span>
+                    {s.detail && <span className="text-slate-400 truncate">{s.detail.slice(0, 80)}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Desired vs actual */}
