@@ -23,10 +23,15 @@ export type WarmupInfo = {
 const GOOGLE_HOST_HINTS = ["gmail", "google", "googlemail", "gws", "workspace"];
 const MICROSOFT_HOST_HINTS = ["outlook", "office365", "office", "microsoft", "hotmail", "live.com"];
 
+// A ban is the provider terminating the mailbox. Everything else — a lapsed token, an
+// off warmup, a daily cap — is recoverable and belongs under "needs attention"; lumping
+// them together told operators a working mailbox had been banned.
 const BLOCKED_LIKE_STATUSES = new Set([
-  "banned", "blocked", "suspended", "failed", "rejected", "error", "errored",
-  "disconnected", "disabled", "inactive", "deactivated",
-  "warning", "attention", "needs_attention", "needs-attention", "needsattention",
+  "banned", "blocked", "suspended", "rejected", "disabled", "deactivated", "terminated",
+]);
+
+const RECOVERABLE_STATUSES = new Set([
+  "failed", "error", "errored", "inactive", "disconnected",
   "auth_failed", "auth-failed", "authfailed",
   "limit_reached", "limit-reached", "exhausted",
   "expired", "token_expired", "token-expired",
@@ -34,7 +39,7 @@ const BLOCKED_LIKE_STATUSES = new Set([
 
 const ATTENTION_STATUSES = new Set([
   "warning", "attention", "needs_attention", "needs-attention", "needsattention",
-  "disconnected", "expired", "token_expired", "auth_failed",
+  ...RECOVERABLE_STATUSES,
 ]);
 
 const BAN_PATTERNS: { re: RegExp; provider: "google" | "microsoft" | "other"; reason: string }[] = [
@@ -123,12 +128,21 @@ export function detectBan(a: SmartleadEmailAccount): BanInfo {
   // Helper: choose the most informative reason available.
   const bestReason = (fallback: string) => wBlockedReason || issueRaw || fallback;
 
+  // A lapsed grant is recoverable no matter which field it surfaces in — warmup's
+  // blocked_reason, the mailbox_issue text, or the SMTP/IMAP error. Check that before
+  // any ban branch, or the same token error reads as a ban from one field and a
+  // reconnect from another.
+  const anyReason = `${wBlockedReason} ${issueRaw} ${smtpFailure(a)} ${imapFailure(a)}`.trim();
+  if (anyReason && RECONNECT_RE.test(anyReason) && !truthy(a.is_banned) && !truthy(a.is_blocked)) {
+    return { banned: false, provider: null, reason: "" };
+  }
+
   if (truthy(a.is_banned)) return { banned: true, provider: providerHint, reason: bestReason("Smartlead flagged as banned") };
   if (truthy(a.is_blocked)) return { banned: true, provider: providerHint, reason: bestReason("Smartlead flagged as blocked") };
   if (statusRaw && BLOCKED_LIKE_STATUSES.has(statusRaw)) {
     return { banned: true, provider: providerHint, reason: bestReason(`Status: ${statusRaw}`) };
   }
-  if (wStatusRaw && BLOCKED_LIKE_STATUSES.has(wStatusRaw)) {
+  if (wStatusRaw && BLOCKED_LIKE_STATUSES.has(wStatusRaw) && wStatusRaw !== "disabled") {
     return { banned: true, provider: providerHint, reason: bestReason(`Warmup ${wStatusRaw}`) };
   }
   if (wBlockedReason) {
@@ -138,7 +152,6 @@ export function detectBan(a: SmartleadEmailAccount): BanInfo {
     return { banned: true, provider: providerHint, reason: `Mailbox issue: ${issueRaw}` };
   }
   const combined = `${smtpFailure(a)} ${imapFailure(a)}`.trim();
-  if (combined && RECONNECT_RE.test(combined)) return { banned: false, provider: null, reason: "" };
   if (combined) {
     for (const p of BAN_PATTERNS) {
       if (p.re.test(combined)) {
