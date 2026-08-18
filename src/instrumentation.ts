@@ -12,4 +12,8 @@ export async function register() {
   await import("@/lib/scheduled-send");
   const { startCampaignBackgroundSync } = await import("@/lib/campaign-sync");
   startCampaignBackgroundSync();
+  // Execution engine: drains queued provider operations and reconciles desired vs
+  // actual campaign state. Worker-only, same as the syncs above.
+  const { startExecutionWorker } = await import("@/lib/execution/worker");
+  startExecutionWorker();
 }

@@ -1,0 +1,122 @@
+import {
+  createSmartleadCampaign, updateCampaignStatus, addSmartleadSequences,
+  addLeadsToCampaign, deleteCampaignLead, setCampaignEmailAccounts,
+  fetchCampaign, fetchCampaignAnalytics, renameSmartleadCampaign,
+  fetchCampaignEmailAccounts, invalidateSmartleadCache,
+  type SmartleadLeadInput,
+} from "@/lib/smartlead";
+import type { EmailExecutionProvider } from "../provider";
+import type {
+  CampaignStatusReport, LeadInput, ProviderResult, ProviderStatus, SequenceStepInput,
+} from "../types";
+
+// Everything vendor-specific lives behind this file. If Smartlead changes an endpoint,
+// renames a status or is replaced entirely, only this adapter moves.
+
+function mapStatus(raw: string): ProviderStatus {
+  const v = (raw || "").toLowerCase().trim();
+  if (v === "active" || v === "start" || v === "started" || v === "running") return "running";
+  if (v === "paused" || v === "pause") return "paused";
+  if (v === "stopped" || v === "stop") return "stopped";
+  if (v === "completed" || v === "complete") return "completed";
+  if (v === "drafted" || v === "draft") return "draft";
+  return "unknown";
+}
+
+// A 4xx will never succeed on retry; anything else (timeout, 429, 5xx) is worth retrying.
+function isPermanent(message: string): boolean {
+  return /\b(400|401|403|404|409|422)\b|not found|forbidden|invalid|unauthor/i.test(message || "");
+}
+
+async function call<T>(fn: () => Promise<T>): Promise<ProviderResult<T>> {
+  try {
+    const data = await fn();
+    return { ok: true, data, raw: data };
+  } catch (e) {
+    const error = e instanceof Error ? e.message : "provider call failed";
+    return { ok: false, error, permanent: isPermanent(error) };
+  }
+}
+
+export const smartleadAdapter: EmailExecutionProvider = {
+  id: "smartlead",
+
+  async health() {
+    const started = Date.now();
+    const r = await call(() => fetchCampaignAnalytics("__health__"));
+    // A rejection that is merely "campaign not found" still proves the API answered.
+    const reachable = r.ok || /not found|404/i.test(r.error || "");
+    return reachable
+      ? { ok: true, data: { latencyMs: Date.now() - started } }
+      : { ok: false, error: r.error };
+  },
+
+  async createCampaign({ name, clientId }) {
+    const r = await call(() => createSmartleadCampaign(name, clientId ? { clientId } : undefined));
+    if (!r.ok || !r.data) return { ok: false, error: r.error || "create failed", permanent: r.permanent };
+    return { ok: true, data: { externalId: String(r.data.id) }, raw: r.raw };
+  },
+
+  updateCampaign(externalId, input) {
+    if (!input.name) return Promise.resolve({ ok: true });
+    return call(() => renameSmartleadCampaign(externalId, input.name as string));
+  },
+
+  startCampaign(externalId) { return call(() => updateCampaignStatus(externalId, "START")); },
+  pauseCampaign(externalId) { return call(() => updateCampaignStatus(externalId, "PAUSED")); },
+  stopCampaign(externalId) { return call(() => updateCampaignStatus(externalId, "STOPPED")); },
+
+  async addLeads(externalId, leads: LeadInput[]) {
+    const payload: SmartleadLeadInput[] = leads.map((l) => ({
+      email: l.email,
+      first_name: l.firstName || "",
+      last_name: l.lastName || "",
+      company_name: l.companyName || "",
+      custom_fields: l.customFields,
+    })) as SmartleadLeadInput[];
+    const r = await call(() => addLeadsToCampaign(externalId, payload));
+    return r.ok ? { ok: true, data: { accepted: leads.length }, raw: r.raw } : r as ProviderResult<{ accepted: number }>;
+  },
+
+  removeLead(externalId, providerLeadId) {
+    return call(() => deleteCampaignLead(externalId, providerLeadId));
+  },
+
+  async connectMailbox(externalId, ids) {
+    const current = await call(() => fetchCampaignEmailAccounts(externalId));
+    const existing = (current.data || []).map((a) => String(a.id ?? ""));
+    const merged = [...new Set([...existing, ...ids])].filter(Boolean).map(Number);
+    return call(() => setCampaignEmailAccounts(externalId, merged));
+  },
+
+  async disconnectMailbox(externalId, ids) {
+    const current = await call(() => fetchCampaignEmailAccounts(externalId));
+    const existing = (current.data || []).map((a) => String(a.id ?? ""));
+    const remaining = existing.filter((id) => !ids.includes(id)).filter(Boolean).map(Number);
+    return call(() => setCampaignEmailAccounts(externalId, remaining));
+  },
+
+  pushSequence(externalId, steps: SequenceStepInput[]) {
+    // The vendor helper already speaks this shape; the adapter's job is only to keep
+    // Harvin's neutral SequenceStepInput from leaking vendor field names outward.
+    return call(() => addSmartleadSequences(Number(externalId), steps.map((s) => ({
+      step: s.step, delayDays: s.delayDays, subject: s.subject, body: s.body,
+    }))));
+  },
+
+  async getCampaignStatus(externalId): Promise<ProviderResult<CampaignStatusReport>> {
+    // Always read through the cache-buster: verification is worthless if it can be
+    // answered by the same stale entry the write just invalidated.
+    await invalidateSmartleadCache(`/campaigns/${externalId}`).catch(() => undefined);
+    const r = await call(() => fetchCampaign(externalId, { force: true }));
+    if (!r.ok || !r.data) return { ok: false, error: r.error || "status read failed", permanent: r.permanent };
+    return { ok: true, data: { status: mapStatus(String(r.data.status || "")), raw: r.raw }, raw: r.raw };
+  },
+
+  async getCampaignStats(externalId) {
+    const r = await call(() => fetchCampaignAnalytics(externalId));
+    return r.ok
+      ? { ok: true, data: (r.data || {}) as Record<string, unknown>, raw: r.raw }
+      : { ok: false, error: r.error, permanent: r.permanent };
+  },
+};

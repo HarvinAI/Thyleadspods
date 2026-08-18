@@ -547,13 +547,24 @@ export default function CampaignDetails({
     const next = action === "START" ? "active" : action === "PAUSED" ? "paused" : "archived";
     setStatusOverrides((prev) => ({ ...prev, [String(id)]: next }));
     try {
-      const res = await fetch(`/api/smartlead/campaigns/${id}/status`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor: user?.email || "", status: action }),
-      });
+      // Goes through the Harvin execution engine, not the provider directly: this records
+      // the desired state, queues the work and verifies it landed. The click is durable
+      // even if the provider is slow or down.
+      const engineAction = action === "START" ? "start" : action === "PAUSED" ? "pause" : "stop";
+      const harvinId = row.local?.id || "";
+      // A row that exists only in the provider has no Harvin identity to own the intent,
+      // so it still goes direct. Linking it to a Harvin campaign moves it onto the engine.
+      const res = harvinId
+        ? await fetch(`/api/execution/campaign/${encodeURIComponent(harvinId)}/action`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ actor: user?.email || "", action: engineAction }),
+          })
+        : await fetch(`/api/smartlead/campaigns/${id}/status`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ actor: user?.email || "", status: action }),
+          });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `Failed to ${label}`);
-      if (data.localStatus) setStatusOverrides((prev) => ({ ...prev, [String(id)]: String(data.localStatus) }));
       void load();
     } catch (e) {
       setStatusOverrides((prev) => { const n = { ...prev }; delete n[String(id)]; return n; });

@@ -26,8 +26,7 @@ import {
   Users,
   BarChart3,
   KeyRound,
-  CalendarClock,
-} from "lucide-react";
+  CalendarClock, Activity } from "lucide-react";
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
@@ -158,6 +157,7 @@ export default function Sidebar() {
     { key: "templates", href: "/templates", icon: FileText, label: "Template Library", exact: false, roles: ["superadmin", "admin"] },
     { key: "accounts", href: "/master-accounts", icon: Building2, label: "Master Accounts", exact: false, roles: ["superadmin", "admin", "pod"] },
     { key: "mailboxes", href: "/mailboxes", icon: Mail, label: "Master Infra", exact: false, roles: ["superadmin", "admin"] },
+    { key: "execution", href: "/execution", icon: Activity, label: "Execution Health", exact: false, roles: ["superadmin", "admin"] },
     { key: "reports", href: "/reports", icon: BarChart3, label: "Master Report", exact: false, roles: ["superadmin", "admin"] },
     { key: "onboarding", href: "/onboarding/intake", icon: Send, label: "Onboarding", exact: false, roles: ["superadmin", "admin"] },
     { key: "attendance", href: "/attendance", icon: Clock, label: "Attendance", exact: false, roles: ["superadmin", "admin", "pod"] },
