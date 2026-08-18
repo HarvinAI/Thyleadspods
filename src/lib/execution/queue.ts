@@ -85,23 +85,33 @@ export async function enqueue(input: {
   return { jobId, created, idempotencyKey };
 }
 
-/** Atomically claim one due job. The lease stops two workers running the same job. */
+/**
+ * Atomically claim one due job. The lease stops two workers running the same job.
+ *
+ * Returns the status the job held BEFORE the claim: "verifying" means the instruction
+ * already reached the provider and we are only re-checking, while "queued" means it
+ * still has to be sent. Collapsing those two would leave a failed send stuck polling for
+ * a confirmation that can never arrive.
+ */
 export async function claimNextJob() {
   await connectDB();
   const now = new Date();
-  return ExecutionJob.findOneAndUpdate(
+  const prev = await ExecutionJob.findOneAndUpdate(
     {
       status: { $in: ["queued", "verifying"] },
       nextRunAt: { $lte: now },
       $or: [{ leaseUntil: null }, { leaseUntil: { $lt: now } }],
     },
     { $set: { status: "running", leaseUntil: new Date(Date.now() + LEASE_MS), startedAt: now }, $inc: { attempts: 1 } },
-    { sort: { nextRunAt: 1 }, new: true },
+    { sort: { nextRunAt: 1 }, new: false },
   ).lean<{
     _id: { toString(): string }; operation: OperationName; provider: ProviderId;
-    harvinId: string; externalId: string; projectId: string;
+    harvinId: string; externalId: string; projectId: string; status: string;
     payload?: Record<string, unknown>; attempts: number; maxAttempts: number; requestedBy?: string;
   } | null>();
+  if (!prev) return null;
+  // `prev` predates the $inc, so the live attempt number is one higher.
+  return { ...prev, attempts: (prev.attempts || 0) + 1, previousStatus: prev.status };
 }
 
 export async function completeJob(jobId: string, result: unknown): Promise<void> {

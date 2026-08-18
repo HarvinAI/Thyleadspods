@@ -50,9 +50,9 @@ export async function runOneJob(): Promise<"idle" | "done" | "retry" | "dead"> {
   const desired = String(job.payload?.desiredStatus || "") as DesiredStatus;
 
   try {
-    // A verifying job skips the write and only re-checks — otherwise a slow provider
-    // would get the same instruction repeatedly.
-    const alreadySent = job.attempts > 1 && STATUS_OPS.has(job.operation);
+    // Only a job that was already sent (status "verifying") skips the write and re-checks;
+    // a job that is merely being retried after a FAILED send must actually send again.
+    const alreadySent = job.previousStatus === "verifying" && STATUS_OPS.has(job.operation);
     const res = alreadySent ? { ok: true } as ProviderResult : await perform(job);
 
     await audit({
