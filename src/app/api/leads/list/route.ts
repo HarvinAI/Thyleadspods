@@ -257,8 +257,18 @@ export async function GET(req: NextRequest) {
   // Identity columns stay out: the lead has its own Company Name / Domain, and a second
   // filter with the same label would be ambiguous rather than useful.
   const IDENTITY_KEYS = new Set(["domain", "company", "company_name", "website"]);
+  // Only offer a filter the data can actually answer. A client's sheet may define a
+  // column (e.g. "Category or Segment") that none of its accounts populate — listing it
+  // yields a filter whose only content is "No options available", which is worse than
+  // not offering it. The custom equivalent that IS populated still shows.
+  const populatedAcctKeys = new Set<string>();
+  for (const a of acctDocs) {
+    for (const [k, v] of Object.entries(a.extras || {})) {
+      if (v !== undefined && String(v).trim() !== "") populatedAcctKeys.add(k);
+    }
+  }
   const accountColumns = (acctSheetCols?.columns || [])
-    .filter((c) => c.key && !IDENTITY_KEYS.has(c.key))
+    .filter((c) => c.key && !IDENTITY_KEYS.has(c.key) && populatedAcctKeys.has(c.key))
     .map((c) => ({ key: c.key, label: c.label, type: c.type === "number" ? "number" : "text" }));
   const dncByDomain = new Map<string, boolean>();
   const verifiedByDomain = new Map<string, boolean>();
