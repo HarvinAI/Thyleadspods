@@ -86,6 +86,13 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  // The demo client renders synthetic campaigns, so anything created here could never be
+  // displayed — but the create path still reached the provider, leaving a real campaign
+  // in the live account with no UI able to show or remove it.
+  const demoGuard = await req.clone().json().catch(() => ({} as { projectId?: string }));
+  if (isDemoProject(String((demoGuard as { projectId?: string }).projectId || ""))) {
+    return NextResponse.json({ error: "Acme Demo is a synthetic dataset — campaigns cannot be created against it." }, { status: 400 });
+  }
   await connectDB();
   const body = await req.json();
   if (!body?.projectId || !body?.name) {
