@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import ExecutionBinding from "@/lib/models/execution-binding";
+import CampaignEnrolment from "@/lib/models/campaign-enrolment";
 import { canViewControlCenter } from "@/lib/execution/access";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,12 @@ type Snap = {
   } | null;
   // The sync stores senders camelCased (fromEmail), not in the vendor's snake_case.
   emailAccounts?: Array<{ fromEmail?: string; from_email?: string; email?: string }>;
+  sequences?: Array<{ step?: number; delayDays?: number; subject?: string; body?: string }>;
+  editorSequences?: Array<{ step?: number; delayDays?: number; subject?: string; body?: string }>;
+  leadSample?: Array<{
+    email?: string; firstName?: string; lastName?: string; company?: string;
+    lastSeqSent?: number; replied?: boolean;
+  }>;
   analytics?: Record<string, unknown> | null;
 };
 
@@ -43,17 +50,18 @@ export async function POST(req: NextRequest) {
   if (onlyProject) filter.projectId = onlyProject;
 
   const campaigns = await ClientCampaign.find(filter)
-    .select("id projectId name smartleadCampaignId schedule settings mailboxes")
+    .select("id projectId name smartleadCampaignId schedule settings mailboxes sequenceSteps")
     .lean<Array<{
       id: string; projectId: string; name: string; smartleadCampaignId: number;
       schedule?: { timezone?: string }; mailboxes?: string[];
+      sequenceSteps?: Array<{ subject?: string; body?: string }>;
     }>>();
 
   const snaps = await CampaignSnapshot.find({ localId: { $in: campaigns.map((c) => c.id) } })
-    .select("localId schedule emailAccounts analytics").lean<Snap[]>();
+    .select("localId schedule emailAccounts sequences editorSequences leadSample analytics").lean<Snap[]>();
   const byLocal = new Map(snaps.map((s) => [s.localId, s]));
 
-  const changes: Array<{ id: string; name: string; schedule: boolean; mailboxes: number; bound: boolean }> = [];
+  const changes: Array<{ id: string; name: string; schedule: boolean; mailboxes: number; sequence: number; leads: number; bound: boolean }> = [];
 
   for (const c of campaigns) {
     const snap = byLocal.get(c.id);
@@ -78,14 +86,62 @@ export async function POST(req: NextRequest) {
       .filter((e) => e.includes("@")))];
     if (emails.length && !(c.mailboxes || []).length) set.mailboxes = emails;
 
+    // The wizard used to save the copy only into the snapshot, so campaigns can have a
+    // sequence that is readable but not portable. Prefer editorSequences — that is the
+    // template as written, with %sender-name% and spintax still intact.
+    const snapSeq = (snap?.editorSequences?.length ? snap.editorSequences : snap?.sequences) || [];
+    const usableSeq = snapSeq
+      .map((x, i) => ({
+        step: Number(x.step) || i + 1,
+        delayDays: Number(x.delayDays) || 0,
+        subject: String(x.subject || ""),
+        body: String(x.body || ""),
+      }))
+      .filter((x) => x.subject.trim() || x.body.trim());
+    const hasSpecSeq = (c.sequenceSteps || []).some((x) => (x.subject || "").trim() || (x.body || "").trim());
+    if (usableSeq.length && !hasSpecSeq) set.sequenceSteps = usableSeq;
+
+    // Seed per-lead position from the sampled leads so an existing campaign can be
+    // migrated without everyone restarting at step 1.
+    const sample = (snap?.leadSample || []).filter((l) => String(l.email || "").includes("@"));
+    let leadsSeeded = 0;
+    if (sample.length) {
+      const existing = await CampaignEnrolment.countDocuments({ harvinId: c.id });
+      if (existing === 0) {
+        leadsSeeded = sample.length;
+        if (apply) {
+          await CampaignEnrolment.bulkWrite(sample.map((l) => {
+            const step = Math.max(0, Number(l.lastSeqSent) || 0);
+            return {
+              updateOne: {
+                filter: { harvinId: c.id, email: String(l.email).trim().toLowerCase() },
+                update: {
+                  $set: {
+                    projectId: c.projectId,
+                    firstName: l.firstName || "", lastName: l.lastName || "", companyName: l.company || "",
+                    status: l.replied ? "replied" : step > 0 ? "in_sequence" : "pending",
+                  },
+                  $max: { step },
+                  $setOnInsert: { addedAt: new Date() },
+                },
+                upsert: true,
+              },
+            };
+          }), { ordered: false }).catch(() => undefined);
+        }
+      }
+    }
+
     const needsBinding = !(await ExecutionBinding.exists({
       kind: "campaign", harvinId: c.id, provider: "smartlead",
     }));
 
-    if (!Object.keys(set).length && !needsBinding) continue;
+    if (!Object.keys(set).length && !needsBinding && !leadsSeeded) continue;
     changes.push({
       id: c.id, name: c.name, schedule: didSchedule,
       mailboxes: (set.mailboxes as string[] | undefined)?.length || 0,
+      sequence: (set.sequenceSteps as unknown[] | undefined)?.length || 0,
+      leads: leadsSeeded,
       bound: needsBinding,
     });
 
@@ -113,6 +169,8 @@ export async function POST(req: NextRequest) {
     campaignsChanged: changes.length,
     scheduleFilled: changes.filter((c) => c.schedule).length,
     mailboxesFilled: changes.filter((c) => c.mailboxes > 0).length,
+    sequencesFilled: changes.filter((c) => c.sequence > 0).length,
+    enrolmentsSeeded: changes.reduce((a, c) => a + c.leads, 0),
     bindingsCreated: changes.filter((c) => c.bound).length,
     sample: changes.slice(0, 25),
     note: apply ? "applied" : "dry run — POST { apply: true } to write",

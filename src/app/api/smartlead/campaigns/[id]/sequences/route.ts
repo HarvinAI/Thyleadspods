@@ -120,6 +120,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       const now = Date.now();
       const cc = await ClientCampaign.findOne({ smartleadCampaignId: Number(id) }).select("id projectId").lean<{ id?: string; projectId?: string } | null>();
       if (cc?.id) {
+        // The campaign spec, not just the display cache: rawSteps is the template as the
+        // operator wrote it, which is what another provider would have to be rebuilt from.
+        // Saving it only into the snapshot left the copy readable but not portable.
+        await ClientCampaign.updateOne(
+          { id: cc.id },
+          { $set: { sequenceSteps: rawSteps } },
+        ).catch(() => undefined);
         await CampaignSnapshot.updateOne(
           { localId: cc.id },
           { $set: {
