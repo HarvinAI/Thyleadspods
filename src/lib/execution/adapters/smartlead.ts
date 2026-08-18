@@ -1,5 +1,5 @@
 import {
-  createSmartleadCampaign, updateCampaignStatus, addSmartleadSequences,
+  createSmartleadCampaign, updateCampaignStatus, addSmartleadSequences, fetchAllCampaigns,
   addLeadsToCampaign, deleteCampaignLead, setCampaignEmailAccounts,
   fetchCampaign, fetchCampaignAnalytics, renameSmartleadCampaign,
   fetchCampaignEmailAccounts, invalidateSmartleadCache, probeSmartleadRateHeaders,
@@ -112,12 +112,25 @@ export const smartleadAdapter: EmailExecutionProvider = {
   },
 
   async getCampaignStatus(externalId): Promise<ProviderResult<CampaignStatusReport>> {
-    // Always read through the cache-buster: verification is worthless if it can be
-    // answered by the same stale entry the write just invalidated.
+    // Verification is worthless if it can be answered by the same stale cache entry the
+    // write just invalidated, so force a fresh read of both sources.
     await invalidateSmartleadCache(`/campaigns/${externalId}`).catch(() => undefined);
-    const r = await call(() => fetchCampaign(externalId, { force: true }));
-    if (!r.ok || !r.data) return { ok: false, error: r.error || "status read failed", permanent: r.permanent };
-    return { ok: true, data: { status: mapStatus(String(r.data.status || "")), raw: r.raw }, raw: r.raw };
+
+    const single = await call(() => fetchCampaign(externalId, { force: true }));
+    const fromSingle = single.ok ? mapStatus(String(single.data?.status || "")) : "unknown";
+    if (fromSingle !== "unknown") {
+      return { ok: true, data: { status: fromSingle, raw: single.raw }, raw: single.raw };
+    }
+
+    // The per-campaign endpoint returns an EMPTY status for some campaigns while the
+    // list reports it correctly. Without this fallback every verification resolves to
+    // "unknown", which would parade real, in-sync campaigns as drifted.
+    await invalidateSmartleadCache("/campaigns").catch(() => undefined);
+    const list = await call(() => fetchAllCampaigns());
+    if (!list.ok) return { ok: false, error: list.error || "status read failed", permanent: list.permanent };
+    const match = (list.data || []).find((c) => String(c.id) === String(externalId));
+    if (!match) return { ok: false, error: `campaign ${externalId} not found at provider`, permanent: true };
+    return { ok: true, data: { status: mapStatus(String(match.status || "")), raw: match }, raw: match };
   },
 
   async getCampaignStats(externalId) {
