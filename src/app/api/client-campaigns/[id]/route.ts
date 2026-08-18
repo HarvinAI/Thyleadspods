@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import ClientDetail from "@/lib/models/client-detail";
+import Project from "@/lib/models/project";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import Template from "@/lib/models/template";
 import {
@@ -14,6 +15,7 @@ import {
   renameSmartleadCampaign,
 } from "@/lib/smartlead";
 import { isDemoCampaignLocalId, demoCampaignIntel } from "@/lib/demo-data";
+import { enforceCampaignName } from "@/lib/campaign-naming";
 
 type LeanCampaign = Record<string, unknown> & {
   id: string;
@@ -273,7 +275,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   for (const k of allowed) {
     if (k in body) update[k] = body[k];
   }
-  if ("year" in update) update.year = Number(update.year) || 0;
+
+
+  // A rename must keep the client prefix too, otherwise the convention only holds at
+  // creation time and drifts the first time someone edits a name.
+  if ("name" in update) {
+    const owner = await ClientCampaign.findOne({ id }).select("clientName projectId").lean<{ clientName?: string; projectId?: string } | null>();
+    let clientName = owner?.clientName || "";
+    if (!clientName && owner?.projectId) {
+      const proj = await Project.findOne({ id: owner.projectId }).select("clientName").lean<{ clientName?: string } | null>();
+      clientName = proj?.clientName || "";
+    }
+    update.name = enforceCampaignName(clientName, String(update.name || ""));
+  }  if ("year" in update) update.year = Number(update.year) || 0;
   if ("targetLeads" in update) update.targetLeads = Number(update.targetLeads) || 0;
   if ("targetMeetings" in update) update.targetMeetings = Number(update.targetMeetings) || 0;
   if ("targetSignups" in update) update.targetSignups = Number(update.targetSignups) || 0;
@@ -304,8 +318,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   // Keep the sending-platform campaign name in sync so it isn't stuck as "Untitled".
-  if ("name" in update && updated.smartleadCampaignId && String(update.name || "").trim()) {
-    void renameSmartleadCampaign(updated.smartleadCampaignId, String(update.name)).catch(() => undefined);
+  if ("name" in update && updated.smartleadCampaignId && String(updated.name || "").trim()) {
+    void renameSmartleadCampaign(updated.smartleadCampaignId, String(updated.name)).catch(() => undefined);
   }
 
   const { _id, __v, ...rest } = updated as Record<string, unknown>;
