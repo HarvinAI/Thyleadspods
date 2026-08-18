@@ -250,8 +250,15 @@ export async function GET(req: NextRequest) {
   // the manual/sheet account DNC so the two are differentiable in the UI.
   const acctDocs = await ProjectAccount.find({ projectId }).select("acctKey domain dnc verified extras").lean<{ acctKey?: string; domain?: string; dnc?: boolean; verified?: boolean; extras?: Record<string, string> }[]>();
   const acctSheetCols = await AccountsSheet.findOne({ projectId }).select("columns").lean<{ columns?: Array<{ key: string; label: string; type?: string; system?: boolean }> }>();
+  // Every account column becomes a lead filter, so a lead can be narrowed by its
+  // account's attributes (Category, Country, Employee Count, ...). System columns were
+  // excluded here, which is why only the handful of custom ones were filterable even
+  // though each row already carries the full account record in `accountExtras`.
+  // Identity columns stay out: the lead has its own Company Name / Domain, and a second
+  // filter with the same label would be ambiguous rather than useful.
+  const IDENTITY_KEYS = new Set(["domain", "company", "company_name", "website"]);
   const accountColumns = (acctSheetCols?.columns || [])
-    .filter((c) => !c.system && c.key !== "domain" && c.key !== "company")
+    .filter((c) => c.key && !IDENTITY_KEYS.has(c.key))
     .map((c) => ({ key: c.key, label: c.label, type: c.type === "number" ? "number" : "text" }));
   const dncByDomain = new Map<string, boolean>();
   const verifiedByDomain = new Map<string, boolean>();
