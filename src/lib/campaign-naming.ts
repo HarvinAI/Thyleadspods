@@ -8,9 +8,13 @@
  */
 const norm = (s: string): string => (s || "").toLowerCase().replace(/\s+/g, " ").trim();
 
+/** The UI's own placeholder — treated as "no name typed yet", not as a description. */
+const PLACEHOLDER = /^untitled(\s+campaign)?$/i;
+
 export function enforceCampaignName(clientName: string, desired: string): string {
   const client = (clientName || "").trim();
-  const rest = (desired || "").trim().replace(/\s+/g, " ");
+  let rest = (desired || "").trim().replace(/\s+/g, " ");
+  if (PLACEHOLDER.test(rest)) rest = "";
   if (!client) return rest || "Untitled Campaign";
   if (!rest) return client;
 
