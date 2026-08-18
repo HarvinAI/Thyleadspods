@@ -2,7 +2,7 @@ import {
   createSmartleadCampaign, updateCampaignStatus, addSmartleadSequences,
   addLeadsToCampaign, deleteCampaignLead, setCampaignEmailAccounts,
   fetchCampaign, fetchCampaignAnalytics, renameSmartleadCampaign,
-  fetchCampaignEmailAccounts, invalidateSmartleadCache,
+  fetchCampaignEmailAccounts, invalidateSmartleadCache, probeSmartleadRateHeaders,
   type SmartleadLeadInput,
 } from "@/lib/smartlead";
 import type { EmailExecutionProvider } from "../provider";
@@ -42,13 +42,20 @@ export const smartleadAdapter: EmailExecutionProvider = {
   id: "smartlead",
 
   async health() {
+    // Probe a real listing endpoint. Asking for a bogus campaign id came back 400
+    // ("campaign_id must be a number"), which the control centre then displayed as an
+    // outage — a validation error proves the API is *up*, not down.
     const started = Date.now();
-    const r = await call(() => fetchCampaignAnalytics("__health__"));
-    // A rejection that is merely "campaign not found" still proves the API answered.
-    const reachable = r.ok || /not found|404/i.test(r.error || "");
-    return reachable
-      ? { ok: true, data: { latencyMs: Date.now() - started } }
-      : { ok: false, error: r.error };
+    try {
+      const r = await probeSmartleadRateHeaders("/campaigns?offset=0&limit=1");
+      const latencyMs = Date.now() - started;
+      if (r.status >= 200 && r.status < 300) return { ok: true, data: { latencyMs } };
+      // 401/403 means the key is wrong, 5xx means they are down — both are real outages
+      // for us; 429 is throttling, which is degraded but alive.
+      return { ok: false, error: `HTTP ${r.status}${r.bodySnippet ? ` — ${r.bodySnippet.slice(0, 120)}` : ""}` };
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : "unreachable" };
+    }
   },
 
   async createCampaign({ name, clientId }) {
