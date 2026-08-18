@@ -263,7 +263,7 @@ export default function CampaignDetails({
     // vs "Clevertap Bulk August") — keep the most substantive one (active + most leads
     // + linked), drop the empty/stale twin so the same campaign isn't shown twice.
     const rowRank = (r: MergedRow): number => {
-      const leads = Math.max(r.liveTotal || 0, r.local?.snapshotLeads || 0, r.liveSent || 0);
+      const leads = Math.max(r.local?.snapshotLeads || 0, r.local?.leadStats?.total || 0);
       const st = String(r.status);
       const statusBonus = st === "active" ? 5_000_000 : st === "paused" ? 3_000_000 : st === "completed" ? 1_000_000 : 0;
       const linkedBonus = r.smartleadCampaignId ? 500_000 : 0;
@@ -815,7 +815,15 @@ function CampaignCard({
   const livePositive = row.livePositive || 0;
   const liveBounces = row.liveBounces || 0;
   const liveUnsub = row.liveUnsub || 0;
+  // liveSent/liveTotal are EMAIL counts (Smartlead's total_count is leads x sequence
+  // steps), so they answer "how much of the sequence has gone out", not "how many
+  // leads have been reached". The ring says "Contacted", so it has to come from the
+  // per-lead breakdown; the email ratio is only a fallback while that is still empty.
   const sentPct = liveTotal ? Math.min(100, Math.round((liveSent / liveTotal) * 100)) : 0;
+  const ls = row.local?.leadStats;
+  const contactedPct = ls && ls.total > 0
+    ? Math.min(100, Math.round(((ls.total - ls.notStarted) / ls.total) * 100))
+    : sentPct;
   const startLabel = row.liveStart
     ? new Date(row.liveStart).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })
     : "";
@@ -913,7 +921,7 @@ function CampaignCard({
           </div>
           {row.showLive && (
             <div className="flex flex-col items-center">
-              <CompletionRing pct={sentPct} />
+              <CompletionRing pct={contactedPct} />
               <span className="text-[8.5px] font-bold uppercase tracking-wider text-slate-400 mt-1">Contacted</span>
             </div>
           )}
@@ -927,7 +935,7 @@ function CampaignCard({
           <div className="flex items-center justify-between text-[10px] mb-1">
             <span className="font-bold uppercase tracking-wider text-slate-500">Outreach progress</span>
             <span className="tabular-nums text-slate-600">
-              {liveSent.toLocaleString()} / {(liveTotal || snapshotLeads).toLocaleString()} leads
+              {liveSent.toLocaleString()} / {(liveTotal || snapshotLeads).toLocaleString()} emails
             </span>
           </div>
           <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
@@ -945,7 +953,7 @@ function CampaignCard({
               {liveUnsub > 0 && <span className="tabular-nums">{liveUnsub.toLocaleString()} unsubscribed</span>}
             </div>
           )}
-          <LeadBreakdown stats={row.local?.leadStats} fallbackTotal={liveTotal || snapshotLeads} liveSent={liveSent} />
+          <LeadBreakdown stats={row.local?.leadStats} fallbackTotal={snapshotLeads} liveSent={liveSent} />
         </div>
       ) : (targetLeads === 0 && targetMeetings === 0 && targetSignups === 0) ? (
         <div className="mt-3 rounded-lg bg-slate-50 border border-dashed border-slate-200 px-3 py-2.5 text-[11.5px] text-slate-500">
