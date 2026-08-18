@@ -24,7 +24,8 @@ type Snap = {
     timezone?: string; days_of_the_week?: number[]; start_hour?: string; end_hour?: string;
     min_time_btw_emails?: number; max_new_leads_per_day?: number; schedule_start_time?: string | null;
   } | null;
-  emailAccounts?: Array<{ email?: string; from_email?: string }>;
+  // The sync stores senders camelCased (fromEmail), not in the vendor's snake_case.
+  emailAccounts?: Array<{ fromEmail?: string; from_email?: string; email?: string }>;
   analytics?: Record<string, unknown> | null;
 };
 
@@ -73,7 +74,7 @@ export async function POST(req: NextRequest) {
     }
 
     const emails = [...new Set((snap?.emailAccounts || [])
-      .map((a) => String(a.from_email || a.email || "").trim().toLowerCase())
+      .map((a) => String(a.fromEmail || a.from_email || a.email || "").trim().toLowerCase())
       .filter((e) => e.includes("@")))];
     if (emails.length && !(c.mailboxes || []).length) set.mailboxes = emails;
 
