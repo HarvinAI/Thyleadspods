@@ -152,7 +152,14 @@ export async function searchCompanyNewsSerp(
     throw new Error(`SerpAPI ${res.status}: ${text.slice(0, 240)}`);
   }
   const data = await res.json() as { news_results?: SerpNewsResult[]; error?: string };
-  if (data.error) throw new Error(`SerpAPI: ${data.error}`);
+  // SerpAPI reports "no news for this query" as an error field inside a 200. Throwing on
+  // it stored an error row with no fetchedAt, so those domains were re-searched on every
+  // future run — a large share of the quota was being spent re-confirming that a small
+  // company has no news. Treat it as a genuine empty result instead.
+  if (data.error) {
+    if (/hasn't returned any results|has not returned any results|no results/i.test(data.error)) return [];
+    throw new Error(`SerpAPI: ${data.error}`);
+  }
   const max = opts?.maxResults || 8;
   const raw = Array.isArray(data.news_results) ? data.news_results : [];
   const variants = companyVariants(company, domain);
