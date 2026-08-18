@@ -18,6 +18,7 @@ import { isApiKeyConfigured } from "@/lib/google-sheets";
 import { clientOwnsProject } from "@/lib/portal-access";
 import { runOnce } from "@/lib/background-sync";
 import { loadMasterLeadsCache, masterLeadsSyncKey, syncMasterLeads } from "@/lib/master-leads-sync";
+import { requiredFormatLeadColumns, mergeFormatIntoColumns } from "@/lib/lead-format-columns";
 
 const LEADS_SYNC_TTL_MS = 60_000;
 import { defaultLeadColumns, mergeWithDefaults, sortForDisplay, applyColumnOrder, canonicalizeLeadColumns, type LeadColumn } from "@/lib/leads-columns";
@@ -296,7 +297,12 @@ export async function GET(req: NextRequest) {
   ]).then((r) => (r as unknown as { n: number }[])[0]?.n || 0).catch(() => 0);
   const verifiedAccounts = verifiedAgg;
 
-  const columns = applyColumnOrder(sortForDisplay(canonColumns), snapshot.columnOrder)
+  // Every column the user kept in "Required Format" must be visible here, even if the
+  // uploaded file never carried it — the selection describes the expected data shape,
+  // not just what happened to arrive.
+  const formatCols = await requiredFormatLeadColumns(projectId, project.clientName || "").catch(() => []);
+  const withFormat = mergeFormatIntoColumns(canonColumns as never[], formatCols as never[]) as typeof canonColumns;
+  const columns = applyColumnOrder(sortForDisplay(withFormat), snapshot.columnOrder)
     .map((c) => ({ ...c, system: false, custom: !!c.custom && !c.sourceHeader }));
 
   const gsOut = snapshot.googleSheet?.spreadsheetId
