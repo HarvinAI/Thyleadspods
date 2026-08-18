@@ -105,24 +105,37 @@ export async function POST(req: NextRequest) {
     if ((f.items || []).length > 0) domainsWithNews++;
   }
 
-  for (const d of needSearch) {
-    if (searchesSpent >= maxSearches) break;
-    const company = companyByDomain.get(d) || d;
-    try {
-      const items = await searchCompanyNews(company, d, { maxResults: 8, days });
-      searchesSpent++;
-      if (items.length > 0) domainsWithNews++;
-      await fanOut(d, items, company);
-    } catch (e) {
-      searchesSpent++;
-      failures++;
-      const msg = e instanceof Error ? e.message : "search failed";
-      if (errors.length < 10) errors.push({ domain: d, error: msg });
-      // Stop immediately on a quota rejection: continuing just burns the remaining
-      // budget on calls that cannot succeed.
-      if (/run out of searches|429/i.test(msg)) { quotaExhausted = true; break; }
+  // Searched with a small amount of concurrency: sequential calls could not get through
+  // a meaningful batch inside the request timeout, and a half-finished run wastes the
+  // searches it already spent. Every domain is written as soon as it returns, so a
+  // timeout still keeps whatever completed and the next run resumes from there.
+  const CONCURRENCY = 5;
+  let cursor = 0;
+  const deadline = Date.now() + 240_000;
+  const worker = async () => {
+    while (true) {
+      if (quotaExhausted || searchesSpent >= maxSearches || Date.now() > deadline) return;
+      const i = cursor++;
+      if (i >= needSearch.length) return;
+      const d = needSearch[i];
+      const company = companyByDomain.get(d) || d;
+      try {
+        const items = await searchCompanyNews(company, d, { maxResults: 8, days });
+        searchesSpent++;
+        if (items.length > 0) domainsWithNews++;
+        await fanOut(d, items, company);
+      } catch (e) {
+        searchesSpent++;
+        failures++;
+        const msg = e instanceof Error ? e.message : "search failed";
+        if (errors.length < 10) errors.push({ domain: d, error: msg });
+        // Stop the whole run on a quota rejection: continuing just burns the remaining
+        // budget on calls that cannot succeed.
+        if (/run out of searches|429/i.test(msg)) { quotaExhausted = true; return; }
+      }
     }
-  }
+  };
+  await Promise.all(new Array(CONCURRENCY).fill(0).map(() => worker()));
 
   return NextResponse.json({
     dryRun: false,
