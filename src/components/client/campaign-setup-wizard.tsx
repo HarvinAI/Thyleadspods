@@ -306,11 +306,16 @@ export default function CampaignSetupWizard({
             // local state before, so it reverted to "Untitled").
             const nm = name.trim();
             if (localCampaignId && nm) {
+              // Read the stored name back: the server prefixes it with the client, and the
+              // field should show what was actually saved rather than what was typed.
               void fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ name: nm }),
-              }).catch(() => undefined);
+              })
+                .then((r) => (r.ok ? r.json() : null))
+                .then((d) => { const saved = d?.campaign?.name; if (saved && saved !== nm) setName(saved); })
+                .catch(() => undefined);
             }
           }}
           className="w-[300px] max-w-[36vw] px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
