@@ -42,31 +42,38 @@ export async function enqueue(input: {
   await connectDB();
   const idempotencyKey = idempotencyKeyFor(input);
 
-  // upsert + setOnInsert: concurrent duplicate clicks converge on one job.
-  const res = await ExecutionJob.findOneAndUpdate(
-    { idempotencyKey },
-    {
-      $setOnInsert: {
-        idempotencyKey,
-        operation: input.operation,
-        provider: input.provider,
-        channel: input.channel || "email",
-        harvinId: input.harvinId,
-        externalId: input.externalId || "",
-        projectId: input.projectId || "",
-        payload: input.payload,
-        requestedBy: input.requestedBy || "",
-        status: "queued",
-        attempts: 0,
-        maxAttempts: input.maxAttempts ?? 6,
-        nextRunAt: new Date(),
-      },
-    },
-    { upsert: true, new: true, rawResult: true },
-  ) as unknown as { value: { _id: { toString(): string } }; lastErrorObject?: { updatedExisting?: boolean } };
-
-  const created = !res.lastErrorObject?.updatedExisting;
-  const jobId = res.value._id.toString();
+  // Idempotency is enforced by the unique index on idempotencyKey: attempt the insert,
+  // and treat a duplicate-key error as "this intent is already queued". Deliberately not
+  // using findOneAndUpdate's result metadata — that option has been renamed and then
+  // removed across Mongoose majors, and getting it wrong throws AFTER the write lands.
+  let jobId: string;
+  let created: boolean;
+  try {
+    const doc = await ExecutionJob.create({
+      idempotencyKey,
+      operation: input.operation,
+      provider: input.provider,
+      channel: input.channel || "email",
+      harvinId: input.harvinId,
+      externalId: input.externalId || "",
+      projectId: input.projectId || "",
+      payload: input.payload,
+      requestedBy: input.requestedBy || "",
+      status: "queued",
+      attempts: 0,
+      maxAttempts: input.maxAttempts ?? 6,
+      nextRunAt: new Date(),
+    });
+    jobId = String(doc._id);
+    created = true;
+  } catch (e) {
+    const dup = (e as { code?: number })?.code === 11000;
+    if (!dup) throw e;
+    const existing = await ExecutionJob.findOne({ idempotencyKey }).select("_id").lean<{ _id: unknown } | null>();
+    if (!existing) throw e;
+    jobId = String(existing._id);
+    created = false;
+  }
 
   if (created) {
     await ExecutionAudit.create({
