@@ -7,6 +7,8 @@ import { isDemoProject, demoClientCampaigns } from "@/lib/demo-data";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { canWriteFor } from "@/lib/admin-tabs";
+import { enforceCampaignName } from "@/lib/campaign-naming";
+import Project from "@/lib/models/project";
 
 async function actorCanWrite(email: string, projectId: string): Promise<boolean> {
   const e = (email || "").toLowerCase().trim();
@@ -104,6 +106,12 @@ export async function POST(req: NextRequest) {
   }
   const id = body.id || (typeof crypto !== "undefined" && "randomUUID" in crypto ? `cmp_${crypto.randomUUID()}` : `cmp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
+  // Campaign names always carry their client. Resolved from the project rather than the
+  // request body so a caller cannot skip it by omitting clientName.
+  const owningProject = await Project.findOne({ id: String(body.projectId) }).select("clientName").lean<{ clientName?: string } | null>();
+  const resolvedClientName = owningProject?.clientName || String(body.clientName || "");
+  const campaignName = enforceCampaignName(resolvedClientName, String(body.name || ""));
+
   const sequenceSteps = Array.isArray(body.sequenceSteps)
     ? body.sequenceSteps
         .map((s: { step?: number; delayDays?: number; subject?: string; body?: string }, i: number) => ({
@@ -121,7 +129,7 @@ export async function POST(req: NextRequest) {
 
   if (wantsPush) {
     try {
-      const created = await createSmartleadCampaign(body.name);
+      const created = await createSmartleadCampaign(campaignName);
       smartleadCampaignId = created.id;
       if (sequenceSteps.length > 0) {
         try {
@@ -138,8 +146,8 @@ export async function POST(req: NextRequest) {
   const doc = {
     id,
     projectId: body.projectId,
-    clientName: body.clientName || "",
-    name: body.name,
+    clientName: resolvedClientName,
+    name: campaignName,
     month: body.month || "",
     year: typeof body.year === "number" ? body.year : Number(body.year) || new Date().getFullYear(),
     status: body.status || "planning",
