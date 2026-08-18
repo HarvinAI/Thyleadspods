@@ -301,7 +301,21 @@ export async function GET(req: NextRequest) {
   // uploaded file never carried it — the selection describes the expected data shape,
   // not just what happened to arrive.
   const formatCols = await requiredFormatLeadColumns(projectId, project.clientName || "").catch(() => []);
-  const withFormat = mergeFormatIntoColumns(canonColumns as never[], formatCols as never[]) as typeof canonColumns;
+  const merged = mergeFormatIntoColumns(canonColumns as never[], formatCols as never[]) as typeof canonColumns;
+  // A column surfaced from the format has no sourceHeader, which the table renders as
+  // "unmapped". If the rows already carry values for it the data plainly did resolve, so
+  // flagging it would send the user off renaming sheet headers to fix nothing.
+  const keysWithData = new Set<string>();
+  for (const r of baseRows) {
+    for (const [k, v] of Object.entries(r.extras || {})) {
+      if (v !== undefined && String(v).trim() !== "") keysWithData.add(k);
+    }
+  }
+  const withFormat = merged.map((c) =>
+    (!(c as { sourceHeader?: string }).sourceHeader && keysWithData.has(c.key))
+      ? { ...c, sourceHeader: c.label }
+      : c,
+  ) as typeof canonColumns;
   const columns = applyColumnOrder(sortForDisplay(withFormat), snapshot.columnOrder)
     .map((c) => ({ ...c, system: false, custom: !!c.custom && !c.sourceHeader }));
 
