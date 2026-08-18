@@ -449,6 +449,10 @@ export interface SmartleadEmailAccount {
   reply_rate_percentage?: number;
   smtp_failure_reason?: string;
   imap_failure_reason?: string;
+  // What the API actually returns for a broken connection. The *_reason spellings
+  // above are never populated, so reading only those loses the vendor's message.
+  smtp_failure_error?: string;
+  imap_failure_error?: string;
   mailbox_issue?: string | null;
   is_blocked?: boolean;
   is_banned?: boolean;

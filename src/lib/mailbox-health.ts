@@ -44,8 +44,10 @@ const BAN_PATTERNS: { re: RegExp; provider: "google" | "microsoft" | "other"; re
   { re: /535[\s-]5\.7\.8|535[\s-]5\.7\.3|invalid credentials|authentication\s*fail/i, provider: "other", reason: "Authentication failed" },
   { re: /unusual\s*activity|sign[- ]?in.*block|security\s*alert/i, provider: "google", reason: "Suspicious activity block" },
   { re: /mailbox.*(full|over\s*quota)|quota\s*exceeded/i, provider: "other", reason: "Mailbox over quota" },
-  { re: /disconnect|reconnect|reauth|re-auth|reauthorize|token.*expir/i, provider: "other", reason: "Mailbox disconnected — needs reauth" },
 ];
+
+/** Lapsed OAuth/MFA grant: the mailbox is healthy, its authorization is not. */
+const RECONNECT_RE = /disconnect|reconnect|reauth|re-auth|reauthorize|token.*expir|AADSTS\d+|interaction_required|invalid_grant/i;
 
 export function classifyProvider(host: string): "google" | "microsoft" | "other" {
   const h = (host || "").toLowerCase();
@@ -76,15 +78,23 @@ function isExplicitFalse(v: unknown): boolean {
   return false;
 }
 
+/** Smartlead returns *_failure_error; accept the *_reason spelling too. */
+export function smtpFailure(a: SmartleadEmailAccount): string {
+  return String(a.smtp_failure_error || a.smtp_failure_reason || "").trim();
+}
+export function imapFailure(a: SmartleadEmailAccount): string {
+  return String(a.imap_failure_error || a.imap_failure_reason || "").trim();
+}
+
 function smtpOk(a: SmartleadEmailAccount): boolean {
   if (isExplicitFalse(a.is_smtp_success)) return false;
-  if (a.smtp_failure_reason && String(a.smtp_failure_reason).trim()) return false;
+  if (smtpFailure(a)) return false;
   return truthy(a.is_smtp_success);
 }
 
 function imapOk(a: SmartleadEmailAccount): boolean {
   if (isExplicitFalse(a.is_imap_success)) return false;
-  if (a.imap_failure_reason && String(a.imap_failure_reason).trim()) return false;
+  if (imapFailure(a)) return false;
   return truthy(a.is_imap_success);
 }
 
@@ -127,7 +137,8 @@ export function detectBan(a: SmartleadEmailAccount): BanInfo {
   if (issueRaw) {
     return { banned: true, provider: providerHint, reason: `Mailbox issue: ${issueRaw}` };
   }
-  const combined = `${a.smtp_failure_reason || ""} ${a.imap_failure_reason || ""}`.trim();
+  const combined = `${smtpFailure(a)} ${imapFailure(a)}`.trim();
+  if (combined && RECONNECT_RE.test(combined)) return { banned: false, provider: null, reason: "" };
   if (combined) {
     for (const p of BAN_PATTERNS) {
       if (p.re.test(combined)) {
@@ -145,8 +156,12 @@ export function buildIssues(a: SmartleadEmailAccount, w: WarmupInfo, ban: BanInf
     const providerLabel = ban.provider === "google" ? "Google" : ban.provider === "microsoft" ? "Microsoft" : "Provider";
     issues.push({ code: "banned", label: `Banned by ${providerLabel}`, severity: "ban", detail: ban.reason });
   }
-  if (!flags.smtpOk) issues.push({ code: "smtp", label: "SMTP failing", severity: "error", detail: String(a.smtp_failure_reason || "") || undefined });
-  if (!flags.imapOk) issues.push({ code: "imap", label: "IMAP failing", severity: "error", detail: String(a.imap_failure_reason || "") || undefined });
+  const failure = `${smtpFailure(a)} ${imapFailure(a)}`.trim();
+  if (failure && RECONNECT_RE.test(failure)) {
+    issues.push({ code: "reconnect", label: "Needs reconnect", severity: "error", detail: summarizeReason(failure) });
+  }
+  if (!flags.smtpOk) issues.push({ code: "smtp", label: "SMTP failing", severity: "error", detail: summarizeReason(smtpFailure(a)) || undefined });
+  if (!flags.imapOk) issues.push({ code: "imap", label: "IMAP failing", severity: "error", detail: summarizeReason(imapFailure(a)) || undefined });
 
   const statusRaw = (a.status || "").toString().trim().toLowerCase();
   const wStatusRaw = (a.warmup_details?.status || "").toString().trim().toLowerCase();
