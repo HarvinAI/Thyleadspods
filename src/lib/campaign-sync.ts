@@ -169,8 +169,11 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
       const email = String(lead.email || "");
       const d = domainOf(email);
       if (d) domains.add(d);
+      // A blank status means the lead has not been reached yet; calling it "in_sequence"
+      // manufactured progress the campaign had not actually made.
       const status = String(map.status || r.status || "");
-      statusCounts[status || "in_sequence"] = (statusCounts[status || "in_sequence"] || 0) + 1;
+      const key = status || "not_started";
+      statusCounts[key] = (statusCounts[key] || 0) + 1;
       const pl = perLead.get(email.toLowerCase());
       const lastSeqSent = pl?.step || 0;
       const opened = pl?.opened || false;

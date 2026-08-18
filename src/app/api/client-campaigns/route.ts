@@ -65,6 +65,20 @@ export async function GET(req: NextRequest) {
   const statsByLocal = new Map<string, { total: number; notStarted: number; inProgress: number; completed: number; blocked: number }>();
   for (const s of snaps) {
     const total = s.totalLeads || 0;
+    // campaign_lead_stats is what the provider's own dashboard shows, and it is exact
+    // rather than a bounded sample, so use it whenever the sync captured it.
+    const cls = (s.analytics as Record<string, unknown> | undefined)?.campaign_lead_stats as Record<string, unknown> | undefined;
+    if (cls && Number(cls.total) > 0) {
+      const t = num(cls.total);
+      const completed = num(cls.completed);
+      const blocked = num(cls.blocked) + num(cls.stopped) + num(cls.bounced);
+      const notStarted = num(cls.notStarted);
+      statsByLocal.set(s.localId, {
+        total: t, notStarted, completed, blocked,
+        inProgress: Math.max(0, t - notStarted - completed - blocked),
+      });
+      continue;
+    }
     const counts = s.leadStatusCounts || {};
     let completed = 0, blocked = 0, inProgress = 0;
     for (const [k, v] of Object.entries(counts)) {
