@@ -185,6 +185,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const project = projects.find((p) => p.id === id);
   const records = useMemo(() => details[id] ?? [], [details, id]);
   const clientName = project?.clientName ?? records[0]?.clientName ?? "Unknown Client";
+  const isEnterprise = user?.accountType === "enterprise";
   const isPazo = isPazoClient(clientName);
   const isClevertap = isClevertapC4sClient(clientName, id);
   const contactCols = useMemo(() => {
@@ -200,8 +201,13 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     if (isThyLeadsClient(clientName)) {
       cols.push({ label: "Amount", short: "Amt", bp: 90, w: 130 });
     }
+    // A company running its own outbound should not see the agency's brand in its own
+    // workspace — the person who booked the meeting is simply their SDR.
+    if (isEnterprise) {
+      cols = cols.map((c) => (c.label === "Thyleads Rep" ? { ...c, label: "SDR", short: "SDR" } : c));
+    }
     return cols;
-  }, [isPazo, isClevertap, clientName]);
+  }, [isPazo, isClevertap, clientName, isEnterprise]);
   const contactResize = useResizableCols(contactCols.map((c) => c.w));
   const podLabel = project?.assignedPod ? (podMap[project.assignedPod]?.name ?? "") : "";
 
