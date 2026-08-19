@@ -262,6 +262,19 @@ export default function CampaignDetails({
       return bDate.localeCompare(aDate);
     });
 
+    // Only surface the campaigns the admin explicitly picked for this client.
+    // When no selection exists yet, show everything (unchanged behaviour).
+    // Unlinked drafts (no Smartlead id) always stay so new campaigns are visible.
+    //
+    // This runs BEFORE the duplicate-name collapse below, and the order matters: a
+    // campaign the admin had pinned was being evicted by an unpinned twin that merely
+    // shared its name, so the pinned one silently never appeared. Filtering first means
+    // the collapse can only ever choose between cards that were actually asked for.
+    const surfaced = new Set((surfacedIds || []).map((v) => String(v).trim()).filter(Boolean));
+    const visible = surfaced.size === 0
+      ? sorted
+      : sorted.filter((r) => r.smartleadCampaignId == null || surfaced.has(String(r.smartleadCampaignId)));
+
     // Collapse duplicate cards that share the same name (e.g. "CleverTap Bulk August"
     // vs "Clevertap Bulk August") — keep the most substantive one (active + most leads
     // + linked), drop the empty/stale twin so the same campaign isn't shown twice.
@@ -272,25 +285,22 @@ export default function CampaignDetails({
       const linkedBonus = r.smartleadCampaignId ? 500_000 : 0;
       return leads + statusBonus + linkedBonus;
     };
-    const bestByName = new Map<string, MergedRow>();
-    for (const r of sorted) {
-      const nameKey = String(r.displayName || "").trim().toLowerCase().replace(/\s+/g, " ");
-      if (!nameKey) continue;
-      const cur = bestByName.get(nameKey);
-      if (!cur || rowRank(r) > rowRank(cur)) bestByName.set(nameKey, r);
+    // Two campaigns that were BOTH explicitly pinned are two deliberate choices, even if
+    // they carry the same name — so they are keyed by id and can never collapse into one.
+    const dedupKey = (r: MergedRow): string => {
+      const id = r.smartleadCampaignId;
+      if (id != null && surfaced.has(String(id))) return `id:${id}`;
+      return `name:${String(r.displayName || "").trim().toLowerCase().replace(/\s+/g, " ")}`;
+    };
+    const bestByKey = new Map<string, MergedRow>();
+    for (const r of visible) {
+      const k = dedupKey(r);
+      if (k === "name:") continue;
+      const cur = bestByKey.get(k);
+      if (!cur || rowRank(r) > rowRank(cur)) bestByKey.set(k, r);
     }
-    const keepKeys = new Set(Array.from(bestByName.values()).map((r) => r.key));
-    const deduped = sorted.filter((r) => {
-      const nameKey = String(r.displayName || "").trim().toLowerCase().replace(/\s+/g, " ");
-      return !nameKey || keepKeys.has(r.key);
-    });
-
-    // Only surface the campaigns the admin explicitly picked for this client.
-    // When no selection exists yet, show everything (unchanged behaviour).
-    // Unlinked drafts (no Smartlead id) always stay so new campaigns are visible.
-    const surfaced = new Set((surfacedIds || []).map((v) => String(v).trim()).filter(Boolean));
-    if (surfaced.size === 0) return deduped;
-    return deduped.filter((r) => r.smartleadCampaignId == null || surfaced.has(String(r.smartleadCampaignId)));
+    const keepKeys = new Set(Array.from(bestByKey.values()).map((r) => r.key));
+    return visible.filter((r) => dedupKey(r) === "name:" || keepKeys.has(r.key));
   }, [campaigns, smartleadCampaigns, surfacedIds, statusOverrides]);
 
   async function editInWizard(c: LocalCampaign) {
