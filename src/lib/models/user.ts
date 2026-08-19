@@ -35,6 +35,12 @@ const UserSchema = new Schema({
   monthlyTarget: { type: Number, default: 0 },
   weeklyTarget: { type: Number, default: 0 },
 
+  // Set while a platform admin is deliberately working inside an enterprise tenant.
+  // Time-boxed on purpose: a switch that never expires is one somebody forgets they
+  // left on, and every scoped query would keep answering as that company.
+  impersonatingCompanyId: { type: String, default: "" },
+  impersonatingUntil: { type: Date, default: null },
+
   orgId: { type: String, default: "" },
   orgRole: { type: String, enum: ["", "org_admin", "member"], default: "" },
   memberTarget: { type: Number, default: 0 },

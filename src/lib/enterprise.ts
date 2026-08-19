@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import EnterpriseCompany from "@/lib/models/enterprise-company";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
+import { activeImpersonation } from "@/lib/tenancy";
 
 // Everything that distinguishes an enterprise tenant from the agency side of the product.
 //
@@ -124,7 +125,13 @@ export type EnterpriseActor = {
   company: CompanyDoc | null;
 };
 
-/** Resolve the acting user as an enterprise member, or null if they are not one. */
+/**
+ * Resolve the acting user as an enterprise member, or null if they are not one.
+ *
+ * A platform admin who has switched into a company is treated as its head, so the
+ * workspace can be exercised in full rather than merely looked at — which is the point
+ * of switching in to test it.
+ */
 export async function enterpriseActor(email: string): Promise<EnterpriseActor | null> {
   const e = String(email || "").trim().toLowerCase();
   if (!e) return null;
@@ -132,7 +139,20 @@ export async function enterpriseActor(email: string): Promise<EnterpriseActor | 
   const u = await UserModel.findOne({ email: e })
     .select("email name accountType companyId entRole")
     .lean<{ email: string; name?: string; accountType?: string; companyId?: string; entRole?: string } | null>();
-  if (!u || u.accountType !== "enterprise" || !u.companyId) return null;
+  if (!u) return null;
+
+  if (u.accountType !== "enterprise" || !u.companyId) {
+    const acting = await activeImpersonation(e);
+    if (!acting) return null;
+    return {
+      email: u.email,
+      name: u.name || "",
+      companyId: acting.companyId,
+      entRole: "ent_admin",
+      company: await companyById(acting.companyId),
+    };
+  }
+
   return {
     email: u.email,
     name: u.name || "",

@@ -1,0 +1,148 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Building2, Loader2, LogIn, LogOut, Users, FolderKanban, ShieldAlert } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+
+// Enterprise tenants, seen by the platform owner.
+//
+// Their data is not folded into the agency's dashboard — that separation is the point.
+// Looking inside one is an explicit act from here, and it is recorded.
+
+type Company = {
+  companyId: string;
+  name: string;
+  domain: string;
+  logoUrl: string;
+  seats: number;
+  members: number;
+  projects: number;
+  admin: { name: string; email: string } | null;
+  lastLoginAt: string | null;
+  createdAt: string | null;
+};
+
+function Mark({ name, logoUrl }: { name: string; logoUrl?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!logoUrl || failed) {
+    return <span className="w-9 h-9 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] grid place-items-center text-[13px] font-bold shrink-0">{(name || "?").slice(0, 1).toUpperCase()}</span>;
+  }
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={logoUrl} alt="" onError={() => setFailed(true)} className="w-9 h-9 rounded-xl object-contain bg-slate-50 border border-slate-100 shrink-0" />;
+}
+
+export default function CompaniesPage() {
+  const { user } = useAuth();
+  const [rows, setRows] = useState<Company[]>([]);
+  const [acting, setActing] = useState<{ companyId: string; until: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    if (!user?.email) return;
+    try {
+      const res = await fetch(`/api/admin/companies?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
+      const json = await res.json();
+      if (!res.ok) { setError(json.error || "Failed to load"); return; }
+      setRows(json.companies || []);
+      setActing(json.acting || null);
+      setError("");
+    } catch (e) { setError(e instanceof Error ? e.message : "Network error"); }
+    finally { setLoading(false); }
+  }, [user?.email]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function enter(companyId: string) {
+    setBusy(companyId);
+    try {
+      await fetch("/api/admin/companies", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: user?.email || "", companyId }),
+      });
+      // A hard reload so every cached view re-reads under the new tenancy.
+      window.location.href = "/";
+    } finally { setBusy(""); }
+  }
+
+  async function leave() {
+    setBusy("leave");
+    try {
+      await fetch(`/api/admin/companies?actor=${encodeURIComponent(user?.email || "")}`, { method: "DELETE" });
+      window.location.href = "/companies";
+    } finally { setBusy(""); }
+  }
+
+  if (loading) return <div className="p-8 flex items-center gap-2 text-slate-400 text-sm"><Loader2 size={14} className="animate-spin" /> Loading companies…</div>;
+  if (error) return <div className="m-6 p-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{error}</div>;
+
+  return (
+    <div className="p-6 space-y-5 max-w-[1200px]">
+      <div className="flex items-center gap-3">
+        <span className="w-10 h-10 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><Building2 size={18} /></span>
+        <div>
+          <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Enterprise Companies</h1>
+          <p className="text-[12px] text-slate-500">Companies running their own outbound. Their data never appears in your dashboard — open a workspace to work inside one.</p>
+        </div>
+      </div>
+
+      {acting && (
+        <div className="rounded-xl border border-[#C94C1E]/30 bg-[#C94C1E]/8 px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2 text-[13px]">
+            <ShieldAlert size={15} className="text-[#C94C1E]" />
+            <span className="text-slate-800">
+              You are working inside <b>{rows.find((r) => r.companyId === acting.companyId)?.name || acting.companyId}</b> with full control.
+              <span className="text-slate-500"> Ends {new Date(acting.until).toLocaleTimeString()}.</span>
+            </span>
+          </div>
+          <button onClick={() => void leave()} disabled={!!busy}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-[12.5px] font-semibold rounded-lg disabled:opacity-50">
+            {busy === "leave" ? <Loader2 size={13} className="animate-spin" /> : <LogOut size={13} />} Exit workspace
+          </button>
+        </div>
+      )}
+
+      {rows.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-2xl px-5 py-12 text-center text-[13px] text-slate-400">
+          No enterprise companies yet. They appear here as soon as one signs up.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {rows.map((c) => {
+            const inside = acting?.companyId === c.companyId;
+            return (
+              <div key={c.companyId} className={`rounded-2xl border bg-white p-4 ${inside ? "border-[#C94C1E]/40 ring-2 ring-[#C94C1E]/10" : "border-slate-200"}`}>
+                <div className="flex items-start gap-3">
+                  <Mark name={c.name} logoUrl={c.logoUrl} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[14.5px] font-bold text-slate-900 truncate">{c.name}</p>
+                    <p className="text-[11.5px] text-slate-400 truncate">{c.domain || "—"}</p>
+                  </div>
+                  <button onClick={() => void enter(c.companyId)} disabled={!!busy || inside}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-50 shrink-0">
+                    {busy === c.companyId ? <Loader2 size={12} className="animate-spin" /> : <LogIn size={12} />}
+                    {inside ? "Inside" : "Open workspace"}
+                  </button>
+                </div>
+
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  {[
+                    { icon: Users, label: "Members", value: `${c.members}${c.seats ? ` / ${c.seats}` : ""}` },
+                    { icon: FolderKanban, label: "SDR rows", value: c.projects },
+                    { icon: Building2, label: "Admin", value: c.admin?.name || "—" },
+                  ].map((s) => (
+                    <div key={s.label} className="rounded-lg bg-slate-50/70 px-2.5 py-2 min-w-0">
+                      <p className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1"><s.icon size={10} /> {s.label}</p>
+                      <p className="text-[13px] font-semibold text-slate-800 truncate">{s.value}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
+import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
 // One rule for "whose data is this?", applied wherever a query would otherwise sweep the
 // whole database.
@@ -14,17 +15,48 @@ export type Tenancy =
   | { kind: "agency" }
   | { kind: "enterprise"; companyId: string };
 
-/** Which tenant the acting user belongs to. Unknown/absent actors are treated as agency. */
+/**
+ * Which tenant the acting user belongs to. Unknown/absent actors are treated as agency.
+ *
+ * A platform admin who has explicitly switched into a company is answered AS that
+ * company. Resolving it here rather than per-route is the whole point: every query that
+ * already goes through this — projects, members, inbox, templates, infra, reports —
+ * follows the switch without being touched, so none can be forgotten and left leaking.
+ */
 export async function tenancyOf(actorEmail: string): Promise<Tenancy> {
   const e = String(actorEmail || "").trim().toLowerCase();
   if (!e) return { kind: "agency" };
   await connectDB();
   const u = await UserModel.findOne({ email: e })
-    .select("accountType companyId")
-    .lean<{ accountType?: string; companyId?: string } | null>();
-  return u?.accountType === "enterprise" && u.companyId
+    .select("role accountType companyId impersonatingCompanyId impersonatingUntil")
+    .lean<{
+      role?: string; accountType?: string; companyId?: string;
+      impersonatingCompanyId?: string; impersonatingUntil?: Date | null;
+    } | null>();
+  if (!u) return { kind: "agency" };
+
+  const isPlatformAdmin = e === SUPERADMIN_EMAIL || u.role === "superadmin" || u.role === "admin";
+  const until = u.impersonatingUntil ? new Date(u.impersonatingUntil).getTime() : 0;
+  if (isPlatformAdmin && u.impersonatingCompanyId && until > Date.now()) {
+    return { kind: "enterprise", companyId: u.impersonatingCompanyId };
+  }
+
+  return u.accountType === "enterprise" && u.companyId
     ? { kind: "enterprise", companyId: u.companyId }
     : { kind: "agency" };
+}
+
+/** Whether this actor is currently working inside someone else's workspace. */
+export async function activeImpersonation(actorEmail: string): Promise<{ companyId: string; until: string } | null> {
+  const e = String(actorEmail || "").trim().toLowerCase();
+  if (!e) return null;
+  await connectDB();
+  const u = await UserModel.findOne({ email: e })
+    .select("impersonatingCompanyId impersonatingUntil")
+    .lean<{ impersonatingCompanyId?: string; impersonatingUntil?: Date | null } | null>();
+  const until = u?.impersonatingUntil ? new Date(u.impersonatingUntil).getTime() : 0;
+  if (!u?.impersonatingCompanyId || until <= Date.now()) return null;
+  return { companyId: u.impersonatingCompanyId, until: new Date(until).toISOString() };
 }
 
 /**

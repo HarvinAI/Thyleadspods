@@ -6,6 +6,7 @@ import LoginPage from "@/components/login-page";
 import Sidebar from "@/components/sidebar";
 import ClientPortal from "@/components/client-portal";
 import NotificationFlash from "@/components/notification-flash";
+import WorkspaceBanner from "@/components/workspace-banner";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, hydrated } = useAuth();
@@ -46,6 +47,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <>
       <Sidebar />
       <main id="app-scroll-main" className="flex-1 overflow-auto bg-[#F8F8F7]">
+        <WorkspaceBanner />
         {children}
       </main>
       <NotificationFlash />

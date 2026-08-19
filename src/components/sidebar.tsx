@@ -96,6 +96,8 @@ export default function Sidebar() {
   const [memberSearch, setMemberSearch] = useState("");
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
   const isSuperadmin = user?.role === "superadmin";
+  // The platform side of the product — never an enterprise tenant.
+  const isPlatformSide = user?.accountType !== "enterprise";
   const isPod = user?.role === "pod";
   const [pendingCount, setPendingCount] = useState(0);
   const { collapsed, toggle } = useSidebar();
@@ -163,11 +165,15 @@ export default function Sidebar() {
     { key: "attendance", href: "/attendance", icon: Clock, label: "Attendance", exact: false, roles: ["superadmin", "admin", "pod"] },
     { key: "signatures", href: "/signatures", icon: FileSignature, label: "Signatures", exact: false, roles: ["superadmin", "pod"] },
     { key: "organizations", href: "/organizations", icon: Users, label: "Organizations", exact: false, roles: ["superadmin", "admin"] },
+    { key: "companies", href: "/companies", icon: Building2, label: "Companies", exact: false, roles: ["superadmin", "admin"] },
     { key: "members", href: "/members", icon: Shield, label: "Members", exact: false, roles: ["superadmin"] },
     { key: "access", href: "/access", icon: KeyRound, label: "Access Control", exact: false, roles: ["superadmin"] },
   ];
   const navItems = NAV_CATALOG.filter((it) => {
     if (it.key === "access") return isSuperadmin;
+    // Enterprise tenants are a platform-owner concern; an enterprise user must never be
+    // offered a list of the other companies on the platform.
+    if (it.key === "companies") return isPlatformSide && it.roles.includes(role);
     if (Array.isArray(accessTabs)) return accessTabs.includes(it.key);
     return it.roles.includes(role);
   });
