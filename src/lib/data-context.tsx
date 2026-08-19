@@ -61,9 +61,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [projects]);
 
   const fetchAll = useCallback(async () => {
-    // The actor decides which tenancy's projects come back — an enterprise member gets
-    // their own team, everyone else gets client projects.
-    const who = user?.email ? `?actor=${encodeURIComponent(user.email)}` : "";
+    // Nothing is loaded until we know WHO is asking. The actor decides which tenancy's
+    // projects come back, so fetching first and identifying afterwards raced: the
+    // anonymous response could land last and leave an enterprise workspace showing the
+    // agency's client list.
+    if (!user?.email) return -1;
+    const who = `?actor=${encodeURIComponent(user.email)}`;
     const [pRes, dRes, mRes] = await Promise.all([
       fetch(`/api/projects${who}`, { cache: "no-store" }),
       fetch("/api/details", { cache: "no-store" }),
@@ -86,7 +89,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const count = await fetchAll();
       if (cancelled) return;
-      if (count === 0 && !seededRef.current) {
+      // count === -1 means "not signed in yet", which is not an empty workspace.
+      // Seeding demo CLIENTS is an agency-only fallback — a company that has simply not
+      // added its first SDR must never have the agency's sample clients written into it.
+      const isEnterprise = user?.accountType === "enterprise";
+      if (count === 0 && !isEnterprise && !seededRef.current) {
         seededRef.current = true;
         await fetch("/api/seed-data", { method: "POST" });
         if (!cancelled) await fetchAll();
@@ -115,7 +122,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [fetchAll]);
+  }, [fetchAll, user?.accountType]);
 
   function podPrefix() {
     return podLabel ? `${podLabel} (${actor})` : actor;
