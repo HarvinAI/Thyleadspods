@@ -24,6 +24,17 @@ const UserSchema = new Schema({
   accessTabs: { type: [String], default: undefined },
   clientAccess: { type: Schema.Types.Mixed, default: undefined },
   canViewAllAttendance: { type: Boolean, default: false },
+  // --- Enterprise tenancy -----------------------------------------------------------
+  // "agency" is everyone on the existing flow: Thyleads staff, client admins and the
+  // viewers a client invites. "enterprise" is a company running its own outbound, where
+  // the person owns the data rather than being granted sight of someone else's.
+  accountType: { type: String, enum: ["agency", "enterprise"], default: "agency", index: true },
+  companyId: { type: String, default: "", index: true },
+  entRole: { type: String, enum: ["", "ent_admin", "sdr"], default: "" },
+  region: { type: String, default: "" },
+  monthlyTarget: { type: Number, default: 0 },
+  weeklyTarget: { type: Number, default: 0 },
+
   orgId: { type: String, default: "" },
   orgRole: { type: String, enum: ["", "org_admin", "member"], default: "" },
   memberTarget: { type: Number, default: 0 },

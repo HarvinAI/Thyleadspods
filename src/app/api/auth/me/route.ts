@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
+import { publicUserPayload } from "@/lib/auth-payload";
 
 export async function GET(req: NextRequest) {
   const email = (req.nextUrl.searchParams.get("email") || "").toLowerCase().trim();
@@ -21,25 +22,12 @@ export async function GET(req: NextRequest) {
     orgId?: string;
     orgRole?: string;
     canViewAllAttendance?: boolean;
+    accountType?: string;
+    companyId?: string;
+    entRole?: string;
   }>();
 
   if (!doc) return NextResponse.json({ error: "not-found" }, { status: 404 });
 
-  return NextResponse.json({
-    user: {
-      name: doc.name || "",
-      email: doc.email || "",
-      role: doc.role || "pod",
-      podId: doc.podId || "",
-      projectId: doc.projectId || "",
-      avatarUrl: doc.avatarUrl || "",
-      approverId: doc.approverId || "",
-      status: doc.status || "approved",
-      accessTabs: Array.isArray(doc.accessTabs) ? doc.accessTabs : null,
-      clientAccess: doc.clientAccess && typeof doc.clientAccess === "object" ? doc.clientAccess : {},
-      orgId: doc.orgId || "",
-      orgRole: doc.orgRole || "",
-      canViewAllAttendance: !!doc.canViewAllAttendance,
-    },
-  });
+  return NextResponse.json({ user: await publicUserPayload(doc) });
 }

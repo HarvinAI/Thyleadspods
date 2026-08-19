@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import OtpModel from "@/lib/models/otp";
 import { reconcileRoleFromSeed } from "@/lib/seed-users";
+import { publicUserPayload } from "@/lib/auth-payload";
 
 export async function POST(req: NextRequest) {
   await connectDB();
@@ -45,15 +46,7 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({
       message: type === "verify" ? "Email verified" : "Login verified",
-      user: {
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        podId: user.podId || undefined,
-        projectId: user.projectId || undefined,
-        approverId: user.approverId || "",
-        avatarUrl: user.avatarUrl || undefined,
-      },
+      user: await publicUserPayload(user.toObject ? user.toObject() : user),
     });
   }
 

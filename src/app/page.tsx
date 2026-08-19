@@ -11,6 +11,8 @@ import DashboardHeader from "@/components/dashboard-header";
 import StatCards from "@/components/stat-cards";
 import PodDashboard from "@/components/pod-dashboard";
 import SendPortalCredentials from "@/components/send-portal-credentials";
+import TeamProjects from "@/components/enterprise/team-projects";
+import SdrDetail from "@/components/enterprise/sdr-detail";
 import { Eye, Sparkles, Loader2, BarChart3 } from "lucide-react";
 
 export default function Dashboard() {
@@ -50,13 +52,27 @@ export default function Dashboard() {
     return Array.from(years).sort((a, b) => b - a);
   }, [details]);
 
-  const dashboardHidden = !!user && !hasTabAccess(user.role, user.accessTabs, "dashboard");
+  // Enterprise users see their own team, not the agency's client roster.
+  const [openSdr, setOpenSdr] = useState<string | null>(null);
+  const isEnterprise = user?.accountType === "enterprise";
+
+  const dashboardHidden = !!user && !isEnterprise && !hasTabAccess(user.role, user.accessTabs, "dashboard");
   useEffect(() => {
     if (user && dashboardHidden) router.replace(firstAccessibleHref(user.role, user.accessTabs));
   }, [user, dashboardHidden, router]);
 
   if (!user) return null;
   if (dashboardHidden) return null;
+
+  if (isEnterprise) {
+    return (
+      <div className="p-6 space-y-5 max-w-[1500px]">
+        {openSdr
+          ? <SdrDetail email={openSdr} onBack={() => setOpenSdr(null)} />
+          : <TeamProjects onOpenSdr={(email) => setOpenSdr(email)} />}
+      </div>
+    );
+  }
 
   // Every member (pod role) gets the member dashboard — only their assigned
   // projects, with an empty state if none — never the admin Project Overview.

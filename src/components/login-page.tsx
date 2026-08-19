@@ -31,6 +31,10 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [otpType, setOtpType] = useState<"verify" | "reset" | "login">("verify");
+  // Which product someone is signing up for. Agencies are served BY Thyleads; an
+  // enterprise runs its own outbound, so it registers a company rather than joining one.
+  const [signupKind, setSignupKind] = useState<"agency" | "enterprise">("agency");
+  const [companyName, setCompanyName] = useState("");
   const [countdown, setCountdown] = useState(0);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
 
@@ -70,15 +74,17 @@ export default function LoginPage() {
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (!email.toLowerCase().endsWith("@thyleads.com") && email.toLowerCase() !== "akash21052000singh@gmail.com") { setError("Only @thyleads.com accounts are allowed"); return; }
+    const isEnterprise = signupKind === "enterprise";
+    if (!isEnterprise && !email.toLowerCase().endsWith("@thyleads.com") && email.toLowerCase() !== "akash21052000singh@gmail.com") { setError("Only @thyleads.com accounts are allowed"); return; }
+    if (isEnterprise && !companyName.trim()) { setError("Please enter your company name"); return; }
     if (password !== confirmPassword) { setError("Passwords do not match"); return; }
-    if (password.length < 6) { setError("Password must be at least 6 characters"); return; }
+    if (password.length < (isEnterprise ? 8 : 6)) { setError(`Password must be at least ${isEnterprise ? 8 : 6} characters`); return; }
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/register", {
+      const res = await fetch(isEnterprise ? "/api/auth/enterprise/register" : "/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify(isEnterprise ? { name, email, password, companyName } : { name, email, password }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error); setLoading(false); return; }
@@ -354,14 +360,43 @@ export default function LoginPage() {
                     </div>
                   )}
 
+                  <div className="grid grid-cols-2 gap-2">
+                    {([
+                      { key: "agency" as const, label: "Agency", hint: "Thyleads team" },
+                      { key: "enterprise" as const, label: "Enterprise", hint: "Your own company" },
+                    ]).map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => { setSignupKind(opt.key); setError(""); }}
+                        className={`px-3 py-2.5 rounded-xl border text-left transition-colors ${
+                          signupKind === opt.key
+                            ? "border-[#C94C1E] bg-[#C94C1E]/5 ring-2 ring-[#C94C1E]/15"
+                            : "border-slate-200 hover:border-slate-300"
+                        }`}
+                      >
+                        <span className={`block text-sm font-semibold ${signupKind === opt.key ? "text-[#C94C1E]" : "text-slate-700"}`}>{opt.label}</span>
+                        <span className="block text-[11px] text-slate-400 mt-0.5">{opt.hint}</span>
+                      </button>
+                    ))}
+                  </div>
+
                   <div className="space-y-2">
                     <label className="block text-sm font-medium text-slate-700">Full Name</label>
                     <input type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} placeholder="Enter your name" required />
                   </div>
 
+                  {signupKind === "enterprise" && (
+                    <div className="space-y-2">
+                      <label className="block text-sm font-medium text-slate-700">Company</label>
+                      <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className={inputClass} placeholder="e.g. ABC Technologies" required />
+                      <p className="text-[11px] text-slate-400">Your logo is picked up from your work email domain.</p>
+                    </div>
+                  )}
+
                   <div className="space-y-2">
-                    <label className="block text-sm font-medium text-slate-700">Email</label>
-                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} placeholder="Enter your email" required />
+                    <label className="block text-sm font-medium text-slate-700">{signupKind === "enterprise" ? "Work Email" : "Email"}</label>
+                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} placeholder={signupKind === "enterprise" ? "you@yourcompany.com" : "Enter your email"} required />
                   </div>
 
                   <div className="space-y-2">

@@ -18,6 +18,12 @@ export interface User {
   orgId?: string;
   orgRole?: "org_admin" | "member" | "";
   canViewAllAttendance?: boolean;
+
+  /** "enterprise" users run their own outbound; everyone else is on the agency flow. */
+  accountType?: "agency" | "enterprise";
+  companyId?: string;
+  entRole?: "ent_admin" | "sdr" | "";
+  company?: { companyId: string; name: string; domain: string; logoUrl: string } | null;
 }
 
 interface AuthContextType {

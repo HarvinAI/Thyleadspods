@@ -1,0 +1,161 @@
+import crypto from "crypto";
+import { connectDB } from "@/lib/mongodb";
+import EnterpriseCompany from "@/lib/models/enterprise-company";
+import UserModel from "@/lib/models/user";
+
+// Everything that distinguishes an enterprise tenant from the agency side of the product.
+//
+// The agency flow answers "which client is this person allowed to see?". The enterprise
+// flow answers "which company is this person part of?" — the person is not a viewer of
+// someone else's data, they own it. Keeping that question in one place is what stops
+// company scoping from being re-derived (and eventually got wrong) in each route.
+
+export type AccountType = "agency" | "enterprise";
+export type EnterpriseRole = "ent_admin" | "sdr";
+
+/** Free/consumer mail domains are never a company identity. */
+const PUBLIC_DOMAINS = new Set([
+  "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "outlook.com", "hotmail.com",
+  "live.com", "msn.com", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com",
+  "zoho.com", "gmx.com", "mail.com", "yandex.com", "rediffmail.com",
+]);
+
+export function domainFromEmail(email: string): string {
+  const at = String(email || "").trim().toLowerCase().split("@");
+  return at.length === 2 ? at[1] : "";
+}
+
+export function isCompanyDomain(email: string): boolean {
+  const d = domainFromEmail(email);
+  return !!d && !PUBLIC_DOMAINS.has(d);
+}
+
+/**
+ * Where a company's logo comes from.
+ *
+ * Resolved from the domain rather than uploaded, so a company gets its own branding the
+ * moment it signs up with no extra step. Returns "" for a personal address — showing
+ * Gmail's logo as somebody's company mark would be worse than showing a monogram, which
+ * is what the UI falls back to.
+ */
+export function logoUrlForDomain(domain: string): string {
+  const d = String(domain || "").trim().toLowerCase();
+  if (!d || PUBLIC_DOMAINS.has(d)) return "";
+  return `https://logo.clearbit.com/${encodeURIComponent(d)}`;
+}
+
+export function newCompanyId(): string {
+  return `ent_${crypto.randomUUID().slice(0, 12)}`;
+}
+
+export type CompanyDoc = {
+  companyId: string;
+  name: string;
+  domain?: string;
+  logoUrl?: string;
+  ownerEmail?: string;
+  seats?: number;
+};
+
+/**
+ * Create the company for a brand-new enterprise signup, or return the one that already
+ * exists for this domain so colleagues who sign up separately land in the same tenant
+ * instead of each creating a private copy of the company.
+ */
+export async function ensureCompanyFor(input: {
+  email: string;
+  companyName: string;
+  createdBy?: string;
+}): Promise<{ company: CompanyDoc; created: boolean }> {
+  await connectDB();
+  const email = String(input.email || "").trim().toLowerCase();
+  const domain = domainFromEmail(email);
+  const name = String(input.companyName || "").trim();
+
+  if (domain && !PUBLIC_DOMAINS.has(domain)) {
+    const existing = await EnterpriseCompany.findOne({ domain }).lean<CompanyDoc | null>();
+    if (existing) return { company: existing, created: false };
+  }
+
+  const company = await EnterpriseCompany.create({
+    companyId: newCompanyId(),
+    name: name || domain || email,
+    domain,
+    logoUrl: logoUrlForDomain(domain),
+    ownerEmail: email,
+    createdBy: input.createdBy || email,
+  });
+  return { company: company.toObject() as CompanyDoc, created: true };
+}
+
+export async function companyById(companyId: string): Promise<CompanyDoc | null> {
+  if (!companyId) return null;
+  await connectDB();
+  return EnterpriseCompany.findOne({ companyId }).lean<CompanyDoc | null>();
+}
+
+export type EnterpriseActor = {
+  email: string;
+  name: string;
+  companyId: string;
+  entRole: EnterpriseRole;
+  company: CompanyDoc | null;
+};
+
+/** Resolve the acting user as an enterprise member, or null if they are not one. */
+export async function enterpriseActor(email: string): Promise<EnterpriseActor | null> {
+  const e = String(email || "").trim().toLowerCase();
+  if (!e) return null;
+  await connectDB();
+  const u = await UserModel.findOne({ email: e })
+    .select("email name accountType companyId entRole")
+    .lean<{ email: string; name?: string; accountType?: string; companyId?: string; entRole?: string } | null>();
+  if (!u || u.accountType !== "enterprise" || !u.companyId) return null;
+  return {
+    email: u.email,
+    name: u.name || "",
+    companyId: u.companyId,
+    entRole: (u.entRole as EnterpriseRole) || "sdr",
+    company: await companyById(u.companyId),
+  };
+}
+
+/** Only the sales/SDR head may invite, retarget or remove members. */
+export async function canAdministerCompany(email: string): Promise<EnterpriseActor | null> {
+  const actor = await enterpriseActor(email);
+  return actor && actor.entRole === "ent_admin" ? actor : null;
+}
+
+export type SdrRow = {
+  email: string;
+  name: string;
+  region: string;
+  monthlyTarget: number;
+  weeklyTarget: number;
+  entRole: EnterpriseRole;
+  status: string;
+  lastLoginAt: string | null;
+};
+
+/** Everyone in the company, admins included — the roster Team Projects is built from. */
+export async function companyMembers(companyId: string): Promise<SdrRow[]> {
+  if (!companyId) return [];
+  await connectDB();
+  const rows = await UserModel.find({ companyId, accountType: "enterprise" })
+    .select("email name region monthlyTarget weeklyTarget entRole status lastLoginAt")
+    .sort({ name: 1 })
+    .lean<Array<{
+      email: string; name?: string; region?: string; monthlyTarget?: number; weeklyTarget?: number;
+      entRole?: string; status?: string; lastLoginAt?: Date;
+    }>>();
+  return rows.map((r) => ({
+    email: r.email,
+    name: r.name || r.email.split("@")[0],
+    region: r.region || "",
+    monthlyTarget: Number(r.monthlyTarget) || 0,
+    weeklyTarget: Number(r.weeklyTarget) || 0,
+    entRole: (r.entRole as EnterpriseRole) || "sdr",
+    status: r.status || "approved",
+    lastLoginAt: r.lastLoginAt ? new Date(r.lastLoginAt).toISOString() : null,
+  }));
+}
