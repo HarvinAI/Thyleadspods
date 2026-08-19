@@ -12,7 +12,8 @@ import { drainCategoryQueue, pendingCategoryCount } from "@/lib/category-queue";
 import { getSmartleadCooldownRemainingMs, isSmartleadRateLimited } from "@/lib/smartlead";
 import { wrap } from "@/lib/server-cache";
 import { UNTRACKED_SENDER_PATTERN } from "@/lib/inbox-untracked";
-import { scopeFor } from "@/lib/tenancy";
+import { scopeFor, tenancyOf } from "@/lib/tenancy";
+import ClientCampaign from "@/lib/models/client-campaign";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -221,6 +222,19 @@ export async function GET(req: NextRequest) {
       { campaignName: rx },
       { lastReplySubject: rx },
     ];
+  }
+
+  // Threads belong to a campaign, which belongs to a project, which belongs to a tenant.
+  // Scoping the project list alone was not enough — the threads themselves came back
+  // unfiltered, so a company saw every reply the agency had ever received.
+  const tenancy = await tenancyOf(actor);
+  if (tenancy.kind === "enterprise") {
+    const projIds = (await Project.find(await scopeFor(actor)).select("id").lean<Array<{ id: string }>>()).map((p) => p.id);
+    const camps = await ClientCampaign.find({ projectId: { $in: projIds } })
+      .select("smartleadCampaignId").lean<Array<{ smartleadCampaignId?: number }>>();
+    const ids = camps.map((c) => c.smartleadCampaignId).filter((n): n is number => Number.isFinite(n));
+    // No campaigns yet means no inbox — never "everything".
+    filter.campaignId = ids.length ? { $in: ids } : -1;
   }
 
   const [threads, total, categories, unreadCount, availableCategories, folderCounts] = await Promise.all([

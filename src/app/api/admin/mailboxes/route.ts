@@ -171,7 +171,22 @@ async function composeAdminMailboxes(actor: string, opts?: { force?: boolean }):
 
   const [results, globalAccounts, campaignMetaEntries] = await Promise.all([
     Promise.all(work).then((arr) => arr.filter((x): x is Acc => !!x)),
-    fetchAllEmailAccounts({ force: !!opts?.force }).catch(() => [] as SmartleadEmailAccount[]),
+    // The provider account belongs to whoever owns the workspace. For the agency that is
+    // every mailbox; a company must only ever see the senders on its OWN campaigns,
+    // otherwise it is looking at the agency's entire sending infrastructure.
+    (async () => {
+      const t = await tenancyOf(actor);
+      if (t.kind !== "enterprise") {
+        return fetchAllEmailAccounts({ force: !!opts?.force }).catch(() => [] as SmartleadEmailAccount[]);
+      }
+      const all = await fetchAllEmailAccounts({ force: !!opts?.force }).catch(() => [] as SmartleadEmailAccount[]);
+      const mine = new Set<number>();
+      for (const r of await Promise.all(work)) {
+        if (!r) continue;
+        for (const a of r.accounts) { const n = Number((a as { id?: number }).id); if (Number.isFinite(n)) mine.add(n); }
+      }
+      return all.filter((a) => mine.has(Number((a as { id?: number }).id)));
+    })(),
     Promise.all(Array.from(allCampaignIds).map(async (id) => {
       try {
         const c = await fetchCampaign(String(id));
