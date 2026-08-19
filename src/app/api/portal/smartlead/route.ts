@@ -119,7 +119,21 @@ export async function GET(req: NextRequest) {
           pinned: manualSet.has(id),
         };
       } catch {
-        return null;
+        // Analytics failing must not make the campaign disappear. A pinned campaign is
+        // an explicit choice by the admin, so it is still rendered — with zeroed
+        // counters — using whatever the campaign list already told us. Dropping the row
+        // meant a paused or completed campaign could be pinned and simply never show up,
+        // with nothing anywhere to say why.
+        if (!meta) return null;
+        return {
+          campaign_id: Number(id),
+          name: meta.name || `Campaign ${id}`,
+          status: pinnedStatus.get(id) || meta.status || "unknown",
+          created_at: meta.created_at,
+          start_date: meta.start_date,
+          pinned: manualSet.has(id),
+          statsUnavailable: true,
+        } as unknown as Awaited<ReturnType<typeof fetchCampaignAnalytics>> & Record<string, unknown>;
       }
     }));
     const base = settled.filter((c): c is NonNullable<typeof c> => c !== null);
