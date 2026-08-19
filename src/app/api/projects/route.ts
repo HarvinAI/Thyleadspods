@@ -6,6 +6,7 @@ import { ensureClientPortalUser } from "@/lib/client-portal-user";
 import { purgeProject } from "@/lib/purge-project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { enterpriseActor } from "@/lib/enterprise";
+import { removeImportedTemplatesForCampaign } from "@/lib/templates-sync";
 
 type ProjectDoc = {
   id: string;
@@ -68,7 +69,22 @@ export async function PATCH(req: NextRequest) {
   await connectDB();
   const { id, data } = await req.json();
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+
+  // Unpinning a campaign takes it off this client. Whatever copy it auto-imported must go
+  // too, or the templates linger and keep counting as this client's own performance.
+  let unpinned: string[] = [];
+  if (data && Array.isArray(data.smartleadCampaignIds)) {
+    const before = await Project.findOne({ id }).select("smartleadCampaignIds")
+      .lean<{ smartleadCampaignIds?: string[] } | null>();
+    const was = new Set((before?.smartleadCampaignIds || []).map((x) => String(x).trim()).filter(Boolean));
+    const now = new Set((data.smartleadCampaignIds as unknown[]).map((x) => String(x).trim()).filter(Boolean));
+    unpinned = [...was].filter((x) => !now.has(x));
+  }
+
   const project = await Project.findOneAndUpdate({ id }, { $set: data }, { new: true }).lean<ProjectDoc>();
+  for (const cid of unpinned) {
+    void removeImportedTemplatesForCampaign(id, cid).catch(() => undefined);
+  }
   if (!project) return NextResponse.json({ error: "not found" }, { status: 404 });
   const portal = await ensureClientPortalUser({ id: project.id, clientName: project.clientName, clientId: project.clientId }).catch(() => null);
   return NextResponse.json({ project, portalUser: portal });

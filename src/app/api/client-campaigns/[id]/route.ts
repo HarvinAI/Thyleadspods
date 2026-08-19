@@ -16,6 +16,7 @@ import {
 } from "@/lib/smartlead";
 import { isDemoCampaignLocalId, demoCampaignIntel } from "@/lib/demo-data";
 import { enforceCampaignName } from "@/lib/campaign-naming";
+import { removeImportedTemplatesForCampaign } from "@/lib/templates-sync";
 
 type LeanCampaign = Record<string, unknown> & {
   id: string;
@@ -316,6 +317,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     { new: true },
   ).lean<LeanCampaign | null>();
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  // Archiving a campaign takes it off the client, so the copy it auto-imported has to go
+  // with it — otherwise that campaign's templates keep ranking as this client's own.
+  if (update.archived === true && updated.smartleadCampaignId) {
+    void removeImportedTemplatesForCampaign(updated.projectId, updated.smartleadCampaignId)
+      .catch(() => undefined);
+  }
 
   // Keep the sending-platform campaign name in sync so it isn't stuck as "Untitled".
   if ("name" in update && updated.smartleadCampaignId && String(updated.name || "").trim()) {

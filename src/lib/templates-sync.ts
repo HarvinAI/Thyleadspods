@@ -145,3 +145,30 @@ export async function syncSmartleadTemplates(projectId: string): Promise<Smartle
 
   return { created, updated, total: buckets.size, campaigns: campaignIds.length };
 }
+
+/**
+ * Remove templates a client only ever had because of a campaign link that has since been
+ * taken away.
+ *
+ * Imported templates are attributed to whichever client the campaign was linked to at the
+ * time. Unlinking or archiving that campaign removes the campaign from the client — but
+ * left the copy it pulled in behind, where it kept counting towards that client's Top
+ * Performing. A CleverTap template was ranked as Creatium's best-performing email, with
+ * CleverTap's send volume, months after the link was corrected.
+ *
+ * Only auto-imported templates are touched; anything a human wrote or uploaded is left
+ * alone even if it happens to carry the same campaign link.
+ */
+export async function removeImportedTemplatesForCampaign(
+  projectId: string,
+  campaignId: number | string,
+): Promise<number> {
+  const id = Number(campaignId);
+  if (!projectId || !Number.isFinite(id)) return 0;
+  const res = await Template.deleteMany({
+    projectId,
+    source: "smartlead-import",
+    linkedCampaignIds: id,
+  });
+  return res.deletedCount || 0;
+}
