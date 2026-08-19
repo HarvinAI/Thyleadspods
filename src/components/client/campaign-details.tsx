@@ -827,9 +827,19 @@ function CampaignCard({
   // Deliberately not emails-sent/emails-planned: leads that stop early leave planned
   // emails that will never send, so that ratio can never reach 100% on a campaign that
   // has genuinely finished. This one does.
-  const completionPct = ls && ls.total > 0
-    ? Math.min(100, Math.round(((ls.completed + ls.blocked) / ls.total) * 100))
-    : sentPct;
+  // A campaign that has ended is 100% done by definition: whoever is still mid-sequence
+  // will never receive another email, so counting them as outstanding would leave a
+  // finished campaign reading 5% forever.
+  const campaignEnded = status === "completed" || status === "archived";
+  const completionPct = (() => {
+    if (campaignEnded) return 100;
+    if (!ls || ls.total <= 0) return sentPct;
+    const done = ls.completed + ls.blocked;
+    const raw = (done / ls.total) * 100;
+    // Never round UP to 100 while somebody is still in the sequence — that is the same
+    // false "finished" the contacted ring used to show, just one lead later.
+    return done >= ls.total ? 100 : Math.min(99, Math.round(raw));
+  })();
   const startLabel = row.liveStart
     ? new Date(row.liveStart).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })
     : "";
