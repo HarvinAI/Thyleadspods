@@ -38,13 +38,13 @@ const TEAM = [
 const daysAgo = (d: number): string => new Date(Date.now() - d * 86_400_000).toISOString().slice(0, 10);
 
 const MEETINGS = [
-  { salesRep: "Arjun Mehta", companyName: "Northwind Ltd", contactName: "Ben Cole", contactTitle: "VP Engineering", contactEmail: "ben@northwind.example", meetingStatus: "Completed", meetingDate: daysAgo(4), contractAmount: 42000, geo: "EMEA", remarks: "Evaluating replacement for in-house tooling" },
-  { salesRep: "Arjun Mehta", companyName: "Kestrel Systems", contactName: "Ana Ruiz", contactTitle: "CTO", contactEmail: "ana@kestrel.example", meetingStatus: "Completed", meetingDate: daysAgo(9), contractAmount: 28000, geo: "EMEA", remarks: "Wants a security review first" },
-  { salesRep: "Arjun Mehta", companyName: "Vellum Corp", contactName: "Tom Hale", contactTitle: "Head of Ops", contactEmail: "tom@vellum.example", meetingStatus: "Cancelled", meetingDate: daysAgo(12), contractAmount: 0, geo: "EMEA", remarks: "Budget frozen this quarter" },
-  { salesRep: "Lena Fischer", companyName: "Brightpath Inc", contactName: "Dana Wu", contactTitle: "CRO", contactEmail: "dana@brightpath.example", meetingStatus: "Completed", meetingDate: daysAgo(2), contractAmount: 96000, geo: "North America", remarks: "Strongest opportunity this month" },
-  { salesRep: "Lena Fischer", companyName: "Cedarline", contactName: "Marc Silva", contactTitle: "VP Sales", contactEmail: "marc@cedarline.example", meetingStatus: "Completed", meetingDate: daysAgo(6), contractAmount: 51000, geo: "North America", remarks: "Pilot agreed for next month" },
-  { salesRep: "Lena Fischer", companyName: "Orchard Labs", contactName: "Sam Okoro", contactTitle: "Director of RevOps", contactEmail: "sam@orchard.example", meetingStatus: "Scheduled", meetingDate: daysAgo(-3), contractAmount: 33000, geo: "North America", remarks: "" },
-  { salesRep: "Rahul Verma", companyName: "Tanglewood", contactName: "Ishita Rao", contactTitle: "Director", contactEmail: "ishita@tanglewood.example", meetingStatus: "Scheduled", meetingDate: daysAgo(1), contractAmount: 18000, geo: "APAC", remarks: "Intro call booked" },
+  { salesRep: "Arjun Mehta", companyName: "Northwind Ltd", contactName: "Ben Cole", contactTitle: "VP Engineering", contactEmail: "ben@northwind.example", meetingStatus: "done", meetingDate: daysAgo(4), contractAmount: 42000, geo: "EMEA", remarks: "Evaluating replacement for in-house tooling" },
+  { salesRep: "Arjun Mehta", companyName: "Kestrel Systems", contactName: "Ana Ruiz", contactTitle: "CTO", contactEmail: "ana@kestrel.example", meetingStatus: "done", meetingDate: daysAgo(9), contractAmount: 28000, geo: "EMEA", remarks: "Wants a security review first" },
+  { salesRep: "Arjun Mehta", companyName: "Vellum Corp", contactName: "Tom Hale", contactTitle: "Head of Ops", contactEmail: "tom@vellum.example", meetingStatus: "noShow", meetingDate: daysAgo(12), contractAmount: 0, geo: "EMEA", remarks: "Budget frozen this quarter" },
+  { salesRep: "Lena Fischer", companyName: "Brightpath Inc", contactName: "Dana Wu", contactTitle: "CRO", contactEmail: "dana@brightpath.example", meetingStatus: "done", meetingDate: daysAgo(2), contractAmount: 96000, geo: "North America", remarks: "Strongest opportunity this month" },
+  { salesRep: "Lena Fischer", companyName: "Cedarline", contactName: "Marc Silva", contactTitle: "VP Sales", contactEmail: "marc@cedarline.example", meetingStatus: "done", meetingDate: daysAgo(6), contractAmount: 51000, geo: "North America", remarks: "Pilot agreed for next month" },
+  { salesRep: "Lena Fischer", companyName: "Orchard Labs", contactName: "Sam Okoro", contactTitle: "Director of RevOps", contactEmail: "sam@orchard.example", meetingStatus: "scheduled", meetingDate: daysAgo(-3), contractAmount: 33000, geo: "North America", remarks: "" },
+  { salesRep: "Rahul Verma", companyName: "Tanglewood", contactName: "Ishita Rao", contactTitle: "Director", contactEmail: "ishita@tanglewood.example", meetingStatus: "scheduled", meetingDate: daysAgo(1), contractAmount: 18000, geo: "APAC", remarks: "Intro call booked" },
 ];
 
 export async function POST(req: NextRequest) {

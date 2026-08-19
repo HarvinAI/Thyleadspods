@@ -24,9 +24,16 @@ type Detail = {
 
 const norm = (s: string): string => String(s || "").trim().toLowerCase();
 
-/** A meeting counts as achieved once it actually happened. */
-const isCompleted = (s: string): boolean => /complet|done|held|attended/i.test(String(s || ""));
-const isCancelled = (s: string): boolean => /cancel|no.?show|reschedul/i.test(String(s || ""));
+// Read against the meetingStatus enum the records actually use. Everything other than
+// "still to happen" and "didn't happen" implies the meeting took place, so later stages
+// (opportunity, contractSent, dealWon…) all count towards target rather than being lost.
+const PENDING = new Set(["scheduled"]);
+const MISSED = new Set(["noShow"]);
+const isAchieved = (s: string): boolean => {
+  const v = String(s || "").trim();
+  return !!v && !PENDING.has(v) && !MISSED.has(v);
+};
+const isMissed = (s: string): boolean => MISSED.has(String(s || "").trim());
 
 export async function GET(req: NextRequest) {
   const actorEmail = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
@@ -65,8 +72,8 @@ export async function GET(req: NextRequest) {
     const meetings = mine.filter((d) => (seen.has(d) ? false : (seen.add(d), true)));
 
     const booked = meetings.length;
-    const achieved = meetings.filter((d) => isCompleted(d.meetingStatus || "")).length;
-    const cancelled = meetings.filter((d) => isCancelled(d.meetingStatus || "")).length;
+    const achieved = meetings.filter((d) => isAchieved(d.meetingStatus || "")).length;
+    const cancelled = meetings.filter((d) => isMissed(d.meetingStatus || "")).length;
     const pipeline = meetings.reduce((sum, d) => sum + (Number(d.contractAmount) || 0), 0);
     const monthlyTarget = m.monthlyTarget || 0;
     const completionPct = monthlyTarget > 0 ? Math.min(999, Math.round((achieved / monthlyTarget) * 100)) : null;
