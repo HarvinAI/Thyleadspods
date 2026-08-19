@@ -21,6 +21,8 @@ export interface User {
 
   /** "enterprise" users run their own outbound; everyone else is on the agency flow. */
   accountType?: "agency" | "enterprise";
+  /** True while a platform admin is switched into a customer workspace. */
+  impersonating?: boolean;
   companyId?: string;
   entRole?: "ent_admin" | "sdr" | "";
   company?: { companyId: string; name: string; domain: string; logoUrl: string } | null;

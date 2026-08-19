@@ -97,7 +97,7 @@ export default function Sidebar() {
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
   const isSuperadmin = user?.role === "superadmin";
   // The platform side of the product — never an enterprise tenant.
-  const isPlatformSide = user?.accountType !== "enterprise";
+  const isPlatformSide = user?.accountType !== "enterprise" || !!user?.impersonating;
   const isPod = user?.role === "pod";
   const [pendingCount, setPendingCount] = useState(0);
   const { collapsed, toggle } = useSidebar();

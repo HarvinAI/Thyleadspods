@@ -1,4 +1,5 @@
 import { companyById, type CompanyDoc } from "@/lib/enterprise";
+import { activeImpersonation } from "@/lib/tenancy";
 
 // One definition of "the signed-in user" for every endpoint that returns one.
 //
@@ -23,6 +24,8 @@ export type PublicUser = {
 
   /** "agency" (the served-by-us flow) or "enterprise" (a company running its own outbound). */
   accountType: "agency" | "enterprise";
+  /** True when this is a platform admin switched into a customer's workspace. */
+  impersonating: boolean;
   companyId: string;
   entRole: "" | "ent_admin" | "sdr";
   company: { companyId: string; name: string; domain: string; logoUrl: string } | null;
@@ -41,10 +44,24 @@ export type UserDoc = {
  * can brand itself immediately rather than flashing the agency identity first.
  */
 export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
-  const accountType = doc.accountType === "enterprise" ? "enterprise" : "agency";
+  let accountType: "agency" | "enterprise" = doc.accountType === "enterprise" ? "enterprise" : "agency";
+  let companyId = doc.companyId || "";
+  let entRole: PublicUser["entRole"] = (doc.entRole as PublicUser["entRole"]) || "";
+
+  // A platform admin working inside a customer's workspace is presented AS that
+  // workspace. Without this the server answers as the company while the interface still
+  // renders agency chrome — "Client Name", "Add Client" — over the company's own data.
+  const acting = accountType === "enterprise" ? null : await activeImpersonation(doc.email || "").catch(() => null);
+  const impersonating = !!acting;
+  if (acting) {
+    accountType = "enterprise";
+    companyId = acting.companyId;
+    entRole = "ent_admin";
+  }
+
   let company: CompanyDoc | null = null;
-  if (accountType === "enterprise" && doc.companyId) {
-    company = await companyById(doc.companyId).catch(() => null);
+  if (accountType === "enterprise" && companyId) {
+    company = await companyById(companyId).catch(() => null);
   }
   return {
     name: doc.name || "",
@@ -61,8 +78,9 @@ export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
     orgRole: doc.orgRole || "",
     canViewAllAttendance: !!doc.canViewAllAttendance,
     accountType,
-    companyId: doc.companyId || "",
-    entRole: (doc.entRole as PublicUser["entRole"]) || "",
+    impersonating,
+    companyId,
+    entRole,
     company: company
       ? {
         companyId: company.companyId,
