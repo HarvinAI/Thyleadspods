@@ -23,6 +23,9 @@ export type LocalCampaign = {
   targetMeetings: number;
   targetSignups: number;
   snapshotLeads?: number;
+  /** Exact progress through the sequence, computed server-side from per-lead positions. */
+  completionPct?: number | null;
+  sequenceLength?: number;
   leadStats?: { total: number; notStarted: number; inProgress: number; completed: number; blocked: number } | null;
   liveStats?: { sent: number; total: number; opens: number; replies: number; positive: number; bounces: number; unsub: number } | null;
   angles: string[];
@@ -833,12 +836,15 @@ function CampaignCard({
   const campaignEnded = status === "completed" || status === "archived";
   const completionPct = (() => {
     if (campaignEnded) return 100;
+    // Preferred: computed server-side from each lead's actual position in the sequence,
+    // so a campaign that has delivered step 1 of 4 to everyone reads 25% rather than 0%.
+    const exact = row.local?.completionPct;
+    if (typeof exact === "number") return exact;
+    // Fallback for campaigns whose per-lead positions have not been recorded yet: only
+    // leads that are definitively finished can be counted.
     if (!ls || ls.total <= 0) return sentPct;
     const done = ls.completed + ls.blocked;
-    const raw = (done / ls.total) * 100;
-    // Never round UP to 100 while somebody is still in the sequence — that is the same
-    // false "finished" the contacted ring used to show, just one lead later.
-    return done >= ls.total ? 100 : Math.min(99, Math.round(raw));
+    return done >= ls.total ? 100 : Math.min(99, Math.round((done / ls.total) * 100));
   })();
   const startLabel = row.liveStart
     ? new Date(row.liveStart).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })

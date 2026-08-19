@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
+import CampaignEnrolment from "@/lib/models/campaign-enrolment";
 import { addSmartleadSequences } from "@/lib/smartlead";
 import { emailEngine } from "@/lib/execution";
 import { isDemoProject, demoClientCampaigns } from "@/lib/demo-data";
@@ -94,10 +95,66 @@ export async function GET(req: NextRequest) {
     const notStarted = Math.max(0, total - completed - blocked - inProgress);
     statsByLocal.set(s.localId, { total, notStarted, inProgress, completed, blocked });
   }
+  // How far through the campaign each one actually is.
+  //
+  // Counting only leads who finished the WHOLE sequence is too coarse: a 4-step campaign
+  // that has delivered step 1 to everybody has genuinely done a quarter of its work, but
+  // reads 0% for days. Progress is measured per step — a lead on step 1 of 4 is 25% done
+  // — while a lead that stopped (replied, bounced, unsubscribed) counts as fully done,
+  // because no further email is coming for them.
+  const TERMINAL = ["replied", "bounced", "unsubscribed", "stopped", "completed"];
+  const stepsByLocal = new Map<string, number>();
+  for (const c of campaigns) {
+    const own = Array.isArray(c.sequenceSteps) ? (c.sequenceSteps as unknown[]).length : 0;
+    const snapSeq = snaps.find((s) => s.localId === c.id) as { sequences?: unknown[] } | undefined;
+    stepsByLocal.set(c.id as string, own || (Array.isArray(snapSeq?.sequences) ? snapSeq!.sequences!.length : 0));
+  }
+  const progressByLocal = new Map<string, { frac: number; allDone: boolean }>();
+  if (localIds.length) {
+    const agg = await CampaignEnrolment.aggregate([
+      { $match: { harvinId: { $in: localIds } } },
+      { $group: {
+        _id: "$harvinId",
+        total: { $sum: 1 },
+        terminal: { $sum: { $cond: [{ $in: ["$status", TERMINAL] }, 1, 0] } },
+        openSteps: { $sum: { $cond: [{ $in: ["$status", TERMINAL] }, 0, "$step"] } },
+        openLeads: { $sum: { $cond: [{ $in: ["$status", TERMINAL] }, 0, 1] } },
+      } },
+    ]).catch(() => [] as Array<{ _id: string; total: number; terminal: number; openSteps: number; openLeads: number }>);
+    for (const r of agg) {
+      const n = stepsByLocal.get(r._id) || 0;
+      if (!r.total) continue;
+      // Without a known sequence length the per-step fraction is meaningless, so fall
+      // back to counting only the leads that are definitively finished.
+      const partial = n > 0 ? Math.min(r.openSteps / n, r.openLeads) : 0;
+      progressByLocal.set(r._id, {
+        frac: Math.min(1, (r.terminal + partial) / r.total),
+        // 100% is reserved for "every lead is finished". A lead that has received the
+        // last step but is not yet marked terminal still counts as outstanding —
+        // otherwise the ring claims the campaign is done while leads sit in progress.
+        allDone: r.terminal >= r.total,
+      });
+    }
+  }
+
   const sanitized = campaigns.map((c: Record<string, unknown>) => {
     const { _id, __v, ...rest } = c;
     void _id; void __v;
-    return { ...rest, snapshotLeads: leadsByLocal.get(c.id as string) || 0, leadStats: statsByLocal.get(c.id as string) || null, liveStats: liveStatsByLocal.get(c.id as string) || null };
+    const prog = progressByLocal.get(c.id as string);
+    const ended = c.status === "completed" || c.status === "archived";
+    const completionPct = ended
+      ? 100
+      : prog == null
+        ? null
+        : prog.allDone ? 100 : Math.min(99, Math.round(prog.frac * 100));
+    return {
+      ...rest,
+      snapshotLeads: leadsByLocal.get(c.id as string) || 0,
+      leadStats: statsByLocal.get(c.id as string) || null,
+      liveStats: liveStatsByLocal.get(c.id as string) || null,
+      completionPct,
+      sequenceLength: stepsByLocal.get(c.id as string) || 0,
+    };
   });
   return NextResponse.json({ campaigns: sanitized });
 }
