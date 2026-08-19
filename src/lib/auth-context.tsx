@@ -89,29 +89,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!fresh) return;
         setUserState((prev) => {
           if (!prev) return prev;
-          const changed =
-            prev.role !== fresh.role ||
-            (prev.podId || "") !== (fresh.podId || "") ||
-            (prev.projectId || "") !== (fresh.projectId || "") ||
-            (prev.name || "") !== (fresh.name || "") ||
-            (prev.approverId || "") !== (fresh.approverId || "") ||
-            (prev.avatarUrl || "") !== (fresh.avatarUrl || "") ||
-            JSON.stringify(prev.accessTabs ?? null) !== JSON.stringify(fresh.accessTabs ?? null) ||
-            (!!prev.canViewAllAttendance !== !!fresh.canViewAllAttendance) ||
-            JSON.stringify(prev.clientAccess ?? {}) !== JSON.stringify(fresh.clientAccess ?? {});
-          if (!changed) return prev;
-          return {
+          // Compare the WHOLE identity rather than a hand-listed set of fields. The old
+          // allow-list silently omitted anything added later — which meant a tenancy
+          // switch never reached the interface: the server answered as the company while
+          // the client kept rendering as the agency.
+          const merged: User = {
             ...prev,
-            name: fresh.name,
-            role: fresh.role,
-            podId: fresh.podId,
-            projectId: fresh.projectId,
-            avatarUrl: fresh.avatarUrl,
-            approverId: fresh.approverId,
+            ...fresh,
             accessTabs: fresh.accessTabs ?? null,
             clientAccess: fresh.clientAccess ?? {},
             canViewAllAttendance: !!fresh.canViewAllAttendance,
           };
+          // Email is the identity the refresh was keyed on; never let it be rewritten.
+          merged.email = prev.email;
+          return JSON.stringify(merged) === JSON.stringify(prev) ? prev : merged;
         });
       } catch {}
     }
