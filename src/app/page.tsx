@@ -66,7 +66,10 @@ export default function Dashboard() {
   // Every member (pod role) gets the member dashboard — only their assigned
   // projects, with an empty state if none — never the admin Project Overview.
   // Members without a pod assignment still land here (not the admin view).
-  if (user.role === "pod") {
+  // Enterprise members carry role "pod" so that signing up never implies an agency
+  // grant — but their dashboard is the full project view, scoped to their own company,
+  // not the agency's member workspace.
+  if (user.role === "pod" && !isEnterprise) {
     return <PodDashboard podId={user.podId || ""} userName={user.name} />;
   }
 

@@ -3,6 +3,7 @@
 import { CalendarDays } from "lucide-react";
 import NotificationBell from "@/components/notification-bell";
 import MultiMonthSelect from "@/components/multi-month-select";
+import { useAuth } from "@/lib/auth-context";
 
 interface DashboardHeaderProps {
   selectedMonths: string[];
@@ -12,6 +13,10 @@ interface DashboardHeaderProps {
 }
 
 export default function DashboardHeader({ selectedMonths, selectedYear, onFilterChange, availableYears }: DashboardHeaderProps) {
+  const { user } = useAuth();
+  // An enterprise workspace is looking at its own people, not at an agency's clients.
+  const isEnterprise = user?.accountType === "enterprise";
+  const company = user?.company?.name || "";
   const today = new Date();
   const formatted = today.toLocaleDateString("en-US", {
     weekday: "long",
@@ -25,10 +30,10 @@ export default function DashboardHeader({ selectedMonths, selectedYear, onFilter
       <div className="flex items-start justify-between">
         <div>
           <p className="text-sm font-medium text-[#C94C1E] tracking-wide uppercase mb-1">
-            Admin Dashboard
+            {isEnterprise ? (company || "Workspace") : "Admin Dashboard"}
           </p>
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight">
-            Project Overview
+            {isEnterprise ? "Team Overview" : "Project Overview"}
           </h1>
           <div className="flex items-center gap-2 mt-2 text-slate-500">
             <CalendarDays size={14} />
