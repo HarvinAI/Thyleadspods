@@ -18,8 +18,11 @@ export default function WorkspaceBanner() {
   const [busy, setBusy] = useState(false);
 
   const check = useCallback(async () => {
-    // Only the platform side can be switched in; an enterprise user is simply themselves.
-    if (!user?.email || user.accountType === "enterprise") { setActing(null); return; }
+    // Keyed on the switch itself. Checking accountType here hid the banner precisely
+    // when it matters: a switched-in admin is PRESENTED as the company, so that test
+    // excluded the only case the banner exists for.
+    if (!user?.email) { setActing(null); return; }
+    if (user.accountType === "enterprise" && !user.impersonating) { setActing(null); return; }
     try {
       const res = await fetch(`/api/admin/companies?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
       if (!res.ok) { setActing(null); return; }
@@ -28,7 +31,7 @@ export default function WorkspaceBanner() {
       const match = (json.companies || []).find((c: { companyId: string }) => c.companyId === json.acting.companyId);
       setActing({ ...json.acting, name: match?.name });
     } catch { setActing(null); }
-  }, [user?.email, user?.accountType]);
+  }, [user?.email, user?.accountType, user?.impersonating]);
 
   useEffect(() => { void check(); }, [check]);
   useEffect(() => {

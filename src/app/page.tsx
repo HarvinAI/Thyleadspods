@@ -127,11 +127,11 @@ export default function Dashboard() {
             >
               <BarChart3 size={12} /> Master Report
             </button>
-            <SeedDemoClientButton actorEmail={user.email} refresh={refresh} />
-            {(user.role === "superadmin" || user.role === "admin") && <SendPortalCredentials />}
+            {!isEnterprise && <SeedDemoClientButton actorEmail={user.email} refresh={refresh} />}
+            {!isEnterprise && (user.role === "superadmin" || user.role === "admin") && <SendPortalCredentials />}
           </div>
         )}
-        {(user.role === "superadmin" || user.role === "admin") && allMembers.length > 0 && (
+        {!isEnterprise && (user.role === "superadmin" || user.role === "admin") && allMembers.length > 0 && (
           <div className="flex items-start gap-2 flex-wrap">
             <span className="text-xs text-slate-400 mt-1.5">View as:</span>
             <div className="flex flex-wrap gap-1.5">

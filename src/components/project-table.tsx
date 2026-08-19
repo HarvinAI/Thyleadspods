@@ -759,7 +759,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
               className="flex items-center gap-2 px-4 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white rounded-xl text-sm font-medium transition-colors shadow-sm"
             >
               {showAddForm ? <X size={15} /> : <Plus size={15} />}
-              {showAddForm ? "Cancel" : "Add Client"}
+              {showAddForm ? "Cancel" : isEnterprise ? "Add SDR" : "Add Client"}
             </button>
           )}
           {(isAdmin || archivedCount > 0) && (
@@ -870,7 +870,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
             />
           </div>
           <button onClick={handleAddClient} className="flex items-center gap-1.5 px-4 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-sm font-medium rounded-lg transition-colors">
-            <Check size={14} /> Add Client
+            <Check size={14} /> {isEnterprise ? "Add SDR" : "Add Client"}
           </button>
         </div>
       )}
