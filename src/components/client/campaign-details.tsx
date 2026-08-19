@@ -815,14 +815,20 @@ function CampaignCard({
   const livePositive = row.livePositive || 0;
   const liveBounces = row.liveBounces || 0;
   const liveUnsub = row.liveUnsub || 0;
-  // liveSent/liveTotal are EMAIL counts (Smartlead's total_count is leads x sequence
-  // steps), so they answer "how much of the sequence has gone out", not "how many
-  // leads have been reached". The ring says "Contacted", so it has to come from the
-  // per-lead breakdown; the email ratio is only a fallback while that is still empty.
   const sentPct = liveTotal ? Math.min(100, Math.round((liveSent / liveTotal) * 100)) : 0;
   const ls = row.local?.leadStats;
-  const contactedPct = ls && ls.total > 0
-    ? Math.min(100, Math.round(((ls.total - ls.notStarted) / ls.total) * 100))
+  // How much of the campaign is DONE — not how many people have been touched.
+  //
+  // "Contacted" read 100% the moment every lead had received one email, which said
+  // nothing about progress: a 1,617-lead campaign showed 100% with 834 people still
+  // mid-sequence. A lead is finished when no further email is coming — it either
+  // completed the sequence or was stopped (replied, bounced, unsubscribed).
+  //
+  // Deliberately not emails-sent/emails-planned: leads that stop early leave planned
+  // emails that will never send, so that ratio can never reach 100% on a campaign that
+  // has genuinely finished. This one does.
+  const completionPct = ls && ls.total > 0
+    ? Math.min(100, Math.round(((ls.completed + ls.blocked) / ls.total) * 100))
     : sentPct;
   const startLabel = row.liveStart
     ? new Date(row.liveStart).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })
@@ -921,8 +927,8 @@ function CampaignCard({
           </div>
           {row.showLive && (
             <div className="flex flex-col items-center">
-              <CompletionRing pct={contactedPct} />
-              <span className="text-[8.5px] font-bold uppercase tracking-wider text-slate-400 mt-1">Contacted</span>
+              <CompletionRing pct={completionPct} />
+              <span className="text-[8.5px] font-bold uppercase tracking-wider text-slate-400 mt-1">Completed</span>
             </div>
           )}
         </div>
