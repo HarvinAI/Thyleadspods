@@ -109,44 +109,43 @@ export async function GET(req: NextRequest) {
     const snapSeq = snaps.find((s) => s.localId === c.id) as { sequences?: unknown[] } | undefined;
     stepsByLocal.set(c.id as string, own || (Array.isArray(snapSeq?.sequences) ? snapSeq!.sequences!.length : 0));
   }
-  const progressByLocal = new Map<string, { frac: number; allDone: boolean }>();
+
+  // Emails delivered is the freshest measure of progress there is — it is the same
+  // number as "sequence steps completed", and it does not wait for the per-lead sync to
+  // catch up. Counting finished leads alone left a campaign that had emailed all five
+  // recipients reading 0%, because none had reached the end of a four-step sequence.
+  //
+  // The one thing the email count cannot see is that a lead who replied or bounced will
+  // never receive the rest of their sequence. Those undelivered steps are written off,
+  // which is what lets a genuinely finished campaign reach 100% instead of stalling.
+  const terminalByLocal = new Map<string, { count: number; steps: number }>();
   if (localIds.length) {
     const agg = await CampaignEnrolment.aggregate([
-      { $match: { harvinId: { $in: localIds } } },
-      { $group: {
-        _id: "$harvinId",
-        total: { $sum: 1 },
-        terminal: { $sum: { $cond: [{ $in: ["$status", TERMINAL] }, 1, 0] } },
-        openSteps: { $sum: { $cond: [{ $in: ["$status", TERMINAL] }, 0, "$step"] } },
-        openLeads: { $sum: { $cond: [{ $in: ["$status", TERMINAL] }, 0, 1] } },
-      } },
-    ]).catch(() => [] as Array<{ _id: string; total: number; terminal: number; openSteps: number; openLeads: number }>);
-    for (const r of agg) {
-      const n = stepsByLocal.get(r._id) || 0;
-      if (!r.total) continue;
-      // Without a known sequence length the per-step fraction is meaningless, so fall
-      // back to counting only the leads that are definitively finished.
-      const partial = n > 0 ? Math.min(r.openSteps / n, r.openLeads) : 0;
-      progressByLocal.set(r._id, {
-        frac: Math.min(1, (r.terminal + partial) / r.total),
-        // 100% is reserved for "every lead is finished". A lead that has received the
-        // last step but is not yet marked terminal still counts as outstanding —
-        // otherwise the ring claims the campaign is done while leads sit in progress.
-        allDone: r.terminal >= r.total,
-      });
-    }
+      { $match: { harvinId: { $in: localIds }, status: { $in: TERMINAL } } },
+      { $group: { _id: "$harvinId", count: { $sum: 1 }, steps: { $sum: "$step" } } },
+    ]).catch(() => [] as Array<{ _id: string; count: number; steps: number }>);
+    for (const r of agg) terminalByLocal.set(r._id, { count: r.count, steps: r.steps });
   }
 
   const sanitized = campaigns.map((c: Record<string, unknown>) => {
     const { _id, __v, ...rest } = c;
     void _id; void __v;
-    const prog = progressByLocal.get(c.id as string);
     const ended = c.status === "completed" || c.status === "archived";
-    const completionPct = ended
-      ? 100
-      : prog == null
-        ? null
-        : prog.allDone ? 100 : Math.min(99, Math.round(prog.frac * 100));
+    const live = liveStatsByLocal.get(c.id as string);
+    const leadTotals = statsByLocal.get(c.id as string);
+    const n = stepsByLocal.get(c.id as string) || 0;
+    const term = terminalByLocal.get(c.id as string) || { count: 0, steps: 0 };
+    const planned = live?.total || (leadTotals && n ? leadTotals.total * n : 0);
+    const completionPct = (() => {
+      if (ended) return 100;
+      if (!planned) return null;
+      // Steps that will never be delivered because the lead already stopped.
+      const writtenOff = n ? Math.max(0, term.count * n - term.steps) : 0;
+      const done = Math.min(planned, (live?.sent || 0) + writtenOff);
+      const everyLeadDone = !!leadTotals && leadTotals.total > 0 && term.count >= leadTotals.total;
+      if (everyLeadDone || done >= planned) return 100;
+      return Math.min(99, Math.round((done / planned) * 100));
+    })();
     return {
       ...rest,
       snapshotLeads: leadsByLocal.get(c.id as string) || 0,
