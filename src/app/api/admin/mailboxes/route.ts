@@ -9,6 +9,7 @@ import { fetchCampaign, fetchCampaignEmailAccounts, fetchAllEmailAccounts } from
 import { resolveClientCampaignIds } from "@/lib/templates-sync";
 import { getCachedResponse } from "@/lib/route-cache";
 import { classifyProvider, detectBan, buildIssues, getConnectionFlags, type MailboxIssue, type BanInfo, type WarmupInfo } from "@/lib/mailbox-health";
+import { scopeFor, tenancyOf } from "@/lib/tenancy";
 
 export const maxDuration = 60;
 
@@ -142,10 +143,10 @@ const EMPTY_PAYLOAD: AdminMailboxesPayload = {
   totals: { mailboxes: 0, domains: 0, servers: 0, healthy: 0, issues: 0, attention: 0, warmupActive: 0, warmupComplete: 0, banned: 0, bannedGoogle: 0, bannedMicrosoft: 0, unassigned: 0, dailyCapacity: 0, dailySent: 0, projects: 0 },
 };
 
-async function composeAdminMailboxes(opts?: { force?: boolean }): Promise<AdminMailboxesPayload> {
+async function composeAdminMailboxes(actor: string, opts?: { force?: boolean }): Promise<AdminMailboxesPayload> {
   await connectDB();
   const projects = await Project
-    .find({})
+    .find(await scopeFor(actor))
     .select("id clientName smartleadCampaignIds")
     .lean<{ id: string; clientName?: string; smartleadCampaignIds?: string[] }[]>();
 
@@ -346,16 +347,20 @@ export async function GET(req: NextRequest) {
   const refresh = req.nextUrl.searchParams.get("refresh") === "1";
   const force = req.nextUrl.searchParams.get("force") === "1";
   if (refresh || force) {
-    const data = await composeAdminMailboxes({ force });
+    const data = await composeAdminMailboxes(actor, { force });
     return NextResponse.json({ ...data, warming: false, fetchedAt: new Date().toISOString() });
   }
 
-  const cached = await getCachedResponse<AdminMailboxesPayload>("route:admin-mailboxes:v3", {
+  // Tenant-scoped key, so one workspace's sending infrastructure is never served to
+  // another from a shared cache entry.
+  const t = await tenancyOf(actor);
+  const key = t.kind === "enterprise" ? `route:admin-mailboxes:v3:${t.companyId}` : "route:admin-mailboxes:v3";
+  const cached = await getCachedResponse<AdminMailboxesPayload>(key, {
     ttlMs: 3 * 60_000,
     staleMs: 24 * 60 * 60_000,
     deadlineMs: 2500,
     coldFallback: EMPTY_PAYLOAD,
-    compute: composeAdminMailboxes,
+    compute: () => composeAdminMailboxes(actor),
   });
 
   return NextResponse.json({

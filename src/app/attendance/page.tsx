@@ -321,7 +321,11 @@ export default function AttendancePage() {
     return () => { ignore = true; };
   }, [fetchRegRequests]);
 
-  const isAdmin = user?.role === "admin" || user?.role === "superadmin";
+  // A company's workspace head runs their own team, so they get the same team-wide
+  // attendance view an agency admin has — over their own people only, since the member
+  // list is already tenancy-scoped.
+  const isEntAdmin = user?.accountType === "enterprise" && user?.entRole === "ent_admin";
+  const isAdmin = user?.role === "admin" || user?.role === "superadmin" || isEntAdmin;
   const isSuperadmin = user?.role === "superadmin";
   const canViewAll = isAdmin || !!user?.canViewAllAttendance;
 

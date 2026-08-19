@@ -160,6 +160,41 @@ const columns = [
   { key: "health", label: "Health (to date)", short: "Health", breakpoint: 130, defaultWidth: 240, align: "center" as const },
 ];
 
+function RegionCell({ value, editable, onSave }: { value: string; editable: boolean; onSave: (v: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  useEffect(() => { setDraft(value); }, [value]);
+
+  if (editing && editable) {
+    return (
+      <td className="px-6 py-4">
+        <input
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => { setEditing(false); if (draft.trim() !== value) onSave(draft.trim()); }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") { setEditing(false); if (draft.trim() !== value) onSave(draft.trim()); }
+            if (e.key === "Escape") { setDraft(value); setEditing(false); }
+          }}
+          placeholder="e.g. EMEA"
+          className="w-full px-2 py-1 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
+        />
+      </td>
+    );
+  }
+  return (
+    <td className="px-6 py-4">
+      <button
+        onClick={() => editable && setEditing(true)}
+        className={`text-sm ${value ? "text-slate-700" : "text-slate-300"} ${editable ? "hover:text-[#C94C1E]" : "cursor-default"}`}
+      >
+        {value || (editable ? "Set territory" : "—")}
+      </button>
+    </td>
+  );
+}
+
 function EditableNameCell({ project, editable, onSave, href, remarkCount, staticLogoSrc }: { project: ClientProject; editable: boolean; onSave: (patch: Partial<ClientProject>) => void; href: string; remarkCount: number; staticLogoSrc: string | null }) {
   const [editing, setEditing] = useState(false);
   const [nameDraft, setNameDraft] = useState(project.clientName);
@@ -441,6 +476,9 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
   const { projects, addProject, updateProject, details } = useData();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
+  // An enterprise workspace lists people and their territories, not clients and staff.
+  const isEnterprise = user?.accountType === "enterprise";
+  const isEntAdmin = isEnterprise && user?.entRole === "ent_admin";
   const { addNotification } = useNotifications();
   const [searchTerm, setSearchTerm] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
@@ -847,21 +885,29 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
               </colgroup>
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200">
-                  {columns.map((col, i) => (
+                  {columns.map((col, i) => {
+                    const label = isEnterprise
+                      ? (col.key === "client" ? "SDR Name" : col.key === "members" ? "Assigned Region/Territory" : col.label)
+                      : col.label;
+                    const short = isEnterprise
+                      ? (col.key === "client" ? "SDR" : col.key === "members" ? "Region" : col.short)
+                      : col.short;
+                    return (
                     <th
                       key={col.key}
-                      title={col.label}
+                      title={label}
                       className={`relative ${col.align === "center" ? "px-3" : "px-6"} py-4 font-semibold text-slate-600 text-xs uppercase tracking-wider overflow-hidden text-ellipsis whitespace-nowrap ${
                         col.align === "center" ? "text-center" : "text-left"
                       }`}
                     >
-                      {colWidths[i] < col.breakpoint ? col.short : col.label}
+                      {colWidths[i] < col.breakpoint ? short : label}
                       <div
                         onMouseDown={(e) => onMouseDown(i, e)}
                         className="absolute right-0 top-2 bottom-2 w-0.75 cursor-col-resize rounded-full bg-slate-200 hover:bg-[#A93D18] active:bg-[#C94C1E] transition-colors"
                       />
                     </th>
-                  ))}
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -890,11 +936,21 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                         staticLogoSrc={staticLogoForName(project.clientName)}
                       />
 
-                      <AssignedMembersCell
-                        members={project.assignedMembers || []}
-                        editable={isAdmin}
-                        onSave={(members) => updateProject(project.id, { assignedMembers: members })}
-                      />
+                      {isEnterprise ? (
+                        // The column is the SDR's territory, so it holds one editable
+                        // value rather than a roster of people.
+                        <RegionCell
+                          value={project.clientId || ""}
+                          editable={isEntAdmin}
+                          onSave={(region) => updateProject(project.id, { clientId: region })}
+                        />
+                      ) : (
+                        <AssignedMembersCell
+                          members={project.assignedMembers || []}
+                          editable={isAdmin}
+                          onSave={(members) => updateProject(project.id, { assignedMembers: members })}
+                        />
+                      )}
 
                       <EditableTargetCell value={project.monthlyTargetInternal} editable={isAdmin} onSave={(v) => updateProject(project.id, { monthlyTargetInternal: v })} />
                       <EditableTargetCell value={weeklyTarget} editable={false} onSave={() => {}} />

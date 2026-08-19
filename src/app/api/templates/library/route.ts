@@ -8,6 +8,7 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { fetchCampaignWithAnalytics, getCampaignReplyMetrics } from "@/lib/smartlead";
 import { classifyTemperature, type Temperature } from "@/lib/templates-helpers";
 import { getCachedResponse } from "@/lib/route-cache";
+import { scopeFor, tenancyOf, visibleProjectIds } from "@/lib/tenancy";
 
 export const maxDuration = 90;
 
@@ -84,11 +85,17 @@ const EMPTY_TEMPLATES_PAYLOAD: TemplateLibraryPayload = {
   smartleadConfigured: !!process.env.SMARTLEAD_API_KEY,
 };
 
-async function composeTemplateLibrary(): Promise<TemplateLibraryPayload> {
+/** Templates belong to a project, so they inherit that project's tenancy. */
+async function templateScope(actor: string): Promise<Record<string, unknown>> {
+  const ids = await visibleProjectIds(actor);
+  return { projectId: { $in: ids } };
+}
+
+async function composeTemplateLibrary(actor: string): Promise<TemplateLibraryPayload> {
   await connectDB();
   const [templates, projects] = await Promise.all([
-    Template.find({}).sort({ updatedAt: -1 }).lean<TemplateDoc[]>(),
-    Project.find({}).select("id clientName clientId").lean<{ id: string; clientName?: string; clientId?: string }[]>(),
+    Template.find(await templateScope(actor)).sort({ updatedAt: -1 }).lean<TemplateDoc[]>(),
+    Project.find(await scopeFor(actor)).select("id clientName clientId").lean<{ id: string; clientName?: string; clientId?: string }[]>(),
   ]);
 
   const projectMap = new Map<string, { id: string; clientName: string; clientId: string }>();
@@ -161,16 +168,21 @@ export async function GET(req: NextRequest) {
 
   const refresh = req.nextUrl.searchParams.get("refresh") === "1";
   if (refresh) {
-    const data = await composeTemplateLibrary();
+    const data = await composeTemplateLibrary(actor);
     return NextResponse.json({ ...data, warming: false, fetchedAt: new Date().toISOString() });
   }
 
-  const cached = await getCachedResponse<TemplateLibraryPayload>("route:template-library", {
+  // The cache key carries the tenant. Scoping the query without splitting the cache
+  // would be worse than not scoping at all — whoever warmed the entry first would have
+  // their data served to the other tenancy.
+  const t = await tenancyOf(actor);
+  const cacheKey = t.kind === "enterprise" ? `route:template-library:${t.companyId}` : "route:template-library";
+  const cached = await getCachedResponse<TemplateLibraryPayload>(cacheKey, {
     ttlMs: 3 * 60_000,
     staleMs: 24 * 60 * 60_000,
     deadlineMs: 2500,
     coldFallback: { ...EMPTY_TEMPLATES_PAYLOAD },
-    compute: composeTemplateLibrary,
+    compute: () => composeTemplateLibrary(actor),
   });
 
   return NextResponse.json({

@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { REMOVED_SEED_EMAILS, getSeedUser } from "@/lib/seed-users";
+import { tenancyOf, companyScope } from "@/lib/tenancy";
 
 const REMOVED_EMAIL_SET = new Set(REMOVED_SEED_EMAILS.map((e) => e.toLowerCase()));
 
@@ -15,8 +16,14 @@ async function actorRole(email: string): Promise<string> {
   if (isSuperadmin(email)) return "superadmin";
   const e = (email || "").toLowerCase().trim();
   if (!e) return "";
-  const u = await UserModel.findOne({ email: e }).select("role").lean<{ role?: string }>();
-  return u?.role || "";
+  const u = await UserModel.findOne({ email: e })
+    .select("role accountType entRole").lean<{ role?: string; accountType?: string; entRole?: string }>();
+  if (!u) return "";
+  // An enterprise workspace head administers their own people, so they need the same
+  // capability here that an agency admin has — over their company only, which the
+  // tenancy filter below enforces.
+  if (u.accountType === "enterprise") return u.entRole === "ent_admin" ? "admin" : "pod";
+  return u.role || "";
 }
 
 export async function GET(req: NextRequest) {
@@ -26,7 +33,10 @@ export async function GET(req: NextRequest) {
   if (role !== "superadmin" && role !== "admin" && role !== "pod") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const docs = await UserModel.find({}).sort({ createdAt: -1 }).lean();
+  // Never list another tenant's people. The agency's Members page was showing every
+  // enterprise company's SDRs alongside its own staff.
+  const scope = companyScope(await tenancyOf(actor));
+  const docs = await UserModel.find(scope).sort({ createdAt: -1 }).lean();
   const tombDocs = await DeletedSeedEmail.find({}).select("email").lean<{ email?: string }[]>();
   const tombSet = new Set(tombDocs.map((d) => (d.email || "").toLowerCase()));
   const filteredDocs = docs.filter((u) => {

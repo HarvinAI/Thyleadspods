@@ -18,6 +18,7 @@ import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { clientOwnsProject } from "@/lib/portal-access";
 import { isDemoProject, demoReport } from "@/lib/demo-data";
+import { scopeFor, tenancyOf } from "@/lib/tenancy";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -141,7 +142,7 @@ type ProjectScope = {
   localCampaigns: LocalCampaignLite[];
 };
 
-async function loadScope(projectId: string | null, clientNameFilter: string | null): Promise<ProjectScope[]> {
+async function loadScope(projectId: string | null, clientNameFilter: string | null, actor: string): Promise<ProjectScope[]> {
   await connectDB();
   if (projectId) {
     const p = await Project.findOne({ id: projectId }).lean<{ id: string; clientName?: string; smartleadCampaignIds?: string[] }>();
@@ -151,7 +152,7 @@ async function loadScope(projectId: string | null, clientNameFilter: string | nu
     const ids = Array.from(new Set([...(p.smartleadCampaignIds || []).map(String), ...localIds]));
     return [{ id: p.id, clientName: p.clientName || "", smartleadCampaignIds: ids, localCampaigns: local }];
   }
-  const projects = await Project.find({}).lean<Array<{ id: string; clientName?: string; smartleadCampaignIds?: string[] }>>();
+  const projects = await Project.find(await scopeFor(actor)).lean<Array<{ id: string; clientName?: string; smartleadCampaignIds?: string[] }>>();
   const filtered = clientNameFilter
     ? projects.filter((p) => (p.clientName || "").toLowerCase().includes(clientNameFilter.toLowerCase()))
     : projects;
@@ -184,7 +185,11 @@ export async function GET(req: NextRequest) {
       }
     }
   }
-  const cacheKey = `reports-overview:${projectId || "all"}:${clientNameFilter}:${range}`;
+  // The tenant is part of the key: the master report aggregates across projects, so a
+  // shared key would hand one tenancy's totals to the other.
+  const t = await tenancyOf(actor);
+  const tenantKey = t.kind === "enterprise" ? t.companyId : "agency";
+  const cacheKey = `reports-overview:${tenantKey}:${projectId || "all"}:${clientNameFilter}:${range}`;
   const { value: payload, stale, computedAt } = await swr(cacheKey, { freshMs: REPORTS_FRESH_MS, snapshotTtlMs: REPORTS_SNAPSHOT_TTL_MS }, async () => {
   const days = daysFor(range);
 
@@ -201,7 +206,7 @@ export async function GET(req: NextRequest) {
     isoDates.push(isoDay(d));
   }
 
-  const scope = await loadScope(projectId, clientNameFilter || null);
+  const scope = await loadScope(projectId, clientNameFilter || null, actor);
   const projectName = projectId && scope[0] ? scope[0].clientName : "All clients";
   const allSmartleadIdsRaw = Array.from(new Set(scope.flatMap((s) => s.smartleadCampaignIds)));
   const MASTER_CAMPAIGN_CAP = 30;

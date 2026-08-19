@@ -59,7 +59,10 @@ export default function MembersPage() {
     window.setTimeout(() => setToast(null), 3500);
   }
 
-  const isSuperadmin = user?.role === "superadmin";
+  // The enterprise workspace head administers their own company's people, which is the
+  // same job the superadmin does for the agency — scoped to their tenant server-side.
+  const isEntAdmin = user?.accountType === "enterprise" && user?.entRole === "ent_admin";
+  const isSuperadmin = user?.role === "superadmin" || isEntAdmin;
 
   async function fetchMembers() {
     if (!user?.email) return;

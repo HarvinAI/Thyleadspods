@@ -5,6 +5,7 @@ import UserModel from "@/lib/models/user";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { sendMail } from "@/lib/mailer";
+import { canAdministerCompany, tabsForEnterpriseRole, ensureSdrProject } from "@/lib/enterprise";
 
 export const maxDuration = 30;
 
@@ -55,7 +56,13 @@ export async function POST(req: NextRequest) {
   await connectDB();
   const body = await req.json();
   const actor = String(body.actor || "");
-  if (!isSuperadmin(actor)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  // Two kinds of inviter: the agency superadmin adding staff, and an enterprise
+  // workspace head adding their own SDRs. The latter can only ever add into their own
+  // company, which is stamped onto the invited user below.
+  const entAdmin = await canAdministerCompany(actor);
+  if (!isSuperadmin(actor) && !entAdmin) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const email = String(body.email || "").toLowerCase().trim();
   const name = String(body.name || "").trim();
@@ -77,7 +84,7 @@ export async function POST(req: NextRequest) {
   const token = crypto.randomBytes(24).toString("base64url");
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
-  const update = {
+  const update: Record<string, unknown> = {
     name, email, role, podId,
     inviteToken: token,
     inviteTokenExpiresAt: expiresAt,
@@ -87,12 +94,28 @@ export async function POST(req: NextRequest) {
     verified: false,
   };
 
+  // Someone invited by a company head joins THAT company, never the agency.
+  if (entAdmin) {
+    update.accountType = "enterprise";
+    update.companyId = entAdmin.companyId;
+    update.entRole = role === "admin" ? "ent_admin" : "sdr";
+    update.accessTabs = tabsForEnterpriseRole(update.entRole as "ent_admin" | "sdr");
+    update.role = "pod";
+    update.podId = "";
+  }
+
   await DeletedSeedEmail.deleteOne({ email });
 
   if (existing) {
     await UserModel.updateOne({ _id: existing._id }, { $set: update });
   } else {
     await UserModel.create(update);
+  }
+
+  // Give them their own row straight away, so they appear in Team Projects before they
+  // have even signed in.
+  if (entAdmin) {
+    await ensureSdrProject({ companyId: entAdmin.companyId, email, name }).catch(() => undefined);
   }
 
   const inviteUrl = `${originFromReq(req)}/invite/${token}`;

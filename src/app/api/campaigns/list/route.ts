@@ -6,6 +6,7 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import CampaignsListSnapshot from "@/lib/models/campaigns-list-snapshot";
 import ClientCampaign from "@/lib/models/client-campaign";
 import { fetchAllCampaigns, fetchCampaignAnalytics, getCampaignReplyMetrics, mapLimited } from "@/lib/smartlead";
+import { visibleProjectIds } from "@/lib/tenancy";
 
 const STALE_MS = 5 * 60_000;
 const REFRESH_LOCK_TIMEOUT_MS = 2 * 60_000;

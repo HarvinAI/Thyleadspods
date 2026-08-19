@@ -12,6 +12,7 @@ import { drainCategoryQueue, pendingCategoryCount } from "@/lib/category-queue";
 import { getSmartleadCooldownRemainingMs, isSmartleadRateLimited } from "@/lib/smartlead";
 import { wrap } from "@/lib/server-cache";
 import { UNTRACKED_SENDER_PATTERN } from "@/lib/inbox-untracked";
+import { scopeFor } from "@/lib/tenancy";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -103,7 +104,7 @@ export async function GET(req: NextRequest) {
   // Client + campaign facets need a full-collection aggregation that rarely changes.
   // Cache it (in-memory, single-flight) so polling requests don't recompute it every time.
   const { campaignsWithClient, clientsFacet } = await wrap("inbox-facets", 60_000, async () => {
-    const projects = await Project.find({}).select("clientName").lean<Array<{ clientName?: string }>>();
+    const projects = await Project.find(await scopeFor(actor)).select("clientName").lean<Array<{ clientName?: string }>>();
     const clientKeywords = Array.from(new Map(
       projects
         .map((p) => (p.clientName || "").trim())
