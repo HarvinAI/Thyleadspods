@@ -85,7 +85,10 @@ export async function POST(req: NextRequest) {
   const year = new Date().getFullYear();
   await ClientDetail.deleteMany({ companyId: COMPANY_ID });
   await ClientDetail.insertMany(MEETINGS.map((m, i) => ({
-    ...m, companyId: COMPANY_ID, projectId: "", id: `entdemo_${i}`, month, year,
+    // A meeting record requires an owning workspace. For an enterprise there is no
+    // client project, so the company itself is the owner — which also keeps the record
+    // out of every agency query, all of which filter by a real projectId.
+    ...m, companyId: COMPANY_ID, projectId: COMPANY_ID, id: `entdemo_${i}`, month, year,
   })));
 
   return NextResponse.json({
