@@ -5,7 +5,7 @@ import UserModel from "@/lib/models/user";
 import OtpModel from "@/lib/models/otp";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { sendOtpEmail } from "@/lib/mailer";
-import { ensureCompanyFor, domainFromEmail, isCompanyDomain } from "@/lib/enterprise";
+import { ensureCompanyFor, domainFromEmail, isCompanyDomain, tabsForEnterpriseRole } from "@/lib/enterprise";
 
 export const maxDuration = 30;
 
@@ -63,6 +63,7 @@ export async function POST(req: NextRequest) {
     existing.accountType = "enterprise";
     existing.companyId = company.companyId;
     existing.entRole = entRole;
+    existing.accessTabs = tabsForEnterpriseRole(entRole);
     existing.role = "pod";
     existing.status = "approved";
     await existing.save();
@@ -77,6 +78,7 @@ export async function POST(req: NextRequest) {
       accountType: "enterprise",
       companyId: company.companyId,
       entRole,
+      accessTabs: tabsForEnterpriseRole(entRole),
       verified: false,
       status: "approved",
       approverId: "",

@@ -44,6 +44,27 @@ export function logoUrlForDomain(domain: string): string {
   return `https://logo.clearbit.com/${encodeURIComponent(d)}`;
 }
 
+/**
+ * What an enterprise workspace can open.
+ *
+ * Granted through accessTabs rather than by widening the agency role table: accessTabs
+ * already overrides role everywhere, so an enterprise admin gets the full surface without
+ * "pod" meaning something different on the agency side. The SDR set is narrower — they
+ * work their own book, not the whole company's.
+ */
+export const ENTERPRISE_ADMIN_TABS = [
+  "dashboard", "inbox", "campaigns", "templates", "accounts",
+  "mailboxes", "reports", "master-meetings", "attendance", "signatures", "members",
+];
+
+export const ENTERPRISE_SDR_TABS = [
+  "dashboard", "inbox", "campaigns", "templates", "accounts", "signatures",
+];
+
+export function tabsForEnterpriseRole(role: EnterpriseRole): string[] {
+  return role === "ent_admin" ? [...ENTERPRISE_ADMIN_TABS] : [...ENTERPRISE_SDR_TABS];
+}
+
 export function newCompanyId(): string {
   return `ent_${crypto.randomUUID().slice(0, 12)}`;
 }

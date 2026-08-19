@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { sendMail } from "@/lib/mailer";
-import { canAdministerCompany, enterpriseActor } from "@/lib/enterprise";
+import { canAdministerCompany, enterpriseActor, tabsForEnterpriseRole } from "@/lib/enterprise";
 
 export const maxDuration = 30;
 
@@ -66,6 +66,7 @@ export async function POST(req: NextRequest) {
         accountType: "enterprise",
         companyId: actor.companyId,
         entRole: "sdr",
+        accessTabs: tabsForEnterpriseRole("sdr"),
         region,
         monthlyTarget,
         weeklyTarget,
@@ -124,7 +125,11 @@ export async function PATCH(req: NextRequest) {
   if (body.region !== undefined) set.region = String(body.region || "").trim();
   if (body.monthlyTarget !== undefined) set.monthlyTarget = Number(body.monthlyTarget) || 0;
   if (body.weeklyTarget !== undefined) set.weeklyTarget = Number(body.weeklyTarget) || 0;
-  if (body.entRole === "ent_admin" || body.entRole === "sdr") set.entRole = body.entRole;
+  if (body.entRole === "ent_admin" || body.entRole === "sdr") {
+    set.entRole = body.entRole;
+    // Promotion must move the tab grant with it, or a new head keeps an SDR's surface.
+    set.accessTabs = tabsForEnterpriseRole(body.entRole);
+  }
   if (!Object.keys(set).length) return NextResponse.json({ error: "nothing to update" }, { status: 400 });
 
   await connectDB();

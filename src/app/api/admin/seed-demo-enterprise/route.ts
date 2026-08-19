@@ -5,6 +5,7 @@ import UserModel from "@/lib/models/user";
 import ClientDetail from "@/lib/models/client-detail";
 import EnterpriseCompany from "@/lib/models/enterprise-company";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { tabsForEnterpriseRole, type EnterpriseRole } from "@/lib/enterprise";
 
 export const maxDuration = 60;
 
@@ -74,6 +75,7 @@ export async function POST(req: NextRequest) {
       {
         $set: {
           ...m, password, role: "pod", accountType: "enterprise", companyId: COMPANY_ID,
+          accessTabs: tabsForEnterpriseRole(m.entRole as EnterpriseRole),
           verified: true, status: "approved", approverId: "",
         },
       },

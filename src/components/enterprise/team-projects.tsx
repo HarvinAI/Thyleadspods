@@ -41,6 +41,24 @@ const HEALTH: Record<string, { label: string; cls: string }> = {
 const money = (n: number): string =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K` : String(n || 0);
 
+/**
+ * The company mark. The logo is resolved from the domain rather than uploaded, so it can
+ * legitimately not exist — a 404 must degrade to the monogram instead of leaving a broken
+ * image where the company's identity should be.
+ */
+function CompanyMark({ name, logoUrl }: { name?: string; logoUrl?: string }) {
+  const [failed, setFailed] = useState(false);
+  const letter = (name || "?").trim().slice(0, 1).toUpperCase();
+  if (!logoUrl || failed) {
+    return <span className="w-7 h-7 rounded-lg bg-[#C94C1E]/10 text-[#C94C1E] grid place-items-center text-[12px] font-bold shrink-0">{letter}</span>;
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={logoUrl} alt="" onError={() => setFailed(true)}
+      className="w-7 h-7 rounded-lg object-contain bg-slate-50 border border-slate-100 shrink-0" />
+  );
+}
+
 export default function TeamProjects({ onOpenSdr }: { onOpenSdr?: (email: string) => void }) {
   const { user } = useAuth();
   const [data, setData] = useState<TeamResponse | null>(null);
@@ -94,10 +112,7 @@ export default function TeamProjects({ onOpenSdr }: { onOpenSdr?: (email: string
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2.5">
-            {data?.company?.logoUrl
-              // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={data.company.logoUrl} alt="" className="w-7 h-7 rounded-lg object-contain bg-slate-50 border border-slate-100" />
-              : <span className="w-7 h-7 rounded-lg bg-[#C94C1E]/10 text-[#C94C1E] grid place-items-center text-[12px] font-bold">{(data?.company?.name || "?").slice(0, 1).toUpperCase()}</span>}
+            <CompanyMark name={data?.company?.name} logoUrl={data?.company?.logoUrl} />
             <div>
               <h2 className="text-[15px] font-bold text-slate-900 leading-tight">Team Projects</h2>
               <p className="text-[11px] text-slate-500">{data?.company?.name || "Your company"} · {rows.length} {rows.length === 1 ? "person" : "people"}</p>
