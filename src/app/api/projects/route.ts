@@ -5,11 +5,13 @@ import UserModel from "@/lib/models/user";
 import { ensureClientPortalUser } from "@/lib/client-portal-user";
 import { purgeProject } from "@/lib/purge-project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { enterpriseActor } from "@/lib/enterprise";
 
 type ProjectDoc = {
   id: string;
   clientName?: string;
   clientId?: string;
+  companyId?: string;
 };
 
 async function actorRole(email: string): Promise<string> {
@@ -20,13 +22,27 @@ async function actorRole(email: string): Promise<string> {
   return u?.role || "";
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   await connectDB();
-  const projects = await Project.find({}).sort({ id: 1 }).lean<ProjectDoc[]>();
+  const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
+
+  // An enterprise member sees their own company's people and nothing else; everyone on
+  // the agency side sees client projects only. Without this split the two tenancies
+  // would show up in each other's lists.
+  const ent = actor ? await enterpriseActor(actor) : null;
+  const filter = ent
+    ? { companyId: ent.companyId }
+    : { $or: [{ companyId: "" }, { companyId: { $exists: false } }] };
+
+  const projects = await Project.find(filter).sort({ id: 1 }).lean<ProjectDoc[]>();
+
   // Backfill: any project that's missing a portal user gets one provisioned now.
   // Cheap when everything's already provisioned (single indexed lookup per project).
+  // Skipped for SDR projects — a teammate is not a client and gets no portal login.
   await Promise.all(
-    projects.map((p) => ensureClientPortalUser({ id: p.id, clientName: p.clientName, clientId: p.clientId }).catch(() => null)),
+    projects
+      .filter((p) => !(p as { companyId?: string }).companyId)
+      .map((p) => ensureClientPortalUser({ id: p.id, clientName: p.clientName, clientId: p.clientId }).catch(() => null)),
   );
   return NextResponse.json({ projects });
 }

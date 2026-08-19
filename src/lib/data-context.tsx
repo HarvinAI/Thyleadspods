@@ -61,8 +61,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [projects]);
 
   const fetchAll = useCallback(async () => {
+    // The actor decides which tenancy's projects come back — an enterprise member gets
+    // their own team, everyone else gets client projects.
+    const who = user?.email ? `?actor=${encodeURIComponent(user.email)}` : "";
     const [pRes, dRes, mRes] = await Promise.all([
-      fetch("/api/projects", { cache: "no-store" }),
+      fetch(`/api/projects${who}`, { cache: "no-store" }),
       fetch("/api/details", { cache: "no-store" }),
       fetch("/api/metrics", { cache: "no-store" }),
     ]);
@@ -71,7 +74,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setDetails(dJson.details ?? {});
     setMetrics(mJson.metrics ?? {});
     return (pJson.projects ?? []).length as number;
-  }, []);
+  }, [user?.email]);
 
   const refresh = useCallback(async () => {
     await fetchAll();

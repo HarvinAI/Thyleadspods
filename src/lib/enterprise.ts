@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import EnterpriseCompany from "@/lib/models/enterprise-company";
 import UserModel from "@/lib/models/user";
+import Project from "@/lib/models/project";
 
 // Everything that distinguishes an enterprise tenant from the agency side of the product.
 //
@@ -145,6 +146,55 @@ export async function enterpriseActor(email: string): Promise<EnterpriseActor | 
 export async function canAdministerCompany(email: string): Promise<EnterpriseActor | null> {
   const actor = await enterpriseActor(email);
   return actor && actor.entRole === "ent_admin" ? actor : null;
+}
+
+/**
+ * Give an SDR their own project row.
+ *
+ * Modelling a teammate as a project is what lets the enterprise side reuse the whole
+ * client experience — the same table, the same sidebar, Meeting Details, Campaigns,
+ * Inbox, Data Building and the rest — instead of a parallel set of screens that would
+ * drift from it. The project simply belongs to a person rather than a client.
+ */
+export function sdrProjectId(companyId: string, email: string): string {
+  const local = String(email || "").split("@")[0].replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+  return `${companyId}__${local}`;
+}
+
+export async function ensureSdrProject(input: {
+  companyId: string;
+  email: string;
+  name: string;
+  region?: string;
+  monthlyTarget?: number;
+  weeklyTarget?: number;
+}): Promise<string> {
+  await connectDB();
+  const id = sdrProjectId(input.companyId, input.email);
+  await Project.updateOne(
+    { id },
+    {
+      $set: {
+        id,
+        companyId: input.companyId,
+        sdrEmail: input.email.toLowerCase(),
+        clientName: input.name,
+        clientId: input.region || "",
+        assignedPod: "",
+        assignedMembers: [input.name],
+        monthlyTargetInternal: Number(input.monthlyTarget) || 0,
+        monthlyTargetExternal: Number(input.monthlyTarget) || 0,
+        weeklyTargetExternal: Number(input.weeklyTarget) || 0,
+      },
+    },
+    { upsert: true },
+  );
+  return id;
+}
+
+export async function removeSdrProject(companyId: string, email: string): Promise<void> {
+  await connectDB();
+  await Project.deleteOne({ id: sdrProjectId(companyId, email) });
 }
 
 export type SdrRow = {

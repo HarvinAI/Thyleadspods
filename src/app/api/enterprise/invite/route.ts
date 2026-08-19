@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { sendMail } from "@/lib/mailer";
-import { canAdministerCompany, enterpriseActor, tabsForEnterpriseRole } from "@/lib/enterprise";
+import { canAdministerCompany, enterpriseActor, tabsForEnterpriseRole, ensureSdrProject } from "@/lib/enterprise";
 
 export const maxDuration = 30;
 
@@ -82,6 +82,8 @@ export async function POST(req: NextRequest) {
     { upsert: true },
   );
 
+  await ensureSdrProject({ companyId: actor.companyId, email, name, region, monthlyTarget, weeklyTarget });
+
   const url = `${originFrom(req)}/?invite=${token}`;
   const companyName = actor.company?.name || "your team";
   try {
@@ -135,5 +137,15 @@ export async function PATCH(req: NextRequest) {
   await connectDB();
   const r = await UserModel.updateOne({ email, companyId: actor.companyId }, { $set: set });
   if (!r.matchedCount) return NextResponse.json({ error: "Not part of your company" }, { status: 404 });
+
+  // Mirror the change onto their project row, which is what the table actually reads.
+  const after = await UserModel.findOne({ email }).select("name region monthlyTarget weeklyTarget")
+    .lean<{ name?: string; region?: string; monthlyTarget?: number; weeklyTarget?: number } | null>();
+  if (after) {
+    await ensureSdrProject({
+      companyId: actor.companyId, email, name: after.name || email.split("@")[0],
+      region: after.region, monthlyTarget: after.monthlyTarget, weeklyTarget: after.weeklyTarget,
+    }).catch(() => undefined);
+  }
   return NextResponse.json({ ok: true, email, updated: Object.keys(set) });
 }

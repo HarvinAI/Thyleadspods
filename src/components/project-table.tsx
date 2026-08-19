@@ -701,7 +701,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-slate-800">Client Projects</h2>
+          <h2 className="text-lg font-semibold text-slate-800">{user?.accountType === "enterprise" ? "Team Projects" : "Client Projects"}</h2>
           <p className="text-xs text-slate-400 mt-0.5">{filteredProjects.length} of {projects.length} projects</p>
         </div>
         <div className="flex items-center gap-3">

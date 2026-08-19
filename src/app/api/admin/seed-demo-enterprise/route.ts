@@ -4,8 +4,9 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import ClientDetail from "@/lib/models/client-detail";
 import EnterpriseCompany from "@/lib/models/enterprise-company";
+import Project from "@/lib/models/project";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
-import { tabsForEnterpriseRole, type EnterpriseRole } from "@/lib/enterprise";
+import { tabsForEnterpriseRole, ensureSdrProject, sdrProjectId, type EnterpriseRole } from "@/lib/enterprise";
 
 export const maxDuration = 60;
 
@@ -83,6 +84,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  for (const m of TEAM) {
+    await ensureSdrProject({
+      companyId: COMPANY_ID, email: m.email, name: m.name,
+      region: m.region, monthlyTarget: m.monthlyTarget, weeklyTarget: m.weeklyTarget,
+    });
+  }
+
+  // Meetings hang off the SDR's own project, so Meeting Details and every other tab in
+  // the sidebar resolve for that person exactly as they do for a client.
+  const emailByRep = new Map(TEAM.map((m) => [m.name, m.email]));
+
   const month = new Date().toLocaleString("en-US", { month: "long" });
   const year = new Date().getFullYear();
   await ClientDetail.deleteMany({ companyId: COMPANY_ID });
@@ -90,7 +102,9 @@ export async function POST(req: NextRequest) {
     // A meeting record requires an owning workspace. For an enterprise there is no
     // client project, so the company itself is the owner — which also keeps the record
     // out of every agency query, all of which filter by a real projectId.
-    ...m, companyId: COMPANY_ID, projectId: COMPANY_ID, id: `entdemo_${i}`, month, year,
+    ...m, companyId: COMPANY_ID,
+    projectId: sdrProjectId(COMPANY_ID, emailByRep.get(m.salesRep) || ""),
+    id: `entdemo_${i}`, month, year,
   })));
 
   return NextResponse.json({
@@ -110,10 +124,11 @@ export async function DELETE(req: NextRequest) {
   }
   await connectDB();
   const users = await UserModel.deleteMany({ companyId: COMPANY_ID });
+  const projects = await Project.deleteMany({ companyId: COMPANY_ID });
   const meetings = await ClientDetail.deleteMany({ companyId: COMPANY_ID });
   const company = await EnterpriseCompany.deleteOne({ companyId: COMPANY_ID });
   return NextResponse.json({
     ok: true,
-    removed: { users: users.deletedCount, meetings: meetings.deletedCount, company: company.deletedCount },
+    removed: { users: users.deletedCount, projects: projects.deletedCount, meetings: meetings.deletedCount, company: company.deletedCount },
   });
 }

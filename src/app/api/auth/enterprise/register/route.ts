@@ -5,7 +5,7 @@ import UserModel from "@/lib/models/user";
 import OtpModel from "@/lib/models/otp";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { sendOtpEmail } from "@/lib/mailer";
-import { ensureCompanyFor, domainFromEmail, isCompanyDomain, tabsForEnterpriseRole } from "@/lib/enterprise";
+import { ensureCompanyFor, domainFromEmail, isCompanyDomain, tabsForEnterpriseRole, ensureSdrProject } from "@/lib/enterprise";
 
 export const maxDuration = 30;
 
@@ -84,6 +84,9 @@ export async function POST(req: NextRequest) {
       approverId: "",
     });
   }
+
+  // The head carries a book of their own, so they get a row like everyone else.
+  await ensureSdrProject({ companyId: company.companyId, email, name }).catch(() => undefined);
 
   const otp = String(Math.floor(100000 + Math.random() * 900000));
   await OtpModel.deleteMany({ email, type: "verify" });

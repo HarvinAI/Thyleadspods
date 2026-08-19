@@ -17,6 +17,12 @@ const ProjectSchema = new Schema({
   archivedAt: { type: String, default: "" },
   // Per-client buyer-signal weights (editable any time). Empty = use defaults.
   signalWeights: { type: Schema.Types.Mixed, default: {} },
+
+  // An enterprise workspace models each SDR as a project, so the whole existing client
+  // UI — the table, the sidebar, every tab — works for a person without being rebuilt.
+  // Agency projects leave these empty and are unaffected.
+  companyId: { type: String, default: "", index: true },
+  sdrEmail: { type: String, default: "", index: true },
 }, { strict: false, timestamps: true });
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];
