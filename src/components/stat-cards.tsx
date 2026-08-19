@@ -10,6 +10,7 @@ import {
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
 import { getExpectedMeetingsToDate } from "@/lib/week-range";
+import { useAuth } from "@/lib/auth-context";
 
 interface StatCardsProps {
   selectedMonths: string[];
@@ -19,13 +20,18 @@ interface StatCardsProps {
 export default function StatCards({ selectedMonths, selectedYear }: StatCardsProps) {
   const { pods } = usePods();
   const { projects, details } = useData();
+  const { user } = useAuth();
+  // Pods are an agency construct; a company's headcount is simply its own people, one
+  // per project row. Counting pod membership showed an enterprise the agency's staff.
+  const isEnterprise = user?.accountType === "enterprise";
 
   const totalMembers = useMemo(() => {
+    if (isEnterprise) return projects.length;
     const set = new Set<string>();
     for (const pod of pods) for (const m of pod.members) set.add(m.toLowerCase());
     for (const p of projects) for (const m of p.assignedMembers || []) set.add(m.toLowerCase());
     return set.size;
-  }, [pods, projects]);
+  }, [pods, projects, isEnterprise]);
 
   const projectStats = useMemo(() => {
     if (selectedMonths.length === 0) return null;
@@ -80,9 +86,9 @@ export default function StatCards({ selectedMonths, selectedYear }: StatCardsPro
 
   const cards = [
     {
-      label: "Active Members",
+      label: isEnterprise ? "SDRs" : "Active Members",
       value: totalMembers,
-      sub: `${totalProjects} projects`,
+      sub: isEnterprise ? `${totalProjects} territories` : `${totalProjects} projects`,
       icon: Users,
       accent: "text-[#C94C1E]",
       bg: "bg-[#FEF3EE]",
