@@ -35,6 +35,43 @@ function MicrosoftIconButton({ onClick, disabled }: { onClick: () => void; disab
   );
 }
 
+/**
+ * How much work a password actually costs to guess, scored on the things that move
+ * that number: length first, then how many character classes are in play. Deliberately
+ * not a percentage — three named tiers is what someone can act on while typing.
+ */
+function scorePassword(pw: string, minLen: number): { level: 0 | 1 | 2; label: string; hint: string } {
+  const long = pw.length >= Math.max(12, minLen + 4);
+  const classes =
+    (/[a-z]/.test(pw) ? 1 : 0) + (/[A-Z]/.test(pw) ? 1 : 0) +
+    (/[0-9]/.test(pw) ? 1 : 0) + (/[^A-Za-z0-9]/.test(pw) ? 1 : 0);
+
+  // Too short to be anything else, no matter how varied the characters are.
+  if (pw.length < minLen) return { level: 0, label: "Weak", hint: `At least ${minLen} characters` };
+  if (long && classes >= 3) return { level: 2, label: "Strong", hint: "Good to go" };
+  if (pw.length >= minLen + 2 && classes >= 2) return { level: 1, label: "Medium", hint: "Add length or a symbol to strengthen" };
+  return { level: 0, label: "Weak", hint: "Mix upper, lower, a number and a symbol" };
+}
+
+function StrengthMeter({ password, minLen }: { password: string; minLen: number }) {
+  if (!password) return null;
+  const { level, label, hint } = scorePassword(password, minLen);
+  const tone = ["text-red-600", "text-amber-600", "text-emerald-600"][level];
+  const fill = ["bg-red-500", "bg-amber-500", "bg-emerald-500"][level];
+  return (
+    <div className="pt-1.5 space-y-1">
+      <div className="flex items-center gap-1" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className={`h-1 flex-1 rounded-full transition-colors ${i <= level ? fill : "bg-slate-200"}`} />
+        ))}
+      </div>
+      <p className={`text-[11px] font-medium ${tone}`} aria-live="polite">
+        {label}<span className="text-slate-400 font-normal"> · {hint}</span>
+      </p>
+    </div>
+  );
+}
+
 export default function LoginPage() {
   const { login, loginWithGoogle, loginWithMicrosoft, setUser } = useAuth();
   const [view, setView] = useState<View>("login");
@@ -94,7 +131,7 @@ export default function LoginPage() {
     const isEnterprise = signupKind === "enterprise";
     if (isEnterprise && !companyName.trim()) { setError("Please enter your company name"); return; }
     if (password !== confirmPassword) { setError("Passwords do not match"); return; }
-    if (password.length < (isEnterprise ? 8 : 6)) { setError(`Password must be at least ${isEnterprise ? 8 : 6} characters`); return; }
+    if (password.length < minPasswordLen) { setError(`Password must be at least ${minPasswordLen} characters`); return; }
     setLoading(true);
     try {
       const res = await fetch(isEnterprise ? "/api/auth/enterprise/register" : "/api/auth/register", {
@@ -228,7 +265,12 @@ export default function LoginPage() {
     if (err) setError(err);
   }
 
-  const inputClass = "w-full px-5 py-3.5 bg-[#F7F7F9] border border-transparent rounded-2xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-slate-300 focus:ring-4 focus:ring-slate-100 transition-all";
+  // Enterprise accounts hold a whole company's pipeline, so they carry the longer minimum.
+  const minPasswordLen = signupKind === "enterprise" ? 8 : 6;
+  const passwordsMatch = !!confirmPassword && password === confirmPassword;
+
+  const inputClass = "w-full px-4 py-3 bg-[#F7F7F9] border border-transparent rounded-xl text-[14px] text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#C94C1E]/40 focus:ring-4 focus:ring-[#C94C1E]/10 transition-all";
+  const labelClass = "block text-[13px] font-medium text-slate-700";
 
   return (
     <div className="min-h-screen w-full bg-[#0D0D0C] p-4 sm:p-6 lg:p-8 flex items-center justify-center font-sans">
@@ -268,21 +310,40 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="flex-1 flex flex-col items-center p-8 lg:p-12 overflow-y-auto">
-          <div className="w-full flex justify-center mb-auto pt-2">
-            <div className="flex items-center gap-2.5">
-              <img src="/harvin-logo.png" alt="Harvin" width={32} height={32} className="rounded-lg" />
-              <span className="text-xl font-medium tracking-tight text-slate-900">Harvin</span>
-            </div>
-          </div>
+        {/* One column for the whole panel, so the mark, the contextual link and every
+            field share the same left and right edge. The logo used to be centred on the
+            panel while the form sat in a narrower column, which left it hanging off-axis;
+            the mb-auto/my-auto pair then added dead height that forced a scrollbar. */}
+        <div className="flex-1 flex flex-col overflow-y-auto">
+          <div className="w-full max-w-[400px] mx-auto px-6 sm:px-8 py-7 lg:py-9 flex-1 flex flex-col">
 
-          <div className="w-full max-w-[380px] my-auto py-10">
+            <header className="flex items-center justify-between gap-4 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <img src="/harvin-logo.png" alt="Harvin" width={30} height={30} className="rounded-lg" />
+                <span className="text-lg font-medium tracking-tight text-slate-900">Harvin</span>
+              </div>
+              {/* The way back to the other flow belongs beside the mark, on the line
+                  people scan first — not floating above the heading. */}
+              {(view === "login" || view === "register") && (
+                <span className="text-[13px] text-slate-500 whitespace-nowrap">
+                  {view === "register" ? "Already have an account? " : "New here? "}
+                  <button
+                    onClick={() => goTo(view === "register" ? "login" : "register")}
+                    className="text-[#C94C1E] hover:text-[#A93D18] font-semibold transition-colors"
+                  >
+                    {view === "register" ? "Login" : "Sign up"}
+                  </button>
+                </span>
+              )}
+            </header>
+
+            <div className="w-full flex-1 flex flex-col justify-center py-7">
 
             {view === "login" && (
               <>
-                <div className="text-center mb-8">
-                  <h2 className="text-[2.5rem] font-serif text-slate-900 tracking-tight mb-3">Welcome Back</h2>
-                  <p className="text-slate-500 text-sm font-light">Enter your credentials to access your account</p>
+                <div className="mb-7">
+                  <h2 className="text-[2rem] font-serif text-slate-900 tracking-tight mb-1.5">Welcome back</h2>
+                  <p className="text-slate-500 text-[13.5px] font-light">Sign in to your Harvin workspace.</p>
                 </div>
 
                 <form onSubmit={handleLogin} className="space-y-5">
@@ -292,13 +353,13 @@ export default function LoginPage() {
                     </div>
                   )}
 
-                  <div className="space-y-2">
-                    <label className="block text-sm font-medium text-slate-700">Email</label>
+                  <div className="space-y-1.5">
+                    <label className={labelClass}>Email</label>
                     <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} className={inputClass} placeholder="Enter your email" required />
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="block text-sm font-medium text-slate-700">Password</label>
+                  <div className="space-y-1.5">
+                    <label className={labelClass}>Password</label>
                     <div className="relative">
                       <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} className={`${inputClass} pr-12`} placeholder="Enter your password" required />
                       <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors">
@@ -310,7 +371,7 @@ export default function LoginPage() {
                   <div className="flex items-center justify-between text-sm pt-1">
                     <label className="flex items-center gap-2.5 cursor-pointer group">
                       <div className="relative flex items-center justify-center">
-                        <input type="checkbox" className="peer appearance-none w-4 h-4 border border-slate-300 rounded focus:ring-2 focus:ring-black/20 checked:bg-black checked:border-black transition-colors cursor-pointer" />
+                        <input type="checkbox" className="peer appearance-none w-4 h-4 border border-slate-300 rounded focus:ring-2 focus:ring-[#C94C1E]/25 checked:bg-[#C94C1E] checked:border-[#C94C1E] transition-colors cursor-pointer" />
                         <svg className="absolute w-2.5 h-2.5 text-white pointer-events-none opacity-0 peer-checked:opacity-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                         </svg>
@@ -323,7 +384,7 @@ export default function LoginPage() {
                   </div>
 
                   <div className="pt-4 space-y-3">
-                    <button type="submit" disabled={loading} className="w-full py-3.5 bg-black hover:bg-slate-800 disabled:bg-slate-300 text-white text-sm font-medium rounded-2xl transition-all shadow-[0_4px_14px_0_rgba(0,0,0,0.2)] flex items-center justify-center gap-2">
+                    <button type="submit" disabled={loading} className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 disabled:shadow-none text-white text-sm font-semibold rounded-xl transition-colors shadow-[0_4px_14px_0_rgba(201,76,30,0.25)] flex items-center justify-center gap-2">
                       {loading ? <><Loader2 size={16} className="animate-spin" /> Signing in...</> : "Sign In"}
                     </button>
                   </div>
@@ -341,7 +402,7 @@ export default function LoginPage() {
                       onError={() => setError("Google sign-in failed")}
                       theme="outline"
                       size="large"
-                      width="380"
+                      width="336"
                       text="signin_with"
                       shape="pill"
                     />
@@ -350,48 +411,35 @@ export default function LoginPage() {
 
                 <MicrosoftButton label="Sign in with Microsoft" onClick={handleMicrosoft} disabled={loading} />
 
-                <p className="text-center text-sm text-slate-500 mt-6">
-                  Don&apos;t have an account?{" "}
-                  <button onClick={() => goTo("register")} className="text-[#C94C1E] hover:text-[#A93D18] font-semibold transition-colors">
-                    Sign Up
-                  </button>
-                </p>
               </>
             )}
 
             {view === "register" && (
               <>
-                {/* Sign-in lives at the TOP: most people who land here already have an
-                    account and were looking for the way back, not the way forward. */}
-                <div className="flex items-center justify-end mb-6">
-                  <span className="text-sm text-slate-500">
-                    Already have an account?{" "}
-                    <button onClick={() => goTo("login")} className="text-[#6800FF] hover:text-[#5800DD] font-semibold transition-colors">
-                      Login
-                    </button>
-                  </span>
-                </div>
-
-                <div className="mb-6">
-                  <h2 className="text-3xl font-serif text-slate-900 tracking-tight mb-2">Create Account</h2>
-                  <p className="text-slate-500 text-sm font-light">
-                    {signupKind === "enterprise" ? "Set up your company workspace." : "Fill in the details to get started."}
+                <div className="mb-5">
+                  <h2 className="text-[2rem] font-serif text-slate-900 tracking-tight mb-1.5">Create account</h2>
+                  <p className="text-slate-500 text-[13.5px] font-light">
+                    {signupKind === "enterprise" ? "Set up your company workspace." : "Run outbound for your clients from one cockpit."}
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 mb-5">
+                {/* A segmented control rather than two outlined buttons: this is one
+                    choice with two settings, and the pill reads that way at a glance
+                    instead of looking like two separate calls to action. */}
+                <div className="grid grid-cols-2 gap-1 p-1 bg-[#F4F4F6] rounded-xl mb-5">
                   {([
-                    { key: "agency" as const, label: "Agency" },
-                    { key: "enterprise" as const, label: "Enterprise" },
+                    { key: "agency" as const, label: "Agency", hint: "We run outbound for clients" },
+                    { key: "enterprise" as const, label: "Enterprise", hint: "We run our own outbound" },
                   ]).map((opt) => (
                     <button
                       key={opt.key}
                       type="button"
+                      title={opt.hint}
                       onClick={() => { setSignupKind(opt.key); setError(""); }}
-                      className={`py-2.5 rounded-xl border text-sm font-semibold transition-colors ${
+                      className={`py-2 rounded-lg text-[13px] font-semibold transition-all ${
                         signupKind === opt.key
-                          ? "border-[#6800FF] bg-[#6800FF]/5 text-[#6800FF] ring-2 ring-[#6800FF]/15"
-                          : "border-slate-200 text-slate-600 hover:border-slate-300"
+                          ? "bg-white text-[#C94C1E] shadow-sm"
+                          : "text-slate-500 hover:text-slate-800"
                       }`}
                     >
                       {opt.label}
@@ -399,27 +447,27 @@ export default function LoginPage() {
                   ))}
                 </div>
 
-                <form onSubmit={handleRegister} className="space-y-4">
+                <form onSubmit={handleRegister} className="space-y-3.5">
                   {error && (
                     <div className="flex items-center gap-2 px-4 py-3 bg-red-50 border border-red-100 rounded-xl text-red-600 text-sm">
                       <AlertCircle size={16} className="shrink-0" /> {error}
                     </div>
                   )}
 
-                  <div className="space-y-2">
-                    <label className="block text-sm font-medium text-slate-700">Full Name</label>
+                  <div className="space-y-1.5">
+                    <label className={labelClass}>Full Name</label>
                     <input type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} placeholder="Enter your full name" required />
                   </div>
 
                   {signupKind === "enterprise" && (
-                    <div className="space-y-2">
-                      <label className="block text-sm font-medium text-slate-700">Company Name</label>
+                    <div className="space-y-1.5">
+                      <label className={labelClass}>Company Name</label>
                       <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className={inputClass} placeholder="e.g. ABC Technologies" required />
                     </div>
                   )}
 
-                  <div className="space-y-2">
-                    <label className="block text-sm font-medium text-slate-700">
+                  <div className="space-y-1.5">
+                    <label className={labelClass}>
                       {signupKind === "enterprise" ? "Work Email" : "Email"}
                     </label>
                     <input
@@ -433,38 +481,55 @@ export default function LoginPage() {
                   </div>
 
                   {/* Password and its confirmation sit side by side — they are one
-                      decision, and stacking them makes the form read longer than it is. */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                      <label className="block text-sm font-medium text-slate-700">Password</label>
+                      decision, and stacking them makes the form read longer than it is.
+                      Both answer while you type: waiting until submit to say "these do
+                      not match" means retyping two fields you thought were done. */}
+                  <div className="grid grid-cols-2 gap-3 items-start">
+                    <div className="space-y-1.5">
+                      <label className={labelClass}>Password</label>
                       <div className="relative">
                         <input
                           type={showPassword ? "text" : "password"}
                           value={password}
-                          onChange={(e) => setPassword(e.target.value)}
+                          onChange={(e) => { setPassword(e.target.value); setError(""); }}
                           className={`${inputClass} pr-11`}
-                          placeholder={signupKind === "enterprise" ? "Min 8 characters" : "Min 6 characters"}
+                          placeholder={`Min ${minPasswordLen} characters`}
                           required
                         />
                         <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors">
                           {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                         </button>
                       </div>
+                      <StrengthMeter password={password} minLen={minPasswordLen} />
                     </div>
-                    <div className="space-y-2">
-                      <label className="block text-sm font-medium text-slate-700">Confirm Password</label>
-                      <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className={inputClass} placeholder="Re-enter password" required />
+                    <div className="space-y-1.5">
+                      <label className={labelClass}>Confirm Password</label>
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={confirmPassword}
+                        onChange={(e) => { setConfirmPassword(e.target.value); setError(""); }}
+                        className={`${inputClass} ${confirmPassword && !passwordsMatch ? "border-red-300 bg-red-50/60 focus:border-red-400 focus:ring-red-100" : ""}`}
+                        placeholder="Re-enter password"
+                        required
+                      />
+                      {!!confirmPassword && (
+                        <p className={`text-[11px] font-medium flex items-center gap-1 pt-0.5 ${passwordsMatch ? "text-emerald-600" : "text-red-600"}`} aria-live="polite">
+                          {passwordsMatch
+                            ? <><CheckCircle2 size={12} className="shrink-0" /> Passwords match</>
+                            : <><AlertCircle size={12} className="shrink-0" /> Passwords do not match</>}
+                        </p>
+                      )}
                     </div>
                   </div>
 
-                  <button type="submit" disabled={loading} className="w-full py-3.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 text-white text-sm font-medium rounded-2xl transition-all mt-2 flex items-center justify-center gap-2">
+                  <button type="submit" disabled={loading || (!!confirmPassword && !passwordsMatch)} className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 disabled:shadow-none text-white text-sm font-semibold rounded-xl transition-colors mt-1 flex items-center justify-center gap-2 shadow-[0_4px_14px_0_rgba(201,76,30,0.25)]">
                     {loading ? <><Loader2 size={16} className="animate-spin" /> Creating account...</> : "Create Account"}
                   </button>
                 </form>
 
-                <div className="relative my-6">
+                <div className="relative my-5">
                   <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-200" /></div>
-                  <div className="relative flex justify-center"><span className="px-4 bg-white text-xs text-slate-400 uppercase tracking-wider">or</span></div>
+                  <div className="relative flex justify-center"><span className="px-4 bg-white text-[11px] text-slate-400 uppercase tracking-[0.12em]">or</span></div>
                 </div>
 
                 {/* Logo-only and side by side: the provider mark is the recognisable part,
@@ -507,12 +572,12 @@ export default function LoginPage() {
                     </div>
                   )}
 
-                  <div className="space-y-2">
-                    <label className="block text-sm font-medium text-slate-700">Email</label>
+                  <div className="space-y-1.5">
+                    <label className={labelClass}>Email</label>
                     <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} placeholder="Enter your email" required />
                   </div>
 
-                  <button type="submit" disabled={loading} className="w-full py-3.5 bg-black hover:bg-slate-800 disabled:bg-slate-300 text-white text-sm font-medium rounded-2xl transition-all flex items-center justify-center gap-2">
+                  <button type="submit" disabled={loading} className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
                     {loading ? <><Loader2 size={16} className="animate-spin" /> Sending...</> : "Send Reset Code"}
                   </button>
                 </form>
@@ -565,7 +630,7 @@ export default function LoginPage() {
                   ))}
                 </div>
 
-                <button onClick={handleVerifyOtp} disabled={loading || otp.join("").length !== 6} className="w-full py-3.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-medium rounded-2xl transition-all flex items-center justify-center gap-2">
+                <button onClick={handleVerifyOtp} disabled={loading || otp.join("").length !== 6} className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
                   {loading ? <><Loader2 size={16} className="animate-spin" /> Verifying...</> : "Verify Code"}
                 </button>
 
@@ -600,22 +665,37 @@ export default function LoginPage() {
                     </div>
                   )}
 
-                  <div className="space-y-2">
-                    <label className="block text-sm font-medium text-slate-700">New Password</label>
+                  <div className="space-y-1.5">
+                    <label className={labelClass}>New Password</label>
                     <div className="relative">
-                      <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputClass} pr-12`} placeholder="Min 6 characters" required />
+                      <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} className={`${inputClass} pr-12`} placeholder="Min 6 characters" required />
                       <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors">
                         {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                       </button>
                     </div>
+                    <StrengthMeter password={password} minLen={6} />
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="block text-sm font-medium text-slate-700">Confirm New Password</label>
-                    <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className={inputClass} placeholder="Re-enter password" required />
+                  <div className="space-y-1.5">
+                    <label className={labelClass}>Confirm New Password</label>
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={(e) => { setConfirmPassword(e.target.value); setError(""); }}
+                      className={`${inputClass} ${confirmPassword && !passwordsMatch ? "border-red-300 bg-red-50/60 focus:border-red-400 focus:ring-red-100" : ""}`}
+                      placeholder="Re-enter password"
+                      required
+                    />
+                    {!!confirmPassword && (
+                      <p className={`text-[11px] font-medium flex items-center gap-1 pt-0.5 ${passwordsMatch ? "text-emerald-600" : "text-red-600"}`} aria-live="polite">
+                        {passwordsMatch
+                          ? <><CheckCircle2 size={12} className="shrink-0" /> Passwords match</>
+                          : <><AlertCircle size={12} className="shrink-0" /> Passwords do not match</>}
+                      </p>
+                    )}
                   </div>
 
-                  <button type="submit" disabled={loading} className="w-full py-3.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-medium rounded-2xl transition-all flex items-center justify-center gap-2">
+                  <button type="submit" disabled={loading} className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
                     {loading ? <><Loader2 size={16} className="animate-spin" /> Resetting...</> : "Reset Password"}
                   </button>
                 </form>
@@ -629,13 +709,14 @@ export default function LoginPage() {
                 </div>
                 <h2 className="text-3xl font-serif text-slate-900 tracking-tight mb-3">Success!</h2>
                 <p className="text-slate-500 text-sm mb-6">{success}</p>
-                <button onClick={() => goTo("login")} className="px-8 py-3 bg-black hover:bg-slate-800 text-white text-sm font-medium rounded-2xl transition-all">
+                <button onClick={() => goTo("login")} className="px-8 py-3 bg-[#C94C1E] hover:bg-[#A93D18] text-white text-sm font-semibold rounded-xl transition-colors">
                   Go to Sign In
                 </button>
               </div>
             )}
-          </div>
+            </div>
 
+          </div>
         </div>
       </div>
       <div className="absolute bottom-4 inset-x-0 text-center text-[11px] text-slate-400">
