@@ -18,6 +18,23 @@ function MicrosoftButton({ label, onClick, disabled }: { label: string; onClick:
 }
 
 
+/** Square, logo-only provider button — paired with Google's icon variant. */
+function MicrosoftIconButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+  if (!process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID) return null;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title="Continue with Microsoft"
+      aria-label="Continue with Microsoft"
+      className="w-[52px] h-[40px] flex items-center justify-center bg-white border border-slate-300 rounded-full hover:bg-slate-50 hover:border-slate-400 disabled:opacity-60 transition-colors"
+    >
+      <svg width="18" height="18" viewBox="0 0 23 23" aria-hidden="true"><path fill="#f25022" d="M1 1h10v10H1z" /><path fill="#7fba00" d="M12 1h10v10H12z" /><path fill="#00a4ef" d="M1 12h10v10H1z" /><path fill="#ffb900" d="M12 12h10v10H12z" /></svg>
+    </button>
+  );
+}
+
 export default function LoginPage() {
   const { login, loginWithGoogle, loginWithMicrosoft, setUser } = useAuth();
   const [view, setView] = useState<View>("login");
@@ -31,8 +48,8 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [otpType, setOtpType] = useState<"verify" | "reset" | "login">("verify");
-  // Which product someone is signing up for. Agencies are served BY Thyleads; an
-  // enterprise runs its own outbound, so it registers a company rather than joining one.
+  // Which product someone is signing up for. An agency runs outreach on behalf of its
+  // clients; an enterprise runs its own, so it registers a company rather than joining one.
   const [signupKind, setSignupKind] = useState<"agency" | "enterprise">("agency");
   const [companyName, setCompanyName] = useState("");
   const [countdown, setCountdown] = useState(0);
@@ -75,7 +92,6 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     const isEnterprise = signupKind === "enterprise";
-    if (!isEnterprise && !email.toLowerCase().endsWith("@thyleads.com") && email.toLowerCase() !== "akash21052000singh@gmail.com") { setError("Only @thyleads.com accounts are allowed"); return; }
     if (isEnterprise && !companyName.trim()) { setError("Please enter your company name"); return; }
     if (password !== confirmPassword) { setError("Passwords do not match"); return; }
     if (password.length < (isEnterprise ? 8 : 6)) { setError(`Password must be at least ${isEnterprise ? 8 : 6} characters`); return; }
@@ -345,12 +361,42 @@ export default function LoginPage() {
 
             {view === "register" && (
               <>
+                {/* Sign-in lives at the TOP: most people who land here already have an
+                    account and were looking for the way back, not the way forward. */}
+                <div className="flex items-center justify-end mb-6">
+                  <span className="text-sm text-slate-500">
+                    Already have an account?{" "}
+                    <button onClick={() => goTo("login")} className="text-[#6800FF] hover:text-[#5800DD] font-semibold transition-colors">
+                      Login
+                    </button>
+                  </span>
+                </div>
+
                 <div className="mb-6">
-                  <button onClick={() => goTo("login")} className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-700 transition-colors mb-4">
-                    <ArrowLeft size={14} /> Back to sign in
-                  </button>
                   <h2 className="text-3xl font-serif text-slate-900 tracking-tight mb-2">Create Account</h2>
-                  <p className="text-slate-500 text-sm font-light">Fill in the details to get started</p>
+                  <p className="text-slate-500 text-sm font-light">
+                    {signupKind === "enterprise" ? "Set up your company workspace." : "Fill in the details to get started."}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 mb-5">
+                  {([
+                    { key: "agency" as const, label: "Agency" },
+                    { key: "enterprise" as const, label: "Enterprise" },
+                  ]).map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => { setSignupKind(opt.key); setError(""); }}
+                      className={`py-2.5 rounded-xl border text-sm font-semibold transition-colors ${
+                        signupKind === opt.key
+                          ? "border-[#6800FF] bg-[#6800FF]/5 text-[#6800FF] ring-2 ring-[#6800FF]/15"
+                          : "border-slate-200 text-slate-600 hover:border-slate-300"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
 
                 <form onSubmit={handleRegister} className="space-y-4">
@@ -360,61 +406,58 @@ export default function LoginPage() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-2 gap-2">
-                    {([
-                      { key: "agency" as const, label: "Agency", hint: "Thyleads team" },
-                      { key: "enterprise" as const, label: "Enterprise", hint: "Your own company" },
-                    ]).map((opt) => (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => { setSignupKind(opt.key); setError(""); }}
-                        className={`px-3 py-2.5 rounded-xl border text-left transition-colors ${
-                          signupKind === opt.key
-                            ? "border-[#C94C1E] bg-[#C94C1E]/5 ring-2 ring-[#C94C1E]/15"
-                            : "border-slate-200 hover:border-slate-300"
-                        }`}
-                      >
-                        <span className={`block text-sm font-semibold ${signupKind === opt.key ? "text-[#C94C1E]" : "text-slate-700"}`}>{opt.label}</span>
-                        <span className="block text-[11px] text-slate-400 mt-0.5">{opt.hint}</span>
-                      </button>
-                    ))}
-                  </div>
-
                   <div className="space-y-2">
                     <label className="block text-sm font-medium text-slate-700">Full Name</label>
-                    <input type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} placeholder="Enter your name" required />
+                    <input type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} placeholder="Enter your full name" required />
                   </div>
 
                   {signupKind === "enterprise" && (
                     <div className="space-y-2">
-                      <label className="block text-sm font-medium text-slate-700">Company</label>
+                      <label className="block text-sm font-medium text-slate-700">Company Name</label>
                       <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className={inputClass} placeholder="e.g. ABC Technologies" required />
-                      <p className="text-[11px] text-slate-400">Your logo is picked up from your work email domain.</p>
                     </div>
                   )}
 
                   <div className="space-y-2">
-                    <label className="block text-sm font-medium text-slate-700">{signupKind === "enterprise" ? "Work Email" : "Email"}</label>
-                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} placeholder={signupKind === "enterprise" ? "you@yourcompany.com" : "Enter your email"} required />
+                    <label className="block text-sm font-medium text-slate-700">
+                      {signupKind === "enterprise" ? "Work Email" : "Email"}
+                    </label>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className={inputClass}
+                      placeholder={signupKind === "enterprise" ? "you@yourcompany.com" : "Enter your email"}
+                      required
+                    />
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="block text-sm font-medium text-slate-700">Password</label>
-                    <div className="relative">
-                      <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputClass} pr-12`} placeholder="Min 6 characters" required />
-                      <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors">
-                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
+                  {/* Password and its confirmation sit side by side — they are one
+                      decision, and stacking them makes the form read longer than it is. */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <label className="block text-sm font-medium text-slate-700">Password</label>
+                      <div className="relative">
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          className={`${inputClass} pr-11`}
+                          placeholder={signupKind === "enterprise" ? "Min 8 characters" : "Min 6 characters"}
+                          required
+                        />
+                        <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors">
+                          {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="block text-sm font-medium text-slate-700">Confirm Password</label>
+                      <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className={inputClass} placeholder="Re-enter password" required />
                     </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="block text-sm font-medium text-slate-700">Confirm Password</label>
-                    <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className={inputClass} placeholder="Re-enter password" required />
-                  </div>
-
-                  <button type="submit" disabled={loading} className="w-full py-3.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 text-white text-sm font-medium rounded-2xl transition-all mt-2 flex items-center justify-center gap-2">
+                  <button type="submit" disabled={loading} className="w-full py-3.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 text-white text-sm font-medium rounded-2xl transition-all mt-2 flex items-center justify-center gap-2">
                     {loading ? <><Loader2 size={16} className="animate-spin" /> Creating account...</> : "Create Account"}
                   </button>
                 </form>
@@ -424,28 +467,21 @@ export default function LoginPage() {
                   <div className="relative flex justify-center"><span className="px-4 bg-white text-xs text-slate-400 uppercase tracking-wider">or</span></div>
                 </div>
 
-                {!!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
-                  <div className="flex justify-center">
+                {/* Logo-only and side by side: the provider mark is the recognisable part,
+                    and two full-width buttons would out-weigh the form's own action. */}
+                <div className="flex items-center justify-center gap-3">
+                  {!!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
                     <GoogleLogin
                       onSuccess={handleGoogleSuccess}
                       onError={() => setError("Google sign-in failed")}
                       theme="outline"
                       size="large"
-                      width="380"
-                      text="signup_with"
-                      shape="pill"
+                      type="icon"
+                      shape="circle"
                     />
-                  </div>
-                )}
-
-                <MicrosoftButton label="Sign up with Microsoft" onClick={handleMicrosoft} disabled={loading} />
-
-                <p className="text-center text-sm text-slate-500 mt-6">
-                  Already have an account?{" "}
-                  <button onClick={() => goTo("login")} className="text-[#C94C1E] hover:text-[#A93D18] font-semibold transition-colors">
-                    Sign In
-                  </button>
-                </p>
+                  )}
+                  <MicrosoftIconButton onClick={handleMicrosoft} disabled={loading} />
+                </div>
               </>
             )}
 

@@ -19,10 +19,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Password must be at least 6 characters" }, { status: 400 });
   }
 
-  const allowed = email.toLowerCase().endsWith("@thyleads.com") || email.toLowerCase() === "akash21052000singh@gmail.com";
-  if (!allowed) {
-    return NextResponse.json({ error: "Only @thyleads.com email addresses are allowed" }, { status: 403 });
-  }
+  // Agency signup is open. The gate is approval, not the email domain: anyone outside
+  // the seed roster is created as "pending" and the superadmin is notified, so a new
+  // account can see nothing until it is let in. A domain check only ever meant this
+  // product could serve exactly one agency.
 
   if (await DeletedSeedEmail.exists({ email: email.toLowerCase() })) {
     return NextResponse.json({ error: "This account has been removed. Contact an administrator to be re-invited." }, { status: 403 });
