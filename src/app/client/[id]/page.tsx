@@ -201,9 +201,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     if (isThyLeadsClient(clientName)) {
       cols.push({ label: "Amount", short: "Amt", bp: 90, w: 130 });
     }
-    if (isClevertap) {
-      cols.push({ label: "Meeting Followup", short: "Followup", bp: 130, w: 200 });
-    }
+    // Every client gets follow-up notes. Unlike the columns above it, this is not a
+    // per-client data shape — recording what was agreed and what happens next is the
+    // same job on every account.
+    cols.push({ label: "Meeting Followup", short: "Followup", bp: 130, w: 200 });
     return cols;
   }, [isPazo, isClevertap, clientName]);
   const contactResize = useResizableCols(contactCols.map((c) => c.w));
@@ -1376,17 +1377,15 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         )}
                       </td>
                     )}
-                    {isClevertap && (
-                      <td className="px-4 py-3 overflow-hidden">
-                        <FollowupCell
-                          value={r.meetingFollowup || ""}
-                          at={r.meetingFollowupAt}
-                          by={r.meetingFollowupBy}
-                          canEdit={canEdit}
-                          onOpen={() => setFollowupFor({ id: r.id, company: r.companyName, value: r.meetingFollowup || "" })}
-                        />
-                      </td>
-                    )}
+                    <td className="px-4 py-3 overflow-hidden">
+                      <FollowupCell
+                        value={r.meetingFollowup || ""}
+                        at={r.meetingFollowupAt}
+                        by={r.meetingFollowupBy}
+                        canEdit={canEdit}
+                        onOpen={() => setFollowupFor({ id: r.id, company: r.companyName, value: r.meetingFollowup || "" })}
+                      />
+                    </td>
                     {canEdit && (
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
