@@ -28,6 +28,11 @@ const ClientDetailSchema = new Schema({
   remarks: { type: String, default: "" },
   additionalInfo: { type: String, default: "" },
   meetingSummary: { type: String, default: "" },
+  // Free-text follow-up notes kept against the meeting itself, so what was agreed and
+  // what happens next lives with the meeting rather than in someone's inbox.
+  meetingFollowup: { type: String, default: "" },
+  meetingFollowupAt: { type: Date, default: null },
+  meetingFollowupBy: { type: String, default: "" },
 }, { strict: false, timestamps: true });
 
 ClientDetailSchema.index({ projectId: 1, id: 1 }, { unique: true });

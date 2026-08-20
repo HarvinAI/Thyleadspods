@@ -201,6 +201,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     if (isThyLeadsClient(clientName)) {
       cols.push({ label: "Amount", short: "Amt", bp: 90, w: 130 });
     }
+    if (isClevertap) {
+      cols.push({ label: "Meeting Followup", short: "Followup", bp: 130, w: 200 });
+    }
     // A company running its own outbound should not see the agency's brand in its own
     // workspace — the person who booked the meeting is simply their SDR.
     if (isEnterprise) {
@@ -358,6 +361,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   useEffect(() => { setMainSidebarCollapsed(true); }, [setMainSidebarCollapsed]);
   const [clientRemarks, setClientRemarks] = useState<Record<string, { remark: string; updatedAt: string; updatedBy: string }>>({});
   const [amountPrompt, setAmountPrompt] = useState<{ id: string; company: string } | null>(null);
+  const [followupFor, setFollowupFor] = useState<{ id: string; company: string; value: string } | null>(null);
+  const [followupDraft, setFollowupDraft] = useState("");
+  useEffect(() => { setFollowupDraft(followupFor?.value || ""); }, [followupFor]);
   const [amountInput, setAmountInput] = useState("");
   const [celebration, setCelebration] = useState<string | null>(null);
   const [smartleadIdsDraft, setSmartleadIdsDraft] = useState("");
@@ -647,9 +653,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   }
 
   function exportMeetings() {
-    const headers = ["Meeting ID", "Account ID", "Lead ID", "Month", "Year", "Client Name", "Geo", "Thyleads Rep", "Status", "Meeting Date", "Meeting Time", "Meeting Status", "Meeting Link", "Company Name", "Contact Name", "Contact Title", "Contact Email", "Contact Number", "Remarks", "Additional Info", "Meeting Summary"];
+    const headers = ["Meeting ID", "Account ID", "Lead ID", "Month", "Year", "Client Name", "Geo", "Thyleads Rep", "Status", "Meeting Date", "Meeting Time", "Meeting Status", "Meeting Link", "Company Name", "Contact Name", "Contact Title", "Contact Email", "Contact Number", "Remarks", "Additional Info", "Meeting Summary", "Meeting Followup"];
     const rows = filtered.map((r) => [
-      r.meetingId, r.accountId || "", r.leadId || "", r.month, String(r.year), r.clientName, r.geo, r.salesRep, OUTREACH_STATUS_LABELS[r.outreachStatus ?? "email"], r.meetingDate, r.meetingTime, r.meetingStatus, r.meetingLink, r.companyName, r.contactName, r.contactTitle, r.contactEmail, r.contactNumber, r.remarks || "", r.additionalInfo || "", r.meetingSummary || "",
+      r.meetingId, r.accountId || "", r.leadId || "", r.month, String(r.year), r.clientName, r.geo, r.salesRep, OUTREACH_STATUS_LABELS[r.outreachStatus ?? "email"], r.meetingDate, r.meetingTime, r.meetingStatus, r.meetingLink, r.companyName, r.contactName, r.contactTitle, r.contactEmail, r.contactNumber, r.remarks || "", r.additionalInfo || "", r.meetingSummary || "", r.meetingFollowup || "",
     ]);
     downloadCsv(`${clientName.replace(/\s+/g, "_")}_meetings.csv`, headers, rows);
   }
@@ -1365,6 +1371,17 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         )}
                       </td>
                     )}
+                    {isClevertap && (
+                      <td className="px-4 py-3 overflow-hidden">
+                        <FollowupCell
+                          value={r.meetingFollowup || ""}
+                          at={r.meetingFollowupAt}
+                          by={r.meetingFollowupBy}
+                          canEdit={canEdit}
+                          onOpen={() => setFollowupFor({ id: r.id, company: r.companyName, value: r.meetingFollowup || "" })}
+                        />
+                      </td>
+                    )}
                     {canEdit && (
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -1628,6 +1645,71 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         </>
       )}
 
+      {followupFor && (
+        <>
+          <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={() => setFollowupFor(null)} />
+          <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="px-6 pt-5 pb-4 border-b border-slate-100">
+              <h3 className="text-lg font-bold text-slate-900">Meeting followup</h3>
+              <p className="text-[12.5px] text-slate-500 mt-0.5">
+                Notes for <span className="font-semibold text-slate-700">{followupFor.company || "this meeting"}</span> — what was agreed, and what happens next.
+              </p>
+            </div>
+            <div className="px-6 py-4">
+              <textarea
+                autoFocus
+                rows={7}
+                value={followupDraft}
+                onChange={(e) => setFollowupDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                    updateDetail(id, followupFor.id, {
+                      meetingFollowup: followupDraft.trim(),
+                      meetingFollowupAt: new Date().toISOString(),
+                      meetingFollowupBy: user?.name || user?.email || "",
+                    } as Partial<ClientDetail>);
+                    setFollowupFor(null);
+                  }
+                  if (e.key === "Escape") setFollowupFor(null);
+                }}
+                placeholder={"e.g. Sent the pricing deck. They want a security review before signing — follow up Thursday."}
+                className="w-full px-3.5 py-3 border border-slate-200 rounded-xl text-[13.5px] leading-relaxed text-slate-900 resize-y focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
+              />
+              <div className="flex items-center justify-between mt-2">
+                <span className="text-[11px] text-slate-400">{followupDraft.trim().length} characters · ⌘↵ to save</span>
+                {followupFor.value && (
+                  <button
+                    onClick={() => {
+                      updateDetail(id, followupFor.id, { meetingFollowup: "", meetingFollowupAt: null, meetingFollowupBy: "" } as unknown as Partial<ClientDetail>);
+                      setFollowupFor(null);
+                    }}
+                    className="text-[11.5px] font-semibold text-rose-500 hover:text-rose-700"
+                  >
+                    Clear note
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button onClick={() => setFollowupFor(null)} className="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
+              <button
+                onClick={() => {
+                  updateDetail(id, followupFor.id, {
+                    meetingFollowup: followupDraft.trim(),
+                    meetingFollowupAt: new Date().toISOString(),
+                    meetingFollowupBy: user?.name || user?.email || "",
+                  } as Partial<ClientDetail>);
+                  setFollowupFor(null);
+                }}
+                className="px-4 py-2 text-sm font-medium text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"
+              >
+                Save note
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
       {visibilityOpen && project && (
         <PortalVisibilityModal
           project={project}
@@ -1636,6 +1718,56 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         />
       )}
     </div>
+  );
+}
+
+/**
+ * A follow-up note in the table.
+ *
+ * Notes are usually a couple of sentences, which would either blow the row height out or
+ * be cut mid-word. So the cell shows a readable two-line preview with the full text on
+ * hover, and the author and date underneath — a note nobody can attribute is a note
+ * nobody trusts.
+ */
+function FollowupCell({ value, at, by, canEdit, onOpen }: {
+  value: string;
+  at?: string;
+  by?: string;
+  canEdit: boolean;
+  onOpen: () => void;
+}) {
+  if (!value) {
+    return canEdit ? (
+      <button
+        onClick={onOpen}
+        className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-slate-400 hover:text-[#6800FF] transition-colors"
+        title="Add a follow-up note"
+      >
+        <Plus size={12} /> Add note
+      </button>
+    ) : <span className="text-slate-300">—</span>;
+  }
+
+  const when = at ? new Date(at) : null;
+  const stamp = when && !Number.isNaN(when.getTime())
+    ? when.toLocaleDateString("en-US", { day: "numeric", month: "short" })
+    : "";
+
+  return (
+    <button
+      onClick={canEdit ? onOpen : undefined}
+      title={value}
+      className={`w-full text-left group/note ${canEdit ? "cursor-pointer" : "cursor-default"}`}
+    >
+      <span className="block text-[12.5px] leading-snug text-slate-700 line-clamp-2 group-hover/note:text-[#6800FF] transition-colors">
+        {value}
+      </span>
+      {(by || stamp) && (
+        <span className="mt-1 block text-[10.5px] text-slate-400 truncate">
+          {by}{by && stamp ? " · " : ""}{stamp}
+        </span>
+      )}
+    </button>
   );
 }
 
