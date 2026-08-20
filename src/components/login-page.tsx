@@ -94,7 +94,7 @@ function ProviderRow({ onGoogle, onGoogleError, onMicrosoft, disabled }: {
 
 export default function LoginPage() {
   const { login, loginWithGoogle, loginWithMicrosoft, setUser } = useAuth();
-  const [view, setView] = useState<View>("login");
+  const [view, setView] = useState<View>("register");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -294,7 +294,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen w-full bg-[#0D0D0C] p-4 sm:p-6 lg:p-8 flex items-center justify-center font-sans">
-      <div className="w-full max-w-[1400px] h-[92vh] min-h-[700px] bg-white rounded-[2.5rem] flex overflow-hidden shadow-2xl relative">
+      <div className="w-full max-w-[1400px] h-[92vh] min-h-[700px] bg-[#F0F0F3] rounded-[2.5rem] flex overflow-hidden shadow-2xl relative">
 
         <div className="hidden lg:flex lg:w-[48%] relative m-3 rounded-[2rem] overflow-hidden flex-col justify-between p-12 bg-[#0a0014]">
           <div
@@ -312,12 +312,14 @@ export default function LoginPage() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
 
           <div className="relative z-10 flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-white shadow-lg shadow-black/25 flex items-center justify-center shrink-0">
+              <img src="/harvin-logo.png" alt="Harvin" width={34} height={34} />
+            </div>
             {/* Beige rather than white: the panel behind it is ember and violet, and a
                 pure white mark sits outside that range instead of belonging to it. */}
-            <span className="text-[#EADFC8] text-lg font-semibold tracking-[0.22em] uppercase">
+            <span className="text-[#EADFC8] text-xl font-semibold tracking-[0.22em] uppercase">
               Harvin
             </span>
-            <div className="h-[1px] w-12 bg-[#EADFC8]/40" />
           </div>
 
           <div className="relative z-10 mb-8">
@@ -332,20 +334,13 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* One column for the whole panel, so the mark, the contextual link and every
-            field share the same left and right edge. The logo used to be centred on the
-            panel while the form sat in a narrower column, which left it hanging off-axis;
-            the mb-auto/my-auto pair then added dead height that forced a scrollbar. */}
-        <div className="flex-1 flex flex-col overflow-y-auto">
-          <div className="w-full max-w-[460px] mx-auto px-6 sm:px-8 py-6 flex-1 flex flex-col">
+        {/* Its own inset tile, mirroring the dark panel opposite, so the form reads as
+            one box rather than as content floating on the card. */}
+        <div className="flex-1 m-3 rounded-[2rem] bg-white border border-slate-200/70 flex flex-col overflow-y-auto">
+          <div className="w-full max-w-[440px] mx-auto px-6 sm:px-8 py-6 flex-1 flex flex-col">
 
-            <header className="flex items-center justify-between gap-4 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <img src="/harvin-logo.png" alt="Harvin" width={36} height={36} className="rounded-lg" />
-                <span className="text-[23px] font-semibold tracking-tight text-slate-900">Harvin</span>
-              </div>
-              {/* The way back to the other flow belongs beside the mark, on the line
-                  people scan first — not floating above the heading. */}
+            {/* The way back to the other flow, on the line people scan first. */}
+            <header className="flex items-center justify-end gap-4 shrink-0 min-h-[24px]">
               {(view === "login" || view === "register") && (
                 <span className="text-[13px] text-slate-500 whitespace-nowrap">
                   {view === "register" ? "Already have an account? " : "New here? "}
@@ -359,7 +354,7 @@ export default function LoginPage() {
               )}
             </header>
 
-            <div className="w-full flex-1 flex flex-col justify-center mt-8">
+            <div className="w-full flex-1 flex flex-col justify-center mt-4">
 
             {view === "login" && (
               <>
