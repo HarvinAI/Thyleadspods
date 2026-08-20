@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ShieldCheck, Loader2, Check, AlertTriangle, KeyRound, Mail, User as UserIcon } from "lucide-react";
+import { ShieldCheck, Loader2, Check, AlertTriangle, KeyRound, Mail, User as UserIcon, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
 // Everyone's own account settings.
@@ -51,6 +51,43 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
+
+  const [pwOpen, setPwOpen] = useState(false);
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState("");
+  const [pwDone, setPwDone] = useState("");
+
+  const nextTooShort = next.length > 0 && next.length < 6;
+  const mismatch = confirm.length > 0 && next !== confirm;
+  const sameAsCurrent = next.length > 0 && next === current;
+  const canSubmitPw = !!current && next.length >= 6 && next === confirm && !sameAsCurrent;
+
+  function resetPw() {
+    setCurrent(""); setNext(""); setConfirm("");
+    setPwError(""); setShowPw(false);
+  }
+
+  async function changePassword() {
+    if (!user?.email || !canSubmitPw) return;
+    setPwSaving(true); setPwError(""); setPwDone("");
+    try {
+      const r = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: user.email, currentPassword: current, newPassword: next }),
+      });
+      const j = await r.json();
+      if (!r.ok) { setPwError(j.error || "Couldn't change your password"); return; }
+      resetPw();
+      setPwOpen(false);
+      setPwDone("Password changed. Use the new one next time you sign in.");
+      window.setTimeout(() => setPwDone(""), 6000);
+    } catch { setPwError("Network error"); } finally { setPwSaving(false); }
+  }
 
   const load = useCallback(async () => {
     if (!user?.email) return;
@@ -164,13 +201,96 @@ export default function SettingsPage() {
           </div>
         )}
 
-        <div className="mt-5 pt-5 border-t border-slate-100 flex items-center gap-3">
-          <span className="w-9 h-9 rounded-xl bg-slate-100 text-slate-500 grid place-items-center shrink-0"><KeyRound size={16} /></span>
-          <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-slate-800">Password</p>
-            <p className="text-[12px] text-slate-500">Use &ldquo;Forgot password&rdquo; on the sign-in screen to set a new one.</p>
+        <div className="mt-5 pt-5 border-t border-slate-100">
+          <div className="flex items-center gap-3">
+            <span className="w-9 h-9 rounded-xl bg-slate-100 text-slate-500 grid place-items-center shrink-0"><KeyRound size={16} /></span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-semibold text-slate-800">Password</p>
+              <p className="text-[12px] text-slate-500">
+                {pwOpen ? "Enter your current password, then the new one twice." : "Change the password you sign in with."}
+              </p>
+            </div>
+            <button
+              onClick={() => { setPwOpen((v) => !v); resetPw(); }}
+              className="shrink-0 px-3 py-1.5 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg"
+            >
+              {pwOpen ? "Cancel" : "Change password"}
+            </button>
           </div>
-          {saving && <Loader2 size={15} className="animate-spin text-slate-400 ml-auto" />}
+
+          {pwDone && (
+            <p className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-emerald-600">
+              <Check size={14} /> {pwDone}
+            </p>
+          )}
+
+          {pwOpen && (
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="block text-[12px] font-medium text-slate-700 mb-1.5">Current password</label>
+                <div className="relative">
+                  <input
+                    type={showPw ? "text" : "password"}
+                    value={current}
+                    onChange={(e) => { setCurrent(e.target.value); setPwError(""); }}
+                    autoComplete="current-password"
+                    className="w-full px-3.5 py-2.5 pr-11 border border-slate-200 rounded-xl text-[13.5px] focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
+                  />
+                  <button type="button" onClick={() => setShowPw((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                    {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[12px] font-medium text-slate-700 mb-1.5">New password</label>
+                  <input
+                    type={showPw ? "text" : "password"}
+                    value={next}
+                    onChange={(e) => { setNext(e.target.value); setPwError(""); }}
+                    placeholder="Min 6 characters"
+                    autoComplete="new-password"
+                    className={`w-full px-3.5 py-2.5 border rounded-xl text-[13.5px] focus:outline-none focus:ring-2 ${nextTooShort || sameAsCurrent ? "border-red-300 focus:border-red-400 focus:ring-red-100" : "border-slate-200 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"}`}
+                  />
+                  {nextTooShort && <p className="text-[11px] text-red-600 mt-1">At least 6 characters.</p>}
+                  {sameAsCurrent && <p className="text-[11px] text-red-600 mt-1">Must differ from your current password.</p>}
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-slate-700 mb-1.5">Confirm new password</label>
+                  <input
+                    type={showPw ? "text" : "password"}
+                    value={confirm}
+                    onChange={(e) => { setConfirm(e.target.value); setPwError(""); }}
+                    placeholder="Re-enter it"
+                    autoComplete="new-password"
+                    className={`w-full px-3.5 py-2.5 border rounded-xl text-[13.5px] focus:outline-none focus:ring-2 ${mismatch ? "border-red-300 focus:border-red-400 focus:ring-red-100" : "border-slate-200 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"}`}
+                  />
+                  {mismatch && <p className="text-[11px] text-red-600 mt-1">These don&apos;t match.</p>}
+                </div>
+              </div>
+
+              {pwError && (
+                <p className="inline-flex items-center gap-1.5 text-[12.5px] text-red-600">
+                  <AlertTriangle size={14} className="shrink-0" /> {pwError}
+                </p>
+              )}
+
+              <p className="text-[11.5px] text-slate-400">
+                Changing your password signs out any older access link you were sent.
+              </p>
+
+              <button
+                onClick={() => void changePassword()}
+                disabled={!canSubmitPw || pwSaving}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-200 disabled:text-slate-400 rounded-xl"
+              >
+                {pwSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Update password
+              </button>
+            </div>
+          )}
+
+          {saving && <Loader2 size={15} className="animate-spin text-slate-400 mt-3" />}
         </div>
       </Section>
     </div>

@@ -4,7 +4,7 @@ import UserModel from "@/lib/models/user";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { REMOVED_SEED_EMAILS, getSeedUser } from "@/lib/seed-users";
-import { tenancyOf, companyScope } from "@/lib/tenancy";
+import { tenancyOf, companyScope, agencyPeopleFilter } from "@/lib/tenancy";
 
 const REMOVED_EMAIL_SET = new Set(REMOVED_SEED_EMAILS.map((e) => e.toLowerCase()));
 

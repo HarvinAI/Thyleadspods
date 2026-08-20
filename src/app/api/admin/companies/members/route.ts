@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
   if (!company) return NextResponse.json({ error: "Company not found" }, { status: 404 });
 
   const [members, projects] = await Promise.all([
-    UserModel.find({ companyId, status: { $ne: "rejected" } })
+    UserModel.find({ companyId, accountType: "enterprise", status: { $ne: "rejected" } })
       .select("name email entRole region monthlyTarget weeklyTarget verified status lastLoginAt createdAt twoFactorEnabled")
       .sort({ entRole: 1, name: 1 })
       .lean<Array<{

@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import UserModel from "@/lib/models/user";
+import Project from "@/lib/models/project";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import type { Types } from "mongoose";
 
@@ -43,6 +44,13 @@ export async function ensureClientPortalUser(project: {
   clientId?: string;
 }, opts: { reviveTombstoned?: boolean } = {}): Promise<{ created: boolean; email: string } | null> {
   if (!project?.id || !project.clientName) return null;
+
+  // An enterprise company's SDRs are modelled as projects so they can reuse the client
+  // dashboard, but they are not clients and must not get a client portal login. Provisioning
+  // one gave every SDR a second @thyleads.com account carrying no companyId, which then read
+  // as an agency client everywhere — ABC Technologies' four SDRs on our own Members page.
+  const owner = await Project.findOne({ id: project.id }).select("companyId").lean<{ companyId?: string } | null>();
+  if (owner?.companyId) return null;
 
   // Only the Org Admin (or a legacy client without an orgRole) is the portal
   // login. Invited team members are also role:"client" on this project — they

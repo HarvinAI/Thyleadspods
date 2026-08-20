@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
     .lean<Array<{ companyId: string; name: string; domain?: string; logoUrl?: string; ownerEmail?: string; seats?: number; plan?: string; createdAt?: Date }>>();
 
   const memberCounts = await UserModel.aggregate<{ _id: string; n: number }>([
-    { $match: { companyId: { $nin: [null, ""] }, status: { $ne: "rejected" } } },
+    { $match: { companyId: { $nin: [null, ""] }, accountType: "enterprise", status: { $ne: "rejected" } } },
     { $group: { _id: "$companyId", n: { $sum: 1 } } },
   ]).catch(() => [] as Array<{ _id: string; n: number }>);
   const usedByCompany = new Map(memberCounts.map((m) => [m._id, m.n]));

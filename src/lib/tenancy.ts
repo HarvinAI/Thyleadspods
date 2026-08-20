@@ -84,6 +84,34 @@ export async function visibleProjectIds(actorEmail: string): Promise<string[]> {
   return rows.map((r) => r.id).filter(Boolean);
 }
 
+/**
+ * Project ids owned by an enterprise company.
+ *
+ * companyScope filters on the field a document carries, which is not enough on its own: a
+ * client portal login is auto-provisioned for every project that looks like a client's,
+ * and an enterprise company's SDR rows look exactly like that. Those logins were written
+ * with no companyId, so they read as agency clients — which is how ABC Technologies' four
+ * SDRs kept appearing on the agency's Members page under @thyleads.com addresses.
+ *
+ * Ownership lives on the project, so anything that lists people has to be able to ask.
+ */
+export async function enterpriseProjectIds(): Promise<Set<string>> {
+  await connectDB();
+  const rows = await Project.find({ companyId: { $nin: [null, ""] } }).select("id").lean<Array<{ id: string }>>();
+  return new Set(rows.map((r) => r.id).filter(Boolean));
+}
+
+/** Mongo fragment excluding people who belong to an enterprise, however they are marked. */
+export async function agencyPeopleFilter(): Promise<Record<string, unknown>> {
+  const entProjects = Array.from(await enterpriseProjectIds());
+  return {
+    $and: [
+      { $or: [{ companyId: "" }, { companyId: { $exists: false } }, { companyId: null }] },
+      { $or: [{ projectId: { $nin: entProjects } }, { projectId: { $exists: false } }, { projectId: "" }] },
+    ],
+  };
+}
+
 /** True when this actor may see a specific project. */
 export async function canSeeProject(actorEmail: string, projectId: string): Promise<boolean> {
   const t = await tenancyOf(actorEmail);

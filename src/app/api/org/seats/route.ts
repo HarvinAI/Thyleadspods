@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
     await EnterpriseCompany.updateOne({ companyId: orgId }, { $set: entSet });
     await writeAudit({ orgId, projectId: "", actorEmail: actor, action: "seats.updated", meta: { kind: "enterprise", ...entMeta } }).catch(() => undefined);
 
-    const used = await UserModel.countDocuments({ companyId: orgId, status: { $ne: "rejected" } }).catch(() => 0);
+    const used = await UserModel.countDocuments({ companyId: orgId, accountType: "enterprise", status: { $ne: "rejected" } }).catch(() => 0);
     const seats = ("seats" in entSet ? (entSet.seats as number) : company.seats) ?? 0;
     return NextResponse.json({
       ok: true, orgId, seats,
