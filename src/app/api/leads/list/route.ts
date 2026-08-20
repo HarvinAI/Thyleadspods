@@ -304,6 +304,10 @@ export async function GET(req: NextRequest) {
     if (s === "icp_in_progress" && !r.accountVerified) continue;
     stageCounts[s] = (stageCounts[s] || 0) + 1;
   }
+  // DNC is a state a lead can be in from three directions — set on the lead, inherited
+  // from a burned account, or derived from replies — so it is counted across all rows
+  // rather than read off `stage`, which only ever holds the enrichment step.
+  stageCounts.dnc = rows.filter((r) => r.leadDnc || r.accountDnc || r.inboxDnc).length;
   // Count verified accounts the same way the Accounts tab displays them: grouped by
   // rootKey (SLD root), so domains sharing a root collapse into one account — otherwise
   // this card over-counts vs the Accounts tab (e.g. 3382 domains = 3227 grouped accounts).
