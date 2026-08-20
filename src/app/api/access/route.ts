@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { tenancyOf, companyScope } from "@/lib/tenancy";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
@@ -20,12 +21,16 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden — superadmin only" }, { status: 403 });
   }
   await connectDB();
+  // Access Control decides who sees which tab inside the agency. An enterprise company
+  // administers its own people — its members and its SDR projects are reached by opening
+  // the company, not by appearing in a list of ours to be granted agency tabs.
+  const scope = companyScope(await tenancyOf(actor));
   const [users, projects] = await Promise.all([
-    UserModel.find({ status: { $ne: "rejected" } })
+    UserModel.find({ status: { $ne: "rejected" }, ...scope })
       .select("name email role projectId accessTabs clientAccess canViewAllAttendance")
       .sort({ role: 1, name: 1 })
       .lean<Array<{ name?: string; email?: string; role?: string; projectId?: string; accessTabs?: string[]; clientAccess?: Record<string, string>; canViewAllAttendance?: boolean }>>(),
-    Project.find({}).select("id clientName clientPortalTabs").sort({ clientName: 1 }).lean<Array<{ id: string; clientName?: string; clientPortalTabs?: string[] }>>(),
+    Project.find(scope).select("id clientName clientPortalTabs").sort({ clientName: 1 }).lean<Array<{ id: string; clientName?: string; clientPortalTabs?: string[] }>>(),
   ]);
 
   return NextResponse.json({

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Building2, Loader2, LogIn, LogOut, Users, FolderKanban, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import CompanyMembersDrawer from "@/components/company-members-drawer";
 
 // Enterprise tenants, seen by the platform owner.
 //
@@ -33,6 +34,12 @@ function Mark({ name, logoUrl }: { name: string; logoUrl?: string }) {
 
 export default function CompaniesPage() {
   const { user } = useAuth();
+  // Opening a company shows its people. Deep-linkable, because Organizations links here
+  // when someone wants to see who is filling an enterprise account's seats.
+  const [openCompany, setOpenCompany] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    return new URLSearchParams(window.location.search).get("company") || "";
+  });
   const [rows, setRows] = useState<Company[]>([]);
   const [acting, setActing] = useState<{ companyId: string; until: string } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -115,10 +122,10 @@ export default function CompaniesPage() {
               <div key={c.companyId} className={`rounded-2xl border bg-white p-4 ${inside ? "border-[#C94C1E]/40 ring-2 ring-[#C94C1E]/10" : "border-slate-200"}`}>
                 <div className="flex items-start gap-3">
                   <Mark name={c.name} logoUrl={c.logoUrl} />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[14.5px] font-bold text-slate-900 truncate">{c.name}</p>
+                  <button onClick={() => setOpenCompany(c.companyId)} className="min-w-0 flex-1 text-left group/c" title="View this company's members">
+                    <p className="text-[14.5px] font-bold text-slate-900 truncate group-hover/c:text-[#C94C1E]">{c.name}</p>
                     <p className="text-[11.5px] text-slate-400 truncate">{c.domain || "—"}</p>
-                  </div>
+                  </button>
                   <button onClick={() => void enter(c.companyId)} disabled={!!busy || inside}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-50 shrink-0">
                     {busy === c.companyId ? <Loader2 size={12} className="animate-spin" /> : <LogIn size={12} />}
@@ -138,10 +145,22 @@ export default function CompaniesPage() {
                     </div>
                   ))}
                 </div>
+
+                <button onClick={() => setOpenCompany(c.companyId)} className="mt-3 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg">
+                  <Users size={13} /> View members
+                </button>
               </div>
             );
           })}
         </div>
+      )}
+
+      {openCompany && user?.email && (
+        <CompanyMembersDrawer
+          actorEmail={user.email}
+          companyId={openCompany}
+          onClose={() => setOpenCompany("")}
+        />
       )}
     </div>
   );

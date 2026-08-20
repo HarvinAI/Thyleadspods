@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import Organization from "@/lib/models/organization";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { orgUsedSeats, writeAudit } from "@/lib/org";
+import EnterpriseCompany from "@/lib/models/enterprise-company";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ async function actorRole(email: string): Promise<string> {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; orgId?: string; projectId?: string; seats?: number; plan?: string };
+  let body: { actor?: string; orgId?: string; projectId?: string; seats?: number; plan?: string; kind?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
 
   await connectDB();
@@ -28,6 +29,42 @@ export async function POST(req: NextRequest) {
 
   const orgId = String(body.orgId || body.projectId || "").trim();
   if (!orgId) return NextResponse.json({ error: "orgId required" }, { status: 400 });
+
+  // An enterprise company holds a plan and seats the same way a client organization does,
+  // it just lives in its own collection because it owns no client project. Seats are sold
+  // to an account, so the account type cannot change how the control behaves.
+  if (body.kind === "enterprise") {
+    const company = await EnterpriseCompany.findOne({ companyId: orgId })
+      .lean<{ companyId: string; seats?: number; plan?: string } | null>();
+    if (!company) return NextResponse.json({ error: "Company not found" }, { status: 404 });
+
+    const entSet: Record<string, unknown> = {};
+    const entMeta: Record<string, unknown> = {};
+    if (body.seats != null) {
+      const seats = Math.max(0, Math.min(1000, Math.floor(Number(body.seats))));
+      if (!Number.isFinite(seats)) return NextResponse.json({ error: "Invalid seats" }, { status: 400 });
+      entSet.seats = seats;
+      entMeta.seats = { from: company.seats ?? 0, to: seats };
+    }
+    if (typeof body.plan === "string" && body.plan.trim()) {
+      entSet.plan = body.plan.trim();
+      entMeta.plan = { from: company.plan || "enterprise", to: body.plan.trim() };
+    }
+    if (Object.keys(entSet).length === 0) {
+      return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
+    }
+
+    await EnterpriseCompany.updateOne({ companyId: orgId }, { $set: entSet });
+    await writeAudit({ orgId, projectId: "", actorEmail: actor, action: "seats.updated", meta: { kind: "enterprise", ...entMeta } }).catch(() => undefined);
+
+    const used = await UserModel.countDocuments({ companyId: orgId, status: { $ne: "rejected" } }).catch(() => 0);
+    const seats = ("seats" in entSet ? (entSet.seats as number) : company.seats) ?? 0;
+    return NextResponse.json({
+      ok: true, orgId, seats,
+      plan: ("plan" in entSet ? entSet.plan : company.plan) || "enterprise",
+      used, available: Math.max(0, seats - used),
+    });
+  }
 
   const org = await Organization.findOne({ orgId }).lean<{ orgId: string; projectId: string; seats: number; plan: string }>();
   if (!org) return NextResponse.json({ error: "Organization not found" }, { status: 404 });

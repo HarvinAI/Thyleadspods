@@ -5,6 +5,8 @@ import OtpModel from "@/lib/models/otp";
 import bcrypt from "bcryptjs";
 import { sendOtpEmail } from "@/lib/mailer";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import { twoFactorEnabled } from "@/lib/two-factor";
+import { publicUserPayload } from "@/lib/auth-payload";
 
 function clientUserPayload(user: { name?: string; email: string; role: string; projectId?: string; approverId?: string; avatarUrl?: string; orgId?: string; orgRole?: string; clientAccess?: Record<string, string> }) {
   return {
@@ -78,9 +80,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
   }
 
-  if (user.role === "client") {
+  // Password accepted. Whether that is the whole sign-in is the account's own choice now,
+  // not a consequence of its role — see lib/two-factor for what an account gets before it
+  // has ever expressed one.
+  if (!twoFactorEnabled(user as { role?: string; twoFactorEnabled?: unknown })) {
     UserModel.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }).catch(() => {});
-    return NextResponse.json({ user: clientUserPayload(user) });
+    // The same identity the OTP path returns. clientUserPayload carries no tab grants and
+    // no tenancy, so a staff member who turned two-step off would otherwise have been
+    // signed in as something closer to a client than to themselves.
+    return NextResponse.json({
+      user: user.role === "client"
+        ? clientUserPayload(user)
+        : await publicUserPayload(user.toObject ? user.toObject() : user),
+    });
   }
 
   const otp = String(Math.floor(100000 + Math.random() * 900000));

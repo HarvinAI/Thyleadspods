@@ -1,0 +1,168 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { X, Loader2, Users, ShieldCheck, MapPin, Target, Clock, FolderKanban, AlertTriangle } from "lucide-react";
+
+// The people inside one enterprise company.
+//
+// Reached by opening the company, never by browsing a global list of users — an
+// enterprise's team is that company's business, and the agency's Members page is for the
+// agency's own staff and clients.
+
+type Member = {
+  name: string; email: string; role: string; entRole: string;
+  region: string; monthlyTarget: number; weeklyTarget: number;
+  pending: boolean; status: string; lastLoginAt: string | null;
+};
+type CompanyDetail = {
+  companyId: string; name: string; domain: string; logoUrl: string; ownerEmail: string;
+  plan: string; seats: number; used: number; available: number; createdAt: string | null;
+};
+
+function when(iso: string | null): string {
+  if (!iso) return "never";
+  const d = new Date(iso);
+  const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 30) return `${days}d ago`;
+  return d.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
+}
+
+export default function CompanyMembersDrawer({ actorEmail, companyId, onClose }: {
+  actorEmail: string; companyId: string; onClose: () => void;
+}) {
+  const [company, setCompany] = useState<CompanyDetail | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [projects, setProjects] = useState<Array<{ id: string; name: string }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/admin/companies/members?actor=${encodeURIComponent(actorEmail)}&companyId=${encodeURIComponent(companyId)}`, { cache: "no-store" });
+      const j = await r.json();
+      if (!r.ok) { setError(j.error || "Couldn't load this company"); return; }
+      setCompany(j.company); setMembers(j.members || []); setProjects(j.projects || []); setError("");
+    } catch { setError("Network error"); } finally { setLoading(false); }
+  }, [actorEmail, companyId]);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const overSeats = !!company && company.seats > 0 && company.used > company.seats;
+
+  return (
+    <>
+      <div className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <aside className="fixed z-[70] top-0 right-0 h-full w-full max-w-2xl bg-white shadow-2xl border-l border-slate-200 flex flex-col">
+        <header className="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-[16px] font-bold text-slate-900 truncate">{company?.name || "Company"}</h2>
+            <p className="text-[12px] text-slate-500 truncate">{company?.domain || companyId}</p>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0"><X size={18} /></button>
+        </header>
+
+        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+          {error && (
+            <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-red-50 border border-red-100 text-red-600 text-[13px]">
+              <AlertTriangle size={15} className="shrink-0" /> {error}
+            </div>
+          )}
+
+          {loading ? (
+            <div className="space-y-3"><div className="skln h-20 rounded-2xl" /><div className="skln h-40 rounded-2xl" /></div>
+          ) : company && (
+            <>
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  { label: "Plan", value: company.plan, sub: "" },
+                  { label: "Seats used", value: `${company.used} / ${company.seats || "—"}`, sub: company.seats ? `${company.available} available` : "no limit set" },
+                  { label: "SDR rows", value: String(projects.length), sub: "" },
+                ].map((c) => (
+                  <div key={c.label} className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{c.label}</p>
+                    <p className="text-[16px] font-bold text-slate-900 mt-0.5 capitalize tabular-nums">{c.value}</p>
+                    {c.sub && <p className="text-[11px] text-slate-400 mt-0.5">{c.sub}</p>}
+                  </div>
+                ))}
+              </div>
+
+              {overSeats && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12.5px] text-amber-800">
+                  <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+                  <span>This company has <b>{company.used}</b> members against <b>{company.seats}</b> seats. Raise the seat count on the Organizations page, or the next invite will be over its plan.</span>
+                </div>
+              )}
+
+              <section className="rounded-2xl border border-slate-200 overflow-hidden">
+                <header className="px-5 py-3 border-b border-slate-100 flex items-center gap-2">
+                  <Users size={15} className="text-slate-400" />
+                  <h3 className="text-[13.5px] font-bold text-slate-900">Members</h3>
+                  <span className="text-[11px] font-bold text-white bg-slate-700 px-2 py-0.5 rounded-full tabular-nums">{members.length}</span>
+                </header>
+                {members.length === 0 ? (
+                  <p className="px-5 py-10 text-center text-[12.5px] text-slate-400">Nobody has joined this company yet.</p>
+                ) : (
+                  <ul className="divide-y divide-slate-50">
+                    {members.map((m) => (
+                      <li key={m.email} className="px-5 py-3 flex items-start gap-3">
+                        <span className={`w-9 h-9 rounded-xl grid place-items-center text-[12px] font-bold shrink-0 ${m.entRole === "ent_admin" ? "bg-violet-100 text-violet-700" : "bg-slate-100 text-slate-600"}`}>
+                          {(m.name || m.email || "?").charAt(0).toUpperCase()}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13.5px] font-semibold text-slate-900 truncate flex items-center gap-2">
+                            {m.name || m.email}
+                            {m.entRole === "ent_admin" && (
+                              <span className="inline-flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wider text-violet-700 bg-violet-50 border border-violet-200 rounded px-1.5 py-0.5">
+                                <ShieldCheck size={9} /> Admin
+                              </span>
+                            )}
+                            {m.pending && (
+                              <span className="text-[9.5px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">invited</span>
+                            )}
+                          </p>
+                          <p className="text-[11.5px] text-slate-500 truncate">{m.email}</p>
+                          <div className="mt-1 flex items-center gap-3 flex-wrap text-[11px] text-slate-400">
+                            <span>{m.role}</span>
+                            {m.region && <span className="inline-flex items-center gap-1"><MapPin size={10} /> {m.region}</span>}
+                            {m.monthlyTarget > 0 && <span className="inline-flex items-center gap-1"><Target size={10} /> {m.monthlyTarget}/mo</span>}
+                            <span className="inline-flex items-center gap-1"><Clock size={10} /> {when(m.lastLoginAt)}</span>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              {projects.length > 0 && (
+                <section className="rounded-2xl border border-slate-200 overflow-hidden">
+                  <header className="px-5 py-3 border-b border-slate-100 flex items-center gap-2">
+                    <FolderKanban size={15} className="text-slate-400" />
+                    <h3 className="text-[13.5px] font-bold text-slate-900">SDR workspaces</h3>
+                    <span className="text-[11px] font-bold text-white bg-slate-700 px-2 py-0.5 rounded-full tabular-nums">{projects.length}</span>
+                  </header>
+                  <ul className="divide-y divide-slate-50">
+                    {projects.map((p) => (
+                      <li key={p.id} className="px-5 py-2.5 text-[13px] text-slate-700 flex items-center justify-between gap-3">
+                        <span className="truncate">{p.name}</span>
+                        <span className="text-[11px] text-slate-400 shrink-0">{p.id}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      </aside>
+    </>
+  );
+}

@@ -4,29 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
-import {
-  LayoutDashboard,
-  FolderKanban,
-  Plus,
-  ChevronDown,
-  LogOut,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Pencil,
-  Check,
-  Clock,
-  Send,
-  Shield,
-  Inbox,
-  Megaphone,
-  Building2,
-  FileText,
-  FileSignature,
-  Mail,
-  Users,
-  BarChart3,
-  KeyRound,
-  CalendarClock, Activity } from "lucide-react";
+import { LayoutDashboard, FolderKanban, Plus, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Pencil, Check, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, KeyRound, CalendarClock, Activity, Settings } from "lucide-react";
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
@@ -168,12 +146,17 @@ export default function Sidebar() {
     { key: "companies", href: "/companies", icon: Building2, label: "Companies", exact: false, roles: ["superadmin", "admin"] },
     { key: "members", href: "/members", icon: Shield, label: "Members", exact: false, roles: ["superadmin"] },
     { key: "access", href: "/access", icon: KeyRound, label: "Access Control", exact: false, roles: ["superadmin"] },
+    // Everyone has an account, so everyone has settings for it. Kept out of the tab-grant
+    // system on purpose: a grant that could remove it would lock someone out of their own
+    // security controls.
+    { key: "settings", href: "/settings", icon: Settings, label: "Settings", exact: false, roles: ["superadmin", "admin", "pod", "client"] },
   ];
   const navItems = NAV_CATALOG.filter((it) => {
     if (it.key === "access") return isSuperadmin;
     // Enterprise tenants are a platform-owner concern; an enterprise user must never be
     // offered a list of the other companies on the platform.
     if (it.key === "companies") return isPlatformSide && it.roles.includes(role);
+    if (it.key === "settings") return true;
     if (Array.isArray(accessTabs)) return accessTabs.includes(it.key);
     return it.roles.includes(role);
   });
