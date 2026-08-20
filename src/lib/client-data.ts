@@ -204,6 +204,10 @@ export interface ClientDetail {
   remarks: string;
   additionalInfo: string;
   meetingSummary: string;
+  /** Follow-up notes on the meeting — who owes what, and by when. */
+  meetingFollowup?: string;
+  meetingFollowupAt?: string;
+  meetingFollowupBy?: string;
 }
 
 export const clientDetails: Record<string, ClientDetail[]> = {
