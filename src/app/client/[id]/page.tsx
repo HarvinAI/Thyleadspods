@@ -1764,7 +1764,13 @@ function FollowupCell({ value, at, by, canEdit, onOpen }: {
       title={value}
       className={`w-full text-left group/note ${canEdit ? "cursor-pointer" : "cursor-default"}`}
     >
-      <span className="block text-[12.5px] leading-snug text-slate-700 line-clamp-2 group-hover/note:text-[#6800FF] transition-colors">
+      {/* Two-line preview, so one long note cannot make its row tower over the rest.
+          Written as an explicit clamp rather than the utility class because the height
+          of every row in the table depends on it holding. */}
+      <span
+        className="block text-[12.5px] leading-snug text-slate-700 overflow-hidden group-hover/note:text-[#6800FF] transition-colors"
+        style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}
+      >
         {value}
       </span>
       {(by || stamp) && (
