@@ -14,6 +14,7 @@ import SharedManageColumnsModal, { type ManageColumn } from "@/components/client
 import { useColumnWidths } from "@/lib/use-column-widths";
 import AccountsFiltersModal, { type AccountFilterGroup } from "@/components/client/accounts-filters-modal";
 import CampaignSetupWizard, { type LeadInput } from "@/components/client/campaign-setup-wizard";
+import { defaultCampaignName } from "@/lib/campaign-naming";
 import FlipStats from "@/components/flip-stats";
 import { LEAD_STAGES, stageLabel } from "@/lib/lead-stages";
 
@@ -533,7 +534,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: `${clientName || "New"} campaign — ${now.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`,
+          name: defaultCampaignName(clientName || "", now),
           month,
           year: now.getFullYear(),
           status: "planning",
@@ -1149,6 +1150,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         <CampaignSetupWizard
           smartleadCampaignId={wizard.smartleadCampaignId}
           campaignName={wizard.campaignName}
+          clientName={clientName || ""}
           localCampaignId={wizard.localCampaignId}
           initialStagedLeads={wizard.staged}
           projectId={projectId}

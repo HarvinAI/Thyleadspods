@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { defaultCampaignName } from "@/lib/campaign-naming";
 import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase, Trash2, Star, Users } from "lucide-react";
 import { sanitizeEmailHtml, normalizeComposedBodyHtml } from "@/lib/sanitize-email-html";
 import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeTokens, templateBodyToHtml } from "@/lib/templates-helpers";
@@ -203,6 +204,7 @@ function spamCheck(subject: string, bodyHtml: string): { score: number; issues: 
 export default function CampaignSetupWizard({
   smartleadCampaignId,
   campaignName,
+  clientName = "",
   localCampaignId,
   projectId,
   actorEmail,
@@ -215,6 +217,8 @@ export default function CampaignSetupWizard({
 }: {
   smartleadCampaignId: number;
   campaignName: string;
+  /** Only used to name an unnamed campaign; the server enforces the real name. */
+  clientName?: string;
   localCampaignId?: string;
   projectId: string;
   actorEmail: string;
@@ -236,7 +240,7 @@ export default function CampaignSetupWizard({
     try { const raw = window.localStorage.getItem(draftKey); return raw ? (JSON.parse(raw) as DraftShape) : null; } catch { return null; }
   }, [draftKey, isEdit]);
   const [step, setStep] = useState<StepKey>(() => draft?.step || "leads");
-  const [name, setName] = useState(() => draft?.name ?? (campaignName || "Untitled Campaign"));
+  const [name, setName] = useState(() => draft?.name ?? (campaignName || defaultCampaignName(clientName)));
   const [done, setDone] = useState<Set<StepKey>>(() => draft?.done ? new Set(draft.done) : (isEdit ? new Set(STEPS.map((s) => s.key)) : new Set()));
   // For edit mode, always seed from the fresh LIVE Smartlead sequence — never a stale
   // localStorage draft (which could hold an old, fewer-step version).
@@ -256,7 +260,7 @@ export default function CampaignSetupWizard({
     clearDraft();
     setDraftRestored(false);
     setStep("leads");
-    setName(campaignName || "Untitled Campaign");
+    setName(campaignName || defaultCampaignName(clientName));
     setDone(isEdit ? new Set(STEPS.map((s) => s.key)) : new Set());
     setSeqSteps(initialSequences && initialSequences.length ? initialSequences : null);
     setImportedLeads(initialLeads || []);
@@ -318,7 +322,7 @@ export default function CampaignSetupWizard({
             }
           }}
           className="w-[300px] max-w-[36vw] px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
-          placeholder="Untitled Campaign"
+          placeholder={defaultCampaignName(clientName)}
         />
         <div className="flex-1 flex items-center justify-center">
           <Stepper step={step} done={done} onJump={(k) => setStep(k)} />
@@ -341,7 +345,7 @@ export default function CampaignSetupWizard({
           <SequencesStep smartleadCampaignId={smartleadCampaignId} projectId={projectId} actorEmail={actorEmail} value={seqSteps} importedLeads={importedLeads} onChange={setSeqSteps} onDirty={markDirty} onBack={goBack} onNext={goNext} />
         )}
         {step === "setup" && (
-          <SetupStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} name={name} setName={setName} actorEmail={actorEmail} setupDone={setupDone} setSetupDone={setSetupDone} onDirty={markDirty} onBack={goBack} onNext={goNext} />
+          <SetupStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} name={name} setName={setName} clientName={clientName} actorEmail={actorEmail} setupDone={setupDone} setSetupDone={setSetupDone} onDirty={markDirty} onBack={goBack} onNext={goNext} />
         )}
         {step === "review" && (
           <FinalReviewStep smartleadCampaignId={smartleadCampaignId} localCampaignId={localCampaignId} actorEmail={actorEmail} name={name} seqSteps={seqSteps || []} importedLeads={importedLeads} isRunning={isRunning} dirty={dirty} onBack={goBack} onDone={() => { clearDraft(); onDone?.(); onClose(); }} />
@@ -1301,11 +1305,12 @@ function SequencePreview({ smartleadCampaignId, actorEmail, subject, body, stepL
   );
 }
 
-function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorEmail, setupDone, setSetupDone, onDirty, onBack, onNext }: {
+function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, clientName, actorEmail, setupDone, setSetupDone, onDirty, onBack, onNext }: {
   smartleadCampaignId: number;
   localCampaignId?: string;
   name: string;
   setName: (s: string) => void;
+  clientName: string;
   actorEmail: string;
   setupDone: SetupState;
   setSetupDone: (fn: (prev: SetupState) => SetupState) => void;
@@ -1391,6 +1396,7 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, actorE
           localCampaignId={localCampaignId}
           name={name}
           setName={setName}
+          clientName={clientName}
           actorEmail={actorEmail}
           onClose={() => setModal(null)}
           onSaved={() => { setSetupDone((p) => ({ ...p, settings: true })); onDirty?.(); }}
@@ -1726,11 +1732,12 @@ function ScheduleSettings({ smartleadCampaignId, actorEmail, initial, onSaved }:
   );
 }
 
-function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, setName, actorEmail, onClose, onSaved }: {
+function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, setName, clientName, actorEmail, onClose, onSaved }: {
   smartleadCampaignId: number;
   localCampaignId?: string;
   name: string;
   setName: (s: string) => void;
+  clientName: string;
   actorEmail: string;
   onClose: () => void;
   onSaved: () => void;
@@ -1830,7 +1837,7 @@ function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, set
             <div className="px-6 py-6 space-y-7">
               <div>
                 <label className="block text-[14px] font-bold text-slate-900 mb-2">Campaign Name</label>
-                <input value={draftName} onChange={(e) => setDraftName(e.target.value)} className={inputCls} placeholder="Untitled Campaign" />
+                <input value={draftName} onChange={(e) => setDraftName(e.target.value)} className={inputCls} placeholder={defaultCampaignName(clientName)} />
               </div>
               <div className="border-t border-slate-100" />
               <div>

@@ -85,12 +85,17 @@ function LinkedInBadge() {
   );
 }
 
-function NotLinked({ canManage }: { canManage: boolean }) {
-  return (
-    <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-[12.5px] text-amber-800">
-      No LinkedIn campaigns are assigned to this client yet.{canManage ? " Use “Manage campaigns” (Campaign Details → LinkedIn) to assign or create one." : " Ask an admin to assign LinkedIn campaigns."}
-    </div>
-  );
+/**
+ * Whether this client has any LinkedIn campaign at all — running now or finished.
+ *
+ * Everything LinkedIn is gated on this. A client who has never run LinkedIn was being
+ * shown the full furniture — four zeroed KPI cards, an empty rates panel, a flat chart,
+ * an empty campaign list — which reads as broken rather than as "not in use". Nothing at
+ * all is the honest answer, so nothing is what gets rendered.
+ */
+function hasLinkedInActivity(summary: Summary | null): boolean {
+  if (!summary?.linked) return false;
+  return (summary.campaignsCount ?? 0) > 0 || (summary.topCampaigns?.length ?? 0) > 0;
 }
 
 // ── Dashboard (LinkedIn tab) ────────────────────────────────────────────────
@@ -98,6 +103,8 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
   const { summary, loading } = useSummary(projectId, actorEmail);
   const [intel, setIntel] = useState<{ id: number; name: string } | null>(null);
   const k = summary?.kpis;
+  // Hooks first, then bail — no LinkedIn history means no LinkedIn dashboard.
+  if (!loading && !hasLinkedInActivity(summary)) return null;
   const cards = [
     { label: "Connections Accepted", value: k?.connectionsAccepted ?? 0, icon: Users, accent: "#6800FF" },
     { label: "Message Replies", value: k?.messageReplies ?? 0, icon: MessageSquare, accent: "#10b981" },
@@ -114,8 +121,6 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
           <p className="text-[11.5px] text-slate-500">{summary?.activeCampaigns ?? 0} active · {summary?.campaignsCount ?? 0} campaigns · {summary?.sendersCount ?? 0} senders · Manage campaigns under <span className="font-semibold">Campaign Details → LinkedIn</span></p>
         </div>
       </div>
-
-      {!loading && !summary?.linked && <NotLinked canManage={false} />}
 
       {loading && !summary ? (
         <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
@@ -162,9 +167,7 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
 
           <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
             <h3 className="text-[13px] font-bold text-slate-900 mb-3">Top Campaigns</h3>
-            {(summary?.topCampaigns || []).length === 0 ? (
-              <p className="text-[12px] text-slate-400">No LinkedIn campaigns assigned to this client yet.</p>
-            ) : (
+            {(summary?.topCampaigns || []).length === 0 ? null : (
               <ul className="divide-y divide-slate-100">
                 {summary!.topCampaigns!.map((c) => (
                   <li key={c.id}>
@@ -200,6 +203,32 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
 export function HeyReachWorkspace({ projectId, actorEmail, canManage = false, initialView = "dashboard" }: { projectId: string; actorEmail: string; canManage?: boolean; initialView?: "dashboard" | "campaigns" }) {
   const [view, setView] = useState<"dashboard" | "campaigns">(initialView);
   const [campaignsMounted, setCampaignsMounted] = useState(initialView === "campaigns");
+  const { summary, loading } = useSummary(projectId, actorEmail);
+  const active = hasLinkedInActivity(summary);
+  // Set once the operator asks to start their first campaign, so the gate below stops
+  // short-circuiting and the real workspace (which owns the wizard) can mount.
+  const [starting, setStarting] = useState(false);
+
+  // Nothing has ever run on LinkedIn for this client. Someone who can start one still
+  // needs a way in; everyone else gets an empty tab rather than empty scaffolding.
+  if (!loading && !active && !starting) {
+    if (!canManage) return null;
+    return (
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2.5">
+          <span className="w-8 h-8 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center"><Users size={16} /></span>
+          <div>
+            <h2 className="text-[15px] font-bold text-slate-900">LinkedIn</h2>
+            <p className="text-[11.5px] text-slate-500">No LinkedIn campaigns for this client yet.</p>
+          </div>
+        </div>
+        <button onClick={() => { setCampaignsMounted(true); setView("campaigns"); setStarting(true); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg">
+          <Plus size={13} /> New LinkedIn campaign
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
@@ -362,8 +391,6 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
         )}
       </div>
 
-      {!loading && !summary?.linked && <NotLinked canManage={canManage} />}
-
       {loading && !summary ? (
         <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
       ) : campaigns.length > 0 ? (
@@ -430,9 +457,7 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
             );
           })}
         </div>
-      ) : (
-        summary?.linked && <p className="text-[12.5px] text-slate-400 py-6 text-center">No LinkedIn campaigns to show.</p>
-      )}
+      ) : null}
 
       {mapOpen && (
         <>

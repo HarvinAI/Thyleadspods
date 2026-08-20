@@ -138,6 +138,18 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
 
   return (
     <div className="space-y-5">
+      {/* Says what this view is. Once a seed is entered the screen is just a list of
+          accounts, which is indistinguishable from the Accounts tab without a label. */}
+      <div className="flex items-center gap-2.5">
+        <span className="w-9 h-9 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center shrink-0">
+          <Layers size={17} />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-[16px] font-bold text-slate-900">Look-a-like Accounts</h2>
+          <p className="text-[11.5px] text-slate-500">Find accounts that resemble a seed domain across category, tech stack, business model and region.</p>
+        </div>
+      </div>
+
       {/* Search bar */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-center gap-3">

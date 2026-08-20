@@ -5409,6 +5409,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
         <CampaignSetupWizard
           smartleadCampaignId={wlWizard.smartleadCampaignId}
           campaignName={wlWizard.campaignName}
+          clientName={clientName || ""}
           localCampaignId={wlWizard.localCampaignId}
           initialStagedLeads={wlWizard.staged}
           projectId={projectId}

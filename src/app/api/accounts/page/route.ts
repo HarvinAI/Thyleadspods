@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { excludedFormatKeys, dropExcludedColumns } from "@/lib/lead-format-columns";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
@@ -263,7 +264,11 @@ export async function GET(req: NextRequest) {
     out.processing = isRunning(`acct-sync:${projectId}`) || isRunning(`acct-links:${projectId}`);
     const s = (statsAgg && statsAgg[0]) || { total: 0, high: 0, good: 0, needs: 0, low: 0, verified: 0, leadDerived: 0 };
     out.stats = { total: s.total, high: s.high, good: s.good, needs: s.needs, low: s.low, verified: s.verified || 0, dnc: dncCount || 0, junk: junkCount || 0, leadDerived: s.leadDerived || 0, uploaded: Math.max(0, s.total - (s.leadDerived || 0)) };
-    out.columns = (meta?.columns || []).map((c) => { const col = c as { custom?: boolean; sourceHeader?: string }; return { ...col, custom: !!col.custom && !col.sourceHeader }; });
+    // Same rule as the Leads tab: a column unticked in "Required Format" is a decision,
+    // so it does not come back as an empty column here either.
+    const excludedAcctCols = await excludedFormatKeys(projectId, "accounts").catch(() => new Set<string>());
+    out.columns = dropExcludedColumns((meta?.columns || []) as Array<{ key: string; label?: string }>, excludedAcctCols)
+      .map((c) => { const col = c as { custom?: boolean; sourceHeader?: string }; return { ...col, custom: !!col.custom && !col.sourceHeader }; });
     out.googleSheet = meta?.googleSheet?.spreadsheetId ? meta.googleSheet : null;
     out.source = meta?.source || "upload";
     out.updatedAt = meta?.updatedAt ? new Date(meta.updatedAt).toISOString() : null;

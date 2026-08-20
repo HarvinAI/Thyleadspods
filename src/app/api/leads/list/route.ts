@@ -18,7 +18,7 @@ import { isApiKeyConfigured } from "@/lib/google-sheets";
 import { clientOwnsProject } from "@/lib/portal-access";
 import { runOnce } from "@/lib/background-sync";
 import { loadMasterLeadsCache, masterLeadsSyncKey, syncMasterLeads } from "@/lib/master-leads-sync";
-import { requiredFormatLeadColumns, mergeFormatIntoColumns } from "@/lib/lead-format-columns";
+import { requiredFormatLeadColumns, mergeFormatIntoColumns, excludedFormatKeys, dropExcludedColumns } from "@/lib/lead-format-columns";
 
 const LEADS_SYNC_TTL_MS = 60_000;
 import { defaultLeadColumns, mergeWithDefaults, sortForDisplay, applyColumnOrder, canonicalizeLeadColumns, type LeadColumn } from "@/lib/leads-columns";
@@ -319,6 +319,11 @@ export async function GET(req: NextRequest) {
   // not just what happened to arrive.
   const formatCols = await requiredFormatLeadColumns(projectId, project.clientName || "").catch(() => []);
   const merged = mergeFormatIntoColumns(canonColumns as never[], formatCols as never[]) as typeof canonColumns;
+  // ...and a column they unticked must not survive as a stored one. The merge keeps
+  // anything the format omits, which is right for stray file headers but wrong for a
+  // deliberate exclusion — those came back every time as permanently "unmapped".
+  const excluded = await excludedFormatKeys(projectId, "leads").catch(() => new Set<string>());
+  const kept = dropExcludedColumns(merged as Array<{ key: string; label?: string }>, excluded) as typeof canonColumns;
   // A column surfaced from the format has no sourceHeader, which the table renders as
   // "unmapped". If the rows already carry values for it the data plainly did resolve, so
   // flagging it would send the user off renaming sheet headers to fix nothing.
@@ -328,7 +333,7 @@ export async function GET(req: NextRequest) {
       if (v !== undefined && String(v).trim() !== "") keysWithData.add(k);
     }
   }
-  const withFormat = merged.map((c) =>
+  const withFormat = kept.map((c) =>
     (!(c as { sourceHeader?: string }).sourceHeader && keysWithData.has(c.key))
       ? { ...c, sourceHeader: c.label }
       : c,
