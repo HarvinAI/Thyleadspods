@@ -9,6 +9,29 @@ const slugKey = (s: string): string =>
 const normLabel = (s: string): string =>
   (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\boptional\b/g, "").trim();
 
+export async function excludedFormatKeys(projectId: string, kind: "leads" | "accounts"): Promise<Set<string>> {
+  const acc = await AccountsSheet.findOne({ projectId })
+    .select("templateExcludedLeadsCols templateExcludedAccountsCols")
+    .lean<{ templateExcludedLeadsCols?: string[]; templateExcludedAccountsCols?: string[] } | null>();
+  const raw = (kind === "leads" ? acc?.templateExcludedLeadsCols : acc?.templateExcludedAccountsCols) || [];
+  return new Set(raw.map((k) => String(k || "").trim()).filter(Boolean));
+}
+
+/**
+ * Drop the columns the user explicitly unticked in "Required Format".
+ *
+ * mergeFormatIntoColumns deliberately keeps anything the format does not mention, so
+ * extra headers in someone's file are never thrown away. An unticked column looks
+ * identical from there — absent from the format — so it survived in the stored snapshot
+ * and rendered as a permanently "unmapped" column the user had already said they did not
+ * want (Thyleads II: Contact LinkedIn, Company LinkedIn). Unticking is a decision, not
+ * an omission, so it is applied here against the keys and the labels they slug to.
+ */
+export function dropExcludedColumns<T extends { key: string; label?: string }>(cols: T[], excluded: Set<string>): T[] {
+  if (excluded.size === 0) return cols;
+  return cols.filter((c) => !excluded.has(c.key) && !excluded.has(slugKey(c.label || "")));
+}
+
 /**
  * The columns the user chose in the "Required Format" modal: the client's preset minus
  * anything they unticked, plus any custom columns they added.

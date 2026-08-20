@@ -15,7 +15,7 @@ import {
   renameSmartleadCampaign,
 } from "@/lib/smartlead";
 import { isDemoCampaignLocalId, demoCampaignIntel } from "@/lib/demo-data";
-import { enforceCampaignName } from "@/lib/campaign-naming";
+import { enforceCampaignName, defaultCampaignName } from "@/lib/campaign-naming";
 import { removeImportedTemplatesForCampaign } from "@/lib/templates-sync";
 
 type LeanCampaign = Record<string, unknown> & {
@@ -278,16 +278,25 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
 
+  // Resolved once and shared by the rename below and the push further down, both of
+  // which need it to build a name — the push previously had no client to fall back on.
+  let ownerClientName: string | null = null;
+  const clientNameForCampaign = async (): Promise<string> => {
+    if (ownerClientName !== null) return ownerClientName;
+    const owner = await ClientCampaign.findOne({ id }).select("clientName projectId").lean<{ clientName?: string; projectId?: string } | null>();
+    let n = owner?.clientName || "";
+    if (!n && owner?.projectId) {
+      const proj = await Project.findOne({ id: owner.projectId }).select("clientName").lean<{ clientName?: string } | null>();
+      n = proj?.clientName || "";
+    }
+    ownerClientName = n;
+    return n;
+  };
+
   // A rename must keep the client prefix too, otherwise the convention only holds at
   // creation time and drifts the first time someone edits a name.
   if ("name" in update) {
-    const owner = await ClientCampaign.findOne({ id }).select("clientName projectId").lean<{ clientName?: string; projectId?: string } | null>();
-    let clientName = owner?.clientName || "";
-    if (!clientName && owner?.projectId) {
-      const proj = await Project.findOne({ id: owner.projectId }).select("clientName").lean<{ clientName?: string } | null>();
-      clientName = proj?.clientName || "";
-    }
-    update.name = enforceCampaignName(clientName, String(update.name || ""));
+    update.name = enforceCampaignName(await clientNameForCampaign(), String(update.name || ""));
   }  if ("year" in update) update.year = Number(update.year) || 0;
   if ("targetLeads" in update) update.targetLeads = Number(update.targetLeads) || 0;
   if ("targetMeetings" in update) update.targetMeetings = Number(update.targetMeetings) || 0;
@@ -302,7 +311,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const existing = await ClientCampaign.findOne({ id }).select("smartleadCampaignId name").lean<{ smartleadCampaignId?: number | null; name?: string }>();
     if (existing && !existing.smartleadCampaignId) {
       try {
-        const created = await createSmartleadCampaign(String(update.name || existing.name || "Untitled Campaign"));
+        const created = await createSmartleadCampaign(String(update.name || existing.name || defaultCampaignName(await clientNameForCampaign())));
         if (created?.id) update.smartleadCampaignId = Number(created.id);
         else throw new Error("no campaign id returned");
       } catch (e) {

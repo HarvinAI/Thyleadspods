@@ -11,12 +11,30 @@ const norm = (s: string): string => (s || "").toLowerCase().replace(/\s+/g, " ")
 /** The UI's own placeholder — treated as "no name typed yet", not as a description. */
 const PLACEHOLDER = /^untitled(\s+campaign)?$/i;
 
+/**
+ * What a campaign is called when the operator never typed a description.
+ *
+ * "Untitled Campaign" was worse than useless: it is the same string for every client and
+ * every campaign, so a list of them tells you nothing and the provider's dashboard fills
+ * with identical rows. Client plus the day it was created is unique in practice and
+ * readable at a glance, and an ISO date keeps them sorting in the order they were made.
+ */
+export function defaultCampaignName(clientName: string, when: Date = new Date()): string {
+  const date = [
+    when.getFullYear(),
+    String(when.getMonth() + 1).padStart(2, "0"),
+    String(when.getDate()).padStart(2, "0"),
+  ].join("-");
+  const client = (clientName || "").trim();
+  return client ? `${client}_${date}` : `Campaign_${date}`;
+}
+
 export function enforceCampaignName(clientName: string, desired: string): string {
   const client = (clientName || "").trim();
   let rest = (desired || "").trim().replace(/\s+/g, " ");
   if (PLACEHOLDER.test(rest)) rest = "";
-  if (!client) return rest || "Untitled Campaign";
-  if (!rest) return client;
+  if (!client) return rest || defaultCampaignName(client);
+  if (!rest) return defaultCampaignName(client);
 
   // Already correctly prefixed — leave it exactly as typed.
   if (norm(rest) === norm(client)) return rest;

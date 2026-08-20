@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import { canWriteFor } from "@/lib/admin-tabs";
 import { useRouter } from "next/navigation";
 import CampaignSetupWizard from "@/components/client/campaign-setup-wizard";
+import { defaultCampaignName } from "@/lib/campaign-naming";
 
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
@@ -397,7 +398,7 @@ export default function CampaignDetails({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: "Untitled Campaign",
+          name: defaultCampaignName(clientName || ""),
           month,
           year: now.getFullYear(),
           status: "planning",
@@ -417,7 +418,7 @@ export default function CampaignDetails({
       }
       setSetupWizard({
         smartleadCampaignId: Number(data.campaign.smartleadCampaignId),
-        campaignName: data.campaign.name || "Untitled Campaign",
+        campaignName: data.campaign.name || defaultCampaignName(clientName || ""),
         localCampaignId: data.campaign.id,
       });
     } catch (e) {
@@ -728,6 +729,7 @@ export default function CampaignDetails({
         <CampaignSetupWizard
           smartleadCampaignId={setupWizard.smartleadCampaignId}
           campaignName={setupWizard.campaignName}
+          clientName={clientName || ""}
           localCampaignId={setupWizard.localCampaignId}
           initialSequences={setupWizard.initialSequences}
           initialLeads={setupWizard.initialLeads}

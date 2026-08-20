@@ -2,12 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import dynamic from "next/dynamic";
-import { Loader2, Users, MessageSquare, Send, ThumbsUp, Search, BarChart3, Settings2, Check, X, Plus, Trash2, Play, Pause, ChevronLeft, ChevronRight, Megaphone } from "lucide-react";
-import type { LeadInput } from "@/components/client/campaign-setup-wizard";
+import { Loader2, Users, MessageSquare, Send, ThumbsUp, Search, BarChart3, Settings2, Check, X, Plus, Play, Pause, Megaphone } from "lucide-react";
 import HeyReachCampaignIntelligence from "./heyreach-campaign-intelligence";
+import LinkedInCampaignWizard, { type Sender, type LeadList } from "@/components/heyreach/linkedin-campaign-wizard";
 
-const ClientLeadsPicker = dynamic(() => import("@/components/client/client-leads"), { ssr: false });
 
 type Summary = {
   configured: boolean;
@@ -85,12 +83,17 @@ function LinkedInBadge() {
   );
 }
 
-function NotLinked({ canManage }: { canManage: boolean }) {
-  return (
-    <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-[12.5px] text-amber-800">
-      No LinkedIn campaigns are assigned to this client yet.{canManage ? " Use “Manage campaigns” (Campaign Details → LinkedIn) to assign or create one." : " Ask an admin to assign LinkedIn campaigns."}
-    </div>
-  );
+/**
+ * Whether this client has any LinkedIn campaign at all — running now or finished.
+ *
+ * Everything LinkedIn is gated on this. A client who has never run LinkedIn was being
+ * shown the full furniture — four zeroed KPI cards, an empty rates panel, a flat chart,
+ * an empty campaign list — which reads as broken rather than as "not in use". Nothing at
+ * all is the honest answer, so nothing is what gets rendered.
+ */
+function hasLinkedInActivity(summary: Summary | null): boolean {
+  if (!summary?.linked) return false;
+  return (summary.campaignsCount ?? 0) > 0 || (summary.topCampaigns?.length ?? 0) > 0;
 }
 
 // ── Dashboard (LinkedIn tab) ────────────────────────────────────────────────
@@ -98,6 +101,8 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
   const { summary, loading } = useSummary(projectId, actorEmail);
   const [intel, setIntel] = useState<{ id: number; name: string } | null>(null);
   const k = summary?.kpis;
+  // Hooks first, then bail — no LinkedIn history means no LinkedIn dashboard.
+  if (!loading && !hasLinkedInActivity(summary)) return null;
   const cards = [
     { label: "Connections Accepted", value: k?.connectionsAccepted ?? 0, icon: Users, accent: "#C94C1E" },
     { label: "Message Replies", value: k?.messageReplies ?? 0, icon: MessageSquare, accent: "#10b981" },
@@ -114,8 +119,6 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
           <p className="text-[11.5px] text-slate-500">{summary?.activeCampaigns ?? 0} active · {summary?.campaignsCount ?? 0} campaigns · {summary?.sendersCount ?? 0} senders · Manage campaigns under <span className="font-semibold">Campaign Details → LinkedIn</span></p>
         </div>
       </div>
-
-      {!loading && !summary?.linked && <NotLinked canManage={false} />}
 
       {loading && !summary ? (
         <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
@@ -162,9 +165,7 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
 
           <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
             <h3 className="text-[13px] font-bold text-slate-900 mb-3">Top Campaigns</h3>
-            {(summary?.topCampaigns || []).length === 0 ? (
-              <p className="text-[12px] text-slate-400">No LinkedIn campaigns assigned to this client yet.</p>
-            ) : (
+            {(summary?.topCampaigns || []).length === 0 ? null : (
               <ul className="divide-y divide-slate-100">
                 {summary!.topCampaigns!.map((c) => (
                   <li key={c.id}>
@@ -197,9 +198,35 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
   );
 }
 
-export function HeyReachWorkspace({ projectId, actorEmail, canManage = false, initialView = "dashboard" }: { projectId: string; actorEmail: string; canManage?: boolean; initialView?: "dashboard" | "campaigns" }) {
+export function HeyReachWorkspace({ projectId, clientName = "", actorEmail, canManage = false, initialView = "dashboard" }: { projectId: string; clientName?: string; actorEmail: string; canManage?: boolean; initialView?: "dashboard" | "campaigns" }) {
   const [view, setView] = useState<"dashboard" | "campaigns">(initialView);
   const [campaignsMounted, setCampaignsMounted] = useState(initialView === "campaigns");
+  const { summary, loading } = useSummary(projectId, actorEmail);
+  const active = hasLinkedInActivity(summary);
+  // Set once the operator asks to start their first campaign, so the gate below stops
+  // short-circuiting and the real workspace (which owns the wizard) can mount.
+  const [starting, setStarting] = useState(false);
+
+  // Nothing has ever run on LinkedIn for this client. Someone who can start one still
+  // needs a way in; everyone else gets an empty tab rather than empty scaffolding.
+  if (!loading && !active && !starting) {
+    if (!canManage) return null;
+    return (
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2.5">
+          <span className="w-8 h-8 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center"><Users size={16} /></span>
+          <div>
+            <h2 className="text-[15px] font-bold text-slate-900">LinkedIn</h2>
+            <p className="text-[11.5px] text-slate-500">No LinkedIn campaigns for this client yet.</p>
+          </div>
+        </div>
+        <button onClick={() => { setCampaignsMounted(true); setView("campaigns"); setStarting(true); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg">
+          <Plus size={13} /> New LinkedIn campaign
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
@@ -215,7 +242,7 @@ export function HeyReachWorkspace({ projectId, actorEmail, canManage = false, in
       </div>
       {campaignsMounted && (
         <div style={{ display: view === "campaigns" ? undefined : "none" }}>
-          <HeyReachCampaigns projectId={projectId} actorEmail={actorEmail} canManage={canManage} />
+          <HeyReachCampaigns projectId={projectId} clientName={clientName} actorEmail={actorEmail} canManage={canManage} />
         </div>
       )}
     </div>
@@ -287,8 +314,13 @@ export function HeyReachInbox({ projectId, actorEmail }: { projectId: string; ac
 }
 
 // ── Campaigns (Campaign Details tab → LinkedIn channel) ─────────────────────
-export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: { projectId: string; actorEmail: string; canManage?: boolean }) {
+export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canManage = false }: { projectId: string; clientName?: string; actorEmail: string; canManage?: boolean }) {
   const { summary, loading, refresh } = useSummary(projectId, actorEmail);
+  const [resources, setResources] = useState<{ senders: Sender[]; lists: LeadList[] }>(RESOURCES_CACHE.data ?? { senders: [], lists: [] });
+  const [resourcesLoading, setResourcesLoading] = useState(!RESOURCES_CACHE.data);
+  const reloadResources = useCallback(async () => {
+    try { setResources(await fetchResources(actorEmail)); } catch {} finally { setResourcesLoading(false); }
+  }, [actorEmail]);
   const [mapOpen, setMapOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [allCampaigns, setAllCampaigns] = useState<Array<{ id: number; name: string; status: string }>>([]);
@@ -300,7 +332,7 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
   const openIntel = (id: number) => router.push(`/client/${projectId}/linkedin-campaigns/${id}`);
 
   // Warm the senders/lists cache so the create wizard opens instantly.
-  useEffect(() => { if (canManage) fetchResources(actorEmail).catch(() => {}); }, [actorEmail, canManage]);
+  useEffect(() => { if (canManage) void reloadResources(); }, [canManage, reloadResources]);
 
   async function openMapper() {
     setMapOpen(true);
@@ -335,9 +367,14 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
 
   if (createOpen) {
     return (
-      <CreateCampaignWizard
+      <LinkedInCampaignWizard
         projectId={projectId}
+        clientName={clientName}
         actorEmail={actorEmail}
+        senders={resources.senders}
+        lists={resources.lists}
+        resourcesLoading={resourcesLoading}
+        onReloadResources={reloadResources}
         onClose={() => setCreateOpen(false)}
         onCreated={async () => { setCreateOpen(false); await refresh(); }}
       />
@@ -361,8 +398,6 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
           </div>
         )}
       </div>
-
-      {!loading && !summary?.linked && <NotLinked canManage={canManage} />}
 
       {loading && !summary ? (
         <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
@@ -430,9 +465,7 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
             );
           })}
         </div>
-      ) : (
-        summary?.linked && <p className="text-[12.5px] text-slate-400 py-6 text-center">No LinkedIn campaigns to show.</p>
-      )}
+      ) : null}
 
       {mapOpen && (
         <>
@@ -470,316 +503,6 @@ export function HeyReachCampaigns({ projectId, actorEmail, canManage = false }: 
   );
 }
 
-// ── Stepped create wizard (HeyReach-style) ──────────────────────────────────
-type Sender = { id: number; name: string; email: string; isActive: boolean; authIsValid: boolean; activeCampaigns: number };
-type LeadList = { id: number; name: string; count: number };
-type StepType = "CONNECTION_REQUEST" | "MESSAGE" | "INMAIL" | "VIEW_PROFILE" | "FOLLOW";
-type Step = { type: StepType; message: string; subject: string; delayDays: number };
-
-const STEP_LABELS: Record<StepType, string> = {
-  CONNECTION_REQUEST: "Connection request",
-  MESSAGE: "Message",
-  INMAIL: "InMail",
-  VIEW_PROFILE: "View profile",
-  FOLLOW: "Follow",
-};
-type Schedule = {
-  dailyStartTime: string; dailyEndTime: string; timeZoneId: string;
-  enabledMonday: boolean; enabledTuesday: boolean; enabledWednesday: boolean; enabledThursday: boolean; enabledFriday: boolean; enabledSaturday: boolean; enabledSunday: boolean;
-};
-const WEEKDAYS: Array<{ key: keyof Schedule; label: string }> = [
-  { key: "enabledMonday", label: "Mon" }, { key: "enabledTuesday", label: "Tue" }, { key: "enabledWednesday", label: "Wed" },
-  { key: "enabledThursday", label: "Thu" }, { key: "enabledFriday", label: "Fri" }, { key: "enabledSaturday", label: "Sat" }, { key: "enabledSunday", label: "Sun" },
-];
-const DEFAULT_SCHEDULE: Schedule = {
-  dailyStartTime: "09:00:00", dailyEndTime: "17:00:00", timeZoneId: "Asia/Kolkata",
-  enabledMonday: true, enabledTuesday: true, enabledWednesday: true, enabledThursday: true, enabledFriday: true, enabledSaturday: false, enabledSunday: false,
-};
-
-const STEPS = ["Setup", "Leads", "Sequence", "Schedule", "Review"] as const;
-type WizStep = (typeof STEPS)[number];
-
-function CreateCampaignWizard({ projectId, actorEmail, onClose, onCreated }: { projectId: string; actorEmail: string; onClose: () => void; onCreated: () => void }) {
-  const [step, setStep] = useState(0);
-  const [senders, setSenders] = useState<Sender[]>(RESOURCES_CACHE.data?.senders ?? []);
-  const [lists, setLists] = useState<LeadList[]>(RESOURCES_CACHE.data?.lists ?? []);
-  const [loadingRes, setLoadingRes] = useState(!RESOURCES_CACHE.data);
-  const [name, setName] = useState("");
-  const [accountIds, setAccountIds] = useState<Set<number>>(new Set());
-  const [listId, setListId] = useState<number | "">("");
-  const [steps, setSteps] = useState<Step[]>([
-    { type: "CONNECTION_REQUEST", message: "", subject: "", delayDays: 0 },
-    { type: "MESSAGE", message: "", subject: "", delayDays: 1 },
-  ]);
-  const [schedule, setSchedule] = useState<Schedule>(DEFAULT_SCHEDULE);
-  const [newListName, setNewListName] = useState("");
-  const [creatingList, setCreatingList] = useState(false);
-  const [staged, setStaged] = useState<LeadInput[]>([]);
-  const [addingLeads, setAddingLeads] = useState(false);
-  const [addMsg, setAddMsg] = useState("");
-  const [launch, setLaunch] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-
-  const loadResources = useCallback(async () => {
-    if (!RESOURCES_CACHE.data) setLoadingRes(true);
-    try {
-      const d = await fetchResources(actorEmail);
-      setSenders(d.senders);
-      setLists(d.lists);
-    } catch {} finally { setLoadingRes(false); }
-  }, [actorEmail]);
-  useEffect(() => { loadResources(); }, [loadResources]);
-
-  const selectedList = lists.find((l) => l.id === listId);
-
-  async function createList() {
-    const nm = newListName.trim();
-    if (!nm) return;
-    setCreatingList(true); setError("");
-    try {
-      const r = await fetch("/api/heyreach/campaigns", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, action: "createList", name: nm }) });
-      const j = await r.json();
-      if (!r.ok) { setError(j.error || "Failed to create list"); return; }
-      setNewListName("");
-      await loadResources();
-      const newId = Number(j?.list?.id);
-      if (Number.isFinite(newId)) setListId(newId);
-    } catch { setError("Failed to create list"); } finally { setCreatingList(false); }
-  }
-
-  const stagedWithUrl = useMemo(() => staged.filter((l) => (l.linkedin_url || "").trim()), [staged]);
-  const stagedKeys = useMemo(() => staged.map((l) => l.linkedin_url || l.email), [staged]);
-  const onPickLeads = useCallback((rows: LeadInput[]) => setStaged(rows), []);
-
-  async function addLeads() {
-    if (listId === "") { setError("Select or create a lead list first."); return; }
-    if (stagedWithUrl.length === 0) { setError("Select at least one verified lead that has a LinkedIn URL."); return; }
-    setAddingLeads(true); setError(""); setAddMsg("");
-    try {
-      const profileUrls = stagedWithUrl
-        .map((l) => `${[l.first_name, l.last_name].filter(Boolean).join(" ")}, ${(l.linkedin_url || "").trim()}`)
-        .join("\n");
-      const r = await fetch("/api/heyreach/campaigns", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, action: "addLeads", listId: Number(listId), profileUrls }) });
-      const j = await r.json();
-      if (!r.ok) { setError(j.error || "Failed to add leads"); return; }
-      const added = j.addedLeadsCount ?? 0, updated = j.updatedLeadsCount ?? 0, failed = j.failedLeadsCount ?? 0, invalid = j.invalidCount ?? 0, noName = j.noNameCount ?? 0;
-      const skips = [invalid ? `${invalid} invalid URL` : "", noName ? `${noName} missing name` : ""].filter(Boolean).join(", ");
-      if (added === 0 && updated === 0) setError(`No leads added${skips ? ` — skipped ${skips}` : " — check the verified leads have valid LinkedIn URLs"}.`);
-      else setAddMsg(`Added ${added}, updated ${updated}${failed ? `, failed ${failed}` : ""}${skips ? `, skipped ${skips}` : ""}.`);
-      await loadResources();
-    } catch { setError("Failed to add leads"); } finally { setAddingLeads(false); }
-  }
-
-  function validate(target: number): boolean {
-    setError("");
-    if (target <= 0) return true;
-    if (!name.trim()) { setError("Enter a campaign name."); return false; }
-    if (accountIds.size === 0) { setError("Select at least one LinkedIn sender account."); return false; }
-    if (target >= 2 && listId === "") { setError("Select a lead list."); return false; }
-    return true;
-  }
-  function go(target: number) {
-    const t = Math.max(0, Math.min(STEPS.length - 1, target));
-    if (t > step && !validate(t)) return;
-    setStep(t);
-  }
-
-  async function submit() {
-    if (!validate(STEPS.length - 1)) return;
-    const cleanSteps = steps.filter((s) => s.type === "VIEW_PROFILE" || s.type === "FOLLOW" || s.type === "CONNECTION_REQUEST" || s.message.trim());
-    if (cleanSteps.length === 0) { setError("Add at least one sequence step with content."); setStep(2); return; }
-    setSaving(true); setError("");
-    try {
-      const r = await fetch("/api/heyreach/campaigns", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          actor: actorEmail, action: "create", projectId,
-          name: name.trim(),
-          linkedInAccountIds: Array.from(accountIds),
-          linkedInUserListId: Number(listId),
-          steps: cleanSteps.map((s) => ({ type: s.type, message: s.message, subject: s.subject, delayDays: s.delayDays })),
-          schedule, launch,
-        }),
-      });
-      const j = await r.json();
-      if (!r.ok) { setError(j.error || "Failed to create campaign"); return; }
-      if (launch && j.launched === false && j.launchError) { setError(`Campaign created but not launched: ${j.launchError}`); return; }
-      onCreated();
-    } catch { setError("Failed to create campaign"); } finally { setSaving(false); }
-  }
-
-  const needsMessage = (t: StepType) => t === "MESSAGE" || t === "INMAIL" || t === "CONNECTION_REQUEST";
-  const cur: WizStep = STEPS[step];
-
-  return (
-    <div className="bg-white border border-slate-200 rounded-2xl shadow-sm flex flex-col min-h-[78vh]">
-      <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 shrink-0"><ChevronLeft size={18} /></button>
-          <div className="min-w-0">
-            <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2">Create LinkedIn Campaign <LinkedInBadge /></h3>
-            <p className="text-[11.5px] text-slate-500 truncate">Step-by-step — LinkedIn outreach via HeyReach. Separate from Email campaigns.</p>
-          </div>
-        </div>
-        <button onClick={onClose} className="px-3 py-1.5 text-[12px] font-semibold text-slate-500 hover:text-slate-700 shrink-0">Cancel</button>
-      </div>
-
-      <div className="flex flex-1 min-h-0">
-          <div className="w-44 shrink-0 border-r border-slate-100 p-3 hidden sm:block">
-            {STEPS.map((s, i) => {
-              const active = i === step, done = i < step;
-              return (
-                <button key={s} onClick={() => go(i)} className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-[12.5px] mb-0.5 transition-colors ${active ? "bg-[#C94C1E]/10 text-[#C94C1E] font-semibold" : done ? "text-slate-700 hover:bg-slate-50" : "text-slate-400"}`}>
-                  <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${active ? "bg-[#C94C1E] text-white" : done ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-400"}`}>{done ? <Check size={11} /> : i + 1}</span>
-                  {s}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-5 min-w-0">
-            {loadingRes ? (
-              <div className="p-5 space-y-3" role="status" aria-live="polite"><div className="skln h-4 w-40 rounded" /><div className="skln h-24 rounded-xl" /><div className="skln h-24 rounded-xl" /><span className="sr-only">Loading</span></div>
-            ) : cur === "Setup" ? (
-              <div className="space-y-5">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Campaign name</label>
-                  <input value={name} onChange={(e) => setName(e.target.value)} maxLength={50} placeholder="e.g. Q3 BFSI Decision Makers" className="w-full px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Sender accounts <span className="font-normal normal-case text-slate-400">— the LinkedIn profiles that send</span></label>
-                  {senders.length === 0 ? (
-                    <p className="text-[12px] text-slate-400">No connected LinkedIn accounts found. Connect one in HeyReach first.</p>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-56 overflow-y-auto">
-                      {senders.map((s) => {
-                        const on = accountIds.has(s.id);
-                        return (
-                          <button key={s.id} onClick={() => setAccountIds((p) => { const n = new Set(p); if (n.has(s.id)) n.delete(s.id); else n.add(s.id); return n; })} className={`flex items-center gap-2 px-2.5 py-2 rounded-lg text-left border ${on ? "border-[#C94C1E] bg-[#C94C1E]/5" : "border-slate-200 hover:bg-slate-50"}`}>
-                            <span className={`w-4 h-4 rounded flex items-center justify-center shrink-0 ${on ? "bg-[#C94C1E] text-white" : "bg-slate-100 text-transparent"}`}><Check size={11} /></span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block text-[12.5px] font-medium text-slate-800 truncate">{s.name}</span>
-                              <span className="block text-[10.5px] text-slate-400 truncate">{s.authIsValid ? "Connected" : "Auth invalid"}{s.activeCampaigns ? ` · ${s.activeCampaigns} active` : ""}</span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : cur === "Leads" ? (
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Lead list</label>
-                  <select value={listId} onChange={(e) => setListId(e.target.value === "" ? "" : Number(e.target.value))} className="w-full px-3 py-2 text-[13px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]">
-                    <option value="">Select a lead list…</option>
-                    {lists.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.count} leads)</option>)}
-                  </select>
-                  <div className="flex items-center gap-2 mt-2">
-                    <input value={newListName} onChange={(e) => setNewListName(e.target.value)} placeholder="…or create a new empty list" className="flex-1 px-3 py-1.5 text-[12px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E]" />
-                    <button onClick={createList} disabled={creatingList || !newListName.trim()} className="px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{creatingList && <Loader2 size={12} className="animate-spin" />} Create list</button>
-                  </div>
-                </div>
-                <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
-                  <div className="px-3 py-2.5 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between gap-2 flex-wrap">
-                    <div className="min-w-0">
-                      <p className="text-[11.5px] font-semibold text-slate-700">Pick from your Verified Database <span className="font-normal text-slate-400">— only verified leads with a LinkedIn URL can be added</span></p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">Adding to {listId === "" ? "the selected list" : `“${selectedList?.name || "list"}” (${selectedList?.count ?? 0} now)`}{stagedWithUrl.length > 0 ? ` · ${stagedWithUrl.length} selected` : ""}{addMsg ? <span className="text-emerald-600 font-semibold"> · ✓ {addMsg}</span> : null}</p>
-                    </div>
-                    <button onClick={addLeads} disabled={addingLeads || listId === "" || stagedWithUrl.length === 0} className="px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5 shrink-0">{addingLeads ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Add {stagedWithUrl.length > 0 ? `${stagedWithUrl.length} ` : ""}to list</button>
-                  </div>
-                  <ClientLeadsPicker
-                    projectId={projectId}
-                    clientName=""
-                    actorEmail={actorEmail}
-                    verifiedOnly
-                    hideStats
-                    isAdmin
-                    pickMode={{ channel: "linkedin", onStage: onPickLeads, selectedEmails: stagedKeys, label: "Add to campaign" }}
-                  />
-                </div>
-              </div>
-            ) : cur === "Sequence" ? (
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Steps <span className="font-normal normal-case text-slate-400">— delays use a 3-hour minimum</span></label>
-                  <button onClick={() => setSteps((p) => [...p, { type: "MESSAGE", message: "", subject: "", delayDays: 1 }])} className="text-[11.5px] font-semibold text-[#C94C1E] inline-flex items-center gap-1 hover:underline"><Plus size={12} /> Add step</button>
-                </div>
-                <div className="space-y-2">
-                  {steps.map((s, i) => (
-                    <div key={i} className="border border-slate-200 rounded-lg p-2.5">
-                      <div className="flex items-center gap-2 mb-1.5">
-                        <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold flex items-center justify-center shrink-0">{i + 1}</span>
-                        <select value={s.type} onChange={(e) => setSteps((p) => p.map((x, j) => j === i ? { ...x, type: e.target.value as StepType } : x))} className="text-[12px] font-semibold bg-slate-50 border border-slate-200 rounded-md px-2 py-1 focus:outline-none">
-                          {(Object.keys(STEP_LABELS) as StepType[]).map((t) => <option key={t} value={t}>{STEP_LABELS[t]}</option>)}
-                        </select>
-                        <div className="flex items-center gap-1 text-[11.5px] text-slate-500 ml-auto">
-                          <span>wait</span>
-                          <input type="number" min={0} max={100} value={s.delayDays} onChange={(e) => setSteps((p) => p.map((x, j) => j === i ? { ...x, delayDays: Math.max(0, Number(e.target.value) || 0) } : x))} className="w-14 px-1.5 py-1 text-[12px] bg-slate-50 border border-slate-200 rounded-md text-center" />
-                          <span>days</span>
-                        </div>
-                        {steps.length > 1 && <button onClick={() => setSteps((p) => p.filter((_, j) => j !== i))} className="p-1 rounded text-slate-400 hover:text-red-500 hover:bg-red-50"><Trash2 size={13} /></button>}
-                      </div>
-                      {s.type === "INMAIL" && (
-                        <input value={s.subject} onChange={(e) => setSteps((p) => p.map((x, j) => j === i ? { ...x, subject: e.target.value } : x))} placeholder="InMail subject" className="w-full mb-1.5 px-2.5 py-1.5 text-[12.5px] bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:border-[#C94C1E]" />
-                      )}
-                      {needsMessage(s.type) && (
-                        <textarea value={s.message} onChange={(e) => setSteps((p) => p.map((x, j) => j === i ? { ...x, message: e.target.value } : x))} rows={2} placeholder={s.type === "CONNECTION_REQUEST" ? "Connection note (optional, max 300 chars). Use {{firstName}} etc." : "Message text. Use {{firstName}}, {{companyName}} variables."} className="w-full px-2.5 py-1.5 text-[12.5px] bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:border-[#C94C1E] resize-y" />
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : cur === "Schedule" ? (
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Sending window</label>
-                <div className="flex items-center gap-2 flex-wrap mb-3">
-                  <input type="time" value={schedule.dailyStartTime.slice(0, 5)} onChange={(e) => setSchedule((s) => ({ ...s, dailyStartTime: `${e.target.value}:00` }))} className="px-2.5 py-1.5 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none" />
-                  <span className="text-[12px] text-slate-400">to</span>
-                  <input type="time" value={schedule.dailyEndTime.slice(0, 5)} onChange={(e) => setSchedule((s) => ({ ...s, dailyEndTime: `${e.target.value}:00` }))} className="px-2.5 py-1.5 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none" />
-                  <input value={schedule.timeZoneId} onChange={(e) => setSchedule((s) => ({ ...s, timeZoneId: e.target.value }))} placeholder="IANA timezone" className="px-2.5 py-1.5 text-[12.5px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none w-44" />
-                </div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Active days</label>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {WEEKDAYS.map((d) => {
-                    const on = schedule[d.key];
-                    return <button key={d.key} onClick={() => setSchedule((s) => ({ ...s, [d.key]: !s[d.key] }))} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded-md border ${on ? "border-[#C94C1E] bg-[#C94C1E]/5 text-[#C94C1E]" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>{d.label}</button>;
-                  })}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3 text-[12.5px]">
-                <Row label="Campaign name" value={name || "—"} />
-                <Row label="Senders" value={`${accountIds.size} account(s)`} />
-                <Row label="Lead list" value={selectedList ? `${selectedList.name} (${selectedList.count} leads)` : "—"} warn={!selectedList || selectedList.count === 0 ? "Empty/None — campaign won’t run until it has leads" : ""} />
-                <Row label="Sequence" value={`${steps.length} step(s): ${steps.map((s) => STEP_LABELS[s.type]).join(" → ")}`} />
-                <Row label="Schedule" value={`${schedule.dailyStartTime.slice(0, 5)}–${schedule.dailyEndTime.slice(0, 5)} ${schedule.timeZoneId}, ${WEEKDAYS.filter((d) => schedule[d.key]).map((d) => d.label).join(", ") || "no days"}`} />
-                <label className="mt-2 flex items-center gap-2 text-[12.5px] font-medium text-slate-700 cursor-pointer rounded-lg border border-slate-200 p-3">
-                  <input type="checkbox" checked={launch} onChange={(e) => setLaunch(e.target.checked)} className="accent-[#C94C1E]" />
-                  Launch immediately after creating <span className="text-slate-400 font-normal">(otherwise saved as DRAFT to review in HeyReach)</span>
-                </label>
-              </div>
-            )}
-            {error && <p className="mt-3 text-[11.5px] text-red-500">{error}</p>}
-          </div>
-        </div>
-
-        <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between gap-2">
-          <button onClick={() => go(step - 1)} disabled={step === 0} className="px-3 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-40 inline-flex items-center gap-1"><ChevronLeft size={14} /> Back</button>
-          <span className="text-[11px] text-slate-400">Step {step + 1} of {STEPS.length}</span>
-          {step < STEPS.length - 1 ? (
-            <button onClick={() => go(step + 1)} className="px-4 py-2 text-sm font-medium text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg inline-flex items-center gap-1">Next <ChevronRight size={14} /></button>
-          ) : (
-            <button onClick={submit} disabled={saving || loadingRes} className="px-4 py-2 text-sm font-medium text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">{saving && <Loader2 size={13} className="animate-spin" />} {launch ? "Create & launch" : "Create campaign"}</button>
-          )}
-        </div>
-    </div>
-  );
-}
-
 function LiMini({ label, value, sub, accent }: { label: string; value: number; sub?: string; accent?: boolean }) {
   const muted = value === 0;
   const valueCls = muted ? "text-slate-400" : accent ? "text-emerald-600" : "text-slate-900";
@@ -792,17 +515,6 @@ function LiMini({ label, value, sub, accent }: { label: string; value: number; s
   );
 }
 
-function Row({ label, value, warn }: { label: string; value: string; warn?: string }) {
-  return (
-    <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2.5">
-      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 shrink-0 w-28">{label}</span>
-      <span className="text-right min-w-0">
-        <span className="block text-slate-800">{value}</span>
-        {warn && <span className="block text-[11px] text-amber-600 mt-0.5">{warn}</span>}
-      </span>
-    </div>
-  );
-}
 
 function DailyChart({ series }: { series: Array<{ date: string; connectionsSent: number; connectionsAccepted: number; replies: number }> }) {
   if (series.length === 0) return <div className="h-[160px] flex items-center justify-center text-[11.5px] text-slate-400">No activity in this range.</div>;
