@@ -337,7 +337,7 @@ export default function LoginPage() {
             panel while the form sat in a narrower column, which left it hanging off-axis;
             the mb-auto/my-auto pair then added dead height that forced a scrollbar. */}
         <div className="flex-1 flex flex-col overflow-y-auto">
-          <div className="w-full max-w-[460px] mx-auto px-6 sm:px-8 py-7 flex-1 flex flex-col">
+          <div className="w-full max-w-[460px] mx-auto px-6 sm:px-8 py-6 flex-1 flex flex-col">
 
             <header className="flex items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-2.5">
@@ -359,7 +359,7 @@ export default function LoginPage() {
               )}
             </header>
 
-            <div className="w-full flex-1 flex flex-col justify-center mt-10">
+            <div className="w-full flex-1 flex flex-col justify-center mt-8">
 
             {view === "login" && (
               <>
@@ -412,7 +412,7 @@ export default function LoginPage() {
                   </div>
                 </form>
 
-                <div className="relative my-5">
+                <div className="relative my-4">
                   <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-200" /></div>
                   <div className="relative flex justify-center"><span className="px-4 bg-white text-[11px] text-slate-400 uppercase tracking-[0.12em]">or continue with</span></div>
                 </div>
@@ -467,17 +467,19 @@ export default function LoginPage() {
                     </div>
                   )}
 
-                  <div className="space-y-1.5">
-                    <label className={labelClass}>Full Name</label>
-                    <input type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} placeholder="Enter your full name" required />
-                  </div>
-
-                  {signupKind === "enterprise" && (
+                  <div className={signupKind === "enterprise" ? "grid grid-cols-2 gap-3" : ""}>
                     <div className="space-y-1.5">
-                      <label className={labelClass}>Company Name</label>
-                      <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className={inputClass} placeholder="e.g. ABC Technologies" required />
+                      <label className={labelClass}>Full Name</label>
+                      <input type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} placeholder={signupKind === "enterprise" ? "Your name" : "Enter your full name"} required />
                     </div>
-                  )}
+
+                    {signupKind === "enterprise" && (
+                      <div className="space-y-1.5">
+                        <label className={labelClass}>Company Name</label>
+                        <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className={inputClass} placeholder="ABC Technologies" required />
+                      </div>
+                    )}
+                  </div>
 
                   <div className="space-y-1.5">
                     <label className={labelClass}>
@@ -542,7 +544,7 @@ export default function LoginPage() {
                   </button>
                 </form>
 
-                <div className="relative my-5">
+                <div className="relative my-4">
                   <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-200" /></div>
                   <div className="relative flex justify-center"><span className="px-4 bg-white text-[11px] text-slate-400 uppercase tracking-[0.12em]">or</span></div>
                 </div>
