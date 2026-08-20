@@ -91,14 +91,15 @@ const CARD_TONE: Record<string, { chip: string; bar: string }> = {
   rose: { chip: "bg-rose-100 text-rose-700", bar: "bg-rose-500" },
 };
 
+// The stages an operator actually works from. The intermediate enrichment steps
+// (Unverified ICP, Email Enrichment, Email Verified) were internal pipeline detail and
+// are no longer surfaced as filters; DNC is, because it is the one a user needs to see
+// and act on.
 const LEAD_CARDS: Array<{ key: string; label: string; tone: string; icon: ComponentType<{ size?: number; className?: string }>; clickable: boolean }> = [
-  { key: "verified_accounts", label: "Verified Accounts", tone: "emerald", icon: BadgeCheck, clickable: false },
   { key: "icp_in_progress", label: "ICP Enrichment in progress", tone: "amber", icon: Sparkles, clickable: true },
-  { key: "unverified_icp", label: "Unverified ICP", tone: "slate", icon: AlertTriangle, clickable: true },
-  { key: "email_enrichment", label: "Email Enrichment", tone: "sky", icon: Mail, clickable: true },
-  { key: "email_verified", label: "Email Verified", tone: "violet", icon: CheckCircle2, clickable: true },
   { key: "final", label: "Final Lead List", tone: "emerald", icon: ListChecks, clickable: true },
   { key: "junk", label: "Junk Leads", tone: "rose", icon: Trash2, clickable: true },
+  { key: "dnc", label: "DNC Leads", tone: "rose", icon: Ban, clickable: true },
 ];
 
 type LeadGoogleSheetMeta = {
@@ -134,7 +135,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const canRemoveVerified = authUser?.role === "superadmin";
   const isSuperadmin = authUser?.role === "superadmin";
   const canManageSheets = ["pod", "admin", "superadmin"].includes(authUser?.role || "");
-  const { data, loading, refreshing, error, refresh: fetchData } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
+  const { data, loading, refreshing, error, refresh: fetchData, mutate } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
   // All campaigns for this project (so the Campaign filter lists every campaign
   // associated with the client's accounts/leads — not only those on loaded rows).
   const [projectCampaignNames, setProjectCampaignNames] = useState<string[]>([]);
@@ -314,6 +315,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     };
     const matchesStage = (r: LeadRow): boolean => {
       if (stageFilter === "all") return true;
+      // DNC is not an enrichment stage — it is a state reached from the lead, its
+      // account, or its replies, so it is matched the same way the badge decides it.
+      if (stageFilter === "dnc") return !!(r.leadDnc || r.accountDnc || r.inboxDnc);
       const s = r.stage || "icp_in_progress";
       if (stageFilter === "icp_in_progress") return s === "icp_in_progress" && !!r.accountVerified;
       return s === stageFilter;
@@ -936,9 +940,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
 
       {!hideStats && (
       <FlipStats kind="leads" projectId={projectId} actor={actorEmail}>
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           {LEAD_CARDS.map((card) => {
-            const value = card.key === "verified_accounts" ? (data?.verifiedAccounts ?? 0) : (data?.stageCounts?.[card.key] ?? 0);
+            const value = data?.stageCounts?.[card.key] ?? 0;
             const pct = rows.length ? Math.round((value / rows.length) * 100) : 0;
             const t = CARD_TONE[card.tone] || CARD_TONE.slate;
             const Icon = card.icon;
@@ -947,11 +951,11 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               <>
                 <div className="flex items-start justify-between">
                   <span className={`w-8 h-8 rounded-md flex items-center justify-center ${t.chip}`}><Icon size={15} /></span>
-                  <span className="text-[11px] font-semibold text-slate-400">{card.key === "verified_accounts" ? "" : `${pct}%`}</span>
+                  <span className="text-[11px] font-semibold text-slate-400">{`${pct}%`}</span>
                 </div>
                 <p className="text-[26px] font-bold text-slate-900 mt-2 tabular-nums leading-none">{value.toLocaleString()}</p>
                 <p className="text-[11.5px] font-semibold text-slate-500 mt-1 truncate" title={card.label}>{card.label}</p>
-                <div className="mt-2.5 h-1 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${t.bar}`} style={{ width: `${Math.min(100, card.key === "verified_accounts" ? 100 : pct)}%` }} /></div>
+                <div className="mt-2.5 h-1 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${t.bar}`} style={{ width: `${Math.min(100, pct)}%` }} /></div>
               </>
             );
             return card.clickable ? (
@@ -1139,7 +1143,27 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             const res = await fetch("/api/leads/edit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, rowId: editLead.id, updates }) });
             const j = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(j.error || "Save failed");
-            await fetchData();
+            // Patch just the edited row from the server's response.
+            //
+            // Refetching the whole list here is what emptied the table: an edit kicks off
+            // an account re-link in the background, and a list read landing inside that
+            // window sees a half-rebuilt account set — so every column came back blank
+            // until the user hit refresh. The edit already returns the saved row, so
+            // there is nothing to go back for.
+            const savedId = editLead.id;
+            const savedExtras = (j.extras || {}) as Record<string, string>;
+            mutate((prev) => {
+              if (!prev) return prev as unknown as LeadListResponse;
+              return {
+                ...prev,
+                rows: (prev.rows || []).map((r) =>
+                  String(r.id) === String(savedId) ? { ...r, ...savedExtras, extras: savedExtras } : r,
+                ),
+              };
+            });
+            // Only when the edit could change which ACCOUNT a lead belongs to is a
+            // reload warranted, and even then it waits for the re-link to settle.
+            if (j.relinked) window.setTimeout(() => { void fetchData(); }, 2500);
           }}
           onClose={() => setEditLead(null)}
         />
