@@ -141,7 +141,7 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
       {/* Says what this view is. Once a seed is entered the screen is just a list of
           accounts, which is indistinguishable from the Accounts tab without a label. */}
       <div className="flex items-center gap-2.5">
-        <span className="w-9 h-9 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center shrink-0">
+        <span className="w-9 h-9 rounded-xl bg-[#6800FF]/10 text-[#6800FF] flex items-center justify-center shrink-0">
           <Layers size={17} />
         </span>
         <div className="min-w-0">

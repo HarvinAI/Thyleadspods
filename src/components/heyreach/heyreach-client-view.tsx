@@ -215,7 +215,7 @@ export function HeyReachWorkspace({ projectId, clientName = "", actorEmail, canM
     return (
       <div className="space-y-4">
         <div className="flex items-center gap-2.5">
-          <span className="w-8 h-8 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center"><Users size={16} /></span>
+          <span className="w-8 h-8 rounded-xl bg-[#6800FF]/10 text-[#6800FF] flex items-center justify-center"><Users size={16} /></span>
           <div>
             <h2 className="text-[15px] font-bold text-slate-900 flex items-center gap-2">LinkedIn <LinkedInBadge /></h2>
             <p className="text-[11.5px] text-slate-500">Outreach sent from LinkedIn sender accounts — separate from Email campaigns.</p>
@@ -232,7 +232,7 @@ export function HeyReachWorkspace({ projectId, clientName = "", actorEmail, canM
           {canManage ? (
             <button
               onClick={() => { setCampaignsMounted(true); setView("campaigns"); setStarting(true); }}
-              className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"
+              className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"
             >
               <Plus size={14} /> Start the first LinkedIn campaign
             </button>
