@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { AGENCY_PROJECTS } from "@/lib/agency-scope";
 import { actorTabAccess } from "@/lib/admin-tab-access";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
@@ -103,7 +104,7 @@ export async function GET(req: NextRequest) {
   // Client + campaign facets need a full-collection aggregation that rarely changes.
   // Cache it (in-memory, single-flight) so polling requests don't recompute it every time.
   const { campaignsWithClient, clientsFacet } = await wrap("inbox-facets", 60_000, async () => {
-    const projects = await Project.find({}).select("clientName").lean<Array<{ clientName?: string }>>();
+    const projects = await Project.find(AGENCY_PROJECTS).select("clientName").lean<Array<{ clientName?: string }>>();
     const clientKeywords = Array.from(new Map(
       projects
         .map((p) => (p.clientName || "").trim())

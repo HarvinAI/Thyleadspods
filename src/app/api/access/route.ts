@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { AGENCY_PROJECTS } from "@/lib/agency-scope";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest) {
       .select("name email role projectId accessTabs clientAccess canViewAllAttendance")
       .sort({ role: 1, name: 1 })
       .lean<Array<{ name?: string; email?: string; role?: string; projectId?: string; accessTabs?: string[]; clientAccess?: Record<string, string>; canViewAllAttendance?: boolean }>>(),
-    Project.find({}).select("id clientName clientPortalTabs").sort({ clientName: 1 }).lean<Array<{ id: string; clientName?: string; clientPortalTabs?: string[] }>>(),
+    Project.find(AGENCY_PROJECTS).select("id clientName clientPortalTabs").sort({ clientName: 1 }).lean<Array<{ id: string; clientName?: string; clientPortalTabs?: string[] }>>(),
   ]);
 
   return NextResponse.json({

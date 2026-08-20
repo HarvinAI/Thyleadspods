@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { AGENCY_PROJECTS } from "@/lib/agency-scope";
 import { actorTabAccess } from "@/lib/admin-tab-access";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
@@ -88,7 +89,7 @@ async function composeTemplateLibrary(): Promise<TemplateLibraryPayload> {
   await connectDB();
   const [templates, projects] = await Promise.all([
     Template.find({}).sort({ updatedAt: -1 }).lean<TemplateDoc[]>(),
-    Project.find({}).select("id clientName clientId").lean<{ id: string; clientName?: string; clientId?: string }[]>(),
+    Project.find(AGENCY_PROJECTS).select("id clientName clientId").lean<{ id: string; clientName?: string; clientId?: string }[]>(),
   ]);
 
   const projectMap = new Map<string, { id: string; clientName: string; clientId: string }>();

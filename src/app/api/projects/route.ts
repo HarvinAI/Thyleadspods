@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { AGENCY_PROJECTS } from "@/lib/agency-scope";
 import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
 import UserModel from "@/lib/models/user";
@@ -22,7 +23,11 @@ async function actorRole(email: string): Promise<string> {
 
 export async function GET() {
   await connectDB();
-  const projects = await Project.find({}).sort({ id: 1 }).lean<ProjectDoc[]>();
+  // Only the agency's own clients. A project carrying a companyId belongs to an enterprise
+  // workspace, and stage shares this database with production — so a company seeded there
+  // (ABC Technologies' SDRs) surfaced here as if they were our clients. Agency rows predate
+  // the field entirely, hence matching on absent/empty rather than on a value.
+  const projects = await Project.find(AGENCY_PROJECTS).sort({ id: 1 }).lean<ProjectDoc[]>();
   // Backfill: any project that's missing a portal user gets one provisioned now.
   // Cheap when everything's already provisioned (single indexed lookup per project).
   await Promise.all(

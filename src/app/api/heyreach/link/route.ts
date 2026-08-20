@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { agencyScoped } from "@/lib/agency-scope";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
   await connectDB();
   const [links, projects] = await Promise.all([
     HeyreachLink.find({}).select("projectId campaignIds").lean<Array<{ projectId: string; campaignIds: number[] }>>(),
-    Project.find({ archived: { $ne: true } }).select("id clientName").sort({ clientName: 1 }).lean<Array<{ id: string; clientName?: string }>>(),
+    Project.find(agencyScoped({ archived: { $ne: true } })).select("id clientName").sort({ clientName: 1 }).lean<Array<{ id: string; clientName?: string }>>(),
   ]);
   const campaigns = heyreachConfigured()
     ? await wrap("heyreach-all-campaigns", 60_000, () => heyreachAllCampaigns())
