@@ -740,7 +740,7 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "linkedin-campaigns" && projectId && (
-          <HeyReachWorkspace projectId={projectId} actorEmail={user.email} canManage={canWrite} />
+          <HeyReachWorkspace projectId={projectId} clientName={project?.clientName || ""} actorEmail={user.email} canManage={canWrite} />
         )}
 
         {safeTab === "meetings" && (
