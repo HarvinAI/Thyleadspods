@@ -47,27 +47,28 @@ function scorePassword(pw: string, minLen: number): { level: 0 | 1 | 2; label: s
     (/[0-9]/.test(pw) ? 1 : 0) + (/[^A-Za-z0-9]/.test(pw) ? 1 : 0);
 
   // Too short to be anything else, no matter how varied the characters are.
-  if (pw.length < minLen) return { level: 0, label: "Weak", hint: `At least ${minLen} characters` };
+  if (pw.length < minLen) return { level: 0, label: "Weak", hint: `Min ${minLen} characters` };
   if (long && classes >= 3) return { level: 2, label: "Strong", hint: "Good to go" };
-  if (pw.length >= minLen + 2 && classes >= 2) return { level: 1, label: "Medium", hint: "Add length or a symbol to strengthen" };
-  return { level: 0, label: "Weak", hint: "Mix upper, lower, a number and a symbol" };
+  if (pw.length >= minLen + 2 && classes >= 2) return { level: 1, label: "Medium", hint: "Add length" };
+  return { level: 0, label: "Weak", hint: "Add variety" };
 }
 
 function StrengthMeter({ password, minLen }: { password: string; minLen: number }) {
-  if (!password) return null;
   const { level, label, hint } = scorePassword(password, minLen);
   const tone = ["text-red-600", "text-amber-600", "text-emerald-600"][level];
   const fill = ["bg-red-500", "bg-amber-500", "bg-emerald-500"][level];
   return (
-    <div className="pt-1.5 space-y-1">
+    <div className="pt-1.5 space-y-1 min-h-[30px]">
       <div className="flex items-center gap-1" aria-hidden="true">
         {[0, 1, 2].map((i) => (
-          <span key={i} className={`h-1 flex-1 rounded-full transition-colors ${i <= level ? fill : "bg-slate-200"}`} />
+          <span key={i} className={`h-1 flex-1 rounded-full transition-colors ${password && i <= level ? fill : "bg-slate-200"}`} />
         ))}
       </div>
-      <p className={`text-[11px] font-medium ${tone}`} aria-live="polite">
-        {label}<span className="text-slate-400 font-normal"> · {hint}</span>
-      </p>
+      {!!password && (
+        <p className={`text-[11px] font-medium truncate ${tone}`} aria-live="polite">
+          {label}<span className="text-slate-400 font-normal"> · {hint}</span>
+        </p>
+      )}
     </div>
   );
 }
@@ -493,7 +494,7 @@ export default function LoginPage() {
                           value={password}
                           onChange={(e) => { setPassword(e.target.value); setError(""); }}
                           className={`${inputClass} pr-11`}
-                          placeholder={`Min ${minPasswordLen} characters`}
+                          placeholder={`Min ${minPasswordLen} chars`}
                           required
                         />
                         <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors">
@@ -512,13 +513,15 @@ export default function LoginPage() {
                         placeholder="Re-enter password"
                         required
                       />
-                      {!!confirmPassword && (
-                        <p className={`text-[11px] font-medium flex items-center gap-1 pt-0.5 ${passwordsMatch ? "text-emerald-600" : "text-red-600"}`} aria-live="polite">
-                          {passwordsMatch
-                            ? <><CheckCircle2 size={12} className="shrink-0" /> Passwords match</>
-                            : <><AlertCircle size={12} className="shrink-0" /> Passwords do not match</>}
-                        </p>
-                      )}
+                      <div className="pt-1.5 min-h-[30px]">
+                        {!!confirmPassword && (
+                          <p className={`text-[11px] font-medium flex items-center gap-1 ${passwordsMatch ? "text-emerald-600" : "text-red-600"}`} aria-live="polite">
+                            {passwordsMatch
+                              ? <><CheckCircle2 size={12} className="shrink-0" /> Passwords match</>
+                              : <><AlertCircle size={12} className="shrink-0" /> Passwords don&apos;t match</>}
+                          </p>
+                        )}
+                      </div>
                     </div>
                   </div>
 
