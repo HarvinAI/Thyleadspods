@@ -470,7 +470,11 @@ export default function LoginPage() {
                 {/* Logo-only and side by side: the provider mark is the recognisable part,
                     and two full-width buttons would out-weigh the form's own action. */}
                 <div className="flex items-center justify-center gap-3">
+                  {/* Google renders its own widget; its logo arrives as an SVG with no
+                      intrinsic size, which our flex context collapses to 0×0 — hence the
+                      explicit sizing here rather than an empty circle. */}
                   {!!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
+                    <div className="gsi-icon-fix">
                     <GoogleLogin
                       onSuccess={handleGoogleSuccess}
                       onError={() => setError("Google sign-in failed")}
@@ -479,6 +483,7 @@ export default function LoginPage() {
                       type="icon"
                       shape="circle"
                     />
+                    </div>
                   )}
                   <MicrosoftIconButton onClick={handleMicrosoft} disabled={loading} />
                 </div>

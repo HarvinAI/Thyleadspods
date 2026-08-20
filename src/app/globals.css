@@ -116,3 +116,11 @@ body {
 .reply-editor b, .reply-editor strong { font-weight: 700; }
 .reply-editor i, .reply-editor em { font-style: italic; }
 .reply-editor u { text-decoration: underline; }
+
+/* Google's sign-in widget ships its logo as an SVG with no width/height attributes.
+   Inside a flex row that resolves to 0×0, which renders as an empty circle where the
+   mark should be. Sized here because the widget's own markup is not ours to change. */
+.gsi-icon-fix svg {
+  width: 18px;
+  height: 18px;
+}
