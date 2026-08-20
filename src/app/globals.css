@@ -120,7 +120,24 @@ body {
 /* Google's sign-in widget ships its logo as an SVG with no width/height attributes.
    Inside a flex row that resolves to 0×0, which renders as an empty circle where the
    mark should be. Sized here because the widget's own markup is not ours to change. */
+/* Google's icon button, made to match the Microsoft one beside it.
+   Their widget ships the mark as an SVG with no intrinsic dimensions, and lays it out
+   in nested boxes that leave it sitting on the bottom edge — 20px of space above it and
+   2px below, inside a 40px button. Rather than fight that internal structure, the mark
+   is sized and centred against the wrapper itself; pointer-events stay off it so the
+   click always lands on Google's own button underneath. */
+.gsi-icon-fix {
+  position: relative;
+  width: 40px;
+  height: 40px;
+}
+
 .gsi-icon-fix svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   width: 18px;
   height: 18px;
+  pointer-events: none;
 }

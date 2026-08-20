@@ -7,18 +7,7 @@ import { GoogleLogin } from "@react-oauth/google";
 
 type View = "login" | "register" | "forgot" | "otp" | "reset" | "success";
 
-function MicrosoftButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
-  if (!process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID) return null;
-  return (
-    <button type="button" onClick={onClick} disabled={disabled} className="mt-3 w-full flex items-center justify-center gap-2.5 py-3 bg-white border border-slate-300 rounded-full text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 transition-colors">
-      <svg width="18" height="18" viewBox="0 0 23 23" aria-hidden="true"><path fill="#f25022" d="M1 1h10v10H1z" /><path fill="#7fba00" d="M12 1h10v10H12z" /><path fill="#00a4ef" d="M1 12h10v10H1z" /><path fill="#ffb900" d="M12 12h10v10H12z" /></svg>
-      {label}
-    </button>
-  );
-}
-
-
-/** Square, logo-only provider button — paired with Google's icon variant. */
+/** Round, logo-only provider button — paired with Google's icon variant at the same 40px. */
 function MicrosoftIconButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
   if (!process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID) return null;
   return (
@@ -28,7 +17,7 @@ function MicrosoftIconButton({ onClick, disabled }: { onClick: () => void; disab
       disabled={disabled}
       title="Continue with Microsoft"
       aria-label="Continue with Microsoft"
-      className="w-[52px] h-[40px] flex items-center justify-center bg-white border border-slate-300 rounded-full hover:bg-slate-50 hover:border-slate-400 disabled:opacity-60 transition-colors"
+      className="w-10 h-10 flex items-center justify-center bg-white border border-slate-300 rounded-full hover:bg-slate-50 hover:border-slate-400 disabled:opacity-60 transition-colors"
     >
       <svg width="18" height="18" viewBox="0 0 23 23" aria-hidden="true"><path fill="#f25022" d="M1 1h10v10H1z" /><path fill="#7fba00" d="M12 1h10v10H12z" /><path fill="#00a4ef" d="M1 12h10v10H1z" /><path fill="#ffb900" d="M12 12h10v10H12z" /></svg>
     </button>
@@ -69,6 +58,36 @@ function StrengthMeter({ password, minLen }: { password: string; minLen: number 
           {label}<span className="text-slate-400 font-normal"> · {hint}</span>
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * The two providers, identical on both views. They were a full-width labelled pair on
+ * sign-in and a logo-only pair on sign-up, which read as two different pages; one
+ * component now serves both so they keep the same shape, size and placement.
+ */
+function ProviderRow({ onGoogle, onGoogleError, onMicrosoft, disabled }: {
+  onGoogle: (r: { credential?: string }) => void;
+  onGoogleError: () => void;
+  onMicrosoft: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-center gap-3">
+      {!!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
+        <div className="gsi-icon-fix">
+          <GoogleLogin
+            onSuccess={onGoogle}
+            onError={onGoogleError}
+            theme="outline"
+            size="large"
+            type="icon"
+            shape="circle"
+          />
+        </div>
+      )}
+      <MicrosoftIconButton onClick={onMicrosoft} disabled={disabled} />
     </div>
   );
 }
@@ -293,10 +312,12 @@ export default function LoginPage() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
 
           <div className="relative z-10 flex items-center gap-4">
-            <span className="text-white/90 text-xs font-semibold tracking-[0.2em] uppercase">
+            {/* Beige rather than white: the panel behind it is ember and violet, and a
+                pure white mark sits outside that range instead of belonging to it. */}
+            <span className="text-[#EADFC8] text-lg font-semibold tracking-[0.22em] uppercase">
               Harvin
             </span>
-            <div className="h-[1px] w-12 bg-white/40" />
+            <div className="h-[1px] w-12 bg-[#EADFC8]/40" />
           </div>
 
           <div className="relative z-10 mb-8">
@@ -316,7 +337,7 @@ export default function LoginPage() {
             panel while the form sat in a narrower column, which left it hanging off-axis;
             the mb-auto/my-auto pair then added dead height that forced a scrollbar. */}
         <div className="flex-1 flex flex-col overflow-y-auto">
-          <div className="w-full max-w-[400px] mx-auto px-6 sm:px-8 py-7 lg:py-9 flex-1 flex flex-col">
+          <div className="w-full max-w-[440px] mx-auto px-6 sm:px-8 py-7 lg:py-9 flex-1 flex flex-col">
 
             <header className="flex items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-2.5">
@@ -393,24 +414,15 @@ export default function LoginPage() {
 
                 <div className="relative my-6">
                   <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-200" /></div>
-                  <div className="relative flex justify-center"><span className="px-4 bg-white text-xs text-slate-400 uppercase tracking-wider">or continue with</span></div>
+                  <div className="relative flex justify-center"><span className="px-4 bg-white text-[11px] text-slate-400 uppercase tracking-[0.12em]">or continue with</span></div>
                 </div>
 
-                {!!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
-                  <div className="flex justify-center">
-                    <GoogleLogin
-                      onSuccess={handleGoogleSuccess}
-                      onError={() => setError("Google sign-in failed")}
-                      theme="outline"
-                      size="large"
-                      width="336"
-                      text="signin_with"
-                      shape="pill"
-                    />
-                  </div>
-                )}
-
-                <MicrosoftButton label="Sign in with Microsoft" onClick={handleMicrosoft} disabled={loading} />
+                <ProviderRow
+                  onGoogle={handleGoogleSuccess}
+                  onGoogleError={() => setError("Google sign-in failed")}
+                  onMicrosoft={handleMicrosoft}
+                  disabled={loading}
+                />
 
               </>
             )}
@@ -535,26 +547,12 @@ export default function LoginPage() {
                   <div className="relative flex justify-center"><span className="px-4 bg-white text-[11px] text-slate-400 uppercase tracking-[0.12em]">or</span></div>
                 </div>
 
-                {/* Logo-only and side by side: the provider mark is the recognisable part,
-                    and two full-width buttons would out-weigh the form's own action. */}
-                <div className="flex items-center justify-center gap-3">
-                  {/* Google renders its own widget; its logo arrives as an SVG with no
-                      intrinsic size, which our flex context collapses to 0×0 — hence the
-                      explicit sizing here rather than an empty circle. */}
-                  {!!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
-                    <div className="gsi-icon-fix">
-                    <GoogleLogin
-                      onSuccess={handleGoogleSuccess}
-                      onError={() => setError("Google sign-in failed")}
-                      theme="outline"
-                      size="large"
-                      type="icon"
-                      shape="circle"
-                    />
-                    </div>
-                  )}
-                  <MicrosoftIconButton onClick={handleMicrosoft} disabled={loading} />
-                </div>
+                <ProviderRow
+                  onGoogle={handleGoogleSuccess}
+                  onGoogleError={() => setError("Google sign-in failed")}
+                  onMicrosoft={handleMicrosoft}
+                  disabled={loading}
+                />
               </>
             )}
 
