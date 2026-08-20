@@ -289,14 +289,14 @@ export default function LoginPage() {
   const minPasswordLen = signupKind === "enterprise" ? 8 : 6;
   const passwordsMatch = !!confirmPassword && password === confirmPassword;
 
-  const inputClass = "w-full px-4 py-3 bg-[#F7F7F9] border border-transparent rounded-xl text-[14px] text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#C94C1E]/40 focus:ring-4 focus:ring-[#C94C1E]/10 transition-all";
+  const inputClass = "w-full px-4 py-3.5 bg-[#F7F7F9] border border-transparent rounded-xl text-[14px] text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#C94C1E]/40 focus:ring-4 focus:ring-[#C94C1E]/10 transition-all";
   const labelClass = "block text-[13px] font-medium text-slate-700";
 
   return (
-    <div className="min-h-screen w-full bg-[#0D0D0C] p-4 sm:p-5 lg:p-6 flex items-center justify-center font-sans">
-      <div className="w-full max-w-[1400px] max-h-[calc(100vh-3rem)] bg-white rounded-[2.5rem] flex overflow-hidden shadow-2xl relative">
+    <div className="min-h-screen w-full bg-[#0D0D0C] p-4 sm:p-6 lg:p-8 flex items-center justify-center font-sans">
+      <div className="w-full max-w-[1400px] h-[92vh] min-h-[700px] bg-white rounded-[2.5rem] flex overflow-hidden shadow-2xl relative">
 
-        <div className="hidden lg:flex lg:w-[48%] min-h-[560px] relative m-3 rounded-[2rem] overflow-hidden flex-col justify-between p-12 bg-[#0a0014]">
+        <div className="hidden lg:flex lg:w-[48%] relative m-3 rounded-[2rem] overflow-hidden flex-col justify-between p-12 bg-[#0a0014]">
           <div
             className="absolute inset-0"
             style={{
@@ -337,7 +337,7 @@ export default function LoginPage() {
             panel while the form sat in a narrower column, which left it hanging off-axis;
             the mb-auto/my-auto pair then added dead height that forced a scrollbar. */}
         <div className="flex-1 flex flex-col overflow-y-auto">
-          <div className="w-full max-w-[440px] mx-auto px-6 sm:px-8 py-7 flex-1 flex flex-col">
+          <div className="w-full max-w-[460px] mx-auto px-6 sm:px-8 py-7 flex-1 flex flex-col">
 
             <header className="flex items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-2.5">
@@ -359,12 +359,12 @@ export default function LoginPage() {
               )}
             </header>
 
-            <div className="w-full mt-10">
+            <div className="w-full flex-1 flex flex-col justify-center mt-10">
 
             {view === "login" && (
               <>
                 <div className="mb-6">
-                  <h2 className="text-[1.875rem] font-serif text-slate-900 tracking-tight mb-1.5">Welcome back</h2>
+                  <h2 className="text-[2.125rem] font-serif text-slate-900 tracking-tight mb-2">Welcome back</h2>
                   <p className="text-slate-500 text-[13.5px] font-light">Sign in to your Harvin workspace.</p>
                 </div>
 
@@ -406,7 +406,7 @@ export default function LoginPage() {
                   </div>
 
                   <div className="pt-1">
-                    <button type="submit" disabled={loading} className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 disabled:shadow-none text-white text-sm font-semibold rounded-xl transition-colors shadow-[0_4px_14px_0_rgba(201,76,30,0.25)] flex items-center justify-center gap-2">
+                    <button type="submit" disabled={loading} className="w-full py-3.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 disabled:shadow-none text-white text-sm font-semibold rounded-xl transition-colors shadow-[0_4px_14px_0_rgba(201,76,30,0.25)] flex items-center justify-center gap-2">
                       {loading ? <><Loader2 size={16} className="animate-spin" /> Signing in...</> : "Sign In"}
                     </button>
                   </div>
@@ -430,7 +430,7 @@ export default function LoginPage() {
             {view === "register" && (
               <>
                 <div className="mb-6">
-                  <h2 className="text-[1.875rem] font-serif text-slate-900 tracking-tight mb-1.5">Create account</h2>
+                  <h2 className="text-[2.125rem] font-serif text-slate-900 tracking-tight mb-2">Create account</h2>
                   <p className="text-slate-500 text-[13.5px] font-light">
                     {signupKind === "enterprise" ? "Set up your company workspace." : "Run outbound for your clients from one cockpit."}
                   </p>
@@ -537,7 +537,7 @@ export default function LoginPage() {
                     </div>
                   </div>
 
-                  <button type="submit" disabled={loading || (!!confirmPassword && !passwordsMatch)} className="w-full py-3 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 disabled:shadow-none text-white text-sm font-semibold rounded-xl transition-colors mt-1 flex items-center justify-center gap-2 shadow-[0_4px_14px_0_rgba(201,76,30,0.25)]">
+                  <button type="submit" disabled={loading || (!!confirmPassword && !passwordsMatch)} className="w-full py-3.5 bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 disabled:shadow-none text-white text-sm font-semibold rounded-xl transition-colors mt-1 flex items-center justify-center gap-2 shadow-[0_4px_14px_0_rgba(201,76,30,0.25)]">
                     {loading ? <><Loader2 size={16} className="animate-spin" /> Creating account...</> : "Create Account"}
                   </button>
                 </form>
