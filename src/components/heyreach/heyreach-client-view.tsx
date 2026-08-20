@@ -209,22 +209,39 @@ export function HeyReachWorkspace({ projectId, actorEmail, canManage = false, in
   // short-circuiting and the real workspace (which owns the wizard) can mount.
   const [starting, setStarting] = useState(false);
 
-  // Nothing has ever run on LinkedIn for this client. Someone who can start one still
-  // needs a way in; everyone else gets an empty tab rather than empty scaffolding.
+  // Nothing has ever run on LinkedIn for this client. Say so plainly: a blank tab reads
+  // as a page that failed to load, and the metrics scaffolding it replaced (four zeroed
+  // cards, a flat chart) read as a campaign performing terribly. Neither is true — there
+  // is simply nothing here yet, and that is worth stating.
   if (!loading && !active && !starting) {
-    if (!canManage) return null;
     return (
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="space-y-4">
         <div className="flex items-center gap-2.5">
           <span className="w-8 h-8 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center"><Users size={16} /></span>
           <div>
-            <h2 className="text-[15px] font-bold text-slate-900">LinkedIn</h2>
-            <p className="text-[11.5px] text-slate-500">No LinkedIn campaigns for this client yet.</p>
+            <h2 className="text-[15px] font-bold text-slate-900 flex items-center gap-2">LinkedIn <LinkedInBadge /></h2>
+            <p className="text-[11.5px] text-slate-500">Outreach sent from LinkedIn sender accounts — separate from Email campaigns.</p>
           </div>
         </div>
-        <button onClick={() => { setCampaignsMounted(true); setView("campaigns"); setStarting(true); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg">
-          <Plus size={13} /> New LinkedIn campaign
-        </button>
+
+        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
+          <span className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 inline-flex items-center justify-center"><Users size={22} /></span>
+          <h3 className="text-[15px] font-bold text-slate-800 mt-3.5">No LinkedIn campaigns yet</h3>
+          <p className="text-[12.5px] text-slate-500 mt-1.5 max-w-md mx-auto leading-relaxed">
+            This client has no LinkedIn campaign running, and none has run in the past. There are no
+            connections, replies or interested leads to report because nothing has been sent yet.
+          </p>
+          {canManage ? (
+            <button
+              onClick={() => { setCampaignsMounted(true); setView("campaigns"); setStarting(true); }}
+              className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"
+            >
+              <Plus size={14} /> Start the first LinkedIn campaign
+            </button>
+          ) : (
+            <p className="mt-4 text-[11.5px] text-slate-400">Your account manager will set one up when LinkedIn outreach begins.</p>
+          )}
+        </div>
       </div>
     );
   }
