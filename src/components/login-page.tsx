@@ -47,7 +47,7 @@ function StrengthMeter({ password, minLen }: { password: string; minLen: number 
   const tone = ["text-red-600", "text-amber-600", "text-emerald-600"][level];
   const fill = ["bg-red-500", "bg-amber-500", "bg-emerald-500"][level];
   return (
-    <div className="pt-1.5 space-y-1 min-h-[30px]">
+    <div className="pt-1 space-y-1 min-h-[26px]">
       <div className="flex items-center gap-1" aria-hidden="true">
         {[0, 1, 2].map((i) => (
           <span key={i} className={`h-1 flex-1 rounded-full transition-colors ${password && i <= level ? fill : "bg-slate-200"}`} />
@@ -294,7 +294,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen w-full bg-[#0D0D0C] p-4 sm:p-6 lg:p-8 flex items-center justify-center font-sans">
-      <div className="w-full max-w-[1400px] h-[90vh] min-h-[700px] bg-white rounded-[2.5rem] flex overflow-hidden shadow-2xl relative">
+      <div className="w-full max-w-[1400px] h-[92vh] min-h-[680px] bg-white rounded-[2.5rem] flex overflow-hidden shadow-2xl relative">
 
         <div className="hidden lg:flex lg:w-[48%] relative m-3 rounded-[2rem] overflow-hidden flex-col justify-between p-12 bg-[#0a0014]">
           <div
@@ -337,7 +337,7 @@ export default function LoginPage() {
             panel while the form sat in a narrower column, which left it hanging off-axis;
             the mb-auto/my-auto pair then added dead height that forced a scrollbar. */}
         <div className="flex-1 flex flex-col overflow-y-auto">
-          <div className="w-full max-w-[440px] mx-auto px-6 sm:px-8 py-7 lg:py-9 flex-1 flex flex-col">
+          <div className="w-full max-w-[440px] mx-auto px-6 sm:px-8 py-5 lg:py-6 flex-1 flex flex-col">
 
             <header className="flex items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-2.5">
@@ -359,11 +359,11 @@ export default function LoginPage() {
               )}
             </header>
 
-            <div className="w-full flex-1 flex flex-col justify-center py-7">
+            <div className="w-full flex-1 flex flex-col justify-center py-4">
 
             {view === "login" && (
               <>
-                <div className="mb-7">
+                <div className="mb-6">
                   <h2 className="text-[2rem] font-serif text-slate-900 tracking-tight mb-1.5">Welcome back</h2>
                   <p className="text-slate-500 text-[13.5px] font-light">Sign in to your Harvin workspace.</p>
                 </div>
@@ -429,8 +429,8 @@ export default function LoginPage() {
 
             {view === "register" && (
               <>
-                <div className="mb-5">
-                  <h2 className="text-[2rem] font-serif text-slate-900 tracking-tight mb-1.5">Create account</h2>
+                <div className="mb-4">
+                  <h2 className="text-[1.75rem] font-serif text-slate-900 tracking-tight mb-1">Create account</h2>
                   <p className="text-slate-500 text-[13.5px] font-light">
                     {signupKind === "enterprise" ? "Set up your company workspace." : "Run outbound for your clients from one cockpit."}
                   </p>
@@ -439,7 +439,7 @@ export default function LoginPage() {
                 {/* A segmented control rather than two outlined buttons: this is one
                     choice with two settings, and the pill reads that way at a glance
                     instead of looking like two separate calls to action. */}
-                <div className="grid grid-cols-2 gap-1 p-1 bg-[#F4F4F6] rounded-xl mb-5">
+                <div className="grid grid-cols-2 gap-1 p-1 bg-[#F4F4F6] rounded-xl mb-4">
                   {([
                     { key: "agency" as const, label: "Agency", hint: "We run outbound for clients" },
                     { key: "enterprise" as const, label: "Enterprise", hint: "We run our own outbound" },
@@ -460,7 +460,7 @@ export default function LoginPage() {
                   ))}
                 </div>
 
-                <form onSubmit={handleRegister} className="space-y-3.5">
+                <form onSubmit={handleRegister} className="space-y-3">
                   {error && (
                     <div className="flex items-center gap-2 px-4 py-3 bg-red-50 border border-red-100 rounded-xl text-red-600 text-sm">
                       <AlertCircle size={16} className="shrink-0" /> {error}
@@ -525,7 +525,7 @@ export default function LoginPage() {
                         placeholder="Re-enter password"
                         required
                       />
-                      <div className="pt-1.5 min-h-[30px]">
+                      <div className="pt-1 min-h-[26px]">
                         {!!confirmPassword && (
                           <p className={`text-[11px] font-medium flex items-center gap-1 ${passwordsMatch ? "text-emerald-600" : "text-red-600"}`} aria-live="polite">
                             {passwordsMatch
@@ -542,7 +542,7 @@ export default function LoginPage() {
                   </button>
                 </form>
 
-                <div className="relative my-5">
+                <div className="relative my-4">
                   <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-200" /></div>
                   <div className="relative flex justify-center"><span className="px-4 bg-white text-[11px] text-slate-400 uppercase tracking-[0.12em]">or</span></div>
                 </div>
