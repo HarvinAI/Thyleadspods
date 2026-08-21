@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { meetingAccountKey } from "@/lib/meeting-account-link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
@@ -1837,20 +1838,25 @@ function DashboardView({
 
   const { user } = useAuth();
   const dashProjectId = user?.projectId || "";
-  const [acctDomainSet, setAcctDomainSet] = useState<Set<string>>(new Set());
+  // Same resolution the internal Meeting Details uses, so a client is not told a company
+  // is unknown on the very screen where we told ourselves it is known.
+  const [acctByMeeting, setAcctByMeeting] = useState<Record<string, string>>({});
   useEffect(() => {
-    const domains = Array.from(new Set(meetings.map((m) => normalizeDomain((m.contactEmail || "").split("@")[1] || "")).filter(Boolean)));
-    if (domains.length === 0 || !dashProjectId) return;
+    if (!dashProjectId || meetings.length === 0) return;
+    const rows = meetings.map((m) => ({ email: m.contactEmail || "", companyName: m.companyName || "" }));
+    const domains = Array.from(new Set(rows.map((m) => normalizeDomain((m.email || "").split("@")[1] || "")).filter(Boolean)));
     let cancelled = false;
     (async () => {
       try {
         const res = await fetch("/api/accounts/exists", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ actor: user?.email || "", projectId: dashProjectId, domains }),
+          body: JSON.stringify({ actor: user?.email || "", projectId: dashProjectId, domains, meetings: rows }),
         });
         const json = await res.json();
-        if (!cancelled && res.ok && Array.isArray(json.domains)) setAcctDomainSet(new Set(json.domains.map((d: string) => d.toLowerCase())));
+        if (!cancelled && res.ok && json.resolved && typeof json.resolved === "object") {
+          setAcctByMeeting(json.resolved as Record<string, string>);
+        }
       } catch {}
     })();
     return () => { cancelled = true; };
@@ -2246,8 +2252,9 @@ function DashboardView({
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 tabular-nums">{m.meetingTime || "—"}</td>
                             <td className="border-b border-slate-100 px-3 py-2 max-w-[220px]" title={m.companyName}>
                               {(() => {
-                                const acctDomain = normalizeDomain((m.contactEmail || "").split("@")[1] || "");
-                                const hasDetail = !!acctDomain && acctDomainSet.has(acctDomain);
+                                const acctDomain = acctByMeeting[meetingAccountKey({ email: m.contactEmail || "", companyName: m.companyName || "" })]
+                                  || normalizeDomain((m.contactEmail || "").split("@")[1] || "");
+                                const hasDetail = !!acctByMeeting[meetingAccountKey({ email: m.contactEmail || "", companyName: m.companyName || "" })];
                                 return (
                                   <div className="flex items-center gap-2 min-w-0">
                                     <CompanyAvatar domain={acctDomain} company={m.companyName} size={20} />

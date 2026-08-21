@@ -5,6 +5,7 @@ import ProjectAccount from "@/lib/models/project-account";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { clientOwnsProject } from "@/lib/portal-access";
 import { isDemoProject } from "@/lib/demo-data";
+import { resolveMeetingAccounts, type MeetingKey } from "@/lib/meeting-account-link";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -31,10 +32,26 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  if (domains.length === 0 || isDemoProject(projectId)) return NextResponse.json({ domains: [] });
+  // Meeting rows resolve to an account through several routes, not just their email
+  // domain — see lib/meeting-account-link for why the domain alone is not enough.
+  const meetings: MeetingKey[] = Array.isArray(body.meetings)
+    ? (body.meetings as Array<{ email?: unknown; companyName?: unknown }>).map((m) => ({
+        email: String(m?.email || ""),
+        companyName: String(m?.companyName || ""),
+      }))
+    : [];
+
+  if (isDemoProject(projectId)) return NextResponse.json({ domains: [], resolved: {} });
+  if (domains.length === 0 && meetings.length === 0) return NextResponse.json({ domains: [], resolved: {} });
 
   await connectDB();
-  const rows = await ProjectAccount.find({ projectId, domain: { $in: domains } }).select("domain").lean<{ domain?: string }[]>();
+
+  const resolved = meetings.length ? await resolveMeetingAccounts(projectId, meetings) : {};
+
+  // The plain domain list stays, so anything still asking the old question keeps working.
+  const rows = domains.length
+    ? await ProjectAccount.find({ projectId, domain: { $in: domains } }).select("domain").lean<{ domain?: string }[]>()
+    : [];
   const found = Array.from(new Set(rows.map((r) => (r.domain || "").toLowerCase()).filter(Boolean)));
-  return NextResponse.json({ domains: found });
+  return NextResponse.json({ domains: found, resolved });
 }

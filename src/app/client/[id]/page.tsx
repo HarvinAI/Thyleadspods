@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useState, useMemo, useRef, useCallback, useEffect, useTransition, memo } from "react";
+import { meetingAccountKey } from "@/lib/meeting-account-link";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -303,20 +304,25 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       window.history.replaceState(window.history.state, "", url.toString());
     }
   }, [activeTab, leadBuildingView]);
-  const [acctDomainSet, setAcctDomainSet] = useState<Set<string>>(new Set());
+  // Which account each meeting opens. Resolved server-side, because the contact's email
+  // domain on its own is not a reliable answer — see lib/meeting-account-link.
+  const [acctByMeeting, setAcctByMeeting] = useState<Record<string, string>>({});
   useEffect(() => {
-    const domains = Array.from(new Set(records.map((r) => normalizeDomain((r.contactEmail || "").split("@")[1] || "")).filter(Boolean)));
-    if (domains.length === 0 || !id) return;
+    if (!id || records.length === 0) return;
+    const meetings = records.map((r) => ({ email: r.contactEmail || "", companyName: r.companyName || "" }));
+    const domains = Array.from(new Set(meetings.map((m) => normalizeDomain((m.email || "").split("@")[1] || "")).filter(Boolean)));
     let cancelled = false;
     (async () => {
       try {
         const res = await fetch("/api/accounts/exists", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ actor: user?.email || "", projectId: id, domains }),
+          body: JSON.stringify({ actor: user?.email || "", projectId: id, domains, meetings }),
         });
         const json = await res.json();
-        if (!cancelled && res.ok && Array.isArray(json.domains)) setAcctDomainSet(new Set(json.domains.map((d: string) => d.toLowerCase())));
+        if (!cancelled && res.ok && json.resolved && typeof json.resolved === "object") {
+          setAcctByMeeting(json.resolved as Record<string, string>);
+        }
       } catch {}
     })();
     return () => { cancelled = true; };
@@ -1269,8 +1275,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     )}
                     <td className="px-4 py-3 overflow-hidden">
                       {(() => {
-                        const acctDomain = normalizeDomain((r.contactEmail || "").split("@")[1] || "");
-                        const hasDetail = !!acctDomain && acctDomainSet.has(acctDomain);
+                        const acctDomain = acctByMeeting[meetingAccountKey({ email: r.contactEmail || "", companyName: r.companyName || "" })] || "";
+                        const hasDetail = !!acctDomain;
                         return (
                           <div className="flex items-center gap-2 min-w-0">
                             <CompanyAvatar domain={acctDomain} company={r.companyName} size={22} />
@@ -1280,7 +1286,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                                   {r.companyName || acctDomain}
                                 </button>
                               ) : (
-                                <span className="font-medium text-slate-900 truncate block">{r.companyName || "—"}</span>
+                                <span
+                                  className="font-medium text-slate-900 truncate block"
+                                  title={`No account in this project matches ${r.companyName || "this meeting"}${r.contactEmail ? ` or ${r.contactEmail}` : ""} — add it under Data Building to link them`}
+                                >
+                                  {r.companyName || "—"}
+                                </span>
                               )}
                               {(() => {
                                 const oc = (r as { orgOutcome?: string }).orgOutcome || "";
