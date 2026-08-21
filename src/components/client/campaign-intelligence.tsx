@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { X, Loader2, Pencil, Download, ArrowLeft, ChevronRight, Send, MessageSquare, Calendar, CheckCircle2, ThumbsUp, ThumbsDown, Activity, Layers, Users, BarChart3, FileText, Sparkles, Settings, ThumbsUp as PositiveIcon, Building2, Globe, Briefcase, Mail, Trash2 } from "lucide-react";
+import { X, Loader2, Pencil, Download, ArrowLeft, ChevronRight, Send, MessageSquare, Calendar, CheckCircle2, ThumbsUp, ThumbsDown, Activity, Layers, Users, BarChart3, FileText, Sparkles, Settings, ThumbsUp as PositiveIcon, Building2, Globe, Briefcase, Mail, Trash2, ArrowDownRight } from "lucide-react";
 import type { LocalCampaign } from "@/components/client/campaign-details";
 import CampaignSettingsPanel from "@/components/client/campaign-settings-panel";
 import { PageLoader } from "@/components/page-loader";
-import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
+import { sanitizeEmailHtml, normalizeInboxHtml } from "@/lib/sanitize-email-html";
 
 type Tab = "performance" | "analytics" | "leads" | "signals" | "templates";
 
@@ -64,10 +64,12 @@ type CampaignAccount = {
 };
 type LeadActivity = { step: number; sentAt: string; subject: string; body?: string; opened: boolean; replied: boolean };
 type CampaignLead = {
+  leadId?: string;
   email: string; firstName: string; lastName: string; company: string; title: string;
   status: string; lastRepliedAt: string | null; repliedCount: number; domain: string;
   sentCount?: number; lastSeqSent?: number; opened?: boolean; lastMessage?: string;
   activities?: LeadActivity[];
+  replied?: boolean; replySubject?: string; replyPreview?: string; replyCategory?: string;
 };
 type AudienceSequence = { step: number; delayDays?: number; subject?: string; body?: string };
 type AudienceSender = { fromName?: string; fromEmail?: string };
@@ -1564,14 +1566,37 @@ function LeadListTab({ audience, loading, campaignId, actorEmail, canWrite, onDe
         </div>
       </div>
       {detailLead && (
-        <LeadDetailPanel lead={detailLead} sequences={audience.sequences || []} senders={audience.emailAccounts || []} steps={steps} onClose={() => setDetailLead(null)} />
+        <LeadDetailPanel lead={detailLead} campaignId={campaignId} sequences={audience.sequences || []} senders={audience.emailAccounts || []} steps={steps} onClose={() => setDetailLead(null)} />
       )}
     </div>
   );
 }
 
-function LeadDetailPanel({ lead, sequences, senders, steps, onClose }: { lead: CampaignLead; sequences: AudienceSequence[]; senders: AudienceSender[]; steps: number; onClose: () => void }) {
-  const [tab, setTab] = useState<"timeline" | "sequence" | "log" | "senders">("timeline");
+type ThreadMessage = { messageId?: string; time?: string | null; type?: string; subject?: string; body?: string; fromEmail?: string; toEmail?: string; manualReply?: boolean };
+
+function LeadDetailPanel({ lead, campaignId, sequences, senders, steps, onClose }: { lead: CampaignLead; campaignId: string; sequences: AudienceSequence[]; senders: AudienceSender[]; steps: number; onClose: () => void }) {
+  const repliedHint = !!lead.replied || (lead.repliedCount || 0) > 0;
+  const [tab, setTab] = useState<"reply" | "timeline" | "sequence" | "log" | "senders">(repliedHint ? "reply" : "timeline");
+  // Asked for on open regardless of what the snapshot claims: the snapshot is a periodic
+  // sync and a reply that landed since then would otherwise be invisible here.
+  const [thread, setThread] = useState<{ messages: ThreadMessage[] } | null>(null);
+  const [threadLoading, setThreadLoading] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    setThreadLoading(true);
+    const qs = new URLSearchParams({ email: lead.email });
+    if (lead.leadId) qs.set("leadId", lead.leadId);
+    (async () => {
+      try {
+        const res = await fetch(`/api/client-campaigns/${encodeURIComponent(campaignId)}/lead-thread?${qs}`, { cache: "no-store" });
+        const data = await res.json();
+        if (!cancelled && res.ok) setThread({ messages: Array.isArray(data.messages) ? data.messages : [] });
+      } catch { /* a missing thread simply reads as no reply */ } finally { if (!cancelled) setThreadLoading(false); }
+    })();
+    return () => { cancelled = true; };
+  }, [campaignId, lead.email, lead.leadId]);
+  const replies = (thread?.messages || []).filter((m) => (m.type || "").toUpperCase() === "REPLY");
+  const hasReply = replies.length > 0 || repliedHint;
   const name = [lead.firstName, lead.lastName].filter(Boolean).join(" ") || lead.email.split("@")[0];
   const cat = leadCategory(lead);
   const done = cat === "completed";
@@ -1582,7 +1607,15 @@ function LeadDetailPanel({ lead, sequences, senders, steps, onClose }: { lead: C
   const fmtTs = (iso: string) => { if (!iso) return ""; const d = new Date(iso); return Number.isFinite(d.getTime()) ? d.toLocaleString("en-US", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : ""; };
   const seqPct = steps > 0 ? Math.min(100, Math.round((reached / steps) * 100)) : (done ? 100 : 0);
   const sender = senders[0];
-  const tabs = [{ k: "timeline", label: "Activity Timeline" }, { k: "sequence", label: "Sequence Details" }, { k: "log", label: "Activity Log" }, { k: "senders", label: "Sender Accounts" }] as const;
+  const tabs = [
+    // The reply leads, when there is one — it is the only part of the conversation the
+    // lead wrote, and the reason anyone opens a lead in the first place.
+    ...(hasReply ? [{ k: "reply" as const, label: `Reply${replies.length > 1 ? ` (${replies.length})` : ""}` }] : []),
+    { k: "timeline" as const, label: "Activity Timeline" },
+    { k: "sequence" as const, label: "Sequence Details" },
+    { k: "log" as const, label: "Activity Log" },
+    { k: "senders" as const, label: "Sender Accounts" },
+  ];
   return (
     <>
       <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[1px]" onClick={onClose} />
@@ -1608,6 +1641,24 @@ function LeadDetailPanel({ lead, sequences, senders, steps, onClose }: { lead: C
           ))}
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">
+          {tab === "reply" && (
+            threadLoading && replies.length === 0
+              ? <p className="text-[12.5px] text-slate-400">Loading the conversation…</p>
+              : replies.length === 0
+                ? <Empty text="This lead is marked as replied, but the reply has not synced into the inbox yet." />
+                : (
+                  <div className="space-y-3">
+                    {lead.replyCategory && (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#FEF3EE] text-[#C94C1E]">
+                        <MessageSquare size={11} /> {lead.replyCategory}
+                      </span>
+                    )}
+                    {replies.map((m, i) => (
+                      <ReplyCard key={m.messageId || i} m={m} name={name} fmtTs={fmtTs} />
+                    ))}
+                  </div>
+                )
+          )}
           {tab === "timeline" && (
             acts.length === 0 ? <Empty text="No activity recorded for this lead yet." /> : (
               <div className="relative pl-6">
@@ -1675,6 +1726,31 @@ function LeadDetailPanel({ lead, sequences, senders, steps, onClose }: { lead: C
         </div>
       </div>
     </>
+  );
+}
+
+/** One message the lead wrote back, rendered with the inbox's own normalisation. */
+function ReplyCard({ m, name, fmtTs }: { m: ThreadMessage; name: string; fmtTs: (iso: string) => string }) {
+  const [open, setOpen] = useState(true);
+  const body = normalizeInboxHtml(m.body || "");
+  return (
+    <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 overflow-hidden">
+      <button onClick={() => setOpen((v) => !v)} className="w-full flex items-start gap-2.5 px-3.5 py-2.5 text-left">
+        <span className="mt-0.5 w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 grid place-items-center shrink-0"><ArrowDownRight size={13} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[12.5px] font-bold text-slate-900 truncate">{name} replied</span>
+          <span className="block text-[11.5px] text-slate-500 truncate">{m.subject || "(no subject)"}</span>
+        </span>
+        {m.time && <span className="text-[11px] text-slate-400 shrink-0 whitespace-nowrap">{fmtTs(String(m.time))}</span>}
+      </button>
+      {open && (
+        <div className="px-3.5 pb-3.5">
+          {body
+            ? <div className="text-[13px] leading-relaxed text-slate-700 break-words [&_a]:text-[#C94C1E] [&_a]:underline [&_p]:my-2" dangerouslySetInnerHTML={{ __html: body }} />
+            : <p className="text-[12.5px] text-slate-400">This reply has no readable body.</p>}
+        </div>
+      )}
+    </div>
   );
 }
 
