@@ -35,7 +35,19 @@ export async function GET(req: NextRequest) {
     ? { companyId: ent.companyId }
     : { $or: [{ companyId: "" }, { companyId: { $exists: false } }] };
 
-  const projects = await Project.find(filter).sort({ id: 1 }).lean<ProjectDoc[]>();
+  let projects = await Project.find(filter).sort({ id: 1 }).lean<ProjectDoc[]>();
+
+  // The head of a workspace runs the team; they are not a territory in it. New signups no
+  // longer get an SDR row, but the ones written before that do — so they are left out here
+  // rather than deleted, which would take their meetings with them.
+  if (ent) {
+    const heads = await UserModel.find({ companyId: ent.companyId, entRole: "ent_admin" })
+      .select("email").lean<Array<{ email?: string }>>();
+    const headEmails = new Set(heads.map((h) => (h.email || "").toLowerCase()).filter(Boolean));
+    if (headEmails.size > 0) {
+      projects = projects.filter((p) => !headEmails.has(String((p as { sdrEmail?: string }).sdrEmail || "").toLowerCase()));
+    }
+  }
 
   // Backfill: any project that's missing a portal user gets one provisioned now.
   // Cheap when everything's already provisioned (single indexed lookup per project).

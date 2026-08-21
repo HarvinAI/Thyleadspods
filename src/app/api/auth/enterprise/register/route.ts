@@ -85,8 +85,11 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // The head carries a book of their own, so they get a row like everyone else.
-  await ensureSdrProject({ companyId: company.companyId, email, name }).catch(() => undefined);
+  // Only an SDR gets an SDR row. The head runs the team rather than carrying a territory
+  // in it, and giving them one listed them among their own reports.
+  if (entRole === "sdr") {
+    await ensureSdrProject({ companyId: company.companyId, email, name }).catch(() => undefined);
+  }
 
   const otp = String(Math.floor(100000 + Math.random() * 900000));
   await OtpModel.deleteMany({ email, type: "verify" });

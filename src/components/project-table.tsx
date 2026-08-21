@@ -602,6 +602,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
   const [newClientMembers, setNewClientMembers] = useState<string[]>([]);
   const [memberPickerOpen, setMemberPickerOpen] = useState(false);
   const [memberPickerSearch, setMemberPickerSearch] = useState("");
+  const [newSdrTerritory, setNewSdrTerritory] = useState("");
   const [allUsersForForm, setAllUsersForForm] = useState<{ id: string; name: string; email: string; role: string }[]>([]);
 
   useEffect(() => {
@@ -690,12 +691,19 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
     const primaryPodId = inferredPodIds.size > 0 ? Array.from(inferredPodIds)[0] : "";
 
     const monthlyInt = Number(newClient.monthlyTargetInternal) || 0;
+    // An SDR row belongs to the company that created it. Without the marker it would be
+    // written as one of the agency's own clients and appear on our dashboard — the exact
+    // leak the tenancy scoping exists to prevent, introduced from the other end.
+    const entCompanyId = isEnterprise ? (user?.companyId || "") : "";
     const project: ClientProject = {
-      id: `p${Date.now()}`,
-      clientId: `CLT-${1000 + nextNum}`,
+      id: isEnterprise ? `${entCompanyId}__${Date.now().toString(36)}` : `p${Date.now()}`,
+      // For an SDR the territory lives where a client's code would — same column, and it
+      // is what the Region cell reads and edits.
+      clientId: isEnterprise ? newSdrTerritory.trim() : `CLT-${1000 + nextNum}`,
       clientName: newClient.clientName.trim(),
-      assignedPod: primaryPodId,
-      assignedMembers: newClientMembers,
+      assignedPod: isEnterprise ? "" : primaryPodId,
+      assignedMembers: isEnterprise ? [newClient.clientName.trim()] : newClientMembers,
+      ...(isEnterprise ? { companyId: entCompanyId } : {}),
       monthlyTargetExternal: monthlyInt,
       weeklyTargetExternal: getWeeklyTargetFromMonthly(monthlyInt),
       monthlyTargetInternal: monthlyInt,
@@ -704,6 +712,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
       meetingBooked: 0,
     };
     addProject(project);
+    setNewSdrTerritory("");
 
     const actorName = user?.name || user?.email?.split("@")[0] || "Someone";
     const actorRoleLabel = user?.role === "superadmin" ? "Superadmin" : user?.role === "admin" ? "Admin" : "User";
@@ -762,7 +771,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
               className="w-64 pl-9 pr-4 py-2 bg-white border border-slate-200/80 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E] transition-all shadow-sm"
             />
           </div>
-          {isAdmin && (
+          {(isEnterprise ? isEntAdmin : isAdmin) && (
             <button
               onClick={() => setShowAddForm(!showAddForm)}
               className="flex items-center gap-2 px-4 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white rounded-xl text-sm font-medium transition-colors shadow-sm"
@@ -787,13 +796,23 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
       {showAddForm && isAdmin && (
         <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-5 space-y-4">
           <p className="text-sm font-semibold text-slate-700">New Client</p>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className={isEnterprise ? "grid grid-cols-1 md:grid-cols-3 gap-3" : "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3"}>
             <input
-              placeholder="Client Name"
+              placeholder={isEnterprise ? "SDR Name" : "Client Name"}
               value={newClient.clientName}
               onChange={(e) => setNewClient({ ...newClient, clientName: e.target.value })}
               className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
             />
+            {isEnterprise ? (
+              // A territory, not a roster: an SDR row belongs to one person, so there is
+              // nobody to assign to it.
+              <input
+                placeholder="Territory"
+                value={newSdrTerritory}
+                onChange={(e) => setNewSdrTerritory(e.target.value)}
+                className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
+              />
+            ) : (
             <div className="relative">
               <button
                 type="button"
@@ -870,6 +889,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                 </>
               )}
             </div>
+            )}
             <input
               type="number"
               placeholder="Monthly Target"

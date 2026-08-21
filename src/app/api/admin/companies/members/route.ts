@@ -67,8 +67,8 @@ export async function GET(req: NextRequest) {
     members: members.map((m) => ({
       name: m.name || "",
       email: (m.email || "").toLowerCase(),
-      // The person who runs the team is not one of the SDRs on it.
-      role: m.entRole === "ent_admin" ? "Head of SDR" : "SDR",
+      // Standing, in the product's own vocabulary — not a job title.
+      role: m.entRole === "ent_admin" ? "Super Admin" : "Member",
       entRole: m.entRole || "sdr",
       region: m.region || "",
       monthlyTarget: Number(m.monthlyTarget) || 0,

@@ -77,7 +77,7 @@ export default function Sidebar() {
   const isEnterprise = user?.accountType === "enterprise";
   const workspaceName = isEnterprise ? (user?.company?.name || "Workspace") : "Harvin";
   const standing = isEnterprise
-    ? (user?.entRole === "ent_admin" ? "Head of SDR" : "SDR")
+    ? (user?.entRole === "ent_admin" ? "Super Admin" : "Member")
     : (user?.role === "superadmin" ? "Super Admin" : isAdmin ? "Admin" : user?.name || "");
 
   // "Master X" is what these screens are called on our side, where they span every

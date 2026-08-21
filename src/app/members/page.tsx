@@ -15,9 +15,12 @@ const ROLE_LABEL: Record<string, string> = {
   client: "Client",
 };
 
+// The same vocabulary as everywhere else in the product. Someone who owns a workspace is
+// its Super Admin; everyone else in it is a Member. "Head of SDR" describes what they do,
+// which belongs on the team screens, not in a column that means standing.
 const ENT_ROLE_LABEL: Record<string, string> = {
-  ent_admin: "Head of SDR",
-  sdr: "SDR",
+  ent_admin: "Super Admin",
+  sdr: "Member",
 };
 
 /**
