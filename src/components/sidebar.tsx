@@ -260,7 +260,10 @@ export default function Sidebar() {
           })}
         </nav>
 
-        {isAdmin && (
+        {/* Pods are the agency's own teams — who of ours works which client. Inside a
+            company's workspace they describe nothing, and the names in them are our staff,
+            so listing them there put Thyleads people in a customer's sidebar. */}
+        {isAdmin && !isEnterprise && (
           <div className="p-3 pt-1">
             <button onClick={() => setPodsOpen(!podsOpen)} className="flex items-center justify-between w-full px-3 py-2 group cursor-pointer">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider group-hover:text-slate-300 transition-colors">Members ({allMembers.length})</span>

@@ -1218,15 +1218,23 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 <select value={detailForm.geo} onChange={(e) => setDetailForm({ ...detailForm, geo: e.target.value })} className={inputClass}>
                   {GEO_OPTIONS.map((g) => <option key={g} value={g}>{g}</option>)}
                 </select>
+                {/* Who booked the meeting. On our side that is whoever is in the pods; in
+                    a company's workspace it is one of their own people, and offering a list
+                    of Thyleads staff there both named our team to a customer and let them
+                    file a meeting against someone who does not work for them. */}
                 <select value={detailForm.salesRep} onChange={(e) => setDetailForm({ ...detailForm, salesRep: e.target.value })} className={inputClass}>
-                  <option value="">Select Thyleads Rep</option>
+                  <option value="">{isEnterprise ? "Select SDR" : "Select Thyleads Rep"}</option>
                   {(() => {
-                    const allMembers = Array.from(new Set(pods.flatMap((p) => p.members))).sort((a, b) => a.localeCompare(b));
-                    return allMembers.map((m) => <option key={m} value={m}>{m}</option>);
+                    const names = isEnterprise
+                      ? Array.from(new Set(projects.map((p) => p.clientName).filter(Boolean))).sort((a, b) => a.localeCompare(b))
+                      : Array.from(new Set(pods.flatMap((p) => p.members))).sort((a, b) => a.localeCompare(b));
+                    return names.map((m) => <option key={m} value={m}>{m}</option>);
                   })()}
-                  {detailForm.salesRep && !pods.some((p) => p.members.includes(detailForm.salesRep)) && (
-                    <option value={detailForm.salesRep}>{detailForm.salesRep} (legacy)</option>
-                  )}
+                  {detailForm.salesRep
+                    && !(isEnterprise
+                      ? projects.some((p) => p.clientName === detailForm.salesRep)
+                      : pods.some((p) => p.members.includes(detailForm.salesRep)))
+                    && <option value={detailForm.salesRep}>{detailForm.salesRep} (legacy)</option>}
                 </select>
                 {isPazo && (
                   <input placeholder="Pazo Rep" value={detailForm.accountManager} onChange={(e) => setDetailForm({ ...detailForm, accountManager: e.target.value })} className={inputClass} />
