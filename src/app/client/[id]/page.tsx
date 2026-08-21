@@ -2549,6 +2549,11 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   // so a shortlisted or verified account is never silently hidden.
   const defaultSourceFilter: "all" | "uploaded" | "leads" = scoped ? "all" : "uploaded";
   const [sourceFilter, setSourceFilter] = useState<"all" | "uploaded" | "leads">(defaultSourceFilter);
+  // Whether the account has any contacts against it. Verifying an account with no leads
+  // puts it in the Verified Database with nobody to email, so the useful bulk action is
+  // "everything that has leads" — this makes that one filter plus select-all instead of
+  // picking rows out of the table by eye.
+  const [leadCoverage, setLeadCoverage] = useState<"all" | "with" | "without">("all");
   const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
   const [colMenuOpen, setColMenuOpen] = useState(false);
@@ -3031,6 +3036,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       }
       if (sourceFilter === "uploaded" && r.leadDerived) return false;
       if (sourceFilter === "leads" && !r.leadDerived) return false;
+      if (leadCoverage === "with" && (r.leadCount || 0) === 0) return false;
+      if (leadCoverage === "without" && (r.leadCount || 0) > 0) return false;
       for (const [k, vals] of Object.entries(filters)) {
         if (!vals || !vals.length) continue;
         if (!vals.includes(String(r.extras[k] || "").trim())) return false;
@@ -3067,7 +3074,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       }
       return true;
     });
-  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, hasEmailFilter, companyLinkedinFilter, campaignFilter, sourceFilter, addedFrom, addedTo]);
+  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, hasEmailFilter, companyLinkedinFilter, campaignFilter, sourceFilter, leadCoverage, addedFrom, addedTo]);
 
   const sorted = useMemo(() => {
     const out = [...filtered];
@@ -3150,6 +3157,9 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
 
   const stats = useMemo(() => {
     let total = 0, high = 0, good = 0, needs = 0, low = 0, inCampaign = 0, verified = 0, dnc = 0, junk = 0, leadDerived = 0;
+    // Counted inside whichever source is showing, so the number on the button is the
+    // number of rows you actually get when you press it.
+    let withLeads = 0, withoutLeads = 0;
     for (const r of enriched) {
       if (r.dnc) { dnc++; continue; }
       if (r.junk) { junk++; continue; }
@@ -3161,9 +3171,11 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       else if (r.band === "low") low++;
       if (r.inCampaign) inCampaign++;
       if (r.verified) verified++;
+      const inSource = sourceFilter === "all" || (sourceFilter === "uploaded" ? !r.leadDerived : !!r.leadDerived);
+      if (inSource) { if ((r.leadCount || 0) > 0) withLeads++; else withoutLeads++; }
     }
-    return { total, high, good, needs, low, inCampaign, verified, dnc, junk, leadDerived, uploaded: Math.max(0, total - leadDerived) };
-  }, [enriched]);
+    return { total, high, good, needs, low, inCampaign, verified, dnc, junk, leadDerived, uploaded: Math.max(0, total - leadDerived), withLeads, withoutLeads };
+  }, [enriched, sourceFilter]);
 
   const filteredKeys = useMemo(() => sorted.map((r) => r.domain), [sorted]);
   const selectedVisibleCount = filteredKeys.filter((k) => selected.has(k)).length;
@@ -3188,6 +3200,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   function clearAccountSelection() { setSelected(new Set()); }
   function clearAllFilters() {
     setSearch("");
+    setLeadCoverage("all");
     setFilters({});
     setNumFilters({});
     setTagFilter([]);
@@ -3539,9 +3552,32 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                   ))}
                 </div>
               )}
+              {/* Verifying an account with no contacts against it puts it in the Verified
+                  Database with nobody to email. Splitting the list on that lets you take
+                  every account that does have leads in one pass — filter, select all,
+                  mark verified — instead of reading the Leads column row by row. */}
+              {(stats.withLeads > 0 || stats.withoutLeads > 0) && (
+                <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5" title="Split the list by whether the account has any leads against it">
+                  {([
+                    { key: "all", label: "Any leads", count: stats.withLeads + stats.withoutLeads },
+                    { key: "with", label: "With leads", count: stats.withLeads },
+                    { key: "without", label: "No leads", count: stats.withoutLeads },
+                  ] as const).map((o) => (
+                    <button
+                      key={o.key}
+                      onClick={() => setLeadCoverage(o.key)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-semibold rounded-md transition-colors ${leadCoverage === o.key ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-50"}`}
+                      title={o.key === "with" ? "Only accounts that have at least one lead" : o.key === "without" ? "Only accounts with no leads yet" : "Every account, with leads or not"}
+                    >
+                      {o.label}
+                      <span className={`text-[10px] font-bold ${leadCoverage === o.key ? "text-white/80" : "text-slate-400"}`}>{o.count.toLocaleString()}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline">Showing <span className="font-semibold text-slate-700">{sorted.length.toLocaleString()}</span> of {(sourceFilter === "uploaded" ? stats.uploaded : sourceFilter === "leads" ? stats.leadDerived : stats.total).toLocaleString()}</span>
+              <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline">Showing <span className="font-semibold text-slate-700">{sorted.length.toLocaleString()}</span> of {(leadCoverage === "with" ? stats.withLeads : leadCoverage === "without" ? stats.withoutLeads : sourceFilter === "uploaded" ? stats.uploaded : sourceFilter === "leads" ? stats.leadDerived : stats.total).toLocaleString()}</span>
               <div className="inline-flex items-center gap-1">
                 <ArrowUpDown size={11} className="text-slate-400" />
                 <label className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Sort by</label>
