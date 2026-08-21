@@ -1002,7 +1002,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         return (
           <button
             onClick={() => setStageFilter(on ? "all" : "pre_pipeline")}
-            className={`w-full text-left flex items-center gap-2 px-3.5 py-2 rounded-xl border text-[12px] transition-colors ${on ? "border-[#6800FF] bg-[#6800FF]/5 text-[#6800FF]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}
+            className={`w-full text-left flex items-center gap-2 px-3.5 py-2 rounded-xl border text-[12px] transition-colors ${on ? "border-[#C94C1E] bg-[#C94C1E]/5 text-[#C94C1E]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}
           >
             <AlertTriangle size={13} className="shrink-0" />
             <span>
