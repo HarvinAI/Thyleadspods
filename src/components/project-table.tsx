@@ -795,7 +795,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
 
       {showAddForm && isAdmin && (
         <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-5 space-y-4">
-          <p className="text-sm font-semibold text-slate-700">New Client</p>
+          <p className="text-sm font-semibold text-slate-700">{isEnterprise ? "New SDR" : "New Client"}</p>
           <div className={isEnterprise ? "grid grid-cols-1 md:grid-cols-3 gap-3" : "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3"}>
             <input
               placeholder={isEnterprise ? "SDR Name" : "Client Name"}
