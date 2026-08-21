@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AGENCY_PROJECTS } from "@/lib/agency-scope";
+import { resolveProjectForCampaign } from "@/lib/pipeline-leads";
 import { actorTabAccess } from "@/lib/admin-tab-access";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
@@ -104,15 +105,32 @@ export async function GET(req: NextRequest) {
   // Client + campaign facets need a full-collection aggregation that rarely changes.
   // Cache it (in-memory, single-flight) so polling requests don't recompute it every time.
   const { campaignsWithClient, clientsFacet } = await wrap("inbox-facets", 60_000, async () => {
-    const projects = await Project.find(AGENCY_PROJECTS).select("clientName").lean<Array<{ clientName?: string }>>();
+    const projects = await Project.find(AGENCY_PROJECTS).select("id clientName").lean<Array<{ id: string; clientName?: string }>>();
+    const visibleProjects = new Set(projects.map((p) => p.id));
     const clientKeywords = Array.from(new Map(
       projects
         .map((p) => (p.clientName || "").trim())
         .filter(Boolean)
         .map((name) => [name, { name, key: normalize(name) }])
     ).values()).filter((c) => c.key);
+    // Longest first: where several client names appear in one campaign name, the most
+    // specific one is the answer, not whichever happened to be listed first.
+    clientKeywords.sort((a, b) => b.key.length - a.key.length);
 
-    const clientFor = (campaignName: string): string => {
+    /**
+     * Which client a campaign's replies belong to.
+     *
+     * This used to read the campaign NAME and nothing else, which is a guess — and it
+     * disagreed with the rest of the app. "Clevertap C4S Bulk New" is pinned to CT C4S and
+     * still showed as Clevertap here, because the name contains "clevertap" and the pin was
+     * never consulted. The pipeline resolver has always checked pins first; the inbox now
+     * asks the same question, so a reply's client and the Meeting Details row it creates
+     * cannot disagree about who the reply is from.
+     */
+    const clientFor = async (campaignId: number, campaignName: string): Promise<string> => {
+      const pinned = await resolveProjectForCampaign(campaignId).catch(() => null);
+      // Resolution is global; visibility is not. A tenant never sees another's client name.
+      if (pinned && visibleProjects.has(pinned.projectId)) return pinned.clientName;
       const cn = normalize(campaignName || "");
       for (const c of clientKeywords) {
         if (c.key && cn.includes(c.key)) return c.name;
@@ -124,7 +142,9 @@ export async function GET(req: NextRequest) {
       { $group: { _id: "$campaignId", name: { $last: "$campaignName" }, count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ]);
-    const campaignsWithClient = allCampaigns.map((c) => ({ id: c._id, name: c.name, count: c.count, client: clientFor(c.name) }));
+    const campaignsWithClient = await Promise.all(
+      allCampaigns.map(async (c) => ({ id: c._id, name: c.name, count: c.count, client: await clientFor(c._id, c.name) })),
+    );
 
     const clientGroups = new Map<string, { name: string; count: number; campaigns: Array<{ id: number; name: string; count: number }> }>();
     for (const c of campaignsWithClient) {
