@@ -321,6 +321,10 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       if (stageFilter === "dnc") return !!(r.leadDnc || r.accountDnc || r.inboxDnc);
       const s = r.stage || "icp_in_progress";
       if (stageFilter === "icp_in_progress") return s === "icp_in_progress" && !!r.accountVerified;
+      // Leads whose account has not been verified yet: they sit before the pipeline
+      // starts, so no stage card claims them. Without this they were in the total and
+      // nowhere else, with no way to list them.
+      if (stageFilter === "pre_pipeline") return s === "icp_in_progress" && !r.accountVerified;
       return s === stageFilter;
     };
     const matchesTitle = (r: LeadRow): boolean => titleFilter.size === 0 || titleFilter.has(String(r.extras?.["job_title"] || "").trim());
@@ -987,6 +991,27 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         </div>
       </FlipStats>
       )}
+
+      {/* The cards describe the pipeline, which starts at account verification — so a lead
+          whose account is not verified yet belongs to none of them, and the four totals
+          come up short of the lead count. Rather than leave that difference unexplained,
+          it is named and can be listed. */}
+      {!hideStats && (data?.stageCounts?.pre_pipeline ?? 0) > 0 && (() => {
+        const n = data?.stageCounts?.pre_pipeline ?? 0;
+        const on = stageFilter === "pre_pipeline";
+        return (
+          <button
+            onClick={() => setStageFilter(on ? "all" : "pre_pipeline")}
+            className={`w-full text-left flex items-center gap-2 px-3.5 py-2 rounded-xl border text-[12px] transition-colors ${on ? "border-[#6800FF] bg-[#6800FF]/5 text-[#6800FF]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}
+          >
+            <AlertTriangle size={13} className="shrink-0" />
+            <span>
+              <b className="tabular-nums">{n.toLocaleString()}</b> lead{n === 1 ? "" : "s"} not in any stage yet — their account is not verified, so the pipeline has not started for them.
+            </span>
+            <span className="ml-auto font-semibold shrink-0">{on ? "Show all" : "Show these"}</span>
+          </button>
+        );
+      })()}
 
     <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
