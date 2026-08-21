@@ -301,7 +301,13 @@ export async function GET(req: NextRequest) {
   const stageCounts: Record<string, number> = {};
   for (const r of rows) {
     const s = r.stage || "icp_in_progress";
-    if (s === "icp_in_progress" && !r.accountVerified) continue;
+    // Still counted, just not as ICP enrichment. Skipping it outright left the lead in the
+    // total and in no bucket at all — Creatium showed 2,221 leads against 2,220 in the
+    // cards, and the one that made up the difference could not be reached from anywhere.
+    if (s === "icp_in_progress" && !r.accountVerified) {
+      stageCounts.pre_pipeline = (stageCounts.pre_pipeline || 0) + 1;
+      continue;
+    }
     stageCounts[s] = (stageCounts[s] || 0) + 1;
   }
   // DNC is a state a lead can be in from three directions — set on the lead, inherited
