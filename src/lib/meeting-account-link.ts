@@ -61,16 +61,13 @@ export async function resolveMeetingAccounts(projectId: string, rows: MeetingKey
 
   const { emails, domains, companies } = collect(rows);
   if (emails.length === 0 && companies.length === 0) return out;
+  void companies;
 
   const [accounts, linksByEmail, linksByDomain] = await Promise.all([
-    // Accounts are fetched by domain AND by company so steps 1 and 4 share one read.
-    ProjectAccount.find({
-      projectId,
-      $or: [
-        ...(domains.length ? [{ domain: { $in: domains } }] : []),
-        ...(companies.length ? [{ company: { $in: companies.map((c) => new RegExp(`^${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i")) } }] : []),
-      ],
-    }).select("domain company").lean<Array<{ domain?: string; company?: string }>>(),
+    domains.length
+      ? ProjectAccount.find({ projectId, domain: { $in: domains } }).select("domain company")
+          .lean<Array<{ domain?: string; company?: string }>>()
+      : Promise.resolve([] as Array<{ domain?: string; company?: string }>),
 
     emails.length
       ? AccountLeadLink.find({ projectId, email: { $in: emails } }).select("email accountDomain")
@@ -84,12 +81,6 @@ export async function resolveMeetingAccounts(projectId: string, rows: MeetingKey
   ]);
 
   const acctDomains = new Set(accounts.map((a) => normDomain(a.domain || "")).filter(Boolean));
-  const byCompany = new Map<string, string>();
-  for (const a of accounts) {
-    const c = normCompany(a.company || "");
-    const d = normDomain(a.domain || "");
-    if (c && d && !byCompany.has(c)) byCompany.set(c, d);
-  }
 
   const byEmail = new Map<string, string>();
   for (const l of linksByEmail) {
@@ -105,6 +96,7 @@ export async function resolveMeetingAccounts(projectId: string, rows: MeetingKey
     if (d && acct && !byEmailDomain.has(d)) byEmailDomain.set(d, acct);
   }
 
+  const stillUnresolved: string[] = [];
   for (const r of rows) {
     const email = (r.email || "").toLowerCase().trim();
     const company = normCompany(r.companyName || "");
@@ -116,10 +108,38 @@ export async function resolveMeetingAccounts(projectId: string, rows: MeetingKey
       (d && acctDomains.has(d) ? d : "") ||
       (email && byEmail.get(email)) ||
       (d && byEmailDomain.get(d)) ||
-      (company && byCompany.get(company)) ||
       "";
 
     if (resolved) out[key] = resolved;
+    else if (company) stillUnresolved.push(company);
+  }
+
+  // Last resort, and only for rows nothing else could place. Company names have to be
+  // compared normalised — "ABC Corp." and "ABC Corp" are the same company — and Mongo
+  // cannot normalise inside the query, so the comparison happens here over two small
+  // fields. Read only when there is actually something left to resolve.
+  if (stillUnresolved.length > 0) {
+    const want = new Set(stillUnresolved);
+    const all = await ProjectAccount.find({ projectId }).select("domain company")
+      .lean<Array<{ domain?: string; company?: string }>>();
+    const byCompany = new Map<string, string>();
+    const ambiguous = new Set<string>();
+    for (const a of all) {
+      const c = normCompany(a.company || "");
+      const d = normDomain(a.domain || "");
+      if (!c || !d || !want.has(c)) continue;
+      // Two accounts sharing a company name is not a link, it is a coin toss.
+      if (byCompany.has(c) && byCompany.get(c) !== d) ambiguous.add(c);
+      else byCompany.set(c, d);
+    }
+    for (const r of rows) {
+      const email = (r.email || "").toLowerCase().trim();
+      const company = normCompany(r.companyName || "");
+      const key = `${email}|${company}`;
+      if (out[key] || !company || ambiguous.has(company)) continue;
+      const d = byCompany.get(company);
+      if (d) out[key] = d;
+    }
   }
 
   return out;
