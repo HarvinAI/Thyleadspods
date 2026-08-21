@@ -76,14 +76,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Cannot delete the primary superadmin account" }, { status: 403 });
   }
 
-  if (targetEmail) {
-    await DeletedSeedEmail.updateOne(
-      { email: targetEmail },
-      { $set: { email: targetEmail, deletedAt: new Date(), deletedBy: actor.toLowerCase() } },
-      { upsert: true },
-    );
-  }
-
   // Removing a PERSON is not the same as removing a CLIENT.
   //
   // A client portal can have several users — the owner plus invited viewers — and taking
@@ -116,6 +108,16 @@ export async function DELETE(req: NextRequest) {
       }
       purged = await purgeProject(target.projectId, actor.toLowerCase()).catch(() => null);
     }
+  }
+
+  // Past every guard: from here the account really is being removed, so the email is
+  // blacklisted to stop the auto-provisioner putting it straight back.
+  if (targetEmail) {
+    await DeletedSeedEmail.updateOne(
+      { email: targetEmail },
+      { $set: { email: targetEmail, deletedAt: new Date(), deletedBy: actor.toLowerCase() } },
+      { upsert: true },
+    );
   }
 
   await UserModel.findByIdAndDelete(id);
