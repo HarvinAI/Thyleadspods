@@ -1649,7 +1649,7 @@ function LeadDetailPanel({ lead, campaignId, sequences, senders, steps, onClose 
                 : (
                   <div className="space-y-3">
                     {lead.replyCategory && (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#FEF3EE] text-[#C94C1E]">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#F0E6FF] text-[#6800FF]">
                         <MessageSquare size={11} /> {lead.replyCategory}
                       </span>
                     )}
@@ -1746,7 +1746,7 @@ function ReplyCard({ m, name, fmtTs }: { m: ThreadMessage; name: string; fmtTs: 
       {open && (
         <div className="px-3.5 pb-3.5">
           {body
-            ? <div className="text-[13px] leading-relaxed text-slate-700 break-words [&_a]:text-[#C94C1E] [&_a]:underline [&_p]:my-2" dangerouslySetInnerHTML={{ __html: body }} />
+            ? <div className="text-[13px] leading-relaxed text-slate-700 break-words [&_a]:text-[#6800FF] [&_a]:underline [&_p]:my-2" dangerouslySetInnerHTML={{ __html: body }} />
             : <p className="text-[12.5px] text-slate-400">This reply has no readable body.</p>}
         </div>
       )}
