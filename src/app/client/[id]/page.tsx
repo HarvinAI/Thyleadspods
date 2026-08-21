@@ -3566,7 +3566,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                     <button
                       key={o.key}
                       onClick={() => setLeadCoverage(o.key)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-semibold rounded-md transition-colors ${leadCoverage === o.key ? "bg-[#6800FF] text-white" : "text-slate-600 hover:bg-slate-50"}`}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-semibold rounded-md transition-colors ${leadCoverage === o.key ? "bg-[#C94C1E] text-white" : "text-slate-600 hover:bg-slate-50"}`}
                       title={o.key === "with" ? "Only accounts that have at least one lead" : o.key === "without" ? "Only accounts with no leads yet" : "Every account, with leads or not"}
                     >
                       {o.label}
