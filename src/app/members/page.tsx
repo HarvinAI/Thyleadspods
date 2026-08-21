@@ -15,6 +15,28 @@ const ROLE_LABEL: Record<string, string> = {
   client: "Client",
 };
 
+const ENT_ROLE_LABEL: Record<string, string> = {
+  ent_admin: "Workspace Admin",
+  sdr: "SDR",
+};
+
+/**
+ * What to call someone.
+ *
+ * An enterprise account carries the agency role "pod" — a deliberate default, so that
+ * signing up for a workspace of your own never implies any standing on ours. But "pod"
+ * reads as "Member" everywhere a role is shown, which is how the person who created a
+ * company and owns it was described as a member of it. For those accounts the standing
+ * that means anything is entRole, so that is what gets displayed.
+ */
+function roleLabelFor(m: { role: string; accountType?: string; entRole?: string }): string {
+  if (m.accountType === "enterprise") return ENT_ROLE_LABEL[m.entRole || "sdr"] || "SDR";
+  return ROLE_LABEL[m.role] || m.role;
+}
+
+/** Agency roles are ours to assign; a company's own roles are not. */
+const isEnterpriseRow = (m: { accountType?: string }) => m.accountType === "enterprise";
+
 interface MemberRow {
   id: string;
   name: string;
@@ -24,6 +46,8 @@ interface MemberRow {
   status: string;
   verified: boolean;
   createdAt: string;
+  accountType?: string;
+  entRole?: string;
 }
 
 interface PendingRow {
@@ -452,13 +476,16 @@ export default function MembersPage() {
                   </td>
                   <td className="px-3 py-2 text-slate-600 font-mono text-xs">{m.email}</td>
                   <td className="px-3 py-2">
-                    {isMe ? (
+                    {isMe || isEnterpriseRow(m) ? (
+                      // An enterprise account's role is the company's to set, not ours —
+                      // shown, never offered as a dropdown of agency roles.
                       <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
+                        isEnterpriseRow(m) ? "bg-violet-50 text-violet-700" :
                         m.role === "superadmin" ? "bg-[#FEF3EE] text-[#C94C1E]" :
                         m.role === "admin" ? "bg-amber-50 text-amber-700" :
                         m.role === "client" ? "bg-sky-50 text-sky-700" :
                         "bg-slate-100 text-slate-600"
-                      }`}>{ROLE_LABEL[m.role] || m.role}</span>
+                      }`}>{roleLabelFor(m)}</span>
                     ) : (
                       <select
                         value={m.role}

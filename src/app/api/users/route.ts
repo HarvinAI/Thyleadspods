@@ -54,6 +54,8 @@ export async function GET(req: NextRequest) {
       status?: string;
       verified?: boolean;
       createdAt: Date;
+      accountType?: string;
+      entRole?: string;
     };
     return {
       id: String(x._id),
@@ -64,6 +66,12 @@ export async function GET(req: NextRequest) {
       status: x.status || "approved",
       verified: !!x.verified,
       createdAt: x.createdAt,
+      // An enterprise account's standing comes from entRole. Its agency `role` is left at
+      // the "pod" default so signing up never implies a grant on our side — but that
+      // default is what every role label reads, which is how a company's own owner ended
+      // up described as a "Member" of their workspace.
+      accountType: x.accountType || "agency",
+      entRole: x.entRole || "",
     };
   });
   return NextResponse.json({ users });

@@ -74,6 +74,11 @@ export default function Sidebar() {
   const [memberSearch, setMemberSearch] = useState("");
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
   const isSuperadmin = user?.role === "superadmin";
+  const isEnterprise = user?.accountType === "enterprise";
+  const workspaceName = isEnterprise ? (user?.company?.name || "Workspace") : "Harvin";
+  const standing = isEnterprise
+    ? (user?.entRole === "ent_admin" ? "Workspace Admin" : "SDR")
+    : (user?.role === "superadmin" ? "Super Admin" : isAdmin ? "Admin" : user?.name || "");
   // The platform side of the product — never an enterprise tenant.
   const isPlatformSide = user?.accountType !== "enterprise" || !!user?.impersonating;
   const isPod = user?.role === "pod";
@@ -203,9 +208,13 @@ export default function Sidebar() {
     <aside className="w-64 bg-[#0D0D0C] text-slate-300 h-screen flex flex-col border-r border-neutral-800 font-sans z-10 transition-all duration-200">
       <div className="p-4 flex items-center gap-3 border-b border-neutral-800 shrink-0">
         <img src="/harvin-logo.png" alt="Harvin" width={32} height={32} />
-        <div className="flex-1">
-          <h1 className="text-base font-bold text-white tracking-wide">Harvin</h1>
-          <p className="text-[11px] text-slate-400">{user?.role === "superadmin" ? "Super Admin" : isAdmin ? "Admin" : user?.name}</p>
+        <div className="flex-1 min-w-0">
+          {/* Inside a company's own workspace the header names the company, not the
+              product, and says what this person is in it. Their agency role is "pod" by
+              design — it exists so signing up implies nothing on our side — and reading
+              that back to them said "Member" of a workspace they own. */}
+          <h1 className="text-base font-bold text-white tracking-wide truncate">{workspaceName}</h1>
+          <p className="text-[11px] text-slate-400 truncate">{standing}</p>
         </div>
         <button onClick={toggle} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors" title="Collapse sidebar">
           <PanelLeftClose size={16} />
