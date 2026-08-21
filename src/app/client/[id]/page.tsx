@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useState, useMemo, useRef, useCallback, useEffect, useTransition, memo } from "react";
-import { meetingAccountKey } from "@/lib/meeting-account-link";
+import { meetingAccountKey } from "@/lib/meeting-account-key";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";

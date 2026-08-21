@@ -1,5 +1,12 @@
 import ProjectAccount from "@/lib/models/project-account";
 import AccountLeadLink from "@/lib/models/account-lead-link";
+import {
+  meetingAccountKey, normMeetingDomain as normDomain, normMeetingCompany as normCompany,
+  meetingDomainOf as domainOf, type MeetingKey,
+} from "@/lib/meeting-account-key";
+
+export { meetingAccountKey };
+export type { MeetingKey };
 
 /**
  * Which account a meeting belongs to.
@@ -26,16 +33,6 @@ import AccountLeadLink from "@/lib/models/account-lead-link";
  * Nothing here guesses: it never matches on a substring or a similar-looking name, so a
  * wrong link is not traded for a missing one.
  */
-
-export type MeetingKey = { email?: string; companyName?: string };
-
-const normDomain = (d: string): string =>
-  (d || "").toLowerCase().trim().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
-
-const normCompany = (s: string): string =>
-  (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-
-const domainOf = (email: string): string => normDomain((email || "").split("@")[1] || "");
 
 /** The meeting keys, reduced to the lookups they need. */
 function collect(rows: MeetingKey[]) {
@@ -126,9 +123,4 @@ export async function resolveMeetingAccounts(projectId: string, rows: MeetingKey
   }
 
   return out;
-}
-
-/** The key a caller uses to read the map back. Kept here so both sides cannot drift. */
-export function meetingAccountKey(row: MeetingKey): string {
-  return `${(row.email || "").toLowerCase().trim()}|${normCompany(row.companyName || "")}`;
 }
