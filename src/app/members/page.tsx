@@ -16,7 +16,7 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 const ENT_ROLE_LABEL: Record<string, string> = {
-  ent_admin: "Workspace Admin",
+  ent_admin: "Head of SDR",
   sdr: "SDR",
 };
 

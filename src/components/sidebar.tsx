@@ -77,8 +77,19 @@ export default function Sidebar() {
   const isEnterprise = user?.accountType === "enterprise";
   const workspaceName = isEnterprise ? (user?.company?.name || "Workspace") : "Harvin";
   const standing = isEnterprise
-    ? (user?.entRole === "ent_admin" ? "Workspace Admin" : "SDR")
+    ? (user?.entRole === "ent_admin" ? "Head of SDR" : "SDR")
     : (user?.role === "superadmin" ? "Super Admin" : isAdmin ? "Admin" : user?.name || "");
+
+  // "Master X" is what these screens are called on our side, where they span every
+  // client. Inside one company they span nothing — they are simply that company's
+  // meetings, inbox and team, and reading "Master" implies a scope they do not have.
+  const ENTERPRISE_LABELS: Record<string, string> = {
+    dashboard: "Dashboard",
+    "master-meetings": "Meeting Details",
+    inbox: "Inbox",
+    members: "Team",
+    attendance: "Team Attendance",
+  };
   // The platform side of the product — never an enterprise tenant.
   const isPlatformSide = user?.accountType !== "enterprise" || !!user?.impersonating;
   const isPod = user?.role === "pod";
@@ -156,7 +167,9 @@ export default function Sidebar() {
     // security controls.
     { key: "settings", href: "/settings", icon: Settings, label: "Settings", exact: false, roles: ["superadmin", "admin", "pod", "client"] },
   ];
-  const navItems = NAV_CATALOG.filter((it) => {
+  const navItems = NAV_CATALOG.map((it) => (
+    isEnterprise && ENTERPRISE_LABELS[it.key] ? { ...it, label: ENTERPRISE_LABELS[it.key] } : it
+  )).filter((it) => {
     if (it.key === "access") return isSuperadmin;
     // Enterprise tenants are a platform-owner concern; an enterprise user must never be
     // offered a list of the other companies on the platform.

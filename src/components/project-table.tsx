@@ -195,13 +195,18 @@ function RegionCell({ value, editable, onSave }: { value: string; editable: bool
   );
 }
 
-function EditableNameCell({ project, editable, onSave, href, remarkCount, staticLogoSrc }: { project: ClientProject; editable: boolean; onSave: (patch: Partial<ClientProject>) => void; href: string; remarkCount: number; staticLogoSrc: string | null }) {
+function EditableNameCell({ project, editable, onSave, href, remarkCount, staticLogoSrc, isPerson = false }: { project: ClientProject; editable: boolean; onSave: (patch: Partial<ClientProject>) => void; href: string; remarkCount: number; staticLogoSrc: string | null; isPerson?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [nameDraft, setNameDraft] = useState(project.clientName);
   const [websiteDraft, setWebsiteDraft] = useState(project.websiteUrl || "");
   const [logoBroken, setLogoBroken] = useState(false);
 
-  const logoSrc = project.logoUrl || (project.websiteUrl ? logoFromWebsite(project.websiteUrl) : "") || staticLogoSrc || "";
+  // A company gets its mark, fetched from its website. An SDR is a person: there is no
+  // logo to fetch and no website to fetch one from, so their initials stand in — a
+  // building icon over somebody's name reads as a company that failed to load.
+  const logoSrc = isPerson ? "" : (project.logoUrl || (project.websiteUrl ? logoFromWebsite(project.websiteUrl) : "") || staticLogoSrc || "");
+  const initials = (project.clientName || "")
+    .trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase() || "?";
 
   function open() {
     setNameDraft(project.clientName);
@@ -227,6 +232,10 @@ function EditableNameCell({ project, editable, onSave, href, remarkCount, static
       <div className="flex items-center gap-3 min-w-0">
         {logoSrc && !logoBroken ? (
           <img src={logoSrc} alt={project.clientName} onError={() => setLogoBroken(true)} className="w-8 h-8 rounded-md object-contain bg-white border border-slate-200 shrink-0" />
+        ) : isPerson ? (
+          <div className="w-8 h-8 rounded-full bg-[#FEF3EE] border border-[#FDDECB] flex items-center justify-center text-[#C94C1E] text-[11px] font-bold shrink-0" title={project.clientName}>
+            {initials}
+          </div>
         ) : (
           <div className="w-8 h-8 rounded-md bg-[#FEF3EE] border border-[#FDDECB] flex items-center justify-center text-[#C94C1E] shrink-0">
             <Building2 size={16} />
@@ -934,6 +943,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                         href={`/client/${project.id}`}
                         remarkCount={projectRemarkCounts[project.id] || 0}
                         staticLogoSrc={staticLogoForName(project.clientName)}
+                        isPerson={isEnterprise}
                       />
 
                       {isEnterprise ? (

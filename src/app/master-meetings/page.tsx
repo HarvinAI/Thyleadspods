@@ -79,6 +79,11 @@ type ImportedRow = {
 
 export default function MasterMeetingsPage() {
   const { user, hydrated } = useAuth();
+  // Inside a company's own workspace this screen is their meetings, not a cross-client
+  // view, and the person who booked one is their SDR — not a rep of ours. Our name has no
+  // business appearing in a column header a customer reads.
+  const isEnterprise = user?.accountType === "enterprise";
+  const repLabel = isEnterprise ? "SDR" : "Thyleads Rep";
   const { projects, details } = useData();
   const router = useRouter();
   const [day, setDay] = useState<string>(todayKey());
@@ -173,7 +178,7 @@ export default function MasterMeetingsPage() {
   }
 
   function exportCsv() {
-    const headers = ["Client", "Company", "Month", "Meeting Date", "Meeting Time", "Geo", "Thyleads Rep", "Source", "Meeting Status", "Meeting Link", "Contact Name", "Contact Title", "Contact Email", "Contact Number"];
+    const headers = ["Client", "Company", "Month", "Meeting Date", "Meeting Time", "Geo", repLabel, "Source", "Meeting Status", "Meeting Link", "Contact Name", "Contact Title", "Contact Email", "Contact Number"];
     const rows = filtered.map((m) => [
       m.clientLabel, m.companyName, m.month, m.meetingDate, m.meetingTime, m.geo, m.salesRep,
       OUTREACH_STATUS_LABELS[(m.outreachStatus || "email") as OutreachStatus] || m.outreachStatus || "",
@@ -199,7 +204,7 @@ export default function MasterMeetingsPage() {
     <div className="h-full flex flex-col bg-[#F8F8F7]">
       <header className="px-6 pt-6 pb-3 bg-white border-b border-slate-200">
         <p className="text-[12px] font-bold uppercase tracking-wider text-[#C94C1E]">Master Meeting Details</p>
-        <h1 className="text-2xl font-bold text-slate-900 mt-0.5">Meetings across all clients</h1>
+        <h1 className="text-2xl font-bold text-slate-900 mt-0.5">{isEnterprise ? "Meeting Details" : "Meetings across all clients"}</h1>
         <p className="text-[13px] text-slate-500 mt-1">Every meeting scheduled for — or that happened on — the selected day, across every client.</p>
 
         <div className="mt-4 flex items-center gap-2 flex-wrap">
@@ -244,7 +249,7 @@ export default function MasterMeetingsPage() {
                     <th>Date</th>
                     <th>Time</th>
                     <th>Geo</th>
-                    <th>Thyleads Rep</th>
+                    <th>{repLabel}</th>
                     <th>Source</th>
                     <th>Status</th>
                     <th>Link</th>
@@ -316,7 +321,7 @@ export default function MasterMeetingsPage() {
               <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2.5 text-[11.5px] text-slate-600 leading-relaxed">
                 <p className="font-semibold text-slate-700 mb-1">Expected columns</p>
                 Month · Year · Client Name · Geo · Status · Meeting Date · Meeting Time · Account Name · Contact Name · Contact Title · Contact Email · Contact Number.
-                <p className="mt-1.5 text-slate-500">Auto-filled: <b>Thyleads Rep = Rahul</b>, <b>Source = Email</b>, <b>Link = blank</b>. Year is folded into the meeting date. Client Name is matched to an existing client.</p>
+                <p className="mt-1.5 text-slate-500">Auto-filled: <b>{repLabel} = Rahul</b>, <b>Source = Email</b>, <b>Link = blank</b>. Year is folded into the meeting date. Client Name is matched to an existing client.</p>
               </div>
 
               {importError && <p className="text-[12px] text-rose-600 flex items-start gap-1.5"><AlertTriangle size={13} className="mt-0.5 shrink-0" /> {importError}</p>}
@@ -325,7 +330,7 @@ export default function MasterMeetingsPage() {
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-[12.5px] text-emerald-800">
                   <p className="font-semibold inline-flex items-center gap-1.5"><CheckCircle2 size={14} /> Imported {importResult.imported} meeting{importResult.imported === 1 ? "" : "s"} across {importResult.clients} client{importResult.clients === 1 ? "" : "s"} (of {importResult.totalRows} rows).</p>
                   {importResult.skippedDuplicate > 0 && <p className="mt-1 text-emerald-700">{importResult.skippedDuplicate} skipped as already imported.</p>}
-                  <p className="mt-1 text-emerald-700">These show only here in Master Meetings — they&apos;re not linked to any client.</p>
+                  <p className="mt-1 text-emerald-700">These show only here — they&apos;re not linked to any client.</p>
                 </div>
               )}
             </div>

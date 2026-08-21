@@ -54,13 +54,25 @@ export function logoUrlForDomain(domain: string): string {
  * "pod" meaning something different on the agency side. The SDR set is narrower — they
  * work their own book, not the whole company's.
  */
+/**
+ * What a company sees inside its own workspace.
+ *
+ * Every tab here is the company's own data — the scoping guarantees that — but the set
+ * was still the agency's: Master Accounts, Master Infra, Template Library, Master Report.
+ * Handing a customer our operating console and relying on the filter to make it theirs is
+ * the wrong shape. A company came here to run its team, so it gets its team: the replies
+ * coming in, the meetings those produce, and the people producing them.
+ *
+ * Nothing is removed from what they can reach by permission alone — the scoping stays as
+ * the guarantee. This is about not offering screens that were never meant for them.
+ */
 export const ENTERPRISE_ADMIN_TABS = [
-  "dashboard", "inbox", "campaigns", "templates", "accounts",
-  "mailboxes", "reports", "master-meetings", "attendance", "signatures", "members",
+  "dashboard", "master-meetings", "inbox", "members", "attendance",
 ];
 
+/** An SDR sees their own book, not the whole team's. */
 export const ENTERPRISE_SDR_TABS = [
-  "dashboard", "inbox", "campaigns", "templates", "accounts", "signatures",
+  "dashboard", "master-meetings", "inbox",
 ];
 
 export function tabsForEnterpriseRole(role: EnterpriseRole): string[] {
