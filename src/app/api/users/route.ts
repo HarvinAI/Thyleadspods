@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import Project from "@/lib/models/project";
 import { purgeProject } from "@/lib/purge-project";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
@@ -36,7 +37,16 @@ export async function GET(req: NextRequest) {
   }
   // Never list another tenant's people. The agency's Members page was showing every
   // enterprise company's SDRs alongside its own staff.
-  const scope = companyScope(await tenancyOf(actor));
+  //
+  // Each side needs a different rule. For the agency, "not an enterprise person" has to
+  // cover the portal logins auto-provisioned onto enterprise SDR projects, which carry no
+  // companyId of their own. Inside a company the mirror applies: those same strays carry
+  // the companyId now and are duplicates of real members, not members themselves — the
+  // team is the enterprise accounts.
+  const tenancy = await tenancyOf(actor);
+  const scope = tenancy.kind === "agency"
+    ? await agencyPeopleFilter()
+    : { ...companyScope(tenancy), accountType: "enterprise" };
   const docs = await UserModel.find(scope).sort({ createdAt: -1 }).lean();
   const tombDocs = await DeletedSeedEmail.find({}).select("email").lean<{ email?: string }[]>();
   const tombSet = new Set(tombDocs.map((d) => (d.email || "").toLowerCase()));
@@ -74,6 +84,40 @@ export async function GET(req: NextRequest) {
       entRole: x.entRole || "",
     };
   });
+  // An SDR added from the team screen is a name and a territory — a person to track,
+  // with no login until someone invites them. They are the team as much as anyone with a
+  // password is, so the roster is listed alongside the accounts rather than being visible
+  // only as a row in the projects table.
+  if (tenancy.kind === "enterprise") {
+    const known = new Set(users.map((u) => (u.email || "").toLowerCase()).filter(Boolean));
+    const knownNames = new Set(users.map((u) => (u.name || "").trim().toLowerCase()).filter(Boolean));
+    const roster = await Project.find({ companyId: tenancy.companyId })
+      .select("id clientName clientId sdrEmail").lean<Array<{ id: string; clientName?: string; clientId?: string; sdrEmail?: string }>>();
+    for (const r of roster) {
+      const email = (r.sdrEmail || "").toLowerCase();
+      const name = (r.clientName || "").trim();
+      if (!name) continue;
+      if (email && known.has(email)) continue;
+      if (!email && knownNames.has(name.toLowerCase())) continue;
+      users.push({
+        id: "",
+        name,
+        email,
+        role: "pod",
+        podId: "",
+        status: "approved",
+        verified: false,
+        createdAt: new Date(0),
+        accountType: "enterprise",
+        entRole: "sdr",
+        // No account behind this row: it can be shown and read, never signed in as, and
+        // the interface must not offer actions that assume a user document.
+        rosterOnly: true,
+        region: r.clientId || "",
+      } as unknown as (typeof users)[number]);
+    }
+  }
+
   return NextResponse.json({ users });
 }
 

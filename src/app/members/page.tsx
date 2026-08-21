@@ -51,6 +51,9 @@ interface MemberRow {
   createdAt: string;
   accountType?: string;
   entRole?: string;
+  /** A team member with no account yet — listed, but nothing to act on. */
+  rosterOnly?: boolean;
+  region?: string;
 }
 
 interface PendingRow {
@@ -477,9 +480,11 @@ export default function MembersPage() {
                     {m.name}
                     {isMe && <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wider text-[#C94C1E]">you</span>}
                   </td>
-                  <td className="px-3 py-2 text-slate-600 font-mono text-xs">{m.email}</td>
+                  <td className="px-3 py-2 text-slate-600 font-mono text-xs">
+                    {m.email || <span className="font-sans italic text-slate-400">no login yet{m.region ? ` · ${m.region}` : ""}</span>}
+                  </td>
                   <td className="px-3 py-2">
-                    {isMe || isEnterpriseRow(m) ? (
+                    {isMe || isEnterpriseRow(m) || m.rosterOnly ? (
                       // An enterprise account's role is the company's to set, not ours —
                       // shown, never offered as a dropdown of agency roles.
                       <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
@@ -554,14 +559,18 @@ export default function MembersPage() {
                             <UserMinus size={11} /> Remove from pod
                           </button>
                         )}
-                        <button
-                          onClick={() => setConfirmDeleteId(m.id)}
-                          disabled={busyId === m.id || isMe}
-                          className="inline-flex items-center gap-1 px-2 py-1 bg-white border border-red-300 text-red-700 hover:bg-red-50 text-[11px] font-semibold rounded disabled:opacity-40"
-                          title={isMe ? "You can't delete yourself" : "Delete user permanently"}
-                        >
-                          <Trash2 size={11} /> Delete
-                        </button>
+                        {/* Nothing to delete for a roster row — there is no account behind
+                            it. It is removed by removing the SDR from the team screen. */}
+                        {!m.rosterOnly && (
+                          <button
+                            onClick={() => setConfirmDeleteId(m.id)}
+                            disabled={busyId === m.id || isMe}
+                            className="inline-flex items-center gap-1 px-2 py-1 bg-white border border-red-300 text-red-700 hover:bg-red-50 text-[11px] font-semibold rounded disabled:opacity-40"
+                            title={isMe ? "You can't delete yourself" : "Delete user permanently"}
+                          >
+                            <Trash2 size={11} /> Delete
+                          </button>
+                        )}
                       </div>
                     )}
                   </td>

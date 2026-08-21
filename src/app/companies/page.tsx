@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Building2, Loader2, LogIn, LogOut, Users, FolderKanban, ShieldAlert } from "lucide-react";
+import { Building2, Loader2, LogIn, LogOut, Users, FolderKanban, ShieldAlert, Trash2, AlertTriangle } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import CompanyMembersDrawer from "@/components/company-members-drawer";
 
@@ -36,6 +36,29 @@ export default function CompaniesPage() {
   const { user } = useAuth();
   // Opening a company shows its people. Deep-linkable, because Organizations links here
   // when someone wants to see who is filling an enterprise account's seats.
+  // Ending a company is destructive and irreversible, so it is a deliberate two-step:
+  // open the dialog, then type the name back.
+  const [deleting, setDeleting] = useState<Company | null>(null);
+  const [confirmName, setConfirmName] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteErr, setDeleteErr] = useState("");
+
+  async function confirmDelete() {
+    if (!deleting || !user?.email) return;
+    setDeleteBusy(true); setDeleteErr("");
+    try {
+      const res = await fetch("/api/admin/companies/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: user.email, companyId: deleting.companyId, confirmName }),
+      });
+      const j = await res.json();
+      if (!res.ok) { setDeleteErr(j.error || "Couldn't delete this company"); return; }
+      setDeleting(null); setConfirmName("");
+      await load();
+    } catch { setDeleteErr("Network error"); } finally { setDeleteBusy(false); }
+  }
+
   const [openCompany, setOpenCompany] = useState<string>(() => {
     if (typeof window === "undefined") return "";
     return new URLSearchParams(window.location.search).get("company") || "";
@@ -146,13 +169,71 @@ export default function CompaniesPage() {
                   ))}
                 </div>
 
-                <button onClick={() => setOpenCompany(c.companyId)} className="mt-3 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg">
-                  <Users size={13} /> View members
-                </button>
+                <div className="mt-3 flex items-center gap-2">
+                  <button onClick={() => setOpenCompany(c.companyId)} className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg">
+                    <Users size={13} /> View members
+                  </button>
+                  <button
+                    onClick={() => { setDeleting(c); setConfirmName(""); setDeleteErr(""); }}
+                    disabled={inside}
+                    title={inside ? "Exit this workspace before deleting it" : "Delete this company"}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold text-red-700 bg-white border border-red-200 hover:bg-red-50 rounded-lg disabled:opacity-40"
+                  >
+                    <Trash2 size={13} /> Delete
+                  </button>
+                </div>
               </div>
             );
           })}
         </div>
+      )}
+
+      {deleting && (
+        <>
+          <div className="fixed inset-0 z-[80] bg-black/40 backdrop-blur-sm" onClick={() => !deleteBusy && setDeleting(null)} />
+          <div className="fixed z-[80] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-6">
+            <div className="flex items-start gap-3">
+              <span className="w-10 h-10 rounded-xl bg-red-50 text-red-600 grid place-items-center shrink-0"><Trash2 size={18} /></span>
+              <div className="min-w-0">
+                <h3 className="text-[15.5px] font-bold text-slate-900">Delete {deleting.name}?</h3>
+                <p className="text-[12.5px] text-slate-600 mt-1.5 leading-relaxed">
+                  This removes the company, its <b>{deleting.members}</b> member{deleting.members === 1 ? "" : "s"} and
+                  {" "}<b>{deleting.projects}</b> SDR workspace{deleting.projects === 1 ? "" : "s"}, along with every
+                  account, lead, campaign, meeting and inbox thread under them.
+                </p>
+                <p className="text-[12.5px] font-semibold text-red-600 mt-2">This cannot be undone.</p>
+              </div>
+            </div>
+
+            <label className="block text-[12px] font-medium text-slate-700 mt-4 mb-1.5">
+              Type <span className="font-mono font-bold text-slate-900">{deleting.name}</span> to confirm
+            </label>
+            <input
+              value={confirmName}
+              onChange={(e) => { setConfirmName(e.target.value); setDeleteErr(""); }}
+              autoFocus
+              className="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-[13.5px] focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-red-300"
+            />
+            {deleteErr && (
+              <p className="mt-2 inline-flex items-start gap-1.5 text-[12.5px] text-red-600">
+                <AlertTriangle size={14} className="shrink-0 mt-0.5" /> {deleteErr}
+              </p>
+            )}
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button onClick={() => setDeleting(null)} disabled={deleteBusy} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">
+                Keep it
+              </button>
+              <button
+                onClick={() => void confirmDelete()}
+                disabled={deleteBusy || confirmName.trim().toLowerCase() !== deleting.name.trim().toLowerCase()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg disabled:opacity-40"
+              >
+                {deleteBusy && <Loader2 size={13} className="animate-spin" />} Delete company
+              </button>
+            </div>
+          </div>
+        </>
       )}
 
       {openCompany && user?.email && (
