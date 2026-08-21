@@ -103,6 +103,14 @@ const LEAD_CARDS: Array<{ key: string; label: string; tone: string; icon: Compon
   { key: "dnc", label: "DNC Leads", tone: "rose", icon: Ban, clickable: true },
 ];
 
+// Where a bulk "Move to" can send a lead: the stages the pipeline above actually shows.
+// The cards were cut to four (ICP -> Final -> Junk, plus DNC), but the bar kept offering
+// every stage the model has ever had — so moving leads to Unverified ICP, Email
+// Enrichment or Email Verified filed them under a heading no card counts and no filter
+// lists, which is a place you cannot find them again. DNC stays out of this list on
+// purpose: it is a flag on a lead, not a stage, and has its own button.
+const MOVE_TO_STAGES = LEAD_STAGES.filter((s) => LEAD_CARDS.some((c) => c.key === s.key));
+
 type LeadGoogleSheetMeta = {
   sheetUrl: string;
   spreadsheetId: string;
@@ -1028,11 +1036,11 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-3rem)] max-w-5xl">
           <div className="w-full bg-white/95 backdrop-blur border border-slate-200 rounded-2xl shadow-xl ring-1 ring-black/5 px-4 py-2.5 flex items-center gap-x-4 gap-y-2 flex-wrap justify-between">
             <div className="flex items-center gap-2.5 shrink-0">
-              <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#6800FF] text-white text-[11px] font-bold tabular-nums shrink-0">{selected.size > 99 ? "99+" : selected.size}</span>
+              <span className="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-lg bg-[#6800FF] text-white text-[11px] font-bold tabular-nums shrink-0">{selected.size.toLocaleString()}</span>
               <span className="text-[12.5px] font-semibold text-slate-800">lead{selected.size === 1 ? "" : "s"} selected</span>
-              <button onClick={clearSelection} className="text-[11.5px] font-semibold text-slate-400 hover:text-slate-700 border-l border-slate-200 pl-2.5">Clear</button>
+              <button onClick={clearSelection} className="text-[11.5px] font-semibold text-slate-400 hover:text-slate-700 border-l border-slate-200 pl-2.5 transition-colors">Clear</button>
             </div>
-            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+            <div className="flex items-center gap-2 flex-wrap justify-end">
             {pickMode ? (
               <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#6800FF]"><Check size={12} /> {selectedLeadInputs.length} staged for this campaign</span>
             ) : verifiedOnly ? (
@@ -1051,16 +1059,21 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               </>
             ) : (
               <>
-                <span className="text-[11px] font-semibold text-slate-400">Move to</span>
-                {LEAD_STAGES.map((s) => (
-                  <button key={s.key} disabled={movingStage} onClick={() => moveToStage(s.key)} className="px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50" title={`Move to ${s.label}`}>
-                    {s.key === "junk" ? "Junk" : s.label.replace(" Enrichment in progress", "").replace(" Lead List", "")}
-                  </button>
-                ))}
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Move to</span>
+                {/* One segmented control rather than loose outlined buttons: the stages are a
+                    single choice, and giving each its own box made them read as heavy as the
+                    actions they sit beside. */}
+                <div className="inline-flex items-center rounded-lg border border-slate-200 divide-x divide-slate-200 overflow-hidden">
+                  {MOVE_TO_STAGES.map((s) => (
+                    <button key={s.key} disabled={movingStage} onClick={() => moveToStage(s.key)} className="px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 transition-colors" title={`Move to ${s.label}`}>
+                      {s.key === "junk" ? "Junk" : s.label.replace(" Enrichment in progress", "").replace(" Lead List", "")}
+                    </button>
+                  ))}
+                </div>
                 {(isAdmin || canDnc) && !readOnly && (
                   <>
-                    <span className="w-px h-5 bg-slate-200" />
-                    <button onClick={() => verifyLeads(true)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-50" title="Push selected leads to the Verified Database">
+                    <span className="w-px h-5 bg-slate-200 mx-0.5" />
+                    <button onClick={() => verifyLeads(true)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm disabled:opacity-50 transition-colors" title="Push selected leads to the Verified Database">
                       <BadgeCheck size={12} /> Push to Verified DB
                     </button>
                   </>
@@ -1069,17 +1082,19 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             )}
             {(isAdmin || canDnc) && !pickMode && (
               selectedDncCount > 0 && selectedDncCount === selected.size ? (
-                <button onClick={() => setLeadDnc(false)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">
+                <button onClick={() => setLeadDnc(false)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 hover:text-slate-900 rounded-lg disabled:opacity-50 transition-colors">
                   <X size={12} /> Remove from DNC
                 </button>
               ) : (
-                <button onClick={() => setLeadDnc(true)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg disabled:opacity-50" title="Add selected leads to Do-Not-Contact">
+                <button onClick={() => setLeadDnc(true)} disabled={movingStage} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg disabled:opacity-50 transition-colors" title="Add selected leads to Do-Not-Contact">
                   <Ban size={12} /> Add to DNC
                 </button>
               )
             )}
-            <span className="w-px h-5 bg-slate-200" />
-            <button onClick={() => exportRows("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+            <span className="w-px h-5 bg-slate-200 mx-0.5" />
+            {/* Export is the one action here that changes nothing, so it carries the least
+                weight of the three. */}
+            <button onClick={() => exportRows("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors" title="Download the selected leads as CSV">
               <Download size={12} /> Export CSV
             </button>
             </div>

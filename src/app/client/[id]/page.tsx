@@ -3798,7 +3798,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         <div className="sticky bottom-4 z-30 mt-4">
           <div className="w-full bg-white/95 backdrop-blur border border-slate-200 rounded-2xl shadow-xl ring-1 ring-black/5 px-4 py-2.5 flex items-center gap-x-4 gap-y-2 flex-wrap justify-between">
             <div className="flex items-center gap-2.5 shrink-0">
-              <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#6800FF] text-white text-[11px] font-bold tabular-nums shrink-0">{selected.size > 99 ? "99+" : selected.size}</span>
+              <span className="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-lg bg-[#6800FF] text-white text-[11px] font-bold tabular-nums shrink-0">{selected.size.toLocaleString()}</span>
               <span className="text-[12.5px] font-semibold text-slate-800">account{selected.size === 1 ? "" : "s"} selected</span>
               <button onClick={clearAccountSelection} className="text-[11.5px] font-semibold text-slate-400 hover:text-slate-700 border-l border-slate-200 pl-2.5">Clear</button>
             </div>
