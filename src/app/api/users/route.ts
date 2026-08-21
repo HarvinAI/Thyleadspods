@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { purgeProject } from "@/lib/purge-project";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
@@ -67,7 +68,8 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
-  const target = await UserModel.findById(id).lean<{ email?: string; role?: string; projectId?: string }>();
+  const purgeClient = req.nextUrl.searchParams.get("purgeClient") === "1";
+  const target = await UserModel.findById(id).lean<{ email?: string; name?: string; role?: string; projectId?: string; orgRole?: string }>();
   if (!target) return NextResponse.json({ error: "User not found" }, { status: 404 });
   const targetEmail = (target.email || "").toLowerCase();
   if (targetEmail === SUPERADMIN_EMAIL) {
@@ -82,14 +84,43 @@ export async function DELETE(req: NextRequest) {
     );
   }
 
-  // Deleting a USER only removes that user — never the client's project or data.
-  // A client portal can have several users (owner + invited members); removing one
-  // (e.g. a member who left) must NOT wipe the whole client. Purging a project's
-  // data is a separate, deliberate action (DELETE /api/projects), not a side effect
-  // of removing a person.
+  // Removing a PERSON is not the same as removing a CLIENT.
+  //
+  // A client portal can have several users — the owner plus invited viewers — and taking
+  // one away (someone who left) must never wipe the client. But deleting the account that
+  // IS the client only removed its login: the project, its accounts, leads, campaigns and
+  // meetings all stayed, so the client went on appearing everywhere and the delete looked
+  // like it had silently failed.
+  //
+  // So: an invited viewer is just deleted. The client's own login takes the client with
+  // it — and only when the caller asked for that explicitly, because it is not reversible.
+  const isClientOwner =
+    target.role === "client" &&
+    !!target.projectId &&
+    (target as { orgRole?: string }).orgRole !== "member";
+
+  let purged: unknown = null;
+  if (isClientOwner && target.projectId) {
+    const others = await UserModel.countDocuments({
+      projectId: target.projectId, role: "client", orgRole: { $ne: "member" }, _id: { $ne: id },
+    });
+    if (others === 0) {
+      if (!purgeClient) {
+        // Tell the caller what deleting this would really mean, and change nothing.
+        return NextResponse.json({
+          error: "This account is the client itself, not a team member.",
+          needsClientPurge: true,
+          projectId: target.projectId,
+          clientName: target.name || target.email || "",
+        }, { status: 409 });
+      }
+      purged = await purgeProject(target.projectId, actor.toLowerCase()).catch(() => null);
+    }
+  }
+
   await UserModel.findByIdAndDelete(id);
 
-  return NextResponse.json({ ok: true, deletedEmail: target.email || "" });
+  return NextResponse.json({ ok: true, deletedEmail: target.email || "", purged });
 }
 
 export async function PATCH(req: NextRequest) {

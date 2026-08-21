@@ -367,6 +367,25 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     });
   }, [rows, search, statusFilter, emailFilter, stageFilter, titleFilter, verifiedOnly, acctFilters, acctNumFilters, campaignFilter, addedFrom, addedTo]);
 
+  /**
+   * Apply a change to the rows it touched, then reconcile in the background.
+   *
+   * Every one of these actions used to await a full refetch of the list, so the whole
+   * table — every row object, every avatar, the stat cards — was replaced a beat after
+   * the click. That replacement is what reads as a flicker. The server is still the
+   * authority; it just stops being the thing the interface waits for.
+   */
+  const patchRows = useCallback((ids: string[], patch: Partial<LeadRow>) => {
+    const idSet = new Set(ids);
+    mutate((prev) => {
+      if (!prev) return prev as unknown as LeadListResponse;
+      return { ...prev, rows: (prev.rows || []).map((r) => (idSet.has(r.id) ? { ...r, ...patch } : r)) };
+    });
+    // Quietly re-sync once the write has settled, so derived counts catch up without the
+    // table being torn down while someone is still looking at it.
+    window.setTimeout(() => { void fetchData(); }, 1200);
+  }, [mutate, fetchData]);
+
   async function moveToStage(stage: string) {
     const ids = filteredIds.filter((id) => selected.has(id));
     if (ids.length === 0) return;
@@ -377,7 +396,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, stage }),
       });
-      if (res.ok) { setSelected(new Set()); await fetchData(); }
+      if (res.ok) { setSelected(new Set()); patchRows(ids, { stage }); }
     } catch { /* ignore */ } finally { setMovingStage(false); }
   }
 
@@ -390,7 +409,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, verified: true }),
       });
-      if (res.ok) { setSelected(new Set()); setVerifyBlock(null); await fetchData(); }
+      if (res.ok) { setSelected(new Set()); setVerifyBlock(null); patchRows(ids, { leadVerified: true }); }
     } catch { /* ignore */ } finally { setMovingStage(false); }
   }
 
@@ -406,7 +425,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, verified: false }),
         });
-        if (res.ok) { setSelected(new Set()); await fetchData(); }
+        if (res.ok) { setSelected(new Set()); patchRows(ids, { leadVerified: false }); }
       } catch { /* ignore */ } finally { setMovingStage(false); }
       return;
     }
@@ -435,7 +454,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, dnc }),
       });
-      if (res.ok) { setSelected(new Set()); await fetchData(); }
+      if (res.ok) { setSelected(new Set()); patchRows(ids, { leadDnc: dnc }); }
     } catch { /* ignore */ } finally { setMovingStage(false); }
   }
 

@@ -13,6 +13,7 @@ import {
   getCampaignReplyMetrics,
   isSmartleadRateLimited,
   smartleadUsageInWindow,
+  fetchCampaignDailyAnalytics,
 } from "./smartlead";
 
 const LIVE_RESERVE = 110;

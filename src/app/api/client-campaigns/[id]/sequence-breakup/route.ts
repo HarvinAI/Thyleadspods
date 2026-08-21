@@ -49,6 +49,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     syncing: !snap?.syncedAt,
     sequenceBreakup: snap?.sequenceBreakup || [],
     dailyReach: snap?.dailyReach || [],
+    // What the mailboxes on this campaign can send in a day — the input to the chart's
+    // send-forecast bar. Sent as one number rather than the whole mailbox list, which the
+    // Analytics tab has no other use for.
+    dailyCapacity: (snap?.emailAccounts || []).reduce((n, acct) => n + num((acct as Record<string, unknown>).dailyLimit), 0),
     statsSampled: !!snap?.statsSampled,
     totals: {
       sent: num(a.sent_count),
