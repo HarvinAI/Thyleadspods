@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { meetingAccountKey } from "@/lib/meeting-account-link";
+import { meetingAccountKey } from "@/lib/meeting-account-key";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
