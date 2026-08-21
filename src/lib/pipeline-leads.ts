@@ -154,12 +154,22 @@ async function buildProjectCache(): Promise<void> {
   }
   // Name-match EVERY campaign (any status, incl. completed) to a project by client
   // name, so a finished/unpinned campaign still resolves. Explicit pins win.
+  //
+  // Where several clients' names appear in one campaign name, the most specific wins.
+  // Taking the first match meant an arbitrary one won — whichever project happened to be
+  // listed first — and short, generic client names swallowed campaigns belonging to
+  // longer-named ones. Longest token first makes that deterministic and sensible.
+  //
+  // It cannot rescue a name that simply does not contain its client: "CleverTap C4S Bulk
+  // August" belongs to CT C4S and reads as a Clevertap campaign, which is what pinning
+  // the campaign to a project is for. Pins are checked above and are never overridden.
+  const byLength = [...projectTokenList].sort((a, b) => b.token.length - a.token.length);
   const all = await fetchAllCampaigns().catch(() => []);
   for (const c of all) {
     if (projectCacheById.has(c.id)) continue;
     const cname = tokenize(c.name || "");
     if (!cname) continue;
-    const match = projectTokenList.find((p) => p.token && cname.includes(p.token));
+    const match = byLength.find((p) => p.token && cname.includes(p.token));
     if (match) projectCacheById.set(c.id, { projectId: match.projectId, clientName: match.clientName });
   }
   projectCacheBuiltAt = Date.now();
@@ -177,7 +187,10 @@ export async function resolveProjectByName(campaignName: string): Promise<{ proj
   await buildProjectCache();
   const cname = tokenize(campaignName || "");
   if (!cname) return null;
-  const m = projectTokenList.find((p) => p.token && cname.includes(p.token));
+  // Most specific client name wins, for the same reason as above.
+  const m = [...projectTokenList]
+    .sort((a, b) => b.token.length - a.token.length)
+    .find((p) => p.token && cname.includes(p.token));
   return m ? { projectId: m.projectId, clientName: m.clientName } : null;
 }
 
