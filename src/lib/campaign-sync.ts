@@ -13,6 +13,7 @@ import {
   getCampaignReplyMetrics,
   isSmartleadRateLimited,
   smartleadUsageInWindow,
+  fetchCampaignDailyAnalytics,
 } from "./smartlead";
 import { recordEnrolments } from "@/lib/execution/enrolment";
 

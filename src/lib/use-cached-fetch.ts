@@ -40,6 +40,24 @@ function cacheSet<T>(key: string, value: T): void {
   schedulePersist();
 }
 
+/**
+ * Keep the object we already have when the server sends back the same thing.
+ *
+ * Every revalidation — the 30-second poll, the refetch after a save, the refresh on tab
+ * focus — produced a brand-new object graph, so React saw new props for every row and
+ * re-rendered the entire table even though nothing had changed. That full replacement is
+ * what reads as a flicker: avatars remount, cards recount, and anything mid-interaction
+ * is rebuilt underneath you.
+ *
+ * Comparing serialised payloads costs a few milliseconds; re-rendering thousands of rows
+ * for no reason costs considerably more, and is visible.
+ */
+function sameShape(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a == null || b == null) return false;
+  try { return JSON.stringify(a) === JSON.stringify(b); } catch { return false; }
+}
+
 hydrateFromStorage();
 
 export function primeCache<T>(key: string, value: T): void {
@@ -64,6 +82,10 @@ function fetchAndStore<T>(key: string, force = false): Promise<T> {
   }
   return p.then((json) => {
     INFLIGHT.delete(key);
+    const prev = CACHE.get(key);
+    // Unchanged payload: hand back the reference the UI is already rendering, so nothing
+    // downstream is told it has new data.
+    if (prev !== undefined && sameShape(prev, json)) return prev as T;
     cacheSet(key, json);
     return json;
   }).catch((e) => {

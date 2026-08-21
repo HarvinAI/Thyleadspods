@@ -575,6 +575,87 @@ export async function fetchCampaignAnalyticsRange(
   return aggregateByDateRows(rows);
 }
 
+/** One day of campaign activity, as the sending platform reports it. */
+export type SmartleadDailyRow = {
+  date: string; sent: number; opened: number; clicked: number; replied: number; bounced: number;
+};
+
+/**
+ * Per-day analytics, kept per-day.
+ *
+ * fetchCampaignAnalyticsRange asks the same endpoint and then sums every row into one
+ * total, which is what a date-range summary needs and exactly wrong for a chart. The
+ * Analytics tab was therefore plotting a different source entirely — a bounded sample of
+ * message history — so a campaign that had sent 460 emails drew two bars, and opened,
+ * clicked and bounced never appeared per-day at all.
+ *
+ * The window is chunked the same way, because the endpoint still caps at ~30 days.
+ */
+export async function fetchCampaignDailyAnalytics(
+  campaignId: string,
+  startDate: string,
+  endDate: string,
+): Promise<SmartleadDailyRow[]> {
+  const start = new Date(`${startDate}T00:00:00Z`);
+  const end = new Date(`${endDate}T00:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) return [];
+
+  const CHUNK_DAYS = 30;
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const chunks: Array<[string, string]> = [];
+  let cur = new Date(start);
+  while (cur <= end) {
+    const chunkEnd = new Date(cur);
+    chunkEnd.setUTCDate(chunkEnd.getUTCDate() + CHUNK_DAYS - 1);
+    const e = chunkEnd > end ? end : chunkEnd;
+    chunks.push([iso(cur), iso(e)]);
+    cur = new Date(e);
+    cur.setUTCDate(cur.getUTCDate() + 1);
+  }
+
+  const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const byDate = new Map<string, SmartleadDailyRow>();
+
+  const pages = await Promise.all(chunks.map(async ([sd, ed]) => {
+    const qs = `start_date=${encodeURIComponent(sd)}&end_date=${encodeURIComponent(ed)}`;
+    try {
+      return await smartleadFetch<unknown>(`/campaigns/${encodeURIComponent(campaignId)}/analytics-by-date?${qs}`);
+    } catch { return null; }
+  }));
+
+  for (const data of pages) {
+    if (!data) continue;
+    const rows: Array<Record<string, unknown>> = Array.isArray(data)
+      ? (data as Array<Record<string, unknown>>)
+      : (() => {
+          const o = data as Record<string, unknown>;
+          if (Array.isArray(o?.analytics)) return o.analytics as Array<Record<string, unknown>>;
+          if (Array.isArray(o?.data)) return o.data as Array<Record<string, unknown>>;
+          return [];
+        })();
+
+    for (const r of rows) {
+      // The date key is not consistently named across responses, so accept the ones seen.
+      const raw = String(r.date ?? r.day ?? r.sent_date ?? r.created_at ?? "");
+      const date = raw ? raw.slice(0, 10) : "";
+      if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      const prev = byDate.get(date) || { date, sent: 0, opened: 0, clicked: 0, replied: 0, bounced: 0 };
+      byDate.set(date, {
+        date,
+        sent: prev.sent + n(r.sent_count),
+        // Unique counts are what the campaign card and the totals report, so the chart
+        // uses them too — otherwise one lead opening twice lifts the bar above sent.
+        opened: prev.opened + n(r.unique_open_count ?? r.open_count),
+        clicked: prev.clicked + n(r.unique_click_count ?? r.click_count),
+        replied: prev.replied + n(r.unique_reply_count ?? r.reply_count),
+        bounced: prev.bounced + n(r.bounce_count),
+      });
+    }
+  }
+
+  return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export async function fetchCampaignSequences(campaignId: string, opts?: { force?: boolean }): Promise<SmartleadSequenceStep[]> {
   const data = await smartleadFetch<SmartleadSequenceStep[] | { sequences: SmartleadSequenceStep[] }>(`/campaigns/${encodeURIComponent(campaignId)}/sequences`, { force: opts?.force, interactive: opts?.force });
   if (Array.isArray(data)) return data;

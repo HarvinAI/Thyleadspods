@@ -220,8 +220,13 @@ export default function MasterInboxPage() {
       const res = await fetch(`/api/inbox?${params.toString()}`, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) { if (!cached) setError(json.error || "Failed to load inbox"); return; }
-      INBOX_CACHE.set(key, json);
       lastFetchRef.current = Date.now();
+      // The list polls every 30 seconds. Replacing state with an identical payload
+      // re-rendered every thread row for nothing — and briefly undid a category the
+      // operator had just set, until the platform caught up. Unchanged means untouched.
+      const prevCached = INBOX_CACHE.get(key);
+      if (prevCached && JSON.stringify(prevCached) === JSON.stringify(json)) return;
+      INBOX_CACHE.set(key, json);
       setData(json);
     } catch (e) {
       if (!cached) setError(e instanceof Error ? e.message : "Network error");

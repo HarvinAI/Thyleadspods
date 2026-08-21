@@ -46,6 +46,9 @@ export default function MembersPage() {
   const [q, setQ] = useState("");
   const [busyId, setBusyId] = useState<string>("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string>("");
+  // Set when the account being removed is a client rather than a teammate, so the second
+  // confirmation can name what is actually about to be destroyed.
+  const [confirmPurge, setConfirmPurge] = useState<{ member: MemberRow; clientName: string } | null>(null);
   const [showInvite, setShowInvite] = useState(false);
   const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
@@ -189,24 +192,36 @@ export default function MembersPage() {
     setBusyId("");
   }
 
-  async function deletePermanently(member: MemberRow) {
+  async function deletePermanently(member: MemberRow, purgeClient = false) {
     setBusyId(member.id);
     setErr("");
     try {
-      const res = await fetch(`/api/users?actor=${encodeURIComponent(user?.email || "")}&id=${encodeURIComponent(member.id)}`, {
-        method: "DELETE",
-      });
+      const url = `/api/users?actor=${encodeURIComponent(user?.email || "")}&id=${encodeURIComponent(member.id)}${purgeClient ? "&purgeClient=1" : ""}`;
+      const res = await fetch(url, { method: "DELETE" });
       const data = await res.json();
+
+      // The account IS the client, not one of its team members — removing it removes the
+      // client. Say so and ask again rather than doing it quietly, or doing half of it.
+      if (res.status === 409 && data.needsClientPurge) {
+        setBusyId("");
+        setConfirmPurge({ member, clientName: data.clientName || member.name || member.email });
+        return;
+      }
       if (!res.ok) { setErr(data.error || "Failed to delete user"); showToast(data.error || "Failed to delete user", "err"); setBusyId(""); setConfirmDeleteId(""); return; }
+
       stripFromPodLocal(member);
       setMembers((prev) => prev.filter((m) => m.id !== member.id));
-      showToast(`${member.name || member.email} has been removed`, "ok");
+      showToast(
+        data.purged ? `${member.name || member.email} and all of its data have been removed` : `${member.name || member.email} has been removed`,
+        "ok",
+      );
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Network error");
       showToast("Network error — could not delete", "err");
     }
     setBusyId("");
     setConfirmDeleteId("");
+    setConfirmPurge(null);
   }
 
   async function changeRole(member: MemberRow, newRole: string) {
@@ -547,6 +562,39 @@ export default function MembersPage() {
         />
       )}
 
+      {confirmPurge && (
+        <>
+          <div className="fixed inset-0 z-[80] bg-black/40 backdrop-blur-sm" onClick={() => setConfirmPurge(null)} />
+          <div className="fixed z-[80] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-6">
+            <div className="flex items-start gap-3">
+              <span className="w-10 h-10 rounded-xl bg-red-50 text-red-600 grid place-items-center shrink-0">
+                <Trash2 size={18} />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-[15.5px] font-bold text-slate-900">Remove {confirmPurge.clientName}?</h3>
+                <p className="text-[12.5px] text-slate-600 mt-1.5 leading-relaxed">
+                  This account is the client, not one of its team members. Removing it also removes the client
+                  and everything under it — accounts, leads, campaigns, meetings and inbox threads.
+                </p>
+                <p className="text-[12.5px] font-semibold text-red-600 mt-2">This cannot be undone.</p>
+              </div>
+            </div>
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button onClick={() => setConfirmPurge(null)} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+                Keep the client
+              </button>
+              <button
+                onClick={() => void deletePermanently(confirmPurge.member, true)}
+                disabled={busyId === confirmPurge.member.id}
+                className="px-4 py-2 text-[13px] font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg disabled:opacity-50"
+              >
+                Remove client and all data
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
       {toast && (
         <div className="fixed bottom-6 right-6 z-[100] animate-[fadeIn_0.15s_ease-out]">
           <div className={`flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-[13px] font-semibold ${toast.kind === "ok" ? "bg-white border-emerald-200 text-emerald-800" : "bg-white border-rose-200 text-rose-700"}`}>
@@ -637,6 +685,7 @@ function ImpersonateModal({ target, onClose, onSuccess }: {
           </button>
         </div>
       </div>
+
     </div>
   );
 }

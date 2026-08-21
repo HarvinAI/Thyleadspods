@@ -87,11 +87,11 @@ type Audience = {
 type EmailAccount = { fromName: string; fromEmail: string; dailyLimit: number; dailySent: number; minTimeGap: number; smtpOk: boolean; imapOk: boolean; warmupStatus: string; warmupReputation: string | number | null; blocked: boolean; issue: string };
 type SeqRow = { step: number; sent: number; opened: number; clicked: number; replied: number; bounced: number; unsubscribed: number };
 type SmartleadDetail = { configured: boolean; analytics: Record<string, unknown> | null; emailAccounts: EmailAccount[]; syncing?: boolean };
-type DailyRow = { date: string; sent: number; opened: number; clicked: number; replied: number; bounced: number };
+type DailyRow = { date: string; sent: number; opened: number; clicked: number; replied: number; bounced: number; prediction?: number };
 type SeqTotals = { sent: number; uniqueSent: number; opened: number; clicked: number; replied: number; positive: number; bounced: number; unsubscribed: number; totalLeads: number; sequenceCount: number };
 type LeadStatSplit = { total: number; notStarted: number; inProgress: number; completed: number; blocked: number; paused: number; stopped: number; interested: number };
 type SenderHealth = { total: number; high: number; mid: number; low: number };
-type SeqData = { configured: boolean; sequenceBreakup: SeqRow[]; dailyReach?: DailyRow[]; totals?: SeqTotals; leadStats?: LeadStatSplit; senderHealth?: SenderHealth; statsSampled: boolean; syncing?: boolean };
+type SeqData = { configured: boolean; sequenceBreakup: SeqRow[]; dailyReach?: DailyRow[]; dailyCapacity?: number; totals?: SeqTotals; leadStats?: LeadStatSplit; senderHealth?: SenderHealth; statsSampled: boolean; syncing?: boolean };
 
 // Per-campaign client caches so re-opening a campaign/tab is instant (the data
 // is also shared-cached server-side; this avoids even the round-trip on revisit).
@@ -1006,6 +1006,9 @@ const REACH_SERIES = [
   { key: "clicked" as const, label: "Clicked", color: "#eab308" },
   { key: "replied" as const, label: "Replied", color: "#14b8a6" },
   { key: "bounced" as const, label: "Bounced", color: "#ef4444" },
+  // Forecast, not history — drawn in its own colour so a projection is never mistaken
+  // for something that already happened.
+  { key: "prediction" as const, label: "Send Prediction", color: "#38bdf8" },
 ];
 
 const LEAD_SEGMENTS = [
@@ -1062,11 +1065,17 @@ function niceAxisMax(v: number): number {
   return Math.ceil(step * pow);
 }
 
-function ReachTile({ value, label, color, bg }: { value: string; label: string; color: string; bg: string }) {
+function ReachTile({ value, label, pct, hint, color, bg }: {
+  value: string; label: string; pct?: string; hint?: string; color: string; bg: string;
+}) {
   return (
     <div className={`rounded-lg border-l-[3px] px-4 py-3 ${bg}`} style={{ borderLeftColor: color }}>
-      <div className="text-[22px] font-bold text-slate-900 leading-tight">{value}</div>
-      <div className="text-[11.5px] text-slate-500 mt-0.5">{label}</div>
+      <div className="text-[26px] font-bold text-slate-900 leading-tight tabular-nums">{value}</div>
+      <div className="text-[12px] text-slate-600 mt-1 leading-snug">
+        {label}
+        {pct && <><br /><span className="text-slate-500">({pct})</span></>}
+        {hint && <span className="ml-1 text-slate-300 cursor-help" title={hint}>ⓘ</span>}
+      </div>
     </div>
   );
 }
@@ -1084,19 +1093,44 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
   const unsubscribed = t?.unsubscribed ?? 0;
   const seq = seqData?.sequenceBreakup || [];
   const rate = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : "—");
+  const pctOf = (n: number, d: number) => (d > 0 ? `${((n / d) * 100).toFixed(2).replace(/\.00$/, "")}%` : "0%");
+  // Leads contacted, not emails sent: a three-step sequence sends the same person three
+  // times, and a reply rate measured against sends reads a third of its real value.
+  const contacted = t?.uniqueSent || sent;
+  // Out-of-office replies are counted by the platform as replies; the plain figure excludes
+  // them where we know which were automatic, so both are shown rather than one silently
+  // standing for the other.
+  const repliedWithOoo = (t as { repliedWithOoo?: number } | undefined)?.repliedWithOoo ?? replied;
+  // "from <first send> till now" — the window the numbers actually cover.
+  const firstSendLabel = (() => {
+    const first = (seqData?.dailyReach || []).find((d) => (d.sent || 0) > 0)?.date;
+    if (!first) return "";
+    const dt = new Date(`${first}T00:00:00Z`);
+    return Number.isNaN(dt.getTime()) ? "" : dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
+  })();
 
   // Per-day series from the snapshot; fall back to the campaign trend (sent/replied only).
   const daily = (seqData?.dailyReach && seqData.dailyReach.length > 0)
     ? seqData.dailyReach
     : (trend?.isoDates || []).map((date, i) => ({ date, sent: trend?.sent[i] || 0, opened: 0, clicked: 0, replied: trend?.replies[i] || 0, bounced: 0 }));
-  const activeDaily = daily.filter((d) => REACH_SERIES.some((s) => (d[s.key] || 0) > 0));
+  const ls = seqData?.leadStats;
+
+  // What the campaign can still send tomorrow: whatever is left to contact, capped by the
+  // mailboxes' combined daily allowance. Nothing left, or nowhere to send from, forecasts
+  // nothing rather than drawing a bar out of an assumption.
+  const dailyCapacity = Number(seqData?.dailyCapacity) || 0;
+  const remainingLeads = Math.max(0, (ls?.notStarted || 0) + (ls?.inProgress || 0));
+  const predictedNext = dailyCapacity > 0 ? Math.min(remainingLeads, dailyCapacity) : 0;
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const withPrediction: DailyRow[] = predictedNext > 0
+    ? [...daily, { date: tomorrow, sent: 0, opened: 0, clicked: 0, replied: 0, bounced: 0, prediction: predictedNext }]
+    : daily;
+  const activeDaily = withPrediction.filter((d) => REACH_SERIES.some((s) => (d[s.key] || 0) > 0));
   const maxDay = Math.max(1, ...activeDaily.map((d) => Math.max(...REACH_SERIES.map((s) => d[s.key] || 0))));
   // Round the axis up to a "nice" number so the gridlines land on readable values.
   const axisMax = niceAxisMax(maxDay);
   const yTicks = Array.from({ length: 5 }, (_, i) => Math.round((axisMax / 4) * i));
   const PLOT_H = 230;
-
-  const ls = seqData?.leadStats;
   const leadSegments = LEAD_SEGMENTS.map((s) => ({ label: s.label, value: ls ? ls[s.key] || 0 : 0, color: s.color })).filter((s) => s.value > 0);
   const leadTotal = ls?.total || analytics.total || 0;
   const sh = seqData?.senderHealth;
@@ -1106,13 +1140,30 @@ function AnalyticsTab({ seqData, seqLoading, trend, analytics }: { seqData: SeqD
     <div className="space-y-4">
       {/* Overall Email Reach */}
       <div className="rounded-xl border border-slate-200 bg-white p-5">
-        <h3 className="text-[15px] font-bold text-slate-900">Overall Email Reach</h3>
-        <p className="text-[11.5px] text-slate-400 mt-0.5">Lifetime totals for this campaign</p>
+        <h3 className="text-[16px] font-bold text-slate-900">Overall Email Reach</h3>
+        <p className="text-[12px] text-slate-500 mt-0.5">
+          {firstSendLabel ? <>The data is from {firstSendLabel} till now</> : <>Lifetime totals for this campaign</>}
+        </p>
+        {/* Reply rates are against leads contacted; the positive rate is against replies —
+            "1 in 5 people who answered were interested" is the number that means something,
+            not one-in-every-lead-we-emailed. */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
-          <ReachTile value={sent.toLocaleString()} label="Total Leads Contacted" color="#7c6cf5" bg="bg-[#FEF3EE]/60" />
-          <ReachTile value={replied.toLocaleString()} label="Unique Replied" color="#14b8a6" bg="bg-teal-50/60" />
-          <ReachTile value={positive.toLocaleString()} label="Unique Positive Replies" color="#10b981" bg="bg-emerald-50/60" />
-          <ReachTile value={bounced.toLocaleString()} label="Bounced" color="#ef4444" bg="bg-rose-50/60" />
+          <ReachTile value={contacted.toLocaleString()} label="Total Leads Contacted" color="#7c6cf5" bg="bg-[#F0EEFF]/70" />
+          <ReachTile
+            value={replied.toLocaleString()} label="Unique Replied" pct={pctOf(replied, contacted)}
+            hint="Leads who replied at least once, as a share of leads contacted."
+            color="#14b8a6" bg="bg-teal-50/60"
+          />
+          <ReachTile
+            value={repliedWithOoo.toLocaleString()} label="Unique Replied w/OOO" pct={pctOf(repliedWithOoo, contacted)}
+            hint="Replies including out-of-office auto-responses."
+            color="#14b8a6" bg="bg-teal-50/60"
+          />
+          <ReachTile
+            value={positive.toLocaleString()} label="Unique Positive Replies" pct={pctOf(positive, replied)}
+            hint="Replies categorised as interested, as a share of everyone who replied."
+            color="#10b981" bg="bg-emerald-50/60"
+          />
         </div>
       </div>
 
