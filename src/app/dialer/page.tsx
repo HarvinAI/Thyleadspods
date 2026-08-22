@@ -5,9 +5,10 @@ import { useAuth } from "@/lib/auth-context";
 import { hasTabAccess } from "@/lib/admin-tabs";
 import { PageLoader } from "@/components/page-loader";
 import {
-  Phone, PhoneCall, PhoneIncoming, PhoneOutgoing, Users, ListChecks, Hash, LayoutDashboard,
-  Search, RefreshCw, AlertTriangle, Clock, IndianRupee, Play, Plug, Loader2, Trash2, Plus, X, Tag,
+  Phone, PhoneCall, Users, ListChecks, Hash, LayoutDashboard,
+  Search, RefreshCw, AlertTriangle, IndianRupee, Play, Plug, Loader2, Trash2, Plus, X, Tag,
   ArrowUpRight, ArrowDownLeft, MoreHorizontal, Copy, Radio, Grid3x3, Delete, Pause, Square,
+  CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download,
 } from "lucide-react";
 
 /**
@@ -94,6 +95,9 @@ export default function DialerPage() {
 
   const [tab, setTab] = useState<SubTab>("dashboard");
   const [configured, setConfigured] = useState<boolean | null>(null);
+  // Lifted to the page so the call panel survives moving between sub-tabs — a call in
+  // progress is not something a tab change should dismiss.
+  const [active, setActive] = useState<{ number: string; name?: string; from: string; startedAt: number } | null>(null);
 
   useEffect(() => {
     let off = false;
@@ -119,10 +123,10 @@ export default function DialerPage() {
           </h1>
           <p className="text-[12.5px] text-slate-500 mt-1">Outbound calling — logs, contacts, numbers and the people making the calls.</p>
         </div>
+        {configured && <DialPad actorEmail={user.email} onCall={setActive} />}
       </div>
 
       {configured === false && <NotConnected />}
-      {configured && <DialPad actorEmail={user.email} />}
 
       <div className="border-b border-slate-200 flex items-center gap-1 overflow-x-auto">
         {SUBTABS.map((t) => {
@@ -145,13 +149,15 @@ export default function DialerPage() {
       {configured !== false && (
         <>
           {tab === "dashboard" && <DashboardTab />}
-          {tab === "calls" && <CallLogsTab actorEmail={user.email} />}
+          {tab === "calls" && <CallLogsTab actorEmail={user.email} onCall={setActive} />}
           {tab === "autodial" && <AutodialTab actorEmail={user.email} />}
           {tab === "lists" && <ContactListsTab actorEmail={user.email} />}
           {tab === "users" && <UsersTab />}
           {tab === "numbers" && <NumbersTab />}
         </>
       )}
+
+      {active && <ActiveCallPanel call={active} onClose={() => setActive(null)} />}
     </div>
   );
 }
@@ -183,82 +189,282 @@ function Empty({ text }: { text: string }) {
 
 // ── Dashboard ────────────────────────────────────────────────────────────────
 
+type DashTotals = { users: number; totalCalls: number; uniqueCalls: number; durationMinutes: number };
+type DashSeries = { date: string; total: number; answered: number; unanswered: number };
+type DashUser = { user: string; team: string; totalCalls: number; minutes: number; answered: number };
+
+/** "40m 42s" — the shape the totals are read in, not raw minutes. */
+function hms(minutes: number): string {
+  const total = Math.round((Number(minutes) || 0) * 60);
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+  if (h > 0) return `${h}h ${m}m ${s}s`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+function isoDay(d: Date): string { return d.toISOString().slice(0, 10); }
+
 function DashboardTab() {
-  const [rows, setRows] = useState<Analytics[]>([]);
+  const [from, setFrom] = useState(() => isoDay(new Date(Date.now() - 30 * 86_400_000)));
+  const [to, setTo] = useState(() => isoDay(new Date()));
+  const [userFilter, setUserFilter] = useState("");
+  const [teamFilter, setTeamFilter] = useState("");
+  const [data, setData] = useState<{ totals: DashTotals | null; series: DashSeries[]; byUser: DashUser[]; users: string[]; teams: string[]; truncated?: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [days, setDays] = useState(30);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    const to = new Date();
-    const from = new Date(to.getTime() - days * 86_400_000);
+    const qs = new URLSearchParams({ from: `${from}T00:00:00`, to: `${to}T23:59:59` });
+    if (userFilter) qs.set("user", userFilter);
+    if (teamFilter) qs.set("team", teamFilter);
     try {
-      const r = await fetch(`/api/dialer/analytics?from=${from.toISOString()}&to=${to.toISOString()}`, { cache: "no-store" });
+      const r = await fetch(`/api/dialer/dashboard?${qs}`, { cache: "no-store" });
       const j = await r.json();
-      if (!r.ok) { setError(j.error || "Couldn't load calling activity"); setRows([]); }
-      else setRows(j.rows || []);
+      if (!r.ok) { setError(j.error || "Couldn't load the dashboard"); setData(null); }
+      else setData(j);
     } catch { setError("Network error"); } finally { setLoading(false); }
-  }, [days]);
+  }, [from, to, userFilter, teamFilter]);
   useEffect(() => { void load(); }, [load]);
 
-  const totals = useMemo(() => rows.reduce((a, r) => ({
-    calls: a.calls + (Number(r.total_calls) || 0),
-    answered: a.answered + (Number(r.answered_calls) || 0),
-    minutes: a.minutes + (parseFloat(r.total_minutes || "0") || 0),
-  }), { calls: 0, answered: 0, minutes: 0 }), [rows]);
-  const connectRate = totals.calls ? Math.round((totals.answered / totals.calls) * 100) : 0;
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const all = data?.byUser || [];
+    return q ? all.filter((r) => r.user.toLowerCase().includes(q) || (r.team || "").toLowerCase().includes(q)) : all;
+  }, [data, search]);
+  const pageRows = rows.slice((page - 1) * perPage, page * perPage);
+  const filtersOn = !!userFilter || !!teamFilter;
 
-  if (loading) return <PageLoader />;
+  function downloadCsv() {
+    const head = ["User", "Email", "Team", "Total calls", "Answered", "Total duration"];
+    const body = rows.map((r) => [userLabel(r.user), r.user, r.team || "", r.totalCalls, r.answered, hms(r.minutes)]);
+    const csv = [head, ...body].map((line) => line.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `calling-${from}-to-${to}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        {[7, 30, 90].map((d) => (
-          <button key={d} onClick={() => setDays(d)} className={`px-3 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${days === d ? "bg-[#C94C1E] text-white border-[#C94C1E]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}>
-            Last {d} days
+      {/* Filters over the range, mirroring how the numbers are actually interrogated:
+          narrow to a person or a team first, then look at the period. */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <Dropdown label="Users" value={userFilter} onChange={(v) => { setUserFilter(v); setPage(1); }}
+          options={(data?.users || []).map((u) => ({ value: u, label: userLabel(u) }))} />
+        <Dropdown label="Team" value={teamFilter} onChange={(v) => { setTeamFilter(v); setPage(1); }}
+          options={(data?.teams || []).map((t) => ({ value: t, label: t }))} />
+        <Dropdown label="List" value="" onChange={() => undefined} options={[]} disabled
+          hint="Calls are not tagged to a contact list by the platform, so there is nothing to filter on yet." />
+        {filtersOn && (
+          <button onClick={() => { setUserFilter(""); setTeamFilter(""); setPage(1); }} className="text-[12.5px] font-semibold text-emerald-600 hover:text-emerald-700 px-1">
+            Clear all
           </button>
-        ))}
-        <button onClick={() => void load()} className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
-          <RefreshCw size={12} /> Refresh
-        </button>
+        )}
+        <div className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-lg">
+          <CalendarDays size={13} className="text-slate-400" />
+          <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="text-[12.5px] text-slate-700 bg-transparent focus:outline-none" />
+          <span className="text-slate-300">–</span>
+          <input type="date" value={to} min={from} max={isoDay(new Date())} onChange={(e) => setTo(e.target.value)} className="text-[12.5px] text-slate-700 bg-transparent focus:outline-none" />
+        </div>
       </div>
 
       {error && <ErrorNote text={error} />}
+      {data?.truncated && (
+        <p className="text-[11.5px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 inline-flex items-center gap-1.5">
+          <AlertTriangle size={12} /> This range has more calls than one read can cover — the figures below are the most recent portion of it. Narrow the dates for an exact total.
+        </p>
+      )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <Stat icon={PhoneOutgoing} label="Calls placed" value={totals.calls.toLocaleString()} tone="slate" />
-        <Stat icon={PhoneIncoming} label="Answered" value={totals.answered.toLocaleString()} tone="emerald" />
-        <Stat icon={Play} label="Connect rate" value={`${connectRate}%`} tone="violet" />
-        <Stat icon={Clock} label="Talk time" value={`${Math.round(totals.minutes).toLocaleString()} min`} tone="amber" />
-      </div>
+      {loading ? <PageLoader /> : (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Metric label="Users" value={(data?.totals?.users ?? 0).toLocaleString()} />
+            <Metric label="Total calls" value={(data?.totals?.totalCalls ?? 0).toLocaleString()} />
+            <Metric label="Unique calls" value={(data?.totals?.uniqueCalls ?? 0).toLocaleString()} hint="Distinct people reached — a number dialled four times counts once." />
+            <Metric label="Call duration" value={hms(data?.totals?.durationMinutes || 0)} />
+          </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-slate-200 text-[13px] font-bold text-slate-900">By user</div>
-        {rows.length === 0 ? <Empty text="No calls in this period." /> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12.5px]">
-              <thead className="bg-slate-50 text-slate-500">
-                <tr>
-                  <Th>User</Th><Th>Team</Th><Th right>Calls</Th><Th right>Answered</Th><Th right>Connect</Th><Th right>Minutes</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rows.map((r) => {
-                  const rate = r.total_calls ? Math.round((r.answered_calls / r.total_calls) * 100) : 0;
-                  return (
+          <CallVolumeChart series={data?.series || []} />
+
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 flex items-center gap-2 flex-wrap">
+              <div className="relative">
+                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search"
+                  className="pl-8 pr-3 py-1.5 w-64 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+              </div>
+              <button onClick={downloadCsv} disabled={rows.length === 0} title="Download as CSV"
+                className="ml-auto p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-40">
+                <Download size={14} />
+              </button>
+            </div>
+            {rows.length === 0 ? <Empty text="Nobody made a call in this period." /> : (
+              <table className="w-full text-[13px]">
+                <thead className="bg-slate-50 text-slate-500">
+                  <tr><Th>User</Th><Th>Team</Th><Th right>Total calls</Th><Th right>Answered</Th><Th right>Total duration</Th></tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {pageRows.map((r) => (
                     <tr key={r.user} className="hover:bg-slate-50">
-                      <td className="px-3 py-2 font-medium text-slate-800">{r.user}</td>
-                      <td className="px-3 py-2 text-slate-500">{r.team || "—"}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{(r.total_calls || 0).toLocaleString()}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{(r.answered_calls || 0).toLocaleString()}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{rate}%</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{Math.round(parseFloat(r.total_minutes || "0") || 0).toLocaleString()}</td>
+                      <td className="px-3 py-3">
+                        <p className="text-slate-900">{userLabel(r.user)}</p>
+                        <p className="text-[12px] text-slate-400">{r.user}</p>
+                      </td>
+                      <td className="px-3 py-3 text-slate-600">{r.team || "—"}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-slate-800">{r.totalCalls.toLocaleString()}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-slate-600">{r.answered.toLocaleString()}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-slate-800">{hms(r.minutes)}</td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {rows.length > 0 && (
+              <div className="px-4 py-2.5 border-t border-slate-100 flex items-center gap-3 text-[12px] text-slate-500">
+                <span>Rows per page:</span>
+                <select value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }} className="border border-slate-200 rounded-lg px-2 py-1 focus:outline-none">
+                  {[10, 25, 50].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+                <span className="ml-2 tabular-nums">
+                  {(page - 1) * perPage + 1}–{Math.min(page * perPage, rows.length)} of {rows.length}
+                </span>
+                <div className="ml-auto flex items-center gap-1">
+                  <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="p-1 rounded-lg hover:bg-slate-100 disabled:opacity-30"><ChevronLeft size={16} /></button>
+                  <button disabled={page * perPage >= rows.length} onClick={() => setPage((p) => p + 1)} className="p-1 rounded-lg hover:bg-slate-100 disabled:opacity-30"><ChevronRight size={16} /></button>
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5" title={hint}>
+      <p className="text-[13px] text-slate-500">{label}</p>
+      <p className="text-[28px] font-semibold text-slate-900 mt-1 tabular-nums leading-none">{value}</p>
+    </div>
+  );
+}
+
+function Dropdown({ label, value, options, onChange, disabled, hint }: {
+  label: string; value: string; options: Array<{ value: string; label: string }>;
+  onChange: (v: string) => void; disabled?: boolean; hint?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const chosen = options.find((o) => o.value === value);
+  const dead = disabled || options.length === 0;
+  return (
+    <div className="relative">
+      <button
+        onClick={() => !dead && setOpen((v) => !v)}
+        disabled={dead}
+        title={hint}
+        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium border rounded-lg ${
+          dead ? "text-slate-300 border-slate-200 bg-white cursor-not-allowed"
+               : value ? "text-[#C94C1E] border-[#C94C1E]/40 bg-[#FEF3EE]" : "text-slate-700 border-slate-200 bg-white hover:bg-slate-50"
+        }`}
+      >
+        {chosen ? chosen.label : label}
+        <ChevronDown size={13} />
+      </button>
+      {open && !dead && (
+        <>
+          <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
+          <div className="absolute z-30 left-0 mt-1 w-56 max-h-64 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg py-1">
+            <button onClick={() => { onChange(""); setOpen(false); }} className="w-full text-left px-3 py-1.5 text-[12.5px] text-slate-500 hover:bg-slate-50">All {label.toLowerCase()}</button>
+            {options.map((o) => (
+              <button key={o.value} onClick={() => { onChange(o.value); setOpen(false); }}
+                className={`w-full text-left px-3 py-1.5 text-[12.5px] hover:bg-slate-50 ${o.value === value ? "font-semibold text-[#C94C1E]" : "text-slate-700"}`}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Call volume over the period.
+ *
+ * Drawn as SVG rather than pulled in as a chart library: three series over at most a few
+ * hundred points does not justify a dependency, and this way the line inherits the app's
+ * own colours instead of a library's defaults.
+ */
+function CallVolumeChart({ series }: { series: DashSeries[] }) {
+  const [hover, setHover] = useState<number | null>(null);
+  if (series.length === 0) {
+    return <div className="bg-white border border-slate-200 rounded-xl"><Empty text="No calls in this period." /></div>;
+  }
+  const W = 1000, H = 260, padL = 40, padR = 16, padT = 16, padB = 30;
+  const max = Math.max(5, ...series.map((s) => s.total));
+  const step = series.length > 1 ? (W - padL - padR) / (series.length - 1) : 0;
+  const x = (i: number) => padL + i * step;
+  const y = (v: number) => padT + (H - padT - padB) * (1 - v / max);
+  const path = (key: keyof DashSeries) => series.map((s, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(Number(s[key]) || 0).toFixed(1)}`).join(" ");
+  const ticks = Array.from({ length: 5 }, (_, i) => Math.round((max / 4) * i));
+  const lines = [
+    { key: "total" as const, color: "#6366f1", label: "Total" },
+    { key: "answered" as const, color: "#22c55e", label: "Answered" },
+    { key: "unanswered" as const, color: "#d946ef", label: "Unanswered" },
+  ];
+  const hovered = hover !== null ? series[hover] : null;
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl p-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <p className="text-[14px] text-slate-700">Call volume</p>
+        <div className="flex items-center gap-3">
+          {lines.map((l) => (
+            <span key={l.key} className="inline-flex items-center gap-1.5 text-[11.5px] text-slate-500">
+              <span className="w-2.5 h-2.5 rounded-full" style={{ background: l.color }} /> {l.label}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="relative mt-3 overflow-x-auto">
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[520px]" style={{ height: 260 }}
+             onMouseLeave={() => setHover(null)}>
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="#e2e8f0" strokeWidth={1} />
+              <text x={padL - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill="#94a3b8">{t}</text>
+            </g>
+          ))}
+          {lines.map((l) => (
+            <path key={l.key} d={path(l.key)} fill="none" stroke={l.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          ))}
+          {series.map((s, i) => (
+            <g key={s.date}>
+              {lines.map((l) => <circle key={l.key} cx={x(i)} cy={y(Number(s[l.key]) || 0)} r={hover === i ? 4 : 2.5} fill={l.color} />)}
+              <rect x={x(i) - step / 2} y={padT} width={Math.max(step, 8)} height={H - padT - padB} fill="transparent" onMouseEnter={() => setHover(i)} />
+            </g>
+          ))}
+          {series.length > 0 && (
+            <>
+              <text x={padL} y={H - 8} fontSize={11} fill="#94a3b8">{series[0].date}</text>
+              {series.length > 1 && <text x={W - padR} y={H - 8} textAnchor="end" fontSize={11} fill="#94a3b8">{series[series.length - 1].date}</text>}
+            </>
+          )}
+        </svg>
+        {hovered && (
+          <div className="absolute top-0 right-0 bg-white border border-slate-200 rounded-lg shadow px-3 py-2 text-[11.5px]">
+            <p className="font-semibold text-slate-800">{hovered.date}</p>
+            {lines.map((l) => (
+              <p key={l.key} className="text-slate-600 tabular-nums">
+                <span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ background: l.color }} />
+                {l.label}: {Number(hovered[l.key]) || 0}
+              </p>
+            ))}
           </div>
         )}
       </div>
@@ -286,7 +492,7 @@ function Th({ children, right }: { children?: React.ReactNode; right?: boolean }
 
 // ── Call logs ────────────────────────────────────────────────────────────────
 
-function CallLogsTab({ actorEmail }: { actorEmail: string }) {
+function CallLogsTab({ actorEmail, onCall }: { actorEmail: string; onCall: (c: { number: string; name?: string; from: string; startedAt: number }) => void }) {
   const [calls, setCalls] = useState<Call[]>([]);
   const [flash, setFlash] = useState("");
   const [count, setCount] = useState(0);
@@ -391,7 +597,7 @@ function CallLogsTab({ actorEmail }: { actorEmail: string }) {
                           <p className="text-[12px] text-slate-400">{c.candidate_number || ""}</p>
                         </div>
                         {c.candidate_number && (
-                          <CallButton number={c.candidate_number} name={c.candidate_name} actorEmail={actorEmail} onFlash={setFlash} />
+                          <CallButton number={c.candidate_number} name={c.candidate_name} actorEmail={actorEmail} onCall={onCall} onFlash={setFlash} />
                         )}
                       </div>
                     </td>
@@ -451,7 +657,7 @@ function CallLogsTab({ actorEmail }: { actorEmail: string }) {
                       />
                     </td>
                     <td className="px-2 py-2.5 text-right">
-                      <RowMenu call={c} actorEmail={actorEmail} onFlash={setFlash} />
+                      <RowMenu call={c} actorEmail={actorEmail} onCall={onCall} onFlash={setFlash} />
                     </td>
                   </tr>
                   );
@@ -487,7 +693,7 @@ function userLabel(email: string): string {
  * bridges to the contact. Saying so in the confirmation matters — otherwise the phone
  * ringing in your own hand looks like a bug.
  */
-function CallButton({ number, name, actorEmail, onFlash, big }: { number: string; name?: string; actorEmail: string; onFlash: (s: string) => void; big?: boolean }) {
+function CallButton({ number, name, actorEmail, onCall, onFlash, big }: { number: string; name?: string; actorEmail: string; onCall: (c: { number: string; name?: string; from: string; startedAt: number }) => void; onFlash: (s: string) => void; big?: boolean }) {
   const [busy, setBusy] = useState(false);
   async function ring() {
     setBusy(true);
@@ -497,10 +703,10 @@ function CallButton({ number, name, actorEmail, onFlash, big }: { number: string
         body: JSON.stringify({ number, name, actor: actorEmail }),
       });
       const j = await r.json();
-      onFlash(r.ok ? `Calling ${name || number} — your phone will ring first, then we'll connect you.` : (j.error || "Couldn't place the call"));
-    } catch { onFlash("Network error — call not placed"); } finally {
+      if (r.ok) onCall({ number, name, from: j.from, startedAt: Date.now() });
+      else { onFlash(j.error || "Couldn't place the call"); window.setTimeout(() => onFlash(""), 6000); }
+    } catch { onFlash("Network error — call not placed"); window.setTimeout(() => onFlash(""), 6000); } finally {
       setBusy(false);
-      window.setTimeout(() => onFlash(""), 6000);
     }
   }
   return (
@@ -519,7 +725,7 @@ function CallButton({ number, name, actorEmail, onFlash, big }: { number: string
 }
 
 /** Per-row actions that would clutter the table if they were always visible. */
-function RowMenu({ call, actorEmail, onFlash }: { call: Call; actorEmail: string; onFlash: (s: string) => void }) {
+function RowMenu({ call, actorEmail, onCall, onFlash }: { call: Call; actorEmail: string; onCall: (c: { number: string; name?: string; from: string; startedAt: number }) => void; onFlash: (s: string) => void }) {
   const [open, setOpen] = useState(false);
   const num = call.candidate_number || "";
   return (
@@ -543,8 +749,9 @@ function RowMenu({ call, actorEmail, onFlash }: { call: Call; actorEmail: string
                     method: "POST", headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ number: num, name: call.candidate_name, actor: actorEmail }),
                   }).catch(() => null);
-                  onFlash(r && r.ok ? `Calling ${call.candidate_name || num}…` : "Couldn't place the call");
-                  window.setTimeout(() => onFlash(""), 6000);
+                  const j = r ? await r.json().catch(() => ({})) : {};
+                  if (r && r.ok) onCall({ number: num, name: call.candidate_name, from: j.from, startedAt: Date.now() });
+                  else { onFlash(j.error || "Couldn't place the call"); window.setTimeout(() => onFlash(""), 6000); }
                 }}
                 className="w-full text-left px-3 py-1.5 text-[12.5px] hover:bg-slate-50 inline-flex items-center gap-2"
               >
@@ -627,64 +834,195 @@ function TagCell({ selected, all, onChange, disabled }: { selected: Tag[]; all: 
   );
 }
 
+const KEYPAD = [
+  { d: "1", l: "" }, { d: "2", l: "ABC" }, { d: "3", l: "DEF" },
+  { d: "4", l: "GHI" }, { d: "5", l: "JKL" }, { d: "6", l: "MNO" },
+  { d: "7", l: "PQRS" }, { d: "8", l: "TUV" }, { d: "9", l: "WXYZ" },
+  { d: "*", l: "" }, { d: "0", l: "+" }, { d: "#", l: "" },
+];
+
+/**
+ * An in-progress call.
+ *
+ * A two-legged call is confusing without this: you press call, your own phone rings, and
+ * nothing on screen says who you are being connected to or whether they picked up. So the
+ * panel names the person for the whole call and follows it through the log — ringing,
+ * then connected, then how long it lasted.
+ *
+ * The log is the only source of truth available (there is no live call event), so this
+ * polls it. A few seconds behind is fine for something a human is watching.
+ */
+function ActiveCallPanel({ call, onClose }: { call: { number: string; name?: string; from: string; startedAt: number }; onClose: () => void }) {
+  const [state, setState] = useState<{ status: string; duration: number } | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    const t = setInterval(() => setElapsed(Math.floor((Date.now() - call.startedAt) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [call.startedAt]);
+
+  useEffect(() => {
+    let off = false;
+    const poll = async () => {
+      try {
+        const r = await fetch(`/api/dialer/calls?number=${encodeURIComponent(call.number)}&pageSize=3`, { cache: "no-store" });
+        const j = await r.json();
+        const c = (j.calls || []).find((x: Call) => {
+          const t = x.call_start_time ? new Date(`${x.call_start_time.replace(" ", "T")}+05:30`).getTime() : 0;
+          return t >= call.startedAt - 60_000;
+        });
+        if (!off && c) setState({ status: c.status || "", duration: Number(c.call_duration) || 0 });
+      } catch { /* the panel simply keeps saying "calling" */ }
+    };
+    void poll();
+    const t = setInterval(poll, 4000);
+    return () => { off = true; clearInterval(t); };
+  }, [call.number, call.startedAt]);
+
+  const status = (state?.status || "").toLowerCase();
+  const done = !!status && !/progress|ringing|initiat|queue/.test(status);
+  const connected = /^answer/i.test(status);
+  const label = !status ? "Calling…" : done ? (connected ? "Call ended" : status.replace(/[-_]/g, " ")) : "Ringing…";
+  const mm = String(Math.floor(elapsed / 60)).padStart(2, "0");
+  const ss = String(elapsed % 60).padStart(2, "0");
+
+  return (
+    <div className="fixed z-[80] bottom-5 right-5 w-[min(340px,92vw)] rounded-2xl bg-slate-900 text-white shadow-2xl border border-slate-800 overflow-hidden">
+      <div className="px-4 py-3.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+            <p className="text-[17px] font-bold truncate mt-0.5">{call.name || call.number}</p>
+            {call.name && <p className="text-[12.5px] text-slate-400 truncate">{call.number}</p>}
+          </div>
+          <span className={`w-9 h-9 rounded-full grid place-items-center shrink-0 ${done ? "bg-slate-700" : "bg-emerald-500 animate-pulse"}`}>
+            <PhoneCall size={16} />
+          </span>
+        </div>
+        <div className="mt-3 flex items-center justify-between text-[12px] text-slate-400">
+          <span className="tabular-nums">{done && state ? `Talk time ${duration(state.duration)}` : `${mm}:${ss}`}</span>
+          <span className="truncate ml-3">from {call.from}</span>
+        </div>
+        {!done && (
+          <p className="mt-2.5 text-[11.5px] text-slate-400 leading-snug">
+            Your phone rings first — answer it and you&apos;ll be connected to {call.name || "them"}.
+          </p>
+        )}
+      </div>
+      <button onClick={onClose} className="w-full py-2.5 text-[12.5px] font-semibold bg-slate-800 hover:bg-slate-700 transition-colors">
+        {done ? "Close" : "Hide"}
+      </button>
+    </div>
+  );
+}
+
 /**
  * The keypad.
  *
- * Collapsed to a button until wanted: it is the thing you reach for occasionally, and a
- * permanent keypad would take the top of every screen for something used once an hour.
+ * Modelled on a phone rather than a form — circular keys with their letters, a big green
+ * call button, backspace only once there is something to delete. It opens over the page
+ * instead of pushing the tab content down, because it is a thing you summon, use once and
+ * dismiss.
  */
-function DialPad({ actorEmail }: { actorEmail: string }) {
+function DialPad({ actorEmail, onCall }: { actorEmail: string; onCall: (c: { number: string; name?: string; from: string; startedAt: number }) => void }) {
   const [open, setOpen] = useState(false);
   const [number, setNumber] = useState("");
-  const [flash, setFlash] = useState("");
-  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
-  const ready = number.replace(/[^\d]/g, "").length >= 8;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const digits = number.replace(/[^\d]/g, "");
+  const ready = digits.length >= 8;
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+      else if (/^[0-9*#+]$/.test(e.key)) setNumber((n) => n + e.key);
+      else if (e.key === "Backspace") setNumber((n) => n.slice(0, -1));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  async function ring() {
+    setBusy(true); setError("");
+    try {
+      const r = await fetch("/api/dialer/call", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ number, actor: actorEmail }),
+      });
+      const j = await r.json();
+      if (!r.ok) { setError(j.error || "Couldn't place the call"); return; }
+      onCall({ number, from: j.from, startedAt: Date.now() });
+      setOpen(false); setNumber("");
+    } catch { setError("Network error"); } finally { setBusy(false); }
+  }
 
   return (
-    <div className="flex items-center gap-3 flex-wrap">
+    <>
       <button
-        onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#C94C1E] bg-white border border-[#C94C1E]/30 hover:bg-[#FEF3EE] rounded-lg"
+        onClick={() => setOpen(true)}
+        title="Open the keypad"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"
       >
-        <Grid3x3 size={13} /> {open ? "Hide keypad" : "Keypad"}
+        <Grid3x3 size={13} /> Keypad
       </button>
-      {flash && <span className="text-[12px] font-semibold text-emerald-700">{flash}</span>}
 
       {open && (
-        <div className="w-full">
-          <div className="inline-block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <input
-              value={number}
-              onChange={(e) => setNumber(e.target.value.replace(/[^\d+ ]/g, ""))}
-              placeholder="+91 98765 43210"
-              className="w-56 px-3 py-2 text-[16px] font-mono tracking-wide text-slate-900 border border-slate-200 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
-            />
-            <div className="grid grid-cols-3 gap-1.5 mt-3">
-              {keys.map((k) => (
+        <>
+          <div className="fixed inset-0 z-[75] bg-black/40 backdrop-blur-sm" onClick={() => !busy && setOpen(false)} />
+          <div className="fixed z-[75] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] rounded-3xl bg-white shadow-2xl border border-slate-200 p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-[12.5px] font-semibold text-slate-500">New call</p>
+              <button onClick={() => setOpen(false)} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button>
+            </div>
+
+            <div className="h-12 mt-2 flex items-center justify-center">
+              <p className="text-[26px] font-light tracking-wide text-slate-900 tabular-nums truncate">
+                {number || <span className="text-slate-300">Enter a number</span>}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3 mt-2 justify-items-center">
+              {KEYPAD.map((k) => (
                 <button
-                  key={k}
-                  onClick={() => setNumber((n) => n + k)}
-                  className="w-[60px] h-11 rounded-xl border border-slate-200 bg-white text-[17px] font-semibold text-slate-700 hover:bg-slate-50 active:bg-slate-100"
+                  key={k.d}
+                  onClick={() => setNumber((n) => n + k.d)}
+                  className="w-[64px] h-[64px] rounded-full bg-slate-100 hover:bg-slate-200 active:bg-slate-300 transition-colors flex flex-col items-center justify-center leading-none"
                 >
-                  {k}
+                  <span className="text-[24px] font-normal text-slate-900">{k.d}</span>
+                  {k.l && <span className="text-[9px] font-semibold tracking-[0.12em] text-slate-500 mt-0.5">{k.l}</span>}
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-2 mt-3">
-              <CallButton number={number.replace(/[^\d+]/g, "")} actorEmail={actorEmail} onFlash={setFlash} big />
+
+            {error && <p className="mt-3 text-[11.5px] text-rose-600 text-center">{error}</p>}
+
+            <div className="grid grid-cols-3 items-center mt-4 justify-items-center">
+              <span />
+              <button
+                onClick={() => void ring()}
+                disabled={!ready || busy}
+                title={ready ? "Call" : "Enter a full number"}
+                className="w-[64px] h-[64px] rounded-full bg-emerald-500 hover:bg-emerald-600 text-white grid place-items-center shadow-sm disabled:bg-slate-200 disabled:text-slate-400 transition-colors"
+              >
+                {busy ? <Loader2 size={24} className="animate-spin" /> : <Phone size={24} />}
+              </button>
               <button
                 onClick={() => setNumber((n) => n.slice(0, -1))}
-                disabled={!number}
-                className="px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-40"
+                className={`p-2 rounded-full text-slate-500 hover:bg-slate-100 ${number ? "" : "invisible"}`}
+                title="Delete"
               >
-                <Delete size={13} />
+                <Delete size={22} />
               </button>
-              {!ready && number.length > 0 && <span className="text-[11.5px] text-slate-400">Enter a full number</span>}
             </div>
+
+            <p className="mt-3 text-[11px] text-slate-400 text-center leading-snug">
+              Your phone rings first, then we connect you.
+            </p>
           </div>
-        </div>
+        </>
       )}
-    </div>
+    </>
   );
 }
 

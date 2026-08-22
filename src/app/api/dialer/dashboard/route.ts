@@ -1,0 +1,116 @@
+import { NextRequest, NextResponse } from "next/server";
+import { listCalls, dialerConfigured, type DialerCall } from "@/lib/dialer";
+import { teamsByEmail } from "@/lib/dialer-teams";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 40;
+
+/**
+ * Everything the Dialer dashboard shows, computed from the call log.
+ *
+ * The platform's own analytics endpoint returns per-user totals and nothing else — no
+ * series, no unique-contact count. Both come from the log, which carries a timestamp and
+ * a number per call, so the dashboard is derived here rather than approximated.
+ *
+ * Bounded on purpose: a wide range on a busy account is a lot of pages, and this sits on
+ * a request. MAX_PAGES caps it and `truncated` says so rather than quietly showing a
+ * short total as if it were the whole picture.
+ */
+
+const PAGE_SIZE = 200;
+const MAX_PAGES = 12;
+
+/** Timestamps carry no zone and are the platform's local time (IST). */
+function istDay(iso: string | null): string {
+  if (!iso) return "";
+  const raw = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso.replace(" ", "T")}+05:30`;
+  const d = new Date(raw);
+  if (!Number.isFinite(d.getTime())) return "";
+  // Shift into IST before taking the date, so a 1am call is not filed under yesterday.
+  return new Date(d.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
+}
+
+function answered(c: DialerCall): boolean {
+  return /^answer/i.test(c.status || "") || (Number(c.call_duration) || 0) > 0;
+}
+
+export async function GET(req: NextRequest) {
+  if (!dialerConfigured()) {
+    return NextResponse.json({ configured: false, totals: null, series: [], byUser: [], users: [], teams: [] });
+  }
+  const sp = req.nextUrl.searchParams;
+  const to = sp.get("to") || new Date().toISOString();
+  const from = sp.get("from") || new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const userFilter = (sp.get("user") || "").trim().toLowerCase();
+  const teamFilter = (sp.get("team") || "").trim();
+
+  const all: DialerCall[] = [];
+  let truncated = false;
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const res = await listCalls({ page, pageSize: PAGE_SIZE, from, to, userEmail: userFilter || undefined });
+    if (!res.ok) {
+      if (page === 1) return NextResponse.json({ configured: true, error: res.error, totals: null, series: [], byUser: [], users: [], teams: [] }, { status: res.status });
+      truncated = true;
+      break;
+    }
+    all.push(...res.data.results);
+    if (!res.data.next) break;
+    if (page === MAX_PAGES) truncated = true;
+  }
+
+  const teams = await teamsByEmail(all.map((c) => c.creator)).catch((): Record<string, string> => ({}));
+  const scoped = teamFilter
+    ? all.filter((c) => (teams[(c.creator || "").toLowerCase()] || "") === teamFilter)
+    : all;
+
+  // ── Headline numbers
+  const uniqueNumbers = new Set<string>();
+  const uniqueUsers = new Set<string>();
+  let minutes = 0;
+  for (const c of scoped) {
+    if (c.candidate_number) uniqueNumbers.add(c.candidate_number);
+    if (c.creator) uniqueUsers.add(c.creator.toLowerCase());
+    minutes += Number(c.call_duration) || 0;
+  }
+
+  // ── Call volume per day: total, answered and the gap between them, which is the
+  //    shape worth seeing — a rising total means nothing if none of it connects.
+  const byDay = new Map<string, { date: string; total: number; answered: number; unanswered: number }>();
+  for (const c of scoped) {
+    const day = istDay(c.call_start_time);
+    if (!day) continue;
+    const row = byDay.get(day) || { date: day, total: 0, answered: 0, unanswered: 0 };
+    row.total += 1;
+    if (answered(c)) row.answered += 1; else row.unanswered += 1;
+    byDay.set(day, row);
+  }
+
+  // ── Per-user table
+  const byUserMap = new Map<string, { user: string; team: string; totalCalls: number; minutes: number; answered: number }>();
+  for (const c of scoped) {
+    const email = (c.creator || "").toLowerCase();
+    if (!email) continue;
+    const row = byUserMap.get(email) || { user: email, team: teams[email] || "", totalCalls: 0, minutes: 0, answered: 0 };
+    row.totalCalls += 1;
+    row.minutes += Number(c.call_duration) || 0;
+    if (answered(c)) row.answered += 1;
+    byUserMap.set(email, row);
+  }
+
+  return NextResponse.json({
+    configured: true,
+    truncated,
+    range: { from, to },
+    totals: {
+      users: uniqueUsers.size,
+      totalCalls: scoped.length,
+      uniqueCalls: uniqueNumbers.size,
+      durationMinutes: minutes,
+    },
+    series: Array.from(byDay.values()).sort((a, b) => a.date.localeCompare(b.date)),
+    byUser: Array.from(byUserMap.values()).sort((a, b) => b.totalCalls - a.totalCalls),
+    // Offered as filter options: everyone who actually appears in the range.
+    users: Array.from(new Set(all.map((c) => (c.creator || "").toLowerCase()).filter(Boolean))).sort(),
+    teams: Array.from(new Set(Object.values(teams).filter(Boolean))).sort(),
+  });
+}
