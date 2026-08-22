@@ -1,0 +1,130 @@
+import { connectDB } from "@/lib/mongodb";
+import DialerIdentity from "@/lib/models/dialer-identity";
+
+/**
+ * The browser-calling half of the integration.
+ *
+ * Two different credentials do two different jobs here, and conflating them is the
+ * mistake to avoid: the account-wide API key reads call logs and places network calls,
+ * while a softphone — the thing that actually carries audio in the browser — must
+ * authenticate as a *person*, which the key cannot do. Hence OAuth.
+ */
+
+const AUTH_BASE = "https://product.frejun.com/oauth/authorize/";
+const API = "https://api.frejun.com/api/v2";
+const TIMEOUT_MS = 15_000;
+/** Refresh a little early; a token that expires mid-call is a dropped call. */
+const REFRESH_MARGIN_MS = 5 * 60_000;
+
+export function oauthConfigured(): boolean {
+  return !!(process.env.DIALER_OAUTH_CLIENT_ID || "").trim() && !!(process.env.DIALER_OAUTH_CLIENT_SECRET || "").trim();
+}
+
+/** The token endpoints authenticate the APP, as base64(client id:secret). */
+function appAuth(): string {
+  const id = (process.env.DIALER_OAUTH_CLIENT_ID || "").trim();
+  const secret = (process.env.DIALER_OAUTH_CLIENT_SECRET || "").trim();
+  return `Bearer ${Buffer.from(`${id}:${secret}`).toString("base64")}`;
+}
+
+export function authorizeUrl(redirectUri: string, state: string): string {
+  const p = new URLSearchParams({
+    client_id: (process.env.DIALER_OAUTH_CLIENT_ID || "").trim(),
+    // Passed explicitly so one registered app can serve both environments — the platform
+    // preserves it and hands the user back here rather than to the fixed one.
+    redirect_uri: redirectUri,
+    state,
+  });
+  return `${AUTH_BASE}?${p}`;
+}
+
+type TokenResponse = {
+  success?: boolean; message?: string;
+  access_token?: string; refresh_token?: string; expires_in?: number;
+  token_type?: string; org_identifier?: string;
+};
+
+async function tokenCall(path: string, body: Record<string, unknown>): Promise<TokenResponse | null> {
+  try {
+    const res = await fetch(`${API}${path}`, {
+      method: "POST",
+      headers: { Authorization: appAuth(), "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: "no-store",
+    });
+    const j = (await res.json().catch(() => null)) as TokenResponse | null;
+    return res.ok ? j : null;
+  } catch { return null; }
+}
+
+/** Exchange the one-time code (valid ten minutes) for a token pair, and remember it. */
+export async function exchangeCode(code: string, email: string, linkedBy: string): Promise<{ ok: boolean; error?: string }> {
+  if (!oauthConfigured()) return { ok: false, error: "Browser calling is not configured." };
+  const t = await tokenCall("/oauth/token/", { code });
+  if (!t?.access_token) return { ok: false, error: "That authorisation could not be completed." };
+  await connectDB();
+  await DialerIdentity.updateOne(
+    { email: email.toLowerCase() },
+    {
+      $set: {
+        email: email.toLowerCase(),
+        linkedBy: linkedBy.toLowerCase(),
+        accessToken: t.access_token,
+        refreshToken: t.refresh_token || "",
+        expiresAt: new Date(Date.now() + (Number(t.expires_in) || 3600) * 1000),
+        orgIdentifier: t.org_identifier || "",
+        lastRefreshedAt: new Date(),
+        lastError: "",
+      },
+    },
+    { upsert: true },
+  );
+  return { ok: true };
+}
+
+/**
+ * A usable access token for this person, refreshed if it is close to expiring.
+ *
+ * Returns "" rather than throwing when there is nothing usable — the caller's job is then
+ * to show a "connect calling" prompt, which is a normal state, not an error.
+ */
+export async function accessTokenFor(email: string): Promise<{ token: string; email: string } | null> {
+  if (!oauthConfigured()) return null;
+  await connectDB();
+  const e = email.toLowerCase().trim();
+  const row = await DialerIdentity.findOne({ email: e })
+    .lean<{ email: string; accessToken?: string; refreshToken?: string; expiresAt?: Date } | null>();
+  if (!row?.accessToken) return null;
+
+  const stale = !row.expiresAt || new Date(row.expiresAt).getTime() - Date.now() < REFRESH_MARGIN_MS;
+  if (!stale) return { token: row.accessToken, email: row.email };
+
+  if (!row.refreshToken) return { token: row.accessToken, email: row.email };
+  const t = await tokenCall("/oauth/token/refresh/", { refresh: row.refreshToken });
+  if (!t?.access_token) {
+    await DialerIdentity.updateOne({ email: e }, { $set: { lastError: "Could not refresh — reconnect calling." } });
+    // The old token may still have minutes left; better to try it than to fail outright.
+    return { token: row.accessToken, email: row.email };
+  }
+  await DialerIdentity.updateOne({ email: e }, {
+    $set: {
+      accessToken: t.access_token,
+      refreshToken: t.refresh_token || row.refreshToken,
+      expiresAt: new Date(Date.now() + (Number(t.expires_in) || 3600) * 1000),
+      lastRefreshedAt: new Date(),
+      lastError: "",
+    },
+  });
+  return { token: t.access_token, email: row.email };
+}
+
+/** Which calling identity, if any, this Harvin user has connected. */
+export async function identityFor(actor: string): Promise<{ email: string; connectedAt: string | null } | null> {
+  if (!oauthConfigured()) return null;
+  await connectDB();
+  const row = await DialerIdentity.findOne({ linkedBy: actor.toLowerCase().trim() })
+    .sort({ updatedAt: -1 })
+    .lean<{ email: string; updatedAt?: Date } | null>();
+  return row ? { email: row.email, connectedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : null } : null;
+}
