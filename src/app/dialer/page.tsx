@@ -849,6 +849,9 @@ function RowMenu({ call, actorEmail, onCall, onFlash }: { call: Call; actorEmail
  * on render would cost megabytes to look at a list.
  */
 function Recording({ url, minutes }: { url: string; minutes: number }) {
+  // Played through our own origin — see the recording route for why the platform's signed
+  // URL cannot be handed to a media element directly.
+  const src = url ? `/api/dialer/recording?u=${encodeURIComponent(url)}` : "";
   const [playing, setPlaying] = useState(false);
   const [at, setAt] = useState(0);
   const [total, setTotal] = useState(0);
@@ -883,7 +886,7 @@ function Recording({ url, minutes }: { url: string; minutes: number }) {
         ref={ref}
         data-recording
         preload="none"
-        src={url}
+        src={src}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => { setPlaying(false); setAt(0); }}
@@ -903,7 +906,7 @@ function Recording({ url, minutes }: { url: string; minutes: number }) {
       </div>
       <span className="text-[11px] tabular-nums text-slate-400 w-8">{clock(at > 0 ? at : length)}</span>
       <a
-        href={url}
+        href={src}
         target="_blank"
         rel="noreferrer"
         download
