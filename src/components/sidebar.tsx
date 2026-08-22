@@ -7,13 +7,10 @@ import Image from "next/image";
 import {
   LayoutDashboard,
   FolderKanban,
-  Plus,
   ChevronDown,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
-  Pencil,
-  Check,
   Clock,
   Send,
   Shield,
@@ -31,11 +28,8 @@ import {
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
-import { useNotifications } from "@/lib/notification-context";
 import { useSidebar } from "@/lib/sidebar-context";
-import ConfirmDelete from "@/components/confirm-delete";
 
-interface UserRow { id: string; name: string; email: string; role: string; podId: string }
 
 function UserAvatar({ src, name, size }: { src?: string; name?: string; size: number }) {
   const [errored, setErrored] = useState(false);
@@ -69,9 +63,9 @@ function UserAvatar({ src, name, size }: { src?: string; name?: string; size: nu
 export default function Sidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
-  const { pods, addPod, deletePod, updatePodMembers } = usePods();
+  // Pods still colour and label a member row; nothing here edits them any more.
+  const { pods } = usePods();
   const { projects } = useData();
-  const { addNotification } = useNotifications();
 
   const allMembers = useMemo(() => {
     const m = new Map<string, { firstName: string; podId: string; podName: string; podColor: string }>();
@@ -91,36 +85,12 @@ export default function Sidebar() {
     }
     return Array.from(m.values()).sort((a, b) => a.firstName.localeCompare(b.firstName));
   }, [pods, projects]);
-  const [editingPodId, setEditingPodId] = useState<string | null>(null);
-  const [editMembers, setEditMembers] = useState("");
-  const [allUsers, setAllUsers] = useState<UserRow[]>([]);
-  const [memberSearch, setMemberSearch] = useState("");
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
   const isSuperadmin = user?.role === "superadmin";
   const isPod = user?.role === "pod";
   const [pendingCount, setPendingCount] = useState(0);
   const { collapsed, toggle } = useSidebar();
   const [podsOpen, setPodsOpen] = useState(false);
-  const [showForm, setShowForm] = useState(false);
-  const [podName, setPodName] = useState("");
-  const [newPodMembers, setNewPodMembers] = useState<string[]>([]);
-  const [newPodSearch, setNewPodSearch] = useState("");
-  const [manageTeamsOpen, setManageTeamsOpen] = useState(false);
-
-  useEffect(() => {
-    if (!isAdmin || !user?.email) { setAllUsers([]); return; }
-    if (!editingPodId && !showForm) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`/api/users?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!cancelled) setAllUsers(data.users || []);
-      } catch {}
-    })();
-    return () => { cancelled = true; };
-  }, [isAdmin, user?.email, editingPodId, showForm]);
 
   useEffect(() => {
     if (!isSuperadmin || !user?.email) { setPendingCount(0); return; }
@@ -138,15 +108,6 @@ export default function Sidebar() {
     return () => { cancelled = true; clearInterval(t); };
   }, [isSuperadmin, user?.email]);
 
-  function handleAddPod() {
-    const name = podName.trim();
-    if (!name || newPodMembers.length === 0) return;
-    addPod(name, newPodMembers);
-    setPodName("");
-    setNewPodMembers([]);
-    setNewPodSearch("");
-    setShowForm(false);
-  }
 
   const accessTabs = user?.accessTabs;
   const role = user?.role || "";
@@ -275,185 +236,12 @@ export default function Sidebar() {
                   );
                 })}
 
-                <button
-                  onClick={() => setManageTeamsOpen((v) => !v)}
-                  className="flex items-center justify-between w-full px-3 py-2 mt-2 border-t border-neutral-800 text-[10px] font-semibold text-slate-500 hover:text-slate-300 uppercase tracking-wider transition-colors"
-                >
-                  <span>Manage teams ({pods.length})</span>
-                  <ChevronDown size={12} className={`transition-transform ${manageTeamsOpen ? "rotate-180" : ""}`} />
-                </button>
 
-                {manageTeamsOpen && (<>
-                {pods.map((pod) => (
-                  <div key={pod.id}>
-                    {editingPodId === pod.id ? (
-                      <div className="px-3 py-2 rounded-lg bg-neutral-900 border border-neutral-800 space-y-2">
-                        <p className="text-xs font-semibold text-slate-300">{pod.name} — Edit Members</p>
-                        {pod.members.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {pod.members.map((mn) => {
-                              const u = allUsers.find((x) => x.name.toLowerCase() === mn.toLowerCase() || x.name.split(" ")[0].toLowerCase() === mn.toLowerCase());
-                              return (
-                                <span key={mn} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-neutral-900 border border-neutral-800 rounded text-[11px] text-slate-200" title={u?.email || ""}>
-                                  {mn}
-                                  <button
-                                    onClick={() => updatePodMembers(pod.id, pod.members.filter((x) => x !== mn))}
-                                    className="text-slate-500 hover:text-red-400"
-                                    title={`Remove ${mn} from ${pod.name}`}
-                                  >×</button>
-                                </span>
-                              );
-                            })}
-                          </div>
-                        )}
-                        <input
-                          type="text"
-                          value={memberSearch}
-                          onChange={(e) => setMemberSearch(e.target.value)}
-                          className="w-full px-2 py-1 bg-neutral-900 border border-neutral-800 rounded text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#8b5cf6]"
-                          placeholder="Search by name or email…"
-                          autoFocus
-                        />
-                        <div className="max-h-48 overflow-y-auto border border-neutral-800 rounded bg-neutral-900">
-                          {(() => {
-                            const q = memberSearch.trim().toLowerCase();
-                            const candidates = allUsers
-                              .filter((u) => ["pod", "admin", "superadmin"].includes(u.role))
-                              .filter((u) => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q));
-                            if (candidates.length === 0) {
-                              return <div className="px-2 py-3 text-[11px] text-slate-500 text-center">{allUsers.length === 0 ? "Loading users…" : "No matches"}</div>;
-                            }
-                            return candidates.map((u) => {
-                              const firstName = u.name.split(" ")[0];
-                              const isMember = pod.members.some((m) => m.toLowerCase() === firstName.toLowerCase() || m.toLowerCase() === u.name.toLowerCase());
-                              return (
-                                <button
-                                  key={u.id}
-                                  type="button"
-                                  onClick={() => {
-                                    if (isMember) {
-                                      updatePodMembers(pod.id, pod.members.filter((m) => m.toLowerCase() !== firstName.toLowerCase() && m.toLowerCase() !== u.name.toLowerCase()));
-                                    } else {
-                                      updatePodMembers(pod.id, [...pod.members, firstName]);
-                                      addNotification(`You've been added to ${pod.name}`, "pod", pod.id, u.email);
-                                    }
-                                  }}
-                                  className={`w-full text-left px-2 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-white/5 transition-colors ${isMember ? "bg-violet-500/20" : ""}`}
-                                >
-                                  <div className="min-w-0">
-                                    <p className="font-medium text-slate-100 truncate">{u.name}</p>
-                                    <p className="text-[10px] text-slate-400 truncate font-mono">{u.email}</p>
-                                  </div>
-                                  {isMember ? (
-                                    <span className="text-[10px] font-semibold text-[#a78bfa] shrink-0">In pod ✓</span>
-                                  ) : (
-                                    <span className="text-[10px] font-semibold text-slate-500 shrink-0">+ Add</span>
-                                  )}
-                                </button>
-                              );
-                            });
-                          })()}
-                        </div>
-                        <div className="flex gap-1.5">
-                          <button onClick={() => { setEditingPodId(null); setMemberSearch(""); }} className="px-2 py-1 bg-neutral-800 hover:bg-neutral-700 text-slate-200 text-xs rounded transition-colors">Done</button>
-                          {editMembers.trim() && (
-                            <button onClick={() => { updatePodMembers(pod.id, editMembers.split(",").map((m) => m.trim()).filter(Boolean)); setEditingPodId(null); setMemberSearch(""); }} className="flex items-center gap-1 px-2 py-1 bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-slate-200 text-xs font-medium rounded transition-colors" title="Bulk replace via comma list"><Check size={11} /> Replace all</button>
-                          )}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="px-3 py-2 rounded-lg hover:bg-white/5 transition-all group/pod flex items-start gap-2.5">
-                        <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${pod.color}`} />
-                        <div className="flex-1 min-w-0">
-                          <Link href={`/pod/${pod.id}`} className="text-sm font-medium text-slate-200 group-hover/pod:text-[#a78bfa] transition-colors hover:underline">{pod.name}</Link>
-                          <p className="text-[11px] text-slate-500 line-clamp-1">{pod.members.join(", ")}</p>
-                        </div>
-                        <div className="shrink-0 flex items-center gap-0.5 opacity-0 group-hover/pod:opacity-100 transition-all" onClick={(e) => e.stopPropagation()}>
-                          <button onClick={() => { setEditingPodId(pod.id); setEditMembers(pod.members.join(", ")); }} className="p-1 rounded text-slate-400 hover:text-[#a78bfa] hover:bg-white/5 transition-colors"><Pencil size={11} /></button>
-                          <ConfirmDelete onConfirm={() => deletePod(pod.id)} size={11} />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-                {showForm ? (
-                  <div className="mx-1 mt-1 p-3 rounded-lg bg-neutral-900 border border-neutral-800 space-y-2">
-                    <input type="text" placeholder="Team name" value={podName} onChange={(e) => setPodName(e.target.value)} className="w-full px-2.5 py-1.5 bg-neutral-900 border border-neutral-800 rounded-md text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#8b5cf6]" />
-
-                    {newPodMembers.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {newPodMembers.map((mn) => (
-                          <span key={mn} className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-neutral-900 border border-neutral-800 rounded text-[11px] text-slate-200">
-                            {mn}
-                            <button
-                              onClick={() => setNewPodMembers((prev) => prev.filter((x) => x !== mn))}
-                              className="text-slate-500 hover:text-red-400"
-                              title={`Remove ${mn}`}
-                            >×</button>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <input
-                      type="text"
-                      value={newPodSearch}
-                      onChange={(e) => setNewPodSearch(e.target.value)}
-                      placeholder="Search members by name or email…"
-                      className="w-full px-2.5 py-1.5 bg-neutral-900 border border-neutral-800 rounded-md text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#8b5cf6]"
-                    />
-
-                    <div className="max-h-48 overflow-y-auto border border-neutral-800 rounded bg-neutral-900">
-                      {(() => {
-                        const q = newPodSearch.trim().toLowerCase();
-                        const candidates = allUsers
-                          .filter((u) => ["pod", "admin", "superadmin"].includes(u.role))
-                          .filter((u) => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q));
-                        if (candidates.length === 0) {
-                          return <div className="px-2 py-3 text-[11px] text-slate-500 text-center">{allUsers.length === 0 ? "Loading users…" : "No matches"}</div>;
-                        }
-                        return candidates.map((u) => {
-                          const firstName = u.name.split(" ")[0];
-                          const isSelected = newPodMembers.some((m) => m.toLowerCase() === firstName.toLowerCase() || m.toLowerCase() === u.name.toLowerCase());
-                          return (
-                            <button
-                              key={u.id}
-                              type="button"
-                              onClick={() => {
-                                if (isSelected) {
-                                  setNewPodMembers((prev) => prev.filter((m) => m.toLowerCase() !== firstName.toLowerCase() && m.toLowerCase() !== u.name.toLowerCase()));
-                                } else {
-                                  setNewPodMembers((prev) => [...prev, firstName]);
-                                }
-                              }}
-                              className={`w-full text-left px-2 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-white/5 transition-colors ${isSelected ? "bg-violet-500/20" : ""}`}
-                            >
-                              <div className="min-w-0">
-                                <p className="font-medium text-slate-100 truncate">{u.name}</p>
-                                <p className="text-[10px] text-slate-400 truncate font-mono">{u.email}</p>
-                              </div>
-                              {isSelected ? (
-                                <span className="text-[10px] font-semibold text-[#a78bfa] shrink-0">Selected ✓</span>
-                              ) : (
-                                <span className="text-[10px] font-semibold text-slate-500 shrink-0">+ Add</span>
-                              )}
-                            </button>
-                          );
-                        });
-                      })()}
-                    </div>
-
-                    <div className="flex gap-2">
-                      <button onClick={handleAddPod} disabled={!podName.trim() || newPodMembers.length === 0} className="flex-1 py-1.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-medium rounded-md transition-colors">Add team</button>
-                      <button onClick={() => { setShowForm(false); setPodName(""); setNewPodMembers([]); setNewPodSearch(""); }} className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-slate-200 text-sm rounded-md transition-colors">Cancel</button>
-                    </div>
-                  </div>
-                ) : (
-                  <button onClick={() => setShowForm(true)} className="flex items-center gap-2 w-full px-3 py-2 text-xs text-slate-500 hover:text-[#a78bfa] hover:bg-white/5 rounded-lg transition-colors">
-                    <Plus size={13} /> Add team
-                  </button>
-                )}
-                </>)}
+                {/* The pod editor that used to live here is gone. The agency is organised
+                    as people, not teams: every screen that reads a pod already falls back
+                    to the member, and the only thing this panel still did was let you
+                    build groupings nothing consumed. Members are managed on the Members
+                    page, which is where the accounts actually are. */}
               </div>
             )}
           </div>
