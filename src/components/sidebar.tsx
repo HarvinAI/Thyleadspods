@@ -24,6 +24,7 @@ import {
   BarChart3,
   KeyRound,
   CalendarClock,
+  Phone,
 } from "lucide-react";
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
@@ -121,6 +122,7 @@ export default function Sidebar() {
     { key: "mailboxes", href: "/mailboxes", icon: Mail, label: "Master Infra", exact: false, roles: ["superadmin", "admin"] },
     { key: "reports", href: "/reports", icon: BarChart3, label: "Master Report", exact: false, roles: ["superadmin", "admin"] },
     { key: "onboarding", href: "/onboarding/intake", icon: Send, label: "Onboarding", exact: false, roles: ["superadmin", "admin"] },
+    { key: "dialer", href: "/dialer", icon: Phone, label: "Dialer", exact: false, roles: ["superadmin", "admin", "pod"] },
     { key: "attendance", href: "/attendance", icon: Clock, label: "Attendance", exact: false, roles: ["superadmin", "admin", "pod"] },
     { key: "signatures", href: "/signatures", icon: FileSignature, label: "Signatures", exact: false, roles: ["superadmin", "pod"] },
     { key: "organizations", href: "/organizations", icon: Users, label: "Organizations", exact: false, roles: ["superadmin", "admin"] },

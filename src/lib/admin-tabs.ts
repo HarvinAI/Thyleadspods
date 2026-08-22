@@ -15,6 +15,7 @@ export const ADMIN_TABS: AdminTab[] = [
   { key: "reports", label: "Master Report", href: "/reports", roles: ["superadmin", "admin"] },
   { key: "master-meetings", label: "Master Meetings", href: "/master-meetings", roles: ["superadmin", "admin"] },
   { key: "onboarding", label: "Onboarding", href: "/onboarding/intake", roles: ["superadmin", "admin"] },
+  { key: "dialer", label: "Dialer", href: "/dialer", roles: ["superadmin", "admin", "pod"] },
   { key: "attendance", label: "Attendance", href: "/attendance", roles: ["superadmin", "admin", "pod"] },
   { key: "signatures", label: "Signatures", href: "/signatures", roles: ["superadmin", "pod"] },
   { key: "members", label: "Members", href: "/members", roles: ["superadmin"] },
