@@ -97,9 +97,26 @@ export default function DialerPage() {
 
   const [tab, setTab] = useState<SubTab>("dashboard");
   const [configured, setConfigured] = useState<boolean | null>(null);
-  // Lifted to the page so the call panel survives moving between sub-tabs — a call in
-  // progress is not something a tab change should dismiss.
-  const [active, setActive] = useState<{ number: string; name?: string; from: string; startedAt: number } | null>(null);
+  // Lifted to the page so the call panel survives moving between sub-tabs, and stored so
+  // it survives a reload too — refreshing mid-call is exactly when you still need to see
+  // who you are talking to. Dropped after an hour so a forgotten call cannot haunt the
+  // tab forever.
+  const [active, setActive] = useState<ActiveCall | null>(null);
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(ACTIVE_CALL_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as ActiveCall;
+      if (saved?.number && Date.now() - (saved.startedAt || 0) < 3_600_000) setActive(saved);
+      else sessionStorage.removeItem(ACTIVE_CALL_KEY);
+    } catch { /* a corrupt entry is simply no call */ }
+  }, []);
+  useEffect(() => {
+    try {
+      if (active) sessionStorage.setItem(ACTIVE_CALL_KEY, JSON.stringify(active));
+      else sessionStorage.removeItem(ACTIVE_CALL_KEY);
+    } catch { /* private mode — the panel just will not survive a reload */ }
+  }, [active]);
 
   useEffect(() => {
     let off = false;
@@ -159,7 +176,13 @@ export default function DialerPage() {
         </>
       )}
 
-      {active && <ActiveCallPanel call={active} onClose={() => setActive(null)} />}
+      {active && (
+        <ActiveCallPanel
+          call={active}
+          onClose={() => setActive(null)}
+          onAnswered={(at) => setActive((c) => (c && !c.answeredAt ? { ...c, answeredAt: at } : c))}
+        />
+      )}
     </div>
   );
 }
@@ -494,7 +517,7 @@ function Th({ children, right }: { children?: React.ReactNode; right?: boolean }
 
 // ── Call logs ────────────────────────────────────────────────────────────────
 
-function CallLogsTab({ actorEmail, onCall }: { actorEmail: string; onCall: (c: { number: string; name?: string; from: string; startedAt: number }) => void }) {
+function CallLogsTab({ actorEmail, onCall }: { actorEmail: string; onCall: (c: ActiveCall) => void }) {
   const [calls, setCalls] = useState<Call[]>([]);
   const [flash, setFlash] = useState("");
   const [count, setCount] = useState(0);
@@ -695,7 +718,7 @@ function userLabel(email: string): string {
  * bridges to the contact. Saying so in the confirmation matters — otherwise the phone
  * ringing in your own hand looks like a bug.
  */
-function CallButton({ number, name, actorEmail, onCall, onFlash, big }: { number: string; name?: string; actorEmail: string; onCall: (c: { number: string; name?: string; from: string; startedAt: number }) => void; onFlash: (s: string) => void; big?: boolean }) {
+function CallButton({ number, name, actorEmail, onCall, onFlash, big }: { number: string; name?: string; actorEmail: string; onCall: (c: ActiveCall) => void; onFlash: (s: string) => void; big?: boolean }) {
   const [busy, setBusy] = useState(false);
   async function ring() {
     setBusy(true);
@@ -727,7 +750,7 @@ function CallButton({ number, name, actorEmail, onCall, onFlash, big }: { number
 }
 
 /** Per-row actions that would clutter the table if they were always visible. */
-function RowMenu({ call, actorEmail, onCall, onFlash }: { call: Call; actorEmail: string; onCall: (c: { number: string; name?: string; from: string; startedAt: number }) => void; onFlash: (s: string) => void }) {
+function RowMenu({ call, actorEmail, onCall, onFlash }: { call: Call; actorEmail: string; onCall: (c: ActiveCall) => void; onFlash: (s: string) => void }) {
   const [open, setOpen] = useState(false);
   const num = call.candidate_number || "";
   return (
@@ -843,25 +866,34 @@ const KEYPAD = [
   { d: "*", l: "" }, { d: "0", l: "+" }, { d: "#", l: "" },
 ];
 
+const ACTIVE_CALL_KEY = "dialer.activeCall";
+
+export type ActiveCall = { number: string; name?: string; from: string; startedAt: number; answeredAt?: number };
+
 /**
  * An in-progress call.
  *
- * A two-legged call is confusing without this: you press call, your own phone rings, and
- * nothing on screen says who you are being connected to or whether they picked up. So the
- * panel names the person for the whole call and follows it through the log — ringing,
- * then connected, then how long it lasted.
+ * Two things this deliberately does NOT do, because the calling mode in use cannot:
  *
- * The log is the only source of truth available (there is no live call event), so this
- * polls it. A few seconds behind is fine for something a human is watching.
+ * The timer does not run from the moment you press call. A phone call spends its first
+ * stretch ringing, and counting that as talk time makes every call look longer than it
+ * was. It starts when the log first reports the call answered — polled, so it is accurate
+ * to within a few seconds rather than exactly, which is why it is labelled talk time and
+ * the exact figure replaces it once the platform reports the call's own duration.
+ *
+ * There is no hang-up button. The REST API has no endpoint that ends a call — none, at
+ * any version — so a button here could only pretend. On a network-based call the audio
+ * and the handset are both on the phone network, and you end it the same way you end any
+ * call. A fake control would be worse than none.
  */
-function ActiveCallPanel({ call, onClose }: { call: { number: string; name?: string; from: string; startedAt: number }; onClose: () => void }) {
+function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onClose: () => void; onAnswered: (at: number) => void }) {
   const [state, setState] = useState<{ status: string; duration: number } | null>(null);
-  const [elapsed, setElapsed] = useState(0);
+  const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
-    const t = setInterval(() => setElapsed(Math.floor((Date.now() - call.startedAt) / 1000)), 1000);
+    const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [call.startedAt]);
+  }, []);
 
   useEffect(() => {
     let off = false;
@@ -873,46 +905,70 @@ function ActiveCallPanel({ call, onClose }: { call: { number: string; name?: str
           const t = x.call_start_time ? new Date(`${x.call_start_time.replace(" ", "T")}+05:30`).getTime() : 0;
           return t >= call.startedAt - 60_000;
         });
-        if (!off && c) setState({ status: c.status || "", duration: Number(c.call_duration) || 0 });
-      } catch { /* the panel simply keeps saying "calling" */ }
+        if (off || !c) return;
+        setState({ status: c.status || "", duration: Number(c.call_duration) || 0 });
+        // The moment it first reads as answered is the moment talk time starts.
+        if (!call.answeredAt && (/^answer/i.test(c.status || "") || (Number(c.call_duration) || 0) > 0)) {
+          onAnswered(Date.now());
+        }
+      } catch { /* the panel keeps saying calling */ }
     };
     void poll();
-    const t = setInterval(poll, 4000);
+    const t = setInterval(poll, 3000);
     return () => { off = true; clearInterval(t); };
-  }, [call.number, call.startedAt]);
+  }, [call.number, call.startedAt, call.answeredAt, onAnswered]);
 
   const status = (state?.status || "").toLowerCase();
-  const done = !!status && !/progress|ringing|initiat|queue/.test(status);
-  const connected = /^answer/i.test(status);
-  const label = !status ? "Calling…" : done ? (connected ? "Call ended" : status.replace(/[-_]/g, " ")) : "Ringing…";
-  const mm = String(Math.floor(elapsed / 60)).padStart(2, "0");
-  const ss = String(elapsed % 60).padStart(2, "0");
+  const ended = !!status && !/progress|ringing|initiat|queue|dial/.test(status);
+  const connected = /^answer/i.test(status) || !!call.answeredAt;
+  const phase: "dialling" | "ringing" | "connected" | "ended" =
+    ended ? "ended" : connected ? "connected" : status ? "ringing" : "dialling";
+
+  const LABEL = { dialling: "Calling…", ringing: "Ringing…", connected: "On the call", ended: "Call ended" } as const;
+  const talkSeconds = call.answeredAt ? Math.max(0, Math.floor((now - call.answeredAt) / 1000)) : 0;
+  const clock = `${String(Math.floor(talkSeconds / 60)).padStart(2, "0")}:${String(talkSeconds % 60).padStart(2, "0")}`;
 
   return (
     <div className="fixed z-[80] bottom-5 right-5 w-[min(340px,92vw)] rounded-2xl bg-slate-900 text-white shadow-2xl border border-slate-800 overflow-hidden">
       <div className="px-4 py-3.5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+            <p className={`text-[10px] font-bold uppercase tracking-wider ${phase === "connected" ? "text-emerald-400" : "text-slate-400"}`}>
+              {LABEL[phase]}
+            </p>
             <p className="text-[17px] font-bold truncate mt-0.5">{call.name || call.number}</p>
             {call.name && <p className="text-[12.5px] text-slate-400 truncate">{call.number}</p>}
           </div>
-          <span className={`w-9 h-9 rounded-full grid place-items-center shrink-0 ${done ? "bg-slate-700" : "bg-emerald-500 animate-pulse"}`}>
+          <span className={`w-9 h-9 rounded-full grid place-items-center shrink-0 ${
+            phase === "ended" ? "bg-slate-700" : phase === "connected" ? "bg-emerald-500" : "bg-amber-500 animate-pulse"
+          }`}>
             <PhoneCall size={16} />
           </span>
         </div>
+
         <div className="mt-3 flex items-center justify-between text-[12px] text-slate-400">
-          <span className="tabular-nums">{done && state ? `Talk time ${duration(state.duration)}` : `${mm}:${ss}`}</span>
+          {/* Nothing is shown as a duration before the call connects — a running clock
+              during ringing is the thing that made every call look longer than it was. */}
+          <span className="tabular-nums">
+            {phase === "ended" && state
+              ? `Talk time ${duration(state.duration)}`
+              : phase === "connected"
+                ? clock
+                : "—"}
+          </span>
           <span className="truncate ml-3">from {call.from}</span>
         </div>
-        {!done && (
+
+        {phase !== "ended" && (
           <p className="mt-2.5 text-[11.5px] text-slate-400 leading-snug">
-            Your phone rings first — answer it and you&apos;ll be connected to {call.name || "them"}.
+            {phase === "connected"
+              ? "You're connected. Hang up from your phone when you're done."
+              : `Your phone rings first — answer it and you'll be connected to ${call.name || "them"}.`}
           </p>
         )}
       </div>
       <button onClick={onClose} className="w-full py-2.5 text-[12.5px] font-semibold bg-slate-800 hover:bg-slate-700 transition-colors">
-        {done ? "Close" : "Hide"}
+        {phase === "ended" ? "Close" : "Hide"}
       </button>
     </div>
   );
@@ -926,7 +982,7 @@ function ActiveCallPanel({ call, onClose }: { call: { number: string; name?: str
  * instead of pushing the tab content down, because it is a thing you summon, use once and
  * dismiss.
  */
-function DialPad({ actorEmail, onCall }: { actorEmail: string; onCall: (c: { number: string; name?: string; from: string; startedAt: number }) => void }) {
+function DialPad({ actorEmail, onCall }: { actorEmail: string; onCall: (c: ActiveCall) => void }) {
   const [open, setOpen] = useState(false);
   const [number, setNumber] = useState("");
   const [busy, setBusy] = useState(false);
