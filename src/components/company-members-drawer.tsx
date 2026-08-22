@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { X, Loader2, Users, ShieldCheck, MapPin, Target, Clock, FolderKanban, AlertTriangle } from "lucide-react";
+import { X, Loader2, Users, ShieldCheck, MapPin, Target, Clock, FolderKanban, AlertTriangle, Trash2 } from "lucide-react";
 
 // The people inside one enterprise company.
 //
@@ -29,14 +29,17 @@ function when(iso: string | null): string {
   return d.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export default function CompanyMembersDrawer({ actorEmail, companyId, onClose }: {
-  actorEmail: string; companyId: string; onClose: () => void;
+export default function CompanyMembersDrawer({ actorEmail, companyId, canManage = false, onClose, onChanged }: {
+  actorEmail: string; companyId: string; canManage?: boolean; onClose: () => void; onChanged?: () => void;
 }) {
   const [company, setCompany] = useState<CompanyDetail | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [projects, setProjects] = useState<Array<{ id: string; name: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [busyEmail, setBusyEmail] = useState("");
+  const [rowError, setRowError] = useState<{ email: string; text: string } | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -54,6 +57,23 @@ export default function CompanyMembersDrawer({ actorEmail, companyId, onClose }:
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  // Both writes go through one call so the guards (last admin, last member) live in one
+  // place on the server and the drawer only has to render what it is told.
+  const act = useCallback(async (email: string, body: Record<string, unknown>) => {
+    setBusyEmail(email); setRowError(null);
+    try {
+      const r = await fetch("/api/admin/companies/members", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, companyId, email, ...body }),
+      });
+      const j = await r.json();
+      if (!r.ok) { setRowError({ email, text: j.error || "That didn't work" }); return; }
+      await load();
+      onChanged?.();
+    } catch { setRowError({ email, text: "Network error" }); } finally { setBusyEmail(""); setConfirmRemove(""); }
+  }, [actorEmail, companyId, load, onChanged]);
 
   const overSeats = !!company && company.seats > 0 && company.used > company.seats;
 
@@ -130,15 +150,59 @@ export default function CompanyMembersDrawer({ actorEmail, companyId, onClose }:
                           </p>
                           <p className="text-[11.5px] text-slate-500 truncate">{m.email}</p>
                           <div className="mt-1 flex items-center gap-3 flex-wrap text-[11px] text-slate-400">
-                            <span>{m.role}</span>
+                            {!canManage && <span>{m.role}</span>}
                             {m.region && <span className="inline-flex items-center gap-1"><MapPin size={10} /> {m.region}</span>}
                             {m.monthlyTarget > 0 && <span className="inline-flex items-center gap-1"><Target size={10} /> {m.monthlyTarget}/mo</span>}
                             <span className="inline-flex items-center gap-1"><Clock size={10} /> {when(m.lastLoginAt)}</span>
                           </div>
+                          {rowError?.email === m.email && (
+                            <p className="mt-1.5 text-[11px] font-semibold text-red-600 inline-flex items-start gap-1">
+                              <AlertTriangle size={11} className="mt-px shrink-0" /> {rowError.text}
+                            </p>
+                          )}
                         </div>
+                        {canManage && (
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {/* Two roles, because two is what the company actually has: the
+                                Super Admin who runs the workspace and the members who work
+                                in it. */}
+                            <select
+                              value={m.entRole}
+                              disabled={busyEmail === m.email}
+                              onChange={(e) => void act(m.email, { action: "role", entRole: e.target.value })}
+                              className="text-[11px] font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-200 disabled:opacity-40"
+                              title="Set this person's standing in the company"
+                            >
+                              <option value="ent_admin">Super Admin</option>
+                              <option value="sdr">Member</option>
+                            </select>
+                            {confirmRemove === m.email ? (
+                              <>
+                                <button onClick={() => void act(m.email, { action: "delete" })} disabled={busyEmail === m.email} className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg disabled:opacity-40">
+                                  {busyEmail === m.email ? <Loader2 size={11} className="animate-spin" /> : <Trash2 size={11} />} Remove
+                                </button>
+                                <button onClick={() => setConfirmRemove("")} disabled={busyEmail === m.email} className="px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+                              </>
+                            ) : (
+                              <button
+                                onClick={() => { setConfirmRemove(m.email); setRowError(null); }}
+                                disabled={busyEmail === m.email}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-40"
+                                title="Remove this person's login — their workspace and its data stay with the company"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>
+                )}
+                {canManage && members.length > 0 && (
+                  <p className="px-5 py-2.5 border-t border-slate-100 text-[11px] text-slate-400">
+                    Removing somebody deletes their login only — their workspace and everything in it stays with the company.
+                  </p>
                 )}
               </section>
 

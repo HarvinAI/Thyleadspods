@@ -4,6 +4,7 @@ import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import EnterpriseCompany from "@/lib/models/enterprise-company";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
+import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 
 export const dynamic = "force-dynamic";
 
@@ -81,4 +82,88 @@ export async function GET(req: NextRequest) {
     })),
     projects: projects.map((p) => ({ id: p.id, name: p.clientName || p.id })),
   });
+}
+
+async function superadmin(email: string): Promise<boolean> {
+  const e = (email || "").toLowerCase().trim();
+  if (!e) return false;
+  if (e === SUPERADMIN_EMAIL) return true;
+  await connectDB();
+  const u = await UserModel.findOne({ email: e }).select("role accountType").lean<{ role?: string; accountType?: string } | null>();
+  return u?.accountType !== "enterprise" && u?.role === "superadmin";
+}
+
+/**
+ * Change a company member's standing, or remove them.
+ *
+ * Reading a company's team is enough for a platform admin; changing it is not. Promoting
+ * somebody to Super Admin hands them the whole company, and removing somebody takes away
+ * a login the customer is paying a seat for — both are the superadmin's call.
+ *
+ * Removing a person deletes their login, NOT their workspace. Their meetings, leads and
+ * campaigns are the company's record of work that happened, and losing that because
+ * somebody left the team would be destroying the customer's data to tidy up a list. The
+ * workspace stays and shows as a roster row with no login against it.
+ */
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const actor = String(body.actor || "").toLowerCase().trim();
+  const companyId = String(body.companyId || "").trim();
+  const email = String(body.email || "").toLowerCase().trim();
+  const action = String(body.action || "").trim();
+
+  if (!(await superadmin(actor))) return NextResponse.json({ error: "Forbidden — superadmin only" }, { status: 403 });
+  if (!companyId || !email) return NextResponse.json({ error: "companyId and email required" }, { status: 400 });
+  if (email === SUPERADMIN_EMAIL) return NextResponse.json({ error: "Cannot modify the primary superadmin account" }, { status: 403 });
+
+  await connectDB();
+  // Scoped to the company in the request, so an email from another tenant cannot be
+  // reached by passing the wrong pair.
+  const target = await UserModel.findOne({ email, companyId, accountType: "enterprise" })
+    .select("email name entRole").lean<{ email?: string; name?: string; entRole?: string } | null>();
+  if (!target) return NextResponse.json({ error: "This person is not a member of that company" }, { status: 404 });
+
+  if (action === "role") {
+    const entRole = String(body.entRole || "").trim();
+    if (!["ent_admin", "sdr"].includes(entRole)) return NextResponse.json({ error: "Unknown role" }, { status: 400 });
+    // A company with no admin has nobody who can invite, retarget or remove anyone — it
+    // would need one of us to fix it from the outside.
+    if (target.entRole === "ent_admin" && entRole !== "ent_admin") {
+      const otherAdmins = await UserModel.countDocuments({
+        companyId, accountType: "enterprise", entRole: "ent_admin", email: { $ne: email },
+      });
+      if (otherAdmins === 0) {
+        return NextResponse.json({ error: "This is the company's only Super Admin — promote someone else first." }, { status: 409 });
+      }
+    }
+    await UserModel.updateOne({ email, companyId }, { $set: { entRole } });
+    return NextResponse.json({ ok: true, email, entRole });
+  }
+
+  if (action === "delete") {
+    const otherMembers = await UserModel.countDocuments({ companyId, accountType: "enterprise", email: { $ne: email } });
+    if (otherMembers === 0) {
+      return NextResponse.json({
+        error: "This is the company's last member — delete the company itself instead.",
+      }, { status: 409 });
+    }
+    if (target.entRole === "ent_admin") {
+      const otherAdmins = await UserModel.countDocuments({
+        companyId, accountType: "enterprise", entRole: "ent_admin", email: { $ne: email },
+      });
+      if (otherAdmins === 0) {
+        return NextResponse.json({ error: "This is the company's only Super Admin — promote someone else first." }, { status: 409 });
+      }
+    }
+    // Blacklisted so the auto-provisioner does not put the account straight back.
+    await DeletedSeedEmail.updateOne(
+      { email },
+      { $set: { email, deletedAt: new Date(), deletedBy: actor } },
+      { upsert: true },
+    );
+    await UserModel.deleteOne({ email, companyId, accountType: "enterprise" });
+    return NextResponse.json({ ok: true, deletedEmail: email });
+  }
+
+  return NextResponse.json({ error: "Unknown action" }, { status: 400 });
 }

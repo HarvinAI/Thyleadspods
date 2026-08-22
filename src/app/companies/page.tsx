@@ -240,7 +240,9 @@ export default function CompaniesPage() {
         <CompanyMembersDrawer
           actorEmail={user.email}
           companyId={openCompany}
+          canManage={user.role === "superadmin"}
           onClose={() => setOpenCompany("")}
+          onChanged={() => void load()}
         />
       )}
     </div>
