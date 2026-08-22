@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import AutodialSession from "@/lib/models/autodial-session";
-import { placeCall, listCalls, dialerConfigured, type DialerCall } from "@/lib/dialer";
+import { placeCall, listCalls, parseDialerTs, dialerConfigured, type DialerCall } from "@/lib/dialer";
 
 /**
  * The autodial engine.
@@ -59,7 +59,7 @@ async function findCall(number: string, since: Date): Promise<DialerCall | null>
   if (!res.ok) return null;
   const floor = since.getTime() - 60_000;
   const matches = res.data.results.filter((c) => {
-    const t = c.call_start_time ? new Date(`${c.call_start_time.replace(" ", "T")}+05:30`).getTime() : 0;
+    const t = parseDialerTs(c.call_start_time)?.getTime() || 0;
     return t >= floor;
   });
   return matches[0] || null;

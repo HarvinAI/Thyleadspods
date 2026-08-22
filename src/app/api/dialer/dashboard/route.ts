@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listCalls, namesByEmail, dialerConfigured, type DialerCall } from "@/lib/dialer";
+import { listCalls, namesByEmail, parseDialerTs, dialerConfigured, type DialerCall } from "@/lib/dialer";
 import { teamsByEmail } from "@/lib/dialer-teams";
 
 export const dynamic = "force-dynamic";
@@ -20,13 +20,17 @@ export const maxDuration = 40;
 const PAGE_SIZE = 100;   // the upstream maximum
 const MAX_PAGES = 20;
 
-/** Timestamps carry no zone and are the platform's local time (IST). */
+/**
+ * Which day a call belongs to, in the working day people actually recognise.
+ *
+ * Two corrections stacked here. The stored timestamp is UTC despite carrying no zone
+ * (the platform's docs claim otherwise — see parseDialerTs), and the day people mean is
+ * the Indian one, so it is shifted before the date is taken. Without the shift a 1am call
+ * files under the previous day.
+ */
 function istDay(iso: string | null): string {
-  if (!iso) return "";
-  const raw = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso.replace(" ", "T")}+05:30`;
-  const d = new Date(raw);
-  if (!Number.isFinite(d.getTime())) return "";
-  // Shift into IST before taking the date, so a 1am call is not filed under yesterday.
+  const d = parseDialerTs(iso);
+  if (!d) return "";
   return new Date(d.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
 }
 

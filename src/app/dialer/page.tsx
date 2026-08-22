@@ -61,11 +61,19 @@ function duration(minutes: number): string {
   return h > 0 ? `${h}:${p(m)}:${p(sec)}` : `${m}:${p(sec)}`;
 }
 
-/** Timestamps without a zone are the platform's own local time (IST), not UTC — reading
- *  them as UTC would shift every call by five and a half hours. */
+/**
+ * A timestamp with no zone on it is UTC.
+ *
+ * The platform's documentation says otherwise — that naive timestamps are Asia/Kolkata —
+ * and following that put every call 5½ hours early: an 11:50 PM call read as 6:20 PM.
+ * Checked against a call visible in both interfaces at once: the API returns
+ * 2026-08-21T11:20:36 and the vendor's own screen shows 4:50 PM for it, which is the same
+ * instant only if the stored value is UTC. Rendering is then left to the browser, so it
+ * reads in whatever zone the person is sitting in.
+ */
 function parseTs(iso: string | null): Date | null {
   if (!iso) return null;
-  const raw = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso.replace(" ", "T")}+05:30`;
+  const raw = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso.replace(" ", "T")}Z`;
   const d = new Date(raw);
   return Number.isFinite(d.getTime()) ? d : null;
 }
@@ -1044,7 +1052,7 @@ function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onCl
         const r = await fetch(`/api/dialer/calls?number=${encodeURIComponent(call.number)}&pageSize=3`, { cache: "no-store" });
         const j = await r.json();
         const c = (j.calls || []).find((x: Call) => {
-          const t = x.call_start_time ? new Date(`${x.call_start_time.replace(" ", "T")}+05:30`).getTime() : 0;
+          const t = parseTs(x.call_start_time)?.getTime() || 0;
           return t >= call.startedAt - 60_000;
         });
         if (off || !c) return;
