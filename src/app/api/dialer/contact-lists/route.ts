@@ -1,0 +1,34 @@
+import { NextRequest, NextResponse } from "next/server";
+import { listContactLists, createContactList, deleteContactList, dialerConfigured } from "@/lib/dialer";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 25;
+
+export async function GET(req: NextRequest) {
+  if (!dialerConfigured()) return NextResponse.json({ configured: false, lists: [], count: 0 });
+  const page = Number(req.nextUrl.searchParams.get("page")) || 1;
+  const res = await listContactLists(page);
+  if (!res.ok) return NextResponse.json({ configured: true, error: res.error, lists: [], count: 0 }, { status: res.status });
+  return NextResponse.json({ configured: true, count: res.data.count, lists: res.data.results });
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const title = String(body.title || "").trim();
+  const user = String(body.user || "").trim().toLowerCase();
+  const contacts = Array.isArray(body.contacts) ? body.contacts : [];
+  if (!title) return NextResponse.json({ error: "A list needs a name" }, { status: 400 });
+  if (!user) return NextResponse.json({ error: "Pick the user this list belongs to" }, { status: 400 });
+  if (contacts.length === 0) return NextResponse.json({ error: "Add at least one contact" }, { status: 400 });
+  const res = await createContactList({ user, title, contacts });
+  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  return NextResponse.json({ ok: true });
+}
+
+export async function DELETE(req: NextRequest) {
+  const listId = req.nextUrl.searchParams.get("listId") || "";
+  if (!listId) return NextResponse.json({ error: "listId required" }, { status: 400 });
+  const res = await deleteContactList(listId);
+  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  return NextResponse.json({ ok: true });
+}
