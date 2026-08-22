@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listCalls, updateCall, dialerConfigured } from "@/lib/dialer";
+import { listCalls, updateCall, namesByEmail, dialerConfigured } from "@/lib/dialer";
 import { teamsByEmail } from "@/lib/dialer-teams";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const res = await listCalls({
     page: Number(sp.get("page")) || 1,
-    pageSize: Math.min(Number(sp.get("pageSize")) || 50, 200),
+    pageSize: Number(sp.get("pageSize")) || 50,
     userEmail: sp.get("user") || undefined,
     number: sp.get("number") || undefined,
     from: sp.get("from") || undefined,
@@ -25,12 +25,18 @@ export async function GET(req: NextRequest) {
   });
   if (!res.ok) return NextResponse.json({ configured: true, error: res.error, calls: [], count: 0 }, { status: res.status });
 
-  const teams = await teamsByEmail(res.data.results.map((c) => c.creator)).catch((): Record<string, string> => ({}));
+  const [teams, names] = await Promise.all([
+    teamsByEmail(res.data.results.map((c) => c.creator)).catch((): Record<string, string> => ({})),
+    namesByEmail().catch((): Record<string, string> => ({})),
+  ]);
   return NextResponse.json({
     configured: true,
     count: res.data.count,
     hasMore: !!res.data.next,
-    calls: res.data.results.map((c) => ({ ...c, team: teams[(c.creator || "").toLowerCase()] || "" })),
+    calls: res.data.results.map((c) => {
+      const key = (c.creator || "").toLowerCase();
+      return { ...c, team: teams[key] || "", creatorName: names[key] || "" };
+    }),
   });
 }
 
