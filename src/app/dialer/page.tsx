@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { hasTabAccess } from "@/lib/admin-tabs";
 import { PageLoader } from "@/components/page-loader";
+import { useSoftphone } from "@/lib/use-softphone";
 import {
   Phone, PhoneCall, Users, ListChecks, Hash, LayoutDashboard,
   Search, RefreshCw, AlertTriangle, IndianRupee, Play, Plug, Loader2, Trash2, Plus, X, Tag,
   ArrowUpRight, ArrowDownLeft, MoreHorizontal, Copy, Radio, Grid3x3, Delete, Pause, Square,
-  CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download,
+  CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, Headphones, Mic, MicOff, PhoneOff,
 } from "lucide-react";
 
 /**
@@ -102,6 +103,9 @@ export default function DialerPage() {
   // who you are talking to. Dropped after an hour so a forgotten call cannot haunt the
   // tab forever.
   const [active, setActive] = useState<ActiveCall | null>(null);
+  // Audio lives here rather than in a call panel that comes and goes — a media element
+  // that unmounts mid-call takes the sound with it.
+  const softphone = useSoftphone(user?.email || "");
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem(ACTIVE_CALL_KEY);
@@ -142,7 +146,12 @@ export default function DialerPage() {
           </h1>
           <p className="text-[12.5px] text-slate-500 mt-1">Outbound calling — logs, contacts, numbers and the people making the calls.</p>
         </div>
-        {configured && <DialPad actorEmail={user.email} onCall={setActive} />}
+        {configured && (
+          <div className="flex items-center gap-2">
+            <SoftphoneBadge phone={softphone} actorEmail={user.email} />
+            <DialPad actorEmail={user.email} onCall={setActive} softphone={softphone} />
+          </div>
+        )}
       </div>
 
       {configured === false && <NotConnected />}
@@ -168,7 +177,7 @@ export default function DialerPage() {
       {configured !== false && (
         <>
           {tab === "dashboard" && <DashboardTab />}
-          {tab === "calls" && <CallLogsTab actorEmail={user.email} onCall={setActive} />}
+          {tab === "calls" && <CallLogsTab actorEmail={user.email} onCall={setActive} softphone={softphone} />}
           {tab === "autodial" && <AutodialTab actorEmail={user.email} />}
           {tab === "lists" && <ContactListsTab actorEmail={user.email} />}
           {tab === "users" && <UsersTab />}
@@ -176,13 +185,22 @@ export default function DialerPage() {
         </>
       )}
 
-      {active && (
+      {/* The SDK writes the far end into `remote`; `local` is its own microphone monitor.
+          Hidden, but present for the whole session. */}
+      <audio ref={softphone.remoteRef} id="sip-remote-audio" autoPlay className="hidden" />
+      <audio ref={softphone.localRef} id="sip-local-audio" muted className="hidden" />
+
+      {/* A softphone call has real state and real controls, so it gets its own panel. The
+          polled one remains for calls placed the network way. */}
+      {softphone.busy && softphone.call ? (
+        <SoftphonePanel phone={softphone} />
+      ) : active ? (
         <ActiveCallPanel
           call={active}
           onClose={() => setActive(null)}
           onAnswered={(at) => setActive((c) => (c && !c.answeredAt ? { ...c, answeredAt: at } : c))}
         />
-      )}
+      ) : null}
     </div>
   );
 }
@@ -517,7 +535,7 @@ function Th({ children, right }: { children?: React.ReactNode; right?: boolean }
 
 // ── Call logs ────────────────────────────────────────────────────────────────
 
-function CallLogsTab({ actorEmail, onCall }: { actorEmail: string; onCall: (c: ActiveCall) => void }) {
+function CallLogsTab({ actorEmail, onCall, softphone }: { actorEmail: string; onCall: (c: ActiveCall) => void; softphone?: Phone }) {
   const [calls, setCalls] = useState<Call[]>([]);
   const [flash, setFlash] = useState("");
   const [count, setCount] = useState(0);
@@ -622,7 +640,7 @@ function CallLogsTab({ actorEmail, onCall }: { actorEmail: string; onCall: (c: A
                           <p className="text-[12px] text-slate-400">{c.candidate_number || ""}</p>
                         </div>
                         {c.candidate_number && (
-                          <CallButton number={c.candidate_number} name={c.candidate_name} actorEmail={actorEmail} onCall={onCall} onFlash={setFlash} />
+                          <CallButton number={c.candidate_number} name={c.candidate_name} actorEmail={actorEmail} onCall={onCall} onFlash={setFlash} softphone={softphone} />
                         )}
                       </div>
                     </td>
@@ -718,11 +736,16 @@ function userLabel(email: string): string {
  * bridges to the contact. Saying so in the confirmation matters — otherwise the phone
  * ringing in your own hand looks like a bug.
  */
-function CallButton({ number, name, actorEmail, onCall, onFlash, big }: { number: string; name?: string; actorEmail: string; onCall: (c: ActiveCall) => void; onFlash: (s: string) => void; big?: boolean }) {
+function CallButton({ number, name, actorEmail, onCall, onFlash, big, softphone }: { number: string; name?: string; actorEmail: string; onCall: (c: ActiveCall) => void; onFlash: (s: string) => void; big?: boolean; softphone?: Phone }) {
   const [busy, setBusy] = useState(false);
   async function ring() {
     setBusy(true);
     try {
+      if (softphone?.state === "ready") {
+        const res = await softphone.dial(number, name);
+        if (!res.ok) { onFlash(res.error || "Couldn't place the call"); window.setTimeout(() => onFlash(""), 6000); }
+        return;
+      }
       const r = await fetch("/api/dialer/call", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ number, name, actor: actorEmail }),
@@ -866,6 +889,111 @@ const KEYPAD = [
   { d: "*", l: "" }, { d: "0", l: "+" }, { d: "#", l: "" },
 ];
 
+type Phone = ReturnType<typeof useSoftphone>;
+
+/**
+ * Whether this browser can carry a call.
+ *
+ * Worth showing rather than hiding: the difference between a call you can hear and one
+ * that rings your handset is the single most confusing thing about this product, and the
+ * user should be able to see which one they are about to get.
+ */
+function SoftphoneBadge({ phone, actorEmail }: { phone: Phone; actorEmail: string }) {
+  if (phone.state === "idle") {
+    return (
+      <a
+        href={`/api/dialer/oauth/start?actor=${encodeURIComponent(actorEmail)}`}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"
+        title="Authorise this browser to make and receive calls with audio"
+      >
+        <Headphones size={13} /> Enable browser calling
+      </a>
+    );
+  }
+  if (phone.state === "connecting") {
+    return <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-400"><Loader2 size={12} className="animate-spin" /> Connecting audio…</span>;
+  }
+  if (phone.state === "error") {
+    return (
+      <button onClick={() => void phone.retry()} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg" title={phone.error}>
+        <AlertTriangle size={12} /> Audio unavailable — retry
+      </button>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg" title={`Calls will play in this browser as ${phone.connectedAs}`}>
+      <Headphones size={13} /> Audio ready
+    </span>
+  );
+}
+
+/**
+ * A call the browser is actually carrying.
+ *
+ * Everything the polled panel could not offer: the timer starts on the SDK's own connect
+ * event rather than an estimate, and hang up, mute and hold are real because there is a
+ * session object to act on.
+ */
+function SoftphonePanel({ phone }: { phone: Phone }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const call = phone.call;
+  if (!call) return null;
+
+  const talk = call.answeredAt ? Math.max(0, Math.floor((now - call.answeredAt) / 1000)) : 0;
+  const clock = `${String(Math.floor(talk / 60)).padStart(2, "0")}:${String(talk % 60).padStart(2, "0")}`;
+  const connected = phone.state === "on-call";
+  const label = phone.state === "calling" ? "Calling…" : connected ? "On the call" : "Ringing…";
+
+  return (
+    <div className="fixed z-[80] bottom-5 right-5 w-[min(340px,92vw)] rounded-2xl bg-slate-900 text-white shadow-2xl border border-slate-800 overflow-hidden">
+      <div className="px-4 py-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className={`text-[10px] font-bold uppercase tracking-wider ${connected ? "text-emerald-400" : "text-amber-400"}`}>{label}</p>
+            <p className="text-[17px] font-bold truncate mt-0.5">{call.name || call.number}</p>
+            {call.name && <p className="text-[12.5px] text-slate-400 truncate">{call.number}</p>}
+          </div>
+          <span className={`w-9 h-9 rounded-full grid place-items-center shrink-0 ${connected ? "bg-emerald-500" : "bg-amber-500 animate-pulse"}`}>
+            <PhoneCall size={16} />
+          </span>
+        </div>
+
+        <p className="mt-3 text-[13px] tabular-nums text-slate-300">{connected ? clock : "—"}</p>
+        {phone.held && <p className="text-[11.5px] text-amber-300 mt-1">On hold</p>}
+
+        <div className="mt-3.5 flex items-center gap-2">
+          <button
+            onClick={() => void phone.toggleMute()}
+            disabled={!connected}
+            className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors disabled:opacity-40 ${
+              phone.muted ? "bg-white text-slate-900" : "bg-slate-800 hover:bg-slate-700 text-white"
+            }`}
+          >
+            {phone.muted ? <MicOff size={13} /> : <Mic size={13} />} {phone.muted ? "Unmute" : "Mute"}
+          </button>
+          <button
+            onClick={() => void phone.toggleHold()}
+            disabled={!connected}
+            className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors disabled:opacity-40 ${
+              phone.held ? "bg-white text-slate-900" : "bg-slate-800 hover:bg-slate-700 text-white"
+            }`}
+          >
+            <Pause size={13} /> {phone.held ? "Resume" : "Hold"}
+          </button>
+        </div>
+
+        <button
+          onClick={() => void phone.hangUp()}
+          className="mt-2 w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-[13px] font-bold transition-colors"
+        >
+          <PhoneOff size={15} /> End call
+        </button>
+      </div>
+    </div>
+  );
+}
+
 const ACTIVE_CALL_KEY = "dialer.activeCall";
 
 export type ActiveCall = { number: string; name?: string; from: string; startedAt: number; answeredAt?: number };
@@ -995,7 +1123,7 @@ function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onCl
  * instead of pushing the tab content down, because it is a thing you summon, use once and
  * dismiss.
  */
-function DialPad({ actorEmail, onCall }: { actorEmail: string; onCall: (c: ActiveCall) => void }) {
+function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall: (c: ActiveCall) => void; softphone?: Phone }) {
   const [open, setOpen] = useState(false);
   const [number, setNumber] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1017,6 +1145,14 @@ function DialPad({ actorEmail, onCall }: { actorEmail: string; onCall: (c: Activ
   async function ring() {
     setBusy(true); setError("");
     try {
+      // Prefer the softphone whenever it is registered: that is the only path where the
+      // call is audible here and can be hung up from here.
+      if (softphone?.state === "ready") {
+        const res = await softphone.dial(number);
+        if (!res.ok) { setError(res.error || "Couldn't place the call"); return; }
+        setOpen(false); setNumber("");
+        return;
+      }
       const r = await fetch("/api/dialer/call", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ number, actor: actorEmail }),
@@ -1088,7 +1224,9 @@ function DialPad({ actorEmail, onCall }: { actorEmail: string; onCall: (c: Activ
             </div>
 
             <p className="mt-3 text-[11px] text-slate-400 text-center leading-snug">
-              Your phone rings first, then we connect you.
+              {softphone?.state === "ready"
+                ? "The call plays here — check your headset."
+                : "Your phone rings first, then we connect you."}
             </p>
           </div>
         </>
