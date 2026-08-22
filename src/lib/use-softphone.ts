@@ -41,6 +41,15 @@ type Session = {
   hold: () => Promise<void> | void;
   unhold: () => Promise<void> | void;
   sendDTMF: (s: string) => Promise<void> | void;
+  /** The underlying SIP.js session — the only route to the peer connection. */
+  getSession?: {
+    sessionDescriptionHandler?: {
+      peerConnection?: {
+        getSenders: () => Array<{ track?: MediaStreamTrack | null; transport?: unknown }>;
+        getReceivers: () => Array<{ track?: MediaStreamTrack | null; transport?: unknown }>;
+      };
+    };
+  };
 };
 
 type SoftphoneApi = {
@@ -95,6 +104,8 @@ export function useSoftphone(actorEmail: string) {
         },
         onCallCreated: (_t, d) => {
           setCall({ number: d?.candidate || "", startedAt: Date.now() });
+          setMuted(false);
+          setHeld(false);
           setState("calling");
         },
         // The SDK calls this when the session connects — the honest moment to start a
@@ -138,6 +149,8 @@ export function useSoftphone(actorEmail: string) {
     if (!phoneRef.current) return { ok: false, error: "Calling is not connected in this browser." };
     try {
       setCall({ number, name, startedAt: Date.now() });
+      setMuted(false);
+      setHeld(false);
       setState("calling");
       await phoneRef.current.makeCall(number, virtualNumber);
       return { ok: true };
@@ -154,17 +167,65 @@ export function useSoftphone(actorEmail: string) {
     setCall(null);
   }, []);
 
+  /**
+   * Mute and hold are driven straight at the peer connection, NOT through the SDK.
+   *
+   * The SDK's hold does a SIP re-INVITE and then, on accept, runs
+   * `enableReceiverTracks(newHoldState)`. That argument is inverted: unhold passes false,
+   * which disables the tracks carrying the other person's voice — so coming off hold left
+   * the call permanently silent, and no amount of unmuting brought it back because the
+   * broken half was the receiver, not the sender.
+   *
+   * Toggling the tracks here avoids the renegotiation altogether. The trade-off is that
+   * this is a local hold: the far end hears silence rather than being formally placed on
+   * hold by the carrier. Given the alternative is a call that cannot be recovered, silence
+   * that reliably ends is the better one.
+   */
+  const peer = useCallback(() => {
+    return phoneRef.current?.getSession?.getSession?.sessionDescriptionHandler?.peerConnection || null;
+  }, []);
+
+  /** Rebuild the remote stream and get it playing — the recovery path for lost audio. */
+  const restoreAudio = useCallback(() => {
+    const pc = peer();
+    const el = remoteRef.current;
+    if (!pc || !el) return;
+    try {
+      const stream = new MediaStream();
+      for (const r of pc.getReceivers()) if (r.track) stream.addTrack(r.track);
+      if (stream.getTracks().length === 0) return;
+      el.srcObject = stream;
+      void el.play().catch(() => undefined);
+    } catch { /* nothing to restore */ }
+  }, [peer]);
+
+  const setTracks = useCallback((which: "senders" | "receivers", enabled: boolean) => {
+    const pc = peer();
+    if (!pc) return;
+    const list = which === "senders" ? pc.getSenders() : pc.getReceivers();
+    for (const t of list) if (t.track) t.track.enabled = enabled;
+  }, [peer]);
+
   const toggleMute = useCallback(async () => {
-    const s = phoneRef.current?.getSession;
-    if (!s) return;
-    try { muted ? await s.unmute() : await s.mute(); setMuted((m) => !m); } catch { /* leave the flag as it was */ }
-  }, [muted]);
+    const next = !muted;
+    // Only our own microphone — muting must never touch what we can hear.
+    setTracks("senders", !next);
+    setMuted(next);
+  }, [muted, setTracks]);
 
   const toggleHold = useCallback(async () => {
-    const s = phoneRef.current?.getSession;
-    if (!s) return;
-    try { held ? await s.unhold() : await s.hold(); setHeld((h) => !h); } catch { /* leave the flag as it was */ }
-  }, [held]);
+    const next = !held;
+    setTracks("senders", !next);
+    setTracks("receivers", !next);
+    // Coming off hold, re-attach and replay: a track re-enabled on an element that has
+    // stalled stays silent until something asks it to play again.
+    if (!next) {
+      restoreAudio();
+      // If we were muted before the hold, muting stays true and the mic stays off.
+      if (muted) setTracks("senders", false);
+    }
+    setHeld(next);
+  }, [held, muted, setTracks, restoreAudio]);
 
   const sendDigit = useCallback(async (d: string) => {
     try { await phoneRef.current?.getSession?.sendDTMF(d); } catch { /* not on a call */ }
@@ -174,7 +235,7 @@ export function useSoftphone(actorEmail: string) {
     state, error, connectedAs, call, muted, held,
     available: state !== "idle" && state !== "error",
     busy: state === "calling" || state === "ringing" || state === "on-call",
-    dial, hangUp, toggleMute, toggleHold, sendDigit,
+    dial, hangUp, toggleMute, toggleHold, sendDigit, restoreAudio,
     remoteRef, localRef,
     retry: connect,
   };

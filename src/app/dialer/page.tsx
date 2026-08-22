@@ -997,6 +997,18 @@ function SoftphonePanel({ phone }: { phone: Phone }) {
         >
           <PhoneOff size={15} /> End call
         </button>
+
+        {/* A browser can stall a media element for reasons that have nothing to do with
+            the call — a tab sleeping, an output device changing. One button to re-attach
+            the audio beats ending a live call and dialling again. */}
+        {connected && (
+          <button
+            onClick={() => phone.restoreAudio()}
+            className="mt-1.5 w-full py-1.5 text-[11.5px] font-semibold text-slate-400 hover:text-white transition-colors"
+          >
+            Can&apos;t hear them? Reconnect audio
+          </button>
+        )}
       </div>
     </div>
   );
