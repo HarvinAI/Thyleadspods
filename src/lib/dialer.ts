@@ -86,6 +86,11 @@ export type DialerCall = {
   call_id: string | null;
   candidate_name: string;
   candidate_number: string | null;
+  /**
+   * Who made the call. The published spec calls this `creator`; the live API returns
+   * `recruiter` (and `recruiter_notes`), which its own docs mark deprecated elsewhere.
+   * Normalised on the way through so nothing above this module has to know that.
+   */
   creator: string;
   virtual_number: string | null;
   call_reason: string | null;
@@ -130,7 +135,11 @@ export async function listCalls(opts: {
   );
   if (!res.ok) return res;
   const d = res.data?.data;
-  return { ok: true, data: { count: d?.count || 0, next: d?.next ?? null, previous: d?.previous ?? null, results: d?.results || [] } };
+  const results = (d?.results || []).map((r) => {
+    const raw = r as DialerCall & { recruiter?: string; recruiter_notes?: string };
+    return { ...raw, creator: raw.creator || raw.recruiter || "", notes: raw.notes ?? raw.recruiter_notes ?? null };
+  });
+  return { ok: true, data: { count: d?.count || 0, next: d?.next ?? null, previous: d?.previous ?? null, results } };
 }
 
 /** Reason, outcome and tags are ours to set — this is what makes those columns editable. */
@@ -191,8 +200,8 @@ export type DialerContactList = {
   created_at: string; updated_at: string;
 };
 
-export async function listContactLists(page = 1, pageSize = 50): Promise<DialerResult<{ count: number; results: DialerContactList[] }>> {
-  const res = await call<{ data: { count: number; results: DialerContactList[] } }>(`/integrations/contact-list/${qs({ page, page_size: pageSize })}`);
+export async function listContactLists(email: string, page = 1, pageSize = 50): Promise<DialerResult<{ count: number; results: DialerContactList[] }>> {
+  const res = await call<{ data: { count: number; results: DialerContactList[] } }>(`/integrations/contact-list/${qs({ email, page, page_size: pageSize })}`);
   if (!res.ok) return res;
   return { ok: true, data: { count: res.data?.data?.count || 0, results: res.data?.data?.results || [] } };
 }
@@ -201,18 +210,37 @@ export async function createContactList(input: { user: string; title: string; co
   return call("/integrations/contact-list/", { method: "POST", body: JSON.stringify(input) });
 }
 
-export async function deleteContactList(listId: string): Promise<DialerResult<unknown>> {
-  return call(`/integrations/contact-list/${qs({ list_id: listId })}`, { method: "DELETE" });
+export async function deleteContactList(email: string, listId: string): Promise<DialerResult<unknown>> {
+  return call(`/integrations/contact-list/${qs({ email, list_id: listId })}`, { method: "DELETE" });
+}
+
+/**
+ * Whose contact lists to show when nobody has been asked.
+ *
+ * Lists belong to a user rather than to the account, so reading them needs an owner. The
+ * first active user is the sensible default for a single-operator account and is simply
+ * the starting selection where there are several.
+ */
+export async function defaultDialerUser(): Promise<string> {
+  const users = await listUsers();
+  if (!users.ok) return "";
+  return (users.data.find((u) => u.is_active) || users.data[0])?.email || "";
 }
 
 export type DialerAnalyticsRow = { user: string; total_calls: number; answered_calls: number; total_minutes: string | null };
 
+/** Analytics dates are plain YYYY-MM-DD and both are required — unlike the call log,
+ *  which wants DD/MM/YY HH:MM:SS. Two endpoints, two formats; callers pass ISO. */
+function ymd(iso: string): string {
+  const d = new Date(iso);
+  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : "";
+}
+
 export async function callAnalytics(opts: { from?: string; to?: string } = {}): Promise<DialerResult<DialerAnalyticsRow[]>> {
+  const to = opts.to ? ymd(opts.to) : ymd(new Date().toISOString());
+  const from = opts.from ? ymd(opts.from) : ymd(new Date(Date.now() - 30 * 86_400_000).toISOString());
   const res = await call<{ data: DialerAnalyticsRow[] }>(
-    `/integrations/call-analytics/${qs({
-      date: opts.from ? toDialerDate(opts.from) : undefined,
-      date_end: opts.to ? toDialerDate(opts.to, true) : undefined,
-    })}`,
+    `/integrations/call-analytics/${qs({ date_start: from, date_end: to })}`,
   );
   return res.ok ? { ok: true, data: res.data?.data || [] } : res;
 }
