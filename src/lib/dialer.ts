@@ -19,6 +19,25 @@ const BASE_V1 = "https://api.frejun.com/api/v1";
 
 /** How long any single upstream call may take before we give up on it. */
 const TIMEOUT_MS = 12_000;
+/**
+ * Read a timestamp from the calling platform.
+ *
+ * Its timestamps carry no zone, and its own documentation says to treat those as
+ * Asia/Kolkata. That is wrong, at least for call timestamps: a call placed at 23:50 IST
+ * is stored as 18:20, and the vendor's own dashboard renders it back as 11:50 PM by
+ * ADDING 5:30. So the naive value is UTC, and reading it as IST puts every call five and
+ * a half hours in the past.
+ *
+ * Verified against a call visible in both interfaces at once — 2026-08-21T11:20:36 in the
+ * API, "4:50 PM" in theirs.
+ */
+export function parseDialerTs(iso: string | null | undefined): Date | null {
+  if (!iso) return null;
+  const raw = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${String(iso).replace(" ", "T")}Z`;
+  const d = new Date(raw);
+  return Number.isFinite(d.getTime()) ? d : null;
+}
+
 /** The largest page the call log will serve; asking for more is a 400, not a truncation. */
 export const MAX_PAGE_SIZE = 100;
 
