@@ -194,6 +194,25 @@ export type DialerNumber = {
   created_at: string; inbound_user_id: string | null; outbound_user_ids: unknown[];
 };
 
+/**
+ * Real names for calling users, keyed by email.
+ *
+ * The call log identifies whoever made a call by email alone, so a name has to come from
+ * the user list. Deriving one from the address instead ("akash@…" → "Akash") drops the
+ * surname and quietly disagrees with what the platform's own screens show.
+ */
+export async function namesByEmail(): Promise<Record<string, string>> {
+  const res = await listUsers();
+  if (!res.ok) return {};
+  const out: Record<string, string> = {};
+  for (const u of res.data) {
+    const email = (u.email || "").toLowerCase();
+    const name = `${u.first_name || ""} ${u.last_name || ""}`.trim();
+    if (email && name) out[email] = name;
+  }
+  return out;
+}
+
 export async function listNumbers(): Promise<DialerResult<DialerNumber[]>> {
   const res = await call<{ data: DialerNumber[] }>("/integrations/retrieve-virtual-numbers/");
   return res.ok ? { ok: true, data: res.data?.data || [] } : res;

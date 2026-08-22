@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listCalls, dialerConfigured, type DialerCall } from "@/lib/dialer";
+import { listCalls, namesByEmail, dialerConfigured, type DialerCall } from "@/lib/dialer";
 import { teamsByEmail } from "@/lib/dialer-teams";
 
 export const dynamic = "force-dynamic";
@@ -58,7 +58,10 @@ export async function GET(req: NextRequest) {
     if (page === MAX_PAGES) truncated = true;
   }
 
-  const teams = await teamsByEmail(all.map((c) => c.creator)).catch((): Record<string, string> => ({}));
+  const [teams, names] = await Promise.all([
+    teamsByEmail(all.map((c) => c.creator)).catch((): Record<string, string> => ({})),
+    namesByEmail().catch((): Record<string, string> => ({})),
+  ]);
   const scoped = teamFilter
     ? all.filter((c) => (teams[(c.creator || "").toLowerCase()] || "") === teamFilter)
     : all;
@@ -86,11 +89,11 @@ export async function GET(req: NextRequest) {
   }
 
   // ── Per-user table
-  const byUserMap = new Map<string, { user: string; team: string; totalCalls: number; minutes: number; answered: number }>();
+  const byUserMap = new Map<string, { user: string; name: string; team: string; totalCalls: number; minutes: number; answered: number }>();
   for (const c of scoped) {
     const email = (c.creator || "").toLowerCase();
     if (!email) continue;
-    const row = byUserMap.get(email) || { user: email, team: teams[email] || "", totalCalls: 0, minutes: 0, answered: 0 };
+    const row = byUserMap.get(email) || { user: email, name: names[email] || "", team: teams[email] || "", totalCalls: 0, minutes: 0, answered: 0 };
     row.totalCalls += 1;
     row.minutes += Number(c.call_duration) || 0;
     if (answered(c)) row.answered += 1;

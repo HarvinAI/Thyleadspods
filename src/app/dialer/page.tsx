@@ -25,7 +25,7 @@ type Call = {
   creator: string; virtual_number: string | null; call_reason: string | null; call_outcome: string | null;
   cost: string | null; notes: string | null; call_type: string | null; call_start_time: string | null;
   status: string; call_duration: number; recording_url: string; campaign_name: string | null;
-  tags: Tag[]; team: string;
+  tags: Tag[]; team: string; creatorName?: string;
 };
 type DialerUser = { first_name: string; last_name: string; email: string; is_active: boolean; phone: string; status: string | null; team: string; virtual_numbers: Array<{ number: number | string; country_code: string; name: string }> };
 type Num = { name: string; number: string; country_code: string; virtual_number_id: string; created_at: string };
@@ -193,7 +193,7 @@ function Empty({ text }: { text: string }) {
 
 type DashTotals = { users: number; totalCalls: number; uniqueCalls: number; durationMinutes: number };
 type DashSeries = { date: string; total: number; answered: number; unanswered: number };
-type DashUser = { user: string; team: string; totalCalls: number; minutes: number; answered: number };
+type DashUser = { user: string; name?: string; team: string; totalCalls: number; minutes: number; answered: number };
 
 /** "40m 42s" — the shape the totals are read in, not raw minutes. */
 function hms(minutes: number): string {
@@ -242,7 +242,7 @@ function DashboardTab() {
 
   function downloadCsv() {
     const head = ["User", "Email", "Team", "Total calls", "Answered", "Total duration"];
-    const body = rows.map((r) => [userLabel(r.user), r.user, r.team || "", r.totalCalls, r.answered, hms(r.minutes)]);
+    const body = rows.map((r) => [r.name || userLabel(r.user), r.user, r.team || "", r.totalCalls, r.answered, hms(r.minutes)]);
     const csv = [head, ...body].map((line) => line.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
@@ -256,7 +256,7 @@ function DashboardTab() {
           narrow to a person or a team first, then look at the period. */}
       <div className="flex items-center gap-2 flex-wrap">
         <Dropdown label="Users" value={userFilter} onChange={(v) => { setUserFilter(v); setPage(1); }}
-          options={(data?.users || []).map((u) => ({ value: u, label: userLabel(u) }))} />
+          options={(data?.users || []).map((u) => ({ value: u, label: (data?.byUser || []).find((b) => b.user === u)?.name || userLabel(u) }))} />
         <Dropdown label="Team" value={teamFilter} onChange={(v) => { setTeamFilter(v); setPage(1); }}
           options={(data?.teams || []).map((t) => ({ value: t, label: t }))} />
         <Dropdown label="List" value="" onChange={() => undefined} options={[]} disabled
@@ -313,7 +313,7 @@ function DashboardTab() {
                   {pageRows.map((r) => (
                     <tr key={r.user} className="hover:bg-slate-50">
                       <td className="px-3 py-3">
-                        <p className="text-slate-900">{userLabel(r.user)}</p>
+                        <p className="text-slate-900">{r.name || userLabel(r.user)}</p>
                         <p className="text-[12px] text-slate-400">{r.user}</p>
                       </td>
                       <td className="px-3 py-3 text-slate-600">{r.team || "—"}</td>
@@ -615,7 +615,7 @@ function CallLogsTab({ actorEmail, onCall }: { actorEmail: string; onCall: (c: {
                       </div>
                     </td>
                     <td className="px-3 py-2.5">
-                      <p className="text-slate-800">{userLabel(c.creator)}</p>
+                      <p className="text-slate-800">{c.creatorName || userLabel(c.creator)}</p>
                       <p className="text-[12px] text-slate-400">{c.creator || ""}</p>
                     </td>
                     <td className="px-3 py-2.5 text-slate-700">{c.virtual_number || "—"}</td>
