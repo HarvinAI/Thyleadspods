@@ -899,6 +899,20 @@ function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onCl
     let off = false;
     const poll = async () => {
       try {
+        // The live state first: it comes from the platform's own call.status events, so
+        // it knows the exact moment of answer. The call log only knows a call is over.
+        const live = await fetch(`/api/dialer/call-state?number=${encodeURIComponent(call.number)}&since=${call.startedAt}`, { cache: "no-store" })
+          .then((r) => r.json()).catch(() => null);
+        if (off) return;
+        const st = live?.state;
+        if (st) {
+          setState({ status: st.status || "", duration: st.durationSeconds ? st.durationSeconds / 60 : 0 });
+          if (!call.answeredAt && st.answerTime) onAnswered(new Date(st.answerTime).getTime());
+          if (st.completed) return;
+          return;
+        }
+        // No event yet — fall back to the log, which at least reports a finished call for
+        // anyone who has not set the webhook up.
         const r = await fetch(`/api/dialer/calls?number=${encodeURIComponent(call.number)}&pageSize=3`, { cache: "no-store" });
         const j = await r.json();
         const c = (j.calls || []).find((x: Call) => {
@@ -907,7 +921,6 @@ function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onCl
         });
         if (off || !c) return;
         setState({ status: c.status || "", duration: Number(c.call_duration) || 0 });
-        // The moment it first reads as answered is the moment talk time starts.
         if (!call.answeredAt && (/^answer/i.test(c.status || "") || (Number(c.call_duration) || 0) > 0)) {
           onAnswered(Date.now());
         }
