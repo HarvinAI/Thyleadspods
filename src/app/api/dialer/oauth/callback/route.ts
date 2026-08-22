@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exchangeCode } from "@/lib/dialer-oauth";
+import { exchangeCode, publicOrigin } from "@/lib/dialer-oauth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 25;
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
     actor = String(parsed.actor || "");
   } catch { /* an unreadable state simply means we cannot attribute it */ }
 
-  const back = (status: string) => NextResponse.redirect(`${req.nextUrl.origin}/dialer?calling=${status}`);
+  const back = (status: string) => NextResponse.redirect(`${publicOrigin(req)}/dialer?calling=${status}`);
 
   if (!code) return back("declined");
   if (!email) return back("noemail");

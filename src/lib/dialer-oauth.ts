@@ -16,6 +16,25 @@ const TIMEOUT_MS = 15_000;
 /** Refresh a little early; a token that expires mid-call is a dropped call. */
 const REFRESH_MARGIN_MS = 5 * 60_000;
 
+/**
+ * The address the outside world reaches us on.
+ *
+ * `nextUrl.origin` is the address the *container* was addressed on — behind the load
+ * balancer that is 0.0.0.0:3000, which is useless as a redirect target and wrong as the
+ * URL a webhook signature is computed over. So the configured public URL wins, and the
+ * forwarded headers are the fallback.
+ */
+export function publicOrigin(req: { headers: Headers; nextUrl: URL }): string {
+  // DIALER_PUBLIC_URL first and deliberately: it must match the URL registered with the
+  // calling platform character for character — a stray "www." makes a redirect fail and a
+  // webhook signature mismatch, and APP_URL is not always the canonical host.
+  const configured = (process.env.DIALER_PUBLIC_URL || process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || "").trim().replace(/\/$/, "");
+  if (configured) return configured;
+  const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
+  const proto = req.headers.get("x-forwarded-proto") || "https";
+  return host ? `${proto}://${host}` : req.nextUrl.origin;
+}
+
 export function oauthConfigured(): boolean {
   return !!(process.env.DIALER_OAUTH_CLIENT_ID || "").trim() && !!(process.env.DIALER_OAUTH_CLIENT_SECRET || "").trim();
 }
