@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import DialerCallState from "@/lib/models/dialer-call-state";
+import { publicOrigin } from "@/lib/dialer-oauth";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
 
   // The signature is over the URL exactly as registered, which is the public one — not
   // whatever host header a proxy happened to pass through.
-  const registered = (process.env.DIALER_WEBHOOK_URL || "").trim() || `${req.nextUrl.origin}${req.nextUrl.pathname}`;
+  const registered = (process.env.DIALER_WEBHOOK_URL || "").trim() || `${publicOrigin(req)}${req.nextUrl.pathname}`;
   const sig = req.headers.get("frejun-signature") || "";
   if (!verify("POST", registered, raw, sig)) {
     return NextResponse.json({ error: "Bad signature" }, { status: 401 });
