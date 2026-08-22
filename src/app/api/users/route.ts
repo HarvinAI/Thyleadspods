@@ -28,6 +28,34 @@ async function actorRole(email: string): Promise<string> {
   return u.role || "";
 }
 
+/**
+ * The company an enterprise head may administer, or "" for anyone else.
+ *
+ * A company's own Super Admin runs its team — who is an admin of it, and who is still on
+ * it at all. That is their business, not ours, and it is the same job our superadmin does
+ * for the agency. What it is NOT is a licence over anybody else: this returns the one
+ * companyId they belong to, and every write below is matched against it, so the reach
+ * stops at their own tenant no matter what id is posted.
+ */
+async function entAdminCompany(email: string): Promise<string> {
+  const e = (email || "").toLowerCase().trim();
+  if (!e) return "";
+  const u = await UserModel.findOne({ email: e })
+    .select("accountType entRole companyId")
+    .lean<{ accountType?: string; entRole?: string; companyId?: string } | null>();
+  if (!u || u.accountType !== "enterprise" || u.entRole !== "ent_admin") return "";
+  return u.companyId || "";
+}
+
+/** Would removing this person leave their company with nobody who can administer it? */
+async function isLastCompanyAdmin(companyId: string, email: string): Promise<boolean> {
+  if (!companyId) return false;
+  const others = await UserModel.countDocuments({
+    companyId, accountType: "enterprise", entRole: "ent_admin", email: { $ne: (email || "").toLowerCase() },
+  });
+  return others === 0;
+}
+
 export async function GET(req: NextRequest) {
   await connectDB();
   const actor = req.nextUrl.searchParams.get("actor") || "";
@@ -126,16 +154,33 @@ export async function DELETE(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
   const id = req.nextUrl.searchParams.get("id") || "";
   const role = await actorRole(actor);
-  if (role !== "superadmin") {
+  const actorCompany = await entAdminCompany(actor);
+  if (role !== "superadmin" && !actorCompany) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
   const purgeClient = req.nextUrl.searchParams.get("purgeClient") === "1";
-  const target = await UserModel.findById(id).lean<{ email?: string; name?: string; role?: string; projectId?: string; orgRole?: string }>();
+  const target = await UserModel.findById(id).lean<{ email?: string; name?: string; role?: string; projectId?: string; orgRole?: string; accountType?: string; companyId?: string; entRole?: string }>();
   if (!target) return NextResponse.json({ error: "User not found" }, { status: 404 });
   const targetEmail = (target.email || "").toLowerCase();
   if (targetEmail === SUPERADMIN_EMAIL) {
     return NextResponse.json({ error: "Cannot delete the primary superadmin account" }, { status: 403 });
+  }
+
+  // A company head removes their own people, and only theirs.
+  if (role !== "superadmin") {
+    if (target.accountType !== "enterprise" || (target.companyId || "") !== actorCompany) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (targetEmail === actor.toLowerCase()) {
+      return NextResponse.json({ error: "You can't remove your own account." }, { status: 409 });
+    }
+  }
+  // Losing the last Super Admin leaves a company nobody inside can administer — true
+  // whoever is asking.
+  if (target.accountType === "enterprise" && target.entRole === "ent_admin"
+      && await isLastCompanyAdmin(target.companyId || "", targetEmail)) {
+    return NextResponse.json({ error: "This is the company's only Super Admin — promote someone else first." }, { status: 409 });
   }
 
   // Removing a PERSON is not the same as removing a CLIENT.
@@ -193,24 +238,53 @@ export async function PATCH(req: NextRequest) {
   const actor = String(body.actor || "");
   const id = String(body.id || "");
   const role = await actorRole(actor);
-  if (role !== "superadmin") {
+  const actorCompany = await entAdminCompany(actor);
+  if (role !== "superadmin" && !actorCompany) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
 
-  const target = await UserModel.findById(id).lean<{ email?: string }>();
+  const target = await UserModel.findById(id).lean<{ email?: string; accountType?: string; companyId?: string; entRole?: string }>();
   if (!target) return NextResponse.json({ error: "User not found" }, { status: 404 });
   const targetIsPrimary = (target.email || "").toLowerCase() === SUPERADMIN_EMAIL;
   if (targetIsPrimary && !isSuperadmin(actor)) {
     return NextResponse.json({ error: "Only the primary superadmin can modify this account" }, { status: 403 });
   }
+  // A company head reaches their own company's enterprise accounts and nothing else.
+  if (role !== "superadmin") {
+    if (target.accountType !== "enterprise" || (target.companyId || "") !== actorCompany) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+  }
 
   const update: Record<string, unknown> = {};
-  if (typeof body.podId === "string") {
+
+  // A company's own roles, which are the only ones that mean anything for an enterprise
+  // account — its agency `role` stays "pod" so that owning a workspace never implies
+  // standing on ours.
+  if (typeof body.entRole === "string") {
+    if (!["ent_admin", "sdr"].includes(body.entRole)) {
+      return NextResponse.json({ error: "Unknown role" }, { status: 400 });
+    }
+    if (target.accountType !== "enterprise") {
+      return NextResponse.json({ error: "That account is not part of a company" }, { status: 400 });
+    }
+    if ((target.email || "").toLowerCase() === actor.toLowerCase() && body.entRole !== "ent_admin") {
+      return NextResponse.json({ error: "You can't remove your own Super Admin access." }, { status: 409 });
+    }
+    if (target.entRole === "ent_admin" && body.entRole !== "ent_admin"
+        && await isLastCompanyAdmin(target.companyId || "", target.email || "")) {
+      return NextResponse.json({ error: "This is the company's only Super Admin — promote someone else first." }, { status: 409 });
+    }
+    update.entRole = body.entRole;
+  }
+  // Agency role and pod are ours to assign — a company head administers their own people,
+  // not their standing on our side of the product.
+  if (typeof body.podId === "string" && role === "superadmin") {
     update.podId = body.podId;
     update.podIdOverridden = true;
   }
-  if (typeof body.role === "string" && ["superadmin", "admin", "pod", "client"].includes(body.role)) {
+  if (role === "superadmin" && typeof body.role === "string" && ["superadmin", "admin", "pod", "client"].includes(body.role)) {
     update.role = body.role;
     update.roleOverridden = true;
 
@@ -224,7 +298,7 @@ export async function PATCH(req: NextRequest) {
   }
   if (Object.keys(update).length === 0) return NextResponse.json({ error: "no fields to update" }, { status: 400 });
 
-  const updated = await UserModel.findByIdAndUpdate(id, update, { new: true }).lean<{ email?: string; podId?: string; role?: string }>();
+  const updated = await UserModel.findByIdAndUpdate(id, update, { new: true }).lean<{ email?: string; podId?: string; role?: string; entRole?: string }>();
   if (!updated) return NextResponse.json({ error: "User not found" }, { status: 404 });
-  return NextResponse.json({ ok: true, user: { id, email: updated.email || "", podId: updated.podId || "", role: updated.role || "" } });
+  return NextResponse.json({ ok: true, user: { id, email: updated.email || "", podId: updated.podId || "", role: updated.role || "", entRole: updated.entRole || "" } });
 }

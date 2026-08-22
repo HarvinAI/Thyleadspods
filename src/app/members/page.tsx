@@ -277,6 +277,34 @@ export default function MembersPage() {
     setBusyId("");
   }
 
+  /**
+   * Set a company member's standing inside their own company.
+   *
+   * Separate from changeRole because it writes a different field for a different reason:
+   * `role` is where somebody stands on our side of the product, `entRole` is where they
+   * stand in theirs. An enterprise account keeps role "pod" whatever happens here.
+   */
+  async function changeEntRole(member: MemberRow, newEntRole: string) {
+    if (!user?.email) return;
+    setBusyId(member.id);
+    setErr("");
+    try {
+      const res = await fetch(`/api/users`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: user.email, id: member.id, entRole: newEntRole }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setErr(data.error || "Failed to change role"); showToast(data.error || "Failed to change role", "err"); setBusyId(""); return; }
+      setMembers((prev) => prev.map((m) => m.id === member.id ? { ...m, entRole: newEntRole } : m));
+      showToast(`${member.name || member.email} is now ${ENT_ROLE_LABEL[newEntRole] || newEntRole}`, "ok");
+    } catch {
+      setErr("Network error");
+      showToast("Network error — role not changed", "err");
+    }
+    setBusyId("");
+  }
+
   async function changePod(member: MemberRow, newPodId: string) {
     if (!user?.email) return;
     setBusyId(member.id);
@@ -484,7 +512,22 @@ export default function MembersPage() {
                     {m.email || <span className="font-sans italic text-slate-400">no login yet{m.region ? ` · ${m.region}` : ""}</span>}
                   </td>
                   <td className="px-3 py-2">
-                    {isMe || isEnterpriseRow(m) || m.rosterOnly ? (
+                    {isEntAdmin && isEnterpriseRow(m) && !m.rosterOnly && !isMe ? (
+                      // Inside a company, its own Super Admin sets who else is one. These
+                      // are the company's roles — the agency roles below are not offered
+                      // here, and the API refuses them for this actor either way.
+                      <select
+                        value={m.entRole || "sdr"}
+                        onChange={(e) => changeEntRole(m, e.target.value)}
+                        disabled={busyId === m.id}
+                        className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 disabled:opacity-50 ${
+                          m.entRole === "ent_admin" ? "bg-violet-50 text-violet-700" : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        <option value="ent_admin">Super Admin</option>
+                        <option value="sdr">Member</option>
+                      </select>
+                    ) : isMe || isEnterpriseRow(m) || m.rosterOnly ? (
                       // An enterprise account's role is the company's to set, not ours —
                       // shown, never offered as a dropdown of agency roles.
                       <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
