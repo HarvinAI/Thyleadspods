@@ -19,6 +19,8 @@ const BASE_V1 = "https://api.frejun.com/api/v1";
 
 /** How long any single upstream call may take before we give up on it. */
 const TIMEOUT_MS = 12_000;
+/** The largest page the call log will serve; asking for more is a 400, not a truncation. */
+export const MAX_PAGE_SIZE = 100;
 
 export type DialerResult<T> = { ok: true; data: T } | { ok: false; error: string; status: number };
 
@@ -126,7 +128,9 @@ export async function listCalls(opts: {
   const res = await call<{ success: boolean; data: DialerCallPage }>(
     `/integrations/calls/${qs({
       page: opts.page || 1,
-      page_size: opts.pageSize || 50,
+      // The upstream rejects anything over 100 with "Invalid data - ['page_size']", so
+      // it is clamped here rather than trusted at each call site.
+      page_size: Math.min(Math.max(1, opts.pageSize || 50), MAX_PAGE_SIZE),
       user_email: opts.userEmail,
       candidate_number: opts.number,
       date: opts.from ? toDialerDate(opts.from) : undefined,

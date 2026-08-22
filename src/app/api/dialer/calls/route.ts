@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const res = await listCalls({
     page: Number(sp.get("page")) || 1,
-    pageSize: Math.min(Number(sp.get("pageSize")) || 50, 200),
+    pageSize: Number(sp.get("pageSize")) || 50,
     userEmail: sp.get("user") || undefined,
     number: sp.get("number") || undefined,
     from: sp.get("from") || undefined,

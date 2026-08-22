@@ -17,8 +17,8 @@ export const maxDuration = 40;
  * short total as if it were the whole picture.
  */
 
-const PAGE_SIZE = 200;
-const MAX_PAGES = 12;
+const PAGE_SIZE = 100;   // the upstream maximum
+const MAX_PAGES = 20;
 
 /** Timestamps carry no zone and are the platform's local time (IST). */
 function istDay(iso: string | null): string {
