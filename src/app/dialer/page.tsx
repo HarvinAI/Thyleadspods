@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { hasTabAccess } from "@/lib/admin-tabs";
 import { PageLoader } from "@/components/page-loader";
@@ -10,6 +10,7 @@ import {
   Search, RefreshCw, AlertTriangle, IndianRupee, Play, Plug, Loader2, Trash2, Plus, X, Tag,
   ArrowUpRight, ArrowDownLeft, MoreHorizontal, Copy, Radio, Grid3x3, Delete, Pause, Square,
   CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, Headphones, Mic, MicOff, PhoneOff,
+  PhoneIncoming, Play as PlayIcon,
 } from "lucide-react";
 
 /**
@@ -678,10 +679,8 @@ function CallLogsTab({ actorEmail, onCall, softphone }: { actorEmail: string; on
                     <td className="px-3 py-2 text-right tabular-nums text-slate-700">
                       {c.cost ? <span className="inline-flex items-center"><IndianRupee size={10} />{Number(c.cost).toFixed(2)}</span> : "—"}
                     </td>
-                    <td className="px-3 py-2">
-                      {c.recording_url
-                        ? <audio controls preload="none" src={c.recording_url} className="h-7 w-44 align-middle" />
-                        : <span className="text-slate-400">—</span>}
+                    <td className="px-3 py-2.5">
+                      <Recording url={c.recording_url} minutes={c.call_duration} />
                     </td>
                     <td className="px-3 py-2">
                       <Picker
@@ -838,6 +837,85 @@ function RowMenu({ call, actorEmail, onCall, onFlash }: { call: Call; actorEmail
   );
 }
 
+/**
+ * A call recording, in the space a table cell can spare.
+ *
+ * The browser's own <audio controls> is a media-page widget — volume slider, overflow
+ * menu, its own download item — and none of that earns its width repeated down forty
+ * rows. This keeps the part a call log is actually for: press play, see how far in you
+ * are, scrub, take a copy.
+ *
+ * Nothing is fetched until play is pressed. A table where every row pulled its recording
+ * on render would cost megabytes to look at a list.
+ */
+function Recording({ url, minutes }: { url: string; minutes: number }) {
+  const [playing, setPlaying] = useState(false);
+  const [at, setAt] = useState(0);
+  const [total, setTotal] = useState(0);
+  const ref = useRef<HTMLAudioElement | null>(null);
+
+  // The log's own duration stands in until the file reports its real length.
+  const length = total || Math.max(0, Math.floor((Number(minutes) || 0) * 60));
+  const pct = length ? Math.min(100, (at / length) * 100) : 0;
+  const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+  function toggle() {
+    const el = ref.current;
+    if (!el) return;
+    if (playing) { el.pause(); return; }
+    // One recording at a time — two calls talking over each other helps nobody.
+    document.querySelectorAll<HTMLAudioElement>("audio[data-recording]").forEach((a) => { if (a !== el) a.pause(); });
+    void el.play().catch(() => setPlaying(false));
+  }
+
+  function seek(e: React.MouseEvent<HTMLDivElement>) {
+    const el = ref.current;
+    if (!el || !length) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    el.currentTime = ((e.clientX - box.left) / box.width) * length;
+  }
+
+  if (!url) return <span className="text-slate-400">—</span>;
+
+  return (
+    <div className="inline-flex items-center gap-2">
+      <audio
+        ref={ref}
+        data-recording
+        preload="none"
+        src={url}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => { setPlaying(false); setAt(0); }}
+        onTimeUpdate={(e) => setAt(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => { const d = e.currentTarget.duration; if (Number.isFinite(d)) setTotal(d); }}
+        className="hidden"
+      />
+      <button
+        onClick={toggle}
+        title={playing ? "Pause" : "Play recording"}
+        className="w-7 h-7 shrink-0 rounded-full grid place-items-center bg-[#C94C1E]/10 text-[#C94C1E] hover:bg-[#C94C1E]/20 transition-colors"
+      >
+        {playing ? <Pause size={12} /> : <PlayIcon size={12} className="ml-px" />}
+      </button>
+      <div onClick={seek} className="w-20 h-1.5 rounded-full bg-slate-200 cursor-pointer overflow-hidden" title="Seek">
+        <div className="h-full rounded-full bg-[#C94C1E] transition-[width] duration-150" style={{ width: `${pct}%` }} />
+      </div>
+      <span className="text-[11px] tabular-nums text-slate-400 w-8">{clock(at > 0 ? at : length)}</span>
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        download
+        title="Download recording"
+        className="p-1 rounded text-slate-300 hover:text-[#C94C1E] transition-colors"
+      >
+        <Download size={12} />
+      </a>
+    </div>
+  );
+}
+
 /** A disposition dropdown that still shows a value the org has since retired. */
 function Picker({ value, options, onChange, disabled }: { value: string; options: string[]; onChange: (v: string) => void; disabled?: boolean }) {
   const opts = value && !options.includes(value) ? [value, ...options] : options;
@@ -948,10 +1026,45 @@ function SoftphonePanel({ phone }: { phone: Phone }) {
   const call = phone.call;
   if (!call) return null;
 
+  // An unanswered incoming call is a question, not a status. It gets its own panel with
+  // the two answers on it, rather than the on-call controls which do not apply yet.
+  if (phone.state === "incoming") {
+    return (
+      <div className="fixed z-[80] bottom-5 right-5 w-[min(340px,92vw)] rounded-2xl bg-slate-900 text-white shadow-2xl border border-slate-800 overflow-hidden">
+        <div className="px-4 py-4">
+          <div className="flex items-start gap-3">
+            <span className="w-11 h-11 rounded-full grid place-items-center shrink-0 bg-emerald-500 animate-pulse">
+              <PhoneIncoming size={19} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Incoming call</p>
+              <p className="text-[17px] font-bold truncate mt-0.5">{call.name || call.number || "Unknown number"}</p>
+              {call.name && <p className="text-[12.5px] text-slate-400 truncate">{call.number}</p>}
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button
+              onClick={() => void phone.decline()}
+              className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-700 text-[13px] font-bold transition-colors"
+            >
+              <PhoneOff size={15} /> Decline
+            </button>
+            <button
+              onClick={() => void phone.answer()}
+              className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-[13px] font-bold transition-colors"
+            >
+              <Phone size={15} /> Answer
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const talk = call.answeredAt ? Math.max(0, Math.floor((now - call.answeredAt) / 1000)) : 0;
   const clock = `${String(Math.floor(talk / 60)).padStart(2, "0")}:${String(talk % 60).padStart(2, "0")}`;
   const connected = phone.state === "on-call";
-  const label = phone.state === "calling" ? "Calling…" : connected ? "On the call" : "Ringing…";
+  const label = connected ? "On the call" : phone.state === "calling" ? "Calling…" : "Ringing…";
 
   return (
     <div className="fixed z-[80] bottom-5 right-5 w-[min(340px,92vw)] rounded-2xl bg-slate-900 text-white shadow-2xl border border-slate-800 overflow-hidden">
