@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listContactLists, createContactList, deleteContactList, dialerConfigured } from "@/lib/dialer";
+import { listContactLists, createContactList, deleteContactList, defaultDialerUser, dialerConfigured } from "@/lib/dialer";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 25;
@@ -7,9 +7,12 @@ export const maxDuration = 25;
 export async function GET(req: NextRequest) {
   if (!dialerConfigured()) return NextResponse.json({ configured: false, lists: [], count: 0 });
   const page = Number(req.nextUrl.searchParams.get("page")) || 1;
-  const res = await listContactLists(page);
+  // Lists hang off a user, not the account, so a read needs an owner.
+  const email = (req.nextUrl.searchParams.get("email") || "").trim().toLowerCase() || await defaultDialerUser();
+  if (!email) return NextResponse.json({ configured: true, error: "No calling user to read lists for", lists: [], count: 0 }, { status: 400 });
+  const res = await listContactLists(email, page);
   if (!res.ok) return NextResponse.json({ configured: true, error: res.error, lists: [], count: 0 }, { status: res.status });
-  return NextResponse.json({ configured: true, count: res.data.count, lists: res.data.results });
+  return NextResponse.json({ configured: true, owner: email, count: res.data.count, lists: res.data.results });
 }
 
 export async function POST(req: NextRequest) {
@@ -28,7 +31,9 @@ export async function POST(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const listId = req.nextUrl.searchParams.get("listId") || "";
   if (!listId) return NextResponse.json({ error: "listId required" }, { status: 400 });
-  const res = await deleteContactList(listId);
+  const email = (req.nextUrl.searchParams.get("email") || "").trim().toLowerCase() || await defaultDialerUser();
+  if (!email) return NextResponse.json({ error: "No calling user to delete for" }, { status: 400 });
+  const res = await deleteContactList(email, listId);
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
   return NextResponse.json({ ok: true });
 }
