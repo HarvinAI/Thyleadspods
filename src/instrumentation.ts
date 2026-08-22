@@ -16,4 +16,8 @@ export async function register() {
   // actual campaign state. Worker-only, same as the syncs above.
   const { startExecutionWorker } = await import("@/lib/execution/worker");
   startExecutionWorker();
+  // The autodial loop: places a call, waits for it to land, waits the gap, dials on.
+  // Worker-only for the same reason as the rest — a dial loop outlives any request.
+  const { startAutodialEngine } = await import("@/lib/autodial");
+  startAutodialEngine();
 }
