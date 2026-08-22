@@ -22,10 +22,15 @@ export type SoftphoneState =
   | "ready"           // registered, can place a call
   | "calling"         // we asked; the far end has not rung yet
   | "ringing"         // their phone is ringing
+  | "incoming"        // somebody is ringing US and nobody has answered yet
   | "on-call"         // media flowing
   | "error";
 
-export type SoftphoneCall = { number: string; name?: string; startedAt: number; answeredAt?: number };
+export type SoftphoneCall = {
+  number: string; name?: string; startedAt: number; answeredAt?: number;
+  /** Which way the call is going — an incoming one has to be answered, not just watched. */
+  direction: "in" | "out";
+};
 
 type Listeners = {
   onConnectionStateChange: (type: string, newState: string, attemptReconnection?: boolean, error?: unknown) => void;
@@ -36,6 +41,7 @@ type Listeners = {
 
 type Session = {
   end: () => Promise<void> | void;
+  accept: () => Promise<void> | void;
   mute: () => Promise<void> | void;
   unmute: () => Promise<void> | void;
   hold: () => Promise<void> | void;
@@ -61,6 +67,55 @@ type SoftphoneApi = {
   getSession?: Session;
 };
 
+/**
+ * A ring for incoming calls.
+ *
+ * Synthesised rather than shipped as an audio file: it is two sine tones on a timer,
+ * which is a smaller thing to own than a binary asset, and it cannot 404. Kept quiet and
+ * stopped the instant the call is answered or goes away.
+ *
+ * Browsers refuse to start audio before the user has interacted with the page, so this is
+ * best-effort — an unanswerable ring is worse than a silent one, which is why the panel
+ * itself is the real notification.
+ */
+function makeRinger() {
+  let ctx: AudioContext | null = null;
+  let timer: number | null = null;
+
+  const beep = () => {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    for (const [at, freq] of [[0, 440], [0.4, 480]] as Array<[number, number]>) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = freq;
+      osc.type = "sine";
+      gain.gain.setValueAtTime(0.0001, now + at);
+      gain.gain.exponentialRampToValueAtTime(0.06, now + at + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.35);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + at);
+      osc.stop(now + at + 0.4);
+    }
+  };
+
+  return {
+    start() {
+      try {
+        if (!ctx) ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+        void ctx.resume?.();
+        beep();
+        timer = window.setInterval(beep, 2500);
+      } catch { /* a silent ring is acceptable; the panel is the real alert */ }
+    },
+    stop() {
+      if (timer) { window.clearInterval(timer); timer = null; }
+      try { void ctx?.close(); } catch { /* nothing to close */ }
+      ctx = null;
+    },
+  };
+}
+
 export function useSoftphone(actorEmail: string) {
   const [state, setState] = useState<SoftphoneState>("idle");
   const [error, setError] = useState("");
@@ -70,6 +125,10 @@ export function useSoftphone(actorEmail: string) {
   const [held, setHeld] = useState(false);
 
   const phoneRef = useRef<SoftphoneApi | null>(null);
+  const ringerRef = useRef<ReturnType<typeof makeRinger> | null>(null);
+  // answer() is defined before restoreAudio, so it reaches it through a ref rather than
+  // forcing the two to be declared in a particular order.
+  const restoreAudioRef = useRef<(() => void) | null>(null);
   const remoteRef = useRef<HTMLAudioElement | null>(null);
   const localRef = useRef<HTMLAudioElement | null>(null);
   const callRef = useRef<SoftphoneCall | null>(null);
@@ -81,6 +140,15 @@ export function useSoftphone(actorEmail: string) {
    * Deliberately quiet when they have not: an unconnected softphone is a normal state
    * that the UI turns into a "connect" prompt, not an error to shout about.
    */
+  const startRinging = useCallback(() => {
+    if (!ringerRef.current) ringerRef.current = makeRinger();
+    ringerRef.current.start();
+  }, []);
+  const stopRinging = useCallback(() => {
+    ringerRef.current?.stop();
+    ringerRef.current = null;
+  }, []);
+
   const connect = useCallback(async () => {
     if (phoneRef.current || !actorEmail) return;
     setError("");
@@ -102,19 +170,26 @@ export function useSoftphone(actorEmail: string) {
             else if (newState === "Unregistered" || newState === "Terminated") setState("idle");
           }
         },
-        onCallCreated: (_t, d) => {
-          setCall({ number: d?.candidate || "", startedAt: Date.now() });
+        // Fires for both directions. An incoming call is not "in progress" — it is a
+        // question, and until now the answer was unreachable because nothing distinguished
+        // the two and no control was offered.
+        onCallCreated: (type, d) => {
+          const incoming = String(type).toLowerCase().startsWith("in");
+          setCall({ number: d?.candidate || "", startedAt: Date.now(), direction: incoming ? "in" : "out" });
           setMuted(false);
           setHeld(false);
-          setState("calling");
+          setState(incoming ? "incoming" : "calling");
+          if (incoming) startRinging();
         },
         // The SDK calls this when the session connects — the honest moment to start a
         // talk-time clock, rather than the moment we asked for the call.
         onCallRinging: () => {
+          stopRinging();
           setState("on-call");
           setCall((c) => (c && !c.answeredAt ? { ...c, answeredAt: Date.now() } : c));
         },
         onCallHangup: () => {
+          stopRinging();
           setState("ready");
           setCall(null);
           setMuted(false);
@@ -136,19 +211,46 @@ export function useSoftphone(actorEmail: string) {
       setState("error");
       setError(e instanceof Error ? e.message : "Could not start the softphone");
     }
-  }, [actorEmail]);
+  }, [actorEmail, startRinging, stopRinging]);
 
   useEffect(() => { void connect(); }, [connect]);
 
   useEffect(() => () => {
-    // Leaving the page should not leave a registration behind.
+    // Leaving the page should not leave a registration — or a ringtone — behind.
+    try { ringerRef.current?.stop(); } catch { /* nothing to stop */ }
     try { phoneRef.current?.logout(); } catch { /* nothing useful to do on teardown */ }
   }, []);
+
+  /** Answer a call that is ringing here. */
+  const answer = useCallback(async () => {
+    const session = phoneRef.current?.getSession;
+    if (!session) return { ok: false, error: "That call is no longer available." };
+    stopRinging();
+    try {
+      await session.accept();
+      setState("on-call");
+      setCall((c) => (c && !c.answeredAt ? { ...c, answeredAt: Date.now() } : c));
+      // The SDK attaches media on its own state change, but re-attaching is harmless and
+      // covers the case where the element was left holding a dead stream.
+      window.setTimeout(() => restoreAudioRef.current?.(), 400);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : "Could not answer" };
+    }
+  }, [stopRinging]);
+
+  /** Turn a call away. The SDK rejects rather than hangs up when it is incoming. */
+  const decline = useCallback(async () => {
+    stopRinging();
+    try { await phoneRef.current?.getSession?.end(); } catch { /* already gone */ }
+    setState("ready");
+    setCall(null);
+  }, [stopRinging]);
 
   const dial = useCallback(async (number: string, name?: string, virtualNumber?: string) => {
     if (!phoneRef.current) return { ok: false, error: "Calling is not connected in this browser." };
     try {
-      setCall({ number, name, startedAt: Date.now() });
+      setCall({ number, name, startedAt: Date.now(), direction: "out" });
       setMuted(false);
       setHeld(false);
       setState("calling");
@@ -199,6 +301,8 @@ export function useSoftphone(actorEmail: string) {
     } catch { /* nothing to restore */ }
   }, [peer]);
 
+  restoreAudioRef.current = restoreAudio;
+
   const setTracks = useCallback((which: "senders" | "receivers", enabled: boolean) => {
     const pc = peer();
     if (!pc) return;
@@ -234,8 +338,8 @@ export function useSoftphone(actorEmail: string) {
   return {
     state, error, connectedAs, call, muted, held,
     available: state !== "idle" && state !== "error",
-    busy: state === "calling" || state === "ringing" || state === "on-call",
-    dial, hangUp, toggleMute, toggleHold, sendDigit, restoreAudio,
+    busy: state === "calling" || state === "ringing" || state === "incoming" || state === "on-call",
+    dial, answer, decline, hangUp, toggleMute, toggleHold, sendDigit, restoreAudio,
     remoteRef, localRef,
     retry: connect,
   };
