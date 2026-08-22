@@ -51,7 +51,9 @@ type SubTab = (typeof SUBTABS)[number]["key"];
  * exactly the 40.720 total minutes the analytics endpoint reports for the same period.
  */
 function duration(minutes: number): string {
-  const total = Math.round((Number(minutes) || 0) * 60);
+  // Truncated, not rounded — the platform's own screens floor, and a dashboard that
+  // disagrees with the vendor's by a second invites a hunt for a bug that is not there.
+  const total = Math.floor((Number(minutes) || 0) * 60);
   if (total <= 0) return "—";
   const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60;
   const p = (n: number) => String(n).padStart(2, "0");
@@ -195,7 +197,7 @@ type DashUser = { user: string; team: string; totalCalls: number; minutes: numbe
 
 /** "40m 42s" — the shape the totals are read in, not raw minutes. */
 function hms(minutes: number): string {
-  const total = Math.round((Number(minutes) || 0) * 60);
+  const total = Math.floor((Number(minutes) || 0) * 60);
   const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
   if (h > 0) return `${h}h ${m}m ${s}s`;
   if (m > 0) return `${m}m ${s}s`;
