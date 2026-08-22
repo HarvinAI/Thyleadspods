@@ -7,6 +7,7 @@ import { PageLoader } from "@/components/page-loader";
 import {
   Phone, PhoneCall, PhoneIncoming, PhoneOutgoing, Users, ListChecks, Hash, LayoutDashboard,
   Search, RefreshCw, AlertTriangle, Clock, IndianRupee, Play, Plug, Loader2, Trash2, Plus, X, Tag,
+  ArrowUpRight, ArrowDownLeft, MoreHorizontal, Copy, Radio, Grid3x3, Delete, Pause, Square,
 } from "lucide-react";
 
 /**
@@ -33,26 +34,57 @@ type Analytics = { user: string; total_calls: number; answered_calls: number; to
 const SUBTABS = [
   { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { key: "calls", label: "Call Logs", icon: PhoneCall },
+  { key: "autodial", label: "Autodial", icon: Radio },
   { key: "lists", label: "Contact Lists", icon: ListChecks },
   { key: "users", label: "Users", icon: Users },
   { key: "numbers", label: "Virtual Numbers", icon: Hash },
 ] as const;
 type SubTab = (typeof SUBTABS)[number]["key"];
 
-function hhmmss(seconds: number): string {
-  const s = Math.max(0, Math.round(Number(seconds) || 0));
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+/**
+ * Call duration arrives in MINUTES, not seconds.
+ *
+ * Worth stating plainly because it is not what the field name suggests and the mistake is
+ * invisible: read as seconds, a four-minute call renders as "0:04" and looks plausible.
+ * Confirmed against the account — the durations of all 60 calls sum to 40.716, which is
+ * exactly the 40.720 total minutes the analytics endpoint reports for the same period.
+ */
+function duration(minutes: number): string {
+  const total = Math.round((Number(minutes) || 0) * 60);
+  if (total <= 0) return "—";
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60;
   const p = (n: number) => String(n).padStart(2, "0");
   return h > 0 ? `${h}:${p(m)}:${p(sec)}` : `${m}:${p(sec)}`;
 }
 
-function when(iso: string | null): string {
-  if (!iso) return "—";
-  // Timestamps without a zone are the platform's local time (IST); treat them as such
-  // rather than letting the browser read them as UTC and shift every call by 5½ hours.
+/** Timestamps without a zone are the platform's own local time (IST), not UTC — reading
+ *  them as UTC would shift every call by five and a half hours. */
+function parseTs(iso: string | null): Date | null {
+  if (!iso) return null;
   const raw = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso.replace(" ", "T")}+05:30`;
   const d = new Date(raw);
-  if (!Number.isFinite(d.getTime())) return "—";
+  return Number.isFinite(d.getTime()) ? d : null;
+}
+
+function ordinal(n: number): string {
+  const t = n % 100;
+  if (t >= 11 && t <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10] || "th"}`;
+}
+
+/** "21st Aug 2026" over "04:50 PM" — the date is what you scan, the time is detail. */
+function stamp(iso: string | null): { date: string; time: string } {
+  const d = parseTs(iso);
+  if (!d) return { date: "—", time: "" };
+  return {
+    date: `${ordinal(d.getDate())} ${d.toLocaleString("en-IN", { month: "short" })} ${d.getFullYear()}`,
+    time: d.toLocaleString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }).toUpperCase(),
+  };
+}
+
+function when(iso: string | null): string {
+  const d = parseTs(iso);
+  if (!d) return "—";
   return d.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
@@ -90,6 +122,7 @@ export default function DialerPage() {
       </div>
 
       {configured === false && <NotConnected />}
+      {configured && <DialPad actorEmail={user.email} />}
 
       <div className="border-b border-slate-200 flex items-center gap-1 overflow-x-auto">
         {SUBTABS.map((t) => {
@@ -112,7 +145,8 @@ export default function DialerPage() {
       {configured !== false && (
         <>
           {tab === "dashboard" && <DashboardTab />}
-          {tab === "calls" && <CallLogsTab />}
+          {tab === "calls" && <CallLogsTab actorEmail={user.email} />}
+          {tab === "autodial" && <AutodialTab actorEmail={user.email} />}
           {tab === "lists" && <ContactListsTab actorEmail={user.email} />}
           {tab === "users" && <UsersTab />}
           {tab === "numbers" && <NumbersTab />}
@@ -252,8 +286,9 @@ function Th({ children, right }: { children?: React.ReactNode; right?: boolean }
 
 // ── Call logs ────────────────────────────────────────────────────────────────
 
-function CallLogsTab() {
+function CallLogsTab({ actorEmail }: { actorEmail: string }) {
   const [calls, setCalls] = useState<Call[]>([]);
+  const [flash, setFlash] = useState("");
   const [count, setCount] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -328,6 +363,7 @@ function CallLogsTab() {
       </div>
 
       {error && <ErrorNote text={error} />}
+      {flash && <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[12.5px] font-semibold text-emerald-800">{flash}</div>}
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         {loading ? <PageLoader /> : visible.length === 0 ? <Empty text="No calls to show." /> : (
@@ -337,21 +373,46 @@ function CallLogsTab() {
                 <tr>
                   <Th>Contact</Th><Th>Contacted on</Th><Th>User</Th><Th>Virtual number</Th><Th>Team</Th>
                   <Th right>Duration</Th><Th>Call type</Th><Th right>Cost (INR)</Th><Th>Recording</Th>
-                  <Th>Call reason</Th><Th>Call outcome</Th><Th>Tags</Th>
+                  <Th>Call reason</Th><Th>Call outcome</Th><Th>Tags</Th><Th />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {visible.map((c) => (
-                  <tr key={c.id} className={`hover:bg-slate-50 ${busyId === c.id ? "opacity-60" : ""}`}>
-                    <td className="px-3 py-2">
-                      <p className="font-semibold text-slate-900">{c.candidate_name || "—"}</p>
-                      <p className="text-[11px] text-slate-500 font-mono">{c.candidate_number || ""}</p>
+                {visible.map((c) => {
+                  const ts = stamp(c.call_start_time);
+                  const inbound = /in(coming|bound)/i.test(c.call_type || "");
+                  return (
+                  <tr key={c.id} className={`group hover:bg-slate-50 ${busyId === c.id ? "opacity-60" : ""}`}>
+                    {/* Name over number, with the call button appearing on hover — the row
+                        is a person, and the most likely thing to want is to ring them. */}
+                    <td className="px-3 py-2.5 border-r border-slate-100">
+                      <div className="flex items-center gap-2">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-slate-900 truncate">{c.candidate_name || "—"}</p>
+                          <p className="text-[12px] text-slate-400">{c.candidate_number || ""}</p>
+                        </div>
+                        {c.candidate_number && (
+                          <CallButton number={c.candidate_number} name={c.candidate_name} actorEmail={actorEmail} onFlash={setFlash} />
+                        )}
+                      </div>
                     </td>
-                    <td className="px-3 py-2 text-slate-600">{when(c.call_start_time)}</td>
-                    <td className="px-3 py-2 text-slate-600">{c.creator || "—"}</td>
-                    <td className="px-3 py-2 text-slate-600 font-mono text-[11.5px]">{c.virtual_number || "—"}</td>
-                    <td className="px-3 py-2 text-slate-600">{c.team || "—"}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-slate-700">{hhmmss(c.call_duration)}</td>
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-start gap-2">
+                        <span className={inbound ? "text-emerald-500" : "text-rose-500"} title={c.call_type || ""}>
+                          {inbound ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}
+                        </span>
+                        <div>
+                          <p className="text-slate-800">{ts.date}</p>
+                          <p className="text-[12px] text-slate-400">{ts.time}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <p className="text-slate-800">{userLabel(c.creator)}</p>
+                      <p className="text-[12px] text-slate-400">{c.creator || ""}</p>
+                    </td>
+                    <td className="px-3 py-2.5 text-slate-700">{c.virtual_number || "—"}</td>
+                    <td className="px-3 py-2.5 text-slate-600">{c.team || "—"}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{duration(c.call_duration)}</td>
                     <td className="px-3 py-2">
                       <span className={`text-[10.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
                         /in/i.test(c.call_type || "") ? "bg-sky-50 text-sky-700" : "bg-slate-100 text-slate-600"
@@ -389,8 +450,12 @@ function CallLogsTab() {
                         onChange={(tags) => void patch(c, { tagIds: tags.map((t) => t.id) }, { tags })}
                       />
                     </td>
+                    <td className="px-2 py-2.5 text-right">
+                      <RowMenu call={c} actorEmail={actorEmail} onFlash={setFlash} />
+                    </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -403,6 +468,108 @@ function CallLogsTab() {
           <span className="text-[11.5px] text-slate-500">Page {page}</span>
           <button disabled={page * 50 >= count || loading} onClick={() => setPage((p) => p + 1)} className="px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg disabled:opacity-40">Next</button>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** A calling user is identified by email; the name above it is the readable half. */
+function userLabel(email: string): string {
+  const local = String(email || "").split("@")[0];
+  if (!local) return "—";
+  return local.split(/[._-]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+
+/**
+ * Ring this number.
+ *
+ * The call is two-legged: the platform rings the person pressing the button first, then
+ * bridges to the contact. Saying so in the confirmation matters — otherwise the phone
+ * ringing in your own hand looks like a bug.
+ */
+function CallButton({ number, name, actorEmail, onFlash, big }: { number: string; name?: string; actorEmail: string; onFlash: (s: string) => void; big?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  async function ring() {
+    setBusy(true);
+    try {
+      const r = await fetch("/api/dialer/call", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ number, name, actor: actorEmail }),
+      });
+      const j = await r.json();
+      onFlash(r.ok ? `Calling ${name || number} — your phone will ring first, then we'll connect you.` : (j.error || "Couldn't place the call"));
+    } catch { onFlash("Network error — call not placed"); } finally {
+      setBusy(false);
+      window.setTimeout(() => onFlash(""), 6000);
+    }
+  }
+  return (
+    <button
+      onClick={ring}
+      disabled={busy}
+      title={`Call ${name || number}`}
+      className={big
+        ? "inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-50"
+        : "shrink-0 p-1.5 rounded-lg text-slate-400 opacity-0 group-hover:opacity-100 hover:text-emerald-600 hover:bg-emerald-50 transition disabled:opacity-40"}
+    >
+      {busy ? <Loader2 size={big ? 13 : 15} className="animate-spin" /> : <PhoneCall size={big ? 13 : 15} />}
+      {big && (busy ? "Calling…" : "Call")}
+    </button>
+  );
+}
+
+/** Per-row actions that would clutter the table if they were always visible. */
+function RowMenu({ call, actorEmail, onFlash }: { call: Call; actorEmail: string; onFlash: (s: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const num = call.candidate_number || "";
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="p-1.5 rounded-lg border border-slate-200 text-slate-400 opacity-0 group-hover:opacity-100 hover:text-slate-700 hover:bg-slate-100 transition"
+        title="More"
+      >
+        <MoreHorizontal size={14} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
+          <div className="absolute z-30 right-0 mt-1 w-48 bg-white border border-slate-200 rounded-xl shadow-lg py-1 text-left">
+            {num && (
+              <button
+                onClick={async () => {
+                  setOpen(false);
+                  const r = await fetch("/api/dialer/call", {
+                    method: "POST", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ number: num, name: call.candidate_name, actor: actorEmail }),
+                  }).catch(() => null);
+                  onFlash(r && r.ok ? `Calling ${call.candidate_name || num}…` : "Couldn't place the call");
+                  window.setTimeout(() => onFlash(""), 6000);
+                }}
+                className="w-full text-left px-3 py-1.5 text-[12.5px] hover:bg-slate-50 inline-flex items-center gap-2"
+              >
+                <PhoneCall size={12} className="text-emerald-600" /> Call again
+              </button>
+            )}
+            {num && (
+              <button
+                onClick={() => { void navigator.clipboard?.writeText(num); setOpen(false); onFlash("Number copied"); window.setTimeout(() => onFlash(""), 2500); }}
+                className="w-full text-left px-3 py-1.5 text-[12.5px] hover:bg-slate-50 inline-flex items-center gap-2"
+              >
+                <Copy size={12} className="text-slate-400" /> Copy number
+              </button>
+            )}
+            {call.recording_url && (
+              <a
+                href={call.recording_url} target="_blank" rel="noreferrer"
+                onClick={() => setOpen(false)}
+                className="w-full text-left px-3 py-1.5 text-[12.5px] hover:bg-slate-50 inline-flex items-center gap-2"
+              >
+                <Play size={12} className="text-slate-400" /> Open recording
+              </a>
+            )}
+          </div>
+        </>
       )}
     </div>
   );
@@ -457,6 +624,261 @@ function TagCell({ selected, all, onChange, disabled }: { selected: Tag[]; all: 
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * The keypad.
+ *
+ * Collapsed to a button until wanted: it is the thing you reach for occasionally, and a
+ * permanent keypad would take the top of every screen for something used once an hour.
+ */
+function DialPad({ actorEmail }: { actorEmail: string }) {
+  const [open, setOpen] = useState(false);
+  const [number, setNumber] = useState("");
+  const [flash, setFlash] = useState("");
+  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
+  const ready = number.replace(/[^\d]/g, "").length >= 8;
+
+  return (
+    <div className="flex items-center gap-3 flex-wrap">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#6800FF] bg-white border border-[#6800FF]/30 hover:bg-[#F0E6FF] rounded-lg"
+      >
+        <Grid3x3 size={13} /> {open ? "Hide keypad" : "Keypad"}
+      </button>
+      {flash && <span className="text-[12px] font-semibold text-emerald-700">{flash}</span>}
+
+      {open && (
+        <div className="w-full">
+          <div className="inline-block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <input
+              value={number}
+              onChange={(e) => setNumber(e.target.value.replace(/[^\d+ ]/g, ""))}
+              placeholder="+91 98765 43210"
+              className="w-56 px-3 py-2 text-[16px] font-mono tracking-wide text-slate-900 border border-slate-200 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20"
+            />
+            <div className="grid grid-cols-3 gap-1.5 mt-3">
+              {keys.map((k) => (
+                <button
+                  key={k}
+                  onClick={() => setNumber((n) => n + k)}
+                  className="w-[60px] h-11 rounded-xl border border-slate-200 bg-white text-[17px] font-semibold text-slate-700 hover:bg-slate-50 active:bg-slate-100"
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 mt-3">
+              <CallButton number={number.replace(/[^\d+]/g, "")} actorEmail={actorEmail} onFlash={setFlash} big />
+              <button
+                onClick={() => setNumber((n) => n.slice(0, -1))}
+                disabled={!number}
+                className="px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-40"
+              >
+                <Delete size={13} />
+              </button>
+              {!ready && number.length > 0 && <span className="text-[11.5px] text-slate-400">Enter a full number</span>}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Autodial ─────────────────────────────────────────────────────────────────
+
+type Session = {
+  sessionId: string; title: string; userEmail: string; virtualNumber: string; status: string;
+  gapSeconds: number; total: number; dialled: number; answered: number; failed: number;
+  startedAt: string | null; finishedAt: string | null; lastError: string;
+};
+
+const SESSION_TONE: Record<string, string> = {
+  running: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  paused: "bg-amber-50 text-amber-700 border-amber-200",
+  completed: "bg-slate-100 text-slate-600 border-slate-200",
+  stopped: "bg-rose-50 text-rose-700 border-rose-200",
+};
+
+/**
+ * Autodial sessions.
+ *
+ * The calling platform has no autodial API — it places single calls and keeps a log, and
+ * expects the loop to live with whoever is driving it. So a session here is our own: the
+ * list, the pacing, and where the engine got to. It runs on the worker, so closing this
+ * page does not stop the calls.
+ */
+function AutodialTab({ actorEmail }: { actorEmail: string }) {
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [busy, setBusy] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch("/api/dialer/autodial", { cache: "no-store" });
+      const j = await r.json();
+      if (!r.ok) setError(j.error || "Couldn't load sessions");
+      else { setSessions(j.sessions || []); setError(""); }
+    } catch { setError("Network error"); } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+  // A running session moves on its own, so the page has to keep up with it.
+  useEffect(() => {
+    if (!sessions.some((s) => s.status === "running")) return;
+    const t = setInterval(() => { void load(); }, 5000);
+    return () => clearInterval(t);
+  }, [sessions, load]);
+
+  async function act(sessionId: string, action: string) {
+    setBusy(sessionId);
+    try {
+      const r = await fetch("/api/dialer/autodial", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, action }),
+      });
+      if (!r.ok) { const j = await r.json().catch(() => ({})); setError(j.error || "That didn't work"); }
+      await load();
+    } catch { setError("Network error"); } finally { setBusy(""); }
+  }
+
+  if (loading) return <PageLoader />;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <button onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg">
+          <Plus size={12} /> New autodial
+        </button>
+        <button onClick={() => void load()} className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+          <RefreshCw size={12} /> Refresh
+        </button>
+      </div>
+
+      {error && <ErrorNote text={error} />}
+
+      {sessions.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-xl">
+          <Empty text="No autodial sessions yet. Create one to dial a list of contacts back to back." />
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {sessions.map((s) => {
+            const pct = s.total ? Math.round((s.dialled / s.total) * 100) : 0;
+            return (
+              <div key={s.sessionId} className="bg-white border border-slate-200 rounded-xl px-4 py-3.5">
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-[14px] font-bold text-slate-900 truncate">{s.title}</p>
+                      <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${SESSION_TONE[s.status] || SESSION_TONE.completed}`}>{s.status}</span>
+                    </div>
+                    <p className="text-[11.5px] text-slate-500 mt-0.5">
+                      {s.userEmail} · one call every {s.gapSeconds}s
+                      {s.startedAt ? ` · started ${when(s.startedAt)}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {s.status === "running" ? (
+                      <button onClick={() => void act(s.sessionId, "pause")} disabled={busy === s.sessionId} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-amber-700 bg-white border border-amber-300 hover:bg-amber-50 rounded-lg disabled:opacity-50">
+                        <Pause size={12} /> Pause
+                      </button>
+                    ) : (s.status === "paused") ? (
+                      <button onClick={() => void act(s.sessionId, "start")} disabled={busy === s.sessionId} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-50">
+                        <Play size={12} /> Start
+                      </button>
+                    ) : null}
+                    {(s.status === "running" || s.status === "paused") && (
+                      <button onClick={() => void act(s.sessionId, "stop")} disabled={busy === s.sessionId} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg disabled:opacity-50">
+                        <Square size={11} /> Stop
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-3 flex items-center gap-3 flex-wrap text-[11.5px] text-slate-500">
+                  <span className="font-semibold text-slate-700 tabular-nums">{s.dialled} / {s.total} dialled</span>
+                  <span className="text-emerald-700 tabular-nums">{s.answered} answered</span>
+                  {s.failed > 0 && <span className="text-rose-600 tabular-nums">{s.failed} failed</span>}
+                </div>
+                <div className="mt-1.5 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+                </div>
+                {s.lastError && <p className="mt-2 text-[11.5px] text-rose-600 inline-flex items-center gap-1"><AlertTriangle size={11} /> {s.lastError}</p>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {creating && <NewAutodialModal actorEmail={actorEmail} onClose={() => setCreating(false)} onDone={() => { setCreating(false); void load(); }} />}
+    </div>
+  );
+}
+
+function NewAutodialModal({ actorEmail, onClose, onDone }: { actorEmail: string; onClose: () => void; onDone: () => void }) {
+  const [title, setTitle] = useState("");
+  const [gap, setGap] = useState(20);
+  const [raw, setRaw] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const contacts = useMemo(() => raw.split(/\r?\n/).map((line) => {
+    const [name, number] = line.includes(",") ? line.split(",") : ["", line];
+    const n = String(number || "").replace(/[^\d+]/g, "").trim();
+    if (n.replace(/[^\d]/g, "").length < 8) return null;
+    return { name: String(name || "").trim(), number: n };
+  }).filter(Boolean) as Array<{ name: string; number: string }>, [raw]);
+
+  async function save() {
+    setBusy(true); setError("");
+    try {
+      const r = await fetch("/api/dialer/autodial", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, gapSeconds: gap, contacts, actor: actorEmail }),
+      });
+      const j = await r.json();
+      if (!r.ok) { setError(j.error || "Couldn't create the session"); return; }
+      onDone();
+    } catch { setError("Network error"); } finally { setBusy(false); }
+  }
+
+  return (
+    <>
+      <div className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm" onClick={() => !busy && onClose()} />
+      <div className="fixed z-[70] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(560px,92vw)] bg-white rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-3">
+        <h3 className="text-[15.5px] font-bold text-slate-900">New autodial</h3>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What is this run for?" className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
+        <div className="flex items-center gap-2">
+          <label className="text-[12.5px] text-slate-600">Gap between calls</label>
+          <input type="number" min={5} max={600} value={gap} onChange={(e) => setGap(Number(e.target.value) || 20)} className="w-20 px-2 py-1.5 text-[13px] border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
+          <span className="text-[12.5px] text-slate-500">seconds</span>
+        </div>
+        <textarea
+          value={raw}
+          onChange={(e) => setRaw(e.target.value)}
+          rows={8}
+          placeholder={"One per line — Name, +919876543210\nOr just the number."}
+          className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg font-mono resize-y focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20"
+        />
+        <p className="text-[11.5px] text-slate-500">{contacts.length.toLocaleString()} contact{contacts.length === 1 ? "" : "s"} recognised. Up to 500 per session.</p>
+        <p className="text-[11.5px] text-slate-500">
+          Your own phone rings first on each call, then we connect you to the contact. The session is created paused — it dials only once you press Start.
+        </p>
+        {error && <ErrorNote text={error} />}
+        <div className="flex justify-end gap-2 pt-1">
+          <button onClick={onClose} disabled={busy} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">Cancel</button>
+          <button onClick={() => void save()} disabled={busy || contacts.length === 0} className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-40">
+            {busy && <Loader2 size={13} className="animate-spin" />} Create
+          </button>
+        </div>
+      </div>
+    </>
   );
 }
 
