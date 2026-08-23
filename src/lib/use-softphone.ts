@@ -47,8 +47,13 @@ type Session = {
   hold: () => Promise<void> | void;
   unhold: () => Promise<void> | void;
   sendDTMF: (s: string) => Promise<void> | void;
-  /** The underlying SIP.js session — the only route to the peer connection. */
+  /** The underlying SIP.js session — the route to both the peer connection and to
+   *  ending a call for real, rather than through the wrapper's swallowed errors. */
   getSession?: {
+    state?: string;
+    reject?: () => Promise<unknown>;
+    cancel?: () => Promise<unknown>;
+    bye?: () => Promise<unknown>;
     sessionDescriptionHandler?: {
       peerConnection?: {
         getSenders: () => Array<{ track?: MediaStreamTrack | null; transport?: unknown }>;
@@ -174,6 +179,7 @@ export function useSoftphone(actorEmail: string) {
         // question, and until now the answer was unreachable because nothing distinguished
         // the two and no control was offered.
         onCallCreated: (type, d) => {
+          setError("");
           const incoming = String(type).toLowerCase().startsWith("in");
           setCall({ number: d?.candidate || "", startedAt: Date.now(), direction: incoming ? "in" : "out" });
           setMuted(false);
@@ -239,13 +245,61 @@ export function useSoftphone(actorEmail: string) {
     }
   }, [stopRinging]);
 
-  /** Turn a call away. The SDK rejects rather than hangs up when it is incoming. */
+  /**
+   * End a call, whatever stage it is at.
+   *
+   * The SDK's `end()` cannot be trusted to report failure: it catches its own errors and
+   * returns false, so a decline that never reached the network looked identical to one
+   * that worked — the panel closed and the phone kept ringing.
+   *
+   * It also branches on an internal state field that is only written by a state-CHANGE
+   * listener. An incoming invitation is constructed already in its initial state, so no
+   * change ever fires and that field is still undefined while the call is ringing — which
+   * is exactly when decline is pressed.
+   *
+   * So the right SIP verb is chosen here from the session's own state and called directly:
+   * reject an invitation nobody answered, cancel an outgoing one still ringing, bye an
+   * established call. The wrapper is kept only as a last resort.
+   */
+  const endCall = useCallback(async (): Promise<boolean> => {
+    const wrapper = phoneRef.current?.getSession;
+    const sip = wrapper?.getSession;
+    const state = String(sip?.state || "");
+    const established = /establish/i.test(state);
+    const incoming = callRef.current?.direction === "in";
+
+    const attempts: Array<() => Promise<unknown> | undefined> = established
+      ? [() => sip?.bye?.()]
+      : incoming
+        ? [() => sip?.reject?.(), () => sip?.bye?.()]
+        : [() => sip?.cancel?.(), () => sip?.bye?.()];
+
+    for (const attempt of attempts) {
+      try {
+        const r = attempt();
+        if (r === undefined) continue;
+        await r;
+        return true;
+      } catch { /* try the next verb rather than giving up */ }
+    }
+    // Last resort: the wrapper. It may still succeed where the raw calls did not.
+    try { await wrapper?.end(); return true; } catch { return false; }
+  }, []);
+
+  /** Turn away a call that is ringing here. */
   const decline = useCallback(async () => {
     stopRinging();
-    try { await phoneRef.current?.getSession?.end(); } catch { /* already gone */ }
-    setState("ready");
-    setCall(null);
-  }, [stopRinging]);
+    const ok = await endCall();
+    // Only clear once it is actually gone. onCallHangup normally does this the moment the
+    // session terminates; the timeout is for the case where it never fires, so the panel
+    // cannot strand itself on screen.
+    if (ok) window.setTimeout(() => {
+      setState((cur) => (cur === "incoming" ? "ready" : cur));
+      setCall((c) => (c && c.direction === "in" ? null : c));
+    }, 1200);
+    else setError("That call could not be declined — answer and hang up, or use your phone.");
+    return ok;
+  }, [stopRinging, endCall]);
 
   const dial = useCallback(async (number: string, name?: string, virtualNumber?: string) => {
     if (!phoneRef.current) return { ok: false, error: "Calling is not connected in this browser." };
@@ -264,10 +318,11 @@ export function useSoftphone(actorEmail: string) {
   }, []);
 
   const hangUp = useCallback(async () => {
-    try { await phoneRef.current?.getSession?.end(); } catch { /* already gone */ }
+    stopRinging();
+    await endCall();
     setState((s) => (s === "idle" || s === "error" ? s : "ready"));
     setCall(null);
-  }, []);
+  }, [endCall, stopRinging]);
 
   /**
    * Mute and hold are driven straight at the peer connection, NOT through the SDK.
