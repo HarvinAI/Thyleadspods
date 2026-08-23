@@ -4,14 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { hasTabAccess } from "@/lib/admin-tabs";
 import { PageLoader } from "@/components/page-loader";
-import { useSoftphone } from "@/lib/use-softphone";
+import type { useSoftphoneBridge } from "@/lib/softphone-bridge";
 import { useSharedSoftphone } from "@/lib/softphone-context";
 import { toE164, looksDialable } from "@/lib/dialer-number";
 import {
   Phone, PhoneCall, Users, ListChecks, Hash, LayoutDashboard,
   Search, RefreshCw, AlertTriangle, IndianRupee, Play, Plug, Loader2, Trash2, Plus, X, Tag,
   ArrowUpRight, ArrowDownLeft, MoreHorizontal, Copy, Radio, Grid3x3, Delete, Pause, Square,
-  CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, Headphones, Mic, MicOff, PhoneOff,
+  CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, Headphones, ExternalLink,
   PhoneIncoming, Play as PlayIcon,
 } from "lucide-react";
 
@@ -159,7 +159,7 @@ export default function DialerPage() {
         </div>
         {configured && (
           <div className="flex items-center gap-2">
-            {softphone && <SoftphoneBadge phone={softphone} actorEmail={user.email} />}
+            {softphone && <SoftphoneBadge phone={softphone} />}
             <DialPad actorEmail={user.email} onCall={setActive} softphone={softphone ?? undefined} />
           </div>
         )}
@@ -1095,7 +1095,7 @@ const KEYPAD = [
   { d: "*", l: "" }, { d: "0", l: "+" }, { d: "#", l: "" },
 ];
 
-type Phone = ReturnType<typeof useSoftphone>;
+type Phone = ReturnType<typeof useSoftphoneBridge>;
 
 /**
  * Whether this browser can carry a call.
@@ -1104,32 +1104,47 @@ type Phone = ReturnType<typeof useSoftphone>;
  * that rings your handset is the single most confusing thing about this product, and the
  * user should be able to see which one they are about to get.
  */
-function SoftphoneBadge({ phone, actorEmail }: { phone: Phone; actorEmail: string }) {
-  if (phone.state === "idle") {
+function SoftphoneBadge({ phone }: { phone: Phone; actorEmail?: string }) {
+  const [blocked, setBlocked] = useState(false);
+
+  // The window must be opened straight from the click, or the browser blocks it — and a
+  // blocked popup looks exactly like one the user closed, so it is worth saying.
+  function open() {
+    setBlocked(!phone.openWindow());
+  }
+
+  if (!phone.online) {
     return (
-      <a
-        href={`/api/dialer/oauth/start?actor=${encodeURIComponent(actorEmail)}`}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"
-        title="Authorise this browser to make and receive calls with audio"
-      >
-        <Headphones size={13} /> Enable browser calling
-      </a>
+      <span className="inline-flex items-center gap-2">
+        <button
+          onClick={open}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"
+          title="Calls run in a small separate window, so refreshing this page never ends one"
+        >
+          <ExternalLink size={13} /> Open call window
+        </button>
+        {blocked && <span className="text-[11.5px] text-rose-600">Your browser blocked it — allow pop-ups for this site.</span>}
+      </span>
     );
   }
   if (phone.state === "connecting") {
     return <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-400"><Loader2 size={12} className="animate-spin" /> Connecting audio…</span>;
   }
-  if (phone.state === "error") {
+  if (phone.state === "idle" || phone.state === "error") {
     return (
-      <button onClick={() => void phone.retry()} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg" title={phone.error}>
-        <AlertTriangle size={12} /> Audio unavailable — retry
+      <button onClick={open} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg" title={phone.error || "Finish setting the call window up"}>
+        <AlertTriangle size={12} /> Finish setup in the call window
       </button>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg" title={`Calls will play in this browser as ${phone.connectedAs}`}>
+    <button
+      onClick={open}
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg"
+      title={`Calls play in the call window as ${phone.connectedAs} — click to bring it forward`}
+    >
       <Headphones size={13} /> Audio ready
-    </span>
+    </button>
   );
 }
 
