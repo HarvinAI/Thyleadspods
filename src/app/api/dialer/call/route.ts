@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { placeCall, defaultDialerUser, dialerConfigured, listUsers } from "@/lib/dialer";
+import { toE164 } from "@/lib/dialer-number";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 25;
@@ -18,7 +19,9 @@ export const maxDuration = 25;
 export async function POST(req: NextRequest) {
   if (!dialerConfigured()) return NextResponse.json({ error: "The dialer is not connected yet." }, { status: 503 });
   const body = await req.json().catch(() => ({}));
-  const number = String(body.number || "").replace(/[^\d+]/g, "").trim();
+  // Normalised here too, not just in the browser: the network path validates the same way
+  // and a ten-digit number is what anyone types.
+  const number = toE164(String(body.number || ""));
   const actor = String(body.actor || "").trim().toLowerCase();
   const name = String(body.name || "").trim();
   if (!number) return NextResponse.json({ error: "A number is required" }, { status: 400 });

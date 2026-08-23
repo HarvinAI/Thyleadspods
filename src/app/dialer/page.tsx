@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth-context";
 import { hasTabAccess } from "@/lib/admin-tabs";
 import { PageLoader } from "@/components/page-loader";
 import { useSoftphone } from "@/lib/use-softphone";
+import { toE164, looksDialable } from "@/lib/dialer-number";
 import {
   Phone, PhoneCall, Users, ListChecks, Hash, LayoutDashboard,
   Search, RefreshCw, AlertTriangle, IndianRupee, Play, Plug, Loader2, Trash2, Plus, X, Tag,
@@ -1267,8 +1268,10 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
   const [number, setNumber] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const digits = number.replace(/[^\d]/g, "");
-  const ready = digits.length >= 8;
+  // What will actually be dialled, which is not always what was typed — ten digits become
+  // a full international number, and the user should see that before pressing call.
+  const dialled = toE164(number);
+  const ready = looksDialable(number);
 
   useEffect(() => {
     if (!open) return;
@@ -1287,14 +1290,14 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
       // Prefer the softphone whenever it is registered: that is the only path where the
       // call is audible here and can be hung up from here.
       if (softphone?.state === "ready") {
-        const res = await softphone.dial(number);
+        const res = await softphone.dial(dialled);
         if (!res.ok) { setError(res.error || "Couldn't place the call"); return; }
         setOpen(false); setNumber("");
         return;
       }
       const r = await fetch("/api/dialer/call", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ number, actor: actorEmail }),
+        body: JSON.stringify({ number: dialled, actor: actorEmail }),
       });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Couldn't place the call"); return; }
@@ -1322,10 +1325,14 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
               <button onClick={() => setOpen(false)} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button>
             </div>
 
-            <div className="h-12 mt-2 flex items-center justify-center">
-              <p className="text-[26px] font-light tracking-wide text-slate-900 tabular-nums truncate">
+            <div className="h-14 mt-2 flex flex-col items-center justify-center">
+              <p className="text-[26px] font-light tracking-wide text-slate-900 tabular-nums truncate leading-none">
                 {number || <span className="text-slate-300">Enter a number</span>}
               </p>
+              {/* Only worth saying when it differs from what was typed. */}
+              {dialled && dialled !== number && (
+                <p className="text-[11px] text-slate-400 mt-1 tabular-nums">will dial {dialled}</p>
+              )}
             </div>
 
             <div className="grid grid-cols-3 gap-3 mt-2 justify-items-center">
@@ -1333,6 +1340,9 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
                 <button
                   key={k.d}
                   onClick={() => setNumber((n) => n + k.d)}
+                  // Long-press 0 for +, the way a phone does it — the label already says so.
+                  onContextMenu={k.d === "0" ? (e) => { e.preventDefault(); setNumber((n) => (n ? n : "") + "+"); } : undefined}
+                  title={k.d === "0" ? "Right-click or long-press for +" : undefined}
                   className="w-[64px] h-[64px] rounded-full bg-slate-100 hover:bg-slate-200 active:bg-slate-300 transition-colors flex flex-col items-center justify-center leading-none"
                 >
                   <span className="text-[24px] font-normal text-slate-900">{k.d}</span>
