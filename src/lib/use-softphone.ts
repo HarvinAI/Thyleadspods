@@ -27,6 +27,9 @@ export type SoftphoneState =
   | "on-call"         // media flowing
   | "error";
 
+/** Where a call interrupted by a reload is left for the next page load to find. */
+export const INTERRUPTED_KEY = "dialer.interruptedCall";
+
 export type SoftphoneCall = {
   number: string; name?: string; startedAt: number; answeredAt?: number;
   /** Which way the call is going — an incoming one has to be answered, not just watched. */
@@ -146,6 +149,48 @@ export function useSoftphone(actorEmail: string) {
    * Deliberately quiet when they have not: an unconnected softphone is a normal state
    * that the UI turns into a "connect" prompt, not an error to shout about.
    */
+  /**
+   * Stand between a live call and an accidental reload.
+   *
+   * A WebRTC call cannot survive a page refresh: the peer connection belongs to the page's
+   * JavaScript context and dies with it, and the SDK tears the registration down on unload
+   * regardless. No API hands a live media session to the next page load. So the call
+   * cannot be preserved — but it can stop being lost by accident, which is what a stray
+   * Cmd-R during a conversation actually is.
+   *
+   * The browser shows its own wording here; the string is only a hint. Only armed while a
+   * call is up, so ordinary navigation is never interrupted.
+   */
+  useEffect(() => {
+    const live = state === "on-call" || state === "calling" || state === "ringing" || state === "incoming";
+    if (!live) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "You're on a call. Reloading will end it.";
+      return e.returnValue;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [state]);
+
+  /**
+   * Remember a call that was cut off by a reload, so the next load can offer to redial.
+   *
+   * Written continuously rather than on unload: `beforeunload` is not guaranteed to run,
+   * and a crashed tab should still leave a trace of who you were talking to.
+   */
+  useEffect(() => {
+    const live = state === "on-call" || state === "calling" || state === "ringing";
+    try {
+      if (live && call) {
+        sessionStorage.setItem(INTERRUPTED_KEY, JSON.stringify({ ...call, at: Date.now() }));
+      } else if (state === "ready") {
+        // Ended on purpose — there is nothing to recover.
+        sessionStorage.removeItem(INTERRUPTED_KEY);
+      }
+    } catch { /* private mode: recovery is a nicety, not a requirement */ }
+  }, [state, call]);
+
   const startRinging = useCallback(() => {
     if (!ringerRef.current) ringerRef.current = makeRinger();
     ringerRef.current.start();
