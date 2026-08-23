@@ -12,6 +12,12 @@ import mongoose, { Schema } from "mongoose";
 const ContactSchema = new Schema({
   name: { type: String, default: "" },
   number: { type: String, required: true },
+  // Carried from wherever the contact was imported, because these are what a caller reads
+  // off the screen while the phone is ringing.
+  role: { type: String, default: "" },
+  company: { type: String, default: "" },
+  /** Which client this contact belongs to — a session can span more than one. */
+  client: { type: String, default: "" },
   // Filled once dialled: what happened, so a session is its own report.
   status: { type: String, default: "pending" },   // pending | dialling | done | failed | skipped
   callId: { type: String, default: "" },

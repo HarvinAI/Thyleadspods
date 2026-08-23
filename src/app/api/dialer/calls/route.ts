@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listCalls, updateCall, namesByEmail, dialerConfigured } from "@/lib/dialer";
 import { teamsByEmail } from "@/lib/dialer-teams";
+import { clientsByNumber, clientFor } from "@/lib/dialer-clients";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 20;
@@ -25,9 +26,10 @@ export async function GET(req: NextRequest) {
   });
   if (!res.ok) return NextResponse.json({ configured: true, error: res.error, calls: [], count: 0 }, { status: res.status });
 
-  const [teams, names] = await Promise.all([
+  const [teams, names, clients] = await Promise.all([
     teamsByEmail(res.data.results.map((c) => c.creator)).catch((): Record<string, string> => ({})),
     namesByEmail().catch((): Record<string, string> => ({})),
+    clientsByNumber(res.data.results.map((c) => c.candidate_number || "")).catch((): Record<string, string> => ({})),
   ]);
   return NextResponse.json({
     configured: true,
@@ -35,7 +37,7 @@ export async function GET(req: NextRequest) {
     hasMore: !!res.data.next,
     calls: res.data.results.map((c) => {
       const key = (c.creator || "").toLowerCase();
-      return { ...c, team: teams[key] || "", creatorName: names[key] || "" };
+      return { ...c, team: teams[key] || "", creatorName: names[key] || "", client: clientFor(clients, c.candidate_number || "") };
     }),
   });
 }

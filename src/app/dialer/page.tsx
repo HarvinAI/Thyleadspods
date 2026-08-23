@@ -29,7 +29,7 @@ type Call = {
   creator: string; virtual_number: string | null; call_reason: string | null; call_outcome: string | null;
   cost: string | null; notes: string | null; call_type: string | null; call_start_time: string | null;
   status: string; call_duration: number; recording_url: string; campaign_name: string | null;
-  tags: Tag[]; team: string; creatorName?: string;
+  tags: Tag[]; team: string; creatorName?: string; client?: string;
 };
 type DialerUser = { first_name: string; last_name: string; email: string; is_active: boolean; phone: string; status: string | null; team: string; virtual_numbers: Array<{ number: number | string; country_code: string; name: string }> };
 type Num = { name: string; number: string; country_code: string; virtual_number_id: string; created_at: string };
@@ -732,7 +732,7 @@ function CallLogsTab({ actorEmail, onCall, softphone }: { actorEmail: string; on
             <table className="w-full text-[12.5px] whitespace-nowrap">
               <thead className="bg-slate-50 text-slate-500">
                 <tr>
-                  <Th>Contact</Th><Th>Contacted on</Th><Th>User</Th><Th>Virtual number</Th><Th>Team</Th>
+                  <Th>Contact</Th><Th>Client</Th><Th>Contacted on</Th><Th>Member</Th><Th>Virtual number</Th><Th>Team</Th>
                   <Th right>Duration</Th><Th>Call type</Th><Th right>Cost (INR)</Th><Th>Recording</Th>
                   <Th>Call reason</Th><Th>Call outcome</Th><Th>Tags</Th><Th />
                 </tr>
@@ -755,6 +755,13 @@ function CallLogsTab({ actorEmail, onCall, softphone }: { actorEmail: string; on
                           <CallButton number={c.candidate_number} name={c.candidate_name} actorEmail={actorEmail} onCall={onCall} onFlash={setFlash} softphone={softphone} />
                         )}
                       </div>
+                    </td>
+                    {/* Which of our clients this contact belongs to — the platform has no
+                        idea, so it is resolved from where the number was imported. */}
+                    <td className="px-3 py-2.5">
+                      {c.client
+                        ? <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11.5px] font-semibold">{c.client}</span>
+                        : <span className="text-slate-400">—</span>}
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex items-start gap-2">
@@ -1370,6 +1377,172 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
   );
 }
 
+type ImportRow = { name: string; number: string; role: string; company: string; source: string };
+type ImportSource = { key: string; label: string; available: boolean; clients: string[]; note: string };
+
+/**
+ * Pull callable contacts out of our own data.
+ *
+ * Four fields, deliberately: name, number, role and company. That is what somebody reads
+ * off the screen while a phone rings; the rest of a lead record is for building campaigns.
+ *
+ * Only Meeting Details can supply them today — Data Building and the Verified Database
+ * carry email, title and company but no phone number at all, across every client. Rather
+ * than offer three sources and let two open onto nothing, the unusable ones are shown
+ * disabled with the reason, because a missing option reads as a bug and a stated one does
+ * not.
+ */
+function ImportContacts({ onImport, onClose }: { onImport: (rows: ImportRow[]) => void; onClose: () => void }) {
+  const [sources, setSources] = useState<ImportSource[]>([]);
+  const [source, setSource] = useState("meetings");
+  const [client, setClient] = useState("");
+  const [rows, setRows] = useState<ImportRow[]>([]);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    fetch("/api/dialer/importable", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => setSources(j.sources || []))
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    setLoading(true);
+    const qs = new URLSearchParams({ source });
+    if (client) qs.set("client", client);
+    fetch(`/api/dialer/importable?${qs}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => { setRows(j.rows || []); setPicked(new Set()); })
+      .catch(() => setRows([]))
+      .finally(() => setLoading(false));
+  }, [source, client]);
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((r) => [r.name, r.number, r.role, r.company, r.source].some((v) => String(v || "").toLowerCase().includes(q)));
+  }, [rows, search]);
+
+  const active = sources.find((s) => s.key === source);
+  const allShown = visible.length > 0 && visible.every((r) => picked.has(r.number));
+
+  return (
+    <>
+      <div className="fixed inset-0 z-[75] bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed z-[75] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(900px,94vw)] h-[min(640px,88vh)] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-[15.5px] font-bold text-slate-900">Import contacts</h3>
+            <p className="text-[12px] text-slate-500 mt-0.5">Name, number, role and company — the four things worth having on screen mid-call.</p>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><X size={18} /></button>
+        </div>
+
+        <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-2 flex-wrap">
+          {sources.map((sc) => (
+            <button
+              key={sc.key}
+              onClick={() => sc.available && (setSource(sc.key), setClient(""))}
+              disabled={!sc.available}
+              title={sc.note}
+              className={`px-3 py-1.5 text-[12.5px] font-semibold rounded-lg border transition-colors ${
+                !sc.available ? "text-slate-300 border-slate-200 cursor-not-allowed"
+                  : source === sc.key ? "bg-[#C94C1E] text-white border-[#C94C1E]"
+                  : "text-slate-700 border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              {sc.label}
+            </button>
+          ))}
+          {active && active.clients.length > 0 && (
+            <select
+              value={client}
+              onChange={(e) => setClient(e.target.value)}
+              className="ml-1 px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
+            >
+              <option value="">All clients</option>
+              {active.clients.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          )}
+          <div className="relative ml-auto">
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, company, role…"
+              className="pl-8 pr-3 py-1.5 w-60 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+          </div>
+        </div>
+
+        {active && !active.available && (
+          <p className="px-5 py-3 text-[12.5px] text-amber-800 bg-amber-50 border-b border-amber-200">{active.note}</p>
+        )}
+
+        <div className="flex-1 overflow-auto">
+          {loading ? <PageLoader /> : visible.length === 0 ? (
+            <Empty text={active?.available === false ? active.note : "Nothing here with a phone number against it."} />
+          ) : (
+            <table className="w-full text-[12.5px]">
+              <thead className="bg-slate-50 text-slate-500 sticky top-0">
+                <tr>
+                  <th className="px-3 py-2 w-8">
+                    <input
+                      type="checkbox"
+                      checked={allShown}
+                      onChange={() => setPicked((prev) => {
+                        const next = new Set(prev);
+                        if (allShown) visible.forEach((r) => next.delete(r.number));
+                        else visible.forEach((r) => next.add(r.number));
+                        return next;
+                      })}
+                      className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]"
+                    />
+                  </th>
+                  <Th>Name</Th><Th>Number</Th><Th>Role</Th><Th>Company</Th><Th>Client</Th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {visible.map((r) => (
+                  <tr key={r.number} className="hover:bg-slate-50 cursor-pointer" onClick={() => setPicked((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(r.number)) next.delete(r.number); else next.add(r.number);
+                    return next;
+                  })}>
+                    <td className="px-3 py-2">
+                      <input type="checkbox" readOnly checked={picked.has(r.number)} className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]" />
+                    </td>
+                    <td className="px-3 py-2 font-semibold text-slate-900">{r.name || "—"}</td>
+                    <td className="px-3 py-2 text-slate-600 font-mono text-[11.5px]">{r.number}</td>
+                    <td className="px-3 py-2 text-slate-600">{r.role || "—"}</td>
+                    <td className="px-3 py-2 text-slate-600">{r.company || "—"}</td>
+                    <td className="px-3 py-2 text-slate-500">{r.source || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <div className="px-5 py-3 border-t border-slate-100 flex items-center gap-3">
+          <span className="text-[12.5px] text-slate-500">
+            <span className="font-semibold text-slate-800">{picked.size.toLocaleString()}</span> selected
+            {rows.length > 0 && <span className="text-slate-400"> · {visible.length.toLocaleString()} shown</span>}
+          </span>
+          <div className="ml-auto flex items-center gap-2">
+            <button onClick={onClose} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
+            <button
+              onClick={() => onImport(rows.filter((r) => picked.has(r.number)))}
+              disabled={picked.size === 0}
+              className="px-4 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40"
+            >
+              Add {picked.size > 0 ? picked.size.toLocaleString() : ""} contact{picked.size === 1 ? "" : "s"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
 // ── Autodial ─────────────────────────────────────────────────────────────────
 
 type Session = {
@@ -1509,13 +1682,32 @@ function NewAutodialModal({ actorEmail, onClose, onDone }: { actorEmail: string;
   const [raw, setRaw] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [importing, setImporting] = useState(false);
+  // Imported contacts stay separate from pasted ones: they arrive carrying a role, a
+  // company and a client, and flattening them into text would throw all of that away.
+  const [imported, setImported] = useState<ImportRow[]>([]);
 
-  const contacts = useMemo(() => raw.split(/\r?\n/).map((line) => {
+  const pasted = useMemo(() => raw.split(/\r?\n/).map((line) => {
     const [name, number] = line.includes(",") ? line.split(",") : ["", line];
     const n = String(number || "").replace(/[^\d+]/g, "").trim();
     if (n.replace(/[^\d]/g, "").length < 8) return null;
-    return { name: String(name || "").trim(), number: n };
-  }).filter(Boolean) as Array<{ name: string; number: string }>, [raw]);
+    return { name: String(name || "").trim(), number: n, role: "", company: "", client: "" };
+  }).filter(Boolean) as Array<{ name: string; number: string; role: string; company: string; client: string }>, [raw]);
+
+  const contacts = useMemo(() => {
+    const seen = new Set<string>();
+    // The same person can arrive from both routes; dialling them twice in one session is
+    // how a number gets itself blocked.
+    return [
+      ...imported.map((r) => ({ name: r.name, number: r.number, role: r.role, company: r.company, client: r.source })),
+      ...pasted,
+    ].filter((c) => {
+      const key = c.number.replace(/\D/g, "").slice(-10);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [imported, pasted]);
 
   async function save() {
     setBusy(true); setError("");
@@ -1541,14 +1733,36 @@ function NewAutodialModal({ actorEmail, onClose, onDone }: { actorEmail: string;
           <input type="number" min={5} max={600} value={gap} onChange={(e) => setGap(Number(e.target.value) || 20)} className="w-20 px-2 py-1.5 text-[13px] border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
           <span className="text-[12.5px] text-slate-500">seconds</span>
         </div>
+        <button
+          onClick={() => setImporting(true)}
+          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 text-[13px] font-semibold text-[#C94C1E] bg-[#FEF3EE] border border-[#C94C1E]/30 hover:bg-[#FDDECB] rounded-lg"
+        >
+          <ListChecks size={14} /> Import from your data
+        </button>
+
+        {imported.length > 0 && (
+          <div className="rounded-lg border border-slate-200 divide-y divide-slate-100 max-h-40 overflow-auto">
+            {imported.slice(0, 50).map((r) => (
+              <div key={r.number} className="px-3 py-1.5 flex items-center gap-2 text-[12px]">
+                <span className="font-semibold text-slate-800 truncate">{r.name || r.number}</span>
+                {r.role && <span className="text-slate-400 truncate">· {r.role}</span>}
+                {r.company && <span className="text-slate-400 truncate">· {r.company}</span>}
+                <button onClick={() => setImported((prev) => prev.filter((x) => x.number !== r.number))}
+                  className="ml-auto p-1 rounded text-slate-300 hover:text-rose-600" title="Remove"><X size={12} /></button>
+              </div>
+            ))}
+            {imported.length > 50 && <p className="px-3 py-1.5 text-[11.5px] text-slate-400">and {imported.length - 50} more</p>}
+          </div>
+        )}
+
         <textarea
           value={raw}
           onChange={(e) => setRaw(e.target.value)}
-          rows={8}
-          placeholder={"One per line — Name, +919876543210\nOr just the number."}
-          className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg font-mono resize-y focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20"
+          rows={5}
+          placeholder={"Or paste — Name, +919876543210\nOne per line."}
+          className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg font-mono resize-y focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
         />
-        <p className="text-[11.5px] text-slate-500">{contacts.length.toLocaleString()} contact{contacts.length === 1 ? "" : "s"} recognised. Up to 500 per session.</p>
+        <p className="text-[11.5px] text-slate-500">{contacts.length.toLocaleString()} contact{contacts.length === 1 ? "" : "s"} ready. Up to 500 per session.</p>
         <p className="text-[11.5px] text-slate-500">
           Your own phone rings first on each call, then we connect you to the contact. The session is created paused — it dials only once you press Start.
         </p>
@@ -1560,6 +1774,18 @@ function NewAutodialModal({ actorEmail, onClose, onDone }: { actorEmail: string;
           </button>
         </div>
       </div>
+      {importing && (
+        <ImportContacts
+          onClose={() => setImporting(false)}
+          onImport={(rows) => {
+            setImported((prev) => {
+              const seen = new Set(prev.map((x) => x.number));
+              return [...prev, ...rows.filter((r) => !seen.has(r.number))];
+            });
+            setImporting(false);
+          }}
+        />
+      )}
     </>
   );
 }
