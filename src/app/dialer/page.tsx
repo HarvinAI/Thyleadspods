@@ -1045,6 +1045,9 @@ function SoftphonePanel({ phone }: { phone: Phone }) {
               {call.name && <p className="text-[12.5px] text-slate-400 truncate">{call.number}</p>}
             </div>
           </div>
+          {/* If declining fails the panel says so rather than closing and leaving the
+              phone ringing, which is how the first version hid the problem. */}
+          {phone.error && <p className="mt-3 text-[11.5px] text-rose-300">{phone.error}</p>}
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button
               onClick={() => void phone.decline()}
