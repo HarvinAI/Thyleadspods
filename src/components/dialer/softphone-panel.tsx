@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Phone, PhoneCall, PhoneIncoming, PhoneOff, Pause, Mic, MicOff } from "lucide-react";
-import type { useSoftphone } from "@/lib/use-softphone";
+import type { useSoftphoneBridge } from "@/lib/softphone-bridge";
 
 /**
  * Lives outside the Dialer page on purpose.
@@ -10,7 +10,7 @@ import type { useSoftphone } from "@/lib/use-softphone";
  * The provider renders this at the app shell, so a call in progress follows you into the
  * Inbox, a client, or anywhere else. Leaving the Dialer used to take the call with it.
  */
-type Phone = ReturnType<typeof useSoftphone>;
+type Phone = ReturnType<typeof useSoftphoneBridge>;
 
 /** Talk time, formatted from the platform's minutes. */
 function duration(minutes: number): string {
