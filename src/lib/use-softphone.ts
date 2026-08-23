@@ -357,6 +357,12 @@ export function useSoftphone(actorEmail: string) {
     if (!phoneRef.current) return { ok: false, error: "Calling is not connected in this browser." };
     // The SDK rejects anything that is not already E.164, so normalise before it can.
     const e164 = toE164(number);
+    // Recorded here rather than server-side because a softphone call never reaches our
+    // API — the browser talks to the platform directly.
+    void fetch("/api/dialer/attribute", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ number: e164, actor: actorEmail }),
+    }).catch(() => undefined);
     try {
       setCall({ number: e164, name, startedAt: Date.now(), direction: "out" });
       setMuted(false);
@@ -373,7 +379,7 @@ export function useSoftphone(actorEmail: string) {
       const msg = e instanceof Error && e.message ? e.message : String((e as { detail?: string })?.detail || "");
       return { ok: false, error: msg || "Could not place the call" };
     }
-  }, []);
+  }, [actorEmail]);
 
   const hangUp = useCallback(async () => {
     stopRinging();

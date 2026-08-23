@@ -1,0 +1,68 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB } from "@/lib/mongodb";
+import DialerCallOwner from "@/lib/models/dialer-call-owner";
+import UserModel from "@/lib/models/user";
+import { attribute } from "@/lib/dialer-owners";
+
+export const dynamic = "force-dynamic";
+
+function tail(raw: string): string {
+  const d = String(raw || "").replace(/\D/g, "");
+  return d.length > 10 ? d.slice(-10) : d;
+}
+
+/** Record who is placing a call, at the moment they place it. */
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const number = String(body.number || "");
+  const actor = String(body.actor || "");
+  if (!number || !actor) return NextResponse.json({ error: "number and actor required" }, { status: 400 });
+  await attribute({ number, actor });
+  return NextResponse.json({ ok: true });
+}
+
+/**
+ * Correct who a call is attributed to.
+ *
+ * Needed because the automatic record only exists for calls placed from this dashboard.
+ * A call made from the platform's own app, or anything from before this existed, has
+ * nobody against it — and a call log where the person is always the same account is not
+ * worth reading.
+ */
+export async function PATCH(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const callId = String(body.callId || "").trim();
+  const number = tail(String(body.number || ""));
+  const memberEmail = String(body.memberEmail || "").toLowerCase().trim();
+  if (!callId) return NextResponse.json({ error: "callId required" }, { status: 400 });
+
+  await connectDB();
+
+  // Clearing it is a legitimate correction too — better blank than confidently wrong.
+  if (!memberEmail) {
+    await DialerCallOwner.deleteMany({ callId });
+    return NextResponse.json({ ok: true, cleared: true });
+  }
+
+  const u = await UserModel.findOne({ email: memberEmail }).select("name email role").lean<{ name?: string; role?: string } | null>();
+  if (!u) return NextResponse.json({ error: "Not one of your members" }, { status: 404 });
+  if (!["superadmin", "admin", "pod"].includes(u.role || "")) {
+    return NextResponse.json({ error: "Calls can only be attributed to your own team" }, { status: 400 });
+  }
+
+  await DialerCallOwner.updateOne(
+    { callId },
+    {
+      $set: {
+        callId,
+        number,
+        memberEmail,
+        memberName: u.name || memberEmail.split("@")[0],
+        manual: true,
+        at: new Date(),
+      },
+    },
+    { upsert: true },
+  );
+  return NextResponse.json({ ok: true });
+}

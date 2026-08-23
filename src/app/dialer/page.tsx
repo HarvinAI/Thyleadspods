@@ -30,6 +30,7 @@ type Call = {
   cost: string | null; notes: string | null; call_type: string | null; call_start_time: string | null;
   status: string; call_duration: number; recording_url: string; campaign_name: string | null;
   tags: Tag[]; team: string; creatorName?: string; client?: string;
+  memberEmail?: string; memberName?: string;
 };
 type DialerUser = { first_name: string; last_name: string; email: string; is_active: boolean; phone: string; status: string | null; team: string; virtual_numbers: Array<{ number: number | string; country_code: string; name: string }> };
 type Num = { name: string; number: string; country_code: string; virtual_number_id: string; created_at: string };
@@ -656,6 +657,9 @@ function CallLogsTab({ actorEmail, onCall, softphone }: { actorEmail: string; on
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [dispositions, setDispositions] = useState<{ call_reason: string[]; call_outcome: string[]; call_tag: Tag[] }>({ call_reason: [], call_outcome: [], call_tag: [] });
+  // Our own team, for saying who made a call. The platform cannot tell us — it has one
+  // seat and every call comes back under it.
+  const [members, setMembers] = useState<Array<{ email: string; name: string }>>([]);
   const [busyId, setBusyId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
@@ -674,7 +678,26 @@ function CallLogsTab({ actorEmail, onCall, softphone }: { actorEmail: string; on
       .then((r) => r.json())
       .then((j) => setDispositions({ call_reason: j.call_reason || [], call_outcome: j.call_outcome || [], call_tag: j.call_tag || [] }))
       .catch(() => undefined);
+    fetch("/api/dialer/members", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => setMembers(j.members || []))
+      .catch(() => undefined);
   }, []);
+
+  /** Say who made this call. Kept apart from the disposition writes: it is our record,
+   *  not the platform's, and goes to our own store. */
+  async function setMember(c: Call, memberEmail: string) {
+    const m = members.find((x) => x.email === memberEmail);
+    setCalls((prev) => prev.map((x) => x.id === c.id
+      ? { ...x, memberEmail, memberName: m?.name || "" }
+      : x));
+    try {
+      await fetch("/api/dialer/attribute", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ callId: c.call_id || c.id, number: c.candidate_number, memberEmail }),
+      });
+    } catch { setError("Couldn't save who made that call"); }
+  }
 
   /** Write a field back, and keep the row showing what was chosen even while it saves. */
   async function patch(c: Call, body: Record<string, unknown>, optimistic: Partial<Call>) {
@@ -774,9 +797,21 @@ function CallLogsTab({ actorEmail, onCall, softphone }: { actorEmail: string; on
                         </div>
                       </div>
                     </td>
+                    {/* Who of ours made the call. Editable because the platform has a
+                        single seat and cannot distinguish us, so anything placed outside
+                        this dashboard arrives with nobody against it. */}
                     <td className="px-3 py-2.5">
-                      <p className="text-slate-800">{c.creatorName || userLabel(c.creator)}</p>
-                      <p className="text-[12px] text-slate-400">{c.creator || ""}</p>
+                      <select
+                        value={c.memberEmail || ""}
+                        onChange={(e) => void setMember(c, e.target.value)}
+                        className={`text-[12px] bg-white border border-slate-200 rounded-lg px-2 py-1 max-w-[150px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 ${
+                          c.memberName ? "text-slate-800 font-medium" : "text-slate-400"
+                        }`}
+                        title={c.memberEmail || "Nobody recorded — pick who made this call"}
+                      >
+                        <option value="">Unassigned</option>
+                        {members.map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
+                      </select>
                     </td>
                     <td className="px-3 py-2.5 text-slate-700">{c.virtual_number || "—"}</td>
                     <td className="px-3 py-2.5 text-slate-600">{c.team || "—"}</td>

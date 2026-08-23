@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import AutodialSession from "@/lib/models/autodial-session";
 import { placeCall, listCalls, parseDialerTs, dialerConfigured, type DialerCall } from "@/lib/dialer";
+import { attribute } from "@/lib/dialer-owners";
 
 /**
  * The autodial engine.
@@ -41,7 +42,7 @@ type Contact = {
   durationMinutes: number; dialledAt: Date | null; error: string;
 };
 type Session = {
-  sessionId: string; userEmail: string; virtualNumber?: string; contacts: Contact[];
+  sessionId: string; userEmail: string; createdBy?: string; virtualNumber?: string; contacts: Contact[];
   gapSeconds: number; status: string; cursor: number; inFlightIndex: number;
   inFlightSince?: Date | null; nextDialAt?: Date | null;
 };
@@ -149,6 +150,9 @@ async function advance(sessionDoc: Session): Promise<void> {
     virtualNumber: s.virtualNumber || undefined,
     name: contact.name || undefined,
   });
+
+  // Credit the person who set the session running, not the shared calling seat.
+  if (s.createdBy) void attribute({ number: contact.number, actor: s.createdBy });
 
   if (!res.ok) {
     await AutodialSession.updateOne({ sessionId: s.sessionId }, {
