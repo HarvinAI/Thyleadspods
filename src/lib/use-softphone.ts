@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toE164 } from "@/lib/dialer-number";
 
 /**
  * The browser softphone.
@@ -303,17 +304,23 @@ export function useSoftphone(actorEmail: string) {
 
   const dial = useCallback(async (number: string, name?: string, virtualNumber?: string) => {
     if (!phoneRef.current) return { ok: false, error: "Calling is not connected in this browser." };
+    // The SDK rejects anything that is not already E.164, so normalise before it can.
+    const e164 = toE164(number);
     try {
-      setCall({ number, name, startedAt: Date.now(), direction: "out" });
+      setCall({ number: e164, name, startedAt: Date.now(), direction: "out" });
       setMuted(false);
       setHeld(false);
       setState("calling");
-      await phoneRef.current.makeCall(number, virtualNumber);
+      await phoneRef.current.makeCall(e164, virtualNumber);
       return { ok: true };
     } catch (e) {
       setState("ready");
       setCall(null);
-      return { ok: false, error: e instanceof Error ? e.message : "Could not place the call" };
+      // The SDK's own message names the actual problem — a malformed number, a missing
+      // outbound-calling permission, an expired token. Passing it through beats replacing
+      // all of them with one unhelpful sentence.
+      const msg = e instanceof Error && e.message ? e.message : String((e as { detail?: string })?.detail || "");
+      return { ok: false, error: msg || "Could not place the call" };
     }
   }, []);
 

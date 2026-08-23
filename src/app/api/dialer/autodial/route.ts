@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import AutodialSession from "@/lib/models/autodial-session";
 import { newSessionId } from "@/lib/autodial";
 import { defaultDialerUser, dialerConfigured } from "@/lib/dialer";
+import { toE164 } from "@/lib/dialer-number";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 25;
@@ -56,9 +57,11 @@ export async function POST(req: NextRequest) {
   const raw = Array.isArray(body.contacts) ? body.contacts : [];
 
   const contacts = raw
+    // Normalised on the way in, so a pasted list of bare ten-digit numbers dials rather
+    // than failing one contact at a time.
     .map((c: { name?: string; number?: string }) => ({
       name: String(c?.name || "").trim(),
-      number: String(c?.number || "").replace(/[^\d+]/g, "").trim(),
+      number: toE164(String(c?.number || "")),
     }))
     .filter((c: { number: string }) => c.number.length >= 8)
     .slice(0, MAX_CONTACTS);
