@@ -204,11 +204,14 @@ export function useSoftphone(actorEmail: string) {
         },
       };
 
-      // Ending the call when the tab goes away is the polite default: a softphone the
-      // user cannot see is a call the far end is still on.
+      // Both navigation hooks are OFF on purpose. The SDK treats any navigation as a
+      // reason to hang up and log out, which in a single-page app means moving from the
+      // Dialer to the Inbox killed a live call. A call is not a property of the screen it
+      // was started on. A real page unload still tears everything down — the SDK does that
+      // unconditionally — which covers the case these options exist for.
       await phone.start(listeners, { remote: remoteRef.current, local: localRef.current }, {
-        endSessionOnNavigate: true,
-        logoutOnNavigate: true,
+        endSessionOnNavigate: false,
+        logoutOnNavigate: false,
       });
 
       phoneRef.current = phone;
@@ -223,9 +226,12 @@ export function useSoftphone(actorEmail: string) {
   useEffect(() => { void connect(); }, [connect]);
 
   useEffect(() => () => {
-    // Leaving the page should not leave a registration — or a ringtone — behind.
+    // A ringtone must never outlive its component. The softphone itself is deliberately
+    // NOT logged out here: this hook is mounted once for the whole session, so the only
+    // thing that unmounts it is the app going away, and the browser reclaims the
+    // registration then anyway. Logging out on unmount is what used to drop a call the
+    // moment somebody changed tabs.
     try { ringerRef.current?.stop(); } catch { /* nothing to stop */ }
-    try { phoneRef.current?.logout(); } catch { /* nothing useful to do on teardown */ }
   }, []);
 
   /** Answer a call that is ringing here. */

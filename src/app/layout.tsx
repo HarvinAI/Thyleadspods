@@ -6,6 +6,7 @@ import { PodProvider } from "@/lib/pod-context";
 import { DataProvider } from "@/lib/data-context";
 import { NotificationProvider } from "@/lib/notification-context";
 import { SidebarProvider } from "@/lib/sidebar-context";
+import { SoftphoneProvider } from "@/lib/softphone-context";
 import AppShell from "@/components/app-shell";
 import GoogleOAuthWrapper from "@/components/google-oauth-wrapper";
 import MobileBlocker from "@/components/mobile-blocker";
@@ -52,7 +53,9 @@ export default function RootLayout({
             <NotificationProvider>
               <DataProvider>
                 <SidebarProvider>
-                  <AppShell>{children}</AppShell>
+                  <SoftphoneProvider>
+                    <AppShell>{children}</AppShell>
+                  </SoftphoneProvider>
                 </SidebarProvider>
               </DataProvider>
             </NotificationProvider>
