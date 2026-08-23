@@ -32,6 +32,28 @@ function callable(raw: string): string {
   return toE164(String(raw || "").split(/ext/i)[0]);
 }
 
+/**
+ * Some meeting records have the person and the job title in each other's fields.
+ *
+ * 29 of the 874 callable rows, almost all from one client's import — the contactName is
+ * "Chief Marketing Officer" and the contactTitle is "Somish Kakadiya". Passed through
+ * faithfully, the dialer would tell you that you are calling a job title.
+ *
+ * Corrected only when the evidence is one-sided: the name reads as a title AND the title
+ * does not. Where both look like titles, or neither does, the record is left exactly as
+ * stored — guessing at ambiguous rows would corrupt the 784 that are already right.
+ *
+ * This is a fix for display, not for the data. The underlying records still need mending
+ * at the source.
+ */
+const TITLE_WORDS = /\b(chief|head|director|vp|vice president|president|manager|lead|specialist|officer|founder|owner|ceo|cto|cfo|cmo|coo|cdo|cio|avp|svp|gm|dgm|agm|analyst|engineer|executive|partner|principal|associate|consultant|architect|procurement|finance|operations)\b/i;
+
+function unswap(name: string, role: string): { name: string; role: string } {
+  const nameIsTitle = TITLE_WORDS.test(name);
+  const roleIsTitle = TITLE_WORDS.test(role);
+  return nameIsTitle && !roleIsTitle && role.trim() ? { name: role, role: name } : { name, role };
+}
+
 async function fromMeetings(clientName: string): Promise<Row[]> {
   const q: Record<string, unknown> = { contactNumber: { $nin: ["", null] } };
   if (clientName) q.clientName = clientName;
@@ -47,10 +69,11 @@ async function fromMeetings(clientName: string): Promise<Row[]> {
     const number = callable(r.contactNumber || "");
     if (!number || seen.has(number)) continue;
     seen.add(number);
+    const fixed = unswap((r.contactName || "").trim(), (r.contactTitle || "").trim());
     out.push({
-      name: (r.contactName || "").trim(),
+      name: fixed.name,
       number,
-      role: (r.contactTitle || "").trim(),
+      role: fixed.role,
       company: (r.companyName || "").trim(),
       source: r.clientName || "",
     });
