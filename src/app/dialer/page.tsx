@@ -443,80 +443,188 @@ function Dropdown({ label, value, options, onChange, disabled, hint }: {
 /**
  * Call volume over the period.
  *
- * Drawn as SVG rather than pulled in as a chart library: three series over at most a few
- * hundred points does not justify a dependency, and this way the line inherits the app's
- * own colours instead of a library's defaults.
+ * Drawn by hand rather than pulled in as a chart library: three series over at most a few
+ * hundred points does not justify a dependency, and the lines carry the product's own
+ * colours instead of a library's defaults.
+ *
+ * Sized from the container it is actually in, measured rather than assumed. A viewBox
+ * stretched to fit distorts stroke widths along one axis, which is the kind of thing that
+ * looks subtly wrong without anyone being able to say why.
  */
 function CallVolumeChart({ series }: { series: DashSeries[] }) {
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(960);
   const [hover, setHover] = useState<number | null>(null);
-  if (series.length === 0) {
-    return <div className="bg-white border border-slate-200 rounded-xl"><Empty text="No calls in this period." /></div>;
-  }
-  const W = 1000, H = 260, padL = 40, padR = 16, padT = 16, padB = 30;
-  const max = Math.max(5, ...series.map((s) => s.total));
-  const step = series.length > 1 ? (W - padL - padR) / (series.length - 1) : 0;
-  const x = (i: number) => padL + i * step;
-  const y = (v: number) => padT + (H - padT - padB) * (1 - v / max);
-  const path = (key: keyof DashSeries) => series.map((s, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(Number(s[key]) || 0).toFixed(1)}`).join(" ");
-  const ticks = Array.from({ length: 5 }, (_, i) => Math.round((max / 4) * i));
-  const lines = [
+
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(320, entry.contentRect.width)));
+    ro.observe(el);
+    setWidth(Math.max(320, el.clientWidth));
+    return () => ro.disconnect();
+  }, []);
+
+  const LINES = [
     { key: "total" as const, color: "#6366f1", label: "Total" },
     { key: "answered" as const, color: "#22c55e", label: "Answered" },
     { key: "unanswered" as const, color: "#d946ef", label: "Unanswered" },
   ];
+
+  const H = 300, padL = 44, padR = 20, padT = 18, padB = 34;
+  const plotW = Math.max(1, width - padL - padR);
+  const plotH = H - padT - padB;
+
+  // Round the top of the axis up to something a person would choose, so the labels read
+  // 0/10/20/30 rather than 0/8/16/23/31.
+  const peak = Math.max(1, ...series.map((s) => s.total));
+  const step = niceStep(peak / 4);
+  const max = Math.max(step, Math.ceil(peak / step) * step);
+  const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step);
+
+  const x = (i: number) => series.length <= 1 ? padL + plotW / 2 : padL + (i * plotW) / (series.length - 1);
+  const y = (v: number) => padT + plotH * (1 - v / max);
+  const line = (key: keyof DashSeries) =>
+    series.map((s, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(Number(s[key]) || 0).toFixed(1)}`).join(" ");
+  const area = (key: keyof DashSeries) =>
+    series.length === 0 ? "" : `${line(key)} L${x(series.length - 1).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z`;
+
+  // Enough date labels to orient by, never so many that they collide.
+  const maxLabels = Math.max(2, Math.min(series.length, Math.floor(plotW / 110)));
+  const labelIdx = series.length <= maxLabels
+    ? series.map((_, i) => i)
+    : Array.from({ length: maxLabels }, (_, i) => Math.round((i * (series.length - 1)) / (maxLabels - 1)));
+
   const hovered = hover !== null ? series[hover] : null;
+  // The tooltip flips to the other side of the cursor near the right edge, so it is never
+  // clipped by the card.
+  const tipLeft = hover !== null && x(hover) > width - 190;
+
+  function onMove(e: React.MouseEvent<SVGSVGElement>) {
+    if (series.length === 0) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const px = e.clientX - box.left;
+    if (series.length === 1) { setHover(0); return; }
+    const i = Math.round(((px - padL) / plotW) * (series.length - 1));
+    setHover(Math.max(0, Math.min(series.length - 1, i)));
+  }
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-4">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-[14px] text-slate-700">Call volume</p>
-        <div className="flex items-center gap-3">
-          {lines.map((l) => (
-            <span key={l.key} className="inline-flex items-center gap-1.5 text-[11.5px] text-slate-500">
+    <div className="bg-white border border-slate-200 rounded-xl">
+      <div className="px-5 pt-4 flex items-center justify-between gap-3 flex-wrap">
+        <p className="text-[14px] font-semibold text-slate-800">Call volume</p>
+        <div className="flex items-center gap-4">
+          {LINES.map((l) => (
+            <span key={l.key} className="inline-flex items-center gap-1.5 text-[12px] text-slate-500">
               <span className="w-2.5 h-2.5 rounded-full" style={{ background: l.color }} /> {l.label}
             </span>
           ))}
         </div>
       </div>
-      <div className="relative mt-3 overflow-x-auto">
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[520px]" style={{ height: 260 }}
-             onMouseLeave={() => setHover(null)}>
-          {ticks.map((t) => (
-            <g key={t}>
-              <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="#e2e8f0" strokeWidth={1} />
-              <text x={padL - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill="#94a3b8">{t}</text>
-            </g>
-          ))}
-          {lines.map((l) => (
-            <path key={l.key} d={path(l.key)} fill="none" stroke={l.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-          ))}
-          {series.map((s, i) => (
-            <g key={s.date}>
-              {lines.map((l) => <circle key={l.key} cx={x(i)} cy={y(Number(s[l.key]) || 0)} r={hover === i ? 4 : 2.5} fill={l.color} />)}
-              <rect x={x(i) - step / 2} y={padT} width={Math.max(step, 8)} height={H - padT - padB} fill="transparent" onMouseEnter={() => setHover(i)} />
-            </g>
-          ))}
-          {series.length > 0 && (
-            <>
-              <text x={padL} y={H - 8} fontSize={11} fill="#94a3b8">{series[0].date}</text>
-              {series.length > 1 && <text x={W - padR} y={H - 8} textAnchor="end" fontSize={11} fill="#94a3b8">{series[series.length - 1].date}</text>}
-            </>
-          )}
-        </svg>
-        {hovered && (
-          <div className="absolute top-0 right-0 bg-white border border-slate-200 rounded-lg shadow px-3 py-2 text-[11.5px]">
-            <p className="font-semibold text-slate-800">{hovered.date}</p>
-            {lines.map((l) => (
-              <p key={l.key} className="text-slate-600 tabular-nums">
-                <span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ background: l.color }} />
-                {l.label}: {Number(hovered[l.key]) || 0}
-              </p>
+
+      {series.length === 0 ? (
+        <Empty text="No calls in this period." />
+      ) : (
+        <div ref={boxRef} className="relative px-2 pb-2">
+          <svg
+            width={width}
+            height={H}
+            className="block select-none"
+            onMouseMove={onMove}
+            onMouseLeave={() => setHover(null)}
+          >
+            <defs>
+              {LINES.map((l) => (
+                <linearGradient key={l.key} id={`vol-${l.key}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={l.color} stopOpacity={0.16} />
+                  <stop offset="100%" stopColor={l.color} stopOpacity={0} />
+                </linearGradient>
+              ))}
+            </defs>
+
+            {ticks.map((t) => (
+              <g key={t}>
+                <line x1={padL} x2={width - padR} y1={y(t)} y2={y(t)} stroke="#eef2f6" strokeWidth={1} />
+                <text x={padL - 10} y={y(t) + 4} textAnchor="end" fontSize={11} fill="#94a3b8">{t}</text>
+              </g>
             ))}
-          </div>
-        )}
-      </div>
+
+            {/* A guideline under the cursor makes it obvious which day is being read. */}
+            {hover !== null && (
+              <line x1={x(hover)} x2={x(hover)} y1={padT} y2={padT + plotH} stroke="#cbd5e1" strokeWidth={1} strokeDasharray="3 3" />
+            )}
+
+            {LINES.map((l) => <path key={`a-${l.key}`} d={area(l.key)} fill={`url(#vol-${l.key})`} />)}
+            {LINES.map((l) => (
+              <path key={l.key} d={line(l.key)} fill="none" stroke={l.color} strokeWidth={2.25} strokeLinejoin="round" strokeLinecap="round" />
+            ))}
+
+            {series.map((s, i) => (
+              <g key={s.date}>
+                {LINES.map((l) => (
+                  <circle
+                    key={l.key}
+                    cx={x(i)}
+                    cy={y(Number(s[l.key]) || 0)}
+                    r={hover === i ? 4.5 : 3}
+                    fill="#fff"
+                    stroke={l.color}
+                    strokeWidth={hover === i ? 2.5 : 2}
+                  />
+                ))}
+              </g>
+            ))}
+
+            {labelIdx.map((i) => (
+              <text
+                key={i}
+                x={x(i)}
+                y={H - 12}
+                textAnchor={i === 0 ? "start" : i === series.length - 1 ? "end" : "middle"}
+                fontSize={11}
+                fill="#94a3b8"
+              >
+                {shortDay(series[i].date)}
+              </text>
+            ))}
+          </svg>
+
+          {hovered && (
+            <div
+              className="pointer-events-none absolute top-6 bg-white border border-slate-200 rounded-xl shadow-lg px-3 py-2 text-[12px] min-w-[150px]"
+              style={tipLeft ? { right: width - x(hover!) + 12 } : { left: x(hover!) + 12 }}
+            >
+              <p className="font-semibold text-slate-800">{shortDay(hovered.date, true)}</p>
+              {LINES.map((l) => (
+                <p key={l.key} className="text-slate-600 tabular-nums mt-0.5">
+                  <span className="inline-block w-2 h-2 rounded-full mr-1.5 align-middle" style={{ background: l.color }} />
+                  {l.label}: <span className="font-semibold text-slate-800">{Number(hovered[l.key]) || 0}</span>
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
+}
+
+/** 1, 2, 5, 10, 20, 50… — the steps people actually count in. */
+function niceStep(raw: number): number {
+  const n = Math.max(1, raw);
+  const mag = Math.pow(10, Math.floor(Math.log10(n)));
+  const scaled = n / mag;
+  const nice = scaled <= 1 ? 1 : scaled <= 2 ? 2 : scaled <= 5 ? 5 : 10;
+  return nice * mag;
+}
+
+/** "20 Aug" on the axis; the tooltip gets the year too. */
+function shortDay(iso: string, withYear = false): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (!Number.isFinite(d.getTime())) return iso;
+  return d.toLocaleDateString("en-IN", {
+    day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}), timeZone: "UTC",
+  });
 }
 
 function Stat({ icon: Icon, label, value, tone }: { icon: React.ComponentType<{ size?: number }>; label: string; value: string; tone: string }) {
@@ -892,12 +1000,12 @@ function Recording({ url, minutes }: { url: string; minutes: number }) {
       <button
         onClick={toggle}
         title={playing ? "Pause" : "Play recording"}
-        className="w-7 h-7 shrink-0 rounded-full grid place-items-center bg-[#C94C1E]/10 text-[#C94C1E] hover:bg-[#C94C1E]/20 transition-colors"
+        className="w-7 h-7 shrink-0 rounded-full grid place-items-center bg-[#6800FF]/10 text-[#6800FF] hover:bg-[#6800FF]/20 transition-colors"
       >
         {playing ? <Pause size={12} /> : <PlayIcon size={12} className="ml-px" />}
       </button>
       <div onClick={seek} className="w-20 h-1.5 rounded-full bg-slate-200 cursor-pointer overflow-hidden" title="Seek">
-        <div className="h-full rounded-full bg-[#C94C1E] transition-[width] duration-150" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-[#6800FF] transition-[width] duration-150" style={{ width: `${pct}%` }} />
       </div>
       <span className="text-[11px] tabular-nums text-slate-400 w-8">{clock(at > 0 ? at : length)}</span>
       <a
@@ -906,7 +1014,7 @@ function Recording({ url, minutes }: { url: string; minutes: number }) {
         rel="noreferrer"
         download
         title="Download recording"
-        className="p-1 rounded text-slate-300 hover:text-[#C94C1E] transition-colors"
+        className="p-1 rounded text-slate-300 hover:text-[#6800FF] transition-colors"
       >
         <Download size={12} />
       </a>
