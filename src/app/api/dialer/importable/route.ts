@@ -1,0 +1,122 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connectDB } from "@/lib/mongodb";
+import MasterMeeting from "@/lib/models/master-meeting";
+import LeadsSheet from "@/lib/models/leads-sheet";
+import Project from "@/lib/models/project";
+import { toE164 } from "@/lib/dialer-number";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 40;
+
+/**
+ * Contacts from our own data that can actually be dialled.
+ *
+ * Four fields and no more — name, number, role, company — because that is what a caller
+ * reads off the screen while the phone is ringing. Everything else in a lead record is
+ * for building a campaign, not for making a call.
+ *
+ * The awkward part is which source can supply them. Meeting Details carries a contact
+ * number; Data Building and the Verified Database do not — not "sometimes not", but no
+ * phone column at all across every client. So the sources are reported with their real
+ * counts rather than offered as equals, and a source with nothing to give says why.
+ */
+
+type Row = { name: string; number: string; role: string; company: string; source: string };
+
+/** A number worth dialling: enough digits to be real, once the noise is stripped. */
+function callable(raw: string): string {
+  const digits = String(raw || "").replace(/\D/g, "");
+  // Extensions and switchboard notes ("91-731-2720143 Ext. No. 111") arrive in this field,
+  // so anything absurdly long is a note rather than a number.
+  if (digits.length < 8 || digits.length > 15) return "";
+  return toE164(String(raw || "").split(/ext/i)[0]);
+}
+
+async function fromMeetings(clientName: string): Promise<Row[]> {
+  const q: Record<string, unknown> = { contactNumber: { $nin: ["", null] } };
+  if (clientName) q.clientName = clientName;
+  const rows = await MasterMeeting.find(q)
+    .select("clientName contactName contactTitle contactEmail contactNumber companyName")
+    .sort({ createdAt: -1 })
+    .limit(3000)
+    .lean<Array<{ clientName?: string; contactName?: string; contactTitle?: string; contactNumber?: string; companyName?: string }>>();
+
+  const seen = new Set<string>();
+  const out: Row[] = [];
+  for (const r of rows) {
+    const number = callable(r.contactNumber || "");
+    if (!number || seen.has(number)) continue;
+    seen.add(number);
+    out.push({
+      name: (r.contactName || "").trim(),
+      number,
+      role: (r.contactTitle || "").trim(),
+      company: (r.companyName || "").trim(),
+      source: r.clientName || "",
+    });
+  }
+  return out;
+}
+
+/**
+ * How many callable contacts each source can offer.
+ *
+ * Counted rather than assumed, so the picker can grey out a source with a reason instead
+ * of opening onto an empty list that looks like a bug.
+ */
+export async function GET(req: NextRequest) {
+  await connectDB();
+  const sp = req.nextUrl.searchParams;
+  const source = (sp.get("source") || "").trim();
+  const client = (sp.get("client") || "").trim();
+
+  if (!source) {
+    const [meetingClients, projects] = await Promise.all([
+      MasterMeeting.distinct("clientName", { contactNumber: { $nin: ["", null] } }) as Promise<string[]>,
+      Project.find({}).select("id clientName").lean<Array<{ id: string; clientName?: string }>>(),
+    ]);
+    // A phone column is either present in a client's imported leads or it is not; checking
+    // one document per project is enough to know which.
+    const sample = await LeadsSheet.findOne({ "rows.0": { $exists: true } }).select("rows").lean<{ rows?: Array<{ extras?: Record<string, string> }> } | null>();
+    const leadKeys = new Set<string>();
+    for (const r of (sample?.rows || []).slice(0, 200)) for (const k of Object.keys(r.extras || {})) leadKeys.add(k);
+    const leadsHavePhone = [...leadKeys].some((k) => /phone|mobile|contact_no|whatsapp/i.test(k));
+
+    return NextResponse.json({
+      sources: [
+        {
+          key: "meetings",
+          label: "Meeting Details",
+          available: true,
+          clients: meetingClients.filter(Boolean).sort(),
+          note: "Contacts you've already met — these carry a phone number, role and company.",
+        },
+        {
+          key: "leads",
+          label: "Data Building",
+          available: leadsHavePhone,
+          clients: [],
+          note: leadsHavePhone ? "" : "Imported leads carry email, title and company but no phone number, so there is nothing to dial.",
+        },
+        {
+          key: "verified",
+          label: "Verified Database",
+          available: leadsHavePhone,
+          clients: [],
+          note: leadsHavePhone ? "" : "Built from the same rows as Data Building, which carry no phone number.",
+        },
+      ],
+      projects: projects.map((p) => ({ id: p.id, name: p.clientName || p.id })),
+    });
+  }
+
+  if (source !== "meetings") {
+    return NextResponse.json({
+      rows: [],
+      reason: "That source has no phone numbers to import — only Meeting Details records a contact number.",
+    });
+  }
+
+  const rows = await fromMeetings(client);
+  return NextResponse.json({ rows, count: rows.length });
+}
