@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { placeCall, defaultDialerUser, dialerConfigured, listUsers } from "@/lib/dialer";
 import { toE164 } from "@/lib/dialer-number";
+import { attribute } from "@/lib/dialer-owners";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 25;
@@ -36,5 +37,7 @@ export async function POST(req: NextRequest) {
 
   const res = await placeCall({ userEmail: from, number, name: name || undefined });
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  // Remember which of our people placed it — the platform only ever reports its one seat.
+  if (actor) void attribute({ number, actor });
   return NextResponse.json({ ok: true, from, number });
 }
