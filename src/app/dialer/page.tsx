@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth-context";
 import { hasTabAccess } from "@/lib/admin-tabs";
 import { PageLoader } from "@/components/page-loader";
 import { useSoftphone } from "@/lib/use-softphone";
+import { useSharedSoftphone } from "@/lib/softphone-context";
 import { toE164, looksDialable } from "@/lib/dialer-number";
 import {
   Phone, PhoneCall, Users, ListChecks, Hash, LayoutDashboard,
@@ -113,9 +114,9 @@ export default function DialerPage() {
   // who you are talking to. Dropped after an hour so a forgotten call cannot haunt the
   // tab forever.
   const [active, setActive] = useState<ActiveCall | null>(null);
-  // Audio lives here rather than in a call panel that comes and goes — a media element
-  // that unmounts mid-call takes the sound with it.
-  const softphone = useSoftphone(user?.email || "");
+  // Shared with the rest of the app rather than owned here, so leaving this page does not
+  // take the call with it. The provider also owns the audio elements and the call panel.
+  const softphone = useSharedSoftphone();
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem(ACTIVE_CALL_KEY);
@@ -158,8 +159,8 @@ export default function DialerPage() {
         </div>
         {configured && (
           <div className="flex items-center gap-2">
-            <SoftphoneBadge phone={softphone} actorEmail={user.email} />
-            <DialPad actorEmail={user.email} onCall={setActive} softphone={softphone} />
+            {softphone && <SoftphoneBadge phone={softphone} actorEmail={user.email} />}
+            <DialPad actorEmail={user.email} onCall={setActive} softphone={softphone ?? undefined} />
           </div>
         )}
       </div>
@@ -187,7 +188,7 @@ export default function DialerPage() {
       {configured !== false && (
         <>
           {tab === "dashboard" && <DashboardTab />}
-          {tab === "calls" && <CallLogsTab actorEmail={user.email} onCall={setActive} softphone={softphone} />}
+          {tab === "calls" && <CallLogsTab actorEmail={user.email} onCall={setActive} softphone={softphone ?? undefined} />}
           {tab === "autodial" && <AutodialTab actorEmail={user.email} />}
           {tab === "lists" && <ContactListsTab actorEmail={user.email} />}
           {tab === "users" && <UsersTab />}
@@ -195,22 +196,15 @@ export default function DialerPage() {
         </>
       )}
 
-      {/* The SDK writes the far end into `remote`; `local` is its own microphone monitor.
-          Hidden, but present for the whole session. */}
-      <audio ref={softphone.remoteRef} id="sip-remote-audio" autoPlay className="hidden" />
-      <audio ref={softphone.localRef} id="sip-local-audio" muted className="hidden" />
-
-      {/* A softphone call has real state and real controls, so it gets its own panel. The
-          polled one remains for calls placed the network way. */}
-      {softphone.busy && softphone.call ? (
-        <SoftphonePanel phone={softphone} />
-      ) : active ? (
+      {/* The softphone's own panel is rendered by the app shell so it survives leaving this
+          page. This one is for calls placed the network way, which only happen from here. */}
+      {!softphone?.busy && active && (
         <ActiveCallPanel
           call={active}
           onClose={() => setActive(null)}
           onAnswered={(at) => setActive((c) => (c && !c.answeredAt ? { ...c, answeredAt: at } : c))}
         />
-      ) : null}
+      )}
     </div>
   );
 }
@@ -972,168 +966,6 @@ function TagCell({ selected, all, onChange, disabled }: { selected: Tag[]; all: 
   );
 }
 
-const KEYPAD = [
-  { d: "1", l: "" }, { d: "2", l: "ABC" }, { d: "3", l: "DEF" },
-  { d: "4", l: "GHI" }, { d: "5", l: "JKL" }, { d: "6", l: "MNO" },
-  { d: "7", l: "PQRS" }, { d: "8", l: "TUV" }, { d: "9", l: "WXYZ" },
-  { d: "*", l: "" }, { d: "0", l: "+" }, { d: "#", l: "" },
-];
-
-type Phone = ReturnType<typeof useSoftphone>;
-
-/**
- * Whether this browser can carry a call.
- *
- * Worth showing rather than hiding: the difference between a call you can hear and one
- * that rings your handset is the single most confusing thing about this product, and the
- * user should be able to see which one they are about to get.
- */
-function SoftphoneBadge({ phone, actorEmail }: { phone: Phone; actorEmail: string }) {
-  if (phone.state === "idle") {
-    return (
-      <a
-        href={`/api/dialer/oauth/start?actor=${encodeURIComponent(actorEmail)}`}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"
-        title="Authorise this browser to make and receive calls with audio"
-      >
-        <Headphones size={13} /> Enable browser calling
-      </a>
-    );
-  }
-  if (phone.state === "connecting") {
-    return <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-400"><Loader2 size={12} className="animate-spin" /> Connecting audio…</span>;
-  }
-  if (phone.state === "error") {
-    return (
-      <button onClick={() => void phone.retry()} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg" title={phone.error}>
-        <AlertTriangle size={12} /> Audio unavailable — retry
-      </button>
-    );
-  }
-  return (
-    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg" title={`Calls will play in this browser as ${phone.connectedAs}`}>
-      <Headphones size={13} /> Audio ready
-    </span>
-  );
-}
-
-/**
- * A call the browser is actually carrying.
- *
- * Everything the polled panel could not offer: the timer starts on the SDK's own connect
- * event rather than an estimate, and hang up, mute and hold are real because there is a
- * session object to act on.
- */
-function SoftphonePanel({ phone }: { phone: Phone }) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  const call = phone.call;
-  if (!call) return null;
-
-  // An unanswered incoming call is a question, not a status. It gets its own panel with
-  // the two answers on it, rather than the on-call controls which do not apply yet.
-  if (phone.state === "incoming") {
-    return (
-      <div className="fixed z-[80] bottom-5 right-5 w-[min(340px,92vw)] rounded-2xl bg-slate-900 text-white shadow-2xl border border-slate-800 overflow-hidden">
-        <div className="px-4 py-4">
-          <div className="flex items-start gap-3">
-            <span className="w-11 h-11 rounded-full grid place-items-center shrink-0 bg-emerald-500 animate-pulse">
-              <PhoneIncoming size={19} />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Incoming call</p>
-              <p className="text-[17px] font-bold truncate mt-0.5">{call.name || call.number || "Unknown number"}</p>
-              {call.name && <p className="text-[12.5px] text-slate-400 truncate">{call.number}</p>}
-            </div>
-          </div>
-          {/* If declining fails the panel says so rather than closing and leaving the
-              phone ringing, which is how the first version hid the problem. */}
-          {phone.error && <p className="mt-3 text-[11.5px] text-rose-300">{phone.error}</p>}
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <button
-              onClick={() => void phone.decline()}
-              className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-700 text-[13px] font-bold transition-colors"
-            >
-              <PhoneOff size={15} /> Decline
-            </button>
-            <button
-              onClick={() => void phone.answer()}
-              className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-[13px] font-bold transition-colors"
-            >
-              <Phone size={15} /> Answer
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const talk = call.answeredAt ? Math.max(0, Math.floor((now - call.answeredAt) / 1000)) : 0;
-  const clock = `${String(Math.floor(talk / 60)).padStart(2, "0")}:${String(talk % 60).padStart(2, "0")}`;
-  const connected = phone.state === "on-call";
-  const label = connected ? "On the call" : phone.state === "calling" ? "Calling…" : "Ringing…";
-
-  return (
-    <div className="fixed z-[80] bottom-5 right-5 w-[min(340px,92vw)] rounded-2xl bg-slate-900 text-white shadow-2xl border border-slate-800 overflow-hidden">
-      <div className="px-4 py-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className={`text-[10px] font-bold uppercase tracking-wider ${connected ? "text-emerald-400" : "text-amber-400"}`}>{label}</p>
-            <p className="text-[17px] font-bold truncate mt-0.5">{call.name || call.number}</p>
-            {call.name && <p className="text-[12.5px] text-slate-400 truncate">{call.number}</p>}
-          </div>
-          <span className={`w-9 h-9 rounded-full grid place-items-center shrink-0 ${connected ? "bg-emerald-500" : "bg-amber-500 animate-pulse"}`}>
-            <PhoneCall size={16} />
-          </span>
-        </div>
-
-        <p className="mt-3 text-[13px] tabular-nums text-slate-300">{connected ? clock : "—"}</p>
-        {phone.held && <p className="text-[11.5px] text-amber-300 mt-1">On hold</p>}
-
-        <div className="mt-3.5 flex items-center gap-2">
-          <button
-            onClick={() => void phone.toggleMute()}
-            disabled={!connected}
-            className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors disabled:opacity-40 ${
-              phone.muted ? "bg-white text-slate-900" : "bg-slate-800 hover:bg-slate-700 text-white"
-            }`}
-          >
-            {phone.muted ? <MicOff size={13} /> : <Mic size={13} />} {phone.muted ? "Unmute" : "Mute"}
-          </button>
-          <button
-            onClick={() => void phone.toggleHold()}
-            disabled={!connected}
-            className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-colors disabled:opacity-40 ${
-              phone.held ? "bg-white text-slate-900" : "bg-slate-800 hover:bg-slate-700 text-white"
-            }`}
-          >
-            <Pause size={13} /> {phone.held ? "Resume" : "Hold"}
-          </button>
-        </div>
-
-        <button
-          onClick={() => void phone.hangUp()}
-          className="mt-2 w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-[13px] font-bold transition-colors"
-        >
-          <PhoneOff size={15} /> End call
-        </button>
-
-        {/* A browser can stall a media element for reasons that have nothing to do with
-            the call — a tab sleeping, an output device changing. One button to re-attach
-            the audio beats ending a live call and dialling again. */}
-        {connected && (
-          <button
-            onClick={() => phone.restoreAudio()}
-            className="mt-1.5 w-full py-1.5 text-[11.5px] font-semibold text-slate-400 hover:text-white transition-colors"
-          >
-            Can&apos;t hear them? Reconnect audio
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 const ACTIVE_CALL_KEY = "dialer.activeCall";
 
 export type ActiveCall = { number: string; name?: string; from: string; startedAt: number; answeredAt?: number };
@@ -1252,6 +1084,52 @@ function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onCl
         {phase === "ended" ? "Close" : "Hide"}
       </button>
     </div>
+  );
+}
+
+
+const KEYPAD = [
+  { d: "1", l: "" }, { d: "2", l: "ABC" }, { d: "3", l: "DEF" },
+  { d: "4", l: "GHI" }, { d: "5", l: "JKL" }, { d: "6", l: "MNO" },
+  { d: "7", l: "PQRS" }, { d: "8", l: "TUV" }, { d: "9", l: "WXYZ" },
+  { d: "*", l: "" }, { d: "0", l: "+" }, { d: "#", l: "" },
+];
+
+type Phone = ReturnType<typeof useSoftphone>;
+
+/**
+ * Whether this browser can carry a call.
+ *
+ * Worth showing rather than hiding: the difference between a call you can hear and one
+ * that rings your handset is the single most confusing thing about this product, and the
+ * user should be able to see which one they are about to get.
+ */
+function SoftphoneBadge({ phone, actorEmail }: { phone: Phone; actorEmail: string }) {
+  if (phone.state === "idle") {
+    return (
+      <a
+        href={`/api/dialer/oauth/start?actor=${encodeURIComponent(actorEmail)}`}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"
+        title="Authorise this browser to make and receive calls with audio"
+      >
+        <Headphones size={13} /> Enable browser calling
+      </a>
+    );
+  }
+  if (phone.state === "connecting") {
+    return <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-400"><Loader2 size={12} className="animate-spin" /> Connecting audio…</span>;
+  }
+  if (phone.state === "error") {
+    return (
+      <button onClick={() => void phone.retry()} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg" title={phone.error}>
+        <AlertTriangle size={12} /> Audio unavailable — retry
+      </button>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg" title={`Calls will play in this browser as ${phone.connectedAs}`}>
+      <Headphones size={13} /> Audio ready
+    </span>
   );
 }
 
