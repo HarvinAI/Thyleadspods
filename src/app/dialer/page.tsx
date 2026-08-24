@@ -1964,7 +1964,7 @@ function ContactListsTab({ actorEmail }: { actorEmail: string }) {
                   <td className="px-3 py-2 text-right tabular-nums">{(l.assigned_contacts || 0).toLocaleString()}</td>
                   <td className="px-3 py-2 text-slate-500">{when(l.created_at)}</td>
                   <td className="px-3 py-2 text-right">
-                    <DeleteList listId={l.list_id} title={l.title} onDone={load} />
+                    <DeleteList listId={l.list_id} title={l.title} actorEmail={actorEmail} onDone={load} />
                   </td>
                 </tr>
               ))}
@@ -1978,7 +1978,7 @@ function ContactListsTab({ actorEmail }: { actorEmail: string }) {
   );
 }
 
-function DeleteList({ listId, title, onDone }: { listId: string; title: string; onDone: () => void }) {
+function DeleteList({ listId, title, actorEmail, onDone }: { listId: string; title: string; actorEmail: string; onDone: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   if (!confirming) {
@@ -1990,7 +1990,7 @@ function DeleteList({ listId, title, onDone }: { listId: string; title: string; 
         disabled={busy}
         onClick={async () => {
           setBusy(true);
-          await fetch(`/api/dialer/contact-lists?listId=${encodeURIComponent(listId)}`, { method: "DELETE" }).catch(() => undefined);
+          await fetch(`/api/dialer/contact-lists?listId=${encodeURIComponent(listId)}&actor=${encodeURIComponent(actorEmail)}`, { method: "DELETE" }).catch(() => undefined);
           setBusy(false); setConfirming(false); onDone();
         }}
         className="px-2 py-1 text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg disabled:opacity-50"
@@ -2043,7 +2043,7 @@ function NewListModal({ actorEmail, onClose, onDone }: { actorEmail: string; onC
       const r = await fetch("/api/dialer/contact-lists", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, user: owner, contacts }),
+        body: JSON.stringify({ actor: actorEmail, title, user: owner, contacts }),
       });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Couldn't create the list"); return; }

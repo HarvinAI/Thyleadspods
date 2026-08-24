@@ -17,8 +17,13 @@ export async function GET(req: NextRequest) {
   const res = await callAnalytics({ from: sp.get("from") || undefined, to: sp.get("to") || undefined });
   if (!res.ok) return NextResponse.json({ configured: true, error: res.error, rows: [] }, { status: res.status });
   const team = dialerTeamName();
+  // A member's dashboard is their own calling, so the per-user table is their own row —
+  // otherwise the seat scoping on every other panel is undone by this one.
+  const seat = scope.scope === "seat" ? scope.seatEmail.toLowerCase() : "";
+  const rows = res.data.filter((r) => !seat || String(r.user || "").toLowerCase() === seat);
   return NextResponse.json({
     configured: true,
-    rows: res.data.map((r) => ({ ...r, team })),
+    scope: scope.scope,
+    rows: rows.map((r) => ({ ...r, team })),
   });
 }
