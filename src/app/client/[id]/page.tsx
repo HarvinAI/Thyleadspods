@@ -45,7 +45,8 @@ import EditRowModal from "@/components/client/edit-row-modal";
 import { downloadCsv as downloadCsvRows } from "@/lib/csv-download";
 import CampaignSetupWizard, { type LeadInput as WizardLeadInput } from "@/components/client/campaign-setup-wizard";
 import { FileSpreadsheet } from "lucide-react";
-import { Settings as SettingsIcon } from "lucide-react";
+import { Settings as SettingsIcon, Phone as PhoneIcon } from "lucide-react";
+import { DialerWorkspace } from "@/app/dialer/page";
 import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 import ReportsOverview from "@/components/reports/reports-overview";
 import AccountIntelligence from "@/components/client/account-intelligence";
@@ -58,7 +59,7 @@ const MONTH_OPTIONS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-const DEFERRED_PANEL_TABS = ["campaigns", "linkedin", "lead-building", "verified-accounts", "watchlist", "look-a-like", "intelligence", "inbox", "templates", "reports", "mailboxes", "meetings"] as const;
+const DEFERRED_PANEL_TABS = ["campaigns", "linkedin", "lead-building", "verified-accounts", "watchlist", "look-a-like", "intelligence", "inbox", "templates", "reports", "mailboxes", "dialer", "meetings"] as const;
 
 // Compact client logo for the collapsed sub-sidebar, so the user still knows which
 // client they're in. Falls back through logoUrl → Clearbit → favicon → initial avatar.
@@ -230,12 +231,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const searchParams = useSearchParams();
   const initialTab = (() => {
     const t = searchParams.get("tab");
-    const allowed = ["meetings", "campaigns", "linkedin", "linkedin-campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "watchlist", "look-a-like", "intelligence", "templates", "reports", "mailboxes", "onboarding"] as const;
+    const allowed = ["meetings", "campaigns", "linkedin", "linkedin-campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "watchlist", "look-a-like", "intelligence", "templates", "reports", "mailboxes", "dialer", "onboarding"] as const;
     const resolved = (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
     if (resolved === "linkedin-campaigns") return "linkedin" as const;
     return resolved === "accounts" || resolved === "leads" ? "lead-building" as const : resolved;
   })();
-  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "linkedin-campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "look-a-like" | "intelligence" | "tech-scanner" | "templates" | "reports" | "mailboxes" | "onboarding" | "linkedin" | "settings">(initialTab);
+  const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "linkedin-campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "look-a-like" | "intelligence" | "tech-scanner" | "templates" | "reports" | "mailboxes" | "dialer" | "onboarding" | "linkedin" | "settings">(initialTab);
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
   const focusMeetingId = searchParams.get("meeting");
@@ -726,6 +727,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 { key: "templates" as const, label: "Templates", icon: FileText },
                 { key: "reports" as const, label: "Reports", icon: BarChart3 },
                 { key: "mailboxes" as const, label: "Mailboxes", icon: Mail },
+                { key: "dialer" as const, label: "Dialer", icon: PhoneIcon },
                 ...(canViewOnboarding ? [{ key: "onboarding" as const, label: "Onboarding", icon: ClipboardCheck }] : []),
                 { key: "settings" as const, label: "Settings", icon: SettingsIcon },
               ]).map((t) => {
@@ -1591,6 +1593,17 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         {project && mountedTabs.has("reports") && (
           <div style={{ display: activeTab === "reports" ? undefined : "none" }}>
             <MemoReportsOverview projectId={project.id} title={`${clientName} Report`} subtitle="Performance and insights for this client" clientName={clientName} logoUrl={project.logoUrl} websiteUrl={project.websiteUrl} />
+          </div>
+        )}
+
+        {project && mountedTabs.has("dialer") && (
+          <div style={{ display: activeTab === "dialer" ? undefined : "none" }}>
+            {/* Narrowed to this client. Staff keep the calling controls — the seat is
+                theirs — unlike the client's own portal view, where it is not. */}
+            <DialerWorkspace
+              actorEmail={user?.email || ""}
+              client={project?.clientName || ""}
+            />
           </div>
         )}
 
