@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listCalls, namesByEmail, parseDialerTs, dialerConfigured, type DialerCall } from "@/lib/dialer";
 import { teamsByEmail } from "@/lib/dialer-teams";
+import { clientsByNumber, clientFor } from "@/lib/dialer-clients";
+import { resolveDialerScope } from "@/lib/dialer-scope";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 40;
@@ -43,6 +45,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ configured: false, totals: null, series: [], byUser: [], users: [], teams: [] });
   }
   const sp = req.nextUrl.searchParams;
+
+  const scope = await resolveDialerScope(sp.get("actor") || "", (sp.get("client") || "").trim());
+  if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
+
   const to = sp.get("to") || new Date().toISOString();
   const from = sp.get("from") || new Date(Date.now() - 30 * 86_400_000).toISOString();
   const userFilter = (sp.get("user") || "").trim().toLowerCase();
@@ -62,13 +68,21 @@ export async function GET(req: NextRequest) {
     if (page === MAX_PAGES) truncated = true;
   }
 
-  const [teams, names] = await Promise.all([
+  const [teams, names, clientMap] = await Promise.all([
     teamsByEmail(all.map((c) => c.creator)).catch((): Record<string, string> => ({})),
     namesByEmail().catch((): Record<string, string> => ({})),
+    scope.client
+      ? clientsByNumber(all.map((c) => c.candidate_number || "")).catch((): Record<string, string> => ({}))
+      : Promise.resolve({} as Record<string, string>),
   ]);
-  const scoped = teamFilter
+  const byTeam = teamFilter
     ? all.filter((c) => (teams[(c.creator || "").toLowerCase()] || "") === teamFilter)
     : all;
+  // A client's dashboard counts only their own calls — the totals are the headline, so
+  // scoping them wrong would be the most visible possible leak.
+  const scoped = scope.client
+    ? byTeam.filter((c) => clientFor(clientMap, c.candidate_number || "").toLowerCase() === scope.client.toLowerCase())
+    : byTeam;
 
   // ── Headline numbers
   const uniqueNumbers = new Set<string>();
@@ -108,6 +122,8 @@ export async function GET(req: NextRequest) {
     configured: true,
     truncated,
     range: { from, to },
+    scope: scope.scope,
+    client: scope.client,
     totals: {
       users: uniqueUsers.size,
       totalCalls: scoped.length,

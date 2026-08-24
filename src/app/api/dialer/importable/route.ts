@@ -4,6 +4,7 @@ import MasterMeeting from "@/lib/models/master-meeting";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import Project from "@/lib/models/project";
 import { toE164 } from "@/lib/dialer-number";
+import { resolveDialerScope } from "@/lib/dialer-scope";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 40;
@@ -91,7 +92,11 @@ export async function GET(req: NextRequest) {
   await connectDB();
   const sp = req.nextUrl.searchParams;
   const source = (sp.get("source") || "").trim();
-  const client = (sp.get("client") || "").trim();
+
+  const scope = await resolveDialerScope(sp.get("actor") || "", (sp.get("client") || "").trim());
+  if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
+  // A client can only ever import their own contacts, whatever they ask for.
+  const client = scope.scope === "client" ? scope.client : (sp.get("client") || "").trim();
 
   if (!source) {
     const [meetingClients, projects] = await Promise.all([
@@ -106,12 +111,16 @@ export async function GET(req: NextRequest) {
     const leadsHavePhone = [...leadKeys].some((k) => /phone|mobile|contact_no|whatsapp/i.test(k));
 
     return NextResponse.json({
+      scope: scope.scope,
+      client: scope.client,
       sources: [
         {
           key: "meetings",
           label: "Meeting Details",
           available: true,
-          clients: meetingClients.filter(Boolean).sort(),
+          clients: scope.scope === "client"
+            ? meetingClients.filter((c) => (c || "").toLowerCase() === scope.client.toLowerCase())
+            : meetingClients.filter(Boolean).sort(),
           note: "Contacts you've already met — these carry a phone number, role and company.",
         },
         {
