@@ -32,12 +32,22 @@ export async function GET(req: NextRequest) {
   if (!users.ok) return NextResponse.json({ configured: true, error: users.error, users: [] }, { status: users.status });
 
   const team = dialerTeamName();
+  const seat = scope.scope === "seat" ? scope.seatEmail.toLowerCase() : "";
+
+  // A member sees their own seat and the numbers assigned to it, not the account's roster.
+  const rows = users.data.filter((u) => !seat || (u.email || "").toLowerCase() === seat);
+  const mine = new Set(
+    rows.flatMap((u) => (u.virtual_numbers || []).map((n) => String((n as { virtual_number_id?: string }).virtual_number_id || ""))).filter(Boolean),
+  );
+  const visibleNumbers = (numbers.ok ? numbers.data : []).filter((n) => !seat || mine.has(n.virtual_number_id));
+
   return NextResponse.json({
     configured: true,
     team,
-    numbers: numbers.ok ? numbers.data : [],
-    roles: roles.ok ? roles.data : [],
-    users: users.data.map((u) => ({
+    scope: scope.scope,
+    numbers: visibleNumbers,
+    roles: seat ? [] : (roles.ok ? roles.data : []),
+    users: rows.map((u) => ({
       ...u,
       name: `${u.first_name || ""} ${u.last_name || ""}`.trim() || (u.email || "").split("@")[0],
       team,
@@ -56,7 +66,9 @@ export async function PATCH(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const scope = await resolveDialerScope(String(body.actor || ""), "");
   if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
-  if (scope.scope === "client") return NextResponse.json({ error: "Calling seats are managed by the agency." }, { status: 403 });
+  if (scope.scope !== "all") {
+    return NextResponse.json({ error: "Only an admin can change calling seats or numbers." }, { status: 403 });
+  }
 
   const action = String(body.action || "").trim();
 

@@ -20,9 +20,19 @@ import { canWriteFor, hasTabAccess } from "@/lib/admin-tabs";
  */
 
 export type DialerScope =
-  | { ok: true; scope: "all"; client: string }
+  | { ok: true; scope: "all"; client: string; seatEmail?: string }
+  | { ok: true; scope: "seat"; client: string; seatEmail: string }
   | { ok: true; scope: "client"; client: string; projectId: string }
   | { ok: false; status: number; error: string };
+
+/**
+ * Roles that see the whole account rather than their own seat.
+ *
+ * A member has a calling seat and a number; what they should see is their own calling,
+ * the way they see their own inbox. Everyone else's calls are not theirs to read just
+ * because the account is shared.
+ */
+const ACCOUNT_WIDE = ["superadmin", "admin"];
 
 export async function resolveDialerScope(actor: string, requestedClient = ""): Promise<DialerScope> {
   const email = (actor || "").toLowerCase().trim();
@@ -58,14 +68,21 @@ export async function resolveDialerScope(actor: string, requestedClient = ""): P
     return { ok: false, status: 403, error: "No access to calling." };
   }
 
-  // Staff may narrow to one client; a pod member only to a client they can reach.
-  if (requestedClient) {
-    const project = await Project.findOne({ clientName: requestedClient }).select("id").lean<{ id?: string } | null>();
-    if (project?.id && role === "pod" && !canWriteFor(role, u.clientAccess, project.id)) {
-      // Read is the point here, and canWriteFor is the only per-client grant we keep, so
-      // it stands in for "may reach this client at all".
-      return { ok: false, status: 403, error: "No access to that client." };
+  // A member is pinned to their own seat: the calls they made, and the numbers assigned
+  // to them. Narrowing to a client on top of that is still allowed — it is a filter
+  // within what they can already see, not a way out of it.
+  if (!ACCOUNT_WIDE.includes(role)) {
+    if (requestedClient) {
+      const project = await Project.findOne({ clientName: requestedClient }).select("id").lean<{ id?: string } | null>();
+      if (project?.id && !canWriteFor(role, u.clientAccess, project.id)) {
+        return { ok: false, status: 403, error: "No access to that client." };
+      }
     }
+    return { ok: true, scope: "seat", client: requestedClient, seatEmail: email };
+  }
+
+  // Admins may narrow to one client.
+  if (requestedClient) {
     return { ok: true, scope: "all", client: requestedClient };
   }
 
