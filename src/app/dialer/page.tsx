@@ -1445,7 +1445,7 @@ type ImportSource = { key: string; label: string; available: boolean; clients: s
  * disabled with the reason, because a missing option reads as a bug and a stated one does
  * not.
  */
-function ImportContacts({ onImport, onClose }: { onImport: (rows: ImportRow[]) => void; onClose: () => void }) {
+function ImportContacts({ actorEmail, onImport, onClose }: { actorEmail: string; onImport: (rows: ImportRow[]) => void; onClose: () => void }) {
   const [sources, setSources] = useState<ImportSource[]>([]);
   const [source, setSource] = useState("meetings");
   const [client, setClient] = useState("");
@@ -1455,22 +1455,22 @@ function ImportContacts({ onImport, onClose }: { onImport: (rows: ImportRow[]) =
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    fetch("/api/dialer/importable", { cache: "no-store" })
+    fetch(`/api/dialer/importable?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((j) => setSources(j.sources || []))
       .catch(() => undefined);
-  }, []);
+  }, [actorEmail]);
 
   useEffect(() => {
     setLoading(true);
-    const qs = new URLSearchParams({ source });
+    const qs = new URLSearchParams({ source, actor: actorEmail });
     if (client) qs.set("client", client);
     fetch(`/api/dialer/importable?${qs}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((j) => { setRows(j.rows || []); setPicked(new Set()); })
       .catch(() => setRows([]))
       .finally(() => setLoading(false));
-  }, [source, client]);
+  }, [source, client, actorEmail]);
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -1829,6 +1829,7 @@ function NewAutodialModal({ actorEmail, onClose, onDone }: { actorEmail: string;
       </div>
       {importing && (
         <ImportContacts
+          actorEmail={actorEmail}
           onClose={() => setImporting(false)}
           onImport={(rows) => {
             setImported((prev) => {
@@ -1854,7 +1855,7 @@ function ContactListsTab({ actorEmail }: { actorEmail: string }) {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const r = await fetch("/api/dialer/contact-lists", { cache: "no-store" });
+      const r = await fetch(`/api/dialer/contact-lists?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Couldn't load contact lists"); setLists([]); }
       else setLists(j.lists || []);
@@ -1937,13 +1938,30 @@ function NewListModal({ actorEmail, onClose, onDone }: { actorEmail: string; onC
   const [raw, setRaw] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [importing, setImporting] = useState(false);
+  // Same as autodial: imported rows carry a role and a company, and flattening them into
+  // text would lose both — the platform has somewhere to put them.
+  const [imported, setImported] = useState<ImportRow[]>([]);
 
-  const contacts = useMemo(() => raw.split(/\r?\n/).map((line) => {
+  const pasted = useMemo(() => raw.split(/\r?\n/).map((line) => {
     const [name, number] = line.includes(",") ? line.split(",") : ["", line];
     const n = String(number || "").replace(/[^\d+]/g, "").trim();
     if (!n) return null;
-    return { name: String(name || "").trim(), number: n };
-  }).filter(Boolean) as Array<{ name: string; number: string }>, [raw]);
+    return { name: String(name || "").trim(), number: n, role: "", company: "" };
+  }).filter(Boolean) as Array<{ name: string; number: string; role: string; company: string }>, [raw]);
+
+  const contacts = useMemo(() => {
+    const seen = new Set<string>();
+    return [
+      ...imported.map((r) => ({ name: r.name, number: r.number, role: r.role, company: r.company })),
+      ...pasted,
+    ].filter((c) => {
+      const key = c.number.replace(/\D/g, "").slice(-10);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [imported, pasted]);
 
   async function save() {
     setBusy(true); setError("");
@@ -1967,6 +1985,28 @@ function NewListModal({ actorEmail, onClose, onDone }: { actorEmail: string; onC
         <div className="space-y-2">
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="List name" className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
           <input value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Owner email" className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+        <button
+          onClick={() => setImporting(true)}
+          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 text-[13px] font-semibold text-[#C94C1E] bg-[#FEF3EE] border border-[#C94C1E]/30 hover:bg-[#FDDECB] rounded-lg"
+        >
+          <ListChecks size={14} /> Import from your data
+        </button>
+
+        {imported.length > 0 && (
+          <div className="rounded-lg border border-slate-200 divide-y divide-slate-100 max-h-40 overflow-auto">
+            {imported.slice(0, 50).map((r) => (
+              <div key={r.number} className="px-3 py-1.5 flex items-center gap-2 text-[12px]">
+                <span className="font-semibold text-slate-800 truncate">{r.name || r.number}</span>
+                {r.role && <span className="text-slate-400 truncate">· {r.role}</span>}
+                {r.company && <span className="text-slate-400 truncate">· {r.company}</span>}
+                <button onClick={() => setImported((prev) => prev.filter((x) => x.number !== r.number))}
+                  className="ml-auto p-1 rounded text-slate-300 hover:text-rose-600" title="Remove"><X size={12} /></button>
+              </div>
+            ))}
+            {imported.length > 50 && <p className="px-3 py-1.5 text-[11.5px] text-slate-400">and {imported.length - 50} more</p>}
+          </div>
+        )}
+
           <textarea
             value={raw}
             onChange={(e) => setRaw(e.target.value)}
@@ -1984,6 +2024,19 @@ function NewListModal({ actorEmail, onClose, onDone }: { actorEmail: string; onC
           </button>
         </div>
       </div>
+      {importing && (
+        <ImportContacts
+          actorEmail={actorEmail}
+          onClose={() => setImporting(false)}
+          onImport={(rows) => {
+            setImported((prev) => {
+              const seen = new Set(prev.map((x) => x.number));
+              return [...prev, ...rows.filter((r) => !seen.has(r.number))];
+            });
+            setImporting(false);
+          }}
+        />
+      )}
     </>
   );
 }
