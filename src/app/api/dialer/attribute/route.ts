@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import DialerCallOwner from "@/lib/models/dialer-call-owner";
 import UserModel from "@/lib/models/user";
 import { attribute } from "@/lib/dialer-owners";
+import { renameContact } from "@/lib/dialer-contacts";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,17 @@ export async function PATCH(req: NextRequest) {
   const number = tail(String(body.number || ""));
   const memberEmail = String(body.memberEmail || "").toLowerCase().trim();
   const client = typeof body.client === "string" ? body.client.trim() : undefined;
+
+  // Naming the contact is keyed on the number, not the call, so it needs no callId and
+  // reaches every call that number appears in — including the ones already on screen.
+  if (typeof body.contactName === "string") {
+    const raw = String(body.number || "");
+    if (!raw) return NextResponse.json({ error: "number required" }, { status: 400 });
+    const done = await renameContact({ number: raw, name: body.contactName, actor: String(body.actor || "") });
+    if (!done) return NextResponse.json({ error: "That number is too short to name." }, { status: 400 });
+    return NextResponse.json({ ok: true, contactName: body.contactName.trim() });
+  }
+
   if (!callId) return NextResponse.json({ error: "callId required" }, { status: 400 });
 
   // Setting the client is its own edit — it can be changed without touching who called,

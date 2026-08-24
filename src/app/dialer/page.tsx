@@ -12,7 +12,7 @@ import {
   Search, RefreshCw, AlertTriangle, IndianRupee, Play, Plug, Loader2, Trash2, Plus, X, Tag,
   ArrowUpRight, ArrowDownLeft, MoreHorizontal, Copy, Radio, Grid3x3, Delete, Pause, Square,
   CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, Headphones, Mic, MicOff, PhoneOff,
-  PhoneIncoming, Play as PlayIcon,
+  PhoneIncoming, Play as PlayIcon, Eye, Pencil,
 } from "lucide-react";
 
 /**
@@ -30,7 +30,7 @@ type Call = {
   cost: string | null; notes: string | null; call_type: string | null; call_start_time: string | null;
   status: string; call_duration: number; recording_url: string; campaign_name: string | null;
   tags: Tag[]; team: string; creatorName?: string; client?: string;
-  memberEmail?: string; memberName?: string;
+  memberEmail?: string; memberName?: string; contactNamed?: boolean;
 };
 type DialerUser = { first_name: string; last_name: string; email: string; is_active: boolean; phone: string; status: string | null; team: string; virtual_numbers: Array<{ number: number | string; country_code: string; name: string }> };
 type Num = { name: string; number: string; country_code: string; virtual_number_id: string; created_at: string };
@@ -130,6 +130,10 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
 
   const [tab, setTab] = useState<SubTab>("dashboard");
   const [configured, setConfigured] = useState<boolean | null>(null);
+  // Set when this person has been given a view of a colleague's seat. Everything on the
+  // page is then that colleague's, which the page has to say out loud — a call log with
+  // somebody else's calls in it and no explanation is worse than an empty one.
+  const [viewing, setViewing] = useState<{ seat: string; name: string } | null>(null);
   // Appended to every read so the server knows which client is being asked about; it
   // still decides whether that is allowed.
   const scopeQs = client ? `&client=${encodeURIComponent(client)}` : "";
@@ -159,12 +163,16 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
 
   useEffect(() => {
     let off = false;
-    fetch("/api/dialer/status", { cache: "no-store" })
+    fetch(`/api/dialer/status?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" })
       .then((r) => r.json())
-      .then((j) => { if (!off) setConfigured(!!j.configured); })
+      .then((j) => { if (!off) { setConfigured(!!j.configured); setViewing(j.viewing || null); } })
       .catch(() => { if (!off) setConfigured(false); });
     return () => { off = true; };
-  }, []);
+  }, [actorEmail]);
+
+  // A viewer reads; they do not dial. The seat's number is not theirs to call from, and
+  // the platform would log the call against its owner.
+  const mayCall = canCall && !viewing;
 
   return (
     <div className="px-8 py-6 space-y-5">
@@ -176,7 +184,7 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
           </h1>
           <p className="text-[12.5px] text-slate-500 mt-1">Outbound calling — logs, contacts, numbers and the people making the calls.</p>
         </div>
-        {configured && canCall && (
+        {configured && mayCall && (
           <div className="flex items-center gap-2">
             {softphone && <SoftphoneBadge phone={softphone} actorEmail={actorEmail} />}
             <DialPad actorEmail={actorEmail} onCall={setActive} softphone={softphone ?? undefined} />
@@ -185,6 +193,13 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
       </div>
 
       {configured === false && <NotConnected />}
+
+      {viewing && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 flex items-center gap-2 text-[12.5px] text-amber-900">
+          <Eye size={14} className="shrink-0" />
+          <span>You&apos;re seeing <b>{viewing.name}</b>&apos;s calls, numbers and dashboard. Read only — calling from this seat is disabled.</span>
+        </div>
+      )}
 
       <div className="border-b border-slate-200 flex items-center gap-1 overflow-x-auto">
         {SUBTABS.filter((t) => canCall || !["lists", "users", "numbers"].includes(t.key)).map((t) => {
@@ -207,8 +222,8 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
       {configured !== false && (
         <>
           {tab === "dashboard" && <DashboardTab actorEmail={actorEmail} scopeQs={scopeQs} />}
-          {tab === "calls" && <CallLogsTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={canCall} onCall={setActive} softphone={softphone ?? undefined} />}
-          {tab === "autodial" && <AutodialTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={canCall} />}
+          {tab === "calls" && <CallLogsTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={mayCall} onCall={setActive} softphone={softphone ?? undefined} />}
+          {tab === "autodial" && <AutodialTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={mayCall} />}
           {tab === "lists" && <ContactListsTab actorEmail={actorEmail} />}
           {tab === "users" && <UsersTab actorEmail={actorEmail} />}
           {tab === "numbers" && <NumbersTab actorEmail={actorEmail} />}
@@ -711,6 +726,31 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
 
   /** Say which client a call belongs to. Separate from the member edit so one control
    *  never clears the other. */
+  // Naming is keyed on the number, so one edit renames every call with that number —
+  // including the ones already on screen, which is why the whole list is walked and not
+  // just the row that was edited.
+  async function renameContact(c: Call, name: string) {
+    const num = c.candidate_number || "";
+    if (!num) return;
+    const trimmed = name.trim();
+    const key = num.replace(/\D/g, "").slice(-10);
+    setCalls((prev) => prev.map((x) => (
+      (x.candidate_number || "").replace(/\D/g, "").slice(-10) === key
+        ? { ...x, candidate_name: trimmed, contactNamed: !!trimmed }
+        : x
+    )));
+    try {
+      const r = await fetch("/api/dialer/attribute", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, number: num, contactName: trimmed }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setError(j.error || "Couldn't save that name"); void load(); return; }
+      setFlash(trimmed ? `Saved as ${trimmed}` : "Name cleared");
+      window.setTimeout(() => setFlash(""), 3000);
+    } catch { setError("Network error"); void load(); }
+  }
+
   async function setClient(c: Call, client: string) {
     setCalls((prev) => prev.map((x) => x.id === c.id ? { ...x, client } : x));
     try {
@@ -808,7 +848,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
                     <td className="px-3 py-2.5 border-r border-slate-100">
                       <div className="flex items-center gap-2">
                         <div className="min-w-0">
-                          <p className="font-semibold text-slate-900 truncate">{c.candidate_name || "—"}</p>
+                          <ContactName call={c} editable={canCall && !!c.candidate_number} onSave={(n) => void renameContact(c, n)} />
                           <p className="text-[12px] text-slate-400">{c.candidate_number || ""}</p>
                         </div>
                         {c.candidate_number && (
@@ -2206,6 +2246,8 @@ function UsersTab({ actorEmail }: { actorEmail: string }) {
         )}
       </div>
 
+      <SeatAccess actorEmail={actorEmail} onError={setError} onDone={(m) => { setFlash(m); window.setTimeout(() => setFlash(""), 4000); }} />
+
       {assigning && (
         <AssignNumbers
           user={assigning}
@@ -2214,6 +2256,126 @@ function UsersTab({ actorEmail }: { actorEmail: string }) {
           onClose={() => setAssigning(null)}
           onDone={(m) => { setAssigning(null); setFlash(m); void load(); window.setTimeout(() => setFlash(""), 4000); }}
         />
+      )}
+    </div>
+  );
+}
+
+type SeatOption = { email: string; name: string; numbers: string[] };
+type SeatMember = { email: string; name: string; role: string; accountWide: boolean; hasSeat: boolean; viewsSeat: string };
+
+/**
+ * Who looks at whose seat.
+ *
+ * The account has three calling seats and the portal has far more members than that, so
+ * most of them open the Dialer to nothing — correctly, and uselessly. Pointing somebody at
+ * a seat gives them that seat's calls, number and dashboard and nothing besides.
+ *
+ * Superadmins and admins are listed but not adjustable: they already see the whole
+ * account, so a grant would change nothing and a control that does nothing is a lie.
+ */
+function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDone: (m: string) => void; onError: (e: string) => void }) {
+  const [seats, setSeats] = useState<SeatOption[]>([]);
+  const [members, setMembers] = useState<SeatMember[]>([]);
+  const [manageable, setManageable] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [saving, setSaving] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/dialer/seat-access?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+      const j = await r.json();
+      if (!r.ok) return;
+      setManageable(!!j.manageable); setSeats(j.seats || []); setMembers(j.members || []);
+    } catch { /* the panel is additive; a failure here shouldn't break the tab */ } finally { setLoading(false); }
+  }, [actorEmail]);
+  useEffect(() => { void load(); }, [load]);
+
+  async function set(member: SeatMember, seatEmail: string) {
+    setSaving(member.email);
+    // Move it in the table first: the select has already changed under the cursor, and
+    // snapping back for the length of a round trip reads as the click not registering.
+    setMembers((prev) => prev.map((m) => (m.email === member.email ? { ...m, viewsSeat: seatEmail } : m)));
+    try {
+      const r = await fetch("/api/dialer/seat-access", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, email: member.email, seatEmail }),
+      });
+      const j = await r.json();
+      if (!r.ok) { onError(j.error || "Couldn't change that"); void load(); return; }
+      const seat = seats.find((s) => s.email === seatEmail);
+      onDone(seatEmail ? `${member.name} now sees ${seat?.name || seatEmail}'s calls` : `${member.name} is back to their own seat`);
+    } catch { onError("Network error"); void load(); } finally { setSaving(""); }
+  }
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return members;
+    return members.filter((m) => `${m.name} ${m.email}`.toLowerCase().includes(q));
+  }, [members, search]);
+
+  if (loading || !manageable) return null;
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="px-4 py-3 border-b border-slate-200 flex items-center gap-3 flex-wrap">
+        <div>
+          <p className="text-[13px] font-bold text-slate-900">Seat access</p>
+          <p className="text-[11.5px] text-slate-500">Point a member at somebody else&apos;s seat. They see that seat&apos;s calls, number and dashboard — and nothing else.</p>
+        </div>
+        <div className="relative ml-auto">
+          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search members…"
+            className="pl-8 pr-3 py-1.5 w-64 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+        </div>
+      </div>
+
+      {visible.length === 0 ? <Empty text="No members." /> : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-[12.5px] whitespace-nowrap">
+            <thead className="bg-slate-50 text-slate-500">
+              <tr><Th>Member</Th><Th>Role</Th><Th>Sees</Th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {visible.map((m) => (
+                <tr key={m.email} className="hover:bg-slate-50">
+                  <td className="px-3 py-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-7 h-7 rounded-full grid place-items-center text-[11px] font-bold text-white shrink-0" style={{ background: avatarColor(m.email) }}>
+                        {(m.name || m.email).charAt(0).toUpperCase()}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-900 truncate">{m.name}</p>
+                        <p className="text-[11px] text-slate-400 truncate">{m.email}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-3 py-2 text-slate-600 capitalize">{m.role || "—"}</td>
+                  <td className="px-3 py-2">
+                    {m.accountWide ? (
+                      <span className="text-slate-400">Everything (admin)</span>
+                    ) : (
+                      <span className="inline-flex items-center gap-2">
+                        <select
+                          value={m.viewsSeat}
+                          disabled={saving === m.email}
+                          onChange={(e) => void set(m, e.target.value)}
+                          className="px-2 py-1 text-[12px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 disabled:opacity-50">
+                          <option value="">{m.hasSeat ? "Their own seat" : "Their own seat (nothing yet)"}</option>
+                          {seats.filter((s) => s.email !== m.email).map((s) => (
+                            <option key={s.email} value={s.email}>{s.name} · {s.numbers[0] || s.email}</option>
+                          ))}
+                        </select>
+                        {saving === m.email && <Loader2 size={12} className="animate-spin text-slate-400" />}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
@@ -2244,6 +2406,72 @@ function BrowserCallingToggle({ user, actorEmail, onDone, onError }: { user: Dia
       }`}>
       {busy ? <Loader2 size={11} className="animate-spin" /> : <Headphones size={11} />} {on ? "On" : "Off"}
     </button>
+  );
+}
+
+/**
+ * The contact's name, as we know it — and as it can be corrected.
+ *
+ * The platform only reports a name if one was supplied when the call was placed, so
+ * anything keyed into the dialpad or rung in arrives nameless and the column reads "—".
+ * The pencil fixes that, and because the name is stored against the number it fixes every
+ * other call from the same person at the same time.
+ *
+ * Enter saves, Escape abandons; emptying the box puts the platform's own name back rather
+ * than leaving a blank behind.
+ */
+function ContactName({ call, editable, onSave }: { call: Call; editable: boolean; onSave: (name: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(call.candidate_name || "");
+  const box = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { if (editing) box.current?.select(); }, [editing]);
+
+  function open() { setDraft(call.candidate_name || ""); setEditing(true); }
+  function commit() {
+    setEditing(false);
+    if (draft.trim() !== (call.candidate_name || "").trim()) onSave(draft);
+  }
+
+  if (editing) {
+    return (
+      <input
+        ref={box}
+        value={draft}
+        autoFocus
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") { e.preventDefault(); commit(); }
+          if (e.key === "Escape") { e.preventDefault(); setEditing(false); }
+        }}
+        placeholder="Name this contact"
+        className="w-40 px-1.5 py-0.5 text-[12.5px] font-semibold text-slate-900 border border-[#6800FF]/40 rounded-md focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20"
+      />
+    );
+  }
+
+  return (
+    <span className="flex items-center gap-1 min-w-0">
+      <span
+        className={`font-semibold truncate ${call.candidate_name ? "text-slate-900" : "text-slate-400"}`}
+        title={call.contactNamed ? "Named here" : undefined}
+      >
+        {call.candidate_name || "\u2014"}
+      </span>
+      {editable && (
+        <button
+          onClick={open}
+          // Kept out of the way until the row is under the cursor: thirteen of these down
+          // a column is noise, and the name is what you are usually reading, not editing.
+          className="p-0.5 rounded text-slate-300 opacity-0 group-hover:opacity-100 hover:text-[#6800FF] hover:bg-[#6800FF]/10 transition-opacity shrink-0 focus:opacity-100"
+          title="Rename this contact"
+          aria-label="Rename this contact"
+        >
+          <Pencil size={11} />
+        </button>
+      )}
+    </span>
   );
 }
 
