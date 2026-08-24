@@ -2446,7 +2446,7 @@ function ContactName({ call, editable, onSave }: { call: Call; editable: boolean
           if (e.key === "Escape") { e.preventDefault(); setEditing(false); }
         }}
         placeholder="Name this contact"
-        className="w-40 px-1.5 py-0.5 text-[12.5px] font-semibold text-slate-900 border border-[#6800FF]/40 rounded-md focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20"
+        className="w-40 px-1.5 py-0.5 text-[12.5px] font-semibold text-slate-900 border border-[#C94C1E]/40 rounded-md focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
       />
     );
   }
@@ -2464,7 +2464,7 @@ function ContactName({ call, editable, onSave }: { call: Call; editable: boolean
           onClick={open}
           // Kept out of the way until the row is under the cursor: thirteen of these down
           // a column is noise, and the name is what you are usually reading, not editing.
-          className="p-0.5 rounded text-slate-300 opacity-0 group-hover:opacity-100 hover:text-[#6800FF] hover:bg-[#6800FF]/10 transition-opacity shrink-0 focus:opacity-100"
+          className="p-0.5 rounded text-slate-300 opacity-0 group-hover:opacity-100 hover:text-[#C94C1E] hover:bg-[#C94C1E]/10 transition-opacity shrink-0 focus:opacity-100"
           title="Rename this contact"
           aria-label="Rename this contact"
         >
