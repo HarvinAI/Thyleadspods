@@ -210,7 +210,7 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
           {tab === "calls" && <CallLogsTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={canCall} onCall={setActive} softphone={softphone ?? undefined} />}
           {tab === "autodial" && <AutodialTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={canCall} />}
           {tab === "lists" && <ContactListsTab actorEmail={actorEmail} />}
-          {tab === "users" && <UsersTab />}
+          {tab === "users" && <UsersTab actorEmail={actorEmail} />}
           {tab === "numbers" && <NumbersTab />}
         </>
       )}
@@ -678,6 +678,9 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
   // Our own team, for saying who made a call. The platform cannot tell us — it has one
   // seat and every call comes back under it.
   const [members, setMembers] = useState<Array<{ email: string; name: string }>>([]);
+  // Clients, so the column can be corrected by hand. Inference only covers numbers that
+  // came from somewhere we know; most did not.
+  const [clients, setClients] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
@@ -700,7 +703,23 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
       .then((r) => r.json())
       .then((j) => setMembers(j.members || []))
       .catch(() => undefined);
+    fetch(`/api/dialer/importable?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => setClients(((j.sources || []).find((x: { key: string }) => x.key === "meetings")?.clients) || []))
+      .catch(() => undefined);
   }, [actorEmail]);
+
+  /** Say which client a call belongs to. Separate from the member edit so one control
+   *  never clears the other. */
+  async function setClient(c: Call, client: string) {
+    setCalls((prev) => prev.map((x) => x.id === c.id ? { ...x, client } : x));
+    try {
+      await fetch("/api/dialer/attribute", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ callId: c.call_id || c.id, number: c.candidate_number, client }),
+      });
+    } catch { setError("Couldn't save the client for that call"); }
+  }
 
   /** Say who made this call. Kept apart from the disposition writes: it is our record,
    *  not the platform's, and goes to our own store. */
@@ -800,9 +819,24 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
                     {/* Which of our clients this contact belongs to — the platform has no
                         idea, so it is resolved from where the number was imported. */}
                     <td className="px-3 py-2.5">
-                      {c.client
-                        ? <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11.5px] font-semibold">{c.client}</span>
-                        : <span className="text-slate-400">—</span>}
+                      {canCall ? (
+                        <select
+                          value={c.client || ""}
+                          onChange={(e) => void setClient(c, e.target.value)}
+                          className={`text-[12px] bg-white border border-slate-200 rounded-lg px-2 py-1 max-w-[150px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 ${
+                            c.client ? "text-slate-800 font-medium" : "text-slate-400"
+                          }`}
+                          title={c.client ? `Belongs to ${c.client}` : "Not matched to a client — pick one"}
+                        >
+                          <option value="">Unassigned</option>
+                          {/* A value set before the client list loaded, or a client no
+                              longer in it, still shows rather than silently blanking. */}
+                          {c.client && !clients.includes(c.client) && <option value={c.client}>{c.client}</option>}
+                          {clients.map((cl) => <option key={cl} value={cl}>{cl}</option>)}
+                        </select>
+                      ) : c.client ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11.5px] font-semibold">{c.client}</span>
+                      ) : <span className="text-slate-400">—</span>}
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex items-start gap-2">
@@ -2043,50 +2077,269 @@ function NewListModal({ actorEmail, onClose, onDone }: { actorEmail: string; onC
 
 // ── Users ────────────────────────────────────────────────────────────────────
 
-function UsersTab() {
-  const [users, setUsers] = useState<DialerUser[]>([]);
+type DialerUserRow = DialerUser & { name: string; team: string; user_id: string; licenses?: unknown[]; roles?: unknown[] };
+type NumberRow = { name: string; number: string; country_code: string; virtual_number_id: string };
+
+/**
+ * Who can make calls, and what they call from.
+ *
+ * Assignment writes straight through to the calling platform. A number that existed only
+ * in our database would be a promise the phone network never heard about, so there is
+ * nothing stored here — this screen is a view of their account with controls on it.
+ */
+const SEAT_COLORS = ["#C94C1E", "#0ea5e9", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#14b8a6"];
+/** Stable colour per person, so a face-less list is still scannable. */
+function avatarColor(seed: string): string {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return SEAT_COLORS[h % SEAT_COLORS.length];
+}
+
+function UsersTab({ actorEmail }: { actorEmail: string }) {
+  const [users, setUsers] = useState<DialerUserRow[]>([]);
+  const [numbers, setNumbers] = useState<NumberRow[]>([]);
+  const [team, setTeam] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [flash, setFlash] = useState("");
+  const [search, setSearch] = useState("");
+  const [assigning, setAssigning] = useState<DialerUserRow | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const r = await fetch("/api/dialer/users", { cache: "no-store" });
-        const j = await r.json();
-        if (!r.ok) setError(j.error || "Couldn't load users");
-        else setUsers(j.users || []);
-      } catch { setError("Network error"); } finally { setLoading(false); }
-    })();
-  }, []);
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/dialer/users?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+      const j = await r.json();
+      if (!r.ok) { setError(j.error || "Couldn't load users"); return; }
+      setUsers(j.users || []); setNumbers(j.numbers || []); setTeam(j.team || ""); setError("");
+    } catch { setError("Network error"); } finally { setLoading(false); }
+  }, [actorEmail]);
+  useEffect(() => { void load(); }, [load]);
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter((u) => [u.name, u.email, u.phone].some((v) => String(v || "").toLowerCase().includes(q)));
+  }, [users, search]);
+
+  const licensed = users.filter((u) => (u.licenses || []).length > 0).length;
 
   if (loading) return <PageLoader />;
+
   return (
     <div className="space-y-3">
       {error && <ErrorNote text={error} />}
+      {flash && <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[12.5px] font-semibold text-emerald-800">{flash}</div>}
+
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 px-4 py-3 flex items-center gap-6 flex-wrap">
+        <span className="text-[13px] text-slate-700"><b>{users.length}</b> calling {users.length === 1 ? "seat" : "seats"} <span className="text-slate-500">({licensed} licensed)</span></span>
+        <span className="text-[13px] text-slate-700"><b>{numbers.length}</b> virtual {numbers.length === 1 ? "number" : "numbers"}</span>
+        {team && <span className="text-[13px] text-slate-500">Team · {team}</span>}
+        <button onClick={() => void load()} className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+          <RefreshCw size={12} /> Refresh
+        </button>
+      </div>
+
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        {users.length === 0 ? <Empty text="No calling users yet." /> : (
-          <table className="w-full text-[12.5px]">
-            <thead className="bg-slate-50 text-slate-500">
-              <tr><Th>Name</Th><Th>Email</Th><Th>Team</Th><Th>Phone</Th><Th>Numbers</Th><Th>Status</Th></tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {users.map((u) => (
-                <tr key={u.email} className="hover:bg-slate-50">
-                  <td className="px-3 py-2 font-semibold text-slate-900">{`${u.first_name || ""} ${u.last_name || ""}`.trim() || "—"}</td>
-                  <td className="px-3 py-2 text-slate-600 font-mono text-[11.5px]">{u.email}</td>
-                  <td className="px-3 py-2 text-slate-600">{u.team || "—"}</td>
-                  <td className="px-3 py-2 text-slate-600 font-mono text-[11.5px]">{u.phone || "—"}</td>
-                  <td className="px-3 py-2 text-slate-600">{(u.virtual_numbers || []).length || "—"}</td>
-                  <td className="px-3 py-2">
-                    <span className={`text-[10.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${u.is_active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
-                      {u.is_active ? "Active" : (u.status || "Inactive")}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="px-4 py-3 border-b border-slate-200">
+          <div className="relative inline-block">
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, email, number…"
+              className="pl-8 pr-3 py-1.5 w-72 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+          </div>
+        </div>
+
+        {visible.length === 0 ? <Empty text="No calling users on the account." /> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-[12.5px] whitespace-nowrap">
+              <thead className="bg-slate-50 text-slate-500">
+                <tr><Th>User</Th><Th>Status</Th><Th>Team</Th><Th>Phone</Th><Th>Virtual numbers</Th><Th>Browser calling</Th><Th /></tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {visible.map((u) => {
+                  const assigned = u.virtual_numbers || [];
+                  return (
+                    <tr key={u.email} className="hover:bg-slate-50">
+                      <td className="px-3 py-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-8 h-8 rounded-full grid place-items-center text-[12px] font-bold text-white shrink-0" style={{ background: avatarColor(u.email) }}>
+                            {(u.name || u.email || "?").charAt(0).toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-900 truncate">{u.name}</p>
+                            <p className="text-[11.5px] text-slate-400 truncate">{u.email}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span className={`text-[10.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${u.is_active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                          {u.is_active ? "Active" : (u.status || "Inactive")}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-600">{u.team || "—"}</td>
+                      <td className="px-3 py-2.5 text-slate-600 font-mono text-[11.5px]">{u.phone || "—"}</td>
+                      <td className="px-3 py-2.5">
+                        {assigned.length === 0 ? <span className="text-slate-400">none</span> : (
+                          <span className="inline-flex flex-wrap gap-1">
+                            {assigned.map((n, i) => (
+                              <span key={i} className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px]">
+                                {String(n.country_code || "")}{String(n.number || "")}
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <BrowserCallingToggle user={u} actorEmail={actorEmail} onDone={(m) => { setFlash(m); void load(); window.setTimeout(() => setFlash(""), 4000); }} onError={setError} />
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        <button onClick={() => setAssigning(u)} className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-semibold text-[#C94C1E] bg-white border border-[#C94C1E]/30 hover:bg-[#FEF3EE] rounded-lg">
+                          <Hash size={12} /> Assign number
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
+      </div>
+
+      {assigning && (
+        <AssignNumbers
+          user={assigning}
+          numbers={numbers}
+          actorEmail={actorEmail}
+          onClose={() => setAssigning(null)}
+          onDone={(m) => { setAssigning(null); setFlash(m); void load(); window.setTimeout(() => setFlash(""), 4000); }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Browser calling is a per-user licence on the platform, so it toggles through to them. */
+function BrowserCallingToggle({ user, actorEmail, onDone, onError }: { user: DialerUserRow; actorEmail: string; onDone: (m: string) => void; onError: (e: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const on = (user.licenses || []).some((l) => /browser/i.test(String((l as { name?: string })?.name ?? l)));
+
+  async function toggle() {
+    setBusy(true);
+    try {
+      const r = await fetch("/api/dialer/users", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, action: "user", email: user.email, browser_calls: !on }),
+      });
+      const j = await r.json();
+      if (!r.ok) { onError(j.error || "Couldn't change that"); return; }
+      onDone(`Browser calling ${!on ? "enabled" : "disabled"} for ${user.name}`);
+    } catch { onError("Network error"); } finally { setBusy(false); }
+  }
+
+  return (
+    <button onClick={() => void toggle()} disabled={busy}
+      className={`inline-flex items-center gap-1.5 px-2 py-1 text-[11.5px] font-semibold rounded-lg border transition-colors disabled:opacity-50 ${
+        on ? "text-emerald-700 bg-emerald-50 border-emerald-200" : "text-slate-500 bg-white border-slate-200 hover:bg-slate-50"
+      }`}>
+      {busy ? <Loader2 size={11} className="animate-spin" /> : <Headphones size={11} />} {on ? "On" : "Off"}
+    </button>
+  );
+}
+
+/**
+ * Give a user numbers to call from.
+ *
+ * Outbound and inbound are separate on the platform and mean different things — what your
+ * calls show as, versus which line rings you — so they are chosen separately rather than
+ * collapsed into one "assign".
+ */
+function AssignNumbers({ user, numbers, actorEmail, onClose, onDone }: {
+  user: DialerUserRow; numbers: NumberRow[]; actorEmail: string; onClose: () => void; onDone: (m: string) => void;
+}) {
+  const [outbound, setOutbound] = useState<Set<string>>(new Set());
+  const [inbound, setInbound] = useState<Set<string>>(new Set());
+  const [operation, setOperation] = useState<"add" | "remove">("add");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save() {
+    setBusy(true); setError("");
+    try {
+      const r = await fetch("/api/dialer/users", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          actor: actorEmail, action: "numbers", userId: user.user_id, operation,
+          outbound: [...outbound], inbound: [...inbound],
+        }),
+      });
+      const j = await r.json();
+      if (!r.ok) { setError(j.error || "Couldn't assign that"); return; }
+      onDone(`${operation === "add" ? "Assigned" : "Removed"} ${outbound.size + inbound.size} number(s) for ${user.name}`);
+    } catch { setError("Network error"); } finally { setBusy(false); }
+  }
+
+  const toggle = (set: Set<string>, put: (s: Set<string>) => void, id: string) => {
+    const next = new Set(set);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    put(next);
+  };
+
+  return (
+    <>
+      <div className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm" onClick={() => !busy && onClose()} />
+      <div className="fixed z-[70] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(560px,94vw)] bg-white rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-4">
+        <div>
+          <h3 className="text-[15.5px] font-bold text-slate-900">Numbers for {user.name}</h3>
+          <p className="text-[12px] text-slate-500 mt-0.5">{user.email}</p>
+        </div>
+
+        <div className="inline-flex items-center rounded-lg border border-slate-200 p-0.5">
+          {(["add", "remove"] as const).map((o) => (
+            <button key={o} onClick={() => setOperation(o)}
+              className={`px-3 py-1 text-[12px] font-semibold rounded-md transition-colors ${operation === o ? "bg-[#C94C1E] text-white" : "text-slate-600 hover:bg-slate-50"}`}>
+              {o === "add" ? "Assign" : "Remove"}
+            </button>
+          ))}
+        </div>
+
+        {numbers.length === 0 ? <Empty text="No virtual numbers on the account." /> : (
+          <div className="grid grid-cols-2 gap-4">
+            <NumberPicker title="Outbound" hint="What their calls show as" numbers={numbers} chosen={outbound} onToggle={(id) => toggle(outbound, setOutbound, id)} />
+            <NumberPicker title="Inbound" hint="Which line rings them" numbers={numbers} chosen={inbound} onToggle={(id) => toggle(inbound, setInbound, id)} />
+          </div>
+        )}
+
+        {error && <ErrorNote text={error} />}
+
+        <div className="flex justify-end gap-2">
+          <button onClick={onClose} disabled={busy} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">Cancel</button>
+          <button onClick={() => void save()} disabled={busy || (outbound.size === 0 && inbound.size === 0)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40">
+            {busy && <Loader2 size={13} className="animate-spin" />} {operation === "add" ? "Assign" : "Remove"}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function NumberPicker({ title, hint, numbers, chosen, onToggle }: {
+  title: string; hint: string; numbers: NumberRow[]; chosen: Set<string>; onToggle: (id: string) => void;
+}) {
+  return (
+    <div>
+      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{title}</p>
+      <p className="text-[11px] text-slate-400 mb-1.5">{hint}</p>
+      <div className="rounded-lg border border-slate-200 divide-y divide-slate-100 max-h-48 overflow-auto">
+        {numbers.map((n) => (
+          <button key={n.virtual_number_id} onClick={() => onToggle(n.virtual_number_id)}
+            className="w-full px-3 py-2 flex items-center gap-2 text-left hover:bg-slate-50">
+            <input type="checkbox" readOnly checked={chosen.has(n.virtual_number_id)} className="w-3.5 h-3.5 accent-[#C94C1E]" />
+            <span className="font-mono text-[12px] text-slate-800">{n.country_code}{n.number}</span>
+            {n.name && <span className="text-[11px] text-slate-400 truncate">{n.name}</span>}
+          </button>
+        ))}
       </div>
     </div>
   );

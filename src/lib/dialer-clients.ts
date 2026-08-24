@@ -1,6 +1,7 @@
 import { connectDB } from "@/lib/mongodb";
 import MasterMeeting from "@/lib/models/master-meeting";
 import AutodialSession from "@/lib/models/autodial-session";
+import DialerCallOwner from "@/lib/models/dialer-call-owner";
 
 /**
  * Which client a call belongs to.
@@ -42,6 +43,13 @@ export async function clientsByNumber(numbers: string[]): Promise<Record<string,
     if (t && tails.includes(t) && m.clientName && !out[t]) out[t] = m.clientName;
   }
 
+  // A client set by hand outranks anything inferred — somebody looked at the call and
+  // said so. Applied last, so it overwrites both sources below.
+  const manual = await DialerCallOwner.find({ number: { $in: tails }, client: { $nin: ["", null] } })
+    .select("number client")
+    .lean<Array<{ number?: string; client?: string }>>()
+    .catch(() => []);
+
   const sessions = await AutodialSession.find({ "contacts.client": { $nin: ["", null] } })
     .select("contacts.number contacts.client")
     .limit(500)
@@ -52,6 +60,11 @@ export async function clientsByNumber(numbers: string[]): Promise<Record<string,
       const t = tail(c.number || "");
       if (t && tails.includes(t) && c.client) out[t] = c.client;
     }
+  }
+
+  for (const m of manual) {
+    const t = tail(m.number || "");
+    if (t && m.client) out[t] = m.client;
   }
 
   return out;
