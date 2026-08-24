@@ -23,6 +23,13 @@ const DialerCallOwnerSchema = new Schema({
   memberName: { type: String, default: "" },
   /** Set when somebody corrected it by hand, so an automatic write never overwrites them. */
   manual: { type: Boolean, default: false },
+  /**
+   * Which client this call belongs to, when somebody says so directly.
+   *
+   * Normally inferred from where the number was imported, but inference cannot cover a
+   * number nobody imported — which is most of them. Stated here, it outranks the guess.
+   */
+  client: { type: String, default: "" },
 }, { timestamps: true });
 
 DialerCallOwnerSchema.index({ number: 1, at: -1 });

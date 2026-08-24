@@ -34,7 +34,20 @@ export async function PATCH(req: NextRequest) {
   const callId = String(body.callId || "").trim();
   const number = tail(String(body.number || ""));
   const memberEmail = String(body.memberEmail || "").toLowerCase().trim();
+  const client = typeof body.client === "string" ? body.client.trim() : undefined;
   if (!callId) return NextResponse.json({ error: "callId required" }, { status: 400 });
+
+  // Setting the client is its own edit — it can be changed without touching who called,
+  // and vice versa, so one control never silently clears the other.
+  if (client !== undefined) {
+    await connectDB();
+    await DialerCallOwner.updateOne(
+      { callId },
+      { $set: { callId, number, client, manual: true, at: new Date() } },
+      { upsert: true },
+    );
+    if (!memberEmail) return NextResponse.json({ ok: true, client });
+  }
 
   await connectDB();
 

@@ -210,6 +210,48 @@ export async function listUsers(): Promise<DialerResult<DialerUser[]>> {
   return res.ok ? { ok: true, data: res.data?.data || [] } : res;
 }
 
+/**
+ * The team a calling user belongs to.
+ *
+ * The platform has Teams in its own interface but exposes nothing for them in the API —
+ * "team" does not appear anywhere in its schema. So the name is ours to state, and it is
+ * the organisation's, not a pod: pods are how the agency splits its own staff across
+ * clients, which has nothing to do with which telephony account a call went out on.
+ */
+export function dialerTeamName(): string {
+  return (process.env.DIALER_TEAM_NAME || "Thyleads Private Limited").trim();
+}
+
+/** Give a user a virtual number to call from, or take one away. */
+export async function assignNumbers(input: {
+  userId: string;
+  outbound?: string[];
+  inbound?: string[];
+  operation: "add" | "remove";
+}): Promise<DialerResult<unknown>> {
+  return call("/integrations/assign-virtual-numbers/", {
+    method: "POST",
+    body: JSON.stringify({
+      user_id: input.userId,
+      ...(input.outbound?.length ? { outbound_cvn_ids: input.outbound } : {}),
+      ...(input.inbound?.length ? { inbound_cvn_ids: input.inbound } : {}),
+      operation: input.operation,
+    }),
+  });
+}
+
+/** Change a calling user — their name, licence, browser calling, or whether they are on. */
+export async function updateDialerUser(email: string, patch: Record<string, unknown>): Promise<DialerResult<unknown>> {
+  return call(`/integrations/user/${qs({ email })}`, { method: "PATCH", body: JSON.stringify(patch) });
+}
+
+export type DialerRole = { id: number | string; name: string };
+
+export async function listRoles(): Promise<DialerResult<DialerRole[]>> {
+  const res = await call<{ data?: DialerRole[] }>("/integrations/roles/");
+  return res.ok ? { ok: true, data: res.data?.data || [] } : res;
+}
+
 export type DialerNumber = {
   name: string; number: string; country_code: string; virtual_number_id: string;
   created_at: string; inbound_user_id: string | null; outbound_user_ids: unknown[];
