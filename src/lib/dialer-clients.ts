@@ -74,3 +74,25 @@ export async function clientsByNumber(numbers: string[]): Promise<Record<string,
 export function clientFor(map: Record<string, string>, number: string): string {
   return map[tail(number)] || "";
 }
+
+
+/**
+ * Clients set by hand, keyed by the call they were set on.
+ *
+ * Kept separate from the number-based map because it is the more direct answer: somebody
+ * looked at this exact call and said which client it was. Matching only by number meant an
+ * edit saved against a call id and no number could never be read back — the write
+ * succeeded and the value vanished, which is worse than refusing it.
+ */
+export async function manualClientsByCallId(callIds: string[]): Promise<Record<string, string>> {
+  const ids = Array.from(new Set(callIds.filter(Boolean)));
+  if (ids.length === 0) return {};
+  await connectDB();
+  const rows = await DialerCallOwner.find({ callId: { $in: ids }, client: { $nin: ["", null] } })
+    .select("callId client")
+    .lean<Array<{ callId?: string; client?: string }>>()
+    .catch(() => []);
+  const out: Record<string, string> = {};
+  for (const r of rows) if (r.callId && r.client) out[r.callId] = r.client;
+  return out;
+}

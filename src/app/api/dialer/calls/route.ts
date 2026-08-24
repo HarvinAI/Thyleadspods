@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listCalls, updateCall, namesByEmail, dialerConfigured } from "@/lib/dialer";
 import { dialerTeamName } from "@/lib/dialer";
-import { clientsByNumber, clientFor } from "@/lib/dialer-clients";
+import { clientsByNumber, clientFor, manualClientsByCallId } from "@/lib/dialer-clients";
 import { ownersForCalls } from "@/lib/dialer-owners";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 
@@ -58,9 +58,10 @@ export async function GET(req: NextRequest) {
   // staff across clients; that says nothing about which telephony account a call went out
   // on, which is what this column means.
   const team = dialerTeamName();
-  const [names, clients, owners] = await Promise.all([
+  const [names, clients, chosen, owners] = await Promise.all([
     namesByEmail().catch((): Record<string, string> => ({})),
     clientsByNumber(res.data.results.map((c) => c.candidate_number || "")).catch((): Record<string, string> => ({})),
+    manualClientsByCallId(res.data.results.map((c) => String(c.call_id || c.id || ""))).catch((): Record<string, string> => ({})),
     ownersForCalls(res.data.results).catch((): Record<string, { email: string; name: string; manual: boolean }> => ({})),
   ]);
   const enriched = res.data.results.map((c) => {
@@ -71,7 +72,8 @@ export async function GET(req: NextRequest) {
         team,
         // The seat the platform saw, kept for reference; the member is who actually called.
         creatorName: names[key] || "",
-        client: clientFor(clients, c.candidate_number || ""),
+        // A client chosen on this exact call wins over one inferred from the number.
+        client: chosen[String(c.call_id || c.id || "")] || clientFor(clients, c.candidate_number || ""),
         memberEmail: owner?.email || "",
         memberName: owner?.name || "",
       };
