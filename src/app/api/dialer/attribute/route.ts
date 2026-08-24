@@ -4,6 +4,7 @@ import DialerCallOwner from "@/lib/models/dialer-call-owner";
 import UserModel from "@/lib/models/user";
 import { attribute } from "@/lib/dialer-owners";
 import { renameContact } from "@/lib/dialer-contacts";
+import { resolveDialerScope } from "@/lib/dialer-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -13,11 +14,27 @@ function tail(raw: string): string {
 }
 
 /** Record who is placing a call, at the moment they place it. */
+/**
+ * Only our own staff may write here.
+ *
+ * Both verbs rewrite what the call log says — who called, which client it was for, what
+ * the contact is called. A client login reads its own calls and does not get to edit
+ * them, and an unknown caller has no business writing at all.
+ */
+async function staffOnly(actor: string): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const scope = await resolveDialerScope(actor, "");
+  if (!scope.ok) return { ok: false, status: scope.status, error: scope.error };
+  if (scope.scope === "client") return { ok: false, status: 403, error: "You can't edit the call log." };
+  return { ok: true };
+}
+
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const number = String(body.number || "");
   const actor = String(body.actor || "");
   if (!number || !actor) return NextResponse.json({ error: "number and actor required" }, { status: 400 });
+  const allowed = await staffOnly(actor);
+  if (!allowed.ok) return NextResponse.json({ error: allowed.error }, { status: allowed.status });
   await attribute({ number, actor });
   return NextResponse.json({ ok: true });
 }
@@ -36,6 +53,9 @@ export async function PATCH(req: NextRequest) {
   const number = tail(String(body.number || ""));
   const memberEmail = String(body.memberEmail || "").toLowerCase().trim();
   const client = typeof body.client === "string" ? body.client.trim() : undefined;
+
+  const allowed = await staffOnly(String(body.actor || ""));
+  if (!allowed.ok) return NextResponse.json({ error: allowed.error }, { status: allowed.status });
 
   // Naming the contact is keyed on the number, not the call, so it needs no callId and
   // reaches every call that number appears in — including the ones already on screen.

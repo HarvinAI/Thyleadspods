@@ -32,8 +32,17 @@ export async function POST(req: NextRequest) {
   // call from as well. Without this check they could dial from a number that is not
   // theirs on the strength of being allowed to read it.
   const scope = await resolveDialerScope(actor, "");
-  const shared = scope.ok && scope.scope === "seat" && scope.seatEmail !== actor ? scope.seatEmail : "";
-  if (scope.ok && scope.scope === "seat" && shared && !scope.seatCanCall) {
+  // Placing a call spends money on the agency's account, so an unknown or absent caller is
+  // refused outright. This route used to resolve a seat and dial without ever asking who
+  // was asking, which made it a way for anyone to make calls on the account.
+  if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
+  // A client login watches its own calls; it does not get to make them.
+  if (scope.scope === "client") {
+    return NextResponse.json({ error: "Calling isn't available on a client login." }, { status: 403 });
+  }
+
+  const shared = scope.scope === "seat" && scope.seatEmail !== actor ? scope.seatEmail : "";
+  if (shared && !scope.seatCanCall) {
     return NextResponse.json({ error: "You're viewing someone else's calls. Calling from their number isn't allowed." }, { status: 403 });
   }
 
