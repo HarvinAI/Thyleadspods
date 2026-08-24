@@ -19,7 +19,14 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const title = String(body.title || "").trim();
   const user = String(body.user || "").trim().toLowerCase();
-  const contacts = Array.isArray(body.contacts) ? body.contacts : [];
+  const contacts = (Array.isArray(body.contacts) ? body.contacts : [])
+    .map((c: { name?: string; number?: string; role?: string; company?: string }) => ({
+      name: String(c?.name || "").trim(),
+      number: String(c?.number || "").trim(),
+      role: String(c?.role || "").trim(),
+      company: String(c?.company || "").trim(),
+    }))
+    .filter((c: { number: string }) => c.number);
   if (!title) return NextResponse.json({ error: "A list needs a name" }, { status: 400 });
   if (!user) return NextResponse.json({ error: "Pick the user this list belongs to" }, { status: 400 });
   if (contacts.length === 0) return NextResponse.json({ error: "Add at least one contact" }, { status: 400 });
