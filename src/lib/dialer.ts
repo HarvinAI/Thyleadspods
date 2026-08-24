@@ -13,8 +13,6 @@
  * rather than throwing into a request.
  */
 
-import { splitE164 } from "@/lib/dialer-number";
-
 const BASE = "https://api.frejun.com/api/v2";
 /** Placing a call is the one v1 endpoint that has no v2 equivalent. */
 const BASE_V1 = "https://api.frejun.com/api/v1";
@@ -250,41 +248,8 @@ export async function listContactLists(email: string, page = 1, pageSize = 50): 
   return { ok: true, data: { count: res.data?.data?.count || 0, results: res.data?.data?.results || [] } };
 }
 
-export type NewContact = { name: string; number: string; role?: string; company?: string };
-
-/**
- * Create a contact list.
- *
- * The platform wants each contact as `{ name, contact, country_code }` — the number split
- * in two — and rejects a whole E.164 string with `Invalid data - ['contact',
- * 'country_code']`, naming the fields it wanted rather than the one it got.
- *
- * Role and company ride along in `custom_data`, where `company_name` is a key the platform
- * recognises; the role has no home of its own there, so it goes in the note, which is
- * where a caller would look for it.
- */
-export async function createContactList(input: { user: string; title: string; contacts: NewContact[] }): Promise<DialerResult<unknown>> {
-  const contacts = input.contacts
-    .map((c) => {
-      const { countryCode, national } = splitE164(c.number);
-      if (!national) return null;
-      const custom: Record<string, string> = {};
-      if (c.company) custom.company_name = c.company;
-      if (c.role) custom.role = c.role;
-      return {
-        name: c.name || national,
-        contact: national,
-        country_code: countryCode,
-        ...(c.role ? { notes: c.role } : {}),
-        ...(Object.keys(custom).length ? { custom_data: custom } : {}),
-      };
-    })
-    .filter(Boolean);
-
-  return call("/integrations/contact-list/", {
-    method: "POST",
-    body: JSON.stringify({ user: input.user, title: input.title, contacts }),
-  });
+export async function createContactList(input: { user: string; title: string; contacts: Array<Record<string, unknown>> }): Promise<DialerResult<unknown>> {
+  return call("/integrations/contact-list/", { method: "POST", body: JSON.stringify(input) });
 }
 
 export async function deleteContactList(email: string, listId: string): Promise<DialerResult<unknown>> {
