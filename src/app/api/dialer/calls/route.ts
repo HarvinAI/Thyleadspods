@@ -29,10 +29,13 @@ export async function GET(req: NextRequest) {
   // contact a number is. So a wider window is read and filtered here, then paged on our
   // side, which is why a scoped request costs more than an unscoped one.
   const wide = !!scope.client;
+  // A seat is filtered by the platform itself, which is both cheaper and stricter than
+  // filtering here — the calls never leave their account.
+  const seat = scope.scope === "seat" ? scope.seatEmail : "";
   const res = await listCalls({
     page: wide ? 1 : page,
     pageSize: wide ? 100 : pageSize,
-    userEmail: sp.get("user") || undefined,
+    userEmail: seat || sp.get("user") || undefined,
     number: sp.get("number") || undefined,
     from: sp.get("from") || undefined,
     to: sp.get("to") || undefined,
@@ -43,7 +46,7 @@ export async function GET(req: NextRequest) {
     for (let p = 2; p <= 8 && res.data.next; p++) {
       const more = await listCalls({
         page: p, pageSize: 100,
-        userEmail: sp.get("user") || undefined,
+        userEmail: seat || sp.get("user") || undefined,
         number: sp.get("number") || undefined,
         from: sp.get("from") || undefined,
         to: sp.get("to") || undefined,

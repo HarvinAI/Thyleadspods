@@ -211,7 +211,7 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
           {tab === "autodial" && <AutodialTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={canCall} />}
           {tab === "lists" && <ContactListsTab actorEmail={actorEmail} />}
           {tab === "users" && <UsersTab actorEmail={actorEmail} />}
-          {tab === "numbers" && <NumbersTab />}
+          {tab === "numbers" && <NumbersTab actorEmail={actorEmail} />}
         </>
       )}
 
@@ -2250,32 +2250,60 @@ function BrowserCallingToggle({ user, actorEmail, onDone, onError }: { user: Dia
 /**
  * Give a user numbers to call from.
  *
- * Outbound and inbound are separate on the platform and mean different things — what your
- * calls show as, versus which line rings you — so they are chosen separately rather than
- * collapsed into one "assign".
+ * The boxes show what they have now, not an empty form. The first version always opened
+ * blank with an Assign/Remove switch, so assigning a number and reopening looked as though
+ * nothing had happened — the dialog knew the state and simply never showed it.
+ *
+ * Tick and untick to say how it should be, then save: the difference against what was
+ * already there becomes the adds and the removes. Outbound and inbound stay separate
+ * because they mean different things on the platform — what your calls show as, versus
+ * which line rings you.
  */
 function AssignNumbers({ user, numbers, actorEmail, onClose, onDone }: {
   user: DialerUserRow; numbers: NumberRow[]; actorEmail: string; onClose: () => void; onDone: (m: string) => void;
 }) {
-  const [outbound, setOutbound] = useState<Set<string>>(new Set());
-  const [inbound, setInbound] = useState<Set<string>>(new Set());
-  const [operation, setOperation] = useState<"add" | "remove">("add");
+  // What the platform says they have. The user record does not distinguish direction, so
+  // an existing assignment is shown on both sides and the diff sorts out the rest.
+  const held = useMemo(() => {
+    const ids = new Set<string>();
+    for (const n of user.virtual_numbers || []) {
+      const id = String((n as { virtual_number_id?: string }).virtual_number_id || "");
+      if (id) ids.add(id);
+      // Older records carry only the number, so fall back to matching on that.
+      const num = String((n as { number?: string | number }).number || "");
+      const match = numbers.find((x) => x.number === num || `${x.country_code}${x.number}` === num);
+      if (match) ids.add(match.virtual_number_id);
+    }
+    return ids;
+  }, [user, numbers]);
+
+  const [outbound, setOutbound] = useState<Set<string>>(() => new Set(held));
+  const [inbound, setInbound] = useState<Set<string>>(() => new Set(held));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const added = (set: Set<string>) => [...set].filter((id) => !held.has(id));
+  const removed = (set: Set<string>) => [...held].filter((id) => !set.has(id));
+  const dirty = added(outbound).length || removed(outbound).length || added(inbound).length || removed(inbound).length;
 
   async function save() {
     setBusy(true); setError("");
     try {
-      const r = await fetch("/api/dialer/users", {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          actor: actorEmail, action: "numbers", userId: user.user_id, operation,
-          outbound: [...outbound], inbound: [...inbound],
-        }),
-      });
-      const j = await r.json();
-      if (!r.ok) { setError(j.error || "Couldn't assign that"); return; }
-      onDone(`${operation === "add" ? "Assigned" : "Removed"} ${outbound.size + inbound.size} number(s) for ${user.name}`);
+      const calls: Array<{ operation: "add" | "remove"; outbound: string[]; inbound: string[] }> = [];
+      const addOut = added(outbound), addIn = added(inbound);
+      const remOut = removed(outbound), remIn = removed(inbound);
+      if (addOut.length || addIn.length) calls.push({ operation: "add", outbound: addOut, inbound: addIn });
+      if (remOut.length || remIn.length) calls.push({ operation: "remove", outbound: remOut, inbound: remIn });
+
+      for (const c of calls) {
+        const r = await fetch("/api/dialer/users", {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ actor: actorEmail, action: "numbers", userId: user.user_id, ...c }),
+        });
+        const j = await r.json();
+        if (!r.ok) { setError(j.error || "Couldn't save that"); return; }
+      }
+      onDone(`Numbers updated for ${user.name}`);
     } catch { setError("Network error"); } finally { setBusy(false); }
   }
 
@@ -2294,38 +2322,34 @@ function AssignNumbers({ user, numbers, actorEmail, onClose, onDone }: {
           <p className="text-[12px] text-slate-500 mt-0.5">{user.email}</p>
         </div>
 
-        <div className="inline-flex items-center rounded-lg border border-slate-200 p-0.5">
-          {(["add", "remove"] as const).map((o) => (
-            <button key={o} onClick={() => setOperation(o)}
-              className={`px-3 py-1 text-[12px] font-semibold rounded-md transition-colors ${operation === o ? "bg-[#C94C1E] text-white" : "text-slate-600 hover:bg-slate-50"}`}>
-              {o === "add" ? "Assign" : "Remove"}
-            </button>
-          ))}
-        </div>
-
         {numbers.length === 0 ? <Empty text="No virtual numbers on the account." /> : (
           <div className="grid grid-cols-2 gap-4">
-            <NumberPicker title="Outbound" hint="What their calls show as" numbers={numbers} chosen={outbound} onToggle={(id) => toggle(outbound, setOutbound, id)} />
-            <NumberPicker title="Inbound" hint="Which line rings them" numbers={numbers} chosen={inbound} onToggle={(id) => toggle(inbound, setInbound, id)} />
+            <NumberPicker title="Outbound" hint="What their calls show as" numbers={numbers} held={held} chosen={outbound} onToggle={(id) => toggle(outbound, setOutbound, id)} />
+            <NumberPicker title="Inbound" hint="Which line rings them" numbers={numbers} held={held} chosen={inbound} onToggle={(id) => toggle(inbound, setInbound, id)} />
           </div>
         )}
 
         {error && <ErrorNote text={error} />}
 
-        <div className="flex justify-end gap-2">
-          <button onClick={onClose} disabled={busy} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">Cancel</button>
-          <button onClick={() => void save()} disabled={busy || (outbound.size === 0 && inbound.size === 0)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40">
-            {busy && <Loader2 size={13} className="animate-spin" />} {operation === "add" ? "Assign" : "Remove"}
-          </button>
+        <div className="flex items-center gap-2">
+          <span className="text-[11.5px] text-slate-400">
+            {dirty ? "Unsaved changes" : "Showing what they have now"}
+          </span>
+          <div className="ml-auto flex gap-2">
+            <button onClick={onClose} disabled={busy} className="px-4 py-2 text-[13px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-50">Cancel</button>
+            <button onClick={() => void save()} disabled={busy || !dirty}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40">
+              {busy && <Loader2 size={13} className="animate-spin" />} Save
+            </button>
+          </div>
         </div>
       </div>
     </>
   );
 }
 
-function NumberPicker({ title, hint, numbers, chosen, onToggle }: {
-  title: string; hint: string; numbers: NumberRow[]; chosen: Set<string>; onToggle: (id: string) => void;
+function NumberPicker({ title, hint, numbers, held, chosen, onToggle }: {
+  title: string; hint: string; numbers: NumberRow[]; held: Set<string>; chosen: Set<string>; onToggle: (id: string) => void;
 }) {
   return (
     <div>
@@ -2338,6 +2362,7 @@ function NumberPicker({ title, hint, numbers, chosen, onToggle }: {
             <input type="checkbox" readOnly checked={chosen.has(n.virtual_number_id)} className="w-3.5 h-3.5 accent-[#C94C1E]" />
             <span className="font-mono text-[12px] text-slate-800">{n.country_code}{n.number}</span>
             {n.name && <span className="text-[11px] text-slate-400 truncate">{n.name}</span>}
+            {held.has(n.virtual_number_id) && <span className="ml-auto text-[10px] font-bold uppercase tracking-wider text-emerald-600">has</span>}
           </button>
         ))}
       </div>
@@ -2347,7 +2372,7 @@ function NumberPicker({ title, hint, numbers, chosen, onToggle }: {
 
 // ── Virtual numbers ──────────────────────────────────────────────────────────
 
-function NumbersTab() {
+function NumbersTab({ actorEmail }: { actorEmail: string }) {
   const [numbers, setNumbers] = useState<Num[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -2355,20 +2380,20 @@ function NumbersTab() {
   useEffect(() => {
     (async () => {
       try {
-        const r = await fetch("/api/dialer/numbers", { cache: "no-store" });
+        const r = await fetch(`/api/dialer/numbers?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
         const j = await r.json();
         if (!r.ok) setError(j.error || "Couldn't load numbers");
         else setNumbers(j.numbers || []);
       } catch { setError("Network error"); } finally { setLoading(false); }
     })();
-  }, []);
+  }, [actorEmail]);
 
   if (loading) return <PageLoader />;
   return (
     <div className="space-y-3">
       {error && <ErrorNote text={error} />}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        {numbers.length === 0 ? <Empty text="No virtual numbers on the account." /> : (
+        {numbers.length === 0 ? <Empty text="No virtual numbers assigned to you." /> : (
           <table className="w-full text-[12.5px]">
             <thead className="bg-slate-50 text-slate-500">
               <tr><Th>Number</Th><Th>Name</Th><Th>Country</Th><Th right>Assigned to</Th><Th>Added</Th></tr>

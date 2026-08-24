@@ -49,6 +49,8 @@ export async function GET(req: NextRequest) {
   const scope = await resolveDialerScope(sp.get("actor") || "", (sp.get("client") || "").trim());
   if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
 
+  // A member's dashboard is their own calling, filtered at the platform.
+  const seat = scope.scope === "seat" ? scope.seatEmail : "";
   const to = sp.get("to") || new Date().toISOString();
   const from = sp.get("from") || new Date(Date.now() - 30 * 86_400_000).toISOString();
   const userFilter = (sp.get("user") || "").trim().toLowerCase();
@@ -57,7 +59,7 @@ export async function GET(req: NextRequest) {
   const all: DialerCall[] = [];
   let truncated = false;
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const res = await listCalls({ page, pageSize: PAGE_SIZE, from, to, userEmail: userFilter || undefined });
+    const res = await listCalls({ page, pageSize: PAGE_SIZE, from, to, userEmail: seat || userFilter || undefined });
     if (!res.ok) {
       if (page === 1) return NextResponse.json({ configured: true, error: res.error, totals: null, series: [], byUser: [], users: [], teams: [] }, { status: res.status });
       truncated = true;
