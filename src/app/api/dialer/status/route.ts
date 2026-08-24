@@ -29,6 +29,6 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     configured,
-    viewing: { seat, name: name || seat.split("@")[0] },
+    viewing: { seat, name: name || seat.split("@")[0], canCall: !!scope.seatCanCall },
   });
 }

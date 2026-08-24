@@ -18,6 +18,15 @@ const DialerSeatGrantSchema = new Schema({
   memberEmail: { type: String, required: true, unique: true, index: true },
   /** The calling seat they see. Empty is the same as having no grant at all. */
   seatEmail: { type: String, default: "" },
+  /**
+   * Whether they may also call from it, not just read it.
+   *
+   * Off by default, because the two are genuinely different things to hand somebody: a
+   * supervisor reading a colleague's calls is not the same as a colleague sharing the
+   * seat. On, it means their calls go out on that seat's number and their softphone
+   * registers as that seat — a shared line, deliberately.
+   */
+  canCall: { type: Boolean, default: false },
   grantedBy: { type: String, default: "" },
 }, { timestamps: true });
 

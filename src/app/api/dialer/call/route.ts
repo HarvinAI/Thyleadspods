@@ -28,17 +28,22 @@ export async function POST(req: NextRequest) {
   const name = String(body.name || "").trim();
   if (!number) return NextResponse.json({ error: "A number is required" }, { status: 400 });
 
-  // Somebody looking at a colleague's seat is a viewer, not a caller. Without this they
-  // could dial from a number that is not theirs, and the call would be logged against the
-  // person they were only supposed to be reading.
+  // Somebody looking at a colleague's seat is a viewer unless they were given the seat to
+  // call from as well. Without this check they could dial from a number that is not
+  // theirs on the strength of being allowed to read it.
   const scope = await resolveDialerScope(actor, "");
-  if (scope.ok && scope.scope === "seat" && scope.seatEmail !== actor) {
+  const shared = scope.ok && scope.scope === "seat" && scope.seatEmail !== actor ? scope.seatEmail : "";
+  if (scope.ok && scope.scope === "seat" && shared && !scope.seatCanCall) {
     return NextResponse.json({ error: "You're viewing someone else's calls. Calling from their number isn't allowed." }, { status: 403 });
   }
 
   let from = "";
   const users = await listUsers();
-  if (users.ok && actor) {
+  // A shared seat is the seat itself — that is the whole point of it, and it is what the
+  // number the far end sees belongs to.
+  if (shared) {
+    from = users.ok ? (users.data.find((u) => (u.email || "").toLowerCase() === shared && u.is_active)?.email || "") : "";
+  } else if (users.ok && actor) {
     from = users.data.find((u) => (u.email || "").toLowerCase() === actor && u.is_active)?.email || "";
   }
   if (!from) from = await defaultDialerUser();
@@ -46,7 +51,9 @@ export async function POST(req: NextRequest) {
 
   const res = await placeCall({ userEmail: from, number, name: name || undefined });
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
-  // Remember which of our people placed it — the platform only ever reports its one seat.
+  // Attributed to whoever actually pressed dial, never to the seat. On a shared seat the
+  // platform will report the owner's email for every call on it, which is exactly the
+  // confusion the Member column exists to clear up.
   if (actor) void attribute({ number, actor });
-  return NextResponse.json({ ok: true, from, number });
+  return NextResponse.json({ ok: true, from, number, shared: !!shared });
 }

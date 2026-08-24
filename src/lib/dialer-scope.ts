@@ -21,8 +21,8 @@ import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
  */
 
 export type DialerScope =
-  | { ok: true; scope: "all"; client: string; seatEmail?: string }
-  | { ok: true; scope: "seat"; client: string; seatEmail: string }
+  | { ok: true; scope: "all"; client: string; seatEmail?: string; seatCanCall?: boolean }
+  | { ok: true; scope: "seat"; client: string; seatEmail: string; seatCanCall: boolean }
   | { ok: true; scope: "client"; client: string; projectId: string }
   | { ok: false; status: number; error: string };
 
@@ -83,11 +83,15 @@ export async function resolveDialerScope(actor: string, requestedClient = ""): P
     // there are three calling seats and many more members, so without one a member with
     // no seat of their own sees nothing, which is correct and useless.
     const grant = await DialerSeatGrant.findOne({ memberEmail: email })
-      .select("seatEmail")
-      .lean<{ seatEmail?: string } | null>()
+      .select("seatEmail canCall")
+      .lean<{ seatEmail?: string; canCall?: boolean } | null>()
       .catch(() => null);
-    const seatEmail = (grant?.seatEmail || "").toLowerCase().trim() || email;
-    return { ok: true, scope: "seat", client: requestedClient, seatEmail };
+    const granted = (grant?.seatEmail || "").toLowerCase().trim();
+    const seatEmail = granted || email;
+    // Somebody on their own seat can always call from it; a grant only carries calling
+    // rights if it was given them explicitly.
+    const seatCanCall = !granted || !!grant?.canCall;
+    return { ok: true, scope: "seat", client: requestedClient, seatEmail, seatCanCall };
   }
 
   // Admins may narrow to one client.

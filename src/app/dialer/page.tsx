@@ -133,7 +133,7 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
   // Set when this person has been given a view of a colleague's seat. Everything on the
   // page is then that colleague's, which the page has to say out loud — a call log with
   // somebody else's calls in it and no explanation is worse than an empty one.
-  const [viewing, setViewing] = useState<{ seat: string; name: string } | null>(null);
+  const [viewing, setViewing] = useState<{ seat: string; name: string; canCall?: boolean } | null>(null);
   // Appended to every read so the server knows which client is being asked about; it
   // still decides whether that is allowed.
   const scopeQs = client ? `&client=${encodeURIComponent(client)}` : "";
@@ -170,9 +170,9 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
     return () => { off = true; };
   }, [actorEmail]);
 
-  // A viewer reads; they do not dial. The seat's number is not theirs to call from, and
-  // the platform would log the call against its owner.
-  const mayCall = canCall && !viewing;
+  // A viewer reads; they do not dial — unless the seat was shared with them for calling
+  // too, which is a separate thing to be given.
+  const mayCall = canCall && (!viewing || !!viewing.canCall);
 
   return (
     <div className="px-8 py-6 space-y-5">
@@ -195,9 +195,15 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
       {configured === false && <NotConnected />}
 
       {viewing && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 flex items-center gap-2 text-[12.5px] text-amber-900">
+        <div className={`rounded-xl border px-4 py-2.5 flex items-center gap-2 text-[12.5px] ${
+          viewing.canCall ? "border-sky-200 bg-sky-50 text-sky-900" : "border-amber-200 bg-amber-50 text-amber-900"
+        }`}>
           <Eye size={14} className="shrink-0" />
-          <span>You&apos;re seeing <b>{viewing.name}</b>&apos;s calls, numbers and dashboard. Read only — calling from this seat is disabled.</span>
+          {viewing.canCall ? (
+            <span>You&apos;re sharing <b>{viewing.name}</b>&apos;s seat. Calls you make go out on their number and are logged under your name.</span>
+          ) : (
+            <span>You&apos;re seeing <b>{viewing.name}</b>&apos;s calls, numbers and dashboard. Read only — calling from this seat is disabled.</span>
+          )}
         </div>
       )}
 
@@ -2262,7 +2268,7 @@ function UsersTab({ actorEmail }: { actorEmail: string }) {
 }
 
 type SeatOption = { email: string; name: string; numbers: string[] };
-type SeatMember = { email: string; name: string; role: string; accountWide: boolean; hasSeat: boolean; viewsSeat: string };
+type SeatMember = { email: string; name: string; role: string; accountWide: boolean; hasSeat: boolean; viewsSeat: string; canCall: boolean };
 
 /**
  * Who looks at whose seat.
@@ -2296,7 +2302,7 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
     setSaving(member.email);
     // Move it in the table first: the select has already changed under the cursor, and
     // snapping back for the length of a round trip reads as the click not registering.
-    setMembers((prev) => prev.map((m) => (m.email === member.email ? { ...m, viewsSeat: seatEmail } : m)));
+    setMembers((prev) => prev.map((m) => (m.email === member.email ? { ...m, viewsSeat: seatEmail, canCall: false } : m)));
     try {
       const r = await fetch("/api/dialer/seat-access", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
@@ -2306,6 +2312,24 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
       if (!r.ok) { onError(j.error || "Couldn't change that"); void load(); return; }
       const seat = seats.find((s) => s.email === seatEmail);
       onDone(seatEmail ? `${member.name} now sees ${seat?.name || seatEmail}'s calls` : `${member.name} is back to their own seat`);
+    } catch { onError("Network error"); void load(); } finally { setSaving(""); }
+  }
+
+  /** Reading a colleague's seat and sharing it to call from are separate permissions. */
+  async function setCanCall(member: SeatMember, canCall: boolean) {
+    setSaving(member.email);
+    setMembers((prev) => prev.map((m) => (m.email === member.email ? { ...m, canCall } : m)));
+    try {
+      const r = await fetch("/api/dialer/seat-access", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, email: member.email, canCall }),
+      });
+      const j = await r.json();
+      if (!r.ok) { onError(j.error || "Couldn't change that"); void load(); return; }
+      const seat = seats.find((s) => s.email === member.viewsSeat);
+      onDone(canCall
+        ? `${member.name} can now call from ${seat?.name || member.viewsSeat}'s seat`
+        : `${member.name} can only read ${seat?.name || member.viewsSeat}'s calls now`);
     } catch { onError("Network error"); void load(); } finally { setSaving(""); }
   }
 
@@ -2335,7 +2359,7 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
         <div className="overflow-x-auto">
           <table className="w-full text-[12.5px] whitespace-nowrap">
             <thead className="bg-slate-50 text-slate-500">
-              <tr><Th>Member</Th><Th>Role</Th><Th>Sees</Th></tr>
+              <tr><Th>Member</Th><Th>Role</Th><Th>Sees</Th><Th>Can call from it</Th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {visible.map((m) => (
@@ -2369,6 +2393,24 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
                         </select>
                         {saving === m.email && <Loader2 size={12} className="animate-spin text-slate-400" />}
                       </span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2">
+                    {m.accountWide || !m.viewsSeat ? (
+                      <span className="text-slate-300">—</span>
+                    ) : (
+                      <button
+                        onClick={() => void setCanCall(m, !m.canCall)}
+                        disabled={saving === m.email}
+                        title={m.canCall
+                          ? "Their calls go out on that seat's number"
+                          : "Read only — they can see the calls but not make them"}
+                        className={`inline-flex items-center gap-1.5 px-2 py-1 text-[11.5px] font-semibold rounded-lg border transition-colors disabled:opacity-50 ${
+                          m.canCall ? "text-sky-700 bg-sky-50 border-sky-200" : "text-slate-500 bg-white border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        <PhoneCall size={11} /> {m.canCall ? "Shared" : "Read only"}
+                      </button>
                     )}
                   </td>
                 </tr>
