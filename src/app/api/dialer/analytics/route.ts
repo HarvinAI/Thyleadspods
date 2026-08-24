@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { callAnalytics, dialerConfigured } from "@/lib/dialer";
-import { teamsByEmail } from "@/lib/dialer-teams";
+import { callAnalytics, dialerTeamName, dialerConfigured } from "@/lib/dialer";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 
 export const dynamic = "force-dynamic";
@@ -17,9 +16,9 @@ export async function GET(req: NextRequest) {
   if (scope.scope === "client") return NextResponse.json({ configured: true, rows: [], scope: "client" });
   const res = await callAnalytics({ from: sp.get("from") || undefined, to: sp.get("to") || undefined });
   if (!res.ok) return NextResponse.json({ configured: true, error: res.error, rows: [] }, { status: res.status });
-  const teams = await teamsByEmail(res.data.map((r) => r.user)).catch((): Record<string, string> => ({}));
+  const team = dialerTeamName();
   return NextResponse.json({
     configured: true,
-    rows: res.data.map((r) => ({ ...r, team: teams[(r.user || "").toLowerCase()] || "" })),
+    rows: res.data.map((r) => ({ ...r, team })),
   });
 }
