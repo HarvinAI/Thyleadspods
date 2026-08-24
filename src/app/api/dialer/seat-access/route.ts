@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
       .select("name email role")
       .sort({ name: 1 })
       .lean<Array<{ name?: string; email?: string; role?: string }>>(),
-    DialerSeatGrant.find({}).select("memberEmail seatEmail").lean<Array<{ memberEmail: string; seatEmail?: string }>>(),
+    DialerSeatGrant.find({}).select("memberEmail seatEmail canCall").lean<Array<{ memberEmail: string; seatEmail?: string; canCall?: boolean }>>(),
     dialerConfigured() ? listUsers() : Promise.resolve({ ok: false as const, status: 0, error: "", data: [] }),
   ]);
 
@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
     numbers: (u.virtual_numbers || []).map((n) => `${String(n.country_code || "")}${String(n.number || "")}`),
   }));
   const seatEmails = new Set(seats.map((s) => s.email));
-  const grantBy = new Map(grants.map((g) => [(g.memberEmail || "").toLowerCase(), (g.seatEmail || "").toLowerCase()]));
+  const grantBy = new Map(grants.map((g) => [(g.memberEmail || "").toLowerCase(), g]));
 
   return NextResponse.json({
     manageable: true,
@@ -56,7 +56,8 @@ export async function GET(req: NextRequest) {
           // nothing for them — say so rather than offering a control that has no effect.
           accountWide: ["superadmin", "admin"].includes(u.role || ""),
           hasSeat: seatEmails.has(email),
-          viewsSeat: grantBy.get(email) || "",
+          viewsSeat: (grantBy.get(email)?.seatEmail || "").toLowerCase(),
+          canCall: !!grantBy.get(email)?.canCall,
         };
       }),
   });
@@ -74,6 +75,15 @@ export async function PATCH(req: NextRequest) {
   const memberEmail = String(body.email || "").toLowerCase().trim();
   const seatEmail = String(body.seatEmail || "").toLowerCase().trim();
   if (!memberEmail) return NextResponse.json({ error: "Which member?" }, { status: 400 });
+
+  // Toggling calling rights on an existing grant, without restating which seat it is for.
+  if (typeof body.canCall === "boolean" && !seatEmail) {
+    const existing = await (async () => { await connectDB(); return DialerSeatGrant.findOne({ memberEmail }).lean<{ seatEmail?: string } | null>(); })();
+    if (!existing?.seatEmail) return NextResponse.json({ error: "Give them a seat first." }, { status: 400 });
+    await DialerSeatGrant.updateOne({ memberEmail }, { $set: { canCall: body.canCall } });
+    return NextResponse.json({ ok: true, memberEmail, seatEmail: existing.seatEmail, canCall: body.canCall });
+  }
+
   if (seatEmail === memberEmail) {
     return NextResponse.json({ error: "That is already their own seat." }, { status: 400 });
   }
@@ -92,8 +102,17 @@ export async function PATCH(req: NextRequest) {
 
   await DialerSeatGrant.updateOne(
     { memberEmail },
-    { $set: { memberEmail, seatEmail, grantedBy: String(body.actor || "").toLowerCase() } },
+    {
+      $set: {
+        memberEmail, seatEmail,
+        // Changing which seat somebody looks at drops calling rights back to off: they
+        // were granted for a particular seat, and carrying them silently onto a different
+        // one is not something anybody asked for.
+        canCall: typeof body.canCall === "boolean" ? body.canCall : false,
+        grantedBy: String(body.actor || "").toLowerCase(),
+      },
+    },
     { upsert: true },
   );
-  return NextResponse.json({ ok: true, memberEmail, seatEmail });
+  return NextResponse.json({ ok: true, memberEmail, seatEmail, canCall: !!body.canCall });
 }

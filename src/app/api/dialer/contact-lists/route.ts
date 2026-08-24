@@ -24,8 +24,9 @@ async function owner(rawActor: string, asked: string): Promise<
   if (scope.scope === "client") return { ok: false, status: 403, error: "No access to contact lists." };
 
   if (scope.scope === "seat") {
-    // Viewing somebody else's seat is a view: their lists, not yours to change.
-    return { ok: true, email: scope.seatEmail, readOnly: scope.seatEmail !== actor };
+    // Somebody else's seat is theirs to read; it becomes theirs to build lists on only
+    // once the seat has been shared for calling, since that is what the lists feed.
+    return { ok: true, email: scope.seatEmail, readOnly: scope.seatEmail !== actor && !scope.seatCanCall };
   }
   const email = (asked || "").trim().toLowerCase() || await defaultDialerUser();
   if (!email) return { ok: false, status: 400, error: "No calling user to read lists for" };

@@ -1,5 +1,6 @@
 import { connectDB } from "@/lib/mongodb";
 import DialerIdentity from "@/lib/models/dialer-identity";
+import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
 
 /**
  * The browser-calling half of the integration.
@@ -139,11 +140,36 @@ export async function accessTokenFor(email: string): Promise<{ token: string; em
 }
 
 /** Which calling identity, if any, this Harvin user has connected. */
-export async function identityFor(actor: string): Promise<{ email: string; connectedAt: string | null } | null> {
+export async function identityFor(actor: string): Promise<{ email: string; connectedAt: string | null; shared?: string } | null> {
   if (!oauthConfigured()) return null;
   await connectDB();
-  const row = await DialerIdentity.findOne({ linkedBy: actor.toLowerCase().trim() })
+  const own = await DialerIdentity.findOne({ linkedBy: actor.toLowerCase().trim() })
     .sort({ updatedAt: -1 })
     .lean<{ email: string; updatedAt?: Date } | null>();
-  return row ? { email: row.email, connectedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : null } : null;
+  if (own) return { email: own.email, connectedAt: own.updatedAt ? new Date(own.updatedAt).toISOString() : null };
+
+  // Falling back to a shared seat's softphone.
+  //
+  // This is the only way somebody without a seat of their own can carry call audio: the
+  // network path rings the *seat owner's* handset, which is no use to the person actually
+  // making the call. Registering their browser as the seat puts the audio where they are.
+  //
+  // It is deliberately narrow — only for a grant that was explicitly given calling
+  // rights, never merely for being allowed to read the seat.
+  const grant = await DialerSeatGrant.findOne({ memberEmail: actor.toLowerCase().trim(), canCall: true })
+    .select("seatEmail")
+    .lean<{ seatEmail?: string } | null>()
+    .catch(() => null);
+  const seat = (grant?.seatEmail || "").toLowerCase().trim();
+  if (!seat) return null;
+
+  const shared = await DialerIdentity.findOne({ linkedBy: seat })
+    .sort({ updatedAt: -1 })
+    .lean<{ email: string; updatedAt?: Date } | null>();
+  if (!shared) return null;
+  return {
+    email: shared.email,
+    connectedAt: shared.updatedAt ? new Date(shared.updatedAt).toISOString() : null,
+    shared: seat,
+  };
 }
