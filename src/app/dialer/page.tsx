@@ -822,7 +822,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
                       <select
                         value={c.memberEmail || ""}
                         onChange={(e) => void setMember(c, e.target.value)}
-                        className={`text-[12px] bg-white border border-slate-200 rounded-lg px-2 py-1 max-w-[150px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 ${
+                        className={`text-[12px] bg-white border border-slate-200 rounded-lg px-2 py-1 max-w-[150px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 ${
                           c.memberName ? "text-slate-800 font-medium" : "text-slate-400"
                         }`}
                         title={c.memberEmail || "Nobody recorded — pick who made this call"}
@@ -1445,7 +1445,7 @@ type ImportSource = { key: string; label: string; available: boolean; clients: s
  * disabled with the reason, because a missing option reads as a bug and a stated one does
  * not.
  */
-function ImportContacts({ onImport, onClose }: { onImport: (rows: ImportRow[]) => void; onClose: () => void }) {
+function ImportContacts({ actorEmail, onImport, onClose }: { actorEmail: string; onImport: (rows: ImportRow[]) => void; onClose: () => void }) {
   const [sources, setSources] = useState<ImportSource[]>([]);
   const [source, setSource] = useState("meetings");
   const [client, setClient] = useState("");
@@ -1455,22 +1455,22 @@ function ImportContacts({ onImport, onClose }: { onImport: (rows: ImportRow[]) =
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    fetch("/api/dialer/importable", { cache: "no-store" })
+    fetch(`/api/dialer/importable?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((j) => setSources(j.sources || []))
       .catch(() => undefined);
-  }, []);
+  }, [actorEmail]);
 
   useEffect(() => {
     setLoading(true);
-    const qs = new URLSearchParams({ source });
+    const qs = new URLSearchParams({ source, actor: actorEmail });
     if (client) qs.set("client", client);
     fetch(`/api/dialer/importable?${qs}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((j) => { setRows(j.rows || []); setPicked(new Set()); })
       .catch(() => setRows([]))
       .finally(() => setLoading(false));
-  }, [source, client]);
+  }, [source, client, actorEmail]);
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -1502,7 +1502,7 @@ function ImportContacts({ onImport, onClose }: { onImport: (rows: ImportRow[]) =
               title={sc.note}
               className={`px-3 py-1.5 text-[12.5px] font-semibold rounded-lg border transition-colors ${
                 !sc.available ? "text-slate-300 border-slate-200 cursor-not-allowed"
-                  : source === sc.key ? "bg-[#C94C1E] text-white border-[#C94C1E]"
+                  : source === sc.key ? "bg-[#6800FF] text-white border-[#6800FF]"
                   : "text-slate-700 border-slate-200 hover:bg-slate-50"
               }`}
             >
@@ -1513,7 +1513,7 @@ function ImportContacts({ onImport, onClose }: { onImport: (rows: ImportRow[]) =
             <select
               value={client}
               onChange={(e) => setClient(e.target.value)}
-              className="ml-1 px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
+              className="ml-1 px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20"
             >
               <option value="">All clients</option>
               {active.clients.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -1522,7 +1522,7 @@ function ImportContacts({ onImport, onClose }: { onImport: (rows: ImportRow[]) =
           <div className="relative ml-auto">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, company, role…"
-              className="pl-8 pr-3 py-1.5 w-60 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
+              className="pl-8 pr-3 py-1.5 w-60 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
           </div>
         </div>
 
@@ -1547,7 +1547,7 @@ function ImportContacts({ onImport, onClose }: { onImport: (rows: ImportRow[]) =
                         else visible.forEach((r) => next.add(r.number));
                         return next;
                       })}
-                      className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]"
+                      className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]"
                     />
                   </th>
                   <Th>Name</Th><Th>Number</Th><Th>Role</Th><Th>Company</Th><Th>Client</Th>
@@ -1561,7 +1561,7 @@ function ImportContacts({ onImport, onClose }: { onImport: (rows: ImportRow[]) =
                     return next;
                   })}>
                     <td className="px-3 py-2">
-                      <input type="checkbox" readOnly checked={picked.has(r.number)} className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]" />
+                      <input type="checkbox" readOnly checked={picked.has(r.number)} className="w-3.5 h-3.5 cursor-pointer accent-[#6800FF]" />
                     </td>
                     <td className="px-3 py-2 font-semibold text-slate-900">{r.name || "—"}</td>
                     <td className="px-3 py-2 text-slate-600 font-mono text-[11.5px]">{r.number}</td>
@@ -1585,7 +1585,7 @@ function ImportContacts({ onImport, onClose }: { onImport: (rows: ImportRow[]) =
             <button
               onClick={() => onImport(rows.filter((r) => picked.has(r.number)))}
               disabled={picked.size === 0}
-              className="px-4 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40"
+              className="px-4 py-2 text-[13px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-40"
             >
               Add {picked.size > 0 ? picked.size.toLocaleString() : ""} contact{picked.size === 1 ? "" : "s"}
             </button>
@@ -1788,7 +1788,7 @@ function NewAutodialModal({ actorEmail, onClose, onDone }: { actorEmail: string;
         </div>
         <button
           onClick={() => setImporting(true)}
-          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 text-[13px] font-semibold text-[#C94C1E] bg-[#FEF3EE] border border-[#C94C1E]/30 hover:bg-[#FDDECB] rounded-lg"
+          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 text-[13px] font-semibold text-[#6800FF] bg-[#F0E6FF] border border-[#6800FF]/30 hover:bg-[#E3D3FF] rounded-lg"
         >
           <ListChecks size={14} /> Import from your data
         </button>
@@ -1813,7 +1813,7 @@ function NewAutodialModal({ actorEmail, onClose, onDone }: { actorEmail: string;
           onChange={(e) => setRaw(e.target.value)}
           rows={5}
           placeholder={"Or paste — Name, +919876543210\nOne per line."}
-          className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg font-mono resize-y focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
+          className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg font-mono resize-y focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20"
         />
         <p className="text-[11.5px] text-slate-500">{contacts.length.toLocaleString()} contact{contacts.length === 1 ? "" : "s"} ready. Up to 500 per session.</p>
         <p className="text-[11.5px] text-slate-500">
@@ -1829,6 +1829,7 @@ function NewAutodialModal({ actorEmail, onClose, onDone }: { actorEmail: string;
       </div>
       {importing && (
         <ImportContacts
+          actorEmail={actorEmail}
           onClose={() => setImporting(false)}
           onImport={(rows) => {
             setImported((prev) => {
@@ -1854,7 +1855,7 @@ function ContactListsTab({ actorEmail }: { actorEmail: string }) {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const r = await fetch("/api/dialer/contact-lists", { cache: "no-store" });
+      const r = await fetch(`/api/dialer/contact-lists?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Couldn't load contact lists"); setLists([]); }
       else setLists(j.lists || []);
@@ -1937,13 +1938,30 @@ function NewListModal({ actorEmail, onClose, onDone }: { actorEmail: string; onC
   const [raw, setRaw] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [importing, setImporting] = useState(false);
+  // Same as autodial: imported rows carry a role and a company, and flattening them into
+  // text would lose both — the platform has somewhere to put them.
+  const [imported, setImported] = useState<ImportRow[]>([]);
 
-  const contacts = useMemo(() => raw.split(/\r?\n/).map((line) => {
+  const pasted = useMemo(() => raw.split(/\r?\n/).map((line) => {
     const [name, number] = line.includes(",") ? line.split(",") : ["", line];
     const n = String(number || "").replace(/[^\d+]/g, "").trim();
     if (!n) return null;
-    return { name: String(name || "").trim(), number: n };
-  }).filter(Boolean) as Array<{ name: string; number: string }>, [raw]);
+    return { name: String(name || "").trim(), number: n, role: "", company: "" };
+  }).filter(Boolean) as Array<{ name: string; number: string; role: string; company: string }>, [raw]);
+
+  const contacts = useMemo(() => {
+    const seen = new Set<string>();
+    return [
+      ...imported.map((r) => ({ name: r.name, number: r.number, role: r.role, company: r.company })),
+      ...pasted,
+    ].filter((c) => {
+      const key = c.number.replace(/\D/g, "").slice(-10);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [imported, pasted]);
 
   async function save() {
     setBusy(true); setError("");
@@ -1967,6 +1985,28 @@ function NewListModal({ actorEmail, onClose, onDone }: { actorEmail: string; onC
         <div className="space-y-2">
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="List name" className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
           <input value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Owner email" className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
+        <button
+          onClick={() => setImporting(true)}
+          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 text-[13px] font-semibold text-[#6800FF] bg-[#F0E6FF] border border-[#6800FF]/30 hover:bg-[#E3D3FF] rounded-lg"
+        >
+          <ListChecks size={14} /> Import from your data
+        </button>
+
+        {imported.length > 0 && (
+          <div className="rounded-lg border border-slate-200 divide-y divide-slate-100 max-h-40 overflow-auto">
+            {imported.slice(0, 50).map((r) => (
+              <div key={r.number} className="px-3 py-1.5 flex items-center gap-2 text-[12px]">
+                <span className="font-semibold text-slate-800 truncate">{r.name || r.number}</span>
+                {r.role && <span className="text-slate-400 truncate">· {r.role}</span>}
+                {r.company && <span className="text-slate-400 truncate">· {r.company}</span>}
+                <button onClick={() => setImported((prev) => prev.filter((x) => x.number !== r.number))}
+                  className="ml-auto p-1 rounded text-slate-300 hover:text-rose-600" title="Remove"><X size={12} /></button>
+              </div>
+            ))}
+            {imported.length > 50 && <p className="px-3 py-1.5 text-[11.5px] text-slate-400">and {imported.length - 50} more</p>}
+          </div>
+        )}
+
           <textarea
             value={raw}
             onChange={(e) => setRaw(e.target.value)}
@@ -1984,6 +2024,19 @@ function NewListModal({ actorEmail, onClose, onDone }: { actorEmail: string; onC
           </button>
         </div>
       </div>
+      {importing && (
+        <ImportContacts
+          actorEmail={actorEmail}
+          onClose={() => setImporting(false)}
+          onImport={(rows) => {
+            setImported((prev) => {
+              const seen = new Set(prev.map((x) => x.number));
+              return [...prev, ...rows.filter((r) => !seen.has(r.number))];
+            });
+            setImporting(false);
+          }}
+        />
+      )}
     </>
   );
 }
