@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listCalls, namesByEmail, parseDialerTs, dialerConfigured, type DialerCall } from "@/lib/dialer";
-import { teamsByEmail } from "@/lib/dialer-teams";
+import { listCalls, namesByEmail, parseDialerTs, dialerTeamName, dialerConfigured, type DialerCall } from "@/lib/dialer";
+
 import { clientsByNumber, clientFor } from "@/lib/dialer-clients";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 
@@ -68,16 +68,15 @@ export async function GET(req: NextRequest) {
     if (page === MAX_PAGES) truncated = true;
   }
 
-  const [teams, names, clientMap] = await Promise.all([
-    teamsByEmail(all.map((c) => c.creator)).catch((): Record<string, string> => ({})),
+  // One calling organisation, so one team — see the calls route for why this is not a pod.
+  const team = dialerTeamName();
+  const [names, clientMap] = await Promise.all([
     namesByEmail().catch((): Record<string, string> => ({})),
     scope.client
       ? clientsByNumber(all.map((c) => c.candidate_number || "")).catch((): Record<string, string> => ({}))
       : Promise.resolve({} as Record<string, string>),
   ]);
-  const byTeam = teamFilter
-    ? all.filter((c) => (teams[(c.creator || "").toLowerCase()] || "") === teamFilter)
-    : all;
+  const byTeam = teamFilter && teamFilter !== team ? [] : all;
   // A client's dashboard counts only their own calls — the totals are the headline, so
   // scoping them wrong would be the most visible possible leak.
   const scoped = scope.client
@@ -111,7 +110,7 @@ export async function GET(req: NextRequest) {
   for (const c of scoped) {
     const email = (c.creator || "").toLowerCase();
     if (!email) continue;
-    const row = byUserMap.get(email) || { user: email, name: names[email] || "", team: teams[email] || "", totalCalls: 0, minutes: 0, answered: 0 };
+    const row = byUserMap.get(email) || { user: email, name: names[email] || "", team, totalCalls: 0, minutes: 0, answered: 0 };
     row.totalCalls += 1;
     row.minutes += Number(c.call_duration) || 0;
     if (answered(c)) row.answered += 1;
@@ -134,6 +133,6 @@ export async function GET(req: NextRequest) {
     byUser: Array.from(byUserMap.values()).sort((a, b) => b.totalCalls - a.totalCalls),
     // Offered as filter options: everyone who actually appears in the range.
     users: Array.from(new Set(all.map((c) => (c.creator || "").toLowerCase()).filter(Boolean))).sort(),
-    teams: Array.from(new Set(Object.values(teams).filter(Boolean))).sort(),
+    teams: [team],
   });
 }
