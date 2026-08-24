@@ -1798,6 +1798,7 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
     lookalike: "Find look-a-like accounts similar to a seed domain",
     intelligence: "Latest news & buying-signal intelligence per account",
     templates: "Templates used across the client's campaigns, with hot/cold",
+    dialer: "Calls made to this client's contacts — volume, logs and recordings",
     reports: "Periodic performance reports for the client's campaigns",
     mailboxes: "Sending mailboxes, domains, and SMTP servers",
     onboarding: "Onboarding form + project document uploads",

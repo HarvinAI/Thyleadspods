@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import AutodialSession from "@/lib/models/autodial-session";
 import { newSessionId } from "@/lib/autodial";
 import { defaultDialerUser, dialerConfigured } from "@/lib/dialer";
+import { resolveDialerScope } from "@/lib/dialer-scope";
 import { toE164 } from "@/lib/dialer-number";
 
 export const dynamic = "force-dynamic";
@@ -42,14 +43,26 @@ function summarise(s: Lean) {
 
 export async function GET(req: NextRequest) {
   await connectDB();
-  const sessionId = req.nextUrl.searchParams.get("sessionId") || "";
+  const sp = req.nextUrl.searchParams;
+  const scope = await resolveDialerScope(sp.get("actor") || "", (sp.get("client") || "").trim());
+  if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
+  const sessionId = sp.get("sessionId") || "";
   if (sessionId) {
-    const s = await AutodialSession.findOne({ sessionId }).lean<Lean & { contacts?: unknown[] } | null>();
+    const s = await AutodialSession.findOne({ sessionId }).lean<Lean & { contacts?: Array<{ client?: string }> } | null>();
     if (!s) return NextResponse.json({ error: "Session not found" }, { status: 404 });
+    // A session belongs to a client if any of its contacts do; one that touches another
+    // client's contacts is not this client's to read.
+    if (scope.client) {
+      const clients = new Set((s.contacts || []).map((c) => (c.client || "").toLowerCase()).filter(Boolean));
+      if (!clients.has(scope.client.toLowerCase())) {
+        return NextResponse.json({ error: "That is not your session." }, { status: 403 });
+      }
+    }
     return NextResponse.json({ session: summarise(s), contacts: s.contacts || [] });
   }
-  const list = await AutodialSession.find({}).sort({ createdAt: -1 }).limit(50).lean<Lean[]>();
-  return NextResponse.json({ configured: dialerConfigured(), sessions: list.map(summarise) });
+  const q = scope.client ? { "contacts.client": new RegExp(`^${scope.client.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") } : {};
+  const list = await AutodialSession.find(q).sort({ createdAt: -1 }).limit(50).lean<Lean[]>();
+  return NextResponse.json({ configured: dialerConfigured(), scope: scope.scope, client: scope.client, sessions: list.map(summarise) });
 }
 
 export async function POST(req: NextRequest) {

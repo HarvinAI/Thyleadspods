@@ -3,6 +3,7 @@ import { listCalls, updateCall, namesByEmail, dialerConfigured } from "@/lib/dia
 import { teamsByEmail } from "@/lib/dialer-teams";
 import { clientsByNumber, clientFor } from "@/lib/dialer-clients";
 import { ownersForCalls } from "@/lib/dialer-owners";
+import { resolveDialerScope } from "@/lib/dialer-scope";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 20;
@@ -17,9 +18,20 @@ export const maxDuration = 20;
 export async function GET(req: NextRequest) {
   if (!dialerConfigured()) return NextResponse.json({ configured: false, calls: [], count: 0 });
   const sp = req.nextUrl.searchParams;
+
+  const scope = await resolveDialerScope(sp.get("actor") || "", (sp.get("client") || "").trim());
+  if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
+
+  const pageSize = Number(sp.get("pageSize")) || 50;
+  const page = Number(sp.get("page")) || 1;
+
+  // Scoping to one client cannot be done by asking the platform — it has no idea whose
+  // contact a number is. So a wider window is read and filtered here, then paged on our
+  // side, which is why a scoped request costs more than an unscoped one.
+  const wide = !!scope.client;
   const res = await listCalls({
-    page: Number(sp.get("page")) || 1,
-    pageSize: Number(sp.get("pageSize")) || 50,
+    page: wide ? 1 : page,
+    pageSize: wide ? 100 : pageSize,
     userEmail: sp.get("user") || undefined,
     number: sp.get("number") || undefined,
     from: sp.get("from") || undefined,
@@ -27,17 +39,28 @@ export async function GET(req: NextRequest) {
   });
   if (!res.ok) return NextResponse.json({ configured: true, error: res.error, calls: [], count: 0 }, { status: res.status });
 
+  if (wide) {
+    for (let p = 2; p <= 8 && res.data.next; p++) {
+      const more = await listCalls({
+        page: p, pageSize: 100,
+        userEmail: sp.get("user") || undefined,
+        number: sp.get("number") || undefined,
+        from: sp.get("from") || undefined,
+        to: sp.get("to") || undefined,
+      });
+      if (!more.ok) break;
+      res.data.results.push(...more.data.results);
+      res.data.next = more.data.next;
+    }
+  }
+
   const [teams, names, clients, owners] = await Promise.all([
     teamsByEmail(res.data.results.map((c) => c.creator)).catch((): Record<string, string> => ({})),
     namesByEmail().catch((): Record<string, string> => ({})),
     clientsByNumber(res.data.results.map((c) => c.candidate_number || "")).catch((): Record<string, string> => ({})),
     ownersForCalls(res.data.results).catch((): Record<string, { email: string; name: string; manual: boolean }> => ({})),
   ]);
-  return NextResponse.json({
-    configured: true,
-    count: res.data.count,
-    hasMore: !!res.data.next,
-    calls: res.data.results.map((c) => {
+  const enriched = res.data.results.map((c) => {
       const key = (c.creator || "").toLowerCase();
       const owner = owners[String(c.call_id || c.id || "")];
       return {
@@ -49,7 +72,22 @@ export async function GET(req: NextRequest) {
         memberEmail: owner?.email || "",
         memberName: owner?.name || "",
       };
-    }),
+  });
+
+  if (!scope.client) {
+    return NextResponse.json({ configured: true, count: res.data.count, hasMore: !!res.data.next, calls: enriched });
+  }
+
+  // Only this client's calls, paged here because the filter happened here.
+  const mine = enriched.filter((c) => (c.client || "").toLowerCase() === scope.client.toLowerCase());
+  const start = (page - 1) * pageSize;
+  return NextResponse.json({
+    configured: true,
+    scope: scope.scope,
+    client: scope.client,
+    count: mine.length,
+    hasMore: start + pageSize < mine.length,
+    calls: mine.slice(start, start + pageSize),
   });
 }
 

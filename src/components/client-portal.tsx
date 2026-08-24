@@ -6,12 +6,13 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
-import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen, Phone as PhoneIcon } from "lucide-react";
 import { isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import CompanyAvatar from "@/components/company-avatar";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
 import { canWriteFor } from "@/lib/admin-tabs";
+import { DialerWorkspace } from "@/app/dialer/page";
 import { HeyReachWorkspace } from "@/components/heyreach/heyreach-client-view";
 import { LinkedInInbox } from "@/components/heyreach/linkedin-inbox";
 import { ChannelToggle, type Channel } from "@/components/channel-toggle";
@@ -295,7 +296,7 @@ export default function ClientPortal() {
     const settingsAllowed = hasStoredConfig ? base.includes("settings") : true;
     const tail: PortalTab[] = (!isMember && settingsAllowed) ? ["settings"] : [];
     const set = new Set<PortalTab>([...front, ...rest, ...tail]);
-    const ORDER: PortalTab[] = ["team", "orgmembers", "meetings", "campaigns", "linkedin-campaigns", "inbox", "leads", "accounts", "watchlist", "lookalike", "intelligence", "templates", "reports", "mailboxes", "onboarding", "settings"];
+    const ORDER: PortalTab[] = ["team", "orgmembers", "meetings", "campaigns", "linkedin-campaigns", "inbox", "leads", "accounts", "watchlist", "lookalike", "intelligence", "templates", "reports", "mailboxes", "dialer", "onboarding", "settings"];
     return ORDER.filter((t) => set.has(t));
   }, [project, user?.orgRole, hasLinkedIn]);
   // The "Assign to member" control in Meeting Details is only meaningful for an
@@ -517,6 +518,7 @@ export default function ClientPortal() {
     templates: FileText,
     reports: BarChart3,
     mailboxes: Mail,
+    dialer: PhoneIcon,
     onboarding: ClipboardCheck,
     team: LayoutDashboard,
     orgmembers: Users,
@@ -903,6 +905,17 @@ export default function ClientPortal() {
 
         {safeTab === "intelligence" && projectId && (
           <AccountIntelligence projectId={projectId} actorEmail={user.email} readOnly={!canWrite} />
+        )}
+
+        {safeTab === "dialer" && projectId && (
+          /* Scoped to this client. The prop narrows the view; the server independently
+             refuses anything wider, so a client cannot widen it by editing a request.
+             Calling is off: the calling seat is the agency's, not theirs. */
+          <DialerWorkspace
+            actorEmail={user.email}
+            client={project?.clientName || ""}
+            canCall={false}
+          />
         )}
 
         {safeTab === "reports" && projectId && (

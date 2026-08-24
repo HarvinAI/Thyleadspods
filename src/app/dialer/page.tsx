@@ -107,9 +107,32 @@ function when(iso: string | null): string {
 export default function DialerPage() {
   const { user } = useAuth();
   const canAccess = !!user && hasTabAccess(user.role, user.accessTabs, "dialer");
+  if (!user) return null;
+  if (!canAccess) {
+    return <div className="px-8 py-16 text-center text-sm text-slate-500">You don&apos;t have access to the Dialer.</div>;
+  }
+  return <DialerWorkspace actorEmail={user.email} />;
+}
+
+/**
+ * The Dialer, for whoever is looking at it.
+ *
+ * One component serves both sides of the product: our staff see every client's calls,
+ * and a client sees only their own. The scope is a prop here and a server-side decision
+ * there — the API resolves it from the caller's identity rather than trusting `client`,
+ * so a client cannot widen their view by editing a request.
+ *
+ * Clients also have no seat on the calling platform, so the parts that place calls are
+ * not rendered for them. They would not be dead buttons, they would be somebody else's
+ * phone line.
+ */
+export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { actorEmail: string; client?: string; canCall?: boolean }) {
 
   const [tab, setTab] = useState<SubTab>("dashboard");
   const [configured, setConfigured] = useState<boolean | null>(null);
+  // Appended to every read so the server knows which client is being asked about; it
+  // still decides whether that is allowed.
+  const scopeQs = client ? `&client=${encodeURIComponent(client)}` : "";
   // Lifted to the page so the call panel survives moving between sub-tabs, and stored so
   // it survives a reload too — refreshing mid-call is exactly when you still need to see
   // who you are talking to. Dropped after an hour so a forgotten call cannot haunt the
@@ -143,11 +166,6 @@ export default function DialerPage() {
     return () => { off = true; };
   }, []);
 
-  if (!user) return null;
-  if (!canAccess) {
-    return <div className="px-8 py-16 text-center text-sm text-slate-500">You don&apos;t have access to the Dialer.</div>;
-  }
-
   return (
     <div className="px-8 py-6 space-y-5">
       <div className="flex items-start justify-between gap-4 flex-wrap">
@@ -158,10 +176,10 @@ export default function DialerPage() {
           </h1>
           <p className="text-[12.5px] text-slate-500 mt-1">Outbound calling — logs, contacts, numbers and the people making the calls.</p>
         </div>
-        {configured && (
+        {configured && canCall && (
           <div className="flex items-center gap-2">
-            {softphone && <SoftphoneBadge phone={softphone} actorEmail={user.email} />}
-            <DialPad actorEmail={user.email} onCall={setActive} softphone={softphone ?? undefined} />
+            {softphone && <SoftphoneBadge phone={softphone} actorEmail={actorEmail} />}
+            <DialPad actorEmail={actorEmail} onCall={setActive} softphone={softphone ?? undefined} />
           </div>
         )}
       </div>
@@ -169,7 +187,7 @@ export default function DialerPage() {
       {configured === false && <NotConnected />}
 
       <div className="border-b border-slate-200 flex items-center gap-1 overflow-x-auto">
-        {SUBTABS.map((t) => {
+        {SUBTABS.filter((t) => canCall || !["lists", "users", "numbers"].includes(t.key)).map((t) => {
           const Icon = t.icon;
           const on = tab === t.key;
           return (
@@ -188,10 +206,10 @@ export default function DialerPage() {
 
       {configured !== false && (
         <>
-          {tab === "dashboard" && <DashboardTab />}
-          {tab === "calls" && <CallLogsTab actorEmail={user.email} onCall={setActive} softphone={softphone ?? undefined} />}
-          {tab === "autodial" && <AutodialTab actorEmail={user.email} />}
-          {tab === "lists" && <ContactListsTab actorEmail={user.email} />}
+          {tab === "dashboard" && <DashboardTab actorEmail={actorEmail} scopeQs={scopeQs} />}
+          {tab === "calls" && <CallLogsTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={canCall} onCall={setActive} softphone={softphone ?? undefined} />}
+          {tab === "autodial" && <AutodialTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={canCall} />}
+          {tab === "lists" && <ContactListsTab actorEmail={actorEmail} />}
           {tab === "users" && <UsersTab />}
           {tab === "numbers" && <NumbersTab />}
         </>
@@ -252,7 +270,7 @@ function hms(minutes: number): string {
 
 function isoDay(d: Date): string { return d.toISOString().slice(0, 10); }
 
-function DashboardTab() {
+function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: string }) {
   const [from, setFrom] = useState(() => isoDay(new Date(Date.now() - 30 * 86_400_000)));
   const [to, setTo] = useState(() => isoDay(new Date()));
   const [userFilter, setUserFilter] = useState("");
@@ -266,16 +284,16 @@ function DashboardTab() {
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    const qs = new URLSearchParams({ from: `${from}T00:00:00`, to: `${to}T23:59:59` });
+    const qs = new URLSearchParams({ from: `${from}T00:00:00`, to: `${to}T23:59:59`, actor: actorEmail });
     if (userFilter) qs.set("user", userFilter);
     if (teamFilter) qs.set("team", teamFilter);
     try {
-      const r = await fetch(`/api/dialer/dashboard?${qs}`, { cache: "no-store" });
+      const r = await fetch(`/api/dialer/dashboard?${qs}${scopeQs}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Couldn't load the dashboard"); setData(null); }
       else setData(j);
     } catch { setError("Network error"); } finally { setLoading(false); }
-  }, [from, to, userFilter, teamFilter]);
+  }, [from, to, userFilter, teamFilter, actorEmail, scopeQs]);
   useEffect(() => { void load(); }, [load]);
 
   const rows = useMemo(() => {
@@ -648,7 +666,7 @@ function Th({ children, right }: { children?: React.ReactNode; right?: boolean }
 
 // ── Call logs ────────────────────────────────────────────────────────────────
 
-function CallLogsTab({ actorEmail, onCall, softphone }: { actorEmail: string; onCall: (c: ActiveCall) => void; softphone?: Phone }) {
+function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { actorEmail: string; scopeQs: string; canCall: boolean; onCall: (c: ActiveCall) => void; softphone?: Phone }) {
   const [calls, setCalls] = useState<Call[]>([]);
   const [flash, setFlash] = useState("");
   const [count, setCount] = useState(0);
@@ -665,24 +683,24 @@ function CallLogsTab({ actorEmail, onCall, softphone }: { actorEmail: string; on
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const r = await fetch(`/api/dialer/calls?page=${page}&pageSize=50`, { cache: "no-store" });
+      const r = await fetch(`/api/dialer/calls?page=${page}&pageSize=50&actor=${encodeURIComponent(actorEmail)}${scopeQs}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Couldn't load call logs"); setCalls([]); }
       else { setCalls(j.calls || []); setCount(j.count || 0); }
     } catch { setError("Network error"); } finally { setLoading(false); }
-  }, [page]);
+  }, [page, actorEmail, scopeQs]);
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
-    fetch("/api/dialer/dispositions", { cache: "no-store" })
+    fetch(`/api/dialer/dispositions?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((j) => setDispositions({ call_reason: j.call_reason || [], call_outcome: j.call_outcome || [], call_tag: j.call_tag || [] }))
       .catch(() => undefined);
-    fetch("/api/dialer/members", { cache: "no-store" })
+    fetch(`/api/dialer/members?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((j) => setMembers(j.members || []))
       .catch(() => undefined);
-  }, []);
+  }, [actorEmail]);
 
   /** Say who made this call. Kept apart from the disposition writes: it is our record,
    *  not the platform's, and goes to our own store. */
@@ -1601,7 +1619,7 @@ const SESSION_TONE: Record<string, string> = {
  * list, the pacing, and where the engine got to. It runs on the worker, so closing this
  * page does not stop the calls.
  */
-function AutodialTab({ actorEmail }: { actorEmail: string }) {
+function AutodialTab({ actorEmail, scopeQs, canCall }: { actorEmail: string; scopeQs: string; canCall: boolean }) {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -1610,7 +1628,7 @@ function AutodialTab({ actorEmail }: { actorEmail: string }) {
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch("/api/dialer/autodial", { cache: "no-store" });
+      const r = await fetch(`/api/dialer/autodial?actor=${encodeURIComponent(actorEmail)}${scopeQs}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) setError(j.error || "Couldn't load sessions");
       else { setSessions(j.sessions || []); setError(""); }
