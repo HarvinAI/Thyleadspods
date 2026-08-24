@@ -52,7 +52,7 @@ export type BuildResult = {
 //                                 contiguous range, e.g. Blackboard = LD-001..003)
 // Codes are persisted in AccountsSheet (accountIds / leadCodes + counters) and
 // REUSED on every rebuild, so adding/removing rows never renumbers existing IDs.
-export async function buildAccountLeadLinks(projectId: string): Promise<BuildResult> {
+async function buildAccountLeadLinksInner(projectId: string): Promise<BuildResult> {
   const [acc, ls, project] = await Promise.all([
     AccountsSheet.findOne({ projectId }).select("rows accountIds leadCodes accountSeq leadSeq verifiedLeadRowIds leadStages rejectedRows").lean<{
       rows?: Array<{ domain: string; company?: string; dnc?: boolean; rootKey?: string }>;
@@ -177,8 +177,36 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
     }
   }
 
-  await AccountLeadLink.deleteMany({ projectId });
-  if (docs.length > 0) await AccountLeadLink.insertMany(docs, { ordered: false });
+  // Never empty the collection to refill it.
+  //
+  // This used to be deleteMany + insertMany, which leaves a project with NO links for the
+  // length of the insert. Anything reading the leads tab in that window — a client hitting
+  // refresh, another tab polling — saw zero leads, or a half-written count, and the number
+  // appeared to flicker between 0, something wrong, and something right. The data was
+  // never lost; the window was just observable.
+  //
+  // So: upsert every lead by its stable key, then delete only the keys that are genuinely
+  // no longer present. The set is always complete from a reader's point of view, and the
+  // delete is by explicit key rather than "anything I did not just touch", which cannot
+  // mistake a concurrent write for a stale row.
+  if (docs.length > 0) {
+    await AccountLeadLink.bulkWrite(
+      docs.map((d) => ({
+        updateOne: {
+          filter: { projectId, leadId: d.leadId },
+          update: { $set: d },
+          upsert: true,
+        },
+      })),
+      { ordered: false },
+    );
+  }
+
+  const liveIds = new Set(docs.map((d) => d.leadId));
+  const staleIds = prevLinks.map((l) => l.leadId).filter((id) => !liveIds.has(id));
+  if (staleIds.length > 0) {
+    await AccountLeadLink.deleteMany({ projectId, leadId: { $in: staleIds } });
+  }
   // Accounts created from leads (no matching account row) — persisted separately so
   // rebuildProjectAccounts can materialize them and an accounts-sheet re-sync (which
   // overwrites `rows`) doesn't wipe them.
@@ -190,4 +218,31 @@ export async function buildAccountLeadLinks(projectId: string): Promise<BuildRes
   );
 
   return { accounts: accountByKey.size, leads: docs.length, links: docs.length, accountIds, leadLinksByDomain };
+}
+
+
+/**
+ * One rebuild per project at a time.
+ *
+ * Six places kick this off — a sheet sync, an upload, an edit, a stage change, a verify,
+ * and the leads tab itself — and most do it fire-and-forget, so two runs overlapping is
+ * ordinary rather than exceptional. Interleaved, one run's "these leads are gone" is
+ * computed from a snapshot the other has already moved past, and it deletes rows that are
+ * currently correct.
+ *
+ * Chaining rather than dropping the second call: a rebuild triggered by somebody saving
+ * an edit has to actually happen, so it waits its turn instead of being discarded. Mirrors
+ * how account rebuilds are serialised, for the same reason and after the same bug.
+ */
+const linkRebuildLocks = new Map<string, Promise<BuildResult>>();
+
+export function buildAccountLeadLinks(projectId: string): Promise<BuildResult> {
+  const prev = linkRebuildLocks.get(projectId);
+  const next = (prev ? prev.catch(() => undefined) : Promise.resolve())
+    .then(() => buildAccountLeadLinksInner(projectId));
+  linkRebuildLocks.set(projectId, next);
+  void next.catch(() => {}).finally(() => {
+    if (linkRebuildLocks.get(projectId) === next) linkRebuildLocks.delete(projectId);
+  });
+  return next;
 }
