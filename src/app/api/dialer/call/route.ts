@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { placeCall, defaultDialerUser, dialerConfigured, listUsers } from "@/lib/dialer";
 import { toE164 } from "@/lib/dialer-number";
 import { attribute } from "@/lib/dialer-owners";
+import { resolveDialerScope } from "@/lib/dialer-scope";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 25;
@@ -26,6 +27,14 @@ export async function POST(req: NextRequest) {
   const actor = String(body.actor || "").trim().toLowerCase();
   const name = String(body.name || "").trim();
   if (!number) return NextResponse.json({ error: "A number is required" }, { status: 400 });
+
+  // Somebody looking at a colleague's seat is a viewer, not a caller. Without this they
+  // could dial from a number that is not theirs, and the call would be logged against the
+  // person they were only supposed to be reading.
+  const scope = await resolveDialerScope(actor, "");
+  if (scope.ok && scope.scope === "seat" && scope.seatEmail !== actor) {
+    return NextResponse.json({ error: "You're viewing someone else's calls. Calling from their number isn't allowed." }, { status: 403 });
+  }
 
   let from = "";
   const users = await listUsers();

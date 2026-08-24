@@ -1,0 +1,29 @@
+import mongoose, { Schema } from "mongoose";
+
+/**
+ * Which calling seat a portal member looks at.
+ *
+ * By default somebody sees their own: the calls they made, from the number assigned to
+ * them. But not everyone on the portal has a seat on the calling account — there are three
+ * seats and far more members — so a member with no seat sees nothing at all, which is
+ * correct and useless.
+ *
+ * A grant says "this person looks at that seat instead". It is a read-only view: it does
+ * not let them call from the seat, only see what it has done. Kept as its own record
+ * rather than a field on the user because it describes a relationship between two
+ * accounts, and because revoking it should be a delete, not a value to remember to clear.
+ */
+const DialerSeatGrantSchema = new Schema({
+  /** The portal member being granted a view. */
+  memberEmail: { type: String, required: true, unique: true, index: true },
+  /** The calling seat they see. Empty is the same as having no grant at all. */
+  seatEmail: { type: String, default: "" },
+  grantedBy: { type: String, default: "" },
+}, { timestamps: true });
+
+const modelName = "DialerSeatGrant";
+const schemas = mongoose as unknown as { modelSchemas?: Record<string, unknown> };
+if (schemas.modelSchemas?.[modelName]) delete schemas.modelSchemas[modelName];
+if (mongoose.models[modelName]) delete mongoose.models[modelName];
+
+export default mongoose.model(modelName, DialerSeatGrantSchema);

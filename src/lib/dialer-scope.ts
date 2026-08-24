@@ -2,6 +2,7 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import { canWriteFor, hasTabAccess } from "@/lib/admin-tabs";
+import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
 
 /**
  * Who may see which calls.
@@ -78,7 +79,15 @@ export async function resolveDialerScope(actor: string, requestedClient = ""): P
         return { ok: false, status: 403, error: "No access to that client." };
       }
     }
-    return { ok: true, scope: "seat", client: requestedClient, seatEmail: email };
+    // A member normally looks at their own seat. A grant points them at somebody else's —
+    // there are three calling seats and many more members, so without one a member with
+    // no seat of their own sees nothing, which is correct and useless.
+    const grant = await DialerSeatGrant.findOne({ memberEmail: email })
+      .select("seatEmail")
+      .lean<{ seatEmail?: string } | null>()
+      .catch(() => null);
+    const seatEmail = (grant?.seatEmail || "").toLowerCase().trim() || email;
+    return { ok: true, scope: "seat", client: requestedClient, seatEmail };
   }
 
   // Admins may narrow to one client.

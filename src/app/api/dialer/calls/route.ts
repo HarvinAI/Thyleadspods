@@ -3,6 +3,7 @@ import { listCalls, updateCall, namesByEmail, dialerConfigured } from "@/lib/dia
 import { dialerTeamName } from "@/lib/dialer";
 import { clientsByNumber, clientFor, manualClientsByCallId } from "@/lib/dialer-clients";
 import { ownersForCalls } from "@/lib/dialer-owners";
+import { namesByNumber, numberKey } from "@/lib/dialer-contacts";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 
 export const dynamic = "force-dynamic";
@@ -61,17 +62,23 @@ export async function GET(req: NextRequest) {
   // staff across clients; that says nothing about which telephony account a call went out
   // on, which is what this column means.
   const team = dialerTeamName();
-  const [names, clients, chosen, owners] = await Promise.all([
+  const [names, clients, chosen, owners, contactNames] = await Promise.all([
     namesByEmail().catch((): Record<string, string> => ({})),
     clientsByNumber(res.data.results.map((c) => c.candidate_number || "")).catch((): Record<string, string> => ({})),
     manualClientsByCallId(res.data.results.map((c) => String(c.call_id || c.id || ""))).catch((): Record<string, string> => ({})),
     ownersForCalls(res.data.results).catch((): Record<string, { email: string; name: string; manual: boolean }> => ({})),
+    namesByNumber(res.data.results.map((c) => c.candidate_number || "")).catch((): Record<string, string> => ({})),
   ]);
   const enriched = res.data.results.map((c) => {
       const key = (c.creator || "").toLowerCase();
       const owner = owners[String(c.call_id || c.id || "")];
+      // A name somebody typed here beats the platform's, which is only ever whatever was
+      // supplied at dial time — blank for anything keyed in or rung in.
+      const named = contactNames[numberKey(c.candidate_number || "")] || "";
       return {
         ...c,
+        candidate_name: named || c.candidate_name,
+        contactNamed: !!named,
         team,
         // The seat the platform saw, kept for reference; the member is who actually called.
         creatorName: names[key] || "",
