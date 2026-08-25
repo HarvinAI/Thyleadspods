@@ -61,12 +61,20 @@ export async function POST(req: NextRequest) {
   // Out on the line they were given, not the seat's default — the point of sharing a
   // line is that the far end sees it whoever placed the call.
   const line = scope.ok && scope.scope === "seat" ? scope.number : "";
-  const res = await placeCall({
+  let res = await placeCall({
     userEmail: from,
     number,
     name: name || undefined,
     virtualNumber: line || undefined,
   });
+  // The platform documents the field but not the format it wants, and there is no way to
+  // find out that does not involve ringing somebody. If it turns out to object to the
+  // line, place the call without it rather than hand the people this feature exists for a
+  // button that does nothing — the seat's default line is a worse caller ID, not a
+  // failure.
+  if (!res.ok && line && /virtual[_\s-]?number/i.test(res.error || "")) {
+    res = await placeCall({ userEmail: from, number, name: name || undefined });
+  }
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
   // Attributed to whoever actually pressed dial, never to the seat. On a shared seat the
   // platform will report the owner's email for every call on it, which is exactly the
