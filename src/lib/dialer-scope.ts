@@ -88,9 +88,11 @@ export async function resolveDialerScope(actor: string, requestedClient = ""): P
       .catch(() => null);
     const granted = (grant?.seatEmail || "").toLowerCase().trim();
     const seatEmail = granted || email;
-    // Somebody on their own seat can always call from it; a grant only carries calling
-    // rights if it was given them explicitly.
-    const seatCanCall = !granted || !!grant?.canCall;
+    // Being pinned to a line of your OWN seat is not the same as being lent somebody
+    // else's. Only the latter needs calling rights granted: treating the former as a loan
+    // would take away the calling of anyone who happens to be pinned to their own line.
+    const borrowed = !!granted && granted !== email;
+    const seatCanCall = !borrowed || !!grant?.canCall;
     // Pinned to one line of the seat when the grant names one — everything downstream
     // narrows to it, so two people sharing a line see that line and nothing else.
     return {
