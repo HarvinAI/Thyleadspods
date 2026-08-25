@@ -30,10 +30,67 @@ export type SoftphoneState =
 /** Where a call interrupted by a reload is left for the next page load to find. */
 export const INTERRUPTED_KEY = "dialer.interruptedCall";
 
+/**
+ * Ask our own records who a number belongs to.
+ *
+ * Deliberately forgiving: a call that cannot be named is still a call, so every failure
+ * here resolves to "unknown" rather than surfacing an error over a ringing phone.
+ */
+/**
+ * Take a call on a shared line, or find out who already has it.
+ *
+ * Called before accepting rather than after: two people reaching for the same call is
+ * exactly the moment the answer has to be decided somewhere single-threaded, and the
+ * database's unique index is the only thing here that is.
+ */
+async function claimCall(actorEmail: string, from: string): Promise<{ ok: boolean; by?: string }> {
+  try {
+    const r = await fetch("/api/dialer/call-claim", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actor: actorEmail, from }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) return { ok: true };
+    return { ok: false, by: j?.by?.name || "Someone else" };
+  } catch {
+    // The claim is a courtesy between colleagues, not a security boundary. If it cannot
+    // be reached, answering is still better than a phone nobody is allowed to pick up.
+    return { ok: true };
+  }
+}
+
+async function releaseCall(actorEmail: string, from: string): Promise<void> {
+  try {
+    await fetch(`/api/dialer/call-claim?actor=${encodeURIComponent(actorEmail)}&from=${encodeURIComponent(from)}`, { method: "DELETE" });
+  } catch { /* the claim expires on its own */ }
+}
+
+async function claimHolder(actorEmail: string, from: string): Promise<{ claimed: boolean; mine: boolean; name: string }> {
+  try {
+    const r = await fetch(`/api/dialer/call-claim?actor=${encodeURIComponent(actorEmail)}&from=${encodeURIComponent(from)}`, { cache: "no-store" });
+    const j = await r.json().catch(() => ({}));
+    return { claimed: !!j?.claimed, mine: !!j?.mine, name: j?.by?.name || "" };
+  } catch { return { claimed: false, mine: false, name: "" }; }
+}
+
+async function lookupNumber(actorEmail: string, number: string): Promise<{ name: string; company: string; role: string } | null> {
+  if (!number) return null;
+  try {
+    const r = await fetch(`/api/dialer/lookup?actor=${encodeURIComponent(actorEmail)}&number=${encodeURIComponent(number)}`, { cache: "no-store" });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const id = j?.identity;
+    return id?.name ? { name: id.name, company: id.company || "", role: id.role || "" } : null;
+  } catch { return null; }
+}
+
 export type SoftphoneCall = {
   number: string; name?: string; startedAt: number; answeredAt?: number;
   /** Which way the call is going — an incoming one has to be answered, not just watched. */
   direction: "in" | "out";
+  /** Filled in from our own records once the number is recognised. */
+  company?: string;
+  role?: string;
 };
 
 type Listeners = {
@@ -227,11 +284,18 @@ export function useSoftphone(actorEmail: string) {
         onCallCreated: (type, d) => {
           setError("");
           const incoming = String(type).toLowerCase().startsWith("in");
-          setCall({ number: d?.candidate || "", startedAt: Date.now(), direction: incoming ? "in" : "out" });
+          const number = d?.candidate || "";
+          setCall({ number, startedAt: Date.now(), direction: incoming ? "in" : "out" });
           setMuted(false);
           setHeld(false);
           setState(incoming ? "incoming" : "calling");
           if (incoming) startRinging();
+          // Asked for after the panel is already up: a ringing phone should appear at
+          // once and gain the name a moment later, not wait on a lookup to appear at all.
+          void lookupNumber(actorEmail, number).then((who) => {
+            if (!who) return;
+            setCall((c) => (c && c.number === number ? { ...c, name: who.name, company: who.company, role: who.role } : c));
+          });
         },
         // The SDK calls this when the session connects — the honest moment to start a
         // talk-time clock, rather than the moment we asked for the call.
@@ -242,6 +306,10 @@ export function useSoftphone(actorEmail: string) {
         },
         onCallHangup: () => {
           stopRinging();
+          // Let the shared line go at once, so the next call — or the same caller ringing
+          // back — is claimable rather than blocked by a claim nobody is using.
+          const ended = callRef.current?.number || "";
+          if (ended) void releaseCall(actorEmail, ended);
           setState("ready");
           setCall(null);
           setMuted(false);
@@ -280,9 +348,47 @@ export function useSoftphone(actorEmail: string) {
   }, []);
 
   /** Answer a call that is ringing here. */
+  /**
+   * Stop ringing when a colleague takes the call.
+   *
+   * Without this the other phone keeps ringing until the caller gives up, and reaching
+   * for it produces a refusal rather than a call — the shared line would feel broken even
+   * though it is working exactly as intended.
+   */
+  useEffect(() => {
+    if (state !== "incoming" || !call?.number) return;
+    const from = call.number;
+    let stopped = false;
+    const t = setInterval(async () => {
+      const held = await claimHolder(actorEmail, from);
+      if (stopped || !held.claimed || held.mine) return;
+      stopRinging();
+      setError(`${held.name || "A colleague"} answered this call.`);
+      setState("ready");
+      setCall(null);
+      // Clear the note after a moment: it explains a phone that stopped, and stops being
+      // true once the next call arrives.
+      window.setTimeout(() => setError(""), 6000);
+    }, 2000);
+    return () => { stopped = true; clearInterval(t); };
+  }, [state, call?.number, actorEmail, stopRinging]);
+
   const answer = useCallback(async () => {
     const session = phoneRef.current?.getSession;
     if (!session) return { ok: false, error: "That call is no longer available." };
+    // Claimed before accepting: on a shared line the other person may be reaching for the
+    // same call, and whoever loses should be told so rather than left with a dead panel.
+    const from = callRef.current?.number || "";
+    if (from) {
+      const claim = await claimCall(actorEmail, from);
+      if (!claim.ok) {
+        stopRinging();
+        setError(`${claim.by} answered this call.`);
+        setState("ready");
+        setCall(null);
+        return { ok: false, error: `${claim.by} answered this call.` };
+      }
+    }
     stopRinging();
     try {
       await session.accept();
@@ -295,7 +401,7 @@ export function useSoftphone(actorEmail: string) {
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : "Could not answer" };
     }
-  }, [stopRinging]);
+  }, [stopRinging, actorEmail]);
 
   /**
    * End a call, whatever stage it is at.
@@ -365,6 +471,14 @@ export function useSoftphone(actorEmail: string) {
     }).catch(() => undefined);
     try {
       setCall({ number: e164, name, startedAt: Date.now(), direction: "out" });
+      // A number typed into the keypad arrives with no name attached; if we know whose it
+      // is, say so rather than showing digits back to the person who just typed them.
+      if (!name) {
+        void lookupNumber(actorEmail, e164).then((who) => {
+          if (!who) return;
+          setCall((c) => (c && c.number === e164 && !c.name ? { ...c, name: who.name, company: who.company, role: who.role } : c));
+        });
+      }
       setMuted(false);
       setHeld(false);
       setState("calling");

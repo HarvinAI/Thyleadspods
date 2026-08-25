@@ -2268,7 +2268,8 @@ function UsersTab({ actorEmail }: { actorEmail: string }) {
 }
 
 type SeatOption = { email: string; name: string; numbers: string[] };
-type SeatMember = { email: string; name: string; role: string; accountWide: boolean; hasSeat: boolean; viewsSeat: string; canCall: boolean };
+type LineOption = { numberId: string; number: string; label: string; seatEmail: string; seatName: string };
+type SeatMember = { email: string; name: string; role: string; accountWide: boolean; hasSeat: boolean; viewsSeat: string; canCall: boolean; numberId: string; number: string };
 
 /**
  * Who looks at whose seat.
@@ -2282,6 +2283,7 @@ type SeatMember = { email: string; name: string; role: string; accountWide: bool
  */
 function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDone: (m: string) => void; onError: (e: string) => void }) {
   const [seats, setSeats] = useState<SeatOption[]>([]);
+  const [lines, setLines] = useState<LineOption[]>([]);
   const [members, setMembers] = useState<SeatMember[]>([]);
   const [manageable, setManageable] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -2293,25 +2295,30 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
       const r = await fetch(`/api/dialer/seat-access?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) return;
-      setManageable(!!j.manageable); setSeats(j.seats || []); setMembers(j.members || []);
+      setManageable(!!j.manageable); setSeats(j.seats || []); setLines(j.lines || []); setMembers(j.members || []);
     } catch { /* the panel is additive; a failure here shouldn't break the tab */ } finally { setLoading(false); }
   }, [actorEmail]);
   useEffect(() => { void load(); }, [load]);
 
-  async function set(member: SeatMember, seatEmail: string) {
+  async function set(member: SeatMember, numberId: string) {
+    const line = lines.find((l) => l.numberId === numberId);
     setSaving(member.email);
     // Move it in the table first: the select has already changed under the cursor, and
     // snapping back for the length of a round trip reads as the click not registering.
-    setMembers((prev) => prev.map((m) => (m.email === member.email ? { ...m, viewsSeat: seatEmail, canCall: false } : m)));
+    setMembers((prev) => prev.map((m) => (
+      m.email === member.email
+        ? { ...m, viewsSeat: line?.seatEmail || "", numberId, number: line?.number || "", canCall: false }
+        : m
+    )));
     try {
       const r = await fetch("/api/dialer/seat-access", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor: actorEmail, email: member.email, seatEmail }),
+        body: JSON.stringify({ actor: actorEmail, email: member.email, seatEmail: line?.seatEmail || "", numberId }),
       });
       const j = await r.json();
       if (!r.ok) { onError(j.error || "Couldn't change that"); void load(); return; }
-      const seat = seats.find((s) => s.email === seatEmail);
-      onDone(seatEmail ? `${member.name} now sees ${seat?.name || seatEmail}'s calls` : `${member.name} is back to their own seat`);
+      onDone(line ? `${member.name} is on ${line.number}` : `${member.name} is back to their own line`);
+      void load();
     } catch { onError("Network error"); void load(); } finally { setSaving(""); }
   }
 
@@ -2326,10 +2333,9 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
       });
       const j = await r.json();
       if (!r.ok) { onError(j.error || "Couldn't change that"); void load(); return; }
-      const seat = seats.find((s) => s.email === member.viewsSeat);
       onDone(canCall
-        ? `${member.name} can now call from ${seat?.name || member.viewsSeat}'s seat`
-        : `${member.name} can only read ${seat?.name || member.viewsSeat}'s calls now`);
+        ? `${member.name} can now call from ${member.number || "that line"}`
+        : `${member.name} can only see ${member.number || "that line"} now`);
     } catch { onError("Network error"); void load(); } finally { setSaving(""); }
   }
 
@@ -2339,6 +2345,12 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
     return members.filter((m) => `${m.name} ${m.email}`.toLowerCase().includes(q));
   }, [members, search]);
 
+  /** The other people on the same line — who this person shares calls with. */
+  function sharers(m: SeatMember): string[] {
+    if (!m.numberId) return [];
+    return members.filter((o) => o.email !== m.email && o.numberId === m.numberId).map((o) => o.name);
+  }
+
   if (loading || !manageable) return null;
 
   return (
@@ -2346,7 +2358,7 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
       <div className="px-4 py-3 border-b border-slate-200 flex items-center gap-3 flex-wrap">
         <div>
           <p className="text-[13px] font-bold text-slate-900">Seat access</p>
-          <p className="text-[11.5px] text-slate-500">Point a member at somebody else&apos;s seat. They see that seat&apos;s calls, number and dashboard — and nothing else.</p>
+          <p className="text-[11.5px] text-slate-500">Put a member on a line. They see that line&apos;s calls and nothing else; give the same line to two people and they share it — either can answer, and whoever reaches it first has it.</p>
         </div>
         <div className="relative ml-auto">
           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -2359,7 +2371,7 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
         <div className="overflow-x-auto">
           <table className="w-full text-[12.5px] whitespace-nowrap">
             <thead className="bg-slate-50 text-slate-500">
-              <tr><Th>Member</Th><Th>Role</Th><Th>Sees</Th><Th>Can call from it</Th></tr>
+              <tr><Th>Member</Th><Th>Role</Th><Th>Line</Th><Th>Can call from it</Th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {visible.map((m) => (
@@ -2382,21 +2394,26 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
                     ) : (
                       <span className="inline-flex items-center gap-2">
                         <select
-                          value={m.viewsSeat}
+                          value={m.numberId}
                           disabled={saving === m.email}
                           onChange={(e) => void set(m, e.target.value)}
                           className="px-2 py-1 text-[12px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 disabled:opacity-50">
-                          <option value="">{m.hasSeat ? "Their own seat" : "Their own seat (nothing yet)"}</option>
-                          {seats.filter((s) => s.email !== m.email).map((s) => (
-                            <option key={s.email} value={s.email}>{s.name} · {s.numbers[0] || s.email}</option>
+                          <option value="">{m.hasSeat ? "Their own line" : "No line"}</option>
+                          {lines.map((l) => (
+                            <option key={l.numberId} value={l.numberId}>{l.number}{l.label ? ` · ${l.label}` : ""}</option>
                           ))}
                         </select>
+                        {/* Sharing is the normal case here, so who else is on the line is
+                            part of the answer rather than something to go looking for. */}
+                        {sharers(m).length > 0 && (
+                          <span className="text-[11px] text-slate-400 truncate" title={sharers(m).join(", ")}>with {sharers(m).join(", ")}</span>
+                        )}
                         {saving === m.email && <Loader2 size={12} className="animate-spin text-slate-400" />}
                       </span>
                     )}
                   </td>
                   <td className="px-3 py-2">
-                    {m.accountWide || !m.viewsSeat ? (
+                    {m.accountWide || !m.numberId ? (
                       <span className="text-slate-300">—</span>
                     ) : (
                       <button

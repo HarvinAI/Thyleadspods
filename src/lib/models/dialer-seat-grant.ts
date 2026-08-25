@@ -27,6 +27,16 @@ const DialerSeatGrantSchema = new Schema({
    * registers as that seat — a shared line, deliberately.
    */
   canCall: { type: Boolean, default: false },
+  /**
+   * The one number they work on, when the seat holds more than one.
+   *
+   * A seat is a licence; a number is a line. Two people can share a line — both see its
+   * calls and both can be rung on it — which is the thing a team actually wants and which
+   * a seat, being single-occupancy on the platform, cannot express on its own.
+   */
+  numberId: { type: String, default: "" },
+  /** Kept alongside the id purely so the UI can name the line without a lookup. */
+  number: { type: String, default: "" },
   grantedBy: { type: String, default: "" },
 }, { timestamps: true });
 

@@ -25,7 +25,12 @@ export async function GET(req: NextRequest) {
         .flatMap((u) => (u.virtual_numbers || []).map((n) => String((n as { virtual_number_id?: string }).virtual_number_id || "")))
         .filter(Boolean),
     );
-    return NextResponse.json({ configured: true, scope: "seat", numbers: res.data.filter((n) => mine.has(n.virtual_number_id)) });
+    // Pinned to one line, that is the only one they get — sharing a seat is not the same
+    // as having the run of it.
+    const visible = res.data
+      .filter((n) => mine.has(n.virtual_number_id))
+      .filter((n) => !scope.numberId || n.virtual_number_id === scope.numberId);
+    return NextResponse.json({ configured: true, scope: "seat", numbers: visible });
   }
 
   return NextResponse.json({ configured: true, numbers: res.data });
