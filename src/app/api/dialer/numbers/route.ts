@@ -33,5 +33,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ configured: true, scope: "seat", numbers: visible });
   }
 
+  // An admin put on a line sees that line's number and no other.
+  if (scope.numberId) {
+    return NextResponse.json({ configured: true, numbers: res.data.filter((n) => n.virtual_number_id === scope.numberId) });
+  }
   return NextResponse.json({ configured: true, numbers: res.data });
 }

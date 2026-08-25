@@ -66,7 +66,7 @@ export async function GET(req: NextRequest) {
   // Same as the call log: a pinned line is filtered by number below, not by seat, because
   // the two people sharing it may be calling from two different seats.
   const seat = scope.scope === "seat" && !scope.number ? scope.seatEmail : "";
-  const pinnedLine = (scope.scope === "seat" ? scope.number || "" : "").replace(/\D/g, "").slice(-10);
+  const pinnedLine = (scope.number || "").replace(/\D/g, "").slice(-10);
   const to = sp.get("to") || new Date().toISOString();
   const from = sp.get("from") || new Date(Date.now() - 30 * 86_400_000).toISOString();
   const userFilter = (sp.get("user") || "").trim().toLowerCase();

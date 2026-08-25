@@ -80,7 +80,10 @@ export async function GET(req: NextRequest) {
   // A grant can pin somebody to one line of a shared seat. The platform filters by seat,
   // not by number, so the narrowing happens here — two people on the same line see the
   // same calls, and neither sees the rest of the seat's.
-  const pinned = scope.scope === "seat" ? (scope.number || "").replace(/\D/g, "").slice(-10) : "";
+  // Whoever is put on a line sees that line — an admin included. Being an admin means
+  // you CAN see everything; being placed on a line says this one is your job. Clearing
+  // the line gives the whole account back.
+  const pinned = (scope.number || "").replace(/\D/g, "").slice(-10);
   if (pinned) {
     res.data.results = res.data.results.filter(
       (c) => String(c.virtual_number || "").replace(/\D/g, "").slice(-10) === pinned,
