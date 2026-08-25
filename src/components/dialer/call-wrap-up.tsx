@@ -114,7 +114,7 @@ export function CallWrapUp() {
               onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void save(); }}
               rows={3}
               placeholder="What came out of it? Anything to pick up next time?"
-              className="mt-1.5 w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20"
+              className="mt-1.5 w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
             />
           </div>
         </div>
@@ -128,7 +128,7 @@ export function CallWrapUp() {
             onClick={() => void save()}
             disabled={saving || nothingSaid}
             title={nothingSaid ? "Add a rating or a note first" : undefined}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40"
           >
             {saving && <Loader2 size={12} className="animate-spin" />} Save
           </button>
