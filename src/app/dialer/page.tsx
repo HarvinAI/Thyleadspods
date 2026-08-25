@@ -276,9 +276,10 @@ function Empty({ text }: { text: string }) {
 
 // ── Dashboard ────────────────────────────────────────────────────────────────
 
-type DashTotals = { users: number; totalCalls: number; uniqueCalls: number; durationMinutes: number };
+type DashTotals = { users: number; totalCalls: number; uniqueCalls: number; answered: number; unanswered: number; durationMinutes: number };
+type DashCall = { id: number; number: string; name: string; at: string | null; minutes: number; answered: boolean; recording: boolean; user: string; line: string; type: string };
 type DashSeries = { date: string; total: number; answered: number; unanswered: number };
-type DashUser = { user: string; name?: string; team: string; totalCalls: number; minutes: number; answered: number };
+type DashUser = { user: string; name?: string; team: string; totalCalls: number; minutes: number; answered: number; unanswered: number };
 
 /** "40m 42s" — the shape the totals are read in, not raw minutes. */
 function hms(minutes: number): string {
@@ -296,7 +297,10 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
   const [to, setTo] = useState(() => isoDay(new Date()));
   const [userFilter, setUserFilter] = useState("");
   const [teamFilter, setTeamFilter] = useState("");
-  const [data, setData] = useState<{ totals: DashTotals | null; series: DashSeries[]; byUser: DashUser[]; users: string[]; teams: string[]; truncated?: boolean } | null>(null);
+  const [data, setData] = useState<{ totals: DashTotals | null; series: DashSeries[]; byUser: DashUser[]; users: string[]; teams: string[]; calls?: DashCall[]; truncated?: boolean } | null>(null);
+  // Which figure is being looked into. The cards are the way into the calls behind them,
+  // so the headline and the list below it are always answering the same question.
+  const [lens, setLens] = useState<"all" | "answered" | "unanswered" | "unique">("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -326,8 +330,8 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
   const filtersOn = !!userFilter || !!teamFilter;
 
   function downloadCsv() {
-    const head = ["User", "Email", "Team", "Total calls", "Answered", "Total duration"];
-    const body = rows.map((r) => [r.name || userLabel(r.user), r.user, r.team || "", r.totalCalls, r.answered, hms(r.minutes)]);
+    const head = ["User", "Email", "Team", "Total calls", "Answered", "Unanswered", "Total duration"];
+    const body = rows.map((r) => [r.name || userLabel(r.user), r.user, r.team || "", r.totalCalls, r.answered, r.unanswered, hms(r.minutes)]);
     const csv = [head, ...body].map((line) => line.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
@@ -340,14 +344,20 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
       {/* Filters over the range, mirroring how the numbers are actually interrogated:
           narrow to a person or a team first, then look at the period. */}
       <div className="flex items-center gap-2 flex-wrap">
-        <Dropdown label="Users" value={userFilter} onChange={(v) => { setUserFilter(v); setPage(1); }}
-          options={(data?.users || []).map((u) => ({ value: u, label: (data?.byUser || []).find((b) => b.user === u)?.name || userLabel(u) }))} />
+        {/* The roster is everyone in the range, never just whoever is selected — picking
+            one person used to leave only that person in the list, so moving to a
+            colleague meant going back through "all users" first. */}
+        <Dropdown label="Users" value={userFilter} onChange={(v) => { setUserFilter(v); setLens("all"); setPage(1); }}
+          options={(data?.users || []).map((u) => {
+            const row = (data?.byUser || []).find((b) => b.user === u);
+            return { value: u, label: `${row?.name || userLabel(u)}${row ? `  (${row.totalCalls})` : ""}` };
+          })} />
         <Dropdown label="Team" value={teamFilter} onChange={(v) => { setTeamFilter(v); setPage(1); }}
           options={(data?.teams || []).map((t) => ({ value: t, label: t }))} />
         <Dropdown label="List" value="" onChange={() => undefined} options={[]} disabled
           hint="Calls are not tagged to a contact list by the platform, so there is nothing to filter on yet." />
         {filtersOn && (
-          <button onClick={() => { setUserFilter(""); setTeamFilter(""); setPage(1); }} className="text-[12.5px] font-semibold text-emerald-600 hover:text-emerald-700 px-1">
+          <button onClick={() => { setUserFilter(""); setTeamFilter(""); setLens("all"); setPage(1); }} className="text-[12.5px] font-semibold text-emerald-600 hover:text-emerald-700 px-1">
             Clear all
           </button>
         )}
@@ -368,10 +378,19 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
 
       {loading ? <PageLoader /> : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Metric label="Users" value={(data?.totals?.users ?? 0).toLocaleString()} />
-            <Metric label="Total calls" value={(data?.totals?.totalCalls ?? 0).toLocaleString()} />
-            <Metric label="Unique calls" value={(data?.totals?.uniqueCalls ?? 0).toLocaleString()} hint="Distinct people reached — a number dialled four times counts once." />
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <Metric label="Total calls" value={(data?.totals?.totalCalls ?? 0).toLocaleString()}
+              active={lens === "all"} onClick={() => setLens("all")} />
+            <Metric label="Unique calls" value={(data?.totals?.uniqueCalls ?? 0).toLocaleString()}
+              hint="Distinct people reached — a number dialled four times counts once."
+              active={lens === "unique"} onClick={() => setLens("unique")} />
+            <Metric label="Answered" value={(data?.totals?.answered ?? 0).toLocaleString()} tone="emerald"
+              hint="Picked up — the platform recorded audio, which it only does when somebody answered."
+              active={lens === "answered"} onClick={() => setLens("answered")} />
+            <Metric label="Unanswered" value={(data?.totals?.unanswered ?? 0).toLocaleString()} tone="rose"
+              hint="No recording, so nobody picked up."
+              active={lens === "unanswered"} onClick={() => setLens("unanswered")} />
+            {/* Not a filter: there is no such thing as "the calls that are 40 minutes". */}
             <Metric label="Call duration" value={hms(data?.totals?.durationMinutes || 0)} />
           </div>
 
@@ -392,21 +411,28 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
             {rows.length === 0 ? <Empty text="Nobody made a call in this period." /> : (
               <table className="w-full text-[13px]">
                 <thead className="bg-slate-50 text-slate-500">
-                  <tr><Th>User</Th><Th>Team</Th><Th right>Total calls</Th><Th right>Answered</Th><Th right>Total duration</Th></tr>
+                  <tr><Th>User</Th><Th>Team</Th><Th right>Total calls</Th><Th right>Answered</Th><Th right>Unanswered</Th><Th right>Total duration</Th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {pageRows.map((r) => (
-                    <tr key={r.user} className="hover:bg-slate-50">
+                  {pageRows.map((r) => {
+                    const on = userFilter === r.user;
+                    return (
+                    <tr key={r.user}
+                      onClick={() => { setUserFilter(on ? "" : r.user); setLens("all"); }}
+                      title={on ? "Show everyone again" : `Show ${r.name || userLabel(r.user)}'s calls`}
+                      className={`cursor-pointer ${on ? "bg-[#F0E6FF]" : "hover:bg-slate-50"}`}>
                       <td className="px-3 py-3">
-                        <p className="text-slate-900">{r.name || userLabel(r.user)}</p>
+                        <p className={on ? "text-[#6800FF] font-semibold" : "text-slate-900"}>{r.name || userLabel(r.user)}</p>
                         <p className="text-[12px] text-slate-400">{r.user}</p>
                       </td>
                       <td className="px-3 py-3 text-slate-600">{r.team || "—"}</td>
                       <td className="px-3 py-3 text-right tabular-nums text-slate-800">{r.totalCalls.toLocaleString()}</td>
-                      <td className="px-3 py-3 text-right tabular-nums text-slate-600">{r.answered.toLocaleString()}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-emerald-700">{r.answered.toLocaleString()}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-rose-600">{r.unanswered.toLocaleString()}</td>
                       <td className="px-3 py-3 text-right tabular-nums text-slate-800">{hms(r.minutes)}</td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             )}
@@ -426,18 +452,151 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
               </div>
             )}
           </div>
+
+          <DashCalls
+            calls={data?.calls || []}
+            lens={lens}
+            who={userFilter ? (data?.byUser || []).find((b) => b.user === userFilter)?.name || userLabel(userFilter) : ""}
+            onClearLens={() => setLens("all")}
+            onClearWho={() => setUserFilter("")}
+          />
         </>
       )}
     </div>
   );
 }
 
-function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
+/**
+ * The calls behind the figures.
+ *
+ * Sits under the per-user table because that is where the question comes from: you read a
+ * total, or pick a person, and the next thing you want is the rows that make it up. The
+ * cards above choose which rows — answered, unanswered, or one per number.
+ */
+function DashCalls({ calls, lens, who, onClearLens, onClearWho }: {
+  calls: DashCall[]; lens: "all" | "answered" | "unanswered" | "unique";
+  who: string; onClearLens: () => void; onClearWho: () => void;
+}) {
+  const shown = useMemo(() => {
+    if (lens === "answered") return calls.filter((c) => c.answered);
+    if (lens === "unanswered") return calls.filter((c) => !c.answered);
+    if (lens === "unique") {
+      // One row per person, the most recent call to them — which is what "unique calls"
+      // counts, so opening the figure shows exactly the rows it counted.
+      const seen = new Set<string>();
+      return calls.filter((c) => {
+        const k = (c.number || "").replace(/\D/g, "").slice(-10);
+        if (!k || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    }
+    return calls;
+  }, [calls, lens]);
+
+  const [limit, setLimit] = useState(25);
+  useEffect(() => { setLimit(25); }, [lens, who]);
+
+  const LENS_LABEL = { all: "All calls", answered: "Answered", unanswered: "Unanswered", unique: "Unique contacts" } as const;
+
   return (
-    <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5" title={hint}>
-      <p className="text-[13px] text-slate-500">{label}</p>
-      <p className="text-[28px] font-semibold text-slate-900 mt-1 tabular-nums leading-none">{value}</p>
+    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="px-4 py-3 border-b border-slate-200 flex items-center gap-2 flex-wrap">
+        <p className="text-[13px] font-bold text-slate-900">{LENS_LABEL[lens]}</p>
+        {who && (
+          <button onClick={onClearWho} title="Show everyone"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F0E6FF] text-[#6800FF] text-[11.5px] font-semibold">
+            {who} <X size={11} />
+          </button>
+        )}
+        {lens !== "all" && (
+          <button onClick={onClearLens} className="text-[11.5px] font-semibold text-slate-500 hover:text-slate-700">Show all calls</button>
+        )}
+        <span className="ml-auto text-[11.5px] text-slate-500 tabular-nums">
+          {shown.length.toLocaleString()} {shown.length === 1 ? "call" : "calls"}
+        </span>
+      </div>
+
+      {shown.length === 0 ? (
+        <Empty text={who ? `No calls for ${who} in this period.` : "No calls in this period."} />
+      ) : (
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full text-[12.5px] whitespace-nowrap">
+              <thead className="bg-slate-50 text-slate-500">
+                <tr><Th>Contact</Th><Th>When</Th><Th>Member</Th><Th>Line</Th><Th right>Duration</Th><Th>Outcome</Th></tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {shown.slice(0, limit).map((c) => (
+                  <tr key={c.id} className="hover:bg-slate-50">
+                    <td className="px-3 py-2.5">
+                      <p className={`font-semibold truncate ${c.name ? "text-slate-900" : "text-slate-400"}`}>{c.name || "\u2014"}</p>
+                      <p className="text-[11.5px] text-slate-400">{c.number}</p>
+                    </td>
+                    <td className="px-3 py-2.5 text-slate-600">
+                      <p>{stamp(c.at).date}</p>
+                      <p className="text-[11.5px] text-slate-400">{stamp(c.at).time}</p>
+                    </td>
+                    <td className="px-3 py-2.5 text-slate-600">{userLabel(c.user)}</td>
+                    <td className="px-3 py-2.5 text-slate-500 font-mono text-[11.5px]">{c.line || "\u2014"}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-slate-800">{c.minutes > 0 ? duration(c.minutes) : "\u2014"}</td>
+                    <td className="px-3 py-2.5">
+                      <span className={`text-[10.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
+                        c.answered ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
+                      }`}>
+                        {c.answered ? "Answered" : "No answer"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {shown.length > limit && (
+            <div className="px-4 py-2.5 border-t border-slate-100">
+              <button onClick={() => setLimit((n) => n + 50)} className="text-[12px] font-semibold text-[#6800FF] hover:underline">
+                Show more ({(shown.length - limit).toLocaleString()} left)
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </div>
+  );
+}
+
+/**
+ * A headline figure, and — where it means something — the way into the calls behind it.
+ *
+ * Not every figure is a filter. "Call duration" has no set of calls that *are* forty
+ * minutes, so it stays a plain card rather than pretending to be clickable and doing
+ * nothing when pressed.
+ */
+function Metric({ label, value, hint, tone, active, onClick }: {
+  label: string; value: string; hint?: string;
+  tone?: "emerald" | "rose"; active?: boolean; onClick?: () => void;
+}) {
+  const colour = tone === "emerald" ? "text-emerald-700" : tone === "rose" ? "text-rose-600" : "text-slate-900";
+  const body = (
+    <>
+      <p className="text-[13px] text-slate-500">{label}</p>
+      <p className={`text-[28px] font-semibold mt-1 tabular-nums leading-none ${colour}`}>{value}</p>
+    </>
+  );
+  if (!onClick) {
+    return <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5" title={hint}>{body}</div>;
+  }
+  return (
+    <button
+      onClick={onClick}
+      title={hint}
+      aria-pressed={!!active}
+      className={`text-left rounded-xl border px-4 py-3.5 transition-colors ${
+        active ? "border-[#6800FF] bg-[#F0E6FF] ring-1 ring-[#6800FF]/30" : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+      }`}
+    >
+      {body}
+    </button>
   );
 }
 
