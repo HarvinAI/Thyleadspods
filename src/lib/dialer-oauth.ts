@@ -144,10 +144,25 @@ export async function accessTokenFor(email: string): Promise<{ token: string; em
 export async function identityFor(actor: string): Promise<{ email: string; connectedAt: string | null; shared?: string } | null> {
   if (!oauthConfigured()) return null;
   await connectDB();
-  const own = await DialerIdentity.findOne({ linkedBy: (actor || "").toLowerCase().trim() })
+  const me = (actor || "").toLowerCase().trim();
+  const own = await DialerIdentity.findOne({ linkedBy: me })
     .sort({ updatedAt: -1 })
     .lean<{ email: string; updatedAt?: Date } | null>();
-  if (own) return { email: own.email, connectedAt: own.updatedAt ? new Date(own.updatedAt).toISOString() : null };
+
+  const users = await listUsers().catch(() => null);
+  const hasOwnSeat = !!users?.ok && users.data.some((u) => (u.email || "").toLowerCase() === me && u.is_active);
+
+  if (own) {
+    // Authorised somebody else's account by mistake.
+    //
+    // The consent screen lets you pick any account on the organisation, and people who
+    // have a seat of their own have picked a colleague's — which registers them as that
+    // colleague and knocks both of them off, since a registration is single-occupancy.
+    // Refusing is the only outcome that leads anywhere: the badge asks them to connect,
+    // and connecting as themselves works.
+    if (hasOwnSeat && (own.email || "").toLowerCase() !== me) return null;
+    return { email: own.email, connectedAt: own.updatedAt ? new Date(own.updatedAt).toISOString() : null };
+  }
 
   // Somebody with a seat of their own must use it.
   //
@@ -159,9 +174,7 @@ export async function identityFor(actor: string): Promise<{ email: string; conne
   // Returning null here is the honest answer: the badge then asks them to connect their
   // own, which works and does not collide. Sharing a *number* is the supported way for two
   // people to work one line; sharing a *login* is not.
-  const me = (actor || "").toLowerCase().trim();
-  const users = await listUsers().catch(() => null);
-  if (users?.ok && users.data.some((u) => (u.email || "").toLowerCase() === me && u.is_active)) {
+  if (hasOwnSeat) {
     return null;
   }
 
@@ -178,7 +191,14 @@ export async function identityFor(actor: string): Promise<{ email: string; conne
   const seat = (grant?.seatEmail || "").toLowerCase().trim();
   if (!seat) return null;
 
-  const shared = await DialerIdentity.findOne({ linkedBy: seat })
+  // Matched on the ACCOUNT the link authorises, not on who created it.
+  //
+  // Looking it up by `linkedBy` asked "what did the seat owner connect?" — and if they
+  // had connected a colleague's account by mistake, everybody borrowing the seat was
+  // quietly registered as that colleague instead. Four people ended up on one
+  // registration that way. What is wanted is a link that authorises *this seat*, whoever
+  // happened to set it up.
+  const shared = await DialerIdentity.findOne({ email: seat })
     .sort({ updatedAt: -1 })
     .lean<{ email: string; updatedAt?: Date } | null>();
   if (!shared) return null;
