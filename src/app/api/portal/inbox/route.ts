@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
 import InboxThread from "@/lib/models/inbox-thread";
+import { UNTRACKED_SENDER_PATTERN } from "@/lib/inbox-untracked";
+import { HIDDEN_CATEGORY_CLAUSE, shouldHideCategories } from "@/lib/inbox-hidden-categories";
 import ScheduledSend from "@/lib/models/scheduled-send";
 import { fetchAllCampaigns, fetchLeadCategories } from "@/lib/smartlead";
 import { isDemoProject, demoInbox } from "@/lib/demo-data";
@@ -58,10 +60,17 @@ export async function GET(req: NextRequest) {
   if (isDemoProject(projectId)) return NextResponse.json(demoInbox(campaignParam, q));
   const unread = req.nextUrl.searchParams.get("unread") === "1";
   const folder = (req.nextUrl.searchParams.get("folder") || "inbox").trim();
+  // Picking a category is how the hidden ones are reached, so it is resolved on the
+  // server: the facet counts the whole mailbox, not just the page that happens to be
+  // loaded, and the list has to be able to return threads the default view leaves out.
+  const categoryRaw = (req.nextUrl.searchParams.get("category") || "").trim();
+  const categoryList = categoryRaw
+    ? categoryRaw.split(",").map((c) => c.trim()).filter(Boolean)
+    : [];
   const limit = Math.min(200, Math.max(1, Number(req.nextUrl.searchParams.get("limit") || 50)));
   const offset = Math.max(0, Number(req.nextUrl.searchParams.get("offset") || 0));
 
-  const cacheKey = `portal-inbox:${projectId}:${campaignParam}:${q}:${unread ? 1 : 0}:${folder}:${limit}:${offset}`;
+  const cacheKey = `portal-inbox:${projectId}:${campaignParam}:${q}:${unread ? 1 : 0}:${folder}:${categoryList.slice().sort().join("|")}:${limit}:${offset}`;
   const payload = await wrap(cacheKey, INBOX_TTL_MS, async () => {
   const { ids, clientName, reason } = await resolveCampaignIds(projectId);
   if (ids.length === 0) {
@@ -84,6 +93,7 @@ export async function GET(req: NextRequest) {
     }
   }
   if (unread) filter.locallyReadAt = null;
+  if (categoryList.length > 0) filter.category = { $in: categoryList };
   if (q) {
     const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     filter.$or = [
@@ -103,8 +113,18 @@ export async function GET(req: NextRequest) {
   // The client inbox only shows threads that actually received a reply — threads
   // with no reply ("No replies in this thread yet") just confuse the client.
   filter.replyCount = { $gt: 0 };
+
+  // The same two exclusions the agency's own inbox applies. The client sees this list, so
+  // if anything it matters more here: a page of bounces and rejections is what prompts a
+  // "why does my inbox look like this" conversation.
+  const untrackedRx = { $regex: UNTRACKED_SENDER_PATTERN, $options: "i" };
+  const untrackedOr = [{ leadEmail: untrackedRx }, { replyParticipants: untrackedRx }];
+  const quiet = shouldHideCategories(categoryList)
+    ? [...untrackedOr, HIDDEN_CATEGORY_CLAUSE]
+    : untrackedOr;
+
   switch (folder) {
-    case "unread": filter.locallyReadAt = null; filter.archivedAt = null; break;
+    case "unread": filter.locallyReadAt = null; filter.archivedAt = null; filter.$nor = quiet; break;
     case "important": filter.starred = true; break;
     case "snoozed": filter.snoozedUntil = { $gt: now }; break;
     case "reminders": filter.reminderAt = { $ne: null }; break;
@@ -112,11 +132,14 @@ export async function GET(req: NextRequest) {
     case "sent": filter.hasSentReply = true; filter.archivedAt = null; break;
     case "scheduled": delete filter.replyCount; filter.threadKey = scheduledKeys.length > 0 ? { $in: scheduledKeys } : "__none__"; break;
     case "drafts": case "untracked": delete filter.replyCount; filter.threadKey = "__none__"; break;
-    case "inbox": default: filter.archivedAt = null; break;
+    case "inbox": default: filter.archivedAt = null; filter.$nor = quiet; break;
   }
 
   const scope = { campaignId: { $in: ids }, replyCount: { $gt: 0 } };
-  const [threads, total, campaignsAgg, unreadCount, availableCategories, folderCounts] = await Promise.all([
+  // What the Inbox and Unread folders actually show, so their badges cannot promise
+  // threads the folder then leaves out.
+  const shown = { ...scope, $nor: [...untrackedOr, HIDDEN_CATEGORY_CLAUSE] };
+  const [threads, total, campaignsAgg, unreadCount, availableCategories, folderCounts, categoryFacet] = await Promise.all([
     InboxThread.find(filter)
       .sort({ lastReplyAt: -1 })
       .skip(offset)
@@ -129,12 +152,12 @@ export async function GET(req: NextRequest) {
       { $group: { _id: "$campaignId", name: { $last: "$campaignName" }, count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ]),
-    InboxThread.countDocuments({ ...scope, locallyReadAt: null, archivedAt: null }),
+    InboxThread.countDocuments({ ...shown, locallyReadAt: null, archivedAt: null }),
     fetchLeadCategories().catch(() => []),
     (async () => {
       const [inbox, unreadReplies, important, sent, reminders, archived] = await Promise.all([
-        InboxThread.countDocuments({ ...scope, archivedAt: null }),
-        InboxThread.countDocuments({ ...scope, locallyReadAt: null, archivedAt: null }),
+        InboxThread.countDocuments({ ...shown, archivedAt: null }),
+        InboxThread.countDocuments({ ...shown, locallyReadAt: null, archivedAt: null }),
         InboxThread.countDocuments({ ...scope, starred: true }),
         InboxThread.countDocuments({ ...scope, hasSentReply: true, archivedAt: null }),
         InboxThread.countDocuments({ ...scope, reminderAt: { $ne: null } }),
@@ -142,6 +165,11 @@ export async function GET(req: NextRequest) {
       ]);
       return { inbox, unread: unreadReplies, drafts: 0, sent, important, snoozed: 0, reminders, scheduled: scheduledKeys.length, archived, untracked: 0 };
     })(),
+    InboxThread.aggregate<{ _id: string; count: number }>([
+      { $match: { ...scope, category: { $ne: "" }, archivedAt: null } },
+      { $group: { _id: "$category", count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+    ]),
   ]);
 
   return {
@@ -150,6 +178,7 @@ export async function GET(req: NextRequest) {
     unreadCount,
     folderCounts,
     campaigns: campaignsAgg.map((c) => ({ id: c._id, name: c.name, count: c.count })),
+    categories: categoryFacet.map((c) => ({ key: c._id, count: c.count })),
     campaignIds: ids,
     clientName,
     availableCategories: (availableCategories || []).map((c) => ({ id: c.id, name: c.name, description: c.description || "" })),
