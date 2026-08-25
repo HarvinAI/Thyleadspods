@@ -63,7 +63,10 @@ export async function GET(req: NextRequest) {
   if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
 
   // A member's dashboard is their own calling, filtered at the platform.
-  const seat = scope.scope === "seat" ? scope.seatEmail : "";
+  // Same as the call log: a pinned line is filtered by number below, not by seat, because
+  // the two people sharing it may be calling from two different seats.
+  const seat = scope.scope === "seat" && !scope.number ? scope.seatEmail : "";
+  const pinnedLine = (scope.scope === "seat" ? scope.number || "" : "").replace(/\D/g, "").slice(-10);
   const to = sp.get("to") || new Date().toISOString();
   const from = sp.get("from") || new Date(Date.now() - 30 * 86_400_000).toISOString();
   const userFilter = (sp.get("user") || "").trim().toLowerCase();
@@ -114,7 +117,10 @@ export async function GET(req: NextRequest) {
     const email = (c.creator || "").toLowerCase();
     return { email, name: names[email] || "" };
   };
-  const byTeam = teamFilter && teamFilter !== team ? [] : all;
+  const onLine = pinnedLine
+    ? all.filter((c) => String(c.virtual_number || "").replace(/\D/g, "").slice(-10) === pinnedLine)
+    : all;
+  const byTeam = teamFilter && teamFilter !== team ? [] : onLine;
   const byUser = userFilter ? byTeam.filter((c) => memberOf(c).email === userFilter) : byTeam;
   // A client's dashboard counts only their own calls — the totals are the headline, so
   // scoping them wrong would be the most visible possible leak.
@@ -202,7 +208,7 @@ export async function GET(req: NextRequest) {
       })),
     // Offered as filter options: everyone who appears anywhere in the range, never just
     // whoever is currently selected.
-    users: Array.from(new Set(all.map((c) => memberOf(c).email).filter(Boolean))).sort(),
+    users: Array.from(new Set(onLine.map((c) => memberOf(c).email).filter(Boolean))).sort(),
     teams: [team],
   });
 }
