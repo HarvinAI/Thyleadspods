@@ -23,7 +23,7 @@ import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
 export type DialerScope =
   | { ok: true; scope: "all"; client: string; seatEmail?: string; seatCanCall?: boolean; numberId?: string; number?: string }
   | { ok: true; scope: "seat"; client: string; seatEmail: string; seatCanCall: boolean; numberId: string; number: string }
-  | { ok: true; scope: "client"; client: string; projectId: string }
+  | { ok: true; scope: "client"; client: string; projectId: string; numberId?: string; number?: string }
   | { ok: false; status: number; error: string };
 
 /**
