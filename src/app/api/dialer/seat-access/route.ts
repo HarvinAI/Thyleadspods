@@ -103,7 +103,11 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true, memberEmail, seatEmail: existing.seatEmail, canCall: body.canCall });
   }
 
-  if (seatEmail === memberEmail) {
+  // Naming your own seat with no line is a no-op and probably a mistake. Naming a LINE on
+  // your own seat is not — it is exactly how somebody is put on one of several numbers
+  // their seat holds, and how a pair sharing a line is described when one of them owns the
+  // seat it sits on.
+  if (seatEmail === memberEmail && !String(body.numberId || "").trim()) {
     return NextResponse.json({ error: "That is already their own seat." }, { status: 400 });
   }
 
