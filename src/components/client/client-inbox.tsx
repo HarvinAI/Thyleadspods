@@ -133,12 +133,13 @@ type PortalInboxPayload = {
   unreadCount?: number;
   campaigns?: CampaignFacet[];
   availableCategories?: LeadCategory[];
+  categories?: Array<{ key: string; count: number }>;
   folderCounts?: FolderCounts | null;
 };
 const PORTAL_INBOX_CACHE = new Map<string, PortalInboxPayload>();
 const PORTAL_THREAD_MSG_CACHE = new Map<string, InboxMessageRow[]>();
-function portalInboxKey(projectId: string, campaign: "all" | number, folder: string, q: string): string {
-  return `${projectId}|${campaign}|${folder}|${q}`;
+function portalInboxKey(projectId: string, campaign: "all" | number, folder: string, q: string, categories: string[]): string {
+  return `${projectId}|${campaign}|${folder}|${q}|${categories.slice().sort().join(",")}`;
 }
 
 export default function ClientInbox({ projectId, actorEmail, readOnly = false, headerLeft }: { projectId: string; actorEmail?: string; readOnly?: boolean; headerLeft?: React.ReactNode }) {
@@ -164,11 +165,12 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
   const [viewsOpen, setViewsOpen] = useState(true);
   const [viewSortAsc, setViewSortAsc] = useState(true);
   const [categoryFilters, setCategoryFilters] = useState<Set<string>>(new Set());
+  const [serverCategories, setServerCategories] = useState<Array<{ key: string; count: number }>>([]);
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
 
-  const [threads, setThreads] = useState<InboxThreadRow[]>(() => PORTAL_INBOX_CACHE.get(portalInboxKey(projectId, "all", "inbox", ""))?.threads ?? []);
-  const [threadsLoading, setThreadsLoading] = useState<boolean>(() => !PORTAL_INBOX_CACHE.has(portalInboxKey(projectId, "all", "inbox", "")));
+  const [threads, setThreads] = useState<InboxThreadRow[]>(() => PORTAL_INBOX_CACHE.get(portalInboxKey(projectId, "all", "inbox", "", []))?.threads ?? []);
+  const [threadsLoading, setThreadsLoading] = useState<boolean>(() => !PORTAL_INBOX_CACHE.has(portalInboxKey(projectId, "all", "inbox", "", [])));
   const [threadsError, setThreadsError] = useState("");
   const [threadsTotal, setThreadsTotal] = useState(0);
   const [threadsUnread, setThreadsUnread] = useState(0);
@@ -196,6 +198,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
     setThreadsUnread(json.unreadCount || 0);
     setThreadsCampaignFacet(json.campaigns || []);
     setAvailableCategories(json.availableCategories || []);
+    setServerCategories(json.categories || []);
     setFolderCounts(json.folderCounts || null);
   }, []);
 
@@ -224,7 +227,8 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
   const loadThreads = useCallback(async (opts?: { silent?: boolean }) => {
     if (!projectId) return;
     const q = appliedSearch.trim();
-    const key = portalInboxKey(projectId, campaignFilter, folder, q);
+    const cats = Array.from(categoryFilters);
+    const key = portalInboxKey(projectId, campaignFilter, folder, q, cats);
     const cached = PORTAL_INBOX_CACHE.get(key);
     if (cached) applyPayload(cached);
     if (!cached && !opts?.silent) setThreadsLoading(true);
@@ -234,6 +238,9 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
       if (campaignFilter !== "all") qs.set("campaign", String(campaignFilter));
       if (q) qs.set("q", q);
       qs.set("folder", folder);
+      // Sender-originated bounces, do-not-contacts and rejections are left out of the
+      // list by default; naming one here is how they are reached.
+      if (cats.length > 0) qs.set("category", cats.join(","));
       qs.set("limit", "150");
       const res = await fetch(`/api/portal/inbox?${qs.toString()}`, { cache: "no-store" });
       const json = await res.json();
@@ -246,7 +253,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
     } finally {
       setThreadsLoading(false);
     }
-  }, [projectId, campaignFilter, appliedSearch, folder, applyPayload]);
+  }, [projectId, campaignFilter, appliedSearch, folder, categoryFilters, applyPayload]);
 
   useEffect(() => { void loadThreads(); }, [loadThreads, refreshTick]);
 
@@ -452,20 +459,17 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
     return m;
   }, [threadsCampaignFacet]);
 
-  const categoryFacet = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const t of threads) {
-      const k = t.category?.trim();
-      if (!k) continue;
-      m.set(k, (m.get(k) || 0) + 1);
-    }
-    return Array.from(m.entries()).map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count);
-  }, [threads]);
+  // Counted across the whole mailbox by the server rather than over the page in hand:
+  // the hidden categories are not in the default page at all, so a facet built from it
+  // could never offer the very views that reach them.
+  const categoryFacet = useMemo(
+    () => (serverCategories.length > 0 ? serverCategories : []),
+    [serverCategories],
+  );
 
-  const visibleThreads = useMemo(() => {
-    if (categoryFilters.size === 0) return threads;
-    return threads.filter((t) => categoryFilters.has(t.category || ""));
-  }, [threads, categoryFilters]);
+  // The server already returned exactly the categories asked for, so there is nothing
+  // left to filter here — narrowing again would only hide threads on later pages.
+  const visibleThreads = threads;
 
   const selectedThread = useMemo(
     () => threads.find((t) => t.threadKey === selectedThreadKey) || null,

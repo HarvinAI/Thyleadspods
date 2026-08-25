@@ -15,6 +15,7 @@ import { wrap } from "@/lib/server-cache";
 import { UNTRACKED_SENDER_PATTERN } from "@/lib/inbox-untracked";
 import { scopeFor, tenancyOf } from "@/lib/tenancy";
 import ClientCampaign from "@/lib/models/client-campaign";
+import { HIDDEN_CATEGORY_CLAUSE, shouldHideCategories } from "@/lib/inbox-hidden-categories";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -196,13 +197,18 @@ export async function GET(req: NextRequest) {
   // lead) — auto-responders, mailer-daemons, ticket bots, no-reply/support mailboxes.
   const untrackedRx = { $regex: UNTRACKED_SENDER_PATTERN, $options: "i" };
   const untrackedOr = [{ leadEmail: untrackedRx }, { replyParticipants: untrackedRx }];
+  // Sender-originated bounces, do-not-contacts and flat rejections are outcomes, not
+  // conversations. They stay in their own categories — picking one from the views filter
+  // still shows them — but the Inbox opens on the replies that need answering.
+  const hideNoise = shouldHideCategories(categoryList);
+  const quiet = hideNoise ? [...untrackedOr, HIDDEN_CATEGORY_CLAUSE] : untrackedOr;
   const now = new Date();
   const scheduledKeys = await ScheduledSend.distinct("threadKey", { status: "pending" }) as string[];
   switch (folder) {
     case "unread":
       filter.locallyReadAt = null;
       filter.archivedAt = null;
-      filter.$nor = untrackedOr;
+      filter.$nor = quiet;
       break;
     case "important":
       filter.starred = true;
@@ -233,7 +239,7 @@ export async function GET(req: NextRequest) {
     case "inbox":
     default:
       filter.archivedAt = null;
-      filter.$nor = untrackedOr;
+      filter.$nor = quiet;
       break;
   }
   if (q) {
@@ -270,12 +276,12 @@ export async function GET(req: NextRequest) {
       { $group: { _id: "$category", count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ])),
-    InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null, $nor: untrackedOr }),
+    InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null, $nor: [...untrackedOr, HIDDEN_CATEGORY_CLAUSE] }),
     fetchLeadCategories().catch(() => []),
     wrap("inbox-foldercounts", 15_000, async () => {
       const [inbox, unreadReplies, important, sent, snoozed, reminders, archived, untracked] = await Promise.all([
-        InboxThread.countDocuments({ archivedAt: null, $nor: untrackedOr }),
-        InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null, $nor: untrackedOr }),
+        InboxThread.countDocuments({ archivedAt: null, $nor: [...untrackedOr, HIDDEN_CATEGORY_CLAUSE] }),
+        InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null, $nor: [...untrackedOr, HIDDEN_CATEGORY_CLAUSE] }),
         InboxThread.countDocuments({ starred: true }),
         InboxThread.countDocuments({ hasSentReply: true, archivedAt: null }),
         InboxThread.countDocuments({ snoozedUntil: { $gt: now } }),
