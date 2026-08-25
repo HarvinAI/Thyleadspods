@@ -7,12 +7,13 @@ import { PageLoader } from "@/components/page-loader";
 import { useSoftphone } from "@/lib/use-softphone";
 import { useSharedSoftphone } from "@/lib/softphone-context";
 import { toE164, looksDialable } from "@/lib/dialer-number";
+import { announceCallEnded } from "@/components/dialer/call-wrap-up";
 import {
   Phone, PhoneCall, Users, ListChecks, Hash, LayoutDashboard,
   Search, RefreshCw, AlertTriangle, IndianRupee, Play, Plug, Loader2, Trash2, Plus, X, Tag,
   ArrowUpRight, ArrowDownLeft, MoreHorizontal, Copy, Radio, Grid3x3, Delete, Pause, Square,
   CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, Headphones, Mic, MicOff, PhoneOff,
-  PhoneIncoming, Play as PlayIcon, Eye, Pencil,
+  PhoneIncoming, Play as PlayIcon, Eye, Pencil, Star,
 } from "lucide-react";
 
 /**
@@ -453,6 +454,8 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
             )}
           </div>
 
+          <CallNotesFeed actorEmail={actorEmail} member={userFilter} />
+
           <DashCalls
             calls={data?.calls || []}
             lens={lens}
@@ -461,6 +464,75 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
             onClearWho={() => setUserFilter("")}
           />
         </>
+      )}
+    </div>
+  );
+}
+
+type CallNote = { id: string; number: string; contactName: string; memberEmail: string; memberName: string; rating: number; notes: string; at: string | null };
+
+/**
+ * What people said about their calls.
+ *
+ * The wrap-up prompt is only worth asking if the answers surface somewhere, so the latest
+ * of them sit on the dashboard next to the numbers they explain — a run of one-star calls
+ * with the same complaint is the sort of thing a total will never tell you.
+ *
+ * An admin sees everyone's; anybody else sees their own. That is decided on the server,
+ * not here — this only shows what it is given.
+ */
+function CallNotesFeed({ actorEmail, member }: { actorEmail: string; member: string }) {
+  const [notes, setNotes] = useState<CallNote[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(true);
+
+  useEffect(() => {
+    let off = false;
+    const qs = new URLSearchParams({ actor: actorEmail, limit: "20" });
+    if (member) qs.set("member", member);
+    fetch(`/api/dialer/call-note?${qs}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => { if (!off) setNotes(j.notes || []); })
+      .catch(() => undefined)
+      .finally(() => { if (!off) setLoading(false); });
+    return () => { off = true; };
+  }, [actorEmail, member]);
+
+  // Nothing to say yet is not worth a panel taking up the page.
+  if (loading || notes.length === 0) return null;
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <button onClick={() => setOpen((v) => !v)} className="w-full px-4 py-3 border-b border-slate-200 flex items-center gap-2 text-left">
+        <p className="text-[13px] font-bold text-slate-900">Call notes</p>
+        <span className="text-[11px] text-slate-400">{notes.length} most recent</span>
+        <ChevronDown size={14} className={`ml-auto text-slate-400 transition-transform ${open ? "" : "-rotate-90"}`} />
+      </button>
+      {open && (
+        <ul className="divide-y divide-slate-100 max-h-[320px] overflow-y-auto">
+          {notes.map((n) => (
+            <li key={n.id} className="px-4 py-3 flex items-start gap-3">
+              <span className="w-7 h-7 rounded-full grid place-items-center text-[11px] font-bold text-white shrink-0" style={{ background: avatarColor(n.memberEmail) }}>
+                {(n.memberName || n.memberEmail).charAt(0).toUpperCase()}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[12.5px] font-semibold text-slate-900">{n.contactName || n.number}</span>
+                  {n.rating > 0 && (
+                    <span className="inline-flex items-center gap-0.5" title={`${n.rating} out of 5`}>
+                      {[1, 2, 3, 4, 5].map((i) => (
+                        <Star key={i} size={11} className={i <= n.rating ? "text-amber-400" : "text-slate-200"} fill={i <= n.rating ? "currentColor" : "none"} />
+                      ))}
+                    </span>
+                  )}
+                  <span className="text-[11px] text-slate-400 ml-auto">{when(n.at)}</span>
+                </div>
+                {n.notes && <p className="text-[12.5px] text-slate-600 mt-0.5 whitespace-pre-wrap break-words">{n.notes}</p>}
+                <p className="text-[11px] text-slate-400 mt-0.5">{n.memberName}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -1455,6 +1527,15 @@ function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onCl
 
   const status = (state?.status || "").toLowerCase();
   const ended = !!status && !/progress|ringing|initiat|queue|dial/.test(status);
+
+  // Announced once per call. The poll keeps running after the call finishes, so without
+  // the guard the wrap-up would be re-raised every three seconds.
+  const toldRef = useRef(false);
+  useEffect(() => {
+    if (!ended || toldRef.current) return;
+    toldRef.current = true;
+    announceCallEnded({ number: call.number, name: call.name });
+  }, [ended, call.number, call.name]);
   const connected = /^answer/i.test(status) || !!call.answeredAt;
   const phase: "dialling" | "ringing" | "connected" | "ended" =
     ended ? "ended" : connected ? "connected" : status ? "ringing" : "dialling";
