@@ -1,5 +1,6 @@
 import { connectDB } from "@/lib/mongodb";
 import DialerContactName from "@/lib/models/dialer-contact-name";
+import { invalidateCached } from "@/lib/server-cache";
 
 /**
  * Names people have given to the numbers in the call log.
@@ -36,6 +37,9 @@ export async function renameContact(input: { number: string; name: string; actor
   await connectDB();
   if (!name) {
     await DialerContactName.deleteOne({ number: key });
+    // The caller-ID phonebook is held for minutes at a time; renaming somebody and then
+    // watching their old name come up on the next call would look like the rename failed.
+    invalidateCached("dialer-phonebook");
     return true;
   }
   await DialerContactName.updateOne(
@@ -43,5 +47,6 @@ export async function renameContact(input: { number: string; name: string; actor
     { $set: { number: key, name, setBy: (input.actor || "").toLowerCase().trim() } },
     { upsert: true },
   );
+  invalidateCached("dialer-phonebook");
   return true;
 }
