@@ -1001,7 +1001,7 @@ function CallButton({ number, name, actorEmail, onCall, onFlash, big, softphone 
         body: JSON.stringify({ number, name, actor: actorEmail }),
       });
       const j = await r.json();
-      if (r.ok) onCall({ number, name, from: j.from, startedAt: Date.now() });
+      if (r.ok) onCall({ number, name, from: j.from, startedAt: Date.now(), actor: actorEmail });
       else { onFlash(j.error || "Couldn't place the call"); window.setTimeout(() => onFlash(""), 6000); }
     } catch { onFlash("Network error — call not placed"); window.setTimeout(() => onFlash(""), 6000); } finally {
       setBusy(false);
@@ -1048,7 +1048,7 @@ function RowMenu({ call, actorEmail, onCall, onFlash }: { call: Call; actorEmail
                     body: JSON.stringify({ number: num, name: call.candidate_name, actor: actorEmail }),
                   }).catch(() => null);
                   const j = r ? await r.json().catch(() => ({})) : {};
-                  if (r && r.ok) onCall({ number: num, name: call.candidate_name, from: j.from, startedAt: Date.now() });
+                  if (r && r.ok) onCall({ number: num, name: call.candidate_name, from: j.from, startedAt: Date.now(), actor: actorEmail });
                   else { onFlash(j.error || "Couldn't place the call"); window.setTimeout(() => onFlash(""), 6000); }
                 }}
                 className="w-full text-left px-3 py-1.5 text-[12.5px] hover:bg-slate-50 inline-flex items-center gap-2"
@@ -1216,7 +1216,7 @@ function TagCell({ selected, all, onChange, disabled }: { selected: Tag[]; all: 
 
 const ACTIVE_CALL_KEY = "dialer.activeCall";
 
-export type ActiveCall = { number: string; name?: string; from: string; startedAt: number; answeredAt?: number };
+export type ActiveCall = { number: string; name?: string; from: string; startedAt: number; answeredAt?: number; actor?: string };
 
 /**
  * An in-progress call.
@@ -1237,6 +1237,21 @@ export type ActiveCall = { number: string; name?: string; from: string; startedA
 function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onClose: () => void; onAnswered: (at: number) => void }) {
   const [state, setState] = useState<{ status: string; duration: number } | null>(null);
   const [now, setNow] = useState(Date.now());
+  // A number typed into the keypad arrives with nothing attached, so the panel used to
+  // read the digits back to whoever had just typed them. Looked up after the panel is
+  // already showing: the call should appear at once and gain the name a moment later.
+  const [found, setFound] = useState<{ name: string; company: string; role: string } | null>(null);
+  useEffect(() => {
+    if (call.name || !call.number) return;
+    let off = false;
+    void fetch(`/api/dialer/lookup?number=${encodeURIComponent(call.number)}&actor=${encodeURIComponent(call.actor || "")}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => { if (!off && j?.identity?.name) setFound(j.identity); })
+      .catch(() => undefined);
+    return () => { off = true; };
+  }, [call.number, call.name, call.actor]);
+  const who = call.name || found?.name || "";
+  const context = [found?.role, found?.company].map((v) => (v || "").trim()).filter(Boolean).join(" · ");
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -1297,7 +1312,9 @@ function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onCl
             <p className={`text-[10px] font-bold uppercase tracking-wider ${phase === "connected" ? "text-emerald-400" : "text-slate-400"}`}>
               {LABEL[phase]}
             </p>
-            <p className="text-[17px] font-bold truncate mt-0.5">{call.name || call.number}</p>
+            <p className="text-[17px] font-bold truncate mt-0.5">{who || call.number}</p>
+            {who && <p className="text-[12.5px] text-slate-400 truncate">{call.number}</p>}
+            {context && <p className="text-[11.5px] text-slate-500 truncate">{context}</p>}
             {call.name && <p className="text-[12.5px] text-slate-400 truncate">{call.number}</p>}
           </div>
           <span className={`w-9 h-9 rounded-full grid place-items-center shrink-0 ${
@@ -1427,7 +1444,7 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
       });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Couldn't place the call"); return; }
-      onCall({ number, from: j.from, startedAt: Date.now() });
+      onCall({ number, from: j.from, startedAt: Date.now(), actor: actorEmail });
       setOpen(false); setNumber("");
     } catch { setError("Network error"); } finally { setBusy(false); }
   }

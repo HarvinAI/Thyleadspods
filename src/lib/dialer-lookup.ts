@@ -4,6 +4,7 @@ import InboxThread from "@/lib/models/inbox-thread";
 import DialerContactName from "@/lib/models/dialer-contact-name";
 import { numberKey } from "@/lib/dialer-contacts";
 import { wrap } from "@/lib/server-cache";
+import { listCalls, listNumbers, listUsers, dialerConfigured } from "@/lib/dialer";
 
 /**
  * Who is on the other end of a number.
@@ -23,7 +24,7 @@ export type CallerIdentity = {
   role: string;
   client: string;
   /** Where the name came from, so the UI can say how confident it is. */
-  source: "saved" | "meetings" | "inbox";
+  source: "saved" | "team" | "line" | "history" | "meetings" | "inbox";
 };
 
 /** Numbers arrive with country codes, separators and extensions; the last ten digits are
@@ -87,6 +88,49 @@ async function buildPhonebook(): Promise<Book> {
       client: m.clientName || "",
       source: "meetings",
     };
+  }
+
+  // Numbers we have called before, under the name they were called as.
+  //
+  // The single most useful source for an INCOMING call: whoever is ringing back is
+  // usually somebody we rang first, and that call carried their name. Three pages is a
+  // deliberate ceiling — this runs behind a five-minute cache, but it still runs while
+  // somebody may be waiting on a ringing phone.
+  if (dialerConfigured()) {
+    for (let page = 1; page <= 3; page++) {
+      const res = await listCalls({ page, pageSize: 100 }).catch(() => null);
+      if (!res?.ok) break;
+      for (const c of res.data.results) {
+        const k = key(c.candidate_number || "");
+        const name = String(c.candidate_name || "").trim();
+        if (!k || !name || book[k]) continue;
+        book[k] = { name, company: "", role: "", client: "", source: "history" };
+      }
+      if (!res.data.next) break;
+    }
+
+    // Our own lines, by the label they carry on the platform.
+    const numbers = await listNumbers().catch(() => null);
+    if (numbers?.ok) {
+      for (const n of numbers.data) {
+        const k = key(`${n.country_code || ""}${n.number || ""}`);
+        if (!k) continue;
+        book[k] = { name: String(n.name || "").trim() || `${n.country_code || ""}${n.number || ""}`, company: "", role: "Our line", client: "", source: "line" };
+      }
+    }
+
+    // Colleagues, by the phone their seat is registered against. A call to or from one of
+    // these is a teammate, and showing their own number back at them is the case that
+    // made this obviously wrong.
+    const users = await listUsers().catch(() => null);
+    if (users?.ok) {
+      for (const u of users.data) {
+        const k = key(u.phone || "");
+        if (!k) continue;
+        const name = `${u.first_name || ""} ${u.last_name || ""}`.trim() || (u.email || "").split("@")[0];
+        book[k] = { name, company: "", role: "Teammate", client: "", source: "team" };
+      }
+    }
   }
 
   // A name somebody typed against the number beats anything inferred from a record.
