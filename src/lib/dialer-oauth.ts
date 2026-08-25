@@ -140,71 +140,63 @@ export async function accessTokenFor(email: string): Promise<{ token: string; em
   return { token: t.access_token, email: row.email };
 }
 
-/** Which calling identity, if any, this Harvin user has connected. */
+/**
+ * Which calling account this person's softphone should register as.
+ *
+ * Resolved from the *seat*, never from who happened to authorise it.
+ *
+ * There is one stored authorisation per platform account — that is what the softphone
+ * needs — and it carries a `linkedBy` recording who set it up. Reading the answer out of
+ * `linkedBy` made the connection belong to that one person: when a second colleague on
+ * the same line authorised the same account, `linkedBy` moved to them and the first one's
+ * softphone went quiet, showing "Enable browser calling" again on the next page load.
+ * Each would take it back in turn, forever.
+ *
+ * So the question asked here is "which account should this person be on?" — their own
+ * seat if they have one, otherwise the seat their line sits on — and then simply "is that
+ * account authorised?". Connecting once is enough, for everyone on the line, permanently.
+ */
 export async function identityFor(actor: string): Promise<{ email: string; connectedAt: string | null; shared?: string } | null> {
   if (!oauthConfigured()) return null;
   await connectDB();
   const me = (actor || "").toLowerCase().trim();
-  const own = await DialerIdentity.findOne({ linkedBy: me })
-    .sort({ updatedAt: -1 })
-    .lean<{ email: string; updatedAt?: Date } | null>();
+  if (!me) return null;
 
   const users = await listUsers().catch(() => null);
   const hasOwnSeat = !!users?.ok && users.data.some((u) => (u.email || "").toLowerCase() === me && u.is_active);
 
-  if (own) {
-    // Authorised somebody else's account by mistake.
-    //
-    // The consent screen lets you pick any account on the organisation, and people who
-    // have a seat of their own have picked a colleague's — which registers them as that
-    // colleague and knocks both of them off, since a registration is single-occupancy.
-    // Refusing is the only outcome that leads anywhere: the badge asks them to connect,
-    // and connecting as themselves works.
-    if (hasOwnSeat && (own.email || "").toLowerCase() !== me) return null;
+  // A seat of your own is always the one to register as. Registering as a colleague
+  // instead knocks both of you off — a registration is single-occupancy.
+  let target = hasOwnSeat ? me : "";
+
+  if (!target) {
+    // No seat: the line's seat, if the grant carries calling rights.
+    const grant = await DialerSeatGrant.findOne({ memberEmail: me, canCall: true })
+      .select("seatEmail")
+      .lean<{ seatEmail?: string } | null>()
+      .catch(() => null);
+    target = (grant?.seatEmail || "").toLowerCase().trim();
+  }
+
+  if (!target) {
+    // Neither a seat nor a line — whatever they authorised themselves, if anything.
+    const own = await DialerIdentity.findOne({ linkedBy: me })
+      .sort({ updatedAt: -1 })
+      .lean<{ email: string; updatedAt?: Date } | null>();
+    if (!own) return null;
     return { email: own.email, connectedAt: own.updatedAt ? new Date(own.updatedAt).toISOString() : null };
   }
 
-  // Somebody with a seat of their own must use it.
-  //
-  // A SIP registration is single-occupancy: two browsers registering as the same platform
-  // user fight, and the loser gets a dead softphone with no explanation. Handing a seat
-  // holder somebody else's identity was doing exactly that — Sandeep has his own seat and
-  // was being registered as Krishna, so whichever of them connected second had no audio.
-  //
-  // Returning null here is the honest answer: the badge then asks them to connect their
-  // own, which works and does not collide. Sharing a *number* is the supported way for two
-  // people to work one line; sharing a *login* is not.
-  if (hasOwnSeat) {
-    return null;
-  }
-
-  // Falling back to a shared seat's softphone, for somebody with no seat at all.
-  //
-  // The network path rings the *seat owner's* handset, which is no use to the person
-  // actually making the call, so registering their browser as the seat is the only way to
-  // put the audio where they are. Narrow on purpose — only for a grant explicitly given
-  // calling rights — and still single-occupancy, which is why the badge says so.
-  const grant = await DialerSeatGrant.findOne({ memberEmail: me, canCall: true })
-    .select("seatEmail")
-    .lean<{ seatEmail?: string } | null>()
+  const row = await DialerIdentity.findOne({ email: target })
+    .lean<{ email: string; updatedAt?: Date } | null>()
     .catch(() => null);
-  const seat = (grant?.seatEmail || "").toLowerCase().trim();
-  if (!seat) return null;
+  if (!row) return null;
 
-  // Matched on the ACCOUNT the link authorises, not on who created it.
-  //
-  // Looking it up by `linkedBy` asked "what did the seat owner connect?" — and if they
-  // had connected a colleague's account by mistake, everybody borrowing the seat was
-  // quietly registered as that colleague instead. Four people ended up on one
-  // registration that way. What is wanted is a link that authorises *this seat*, whoever
-  // happened to set it up.
-  const shared = await DialerIdentity.findOne({ email: seat })
-    .sort({ updatedAt: -1 })
-    .lean<{ email: string; updatedAt?: Date } | null>();
-  if (!shared) return null;
   return {
-    email: shared.email,
-    connectedAt: shared.updatedAt ? new Date(shared.updatedAt).toISOString() : null,
-    shared: seat,
+    email: row.email,
+    connectedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : null,
+    // Flagged when it is not their own seat: only one browser at a time can hold it, and
+    // the badge says so rather than reporting a fault.
+    shared: target !== me ? target : undefined,
   };
 }
