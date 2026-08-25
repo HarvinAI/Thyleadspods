@@ -4,6 +4,7 @@ import { dialerTeamName } from "@/lib/dialer";
 import { clientsByNumber, clientFor, manualClientsByCallId } from "@/lib/dialer-clients";
 import { ownersForCalls } from "@/lib/dialer-owners";
 import { namesByNumber, numberKey } from "@/lib/dialer-contacts";
+import { identifyNumbers } from "@/lib/dialer-lookup";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 
 export const dynamic = "force-dynamic";
@@ -62,12 +63,16 @@ export async function GET(req: NextRequest) {
   // staff across clients; that says nothing about which telephony account a call went out
   // on, which is what this column means.
   const team = dialerTeamName();
-  const [names, clients, chosen, owners, contactNames] = await Promise.all([
+  const [names, clients, chosen, owners, contactNames, identities] = await Promise.all([
     namesByEmail().catch((): Record<string, string> => ({})),
     clientsByNumber(res.data.results.map((c) => c.candidate_number || "")).catch((): Record<string, string> => ({})),
     manualClientsByCallId(res.data.results.map((c) => String(c.call_id || c.id || ""))).catch((): Record<string, string> => ({})),
     ownersForCalls(res.data.results).catch((): Record<string, { email: string; name: string; manual: boolean }> => ({})),
     namesByNumber(res.data.results.map((c) => c.candidate_number || "")).catch((): Record<string, string> => ({})),
+    // Whatever else we know about these numbers — a teammate's own phone, one of our
+    // lines, or a name the same number was called under before. The platform only knows
+    // a name if one was supplied at dial time, which for anything inbound is never.
+    identifyNumbers(res.data.results.map((c) => c.candidate_number || "")).catch((): Record<string, { name: string; company: string; role: string }> => ({})),
   ]);
   // A grant can pin somebody to one line of a shared seat. The platform filters by seat,
   // not by number, so the narrowing happens here — two people on the same line see the
@@ -86,9 +91,14 @@ export async function GET(req: NextRequest) {
       // A name somebody typed here beats the platform's, which is only ever whatever was
       // supplied at dial time — blank for anything keyed in or rung in.
       const named = contactNames[numberKey(c.candidate_number || "")] || "";
+      // A typed name wins, then whatever the platform recorded, then what we can work
+      // out — so a recognised number never shows as bare digits.
+      const known = identities[c.candidate_number || ""];
       return {
         ...c,
-        candidate_name: named || c.candidate_name,
+        candidate_name: named || c.candidate_name || known?.name || "",
+        candidateCompany: known?.company || "",
+        candidateRole: known?.role || "",
         contactNamed: !!named,
         team,
         // The seat the platform saw, kept for reference; the member is who actually called.
