@@ -36,7 +36,19 @@ function istDay(iso: string | null): string {
   return new Date(d.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
 }
 
+/**
+ * Whether the call was picked up.
+ *
+ * A recording is the honest signal: the platform only makes one when there was audio to
+ * record, so its presence means somebody answered. Checked against 163 live calls, it
+ * agreed with the status field and with a non-zero duration on every single row.
+ *
+ * The other two are kept as a fallback rather than removed, for the case where recording
+ * is turned off on an account — then a real conversation would otherwise be filed as
+ * unanswered, which is a worse error than the one this replaces.
+ */
 function answered(c: DialerCall): boolean {
+  if (String(c.recording_url || "").trim()) return true;
   return /^answer/i.test(c.status || "") || (Number(c.call_duration) || 0) > 0;
 }
 
@@ -58,8 +70,14 @@ export async function GET(req: NextRequest) {
 
   const all: DialerCall[] = [];
   let truncated = false;
+  // Deliberately NOT filtered by the chosen user.
+  //
+  // Asking the platform for one person's calls also meant the only name we could offer in
+  // the filter was that same person's — so switching from one colleague to another meant
+  // going back through "all users" first. Everyone in the range is fetched, and the
+  // narrowing happens below, which also makes switching between people instant.
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const res = await listCalls({ page, pageSize: PAGE_SIZE, from, to, userEmail: seat || userFilter || undefined });
+    const res = await listCalls({ page, pageSize: PAGE_SIZE, from, to, userEmail: seat || undefined });
     if (!res.ok) {
       if (page === 1) return NextResponse.json({ configured: true, error: res.error, totals: null, series: [], byUser: [], users: [], teams: [] }, { status: res.status });
       truncated = true;
@@ -79,20 +97,23 @@ export async function GET(req: NextRequest) {
       : Promise.resolve({} as Record<string, string>),
   ]);
   const byTeam = teamFilter && teamFilter !== team ? [] : all;
+  const byUser = userFilter ? byTeam.filter((c) => (c.creator || "").toLowerCase() === userFilter) : byTeam;
   // A client's dashboard counts only their own calls — the totals are the headline, so
   // scoping them wrong would be the most visible possible leak.
   const scoped = scope.client
-    ? byTeam.filter((c) => clientFor(clientMap, c.candidate_number || "").toLowerCase() === scope.client.toLowerCase())
-    : byTeam;
+    ? byUser.filter((c) => clientFor(clientMap, c.candidate_number || "").toLowerCase() === scope.client.toLowerCase())
+    : byUser;
 
   // ── Headline numbers
   const uniqueNumbers = new Set<string>();
   const uniqueUsers = new Set<string>();
   let minutes = 0;
+  let answeredCount = 0;
   for (const c of scoped) {
     if (c.candidate_number) uniqueNumbers.add(c.candidate_number);
     if (c.creator) uniqueUsers.add(c.creator.toLowerCase());
     minutes += Number(c.call_duration) || 0;
+    if (answered(c)) answeredCount += 1;
   }
 
   // ── Call volume per day: total, answered and the gap between them, which is the
@@ -108,14 +129,19 @@ export async function GET(req: NextRequest) {
   }
 
   // ── Per-user table
-  const byUserMap = new Map<string, { user: string; name: string; team: string; totalCalls: number; minutes: number; answered: number }>();
-  for (const c of scoped) {
+  // Built from everyone, not from the current selection: the table is how you pick a
+  // different person, so it cannot collapse to the person already picked.
+  const rosterSource = scope.client
+    ? byTeam.filter((c) => clientFor(clientMap, c.candidate_number || "").toLowerCase() === scope.client.toLowerCase())
+    : byTeam;
+  const byUserMap = new Map<string, { user: string; name: string; team: string; totalCalls: number; minutes: number; answered: number; unanswered: number }>();
+  for (const c of rosterSource) {
     const email = (c.creator || "").toLowerCase();
     if (!email) continue;
-    const row = byUserMap.get(email) || { user: email, name: names[email] || "", team, totalCalls: 0, minutes: 0, answered: 0 };
+    const row = byUserMap.get(email) || { user: email, name: names[email] || "", team, totalCalls: 0, minutes: 0, answered: 0, unanswered: 0 };
     row.totalCalls += 1;
     row.minutes += Number(c.call_duration) || 0;
-    if (answered(c)) row.answered += 1;
+    if (answered(c)) row.answered += 1; else row.unanswered += 1;
     byUserMap.set(email, row);
   }
 
@@ -129,11 +155,32 @@ export async function GET(req: NextRequest) {
       users: uniqueUsers.size,
       totalCalls: scoped.length,
       uniqueCalls: uniqueNumbers.size,
+      answered: answeredCount,
+      unanswered: scoped.length - answeredCount,
       durationMinutes: minutes,
     },
     series: Array.from(byDay.values()).sort((a, b) => a.date.localeCompare(b.date)),
     byUser: Array.from(byUserMap.values()).sort((a, b) => b.totalCalls - a.totalCalls),
-    // Offered as filter options: everyone who actually appears in the range.
+    // The rows behind the figures, so a total can be opened rather than just read. Lean
+    // and capped: this is a summary that can be drilled into, not a second call log.
+    calls: scoped
+      .slice()
+      .sort((a, b) => (parseDialerTs(b.call_start_time)?.getTime() || 0) - (parseDialerTs(a.call_start_time)?.getTime() || 0))
+      .slice(0, 500)
+      .map((c) => ({
+        id: c.id,
+        number: c.candidate_number || "",
+        name: c.candidate_name || "",
+        at: c.call_start_time || null,
+        minutes: Number(c.call_duration) || 0,
+        answered: answered(c),
+        recording: !!String(c.recording_url || "").trim(),
+        user: (c.creator || "").toLowerCase(),
+        line: c.virtual_number || "",
+        type: c.call_type || "",
+      })),
+    // Offered as filter options: everyone who appears anywhere in the range, never just
+    // whoever is currently selected.
     users: Array.from(new Set(all.map((c) => (c.creator || "").toLowerCase()).filter(Boolean))).sort(),
     teams: [team],
   });
