@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
       .select("name email role")
       .sort({ name: 1 })
       .lean<Array<{ name?: string; email?: string; role?: string }>>(),
-    DialerSeatGrant.find({}).select("memberEmail seatEmail canCall").lean<Array<{ memberEmail: string; seatEmail?: string; canCall?: boolean }>>(),
+    DialerSeatGrant.find({}).select("memberEmail seatEmail canCall numberId number").lean<Array<{ memberEmail: string; seatEmail?: string; canCall?: boolean; numberId?: string; number?: string }>>(),
     dialerConfigured() ? listUsers() : Promise.resolve({ ok: false as const, status: 0, error: "", data: [] }),
   ]);
 
@@ -38,12 +38,28 @@ export async function GET(req: NextRequest) {
     name: `${u.first_name || ""} ${u.last_name || ""}`.trim() || (u.email || "").split("@")[0],
     numbers: (u.virtual_numbers || []).map((n) => `${String(n.country_code || "")}${String(n.number || "")}`),
   }));
+
+  // The lines themselves are what gets handed out — a seat is a licence, a line is the
+  // thing two people can share.
+  const lines = seatRows.flatMap((u) =>
+    (u.virtual_numbers || []).map((n) => {
+      const nn = n as { virtual_number_id?: string; number?: string | number; country_code?: string; name?: string };
+      return {
+        numberId: String(nn.virtual_number_id || ""),
+        number: `${String(nn.country_code || "")}${String(nn.number || "")}`,
+        label: String(nn.name || ""),
+        seatEmail: (u.email || "").toLowerCase(),
+        seatName: `${u.first_name || ""} ${u.last_name || ""}`.trim() || (u.email || "").split("@")[0],
+      };
+    }),
+  ).filter((l) => l.numberId);
   const seatEmails = new Set(seats.map((s) => s.email));
   const grantBy = new Map(grants.map((g) => [(g.memberEmail || "").toLowerCase(), g]));
 
   return NextResponse.json({
     manageable: true,
     seats,
+    lines,
     members: staff
       .filter((u) => u.email)
       .map((u) => {
@@ -58,6 +74,8 @@ export async function GET(req: NextRequest) {
           hasSeat: seatEmails.has(email),
           viewsSeat: (grantBy.get(email)?.seatEmail || "").toLowerCase(),
           canCall: !!grantBy.get(email)?.canCall,
+          numberId: grantBy.get(email)?.numberId || "",
+          number: grantBy.get(email)?.number || "",
         };
       }),
   });
@@ -100,11 +118,26 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "That is not a calling seat on the account." }, { status: 400 });
   }
 
+  // A line implies its seat: the caller picks a number, we work out whose licence it
+  // rides on. Two members can name the same line — that is the point.
+  let numberId = String(body.numberId || "").trim();
+  let number = String(body.number || "").trim();
+  if (numberId && users.ok) {
+    const holder = users.data.find((u) =>
+      (u.virtual_numbers || []).some((n) => String((n as { virtual_number_id?: string }).virtual_number_id || "") === numberId));
+    if (!holder) return NextResponse.json({ error: "That line is not on the account." }, { status: 400 });
+    const line = (holder.virtual_numbers || []).find((n) => String((n as { virtual_number_id?: string }).virtual_number_id || "") === numberId) as { number?: string | number; country_code?: string } | undefined;
+    number = `${String(line?.country_code || "")}${String(line?.number || "")}`;
+  } else {
+    numberId = "";
+    number = "";
+  }
+
   await DialerSeatGrant.updateOne(
     { memberEmail },
     {
       $set: {
-        memberEmail, seatEmail,
+        memberEmail, seatEmail, numberId, number,
         // Changing which seat somebody looks at drops calling rights back to off: they
         // were granted for a particular seat, and carrying them silently onto a different
         // one is not something anybody asked for.
@@ -114,5 +147,5 @@ export async function PATCH(req: NextRequest) {
     },
     { upsert: true },
   );
-  return NextResponse.json({ ok: true, memberEmail, seatEmail, canCall: !!body.canCall });
+  return NextResponse.json({ ok: true, memberEmail, seatEmail, numberId, number, canCall: !!body.canCall });
 }

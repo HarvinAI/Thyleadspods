@@ -69,6 +69,17 @@ export async function GET(req: NextRequest) {
     ownersForCalls(res.data.results).catch((): Record<string, { email: string; name: string; manual: boolean }> => ({})),
     namesByNumber(res.data.results.map((c) => c.candidate_number || "")).catch((): Record<string, string> => ({})),
   ]);
+  // A grant can pin somebody to one line of a shared seat. The platform filters by seat,
+  // not by number, so the narrowing happens here — two people on the same line see the
+  // same calls, and neither sees the rest of the seat's.
+  const pinned = scope.scope === "seat" ? (scope.number || "").replace(/\D/g, "").slice(-10) : "";
+  if (pinned) {
+    res.data.results = res.data.results.filter(
+      (c) => String(c.virtual_number || "").replace(/\D/g, "").slice(-10) === pinned,
+    );
+    res.data.count = res.data.results.length;
+  }
+
   const enriched = res.data.results.map((c) => {
       const key = (c.creator || "").toLowerCase();
       const owner = owners[String(c.call_id || c.id || "")];

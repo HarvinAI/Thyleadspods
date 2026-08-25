@@ -13,6 +13,13 @@ import type { useSoftphone } from "@/lib/use-softphone";
 type Phone = ReturnType<typeof useSoftphone>;
 
 /** Talk time, formatted from the platform's minutes. */
+/** Company and role, when we recognised the number — the reason a name is useful. */
+function Context({ company, role }: { company?: string; role?: string }) {
+  const parts = [role, company].map((v) => (v || "").trim()).filter(Boolean);
+  if (parts.length === 0) return null;
+  return <p className="text-[11.5px] text-slate-500 truncate">{parts.join(" · ")}</p>;
+}
+
 function duration(minutes: number): string {
   const total = Math.floor((Number(minutes) || 0) * 60);
   if (total <= 0) return "\u2014";
@@ -48,6 +55,7 @@ export function SoftphonePanel({ phone }: { phone: Phone }) {
               <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Incoming call</p>
               <p className="text-[17px] font-bold truncate mt-0.5">{call.name || call.number || "Unknown number"}</p>
               {call.name && <p className="text-[12.5px] text-slate-400 truncate">{call.number}</p>}
+              <Context company={call.company} role={call.role} />
             </div>
           </div>
           {/* If declining fails the panel says so rather than closing and leaving the
@@ -85,6 +93,7 @@ export function SoftphonePanel({ phone }: { phone: Phone }) {
             <p className={`text-[10px] font-bold uppercase tracking-wider ${connected ? "text-emerald-400" : "text-amber-400"}`}>{label}</p>
             <p className="text-[17px] font-bold truncate mt-0.5">{call.name || call.number}</p>
             {call.name && <p className="text-[12.5px] text-slate-400 truncate">{call.number}</p>}
+            <Context company={call.company} role={call.role} />
           </div>
           <span className={`w-9 h-9 rounded-full grid place-items-center shrink-0 ${connected ? "bg-emerald-500" : "bg-amber-500 animate-pulse"}`}>
             <PhoneCall size={16} />

@@ -58,7 +58,15 @@ export async function POST(req: NextRequest) {
   if (!from) from = await defaultDialerUser();
   if (!from) return NextResponse.json({ error: "No calling user is set up on the account." }, { status: 400 });
 
-  const res = await placeCall({ userEmail: from, number, name: name || undefined });
+  // Out on the line they were given, not the seat's default — the point of sharing a
+  // line is that the far end sees it whoever placed the call.
+  const line = scope.ok && scope.scope === "seat" ? scope.number : "";
+  const res = await placeCall({
+    userEmail: from,
+    number,
+    name: name || undefined,
+    virtualNumber: line || undefined,
+  });
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
   // Attributed to whoever actually pressed dial, never to the seat. On a shared seat the
   // platform will report the owner's email for every call on it, which is exactly the
