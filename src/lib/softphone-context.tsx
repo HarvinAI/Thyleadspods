@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useEffect, useState } from "react";
 import { useSoftphone, INTERRUPTED_KEY } from "@/lib/use-softphone";
 import { SoftphonePanel } from "@/components/dialer/softphone-panel";
+import { CallWrapUp } from "@/components/dialer/call-wrap-up";
 
 /**
  * The softphone, hoisted above the page tree.
@@ -42,6 +43,8 @@ export function SoftphoneProvider({ children }: { children: React.ReactNode }) {
           they went to look something up. */}
       {phone.busy && phone.call && <SoftphonePanel phone={phone} />}
       {!phone.busy && <InterruptedCall phone={phone} />}
+      {/* Asked wherever the call happened to end, not only on the Dialer page. */}
+      <CallWrapUp />
     </SoftphoneContext.Provider>
   );
 }

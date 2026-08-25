@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toE164 } from "@/lib/dialer-number";
+import { announceCallEnded } from "@/components/dialer/call-wrap-up";
 
 /**
  * The browser softphone.
@@ -308,8 +309,11 @@ export function useSoftphone(actorEmail: string) {
           stopRinging();
           // Let the shared line go at once, so the next call — or the same caller ringing
           // back — is claimable rather than blocked by a claim nobody is using.
-          const ended = callRef.current?.number || "";
+          const finished = callRef.current;
+          const ended = finished?.number || "";
           if (ended) void releaseCall(actorEmail, ended);
+          // Ask how it went while it is still fresh — see call-wrap-up.
+          if (ended) announceCallEnded({ number: ended, name: finished?.name });
           setState("ready");
           setCall(null);
           setMuted(false);

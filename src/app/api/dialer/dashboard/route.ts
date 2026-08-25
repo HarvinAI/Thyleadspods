@@ -3,6 +3,7 @@ import { listCalls, namesByEmail, parseDialerTs, dialerTeamName, dialerConfigure
 
 import { clientsByNumber, clientFor } from "@/lib/dialer-clients";
 import { resolveDialerScope } from "@/lib/dialer-scope";
+import { ownersForCalls } from "@/lib/dialer-owners";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 40;
@@ -90,14 +91,31 @@ export async function GET(req: NextRequest) {
 
   // One calling organisation, so one team — see the calls route for why this is not a pod.
   const team = dialerTeamName();
-  const [names, clientMap] = await Promise.all([
+  const [names, clientMap, owners] = await Promise.all([
     namesByEmail().catch((): Record<string, string> => ({})),
     scope.client
       ? clientsByNumber(all.map((c) => c.candidate_number || "")).catch((): Record<string, string> => ({}))
       : Promise.resolve({} as Record<string, string>),
+    ownersForCalls(all).catch((): Record<string, { email: string; name: string; manual: boolean }> => ({})),
   ]);
+
+  /**
+   * Whose call this is, for counting purposes.
+   *
+   * NOT the platform's `creator`. Two people sharing a line both come back under the seat
+   * owner's email, so counting by creator put every call Viswas and Pranesh made under
+   * Akash — the dashboard said one person had made 155 calls when three had. The
+   * attribution written at dial time is the only record of who actually called; the seat
+   * is the fallback for calls placed before it existed or from the platform's own app.
+   */
+  const memberOf = (c: DialerCall): { email: string; name: string } => {
+    const owner = owners[String(c.call_id || c.id || "")];
+    if (owner?.email) return { email: owner.email, name: owner.name || "" };
+    const email = (c.creator || "").toLowerCase();
+    return { email, name: names[email] || "" };
+  };
   const byTeam = teamFilter && teamFilter !== team ? [] : all;
-  const byUser = userFilter ? byTeam.filter((c) => (c.creator || "").toLowerCase() === userFilter) : byTeam;
+  const byUser = userFilter ? byTeam.filter((c) => memberOf(c).email === userFilter) : byTeam;
   // A client's dashboard counts only their own calls — the totals are the headline, so
   // scoping them wrong would be the most visible possible leak.
   const scoped = scope.client
@@ -111,7 +129,8 @@ export async function GET(req: NextRequest) {
   let answeredCount = 0;
   for (const c of scoped) {
     if (c.candidate_number) uniqueNumbers.add(c.candidate_number);
-    if (c.creator) uniqueUsers.add(c.creator.toLowerCase());
+    const who = memberOf(c).email;
+    if (who) uniqueUsers.add(who);
     minutes += Number(c.call_duration) || 0;
     if (answered(c)) answeredCount += 1;
   }
@@ -136,9 +155,10 @@ export async function GET(req: NextRequest) {
     : byTeam;
   const byUserMap = new Map<string, { user: string; name: string; team: string; totalCalls: number; minutes: number; answered: number; unanswered: number }>();
   for (const c of rosterSource) {
-    const email = (c.creator || "").toLowerCase();
+    const m = memberOf(c);
+    const email = m.email;
     if (!email) continue;
-    const row = byUserMap.get(email) || { user: email, name: names[email] || "", team, totalCalls: 0, minutes: 0, answered: 0, unanswered: 0 };
+    const row = byUserMap.get(email) || { user: email, name: m.name || names[email] || "", team, totalCalls: 0, minutes: 0, answered: 0, unanswered: 0 };
     row.totalCalls += 1;
     row.minutes += Number(c.call_duration) || 0;
     if (answered(c)) row.answered += 1; else row.unanswered += 1;
@@ -175,13 +195,14 @@ export async function GET(req: NextRequest) {
         minutes: Number(c.call_duration) || 0,
         answered: answered(c),
         recording: !!String(c.recording_url || "").trim(),
-        user: (c.creator || "").toLowerCase(),
+        user: memberOf(c).email,
+        userName: memberOf(c).name,
         line: c.virtual_number || "",
         type: c.call_type || "",
       })),
     // Offered as filter options: everyone who appears anywhere in the range, never just
     // whoever is currently selected.
-    users: Array.from(new Set(all.map((c) => (c.creator || "").toLowerCase()).filter(Boolean))).sort(),
+    users: Array.from(new Set(all.map((c) => memberOf(c).email).filter(Boolean))).sort(),
     teams: [team],
   });
 }
