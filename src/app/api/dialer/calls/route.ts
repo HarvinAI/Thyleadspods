@@ -33,7 +33,10 @@ export async function GET(req: NextRequest) {
   const wide = !!scope.client;
   // A seat is filtered by the platform itself, which is both cheaper and stricter than
   // filtering here — the calls never leave their account.
-  const seat = scope.scope === "seat" ? scope.seatEmail : "";
+  // A line can now sit on two seats, so when somebody is pinned to one the LINE is the
+  // unit, not the seat. Filtering at the platform by seat would hide the calls they made
+  // from their own seat on the very line they share.
+  const seat = scope.scope === "seat" && !scope.number ? scope.seatEmail : "";
   const res = await listCalls({
     page: wide ? 1 : page,
     pageSize: wide ? 100 : pageSize,
