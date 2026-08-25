@@ -187,6 +187,8 @@ export function useSoftphone(actorEmail: string) {
   const [state, setState] = useState<SoftphoneState>("idle");
   const [error, setError] = useState("");
   const [connectedAs, setConnectedAs] = useState("");
+  // Whose seat this browser is borrowing, when it is borrowing one.
+  const [sharedSeat, setSharedSeat] = useState("");
   const [call, setCall] = useState<SoftphoneCall | null>(null);
   const [muted, setMuted] = useState(false);
   const [held, setHeld] = useState(false);
@@ -198,6 +200,7 @@ export function useSoftphone(actorEmail: string) {
   const restoreAudioRef = useRef<(() => void) | null>(null);
   const remoteRef = useRef<HTMLAudioElement | null>(null);
   const localRef = useRef<HTMLAudioElement | null>(null);
+  const sharedSeatRef = useRef<string>("");
   const callRef = useRef<SoftphoneCall | null>(null);
   callRef.current = call;
 
@@ -265,6 +268,10 @@ export function useSoftphone(actorEmail: string) {
       const res = await fetch(`/api/dialer/oauth/token?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
       const j = await res.json();
       if (!j?.connected || !j?.token) { setState("idle"); return; }
+      // Registering as a colleague's seat: only one browser can hold it, so a failure
+      // here is very likely them, not a broken microphone.
+      sharedSeatRef.current = String(j.shared || "");
+      setSharedSeat(sharedSeatRef.current);
 
       setState("connecting");
       const mod = await import("@frejun/softphone-web-sdk");
@@ -336,7 +343,13 @@ export function useSoftphone(actorEmail: string) {
       setState("ready");
     } catch (e) {
       setState("error");
-      setError(e instanceof Error ? e.message : "Could not start the softphone");
+      // A shared seat is single-occupancy, so this is far more often a colleague already
+      // holding it than anything wrong with this browser. Saying "audio unavailable"
+      // sends people to check their microphone for a problem that is not there.
+      const seat = sharedSeatRef.current;
+      setError(seat
+        ? `Browser calling on ${seat} is in use by someone else right now — only one person can hold a shared line's audio at a time.`
+        : e instanceof Error ? e.message : "Could not start the softphone");
     }
   }, [actorEmail, startRinging, stopRinging]);
 
@@ -573,7 +586,7 @@ export function useSoftphone(actorEmail: string) {
   }, []);
 
   return {
-    state, error, connectedAs, call, muted, held,
+    state, error, connectedAs, sharedSeat, call, muted, held,
     available: state !== "idle" && state !== "error",
     busy: state === "calling" || state === "ringing" || state === "incoming" || state === "on-call",
     dial, answer, decline, hangUp, toggleMute, toggleHold, sendDigit, restoreAudio,

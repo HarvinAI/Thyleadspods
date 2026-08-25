@@ -1,6 +1,7 @@
 import { connectDB } from "@/lib/mongodb";
 import DialerIdentity from "@/lib/models/dialer-identity";
 import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
+import { listUsers } from "@/lib/dialer";
 
 /**
  * The browser-calling half of the integration.
@@ -143,20 +144,34 @@ export async function accessTokenFor(email: string): Promise<{ token: string; em
 export async function identityFor(actor: string): Promise<{ email: string; connectedAt: string | null; shared?: string } | null> {
   if (!oauthConfigured()) return null;
   await connectDB();
-  const own = await DialerIdentity.findOne({ linkedBy: actor.toLowerCase().trim() })
+  const own = await DialerIdentity.findOne({ linkedBy: (actor || "").toLowerCase().trim() })
     .sort({ updatedAt: -1 })
     .lean<{ email: string; updatedAt?: Date } | null>();
   if (own) return { email: own.email, connectedAt: own.updatedAt ? new Date(own.updatedAt).toISOString() : null };
 
-  // Falling back to a shared seat's softphone.
+  // Somebody with a seat of their own must use it.
   //
-  // This is the only way somebody without a seat of their own can carry call audio: the
-  // network path rings the *seat owner's* handset, which is no use to the person actually
-  // making the call. Registering their browser as the seat puts the audio where they are.
+  // A SIP registration is single-occupancy: two browsers registering as the same platform
+  // user fight, and the loser gets a dead softphone with no explanation. Handing a seat
+  // holder somebody else's identity was doing exactly that — Sandeep has his own seat and
+  // was being registered as Krishna, so whichever of them connected second had no audio.
   //
-  // It is deliberately narrow — only for a grant that was explicitly given calling
-  // rights, never merely for being allowed to read the seat.
-  const grant = await DialerSeatGrant.findOne({ memberEmail: actor.toLowerCase().trim(), canCall: true })
+  // Returning null here is the honest answer: the badge then asks them to connect their
+  // own, which works and does not collide. Sharing a *number* is the supported way for two
+  // people to work one line; sharing a *login* is not.
+  const me = (actor || "").toLowerCase().trim();
+  const users = await listUsers().catch(() => null);
+  if (users?.ok && users.data.some((u) => (u.email || "").toLowerCase() === me && u.is_active)) {
+    return null;
+  }
+
+  // Falling back to a shared seat's softphone, for somebody with no seat at all.
+  //
+  // The network path rings the *seat owner's* handset, which is no use to the person
+  // actually making the call, so registering their browser as the seat is the only way to
+  // put the audio where they are. Narrow on purpose — only for a grant explicitly given
+  // calling rights — and still single-occupancy, which is why the badge says so.
+  const grant = await DialerSeatGrant.findOne({ memberEmail: me, canCall: true })
     .select("seatEmail")
     .lean<{ seatEmail?: string } | null>()
     .catch(() => null);

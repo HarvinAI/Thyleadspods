@@ -60,7 +60,9 @@ export async function POST(req: NextRequest) {
 
   // Out on the line they were given, not the seat's default — the point of sharing a
   // line is that the far end sees it whoever placed the call.
-  const line = scope.ok && scope.scope === "seat" ? scope.number : "";
+  // A seat's pinned line, or an admin's chosen one — both mean "call out on this".
+  // (A client login was already refused above.)
+  const line = scope.number || "";
   let res = await placeCall({
     userEmail: from,
     number,

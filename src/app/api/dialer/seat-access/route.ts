@@ -68,8 +68,9 @@ export async function GET(req: NextRequest) {
           email,
           name: u.name || email.split("@")[0],
           role: u.role || "",
-          // A superadmin or admin sees the whole account regardless, so a grant would do
-          // nothing for them — say so rather than offering a control that has no effect.
+          // A superadmin or admin sees the whole account regardless — a grant cannot
+          // narrow that. It can still say which line they call out on, so the control is
+          // offered; only the "sees" half is fixed.
           accountWide: ["superadmin", "admin"].includes(u.role || ""),
           hasSeat: seatEmails.has(email),
           viewsSeat: (grantBy.get(email)?.seatEmail || "").toLowerCase(),
