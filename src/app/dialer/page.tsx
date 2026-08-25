@@ -420,9 +420,9 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
                     <tr key={r.user}
                       onClick={() => { setUserFilter(on ? "" : r.user); setLens("all"); }}
                       title={on ? "Show everyone again" : `Show ${r.name || userLabel(r.user)}'s calls`}
-                      className={`cursor-pointer ${on ? "bg-[#F0E6FF]" : "hover:bg-slate-50"}`}>
+                      className={`cursor-pointer ${on ? "bg-[#FEF3EE]" : "hover:bg-slate-50"}`}>
                       <td className="px-3 py-3">
-                        <p className={on ? "text-[#6800FF] font-semibold" : "text-slate-900"}>{r.name || userLabel(r.user)}</p>
+                        <p className={on ? "text-[#C94C1E] font-semibold" : "text-slate-900"}>{r.name || userLabel(r.user)}</p>
                         <p className="text-[12px] text-slate-400">{r.user}</p>
                       </td>
                       <td className="px-3 py-3 text-slate-600">{r.team || "—"}</td>
@@ -505,7 +505,7 @@ function DashCalls({ calls, lens, who, onClearLens, onClearWho }: {
         <p className="text-[13px] font-bold text-slate-900">{LENS_LABEL[lens]}</p>
         {who && (
           <button onClick={onClearWho} title="Show everyone"
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F0E6FF] text-[#6800FF] text-[11.5px] font-semibold">
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FEF3EE] text-[#C94C1E] text-[11.5px] font-semibold">
             {who} <X size={11} />
           </button>
         )}
@@ -554,7 +554,7 @@ function DashCalls({ calls, lens, who, onClearLens, onClearWho }: {
           </div>
           {shown.length > limit && (
             <div className="px-4 py-2.5 border-t border-slate-100">
-              <button onClick={() => setLimit((n) => n + 50)} className="text-[12px] font-semibold text-[#6800FF] hover:underline">
+              <button onClick={() => setLimit((n) => n + 50)} className="text-[12px] font-semibold text-[#C94C1E] hover:underline">
                 Show more ({(shown.length - limit).toLocaleString()} left)
               </button>
             </div>
@@ -592,7 +592,7 @@ function Metric({ label, value, hint, tone, active, onClick }: {
       title={hint}
       aria-pressed={!!active}
       className={`text-left rounded-xl border px-4 py-3.5 transition-colors ${
-        active ? "border-[#6800FF] bg-[#F0E6FF] ring-1 ring-[#6800FF]/30" : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+        active ? "border-[#C94C1E] bg-[#FEF3EE] ring-1 ring-[#C94C1E]/30" : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
       }`}
     >
       {body}
