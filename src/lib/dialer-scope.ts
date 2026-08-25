@@ -21,7 +21,7 @@ import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
  */
 
 export type DialerScope =
-  | { ok: true; scope: "all"; client: string; seatEmail?: string; seatCanCall?: boolean }
+  | { ok: true; scope: "all"; client: string; seatEmail?: string; seatCanCall?: boolean; numberId?: string; number?: string }
   | { ok: true; scope: "seat"; client: string; seatEmail: string; seatCanCall: boolean; numberId: string; number: string }
   | { ok: true; scope: "client"; client: string; projectId: string }
   | { ok: false; status: number; error: string };
@@ -102,10 +102,22 @@ export async function resolveDialerScope(actor: string, requestedClient = ""): P
     };
   }
 
-  // Admins may narrow to one client.
-  if (requestedClient) {
-    return { ok: true, scope: "all", client: requestedClient };
-  }
+  // An admin can be put on a line too.
+  //
+  // It changes what they CALL FROM, never what they see — seeing everything is the whole
+  // point of being an admin. Without this an admin who works a shared line with somebody
+  // would dial out on the seat's default number while their colleague dialled out on the
+  // shared one, and the far end would see two different callers for one team.
+  const adminGrant = await DialerSeatGrant.findOne({ memberEmail: email })
+    .select("numberId number")
+    .lean<{ numberId?: string; number?: string } | null>()
+    .catch(() => null);
 
-  return { ok: true, scope: "all", client: "" };
+  return {
+    ok: true,
+    scope: "all",
+    client: requestedClient,
+    numberId: adminGrant?.numberId || "",
+    number: adminGrant?.number || "",
+  };
 }

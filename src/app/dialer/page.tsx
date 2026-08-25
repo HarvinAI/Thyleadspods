@@ -1626,8 +1626,15 @@ function SoftphoneBadge({ phone, actorEmail }: { phone: Phone; actorEmail: strin
   }
   if (phone.state === "error") {
     return (
-      <button onClick={() => void phone.retry()} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg" title={phone.error}>
-        <AlertTriangle size={12} /> Audio unavailable — retry
+      <button onClick={() => void phone.retry()}
+        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold bg-white border rounded-lg ${
+          phone.sharedSeat ? "text-amber-700 border-amber-200 hover:bg-amber-50" : "text-rose-600 border-rose-200 hover:bg-rose-50"
+        }`}
+        title={phone.error}>
+        <AlertTriangle size={12} />
+        {/* A shared line held by a colleague is not a fault — saying "unavailable" sends
+            people off to check a microphone that was never the problem. */}
+        {phone.sharedSeat ? "Line in use by a colleague — retry" : "Audio unavailable — retry"}
       </button>
     );
   }
@@ -2646,8 +2653,21 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
                   </td>
                   <td className="px-3 py-2 text-slate-600 capitalize">{m.role || "—"}</td>
                   <td className="px-3 py-2">
-                    {m.accountWide ? (
-                      <span className="text-slate-400">Everything (admin)</span>
+                    {m.accountWide && !m.numberId ? (
+                      <span className="inline-flex items-center gap-2">
+                        <span className="text-slate-400">Everything (admin)</span>
+                        <select
+                          value=""
+                          disabled={saving === m.email}
+                          onChange={(e) => void set(m, e.target.value)}
+                          title="An admin sees everything; this only sets which line they call out on."
+                          className="px-2 py-1 text-[12px] border border-slate-200 rounded-lg bg-white text-slate-500 focus:outline-none disabled:opacity-50">
+                          <option value="">Calls from: seat default</option>
+                          {lines.map((l) => (
+                            <option key={l.numberId} value={l.numberId}>{l.number}{l.label ? ` · ${l.label}` : ""}</option>
+                          ))}
+                        </select>
+                      </span>
                     ) : (
                       <span className="inline-flex items-center gap-2">
                         <select
@@ -2655,7 +2675,7 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
                           disabled={saving === m.email}
                           onChange={(e) => void set(m, e.target.value)}
                           className="px-2 py-1 text-[12px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 disabled:opacity-50">
-                          <option value="">{m.hasSeat ? "Their own line" : "No line"}</option>
+                          <option value="">{m.accountWide ? "Calls from: seat default" : m.hasSeat ? "Their own line" : "No line"}</option>
                           {lines.map((l) => (
                             <option key={l.numberId} value={l.numberId}>{l.number}{l.label ? ` · ${l.label}` : ""}</option>
                           ))}
