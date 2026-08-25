@@ -80,3 +80,22 @@ export async function POST(req: NextRequest) {
   });
   return NextResponse.json({ ok: true });
 }
+
+/** Remove a note. Yours to remove, or an admin's — a wrong note is worse than none. */
+export async function DELETE(req: NextRequest) {
+  const sp = req.nextUrl.searchParams;
+  const actor = (sp.get("actor") || "").toLowerCase().trim();
+  const scope = await resolveDialerScope(actor, "");
+  if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
+
+  const id = (sp.get("id") || "").trim();
+  if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+
+  await connectDB();
+  const q: Record<string, unknown> = { _id: id };
+  // Only an admin may remove somebody else's.
+  if (scope.scope !== "all") q.memberEmail = actor;
+  const res = await DialerCallFeedback.deleteOne(q).catch(() => null);
+  if (!res?.deletedCount) return NextResponse.json({ error: "Not yours to remove." }, { status: 403 });
+  return NextResponse.json({ ok: true });
+}
