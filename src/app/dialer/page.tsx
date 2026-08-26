@@ -1720,7 +1720,50 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
 }
 
 type ImportRow = { name: string; number: string; role: string; company: string; source: string };
-type ImportSource = { key: string; label: string; available: boolean; clients: string[]; note: string };
+/**
+ * Why there is nothing here, and what to do about it.
+ *
+ * "Nothing here with a phone number against it" is true of the name asked for and often
+ * false of the data: meeting records are labelled by hand, so Xflow TP's contacts sit
+ * under "XFlow" and CT C4S's under "Clevertap". Left at that, the answer is a dead end.
+ *
+ * So when a client comes back empty, the labels that do have contacts are offered
+ * instead — and when there genuinely are none anywhere, it says that plainly rather than
+ * implying something is hidden.
+ */
+function EmptyImport({ active, client, onPickLabel }: {
+  active?: ImportSource; client: string; onPickLabel: (name: string) => void;
+}) {
+  if (active?.available === false) return <Empty text={active.note} />;
+
+  const labels = (active?.labels || []).filter((l) => l.name.toLowerCase() !== client.toLowerCase());
+  if (!client || labels.length === 0) {
+    return <Empty text="Nothing here with a phone number against it." />;
+  }
+
+  return (
+    <div className="px-6 py-8 text-center">
+      <p className="text-[13px] font-semibold text-slate-700">Nothing is filed under &ldquo;{client}&rdquo;.</p>
+      <p className="text-[12px] text-slate-500 mt-1 max-w-md mx-auto">
+        Meeting records are labelled by hand, so a client&apos;s contacts are sometimes kept under a different name.
+        These labels have contacts with a phone number:
+      </p>
+      <div className="mt-3 flex items-center justify-center gap-1.5 flex-wrap">
+        {labels.slice(0, 12).map((l) => (
+          <button
+            key={l.name}
+            onClick={() => onPickLabel(l.name)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:border-[#6800FF] hover:text-[#6800FF] rounded-lg transition-colors"
+          >
+            {l.name} <span className="text-slate-400 tabular-nums">{l.count.toLocaleString()}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type ImportSource = { key: string; label: string; available: boolean; clients: string[]; note: string; labels?: Array<{ name: string; count: number }> };
 
 /**
  * Pull callable contacts out of our own data.
@@ -1805,14 +1848,18 @@ function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorE
               {sc.label}
             </button>
           ))}
-          {/* Not offered when the client is already the context — see ImportContacts. */}
-          {!fixedClient && active && active.clients.length > 0 && (
+          {/* Not offered when the client is already the context — see ImportContacts.
+              Once they have stepped to another label it comes back, so they can step back. */}
+          {(!fixedClient || client !== fixedClient) && active && active.clients.length > 0 && (
             <select
               value={client}
               onChange={(e) => setClient(e.target.value)}
               className="ml-1 px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
             >
               <option value="">All clients</option>
+              {/* A label stepped to from the empty state may not be a project name, so it
+                  is added rather than silently reverting the picker to "All clients". */}
+              {client && !active.clients.includes(client) && <option value={client}>{client}</option>}
               {active.clients.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           )}
@@ -1829,7 +1876,7 @@ function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorE
 
         <div className="flex-1 overflow-auto">
           {loading ? <PageLoader /> : visible.length === 0 ? (
-            <Empty text={active?.available === false ? active.note : "Nothing here with a phone number against it."} />
+            <EmptyImport active={active} client={client} onPickLabel={(name) => setClient(name)} />
           ) : (
             <table className="w-full text-[12.5px]">
               <thead className="bg-slate-50 text-slate-500 sticky top-0">
