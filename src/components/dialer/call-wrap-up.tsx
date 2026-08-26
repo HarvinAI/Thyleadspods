@@ -33,17 +33,31 @@ export function CallWrapUp() {
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
   const [notes, setNotes] = useState("");
+  const [client, setClient] = useState("");
+  const [clients, setClients] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const onEnded = (e: Event) => {
       const d = (e as CustomEvent<CallEndedDetail>).detail;
       if (!d?.number) return;
-      setCall(d); setRating(0); setHover(0); setNotes("");
+      setCall(d); setRating(0); setHover(0); setNotes(""); setClient("");
     };
     window.addEventListener(CALL_ENDED_EVENT, onEnded);
     return () => window.removeEventListener(CALL_ENDED_EVENT, onEnded);
   }, []);
+
+  // Fetched once the panel opens rather than on every page load — this component is
+  // mounted for the whole session and is silent almost all of it.
+  useEffect(() => {
+    if (!call || !user?.email || clients.length > 0) return;
+    let off = false;
+    void fetch(`/api/dialer/clients?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => { if (!off) setClients(j.clients || []); })
+      .catch(() => undefined);
+    return () => { off = true; };
+  }, [call, user?.email, clients.length]);
 
   const close = useCallback(() => { setCall(null); setSaving(false); }, []);
 
@@ -55,7 +69,7 @@ export function CallWrapUp() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           actor: user.email, number: call.number, callId: call.callId || "",
-          contactName: call.name || "", rating, notes,
+          contactName: call.name || "", rating, notes, client,
         }),
       });
     } catch { /* a lost note is not worth blocking the next call over */ }
@@ -65,7 +79,10 @@ export function CallWrapUp() {
   // A client login has no calls of its own to wrap up.
   if (!call || !user || user.role === "client") return null;
 
-  const nothingSaid = rating === 0 && !notes.trim();
+  // The client is the one field that cannot be reconstructed later: the platform does not
+  // know whose contact a number is, and inference only covers numbers somebody imported.
+  // So it is required to save — Skip still closes without recording anything.
+  const missingClient = !client;
 
   return (
     <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-900/40 px-4">
@@ -106,12 +123,25 @@ export function CallWrapUp() {
           </div>
 
           <div>
+            <label className="text-[12.5px] font-semibold text-slate-700">
+              Client <span className="text-rose-500">*</span>
+            </label>
+            <select
+              value={client}
+              onChange={(e) => setClient(e.target.value)}
+              className="mt-1.5 w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
+            >
+              <option value="">Which client was this for?</option>
+              {clients.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+
+          <div>
             <label className="text-[12.5px] font-semibold text-slate-700">Notes</label>
             <textarea
               value={notes}
-              autoFocus
               onChange={(e) => setNotes(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void save(); }}
+              onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !missingClient) void save(); }}
               rows={3}
               placeholder="What came out of it? Anything to pick up next time?"
               className="mt-1.5 w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
@@ -120,14 +150,14 @@ export function CallWrapUp() {
         </div>
 
         <div className="px-5 py-3 border-t border-slate-100 flex items-center gap-2">
-          <p className="text-[11.5px] text-slate-400">Only you and an admin can see this.</p>
+          <p className="text-[11.5px] text-slate-400">{missingClient ? "Pick a client to save." : "Only you and an admin can see this."}</p>
           <button onClick={close} className="ml-auto px-3 py-1.5 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">
             Skip
           </button>
           <button
             onClick={() => void save()}
-            disabled={saving || nothingSaid}
-            title={nothingSaid ? "Add a rating or a note first" : undefined}
+            disabled={saving || missingClient}
+            title={missingClient ? "Pick the client this call was for" : undefined}
             className="inline-flex items-center gap-1.5 px-4 py-1.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg disabled:opacity-40"
           >
             {saving && <Loader2 size={12} className="animate-spin" />} Save

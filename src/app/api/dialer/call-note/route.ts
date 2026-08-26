@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
   const rows = await DialerCallFeedback.find(q)
     .sort({ at: -1 })
     .limit(limit)
-    .lean<Array<{ _id: unknown; number: string; contactName?: string; memberEmail: string; memberName?: string; rating?: number; notes?: string; at?: Date }>>()
+    .lean<Array<{ _id: unknown; number: string; contactName?: string; memberEmail: string; memberName?: string; rating?: number; notes?: string; client?: string; at?: Date }>>()
     .catch(() => []);
 
   return NextResponse.json({
@@ -45,6 +45,7 @@ export async function GET(req: NextRequest) {
       memberName: r.memberName || r.memberEmail.split("@")[0],
       rating: r.rating || 0,
       notes: r.notes || "",
+      client: r.client || "",
       at: r.at ? new Date(r.at).toISOString() : null,
     })),
   });
@@ -63,8 +64,9 @@ export async function POST(req: NextRequest) {
 
   const rating = Math.max(0, Math.min(5, Number(body.rating) || 0));
   const notes = String(body.notes || "").trim().slice(0, 2000);
-  // Nothing said is not worth a record — it would only dilute the feed.
-  if (!rating && !notes) return NextResponse.json({ ok: true, skipped: true });
+  const client = String(body.client || "").trim();
+  // Nothing said and nobody to attribute it to is not worth a record.
+  if (!rating && !notes && !client) return NextResponse.json({ ok: true, skipped: true });
 
   // Written from the call log rather than at hang-up, the note belongs to the call being
   // looked at — so it is stamped with that call's time, which is how it finds its way back
@@ -83,6 +85,7 @@ export async function POST(req: NextRequest) {
     number,
     callId: String(body.callId || ""),
     contactName: String(body.contactName || "").trim(),
+    client: String(body.client || "").trim(),
     memberEmail: actor,
     memberName: u?.name || actor.split("@")[0],
     rating,
