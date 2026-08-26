@@ -58,7 +58,15 @@ function unswap(name: string, role: string): { name: string; role: string } {
 
 async function fromMeetings(clientName: string): Promise<Row[]> {
   const q: Record<string, unknown> = { contactNumber: { $nin: ["", null] } };
-  if (clientName) q.clientName = clientName;
+  // Matched without regard to case or surrounding space.
+  //
+  // The same client has been typed several ways over the years — "CleverTap" 97 times,
+  // "Clevertap" 458, "clevertap" 5; likewise MYND/Mynd, XFlow/Xflow, VWO/Vwo. An exact
+  // match returned one spelling's contacts and silently dropped the rest, and the import
+  // list showed the variants as if they were different clients.
+  if (clientName) {
+    q.clientName = new RegExp(`^\\s*${clientName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i");
+  }
   const rows = await MasterMeeting.find(q)
     .select("clientName contactName contactTitle contactEmail contactNumber companyName")
     .sort({ createdAt: -1 })
@@ -121,14 +129,15 @@ export async function GET(req: NextRequest) {
           key: "meetings",
           label: "Meeting Details",
           available: true,
-          // The current, unarchived Client Projects — intersected with the clients that
-          // actually have a contact to import, so the picker never offers an empty one.
-          // Previously this was every clientName ever written on a meeting: seventy names,
-          // most of them history.
-          clients: (() => {
-            const met = new Set(meetingClients.filter(Boolean).map((c) => c.toLowerCase()));
-            return liveClients.filter((c) => met.has(c.toLowerCase()));
-          })(),
+          // The current, unarchived Client Projects — all of them.
+          //
+          // These were first intersected with the clients that actually had a contact on
+          // file, to avoid offering an empty one. That hid real clients: meeting records
+          // are labelled by hand and do not always carry the project's name — CT C4S's
+          // contacts are filed under "Clevertap", Xflow TP's and Xflow ITES's under
+          // "XFlow" — so those clients simply vanished from the picker with no explanation.
+          // Better to offer the client and come back empty than to pretend it is not there.
+          clients: liveClients,
           note: "Contacts you've already met — these carry a phone number, role and company.",
         },
         {
