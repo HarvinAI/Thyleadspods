@@ -1566,6 +1566,17 @@ function SoftphoneBadge({ phone, actorEmail }: { phone: Phone; actorEmail: strin
       </a>
     );
   }
+  // Linked, but the authorisation has lapsed. Retrying re-sends the same dead token, so
+  // the only useful thing to offer is reconnecting.
+  if (phone.needsReconnect) {
+    return (
+      <a href={`/api/dialer/oauth/start?actor=${encodeURIComponent(actorEmail)}`}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-amber-700 bg-white border border-amber-200 hover:bg-amber-50 rounded-lg"
+        title="Browser calling was connected but the authorisation has expired">
+        <Headphones size={13} /> Reconnect browser calling
+      </a>
+    );
+  }
   if (phone.state === "connecting") {
     return <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-400"><Loader2 size={12} className="animate-spin" /> Connecting audio…</span>;
   }
