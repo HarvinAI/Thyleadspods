@@ -66,8 +66,19 @@ export async function POST(req: NextRequest) {
   // Nothing said is not worth a record — it would only dilute the feed.
   if (!rating && !notes) return NextResponse.json({ ok: true, skipped: true });
 
+  // Written from the call log rather than at hang-up, the note belongs to the call being
+  // looked at — so it is stamped with that call's time, which is how it finds its way back
+  // to the right row. Only trusted from the past: a note cannot belong to a future call.
+  const stamped = Date.parse(String(body.at || ""));
+  const at = Number.isFinite(stamped) && stamped <= Date.now() ? new Date(stamped) : new Date();
+
   await connectDB();
   const u = await UserModel.findOne({ email: actor }).select("name").lean<{ name?: string } | null>();
+  // Re-noting a call replaces what was there; otherwise every correction would leave the
+  // old version behind and the log would show whichever matched first.
+  if (body.replace) {
+    await DialerCallFeedback.deleteMany({ number, memberEmail: actor, at: { $gte: new Date(at.getTime() - 60_000), $lte: new Date(at.getTime() + 60 * 60_000) } }).catch(() => undefined);
+  }
   await DialerCallFeedback.create({
     number,
     callId: String(body.callId || ""),
@@ -76,7 +87,7 @@ export async function POST(req: NextRequest) {
     memberName: u?.name || actor.split("@")[0],
     rating,
     notes,
-    at: new Date(),
+    at,
   });
   return NextResponse.json({ ok: true });
 }
