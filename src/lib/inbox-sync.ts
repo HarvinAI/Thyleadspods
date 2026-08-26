@@ -712,13 +712,36 @@ export async function syncThreadMessages(leadId: number, campaignId: number, opt
       if (replierLast) setFields.leadLastName = replierLast;
     }
 
-    // Record every real replier (email + name) so the thread is searchable by whoever
-    // actually replied — e.g. shobhit@… replying on lead siddhanth@…'s thread.
+    // Everyone on the thread who is not us.
+    //
+    // This used to be the senders of replies only, which lost two kinds of person: the
+    // lead we originally wrote to, once a colleague replied from a different address and
+    // took over the thread's identity — we mailed chandu.potti@, ckp@ answered, and
+    // chandu.potti@ vanished from the portal while the sending platform still showed both
+    // — and anyone else addressed on a reply.
+    //
+    // So every address on every message is taken, from and to alike, minus our own
+    // mailboxes. It feeds the search index and the "also on this thread" line, so a thread
+    // can be found by whoever is on it rather than only by whoever spoke last.
+    const everyone = new Map<string, string>();
+    const noteAddress = (raw: string) => {
+      // A To/Cc header can carry several addresses; the platform sends them as one string.
+      for (const piece of String(raw || "").split(/[,;]/)) {
+        const p = parseFromAddress(piece);
+        const email = (p.email || "").toLowerCase();
+        if (!email || sentFroms.has(email)) continue;
+        const name = [p.first, p.last].filter(Boolean).join(" ");
+        // Keep the best name seen for an address rather than the last.
+        if (!everyone.has(email) || (name && !everyone.get(email))) everyone.set(email, name);
+      }
+    };
+    for (const m of history) {
+      noteAddress(m.from || "");
+      noteAddress((m as { to?: string }).to || "");
+      noteAddress((m as { cc?: string }).cc || "");
+    }
     const participants = Array.from(new Set(
-      replyMessages
-        .map((m) => parseFromAddress(m.from || ""))
-        .filter((p) => p.email && !sentFroms.has(p.email.toLowerCase()))
-        .flatMap((p) => [p.email, [p.first, p.last].filter(Boolean).join(" ")].filter(Boolean)),
+      Array.from(everyone.entries()).flatMap(([email, name]) => [email, name].filter(Boolean)),
     )).join(" ");
     if (participants) setFields.replyParticipants = participants;
 
