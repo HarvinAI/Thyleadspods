@@ -94,3 +94,75 @@ export function mergeFormatIntoColumns(stored: Col[], format: Col[]): Col[] {
   for (const c of stored) if (!taken.has(c.key)) merged.push(c);
   return merged;
 }
+
+
+/**
+ * The columns the Required Format allows, for either table.
+ *
+ * The generalised form of requiredFormatLeadColumns — accounts needed the same answer and
+ * had nowhere to get it, which is how a client with four chosen columns ended up showing
+ * eleven.
+ */
+export async function requiredFormatColumns(projectId: string, clientName: string, kind: "leads" | "accounts"): Promise<Col[]> {
+  const [acc, leadCfg] = await Promise.all([
+    AccountsSheet.findOne({ projectId })
+      .select("templateExcludedLeadsCols templateExcludedAccountsCols templateCustomAccountsCols")
+      .lean<{ templateExcludedLeadsCols?: string[]; templateExcludedAccountsCols?: string[]; templateCustomAccountsCols?: Array<{ key?: string; label?: string }> } | null>(),
+    kind === "leads"
+      ? LeadsSheet.findOne({ projectId }).select("templateCustomLeadsCols")
+          .lean<{ templateCustomLeadsCols?: Array<{ key?: string; label?: string }> } | null>()
+      : Promise.resolve(null),
+  ]);
+
+  const excluded = new Set(((kind === "leads" ? acc?.templateExcludedLeadsCols : acc?.templateExcludedAccountsCols) || []).map(String));
+  const custom = (kind === "leads" ? leadCfg?.templateCustomLeadsCols : acc?.templateCustomAccountsCols) || [];
+
+  const out: Col[] = [];
+  for (const p of presetColumns(clientName, kind).columns) {
+    if (excluded.has(p.key)) continue;
+    out.push({ key: p.key, label: p.label, type: "text", needles: [normLabel(p.label)] });
+  }
+  for (const cc of custom) {
+    if (!cc?.key || excluded.has(String(cc.key))) continue;
+    if (out.some((c) => c.key === cc.key)) continue;
+    out.push({ key: String(cc.key), label: String(cc.label || cc.key), type: "text", needles: [normLabel(String(cc.label || cc.key))] });
+  }
+  return out;
+}
+
+/**
+ * Keep only what the Required Format asks for.
+ *
+ * This reverses a deliberate earlier choice. Columns the format did not mention used to be
+ * kept, on the reasoning that throwing away data a client had already uploaded would be
+ * worse than showing an extra column. In practice it meant the format described the
+ * template and nothing else: OneCap chose four columns and its Accounts tab served eleven,
+ * the other seven being whatever headers happened to be in the file.
+ *
+ * The format is the contract now. A header outside it is not imported and is reported back
+ * as not being part of the required format, so the person uploading finds out at the point
+ * they can still fix it.
+ *
+ * Nothing is deleted — the underlying rows keep every field they arrived with, so widening
+ * the format later brings the data straight back.
+ */
+export function restrictToFormat<T extends { key: string; label?: string; system?: boolean }>(cols: T[], format: Col[]): T[] {
+  // No format configured is not the same as a format of nothing: a client who has never
+  // opened the modal should keep seeing their data.
+  if (format.length === 0) return cols;
+  const allowed = new Set<string>();
+  for (const f of format) {
+    allowed.add(f.key);
+    allowed.add(slugKey(f.label));
+    const n = normLabel(f.label);
+    if (n) allowed.add(slugKey(n));
+  }
+  return cols.filter((c) => allowed.has(c.key) || allowed.has(slugKey(c.label || "")) || allowed.has(slugKey(normLabel(c.label || ""))));
+}
+
+/** The headers that were left out, for telling somebody why their column is missing. */
+export function columnsOutsideFormat<T extends { key: string; label?: string }>(cols: T[], format: Col[]): string[] {
+  if (format.length === 0) return [];
+  const kept = new Set(restrictToFormat(cols, format).map((c) => c.key));
+  return cols.filter((c) => !kept.has(c.key)).map((c) => String(c.label || c.key));
+}
