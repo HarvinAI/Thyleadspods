@@ -1753,7 +1753,7 @@ function EmptyImport({ active, client, onPickLabel }: {
           <button
             key={l.name}
             onClick={() => onPickLabel(l.name)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:border-[#6800FF] hover:text-[#6800FF] rounded-lg transition-colors"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:border-[#C94C1E] hover:text-[#C94C1E] rounded-lg transition-colors"
           >
             {l.name} <span className="text-slate-400 tabular-nums">{l.count.toLocaleString()}</span>
           </button>
