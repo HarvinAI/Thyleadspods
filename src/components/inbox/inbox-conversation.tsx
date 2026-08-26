@@ -19,6 +19,8 @@ type Thread = {
   leadCompany: string;
   leadTitle: string;
   leadPhone?: string;
+  /** Space-joined emails and names of everyone on the thread who is not us. */
+  replyParticipants?: string;
   category: string;
   replyCount: number;
   lastReplyAt: string;
@@ -454,6 +456,32 @@ export function InboxConversation({
               {thread.leadCompany}
               {thread.leadTitle && <span className="text-slate-400"> · {thread.leadTitle}</span>}
             </p>
+            {/* The rest of the thread.
+                A thread is labelled with whoever replied, which is not always who we
+                wrote to — we mailed chandu.potti@, ckp@ answered, and the person we had
+                actually contacted disappeared from the page. Everyone else on it is
+                named here. */}
+            {(() => {
+              const mine = (thread.leadEmail || "").toLowerCase();
+              const others = Array.from(new Set(
+                (thread.replyParticipants || "")
+                  .split(/\s+/)
+                  .filter((v) => v.includes("@"))
+                  .map((v) => v.toLowerCase()),
+              )).filter((e) => e !== mine);
+              if (others.length === 0) return null;
+              return (
+                <p className="text-[11.5px] text-slate-400 mt-0.5">
+                  Also on this thread:{" "}
+                  {others.map((e, i) => (
+                    <span key={e}>
+                      {i > 0 && ", "}
+                      <a href={`mailto:${e}`} className="hover:text-[#6800FF]">{e}</a>
+                    </span>
+                  ))}
+                </p>
+              );
+            })()}
           </div>
           <p className="text-[11px] text-slate-400 tabular-nums shrink-0" title={new Date(thread.lastReplyAt).toLocaleString()}>{fmtThreadTime(thread.lastReplyAt)}</p>
         </div>
