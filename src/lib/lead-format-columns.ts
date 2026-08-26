@@ -146,18 +146,46 @@ export async function requiredFormatColumns(projectId: string, clientName: strin
  * Nothing is deleted — the underlying rows keep every field they arrived with, so widening
  * the format later brings the data straight back.
  */
+/**
+ * The names a column might reasonably go by.
+ *
+ * Files rarely use the format's exact wording. A format asking for "Category or Segment"
+ * meets a sheet headed "Category"; "Company Linkedin Url" meets "Company LinkedIn";
+ * "Subcategory or Sub-segment" meets "Sub-Category". Matched literally, all three are
+ * thrown away as foreign — which is how a client with a seven-column format ended up
+ * showing one.
+ *
+ * So each side is reduced to the names it could plausibly be called, and a match on any
+ * one of them counts. Genuinely foreign headers — "Sub-Industry", "__EMPTY" — still share
+ * nothing with anything and are still dropped.
+ */
+function aliases(label: string, key?: string): Set<string> {
+  const out = new Set<string>();
+  const add = (v: string) => { const k = slugKey(v); if (k && k !== "col") out.add(k); };
+  if (key) out.add(key);
+  const n = normLabel(label);
+  if (!n) return out;
+  add(n);
+  // "Category or Segment" is one column that answers to either word.
+  for (const part of n.split(/\s+or\s+/)) add(part);
+  // A trailing url / link / id is decoration, not identity.
+  add(n.replace(/\b(url|link|id|no|number)\b\s*$/, "").trim());
+  // "subcategory" and "sub category" are the same word to everyone but a string compare.
+  add(n.replace(/\bsub\s+/g, "sub"));
+  add(n.replace(/\bsub(?=[a-z])/g, "sub "));
+  return out;
+}
+
 export function restrictToFormat<T extends { key: string; label?: string; system?: boolean }>(cols: T[], format: Col[]): T[] {
   // No format configured is not the same as a format of nothing: a client who has never
   // opened the modal should keep seeing their data.
   if (format.length === 0) return cols;
   const allowed = new Set<string>();
-  for (const f of format) {
-    allowed.add(f.key);
-    allowed.add(slugKey(f.label));
-    const n = normLabel(f.label);
-    if (n) allowed.add(slugKey(n));
-  }
-  return cols.filter((c) => allowed.has(c.key) || allowed.has(slugKey(c.label || "")) || allowed.has(slugKey(normLabel(c.label || ""))));
+  for (const f of format) for (const a of aliases(f.label, f.key)) allowed.add(a);
+  return cols.filter((c) => {
+    for (const a of aliases(c.label || "", c.key)) if (allowed.has(a)) return true;
+    return false;
+  });
 }
 
 /** The headers that were left out, for telling somebody why their column is missing. */
