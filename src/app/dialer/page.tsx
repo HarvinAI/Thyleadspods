@@ -10,7 +10,7 @@ import { toE164, looksDialable } from "@/lib/dialer-number";
 import { announceCallEnded } from "@/components/dialer/call-wrap-up";
 import {
   Phone, PhoneCall, Users, ListChecks, Hash, LayoutDashboard,
-  Search, RefreshCw, AlertTriangle, IndianRupee, Play, Plug, Loader2, Trash2, Plus, X, Tag,
+  Search, RefreshCw, AlertTriangle, Play, Plug, Loader2, Trash2, Plus, X, Tag,
   ArrowUpRight, ArrowDownLeft, MoreHorizontal, Copy, Radio, Grid3x3, Delete, Pause, Square,
   CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, Headphones, Mic, MicOff, PhoneOff,
   PhoneIncoming, Play as PlayIcon, Eye, Pencil, Star,
@@ -32,6 +32,7 @@ type Call = {
   status: string; call_duration: number; recording_url: string; campaign_name: string | null;
   tags: Tag[]; team: string; creatorName?: string; client?: string;
   memberEmail?: string; memberName?: string; contactNamed?: boolean;
+  note?: { rating: number; notes: string; memberName: string; memberEmail: string } | null;
 };
 type DialerUser = { first_name: string; last_name: string; email: string; is_active: boolean; phone: string; status: string | null; team: string; virtual_numbers: Array<{ number: number | string; country_code: string; name: string }> };
 type Num = { name: string; number: string; country_code: string; virtual_number_id: string; created_at: string };
@@ -294,14 +295,21 @@ function hms(minutes: number): string {
 function isoDay(d: Date): string { return d.toISOString().slice(0, 10); }
 
 function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: string }) {
-  const [from, setFrom] = useState(() => isoDay(new Date(Date.now() - 30 * 86_400_000)));
+  const [range, setRange] = useState<"today" | "yesterday" | "custom">("today");
+  const [from, setFrom] = useState(() => isoDay(new Date()));
   const [to, setTo] = useState(() => isoDay(new Date()));
+
+  // A preset drives the dates; picking Custom leaves whatever was last shown, so the
+  // pickers open on something sensible rather than an empty range.
+  useEffect(() => {
+    if (range === "custom") return;
+    const day = isoDay(new Date(Date.now() - (range === "yesterday" ? 86_400_000 : 0)));
+    setFrom(day);
+    setTo(day);
+  }, [range]);
   const [userFilter, setUserFilter] = useState("");
   const [teamFilter, setTeamFilter] = useState("");
   const [data, setData] = useState<{ totals: DashTotals | null; series: DashSeries[]; byUser: DashUser[]; users: string[]; teams: string[]; calls?: DashCall[]; truncated?: boolean } | null>(null);
-  // Which figure is being looked into. The cards are the way into the calls behind them,
-  // so the headline and the list below it are always answering the same question.
-  const [lens, setLens] = useState<"all" | "answered" | "unanswered" | "unique">("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -348,7 +356,7 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
         {/* The roster is everyone in the range, never just whoever is selected — picking
             one person used to leave only that person in the list, so moving to a
             colleague meant going back through "all users" first. */}
-        <Dropdown label="Users" value={userFilter} onChange={(v) => { setUserFilter(v); setLens("all"); setPage(1); }}
+        <Dropdown label="Users" value={userFilter} onChange={(v) => { setUserFilter(v); setPage(1); }}
           options={(data?.users || []).map((u) => {
             const row = (data?.byUser || []).find((b) => b.user === u);
             return { value: u, label: `${row?.name || userLabel(u)}${row ? `  (${row.totalCalls})` : ""}` };
@@ -358,15 +366,29 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
         <Dropdown label="List" value="" onChange={() => undefined} options={[]} disabled
           hint="Calls are not tagged to a contact list by the platform, so there is nothing to filter on yet." />
         {filtersOn && (
-          <button onClick={() => { setUserFilter(""); setTeamFilter(""); setLens("all"); setPage(1); }} className="text-[12.5px] font-semibold text-emerald-600 hover:text-emerald-700 px-1">
+          <button onClick={() => { setUserFilter(""); setTeamFilter(""); setPage(1); }} className="text-[12.5px] font-semibold text-emerald-600 hover:text-emerald-700 px-1">
             Clear all
           </button>
         )}
-        <div className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-lg">
-          <CalendarDays size={13} className="text-slate-400" />
-          <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="text-[12.5px] text-slate-700 bg-transparent focus:outline-none" />
-          <span className="text-slate-300">–</span>
-          <input type="date" value={to} min={from} max={isoDay(new Date())} onChange={(e) => setTo(e.target.value)} className="text-[12.5px] text-slate-700 bg-transparent focus:outline-none" />
+        {/* Today, yesterday, or pick the dates — the three questions actually asked of a
+            call log, rather than two date boxes to fill in every time. */}
+        <div className="ml-auto inline-flex items-center gap-1.5">
+          {([["today", "Today"], ["yesterday", "Yesterday"], ["custom", "Custom"]] as const).map(([key, label]) => (
+            <button key={key} onClick={() => setRange(key)}
+              className={`px-3 py-1.5 text-[12.5px] font-semibold rounded-lg border transition-colors ${
+                range === key ? "text-[#6800FF] border-[#6800FF]/40 bg-[#F0E6FF]" : "text-slate-600 border-slate-200 bg-white hover:bg-slate-50"
+              }`}>
+              {label}
+            </button>
+          ))}
+          {range === "custom" && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-lg">
+              <CalendarDays size={13} className="text-slate-400" />
+              <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="text-[12.5px] text-slate-700 bg-transparent focus:outline-none" />
+              <span className="text-slate-300">–</span>
+              <input type="date" value={to} min={from} max={isoDay(new Date())} onChange={(e) => setTo(e.target.value)} className="text-[12.5px] text-slate-700 bg-transparent focus:outline-none" />
+            </span>
+          )}
         </div>
       </div>
 
@@ -379,23 +401,20 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
 
       {loading ? <PageLoader /> : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            <Metric label="Total calls" value={(data?.totals?.totalCalls ?? 0).toLocaleString()}
-              active={lens === "all"} onClick={() => setLens("all")} />
-            <Metric label="Unique calls" value={(data?.totals?.uniqueCalls ?? 0).toLocaleString()}
-              hint="Distinct people reached — a number dialled four times counts once."
-              active={lens === "unique"} onClick={() => setLens("unique")} />
+          {/* One person's page is their three numbers and nothing else; the whole team's
+              keeps the total, because that is the figure the rest are read against. */}
+          <div className={`grid grid-cols-2 gap-3 ${userFilter ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
+            {!userFilter && <Metric label="Total calls" value={(data?.totals?.totalCalls ?? 0).toLocaleString()} />}
             <Metric label="Answered" value={(data?.totals?.answered ?? 0).toLocaleString()} tone="emerald"
-              hint="Picked up — the platform recorded audio, which it only does when somebody answered."
-              active={lens === "answered"} onClick={() => setLens("answered")} />
+              hint="Picked up — the platform recorded audio, which it only does when somebody answered." />
             <Metric label="Unanswered" value={(data?.totals?.unanswered ?? 0).toLocaleString()} tone="rose"
-              hint="No recording, so nobody picked up."
-              active={lens === "unanswered"} onClick={() => setLens("unanswered")} />
-            {/* Not a filter: there is no such thing as "the calls that are 40 minutes". */}
-            <Metric label="Call duration" value={hms(data?.totals?.durationMinutes || 0)} />
+              hint="No recording, so nobody picked up." />
+            <Metric label="Total duration" value={hms(data?.totals?.durationMinutes || 0)} />
           </div>
 
-          <CallVolumeChart series={data?.series || []} />
+          {/* Volume over time is a shape, and one person over one day has no shape worth
+              drawing — it is dropped rather than shown as a flat line. */}
+          {!userFilter && <CallVolumeChart series={data?.series || []} />}
 
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-4 py-3 border-b border-slate-200 flex items-center gap-2 flex-wrap">
@@ -419,7 +438,7 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
                     const on = userFilter === r.user;
                     return (
                     <tr key={r.user}
-                      onClick={() => { setUserFilter(on ? "" : r.user); setLens("all"); }}
+                      onClick={() => setUserFilter(on ? "" : r.user)}
                       title={on ? "Show everyone again" : `Show ${r.name || userLabel(r.user)}'s calls`}
                       className={`cursor-pointer ${on ? "bg-[#F0E6FF]" : "hover:bg-slate-50"}`}>
                       <td className="px-3 py-3">
@@ -454,186 +473,30 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
             )}
           </div>
 
-          <CallNotesFeed actorEmail={actorEmail} member={userFilter} />
-
-          <DashCalls
-            calls={data?.calls || []}
-            lens={lens}
-            who={userFilter ? (data?.byUser || []).find((b) => b.user === userFilter)?.name || userLabel(userFilter) : ""}
-            onClearLens={() => setLens("all")}
-            onClearWho={() => setUserFilter("")}
-          />
         </>
       )}
     </div>
   );
 }
 
-type CallNote = { id: string; number: string; contactName: string; memberEmail: string; memberName: string; rating: number; notes: string; at: string | null };
-
 /**
- * What people said about their calls.
+ * The wrap-up the caller left when they hung up.
  *
- * The wrap-up prompt is only worth asking if the answers surface somewhere, so the latest
- * of them sit on the dashboard next to the numbers they explain — a run of one-star calls
- * with the same complaint is the sort of thing a total will never tell you.
- *
- * An admin sees everyone's; anybody else sees their own. That is decided on the server,
- * not here — this only shows what it is given.
+ * Kept to one line in the row — a rating and the opening of the note — with the whole
+ * thing on hover. A call log is read by scanning it, and a paragraph in a cell stops that.
  */
-function CallNotesFeed({ actorEmail, member }: { actorEmail: string; member: string }) {
-  const [notes, setNotes] = useState<CallNote[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [open, setOpen] = useState(true);
-
-  useEffect(() => {
-    let off = false;
-    const qs = new URLSearchParams({ actor: actorEmail, limit: "20" });
-    if (member) qs.set("member", member);
-    fetch(`/api/dialer/call-note?${qs}`, { cache: "no-store" })
-      .then((r) => r.json())
-      .then((j) => { if (!off) setNotes(j.notes || []); })
-      .catch(() => undefined)
-      .finally(() => { if (!off) setLoading(false); });
-    return () => { off = true; };
-  }, [actorEmail, member]);
-
-  // Nothing to say yet is not worth a panel taking up the page.
-  if (loading || notes.length === 0) return null;
-
+function NoteCell({ note }: { note?: { rating: number; notes: string; memberName: string } | null }) {
+  if (!note || (!note.rating && !note.notes)) return <span className="text-slate-300">—</span>;
   return (
-    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <button onClick={() => setOpen((v) => !v)} className="w-full px-4 py-3 border-b border-slate-200 flex items-center gap-2 text-left">
-        <p className="text-[13px] font-bold text-slate-900">Call notes</p>
-        <span className="text-[11px] text-slate-400">{notes.length} most recent</span>
-        <ChevronDown size={14} className={`ml-auto text-slate-400 transition-transform ${open ? "" : "-rotate-90"}`} />
-      </button>
-      {open && (
-        <ul className="divide-y divide-slate-100 max-h-[320px] overflow-y-auto">
-          {notes.map((n) => (
-            <li key={n.id} className="px-4 py-3 flex items-start gap-3">
-              <span className="w-7 h-7 rounded-full grid place-items-center text-[11px] font-bold text-white shrink-0" style={{ background: avatarColor(n.memberEmail) }}>
-                {(n.memberName || n.memberEmail).charAt(0).toUpperCase()}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[12.5px] font-semibold text-slate-900">{n.contactName || n.number}</span>
-                  {n.rating > 0 && (
-                    <span className="inline-flex items-center gap-0.5" title={`${n.rating} out of 5`}>
-                      {[1, 2, 3, 4, 5].map((i) => (
-                        <Star key={i} size={11} className={i <= n.rating ? "text-amber-400" : "text-slate-200"} fill={i <= n.rating ? "currentColor" : "none"} />
-                      ))}
-                    </span>
-                  )}
-                  <span className="text-[11px] text-slate-400 ml-auto">{when(n.at)}</span>
-                </div>
-                {n.notes && <p className="text-[12.5px] text-slate-600 mt-0.5 whitespace-pre-wrap break-words">{n.notes}</p>}
-                <p className="text-[11px] text-slate-400 mt-0.5">{n.memberName}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-/**
- * The calls behind the figures.
- *
- * Sits under the per-user table because that is where the question comes from: you read a
- * total, or pick a person, and the next thing you want is the rows that make it up. The
- * cards above choose which rows — answered, unanswered, or one per number.
- */
-function DashCalls({ calls, lens, who, onClearLens, onClearWho }: {
-  calls: DashCall[]; lens: "all" | "answered" | "unanswered" | "unique";
-  who: string; onClearLens: () => void; onClearWho: () => void;
-}) {
-  const shown = useMemo(() => {
-    if (lens === "answered") return calls.filter((c) => c.answered);
-    if (lens === "unanswered") return calls.filter((c) => !c.answered);
-    if (lens === "unique") {
-      // One row per person, the most recent call to them — which is what "unique calls"
-      // counts, so opening the figure shows exactly the rows it counted.
-      const seen = new Set<string>();
-      return calls.filter((c) => {
-        const k = (c.number || "").replace(/\D/g, "").slice(-10);
-        if (!k || seen.has(k)) return false;
-        seen.add(k);
-        return true;
-      });
-    }
-    return calls;
-  }, [calls, lens]);
-
-  const [limit, setLimit] = useState(25);
-  useEffect(() => { setLimit(25); }, [lens, who]);
-
-  const LENS_LABEL = { all: "All calls", answered: "Answered", unanswered: "Unanswered", unique: "Unique contacts" } as const;
-
-  return (
-    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-200 flex items-center gap-2 flex-wrap">
-        <p className="text-[13px] font-bold text-slate-900">{LENS_LABEL[lens]}</p>
-        {who && (
-          <button onClick={onClearWho} title="Show everyone"
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F0E6FF] text-[#6800FF] text-[11.5px] font-semibold">
-            {who} <X size={11} />
-          </button>
-        )}
-        {lens !== "all" && (
-          <button onClick={onClearLens} className="text-[11.5px] font-semibold text-slate-500 hover:text-slate-700">Show all calls</button>
-        )}
-        <span className="ml-auto text-[11.5px] text-slate-500 tabular-nums">
-          {shown.length.toLocaleString()} {shown.length === 1 ? "call" : "calls"}
+    <span className="inline-flex items-center gap-1.5 max-w-[220px]" title={`${note.notes}${note.memberName ? ` — ${note.memberName}` : ""}`}>
+      {note.rating > 0 && (
+        <span className="inline-flex items-center gap-0.5 shrink-0">
+          <Star size={11} className="text-amber-400" fill="currentColor" />
+          <span className="text-[11.5px] font-semibold text-slate-600 tabular-nums">{note.rating}</span>
         </span>
-      </div>
-
-      {shown.length === 0 ? (
-        <Empty text={who ? `No calls for ${who} in this period.` : "No calls in this period."} />
-      ) : (
-        <>
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12.5px] whitespace-nowrap">
-              <thead className="bg-slate-50 text-slate-500">
-                <tr><Th>Contact</Th><Th>When</Th><Th>Member</Th><Th>Line</Th><Th right>Duration</Th><Th>Outcome</Th></tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {shown.slice(0, limit).map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-50">
-                    <td className="px-3 py-2.5">
-                      <p className={`font-semibold truncate ${c.name ? "text-slate-900" : "text-slate-400"}`}>{c.name || "\u2014"}</p>
-                      <p className="text-[11.5px] text-slate-400">{c.number}</p>
-                    </td>
-                    <td className="px-3 py-2.5 text-slate-600">
-                      <p>{stamp(c.at).date}</p>
-                      <p className="text-[11.5px] text-slate-400">{stamp(c.at).time}</p>
-                    </td>
-                    <td className="px-3 py-2.5 text-slate-600">{userLabel(c.user)}</td>
-                    <td className="px-3 py-2.5 text-slate-500 font-mono text-[11.5px]">{c.line || "\u2014"}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-slate-800">{c.minutes > 0 ? duration(c.minutes) : "\u2014"}</td>
-                    <td className="px-3 py-2.5">
-                      <span className={`text-[10.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
-                        c.answered ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
-                      }`}>
-                        {c.answered ? "Answered" : "No answer"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {shown.length > limit && (
-            <div className="px-4 py-2.5 border-t border-slate-100">
-              <button onClick={() => setLimit((n) => n + 50)} className="text-[12px] font-semibold text-[#6800FF] hover:underline">
-                Show more ({(shown.length - limit).toLocaleString()} left)
-              </button>
-            </div>
-          )}
-        </>
       )}
-    </div>
+      {note.notes && <span className="text-[12px] text-slate-600 truncate">{note.notes}</span>}
+    </span>
   );
 }
 
@@ -934,6 +797,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
   // came from somewhere we know; most did not.
   const [clients, setClients] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [memberFilter, setMemberFilter] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -1034,11 +898,26 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return calls;
-    return calls.filter((c) =>
-      [c.candidate_name, c.candidate_number, c.creator, c.virtual_number, c.team, c.campaign_name]
+    // Filtered on the attributed member, not the platform's creator: everyone on a shared
+    // line comes back under the seat owner, so filtering by creator would answer the
+    // wrong question entirely.
+    const byMember = memberFilter ? calls.filter((c) => (c.memberEmail || "").toLowerCase() === memberFilter) : calls;
+    if (!q) return byMember;
+    return byMember.filter((c) =>
+      [c.candidate_name, c.candidate_number, c.creator, c.memberName, c.virtual_number, c.campaign_name]
         .some((v) => String(v || "").toLowerCase().includes(q)));
-  }, [calls, search]);
+  }, [calls, search, memberFilter]);
+
+  // Offered from who actually appears in the log, so the filter never lists somebody with
+  // nothing behind them.
+  const callers = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of calls) {
+      const e = (c.memberEmail || "").toLowerCase();
+      if (e) m.set(e, c.memberName || userLabel(e));
+    }
+    return Array.from(m.entries()).map(([email, name]) => ({ email, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [calls]);
 
   return (
     <div className="space-y-3">
@@ -1055,6 +934,16 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
         <span className="text-[11.5px] text-slate-500">
           Showing <span className="font-semibold text-slate-700">{visible.length.toLocaleString()}</span>{count ? ` of ${count.toLocaleString()}` : ""}
         </span>
+        <select
+          value={memberFilter}
+          onChange={(e) => setMemberFilter(e.target.value)}
+          title="Show only one person's calls"
+          className={`px-2.5 py-1.5 text-[12.5px] font-medium border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 ${
+            memberFilter ? "text-[#6800FF] border-[#6800FF]/40 bg-[#F0E6FF]" : "text-slate-700 border-slate-200 bg-white"
+          }`}>
+          <option value="">All members</option>
+          {callers.map((c) => <option key={c.email} value={c.email}>{c.name}</option>)}
+        </select>
         <button onClick={() => void load()} className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
           <RefreshCw size={12} /> Refresh
         </button>
@@ -1069,9 +958,9 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
             <table className="w-full text-[12.5px] whitespace-nowrap">
               <thead className="bg-slate-50 text-slate-500">
                 <tr>
-                  <Th>Contact</Th><Th>Client</Th><Th>Contacted on</Th><Th>Member</Th><Th>Virtual number</Th><Th>Team</Th>
-                  <Th right>Duration</Th><Th>Call type</Th><Th right>Cost (INR)</Th><Th>Recording</Th>
-                  <Th>Call reason</Th><Th>Call outcome</Th><Th>Tags</Th><Th />
+                  <Th>Contact</Th><Th>Client</Th><Th>Contacted on</Th><Th>Member</Th><Th>Virtual number</Th>
+                  <Th right>Duration</Th><Th>Call type</Th><Th>Recording</Th>
+                  <Th>Call reason</Th><Th>Call outcome</Th><Th>Notes</Th><Th />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1143,15 +1032,11 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
                       </select>
                     </td>
                     <td className="px-3 py-2.5 text-slate-700">{c.virtual_number || "—"}</td>
-                    <td className="px-3 py-2.5 text-slate-600">{c.team || "—"}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{duration(c.call_duration)}</td>
                     <td className="px-3 py-2">
                       <span className={`text-[10.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
                         /in/i.test(c.call_type || "") ? "bg-sky-50 text-sky-700" : "bg-slate-100 text-slate-600"
                       }`}>{c.call_type || "—"}</span>
-                    </td>
-                    <td className="px-3 py-2 text-right tabular-nums text-slate-700">
-                      {c.cost ? <span className="inline-flex items-center"><IndianRupee size={10} />{Number(c.cost).toFixed(2)}</span> : "—"}
                     </td>
                     <td className="px-3 py-2.5">
                       <Recording url={c.recording_url} minutes={c.call_duration} />
@@ -1172,14 +1057,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
                         onChange={(v) => void patch(c, { callOutcome: v }, { call_outcome: v })}
                       />
                     </td>
-                    <td className="px-3 py-2">
-                      <TagCell
-                        selected={c.tags || []}
-                        all={dispositions.call_tag}
-                        disabled={busyId === c.id}
-                        onChange={(tags) => void patch(c, { tagIds: tags.map((t) => t.id) }, { tags })}
-                      />
-                    </td>
+                    <td className="px-3 py-2"><NoteCell note={c.note} /></td>
                     <td className="px-2 py-2.5 text-right">
                       <RowMenu call={c} actorEmail={actorEmail} onCall={onCall} onFlash={setFlash} />
                     </td>
@@ -1311,6 +1189,26 @@ function RowMenu({ call, actorEmail, onCall, onFlash }: { call: Call; actorEmail
   );
 }
 
+/** A disposition dropdown that still shows a value the org has since retired. */
+function Picker({ value, options, onChange, disabled }: { value: string; options: string[]; onChange: (v: string) => void; disabled?: boolean }) {
+  const opts = value && !options.includes(value) ? [value, ...options] : options;
+  return (
+    <select
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value)}
+      className="text-[12px] text-slate-700 bg-white border border-slate-200 rounded-lg px-2 py-1 max-w-[170px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 disabled:opacity-50"
+    >
+      <option value="">—</option>
+      {opts.map((o) => <option key={o} value={o}>{o}</option>)}
+    </select>
+  );
+}
+
+const ACTIVE_CALL_KEY = "dialer.activeCall";
+
+export type ActiveCall = { number: string; name?: string; from: string; startedAt: number; answeredAt?: number; actor?: string };
+
 /**
  * A call recording, in the space a table cell can spare.
  *
@@ -1393,78 +1291,6 @@ function Recording({ url, minutes }: { url: string; minutes: number }) {
   );
 }
 
-/** A disposition dropdown that still shows a value the org has since retired. */
-function Picker({ value, options, onChange, disabled }: { value: string; options: string[]; onChange: (v: string) => void; disabled?: boolean }) {
-  const opts = value && !options.includes(value) ? [value, ...options] : options;
-  return (
-    <select
-      value={value}
-      disabled={disabled}
-      onChange={(e) => onChange(e.target.value)}
-      className="text-[12px] text-slate-700 bg-white border border-slate-200 rounded-lg px-2 py-1 max-w-[170px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 disabled:opacity-50"
-    >
-      <option value="">—</option>
-      {opts.map((o) => <option key={o} value={o}>{o}</option>)}
-    </select>
-  );
-}
-
-function TagCell({ selected, all, onChange, disabled }: { selected: Tag[]; all: Tag[]; onChange: (t: Tag[]) => void; disabled?: boolean }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="relative">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        disabled={disabled}
-        className="inline-flex items-center gap-1 max-w-[190px] text-[12px] text-slate-700 bg-white border border-slate-200 rounded-lg px-2 py-1 hover:bg-slate-50 disabled:opacity-50"
-      >
-        <Tag size={11} className="shrink-0 text-slate-400" />
-        <span className="truncate">{selected.length ? selected.map((t) => t.name).join(", ") : "—"}</span>
-      </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
-          <div className="absolute z-30 right-0 mt-1 w-56 max-h-56 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg py-1">
-            {all.length === 0 ? <p className="px-3 py-2 text-[11.5px] text-slate-400">No tags set up yet.</p> : all.map((t) => {
-              const on = selected.some((s) => s.id === t.id);
-              return (
-                <button
-                  key={t.id}
-                  onClick={() => onChange(on ? selected.filter((s) => s.id !== t.id) : [...selected, t])}
-                  className="w-full text-left px-3 py-1.5 text-[12px] hover:bg-slate-50 flex items-center justify-between gap-2"
-                >
-                  <span className="truncate">{t.name}</span>
-                  {on && <X size={11} className="text-slate-400 shrink-0" />}
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-const ACTIVE_CALL_KEY = "dialer.activeCall";
-
-export type ActiveCall = { number: string; name?: string; from: string; startedAt: number; answeredAt?: number; actor?: string };
-
-/**
- * An in-progress call.
- *
- * Two things this deliberately does NOT do, because the calling mode in use cannot:
- *
- * The timer does not run from the moment you press call. A phone call spends its first
- * stretch ringing, and counting that as talk time makes every call look longer than it
- * was. It starts when the log first reports the call answered — polled, so it is accurate
- * to within a few seconds rather than exactly, which is why it is labelled talk time and
- * the exact figure replaces it once the platform reports the call's own duration.
- *
- * There is no hang-up button. The REST API has no endpoint that ends a call — none, at
- * any version — so a button here could only pretend. On a network-based call the audio
- * and the handset are both on the phone network, and you end it the same way you end any
- * call. A fake control would be worse than none.
- */
 function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onClose: () => void; onAnswered: (at: number) => void }) {
   const [state, setState] = useState<{ status: string; duration: number } | null>(null);
   const [now, setNow] = useState(Date.now());
