@@ -130,7 +130,7 @@ export async function GET(req: NextRequest) {
       };
   });
 
-  const clientOptions = await clientOptionsFor(scope.scope === "client" ? scope.client : "").catch((): string[] => []);
+  const clientOptions = await clientOptionsFor(scope.scope === "client" ? scope.client : "", sp.get("actor") || "").catch((): string[] => []);
 
   if (!scope.client) {
     return NextResponse.json({ configured: true, count: res.data.count, hasMore: !!res.data.next, calls: enriched, clients: clientOptions });

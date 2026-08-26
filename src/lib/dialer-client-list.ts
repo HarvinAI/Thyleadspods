@@ -1,20 +1,20 @@
 import { connectDB } from "@/lib/mongodb";
 import Project from "@/lib/models/project";
-import { AGENCY_PROJECTS } from "@/lib/agency-scope";
+import { scopeFor } from "@/lib/tenancy";
 
 /**
  * The clients a call can be assigned to.
  *
- * The projects on the dashboard — not every clientName ever written on a meeting record.
- * That list had grown to seventy, most of it history and near-duplicates ("Awign",
- * "Awign Audit", "Awign-Audit", "BlueDove", "Bluedove"), which made the picker useless for
- * the one job it has.
+ * The projects this person can actually see — not every clientName ever written on a
+ * meeting record. That list had grown to seventy, most of it history and near-duplicates
+ * ("Awign", "Awign Audit", "Awign-Audit", "BlueDove", "Bluedove"), which made the picker
+ * useless for the one job it has.
  */
-export async function clientOptionsFor(scopedClient: string): Promise<string[]> {
+export async function clientOptionsFor(scopedClient: string, actor: string): Promise<string[]> {
   // A client login has exactly one answer, and it is not a choice.
   if (scopedClient) return [scopedClient];
   await connectDB();
-  const rows = await Project.find(AGENCY_PROJECTS)
+  const rows = await Project.find(await scopeFor(actor))
     .select("clientName")
     .lean<Array<{ clientName?: string }>>()
     .catch(() => []);
