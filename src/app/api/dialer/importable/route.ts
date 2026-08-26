@@ -5,6 +5,7 @@ import LeadsSheet from "@/lib/models/leads-sheet";
 import Project from "@/lib/models/project";
 import { toE164 } from "@/lib/dialer-number";
 import { resolveDialerScope } from "@/lib/dialer-scope";
+import { clientOptionsFor } from "@/lib/dialer-client-list";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 40;
@@ -99,9 +100,11 @@ export async function GET(req: NextRequest) {
   const client = scope.scope === "client" ? scope.client : (sp.get("client") || "").trim();
 
   if (!source) {
-    const [meetingClients, projects] = await Promise.all([
+    const [meetingClients, projects, liveClients] = await Promise.all([
       MasterMeeting.distinct("clientName", { contactNumber: { $nin: ["", null] } }) as Promise<string[]>,
       Project.find({}).select("id clientName").lean<Array<{ id: string; clientName?: string }>>(),
+      // The Client Projects that are current and this person's to see.
+      clientOptionsFor(scope.scope === "client" ? scope.client : "", sp.get("actor") || "").catch((): string[] => []),
     ]);
     // A phone column is either present in a client's imported leads or it is not; checking
     // one document per project is enough to know which.
@@ -118,9 +121,14 @@ export async function GET(req: NextRequest) {
           key: "meetings",
           label: "Meeting Details",
           available: true,
-          clients: scope.scope === "client"
-            ? meetingClients.filter((c) => (c || "").toLowerCase() === scope.client.toLowerCase())
-            : meetingClients.filter(Boolean).sort(),
+          // The current, unarchived Client Projects — intersected with the clients that
+          // actually have a contact to import, so the picker never offers an empty one.
+          // Previously this was every clientName ever written on a meeting: seventy names,
+          // most of them history.
+          clients: (() => {
+            const met = new Set(meetingClients.filter(Boolean).map((c) => c.toLowerCase()));
+            return liveClients.filter((c) => met.has(c.toLowerCase()));
+          })(),
           note: "Contacts you've already met — these carry a phone number, role and company.",
         },
         {

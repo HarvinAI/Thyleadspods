@@ -149,6 +149,12 @@ export default function CampaignIntelligence({
   const [rangeDays, setRangeDays] = useState<number>(14);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  // The background poll gets its own key.
+  //
+  // It used to share refreshKey with the manual refresh, so every tick also dropped the
+  // per-campaign caches and nulled the audience — collapsing the Lead List while somebody
+  // was reading it. A poll should top the data up, not reset the page.
+  const [pollKey, setPollKey] = useState(0);
   const [audience, setAudience] = useState<Audience | null>(() => (resolvedId && CAMP_AUD_CACHE.get(resolvedId)) || null);
   const [audienceLoading, setAudienceLoading] = useState(false);
   const [sl, setSl] = useState<SmartleadDetail | null>(() => (resolvedId && CAMP_SL_CACHE.get(resolvedId)) || null);
@@ -175,13 +181,13 @@ export default function CampaignIntelligence({
       }
     })();
     return () => { cancelled = true; };
-  }, [resolvedId, rangeDays, refreshKey]);
+  }, [resolvedId, rangeDays, refreshKey, pollKey]);
 
   // While the campaign snapshot is refreshing from Smartlead (server flagged syncing),
   // re-poll so the Performance numbers converge to Smartlead without a manual refresh.
   useEffect(() => {
     if (!detail?.syncing) return;
-    const t = setInterval(() => setRefreshKey((k) => k + 1), 8000);
+    const t = setInterval(() => setPollKey((k) => k + 1), 8000);
     const stop = setTimeout(() => clearInterval(t), 90_000);
     return () => { clearInterval(t); clearTimeout(stop); };
   }, [detail?.syncing]);
@@ -377,7 +383,10 @@ export default function CampaignIntelligence({
 
   const bodyContent = (
     <div className="px-6 py-5">
-      {loading ? (
+      {/* Only the first load takes the page. A refresh that already has something to show
+          keeps showing it — swapping the body for a loader every eight seconds threw away
+          whichever tab was chosen and closed the lead somebody had open. */}
+      {loading && !detail ? (
         <PageLoader label="Loading campaign intelligence" sublabel="Crunching performance, leads & signals" />
       ) : error ? (
         <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-sm text-rose-700">{error}</div>

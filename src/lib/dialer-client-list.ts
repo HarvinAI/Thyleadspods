@@ -14,7 +14,8 @@ export async function clientOptionsFor(scopedClient: string, actor: string): Pro
   // A client login has exactly one answer, and it is not a choice.
   if (scopedClient) return [scopedClient];
   await connectDB();
-  const rows = await Project.find(await scopeFor(actor))
+  // Archived clients are not current work — offering one is offering a mistake.
+  const rows = await Project.find({ ...AGENCY_PROJECTS, archived: { $ne: true } })
     .select("clientName")
     .lean<Array<{ clientName?: string }>>()
     .catch(() => []);
