@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listCalls, updateCall, namesByEmail, dialerConfigured } from "@/lib/dialer";
+import { parseDialerTs, listCalls, updateCall, namesByEmail, dialerConfigured } from "@/lib/dialer";
 import { dialerTeamName } from "@/lib/dialer";
 import { clientsByNumber, clientFor, manualClientsByCallId } from "@/lib/dialer-clients";
 import { ownersForCalls } from "@/lib/dialer-owners";
 import { namesByNumber, numberKey } from "@/lib/dialer-contacts";
 import { identifyNumbers } from "@/lib/dialer-lookup";
+import { notesForCalls } from "@/lib/dialer-call-notes";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 
 export const dynamic = "force-dynamic";
@@ -66,7 +67,7 @@ export async function GET(req: NextRequest) {
   // staff across clients; that says nothing about which telephony account a call went out
   // on, which is what this column means.
   const team = dialerTeamName();
-  const [names, clients, chosen, owners, contactNames, identities] = await Promise.all([
+  const [names, clients, chosen, owners, contactNames, identities, callNotes] = await Promise.all([
     namesByEmail().catch((): Record<string, string> => ({})),
     clientsByNumber(res.data.results.map((c) => c.candidate_number || "")).catch((): Record<string, string> => ({})),
     manualClientsByCallId(res.data.results.map((c) => String(c.call_id || c.id || ""))).catch((): Record<string, string> => ({})),
@@ -76,6 +77,8 @@ export async function GET(req: NextRequest) {
     // lines, or a name the same number was called under before. The platform only knows
     // a name if one was supplied at dial time, which for anything inbound is never.
     identifyNumbers(res.data.results.map((c) => c.candidate_number || "")).catch((): Record<string, { name: string; company: string; role: string }> => ({})),
+    // The wrap-up the caller left after hanging up, matched back by number and time.
+    notesForCalls(res.data.results, parseDialerTs).catch((): Record<string, { rating: number; notes: string; memberName: string; memberEmail: string }> => ({})),
   ]);
   // A grant can pin somebody to one line of a shared seat. The platform filters by seat,
   // not by number, so the narrowing happens here — two people on the same line see the
@@ -113,6 +116,7 @@ export async function GET(req: NextRequest) {
         client: chosen[String(c.call_id || c.id || "")] || clientFor(clients, c.candidate_number || ""),
         memberEmail: owner?.email || "",
         memberName: owner?.name || "",
+        note: callNotes[String(c.call_id || c.id || "")] || null,
       };
   });
 
