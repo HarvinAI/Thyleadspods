@@ -232,8 +232,8 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
         <>
           {tab === "dashboard" && <DashboardTab actorEmail={actorEmail} scopeQs={scopeQs} />}
           {tab === "calls" && <CallLogsTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={mayCall} onCall={setActive} softphone={softphone ?? undefined} />}
-          {tab === "autodial" && <AutodialTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={mayCall} />}
-          {tab === "lists" && <ContactListsTab actorEmail={actorEmail} />}
+          {tab === "autodial" && <AutodialTab actorEmail={actorEmail} scopeQs={scopeQs} canCall={mayCall} client={client} />}
+          {tab === "lists" && <ContactListsTab actorEmail={actorEmail} client={client} />}
           {tab === "users" && <UsersTab actorEmail={actorEmail} />}
           {tab === "numbers" && <NumbersTab actorEmail={actorEmail} />}
         </>
@@ -555,28 +555,40 @@ function NoteCell({ call, actorEmail, editable, onSaved }: {
   if (!has) {
     if (!editable) return <span className="text-slate-300">—</span>;
     return (
-      <button onClick={start} className="text-[12px] text-slate-400 hover:text-[#6800FF] inline-flex items-center gap-1">
-        <Plus size={11} /> Add
+      <button onClick={start} title="Add a note"
+        className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-slate-400 hover:text-[#6800FF] transition-colors">
+        <Plus size={12} /> Add note
       </button>
     );
   }
 
+  // Laid out like a meeting follow-up — a two-line clamp over a row of small print — so a
+  // note reads the same wherever it appears in the product.
   return (
-    <span className="inline-flex items-center gap-1.5 max-w-[240px] group/note" title={`${note?.notes || ""}${note?.memberName ? ` — ${note.memberName}` : ""}`}>
-      {(note?.rating || 0) > 0 && (
-        <span className="inline-flex items-center gap-0.5 shrink-0">
-          <Star size={11} className="text-amber-400" fill="currentColor" />
-          <span className="text-[11.5px] font-semibold text-slate-600 tabular-nums">{note?.rating}</span>
+    <button
+      onClick={editable ? start : undefined}
+      title={`${note?.notes || ""}${note?.memberName ? ` — ${note.memberName}` : ""}`}
+      className={`w-full max-w-[260px] text-left group/note ${editable ? "cursor-pointer" : "cursor-default"}`}
+    >
+      {note?.notes && (
+        <span
+          className="block text-[12.5px] leading-snug text-slate-700 overflow-hidden group-hover/note:text-[#6800FF] transition-colors"
+          style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}
+        >
+          {note.notes}
         </span>
       )}
-      {note?.notes && <span className="text-[12px] text-slate-600 truncate">{note.notes}</span>}
-      {editable && (
-        <button onClick={start} title="Edit this note"
-          className="p-0.5 rounded text-slate-300 opacity-0 group-hover:opacity-100 hover:text-[#6800FF] shrink-0">
-          <Pencil size={11} />
-        </button>
-      )}
-    </span>
+      <span className="mt-1 flex items-center gap-1.5 flex-wrap">
+        <span className="inline-flex items-center px-1.5 py-px rounded text-[9.5px] font-bold uppercase tracking-wider bg-sky-50 text-sky-700">Call</span>
+        {(note?.rating || 0) > 0 && (
+          <span className="inline-flex items-center gap-0.5">
+            <Star size={10} className="text-amber-400" fill="currentColor" />
+            <span className="text-[10.5px] font-semibold text-slate-500 tabular-nums">{note?.rating}</span>
+          </span>
+        )}
+        {note?.memberName && <span className="text-[10.5px] text-slate-400 truncate">{note.memberName}</span>}
+      </span>
+    </button>
   );
 }
 
@@ -1722,10 +1734,17 @@ type ImportSource = { key: string; label: string; available: boolean; clients: s
  * disabled with the reason, because a missing option reads as a bug and a stated one does
  * not.
  */
-function ImportContacts({ actorEmail, onImport, onClose }: { actorEmail: string; onImport: (rows: ImportRow[]) => void; onClose: () => void }) {
+/**
+ * Pull contacts out of the client data we already hold.
+ *
+ * On a client's own page the client is not a choice — it is the whole context — so it
+ * arrives fixed and the picker is not offered. Choosing "Creatium" again from a list of
+ * twenty-eight, while sitting on Creatium's page, is a question with one answer.
+ */
+function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorEmail: string; onImport: (rows: ImportRow[]) => void; onClose: () => void; fixedClient?: string }) {
   const [sources, setSources] = useState<ImportSource[]>([]);
   const [source, setSource] = useState("meetings");
-  const [client, setClient] = useState("");
+  const [client, setClient] = useState(fixedClient || "");
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -1786,7 +1805,8 @@ function ImportContacts({ actorEmail, onImport, onClose }: { actorEmail: string;
               {sc.label}
             </button>
           ))}
-          {active && active.clients.length > 0 && (
+          {/* Not offered when the client is already the context — see ImportContacts. */}
+          {!fixedClient && active && active.clients.length > 0 && (
             <select
               value={client}
               onChange={(e) => setClient(e.target.value)}
@@ -1896,7 +1916,7 @@ const SESSION_TONE: Record<string, string> = {
  * list, the pacing, and where the engine got to. It runs on the worker, so closing this
  * page does not stop the calls.
  */
-function AutodialTab({ actorEmail, scopeQs, canCall }: { actorEmail: string; scopeQs: string; canCall: boolean }) {
+function AutodialTab({ actorEmail, scopeQs, canCall, client }: { actorEmail: string; scopeQs: string; canCall: boolean; client?: string }) {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -2001,12 +2021,12 @@ function AutodialTab({ actorEmail, scopeQs, canCall }: { actorEmail: string; sco
         </div>
       )}
 
-      {creating && <NewAutodialModal actorEmail={actorEmail} onClose={() => setCreating(false)} onDone={() => { setCreating(false); void load(); }} />}
+      {creating && <NewAutodialModal actorEmail={actorEmail} client={client} onClose={() => setCreating(false)} onDone={() => { setCreating(false); void load(); }} />}
     </div>
   );
 }
 
-function NewAutodialModal({ actorEmail, onClose, onDone }: { actorEmail: string; onClose: () => void; onDone: () => void }) {
+function NewAutodialModal({ actorEmail, onClose, onDone, client }: { actorEmail: string; onClose: () => void; onDone: () => void; client?: string }) {
   const [title, setTitle] = useState("");
   const [gap, setGap] = useState(20);
   const [raw, setRaw] = useState("");
@@ -2107,6 +2127,7 @@ function NewAutodialModal({ actorEmail, onClose, onDone }: { actorEmail: string;
       {importing && (
         <ImportContacts
           actorEmail={actorEmail}
+          fixedClient={client}
           onClose={() => setImporting(false)}
           onImport={(rows) => {
             setImported((prev) => {
@@ -2123,7 +2144,7 @@ function NewAutodialModal({ actorEmail, onClose, onDone }: { actorEmail: string;
 
 // ── Contact lists ────────────────────────────────────────────────────────────
 
-function ContactListsTab({ actorEmail }: { actorEmail: string }) {
+function ContactListsTab({ actorEmail, client }: { actorEmail: string; client?: string }) {
   const [lists, setLists] = useState<ContactList[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -2176,7 +2197,7 @@ function ContactListsTab({ actorEmail }: { actorEmail: string }) {
         )}
       </div>
 
-      {creating && <NewListModal actorEmail={actorEmail} onClose={() => setCreating(false)} onDone={() => { setCreating(false); void load(); }} />}
+      {creating && <NewListModal actorEmail={actorEmail} client={client} onClose={() => setCreating(false)} onDone={() => { setCreating(false); void load(); }} />}
     </div>
   );
 }
@@ -2209,7 +2230,7 @@ function DeleteList({ listId, title, actorEmail, onDone }: { listId: string; tit
  * Contacts are pasted rather than typed one by one — a calling list comes out of a sheet,
  * and re-keying a hundred numbers into a form is not a thing anyone would do twice.
  */
-function NewListModal({ actorEmail, onClose, onDone }: { actorEmail: string; onClose: () => void; onDone: () => void }) {
+function NewListModal({ actorEmail, onClose, onDone, client }: { actorEmail: string; onClose: () => void; onDone: () => void; client?: string }) {
   const [title, setTitle] = useState("");
   const [owner, setOwner] = useState(actorEmail);
   const [raw, setRaw] = useState("");
@@ -2304,6 +2325,7 @@ function NewListModal({ actorEmail, onClose, onDone }: { actorEmail: string; onC
       {importing && (
         <ImportContacts
           actorEmail={actorEmail}
+          fixedClient={client}
           onClose={() => setImporting(false)}
           onImport={(rows) => {
             setImported((prev) => {

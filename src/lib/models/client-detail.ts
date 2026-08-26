@@ -33,6 +33,13 @@ const ClientDetailSchema = new Schema({
   meetingFollowup: { type: String, default: "" },
   meetingFollowupAt: { type: Date, default: null },
   meetingFollowupBy: { type: String, default: "" },
+  /**
+   * Whether this follow-up came out of a meeting or a call.
+   *
+   * The column carries both now — a call the team made shows up here beside the meeting
+   * notes — and without saying which, the two read as one undifferentiated stream.
+   */
+  meetingFollowupKind: { type: String, default: "meeting" },
 }, { strict: false, timestamps: true });
 
 ClientDetailSchema.index({ projectId: 1, id: 1 }, { unique: true });

@@ -208,6 +208,8 @@ export interface ClientDetail {
   meetingFollowup?: string;
   meetingFollowupAt?: string;
   meetingFollowupBy?: string;
+  /** "meeting" or "call" — which kind of conversation produced this follow-up. */
+  meetingFollowupKind?: string;
 }
 
 export const clientDetails: Record<string, ClientDetail[]> = {

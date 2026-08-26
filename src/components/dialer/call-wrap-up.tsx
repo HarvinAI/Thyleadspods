@@ -142,10 +142,11 @@ export function CallWrapUp() {
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !missingClient) void save(); }}
-              rows={3}
-              placeholder="What came out of it? Anything to pick up next time?"
-              className="mt-1.5 w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20"
+              rows={6}
+              placeholder={"e.g. Walked through pricing. They want a security review before signing — follow up Thursday."}
+              className="mt-1.5 w-full px-3.5 py-3 border border-slate-200 rounded-xl text-[13.5px] leading-relaxed text-slate-900 resize-y focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
             />
+            <p className="mt-1.5 text-[11px] text-slate-400">{notes.trim().length} characters · ⌘↵ to save</p>
           </div>
         </div>
 
