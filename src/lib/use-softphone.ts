@@ -189,6 +189,8 @@ export function useSoftphone(actorEmail: string) {
   const [connectedAs, setConnectedAs] = useState("");
   // Whose seat this browser is borrowing, when it is borrowing one.
   const [sharedSeat, setSharedSeat] = useState("");
+  // The authorisation exists but no longer works — reconnecting fixes it, retrying cannot.
+  const [needsReconnect, setNeedsReconnect] = useState(false);
   const [call, setCall] = useState<SoftphoneCall | null>(null);
   const [muted, setMuted] = useState(false);
   const [held, setHeld] = useState(false);
@@ -267,7 +269,14 @@ export function useSoftphone(actorEmail: string) {
     try {
       const res = await fetch(`/api/dialer/oauth/token?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
       const j = await res.json();
-      if (!j?.connected || !j?.token) { setState("idle"); return; }
+      if (!j?.connected || !j?.token) {
+        // Linked once, but the authorisation has stopped working. Kept distinct from
+        // never-connected so the badge asks for a reconnect instead of an enable.
+        setNeedsReconnect(!!j?.needsReconnect);
+        setState("idle");
+        return;
+      }
+      setNeedsReconnect(false);
       // Registering as a colleague's seat: only one browser can hold it, so a failure
       // here is very likely them, not a broken microphone.
       sharedSeatRef.current = String(j.shared || "");
@@ -586,7 +595,7 @@ export function useSoftphone(actorEmail: string) {
   }, []);
 
   return {
-    state, error, connectedAs, sharedSeat, call, muted, held,
+    state, error, connectedAs, sharedSeat, needsReconnect, call, muted, held,
     available: state !== "idle" && state !== "error",
     busy: state === "calling" || state === "ringing" || state === "incoming" || state === "on-call",
     dial, answer, decline, hangUp, toggleMute, toggleHold, sendDigit, restoreAudio,
