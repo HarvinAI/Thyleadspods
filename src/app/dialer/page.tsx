@@ -35,7 +35,8 @@ type Call = {
   note?: { rating: number; notes: string; memberName: string; memberEmail: string } | null;
 };
 type DialerUser = { first_name: string; last_name: string; email: string; is_active: boolean; phone: string; status: string | null; team: string; virtual_numbers: Array<{ number: number | string; country_code: string; name: string }> };
-type Num = { name: string; number: string; country_code: string; virtual_number_id: string; created_at: string };
+type Num = { name: string; number: string; country_code: string; virtual_number_id: string; created_at: string;
+  region?: string; location?: string; lineType?: string; assignedTo?: string[]; status?: string };
 type ContactList = { id: number; list_id: string; title: string; total_contacts: number; assigned_contacts: number; created_at: string };
 type Analytics = { user: string; total_calls: number; answered_calls: number; total_minutes: string | null; team: string };
 
@@ -480,22 +481,101 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
 }
 
 /**
- * The wrap-up the caller left when they hung up.
+ * The wrap-up on a call — read at a glance, and writable here too.
  *
- * Kept to one line in the row — a rating and the opening of the note — with the whole
- * thing on hover. A call log is read by scanning it, and a paragraph in a cell stops that.
+ * The prompt at hang-up catches most of them, but not the call you took on your mobile, or
+ * the one you meant to write up and did not. The cell is kept to one line — a rating and
+ * the opening of the note, the rest on hover — because a call log is read by scanning it
+ * and a paragraph in a cell stops that.
  */
-function NoteCell({ note }: { note?: { rating: number; notes: string; memberName: string } | null }) {
-  if (!note || (!note.rating && !note.notes)) return <span className="text-slate-300">—</span>;
+function NoteCell({ call, actorEmail, editable, onSaved }: {
+  call: Call; actorEmail: string; editable: boolean; onSaved: () => void;
+}) {
+  const note = call.note;
+  const [open, setOpen] = useState(false);
+  const [rating, setRating] = useState(note?.rating || 0);
+  const [text, setText] = useState(note?.notes || "");
+  const [saving, setSaving] = useState(false);
+
+  function start() {
+    setRating(note?.rating || 0);
+    setText(note?.notes || "");
+    setOpen(true);
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      await fetch("/api/dialer/call-note", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          actor: actorEmail,
+          number: call.candidate_number || "",
+          callId: String(call.call_id || call.id || ""),
+          contactName: call.candidate_name || "",
+          // Stamped to the call, so it comes back on this row and not another.
+          at: call.call_start_time || undefined,
+          replace: true,
+          rating, notes: text,
+        }),
+      });
+      setOpen(false);
+      onSaved();
+    } catch { /* the row keeps what it had */ } finally { setSaving(false); }
+  }
+
+  const has = !!note && (!!note.rating || !!note.notes);
+
+  if (open) {
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button key={n} onClick={() => setRating(n === rating ? 0 : n)} aria-label={`${n} of 5`} className="p-0.5">
+              <Star size={13} className={rating >= n ? "text-amber-400" : "text-slate-200"} fill={rating >= n ? "currentColor" : "none"} />
+            </button>
+          ))}
+        </span>
+        <input
+          value={text}
+          autoFocus
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") void save(); if (e.key === "Escape") setOpen(false); }}
+          placeholder="How did it go?"
+          className="w-44 px-1.5 py-0.5 text-[12px] border border-[#6800FF]/40 rounded-md focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20"
+        />
+        <button onClick={() => void save()} disabled={saving} className="text-[11.5px] font-semibold text-[#6800FF] disabled:opacity-40">
+          {saving ? "…" : "Save"}
+        </button>
+        <button onClick={() => setOpen(false)} className="text-[11.5px] text-slate-400">Cancel</button>
+      </span>
+    );
+  }
+
+  if (!has) {
+    if (!editable) return <span className="text-slate-300">—</span>;
+    return (
+      <button onClick={start} className="text-[12px] text-slate-400 hover:text-[#6800FF] inline-flex items-center gap-1">
+        <Plus size={11} /> Add
+      </button>
+    );
+  }
+
   return (
-    <span className="inline-flex items-center gap-1.5 max-w-[220px]" title={`${note.notes}${note.memberName ? ` — ${note.memberName}` : ""}`}>
-      {note.rating > 0 && (
+    <span className="inline-flex items-center gap-1.5 max-w-[240px] group/note" title={`${note?.notes || ""}${note?.memberName ? ` — ${note.memberName}` : ""}`}>
+      {(note?.rating || 0) > 0 && (
         <span className="inline-flex items-center gap-0.5 shrink-0">
           <Star size={11} className="text-amber-400" fill="currentColor" />
-          <span className="text-[11.5px] font-semibold text-slate-600 tabular-nums">{note.rating}</span>
+          <span className="text-[11.5px] font-semibold text-slate-600 tabular-nums">{note?.rating}</span>
         </span>
       )}
-      {note.notes && <span className="text-[12px] text-slate-600 truncate">{note.notes}</span>}
+      {note?.notes && <span className="text-[12px] text-slate-600 truncate">{note.notes}</span>}
+      {editable && (
+        <button onClick={start} title="Edit this note"
+          className="p-0.5 rounded text-slate-300 opacity-0 group-hover:opacity-100 hover:text-[#6800FF] shrink-0">
+          <Pencil size={11} />
+        </button>
+      )}
     </span>
   );
 }
@@ -798,16 +878,27 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
   const [clients, setClients] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [memberFilter, setMemberFilter] = useState("");
+  const [range, setRange] = useState<"all" | "today" | "yesterday" | "custom">("all");
+  const [from, setFrom] = useState(() => isoDay(new Date()));
+  const [to, setTo] = useState(() => isoDay(new Date()));
+  useEffect(() => {
+    if (range === "custom" || range === "all") return;
+    const day = isoDay(new Date(Date.now() - (range === "yesterday" ? 86_400_000 : 0)));
+    setFrom(day); setTo(day);
+  }, [range]);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const r = await fetch(`/api/dialer/calls?page=${page}&pageSize=50&actor=${encodeURIComponent(actorEmail)}${scopeQs}`, { cache: "no-store" });
+      const qs = new URLSearchParams({ page: String(page), pageSize: "50", actor: actorEmail });
+      // "All time" sends no dates at all, so the log still opens on everything.
+      if (range !== "all") { qs.set("from", `${from}T00:00:00`); qs.set("to", `${to}T23:59:59`); }
+      const r = await fetch(`/api/dialer/calls?${qs}${scopeQs}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Couldn't load call logs"); setCalls([]); }
       else { setCalls(j.calls || []); setCount(j.count || 0); }
     } catch { setError("Network error"); } finally { setLoading(false); }
-  }, [page, actorEmail, scopeQs]);
+  }, [page, actorEmail, scopeQs, range, from, to]);
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
@@ -934,6 +1025,26 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
         <span className="text-[11.5px] text-slate-500">
           Showing <span className="font-semibold text-slate-700">{visible.length.toLocaleString()}</span>{count ? ` of ${count.toLocaleString()}` : ""}
         </span>
+        {/* The same three questions the dashboard asks, plus everything — a call log is
+            still the place you go looking for something from last month. */}
+        <span className="inline-flex items-center gap-1">
+          {([["all", "All time"], ["today", "Today"], ["yesterday", "Yesterday"], ["custom", "Custom"]] as const).map(([key, label]) => (
+            <button key={key} onClick={() => { setRange(key); setPage(1); }}
+              className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${
+                range === key ? "text-[#6800FF] border-[#6800FF]/40 bg-[#F0E6FF]" : "text-slate-600 border-slate-200 bg-white hover:bg-slate-50"
+              }`}>
+              {label}
+            </button>
+          ))}
+          {range === "custom" && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg">
+              <CalendarDays size={13} className="text-slate-400" />
+              <input type="date" value={from} max={to} onChange={(e) => { setFrom(e.target.value); setPage(1); }} className="text-[12px] text-slate-700 bg-transparent focus:outline-none" />
+              <span className="text-slate-300">–</span>
+              <input type="date" value={to} min={from} max={isoDay(new Date())} onChange={(e) => { setTo(e.target.value); setPage(1); }} className="text-[12px] text-slate-700 bg-transparent focus:outline-none" />
+            </span>
+          )}
+        </span>
         <select
           value={memberFilter}
           onChange={(e) => setMemberFilter(e.target.value)}
@@ -1057,7 +1168,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
                         onChange={(v) => void patch(c, { callOutcome: v }, { call_outcome: v })}
                       />
                     </td>
-                    <td className="px-3 py-2"><NoteCell note={c.note} /></td>
+                    <td className="px-3 py-2"><NoteCell call={c} actorEmail={actorEmail} editable={canCall} onSaved={() => void load()} /></td>
                     <td className="px-2 py-2.5 text-right">
                       <RowMenu call={c} actorEmail={actorEmail} onCall={onCall} onFlash={setFlash} />
                     </td>
@@ -2766,40 +2877,145 @@ function NumbersTab({ actorEmail }: { actorEmail: string }) {
   const [numbers, setNumbers] = useState<Num[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [location, setLocation] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const r = await fetch(`/api/dialer/numbers?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
-        const j = await r.json();
-        if (!r.ok) setError(j.error || "Couldn't load numbers");
-        else setNumbers(j.numbers || []);
-      } catch { setError("Network error"); } finally { setLoading(false); }
-    })();
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/dialer/numbers?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+      const j = await r.json();
+      if (!r.ok) setError(j.error || "Couldn't load numbers");
+      else { setNumbers(j.numbers || []); setError(""); }
+    } catch { setError("Network error"); } finally { setLoading(false); }
   }, [actorEmail]);
+  useEffect(() => { void load(); }, [load]);
+
+  const locations = useMemo(
+    () => Array.from(new Set(numbers.map((n) => n.location || n.region || "").filter(Boolean))).sort(),
+    [numbers],
+  );
+  const statuses = useMemo(
+    () => Array.from(new Set(numbers.map((n) => n.status || "").filter(Boolean))).sort(),
+    [numbers],
+  );
+
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return numbers.filter((n) => {
+      if (location && (n.location || n.region || "") !== location) return false;
+      if (status && (n.status || "") !== status) return false;
+      if (!q) return true;
+      return [n.name, `${n.country_code || ""}${n.number}`, n.location, n.region, ...(n.assignedTo || [])]
+        .some((v) => String(v || "").toLowerCase().includes(q));
+    });
+  }, [numbers, search, location, status]);
+  const pageRows = rows.slice((page - 1) * perPage, page * perPage);
+  const filtersOn = !!location || !!status;
+
+  function downloadCsv() {
+    const head = ["Region", "Name", "Number", "Location", "Status", "Assigned to", "Added"];
+    const body = rows.map((n) => [
+      n.region || "", n.name || "", `${n.country_code || ""}${n.number}`,
+      n.location || "", n.status || "", (n.assignedTo || []).join(" / "), when(n.created_at),
+    ]);
+    const csv = [head, ...body].map((line) => line.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = "virtual-numbers.csv"; a.click();
+    URL.revokeObjectURL(url);
+  }
 
   if (loading) return <PageLoader />;
+
   return (
     <div className="space-y-3">
       {error && <ErrorNote text={error} />}
+
+      <div className="flex items-center gap-2 flex-wrap">
+        <Dropdown label="Location" value={location} onChange={(v) => { setLocation(v); setPage(1); }}
+          options={locations.map((l) => ({ value: l, label: l }))} />
+        <Dropdown label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }}
+          options={statuses.map((v) => ({ value: v, label: v }))} />
+        {filtersOn && (
+          <button onClick={() => { setLocation(""); setStatus(""); setPage(1); }} className="text-[12.5px] font-semibold text-emerald-600 hover:text-emerald-700 px-1">
+            Clear all
+          </button>
+        )}
+      </div>
+
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        {numbers.length === 0 ? <Empty text="No virtual numbers assigned to you." /> : (
-          <table className="w-full text-[12.5px]">
-            <thead className="bg-slate-50 text-slate-500">
-              <tr><Th>Number</Th><Th>Name</Th><Th>Country</Th><Th right>Assigned to</Th><Th>Added</Th></tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {numbers.map((n) => (
-                <tr key={n.virtual_number_id || n.number} className="hover:bg-slate-50">
-                  <td className="px-3 py-2 font-semibold text-slate-900 font-mono">{n.number}</td>
-                  <td className="px-3 py-2 text-slate-600">{n.name || "—"}</td>
-                  <td className="px-3 py-2 text-slate-600">{n.country_code || "—"}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-slate-600">{(n as unknown as { outbound_user_ids?: unknown[] }).outbound_user_ids?.length || 0}</td>
-                  <td className="px-3 py-2 text-slate-500">{when(n.created_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="px-4 py-3 border-b border-slate-200 flex items-center gap-2">
+          <div className="relative">
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search"
+              className="pl-8 pr-3 py-1.5 w-64 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
+          </div>
+          <button onClick={() => void load()} title="Refresh"
+            className="ml-auto p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50">
+            <RefreshCw size={14} />
+          </button>
+          <button onClick={downloadCsv} disabled={rows.length === 0} title="Download as CSV"
+            className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-40">
+            <Download size={14} />
+          </button>
+        </div>
+
+        {rows.length === 0 ? <Empty text={numbers.length === 0 ? "No virtual numbers assigned to you." : "No numbers match those filters."} /> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-[12.5px] whitespace-nowrap">
+              <thead className="bg-slate-50 text-slate-500">
+                <tr><Th>Region</Th><Th>Name</Th><Th>Number</Th><Th>Location</Th><Th>Status</Th><Th>Assigned to</Th><Th>Added</Th></tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {pageRows.map((n) => {
+                  const people = n.assignedTo || [];
+                  return (
+                  <tr key={n.virtual_number_id || n.number} className="hover:bg-slate-50">
+                    <td className="px-3 py-2.5 text-slate-600">{n.region || "—"}</td>
+                    <td className="px-3 py-2.5 font-semibold text-[#6800FF]">{n.name || "—"}</td>
+                    <td className="px-3 py-2.5 text-slate-800 font-mono">{n.country_code || ""} {n.number}</td>
+                    <td className="px-3 py-2.5 text-slate-600">{n.location || "—"}</td>
+                    <td className="px-3 py-2.5">
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-semibold border ${
+                        n.status === "Active" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-50 text-slate-500 border-slate-200"
+                      }`}>{n.status || "—"}</span>
+                    </td>
+                    {/* The people put on this line. The platform counts seats here; a seat
+                        is not a person, and two people can share one. */}
+                    <td className="px-3 py-2.5">
+                      {people.length === 0 ? <span className="text-slate-400">Nobody</span> : (
+                        <span className="inline-flex flex-wrap gap-1">
+                          {people.map((p) => (
+                            <span key={p} className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[11.5px]">{p}</span>
+                          ))}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-slate-500">{when(n.created_at)}</td>
+                  </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {rows.length > 0 && (
+          <div className="px-4 py-2.5 border-t border-slate-100 flex items-center gap-3 text-[12px] text-slate-500">
+            <span>Rows per page:</span>
+            <select value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }} className="border border-slate-200 rounded-lg px-2 py-1 focus:outline-none">
+              {[10, 25, 50].map((v) => <option key={v} value={v}>{v}</option>)}
+            </select>
+            <span className="ml-2 tabular-nums">{(page - 1) * perPage + 1}–{Math.min(page * perPage, rows.length)} of {rows.length}</span>
+            <div className="ml-auto flex items-center gap-1">
+              <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="p-1 rounded-lg hover:bg-slate-100 disabled:opacity-30"><ChevronLeft size={16} /></button>
+              <button disabled={page * perPage >= rows.length} onClick={() => setPage((p) => p + 1)} className="p-1 rounded-lg hover:bg-slate-100 disabled:opacity-30"><ChevronRight size={16} /></button>
+            </div>
+          </div>
         )}
       </div>
     </div>
