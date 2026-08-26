@@ -15,7 +15,7 @@ export async function clientOptionsFor(scopedClient: string, actor: string): Pro
   if (scopedClient) return [scopedClient];
   await connectDB();
   // Archived clients are not current work — offering one is offering a mistake.
-  const rows = await Project.find({ ...AGENCY_PROJECTS, archived: { $ne: true } })
+  const rows = await Project.find({ ...(await scopeFor(actor)), archived: { $ne: true } })
     .select("clientName")
     .lean<Array<{ clientName?: string }>>()
     .catch(() => []);
