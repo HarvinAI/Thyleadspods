@@ -205,7 +205,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     // Every client gets follow-up notes. Unlike the columns above it, this is not a
     // per-client data shape — recording what was agreed and what happens next is the
     // same job on every account.
-    cols.push({ label: "Meeting Followup", short: "Followup", bp: 130, w: 200 });
+    cols.push({ label: "Followup", short: "Followup", bp: 130, w: 200 });
     return cols;
   }, [isPazo, isClevertap, clientName]);
   const contactResize = useResizableCols(contactCols.map((c) => c.w));
@@ -363,9 +363,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   useEffect(() => { setMainSidebarCollapsed(true); }, [setMainSidebarCollapsed]);
   const [clientRemarks, setClientRemarks] = useState<Record<string, { remark: string; updatedAt: string; updatedBy: string }>>({});
   const [amountPrompt, setAmountPrompt] = useState<{ id: string; company: string } | null>(null);
-  const [followupFor, setFollowupFor] = useState<{ id: string; company: string; value: string } | null>(null);
+  const [followupFor, setFollowupFor] = useState<{ id: string; company: string; value: string; kind: "meeting" | "call" } | null>(null);
   const [followupDraft, setFollowupDraft] = useState("");
-  useEffect(() => { setFollowupDraft(followupFor?.value || ""); }, [followupFor]);
+  const [followupKind, setFollowupKind] = useState<"meeting" | "call">("meeting");
+  useEffect(() => { setFollowupDraft(followupFor?.value || ""); setFollowupKind(followupFor?.kind || "meeting"); }, [followupFor]);
   const [amountInput, setAmountInput] = useState("");
   const [celebration, setCelebration] = useState<string | null>(null);
   const [smartleadIdsDraft, setSmartleadIdsDraft] = useState("");
@@ -655,9 +656,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   }
 
   function exportMeetings() {
-    const headers = ["Meeting ID", "Account ID", "Lead ID", "Month", "Year", "Client Name", "Geo", "Thyleads Rep", "Status", "Meeting Date", "Meeting Time", "Meeting Status", "Meeting Link", "Company Name", "Contact Name", "Contact Title", "Contact Email", "Contact Number", "Remarks", "Additional Info", "Meeting Summary", "Meeting Followup"];
+    const headers = ["Meeting ID", "Account ID", "Lead ID", "Month", "Year", "Client Name", "Geo", "Thyleads Rep", "Status", "Meeting Date", "Meeting Time", "Meeting Status", "Meeting Link", "Company Name", "Contact Name", "Contact Title", "Contact Email", "Contact Number", "Remarks", "Additional Info", "Meeting Summary", "Followup", "Followup Type"];
     const rows = filtered.map((r) => [
-      r.meetingId, r.accountId || "", r.leadId || "", r.month, String(r.year), r.clientName, r.geo, r.salesRep, OUTREACH_STATUS_LABELS[r.outreachStatus ?? "email"], r.meetingDate, r.meetingTime, r.meetingStatus, r.meetingLink, r.companyName, r.contactName, r.contactTitle, r.contactEmail, r.contactNumber, r.remarks || "", r.additionalInfo || "", r.meetingSummary || "", r.meetingFollowup || "",
+      r.meetingId, r.accountId || "", r.leadId || "", r.month, String(r.year), r.clientName, r.geo, r.salesRep, OUTREACH_STATUS_LABELS[r.outreachStatus ?? "email"], r.meetingDate, r.meetingTime, r.meetingStatus, r.meetingLink, r.companyName, r.contactName, r.contactTitle, r.contactEmail, r.contactNumber, r.remarks || "", r.additionalInfo || "", r.meetingSummary || "", r.meetingFollowup || "", r.meetingFollowup ? (r.meetingFollowupKind === "call" ? "Call" : "Meeting") : "",
     ]);
     downloadCsv(`${clientName.replace(/\s+/g, "_")}_meetings.csv`, headers, rows);
   }
@@ -1365,7 +1366,21 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <td className="px-4 py-3 font-medium text-slate-900 overflow-hidden truncate">{r.contactName}</td>
                     <td className="px-4 py-3 text-slate-500 overflow-hidden truncate">{r.contactTitle}</td>
                     <td className="px-4 py-3 overflow-hidden truncate"><a href={`mailto:${r.contactEmail}`} className="text-[#C94C1E] hover:text-indigo-800">{r.contactEmail}</a></td>
-                    <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.contactNumber}</td>
+                    {/* Dial straight from here — this is the one table in the product that
+                        reliably carries a phone number, and copying it into the Dialer to
+                        make the call was the long way round. */}
+                    <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden">
+                      <span className="inline-flex items-center gap-1.5 group/dial">
+                        <span className="truncate">{r.contactNumber || "—"}</span>
+                        {r.contactNumber && canEdit && (
+                          <MeetingCallButton
+                            number={r.contactNumber}
+                            name={r.contactName}
+                            actorEmail={user?.email || ""}
+                          />
+                        )}
+                      </span>
+                    </td>
                     {isThyLeads && (
                       <td className="px-4 py-3 overflow-hidden truncate tabular-nums">
                         {r.contractAmount ? (
@@ -1384,14 +1399,15 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         value={r.meetingFollowup || ""}
                         at={r.meetingFollowupAt}
                         by={r.meetingFollowupBy}
+                        kind={r.meetingFollowupKind}
                         canEdit={canEdit}
-                        onOpen={() => setFollowupFor({ id: r.id, company: r.companyName, value: r.meetingFollowup || "" })}
+                        onOpen={() => setFollowupFor({ id: r.id, company: r.companyName, value: r.meetingFollowup || "", kind: r.meetingFollowupKind === "call" ? "call" : "meeting" })}
                       />
                     </td>
                     {canEdit && (
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button onClick={() => startEditDetail(r)} className="p-1.5 rounded-md text-slate-400 hover:text-[#C94C1E] hover:bg-[#f0e6ff] transition-colors"><Pencil size={14} /></button>
+                          <button onClick={() => startEditDetail(r)} className="p-1.5 rounded-md text-slate-400 hover:text-[#C94C1E] hover:bg-[#FEF3EE] transition-colors"><Pencil size={14} /></button>
                           {isAdmin && <ConfirmDelete onConfirm={() => handleDeleteDetail(r)} />}
                         </div>
                       </td>
@@ -1684,6 +1700,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                       meetingFollowup: followupDraft.trim(),
                       meetingFollowupAt: new Date().toISOString(),
                       meetingFollowupBy: user?.name || user?.email || "",
+                      meetingFollowupKind: followupKind,
                     } as Partial<ClientDetail>);
                     setFollowupFor(null);
                   }
@@ -1692,7 +1709,20 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 placeholder={"e.g. Sent the pricing deck. They want a security review before signing — follow up Thursday."}
                 className="w-full px-3.5 py-3 border border-slate-200 rounded-xl text-[13.5px] leading-relaxed text-slate-900 resize-y focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
               />
-              <div className="flex items-center justify-between mt-2">
+              <div className="flex items-center justify-between mt-2 gap-3 flex-wrap">
+                {/* Which conversation this came out of. The column carries both kinds now,
+                    and without saying which they read as one undifferentiated stream. */}
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="text-[11px] text-slate-400">This follow-up is from a</span>
+                  <select
+                    value={followupKind}
+                    onChange={(e) => setFollowupKind(e.target.value === "call" ? "call" : "meeting")}
+                    className="px-2 py-1 text-[12px] font-semibold border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
+                  >
+                    <option value="meeting">Meeting</option>
+                    <option value="call">Call</option>
+                  </select>
+                </span>
                 <span className="text-[11px] text-slate-400">{followupDraft.trim().length} characters · ⌘↵ to save</span>
                 {followupFor.value && (
                   <button
@@ -1715,6 +1745,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     meetingFollowup: followupDraft.trim(),
                     meetingFollowupAt: new Date().toISOString(),
                     meetingFollowupBy: user?.name || user?.email || "",
+                    meetingFollowupKind: followupKind,
                   } as Partial<ClientDetail>);
                   setFollowupFor(null);
                 }}
@@ -1746,10 +1777,56 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
  * hover, and the author and date underneath — a note nobody can attribute is a note
  * nobody trusts.
  */
-function FollowupCell({ value, at, by, canEdit, onOpen }: {
+/**
+ * Ring the contact on this row.
+ *
+ * Meeting Details is the only table in the product that reliably carries phone numbers —
+ * 874 of them, against none on the imported leads — so it is the natural place to call
+ * from. The call goes out exactly as it would from the Dialer: same line, same
+ * attribution, same wrap-up prompt when it ends.
+ */
+function MeetingCallButton({ number, name, actorEmail }: { number: string; name?: string; actorEmail: string }) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+
+  async function ring() {
+    if (!actorEmail) return;
+    setBusy(true); setNote("");
+    try {
+      const r = await fetch("/api/dialer/call", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, number, name: name || "" }),
+      });
+      const j = await r.json().catch(() => ({}));
+      setNote(r.ok ? "Calling…" : (j.error || "Couldn't place the call"));
+    } catch { setNote("Network error"); } finally {
+      setBusy(false);
+      window.setTimeout(() => setNote(""), 4000);
+    }
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1">
+      <button
+        onClick={() => void ring()}
+        disabled={busy}
+        title={`Call ${name || number}`}
+        aria-label={`Call ${name || number}`}
+        className="p-1 rounded-md text-emerald-600 opacity-0 group-hover/dial:opacity-100 hover:bg-emerald-50 transition-opacity disabled:opacity-40 focus:opacity-100"
+      >
+        {busy ? <Loader2 size={13} className="animate-spin" /> : <PhoneIcon size={13} />}
+      </button>
+      {note && <span className="text-[10.5px] text-slate-500 whitespace-nowrap">{note}</span>}
+    </span>
+  );
+}
+
+function FollowupCell({ value, at, by, kind, canEdit, onOpen }: {
   value: string;
   at?: string;
   by?: string;
+  /** "call" or "meeting" — shown as a chip so the two kinds are distinguishable. */
+  kind?: string;
   canEdit: boolean;
   onOpen: () => void;
 }) {
@@ -1785,11 +1862,18 @@ function FollowupCell({ value, at, by, canEdit, onOpen }: {
       >
         {value}
       </span>
-      {(by || stamp) && (
-        <span className="mt-1 block text-[10.5px] text-slate-400 truncate">
-          {by}{by && stamp ? " · " : ""}{stamp}
+      <span className="mt-1 flex items-center gap-1.5 flex-wrap">
+        <span className={`inline-flex items-center px-1.5 py-px rounded text-[9.5px] font-bold uppercase tracking-wider ${
+          kind === "call" ? "bg-sky-50 text-sky-700" : "bg-violet-50 text-violet-700"
+        }`}>
+          {kind === "call" ? "Call" : "Meeting"}
         </span>
-      )}
+        {(by || stamp) && (
+          <span className="text-[10.5px] text-slate-400 truncate">
+            {by}{by && stamp ? " · " : ""}{stamp}
+          </span>
+        )}
+      </span>
     </button>
   );
 }
@@ -1838,7 +1922,7 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
       <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#C94C1E] flex items-center justify-center"><Settings2 size={15} /></span>
+            <span className="w-8 h-8 rounded-md bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><Settings2 size={15} /></span>
             <div>
               <h2 className="text-[14px] font-bold text-slate-900">Client portal visibility</h2>
               <p className="text-[11px] text-slate-500">Pick which tabs <span className="font-semibold">{project.clientName}</span> sees when they log into their portal</p>
@@ -1853,7 +1937,7 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
               <button
                 key={tab}
                 onClick={() => toggle(tab)}
-                className={`w-full text-left px-3 py-3 rounded-lg border transition-colors flex items-start gap-3 ${on ? "border-[#C94C1E] bg-[#f0e6ff]/40" : "border-slate-200 hover:bg-slate-50"}`}
+                className={`w-full text-left px-3 py-3 rounded-lg border transition-colors flex items-start gap-3 ${on ? "border-[#C94C1E] bg-[#FEF3EE]/40" : "border-slate-200 hover:bg-slate-50"}`}
               >
                 <span className={`shrink-0 mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center ${on ? "border-[#C94C1E] bg-[#C94C1E] text-white" : "border-slate-300 bg-white"}`}>
                   {on && <Check size={12} strokeWidth={3} />}
@@ -1886,7 +1970,7 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
 const STATUS_BADGE_CLASS: Record<MeetingStatus, string> = {
   scheduled: "bg-amber-50 text-amber-700",
   done: "bg-emerald-50 text-emerald-700",
-  pipeline: "bg-[#f0e6ff] text-indigo-700",
+  pipeline: "bg-[#FEF3EE] text-indigo-700",
   notInterested: "bg-rose-50 text-rose-700",
   noShow: "bg-slate-100 text-slate-700",
   signupInitiated: "bg-indigo-50 text-indigo-700",
@@ -4532,7 +4616,7 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
       <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-md bg-[#f0e6ff] text-[#C94C1E] flex items-center justify-center"><Link2 size={15} /></span>
+            <span className="w-8 h-8 rounded-md bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center"><Link2 size={15} /></span>
             <div>
               <h2 className="text-[14px] font-bold text-slate-900">Connect Google Sheet · Accounts</h2>
               <p className="text-[11px] text-slate-500">
@@ -4551,7 +4635,7 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
             const active = step === s;
             return (
               <div key={s} className="flex items-center gap-2 flex-1">
-                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${active ? "bg-[#C94C1E] text-white" : reached ? "bg-[#f0e6ff] text-[#C94C1E]" : "bg-slate-200 text-slate-500"}`}>{idx + 1}</span>
+                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${active ? "bg-[#C94C1E] text-white" : reached ? "bg-[#FEF3EE] text-[#C94C1E]" : "bg-slate-200 text-slate-500"}`}>{idx + 1}</span>
                 <span className={`text-[11px] font-semibold ${active ? "text-slate-900" : reached ? "text-slate-600" : "text-slate-400"}`}>
                   {s === "url" ? "Sheet URL" : s === "tab" ? "Pick tab" : "Map columns"}
                 </span>
@@ -4595,7 +4679,7 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
               <p className="text-[11px] text-slate-500 mt-0.5 mb-2">{tabs.length} {tabs.length === 1 ? "tab" : "tabs"} found in this sheet.</p>
               <div className="space-y-1.5 max-h-72 overflow-y-auto">
                 {tabs.map((t) => (
-                  <button key={t.title} onClick={() => setSelectedTab(t.title)} className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 ${selectedTab === t.title ? "border-[#C94C1E] bg-[#f0e6ff]" : "border-slate-200 hover:bg-slate-50"}`}>
+                  <button key={t.title} onClick={() => setSelectedTab(t.title)} className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 ${selectedTab === t.title ? "border-[#C94C1E] bg-[#FEF3EE]" : "border-slate-200 hover:bg-slate-50"}`}>
                     <span className="flex items-center gap-2 min-w-0">
                       <span className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${selectedTab === t.title ? "border-[#C94C1E] bg-[#C94C1E]" : "border-slate-300"}`} />
                       <span className="text-[13px] font-semibold text-slate-900 truncate">{t.title}</span>
@@ -5705,7 +5789,7 @@ function ComingSoonSection({ icon: Icon, title, description }: { icon: React.Com
   return (
     <section className="bg-white border border-slate-200 rounded-xl p-10">
       <div className="flex flex-col items-center text-center max-w-md mx-auto">
-        <div className="w-12 h-12 rounded-xl bg-[#f0e6ff] text-[#C94C1E] flex items-center justify-center mb-4">
+        <div className="w-12 h-12 rounded-xl bg-[#FEF3EE] text-[#C94C1E] flex items-center justify-center mb-4">
           <Icon size={22} />
         </div>
         <h2 className="text-base font-semibold text-slate-800">{title}</h2>
