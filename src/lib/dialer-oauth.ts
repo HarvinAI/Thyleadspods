@@ -118,40 +118,6 @@ export async function exchangeCode(code: string, email: string, linkedBy: string
  * Returns "" rather than throwing when there is nothing usable — the caller's job is then
  * to show a "connect calling" prompt, which is a normal state, not an error.
  */
-/**
- * Is this token still good?
- *
- * An access token can stop working before it expires — the authorisation revoked, the
- * person re-authorised somewhere else — and nothing in the token itself says so. Trusting
- * the expiry alone is how three seats came to be reported as connected while every one of
- * their tokens was dead, leaving the badge to blame the audio.
- *
- * Cached, because this runs on a page load and the answer changes rarely.
- */
-const VERIFY_TTL_MS = 5 * 60_000;
-const verified = new Map<string, { ok: boolean; at: number }>();
-
-async function tokenWorks(token: string): Promise<boolean> {
-  const hit = verified.get(token);
-  if (hit && Date.now() - hit.at < VERIFY_TTL_MS) return hit.ok;
-  try {
-    const res = await fetch(`${API}/oauth/verify-token/`, {
-      method: "POST",
-      headers: { Authorization: appAuth(), "Content-Type": "application/json" },
-      body: JSON.stringify({ token }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      cache: "no-store",
-    });
-    const j = (await res.json().catch(() => null)) as { success?: boolean } | null;
-    const ok = !!j?.success;
-    verified.set(token, { ok, at: Date.now() });
-    return ok;
-  } catch {
-    // Unreachable is not the same as invalid — let the caller try the token.
-    return true;
-  }
-}
-
 export async function accessTokenFor(email: string): Promise<{ token: string; email: string } | null> {
   if (!oauthConfigured()) return null;
   await connectDB();
@@ -161,9 +127,17 @@ export async function accessTokenFor(email: string): Promise<{ token: string; em
   if (!row?.accessToken) return null;
 
   const stale = !row.expiresAt || new Date(row.expiresAt).getTime() - Date.now() < REFRESH_MARGIN_MS;
-  // Checked even when it looks fresh: a token can be revoked long before it expires, and
-  // handing a dead one to the browser produces a softphone that fails with no explanation.
-  if (!stale && await tokenWorks(row.accessToken)) return { token: row.accessToken, email: row.email };
+  // A token that has not expired is used.
+  //
+  // It was briefly checked against the platform's verify-token endpoint first, to catch
+  // one revoked early. That endpoint rejects tokens that are demonstrably good — minted
+  // seconds earlier, hours from expiry — so every fresh authorisation was declared invalid,
+  // pushed into a refresh, and reported as needing to reconnect. Reconnecting produced
+  // another token it rejected just as fast.
+  //
+  // The softphone is the honest judge: if a token will not register, it says so, and the
+  // badge shows that. Guessing beforehand cost everybody their calling.
+  if (!stale) return { token: row.accessToken, email: row.email };
 
   if (!row.refreshToken) {
     await DialerIdentity.updateOne({ email: e }, { $set: { lastError: "Authorisation expired — reconnect calling." } });
