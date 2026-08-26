@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/mongodb";
 import InboxThread from "@/lib/models/inbox-thread";
 import InboxMessage from "@/lib/models/inbox-message";
 import UserModel from "@/lib/models/user";
+import { isUntrackedSender } from "@/lib/inbox-untracked";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -71,7 +72,9 @@ export async function POST(req: NextRequest) {
     const found = new Set<string>();
     for (const m of msgs) {
       for (const a of [...addressesIn(m.fromEmail || ""), ...addressesIn(m.toEmail || ""), ...addressesIn(m.cc || "")]) {
-        if (!ours.has(a)) found.add(a);
+        // Same rule as the sync: a system address here would move the thread into
+        // Untracked, because that is the field the Inbox matches on.
+        if (!ours.has(a) && !isUntrackedSender(a)) found.add(a);
       }
     }
     if (found.size === 0) { unchanged += 1; continue; }

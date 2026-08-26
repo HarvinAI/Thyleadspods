@@ -1,4 +1,5 @@
 import { connectDB } from "@/lib/mongodb";
+import { isUntrackedSender } from "@/lib/inbox-untracked";
 import InboxThread from "@/lib/models/inbox-thread";
 import InboxMessage from "@/lib/models/inbox-message";
 import InboxSyncState from "@/lib/models/inbox-sync-state";
@@ -761,6 +762,10 @@ export async function syncThreadMessages(leadId: number, campaignId: number, opt
         const p = parseFromAddress(piece);
         const email = (p.email || "").toLowerCase();
         if (!email || sentFroms.has(email)) continue;
+        // Never a system address. The Inbox decides what is an untracked reply by matching
+        // this very field, so filing a mailer-daemon here would push an ordinary thread out
+        // of the Inbox and into Untracked — a worse bug than the one being fixed.
+        if (isUntrackedSender(email)) continue;
         const name = [p.first, p.last].filter(Boolean).join(" ");
         // Keep the best name seen for an address rather than the last.
         if (!everyone.has(email) || (name && !everyone.get(email))) everyone.set(email, name);
