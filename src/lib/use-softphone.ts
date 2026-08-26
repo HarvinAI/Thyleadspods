@@ -135,35 +135,75 @@ type SoftphoneApi = {
 };
 
 /**
- * A ring for incoming calls.
+ * The incoming-call ring.
  *
- * Synthesised rather than shipped as an audio file: it is two sine tones on a timer,
- * which is a smaller thing to own than a binary asset, and it cannot 404. Kept quiet and
- * stopped the instant the call is answered or goes away.
+ * The first version was two sine beeps at a gain of 0.06 — technically a sound, and
+ * inaudible across a room or under a headset playing anything else. A phone ringing has to
+ * carry, so this is built to be heard:
  *
- * Browsers refuse to start audio before the user has interacted with the page, so this is
- * best-effort — an unanswerable ring is worse than a silent one, which is why the panel
- * itself is the real notification.
+ *   · 400 Hz with a 25 Hz tremolo and a touch of second harmonic. That is the Indian
+ *     ringing tone, and the modulation is what makes it read as a ring rather than a beep.
+ *   · The double-ring cadence people already recognise — 0.4s on, 0.2s gap, 0.4s on, then
+ *     two seconds of silence.
+ *   · Through a compressor, so the level can sit high without the clipping that makes a
+ *     loud tone sound broken rather than loud.
  */
 function makeRinger() {
   let ctx: AudioContext | null = null;
   let timer: number | null = null;
 
-  const beep = () => {
+  /** Loud on purpose. The compressor below keeps it from distorting. */
+  const RING_LEVEL = 0.55;
+  /** 0.4 on · 0.2 off · 0.4 on · 2.0 off — one cycle. */
+  const CYCLE_MS = 3000;
+
+  const burst = (at: number, dur: number, out: AudioNode) => {
     if (!ctx) return;
-    const now = ctx.currentTime;
-    for (const [at, freq] of [[0, 440], [0.4, 480]] as Array<[number, number]>) {
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, at);
+    env.gain.exponentialRampToValueAtTime(RING_LEVEL, at + 0.02);
+    env.gain.setValueAtTime(RING_LEVEL, at + dur - 0.04);
+    env.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    env.connect(out);
+
+    // Tremolo: the carrier's amplitude swung by a 25 Hz oscillator, which is what gives a
+    // ring its warble instead of a flat tone.
+    const trem = ctx.createGain();
+    trem.gain.value = 0.55;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 25;
+    const depth = ctx.createGain();
+    depth.gain.value = 0.45;
+    lfo.connect(depth).connect(trem.gain);
+    trem.connect(env);
+    lfo.start(at); lfo.stop(at + dur);
+
+    for (const [freq, level] of [[400, 1], [800, 0.35]] as Array<[number, number]>) {
       const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = freq;
       osc.type = "sine";
-      gain.gain.setValueAtTime(0.0001, now + at);
-      gain.gain.exponentialRampToValueAtTime(0.06, now + at + 0.05);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.35);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now + at);
-      osc.stop(now + at + 0.4);
+      osc.frequency.value = freq;
+      const mix = ctx.createGain();
+      mix.gain.value = level;
+      osc.connect(mix).connect(trem);
+      osc.start(at); osc.stop(at + dur);
     }
+  };
+
+  const ring = () => {
+    if (!ctx) return;
+    // A limiter rather than a volume knob: it lets the level sit high and simply refuses
+    // to clip, which is the difference between loud and distorted.
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -10;
+    comp.knee.value = 6;
+    comp.ratio.value = 12;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.1;
+    comp.connect(ctx.destination);
+
+    const now = ctx.currentTime + 0.01;
+    burst(now, 0.4, comp);
+    burst(now + 0.6, 0.4, comp);
   };
 
   return {
@@ -171,8 +211,8 @@ function makeRinger() {
       try {
         if (!ctx) ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
         void ctx.resume?.();
-        beep();
-        timer = window.setInterval(beep, 2500);
+        ring();
+        timer = window.setInterval(ring, CYCLE_MS);
       } catch { /* a silent ring is acceptable; the panel is the real alert */ }
     },
     stop() {
