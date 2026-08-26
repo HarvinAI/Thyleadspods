@@ -2117,6 +2117,8 @@ type LeadListResponse = {
   syncError?: string;
   updatedAt: string | null;
   dncCount?: number;
+  /** Headers in the file that the Required Format does not ask for. */
+  columnsOutsideFormat?: string[];
   hiddenDefaultKeys?: string[];
   rejectedRows?: Array<{ company: string; domain: string; missing: string[]; extras?: Record<string, string> }>;
   processing?: boolean;
@@ -2446,7 +2448,7 @@ type PagedAccount = {
 };
 
 function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> | null): LeadListResponse {
-  const m = (meta || {}) as { columns?: LeadAccountColumn[]; googleSheet?: LeadGoogleSheetMeta | null; updatedAt?: string | null; totals?: { uploaded?: number; net?: number; uniqueDomains?: number }; manualDnc?: string[]; primaryDomains?: string[]; stats?: { dnc?: number }; hiddenDefaultKeys?: string[]; rejectedRows?: Array<{ company?: string; domain: string; missing?: string[]; extras?: Record<string, string> }> };
+  const m = (meta || {}) as { columns?: LeadAccountColumn[]; googleSheet?: LeadGoogleSheetMeta | null; updatedAt?: string | null; totals?: { uploaded?: number; net?: number; uniqueDomains?: number }; manualDnc?: string[]; primaryDomains?: string[]; stats?: { dnc?: number }; hiddenDefaultKeys?: string[]; columnsOutsideFormat?: string[]; rejectedRows?: Array<{ company?: string; domain: string; missing?: string[]; extras?: Record<string, string> }> };
   const primaryDomains = (m.primaryDomains || []).map((d) => d.toLowerCase()).filter(Boolean);
   const pinned = new Set(primaryDomains);
   const groups: LeadAccountGroup[] = groupAccountRows(items).map((members) => {
@@ -2481,6 +2483,7 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
     updatedAt: m.updatedAt ?? null,
     dncCount: m.stats?.dnc || 0,
     hiddenDefaultKeys: m.hiddenDefaultKeys || [],
+    columnsOutsideFormat: m.columnsOutsideFormat || [],
     rejectedRows: (m.rejectedRows || []).map((r) => ({ company: r.company || r.domain, domain: r.domain, missing: Array.isArray(r.missing) ? r.missing : [], extras: r.extras || {} })),
     syncError: "",
     processing: !!(m as { processing?: boolean }).processing,
@@ -3493,6 +3496,17 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   return (
     <div className="space-y-4">
       <section>
+        {/* Says why a header in somebody's file is not on screen. The Required Format is
+            the contract; a column outside it is not imported, and being told beats
+            hunting for a column that silently never arrived. */}
+        {(data?.columnsOutsideFormat?.length || 0) > 0 && (
+          <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[12px] text-amber-900">
+            <b>{data!.columnsOutsideFormat!.length}</b> column{data!.columnsOutsideFormat!.length === 1 ? "" : "s"} in the uploaded file {data!.columnsOutsideFormat!.length === 1 ? "was" : "were"} not imported — not part of the required format:{" "}
+            <span className="font-semibold">{data!.columnsOutsideFormat!.join(", ")}</span>.
+            <span className="text-amber-700"> Add them in Required Format if they belong, then re-sync.</span>
+          </div>
+        )}
+
         <div className="flex items-end justify-between gap-3 flex-wrap mb-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
