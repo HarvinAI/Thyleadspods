@@ -75,7 +75,10 @@ async function tokenCall(path: string, body: Record<string, unknown>): Promise<T
       cache: "no-store",
     });
     const j = (await res.json().catch(() => null)) as TokenResponse | null;
-    return res.ok ? j : null;
+    // A failure body carries the reason; returning null threw it away and left every
+    // caller guessing.
+    if (!res.ok) return j?.message ? ({ message: j.message } as TokenResponse) : null;
+    return j;
   } catch { return null; }
 }
 
@@ -83,7 +86,12 @@ async function tokenCall(path: string, body: Record<string, unknown>): Promise<T
 export async function exchangeCode(code: string, email: string, linkedBy: string): Promise<{ ok: boolean; error?: string }> {
   if (!oauthConfigured()) return { ok: false, error: "Browser calling is not configured." };
   const t = await tokenCall("/oauth/token/", { code });
-  if (!t?.access_token) return { ok: false, error: "That authorisation could not be completed." };
+  if (!t?.access_token) {
+    // The platform's own wording, carried through. "That could not be completed" told
+    // nobody anything — an expired code, a mismatched redirect and a rejected app all
+    // looked identical, and the page said nothing at all.
+    return { ok: false, error: t?.message || "The calling platform rejected the authorisation." };
+  }
   await connectDB();
   await DialerIdentity.updateOne(
     { email: email.toLowerCase() },

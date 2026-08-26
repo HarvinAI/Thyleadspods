@@ -23,11 +23,12 @@ export async function GET(req: NextRequest) {
     actor = String(parsed.actor || "");
   } catch { /* an unreadable state simply means we cannot attribute it */ }
 
-  const back = (status: string) => NextResponse.redirect(`${publicOrigin(req)}/dialer?calling=${status}`);
+  const back = (status: string, why = "") =>
+    NextResponse.redirect(`${publicOrigin(req)}/dialer?calling=${status}${why ? `&why=${encodeURIComponent(why.slice(0, 160))}` : ""}`);
 
   if (!code) return back("declined");
   if (!email) return back("noemail");
 
   const res = await exchangeCode(code, email, actor);
-  return back(res.ok ? "connected" : "failed");
+  return back(res.ok ? "connected" : "failed", res.ok ? "" : (res.error || ""));
 }
