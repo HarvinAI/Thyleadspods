@@ -108,12 +108,28 @@ export async function GET(req: NextRequest) {
   const client = scope.scope === "client" ? scope.client : (sp.get("client") || "").trim();
 
   if (!source) {
-    const [meetingClients, projects, liveClients] = await Promise.all([
+    const [meetingClients, projects, liveClients, labelRows] = await Promise.all([
       MasterMeeting.distinct("clientName", { contactNumber: { $nin: ["", null] } }) as Promise<string[]>,
       Project.find({}).select("id clientName").lean<Array<{ id: string; clientName?: string }>>(),
       // The Client Projects that are current and this person's to see.
       clientOptionsFor(scope.scope === "client" ? scope.client : "", sp.get("actor") || "").catch((): string[] => []),
+      MasterMeeting.aggregate<{ _id: string; n: number }>([
+        { $match: { contactNumber: { $nin: ["", null] } } },
+        { $group: { _id: "$clientName", n: { $sum: 1 } } },
+        { $sort: { n: -1 } },
+      ]).catch(() => [] as Array<{ _id: string; n: number }>),
     ]);
+    // Spellings of one client collapse into one label — see fromMeetings for why there
+    // are three of Clevertap and two of Xflow.
+    const merged = new Map<string, { name: string; count: number }>();
+    for (const r of labelRows) {
+      const name = String(r._id || "").trim();
+      if (!name) continue;
+      const k = name.toLowerCase();
+      const hit = merged.get(k);
+      if (hit) hit.count += r.n; else merged.set(k, { name, count: r.n });
+    }
+    const labelCounts = Array.from(merged.values()).sort((a, b) => b.count - a.count);
     // A phone column is either present in a client's imported leads or it is not; checking
     // one document per project is enough to know which.
     const sample = await LeadsSheet.findOne({ "rows.0": { $exists: true } }).select("rows").lean<{ rows?: Array<{ extras?: Record<string, string> }> } | null>();
@@ -138,6 +154,13 @@ export async function GET(req: NextRequest) {
           // "XFlow" — so those clients simply vanished from the picker with no explanation.
           // Better to offer the client and come back empty than to pretend it is not there.
           clients: liveClients,
+          // Every label that actually has a contact behind it, with its count.
+          //
+          // Meeting records are labelled by hand and do not always carry the project's
+          // name: Xflow TP's and Xflow ITES's contacts are filed under "XFlow", CT C4S's
+          // under "Clevertap". Without this the importer could only say "nothing here",
+          // which is true of the name and false of the data.
+          labels: scope.scope === "client" ? [] : labelCounts,
           note: "Contacts you've already met — these carry a phone number, role and company.",
         },
         {
