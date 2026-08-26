@@ -8,6 +8,6 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const scope = await resolveDialerScope(req.nextUrl.searchParams.get("actor") || "", "");
   if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
-  const clients = await clientOptionsFor(scope.scope === "client" ? scope.client : "").catch((): string[] => []);
+  const clients = await clientOptionsFor(scope.scope === "client" ? scope.client : "", req.nextUrl.searchParams.get("actor") || "").catch((): string[] => []);
   return NextResponse.json({ clients });
 }

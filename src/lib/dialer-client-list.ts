@@ -10,7 +10,9 @@ import { AGENCY_PROJECTS } from "@/lib/agency-scope";
  * "Awign Audit", "Awign-Audit", "BlueDove", "Bluedove"), which made the picker useless for
  * the one job it has.
  */
-export async function clientOptionsFor(scopedClient: string): Promise<string[]> {
+// The actor is taken for signature parity with the stage branch, which scopes
+// projects per-tenant; here every agency project is in scope.
+export async function clientOptionsFor(scopedClient: string, _actor: string): Promise<string[]> {
   // A client login has exactly one answer, and it is not a choice.
   if (scopedClient) return [scopedClient];
   await connectDB();
