@@ -476,7 +476,7 @@ export function InboxConversation({
                   {others.map((e, i) => (
                     <span key={e}>
                       {i > 0 && ", "}
-                      <a href={`mailto:${e}`} className="hover:text-[#6800FF]">{e}</a>
+                      <a href={`mailto:${e}`} className="hover:text-[#C94C1E]">{e}</a>
                     </span>
                   ))}
                 </p>
