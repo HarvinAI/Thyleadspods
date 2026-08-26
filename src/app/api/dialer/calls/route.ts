@@ -6,6 +6,7 @@ import { ownersForCalls } from "@/lib/dialer-owners";
 import { namesByNumber, numberKey } from "@/lib/dialer-contacts";
 import { identifyNumbers } from "@/lib/dialer-lookup";
 import { notesForCalls } from "@/lib/dialer-call-notes";
+import { clientOptionsFor } from "@/lib/dialer-client-list";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 
 export const dynamic = "force-dynamic";
@@ -78,7 +79,7 @@ export async function GET(req: NextRequest) {
     // a name if one was supplied at dial time, which for anything inbound is never.
     identifyNumbers(res.data.results.map((c) => c.candidate_number || "")).catch((): Record<string, { name: string; company: string; role: string }> => ({})),
     // The wrap-up the caller left after hanging up, matched back by number and time.
-    notesForCalls(res.data.results, parseDialerTs).catch((): Record<string, { rating: number; notes: string; memberName: string; memberEmail: string }> => ({})),
+    notesForCalls(res.data.results, parseDialerTs).catch((): Record<string, { rating: number; notes: string; memberName: string; memberEmail: string; client: string }> => ({})),
   ]);
   // A grant can pin somebody to one line of a shared seat. The platform filters by seat,
   // not by number, so the narrowing happens here — two people on the same line see the
@@ -113,15 +114,26 @@ export async function GET(req: NextRequest) {
         // The seat the platform saw, kept for reference; the member is who actually called.
         creatorName: names[key] || "",
         // A client chosen on this exact call wins over one inferred from the number.
-        client: chosen[String(c.call_id || c.id || "")] || clientFor(clients, c.candidate_number || ""),
-        memberEmail: owner?.email || "",
-        memberName: owner?.name || "",
+        // Chosen on this call, then said at hang-up, then inferred from where the number
+        // was imported — most specific answer first.
+        client: chosen[String(c.call_id || c.id || "")]
+          || callNotes[String(c.call_id || c.id || "")]?.client
+          || clientFor(clients, c.candidate_number || ""),
+        // Falls back to the platform's seat when nobody was recorded, exactly as the
+        // dashboard does. Without the fallback the two disagreed: the dashboard counted
+        // five calls for Krishna while filtering the log by him found none, because the
+        // log left those rows blank rather than saying who the platform thought made them.
+        // It is a guess either way — the Member dropdown is how it gets corrected.
+        memberEmail: owner?.email || key,
+        memberName: owner?.name || names[key] || "",
         note: callNotes[String(c.call_id || c.id || "")] || null,
       };
   });
 
+  const clientOptions = await clientOptionsFor(scope.scope === "client" ? scope.client : "").catch((): string[] => []);
+
   if (!scope.client) {
-    return NextResponse.json({ configured: true, count: res.data.count, hasMore: !!res.data.next, calls: enriched });
+    return NextResponse.json({ configured: true, count: res.data.count, hasMore: !!res.data.next, calls: enriched, clients: clientOptions });
   }
 
   // Only this client's calls, paged here because the filter happened here.
@@ -134,6 +146,7 @@ export async function GET(req: NextRequest) {
     count: mine.length,
     hasMore: start + pageSize < mine.length,
     calls: mine.slice(start, start + pageSize),
+    clients: clientOptions,
   });
 }
 

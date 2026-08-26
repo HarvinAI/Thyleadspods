@@ -896,7 +896,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
       const r = await fetch(`/api/dialer/calls?${qs}${scopeQs}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Couldn't load call logs"); setCalls([]); }
-      else { setCalls(j.calls || []); setCount(j.count || 0); }
+      else { setCalls(j.calls || []); setCount(j.count || 0); if (Array.isArray(j.clients)) setClients(j.clients); }
     } catch { setError("Network error"); } finally { setLoading(false); }
   }, [page, actorEmail, scopeQs, range, from, to]);
   useEffect(() => { void load(); }, [load]);
@@ -909,10 +909,6 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
     fetch(`/api/dialer/members?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((j) => setMembers(j.members || []))
-      .catch(() => undefined);
-    fetch(`/api/dialer/importable?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" })
-      .then((r) => r.json())
-      .then((j) => setClients(((j.sources || []).find((x: { key: string }) => x.key === "meetings")?.clients) || []))
       .catch(() => undefined);
   }, [actorEmail]);
 
@@ -1025,9 +1021,19 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
         <span className="text-[11.5px] text-slate-500">
           Showing <span className="font-semibold text-slate-700">{visible.length.toLocaleString()}</span>{count ? ` of ${count.toLocaleString()}` : ""}
         </span>
-        {/* The same three questions the dashboard asks, plus everything — a call log is
-            still the place you go looking for something from last month. */}
-        <span className="inline-flex items-center gap-1">
+        <select
+          value={memberFilter}
+          onChange={(e) => setMemberFilter(e.target.value)}
+          title="Show only one person's calls"
+          className={`px-2.5 py-1.5 text-[12.5px] font-medium border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 ${
+            memberFilter ? "text-[#6800FF] border-[#6800FF]/40 bg-[#F0E6FF]" : "text-slate-700 border-slate-200 bg-white"
+          }`}>
+          <option value="">All members</option>
+          {callers.map((c) => <option key={c.email} value={c.email}>{c.name}</option>)}
+        </select>
+        {/* The date buttons sit where the dashboard's do — right-hand side, same order —
+            so moving between the two tabs does not move the controls under the cursor. */}
+        <span className="ml-auto inline-flex items-center gap-1">
           {([["all", "All time"], ["today", "Today"], ["yesterday", "Yesterday"], ["custom", "Custom"]] as const).map(([key, label]) => (
             <button key={key} onClick={() => { setRange(key); setPage(1); }}
               className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${
@@ -1045,17 +1051,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
             </span>
           )}
         </span>
-        <select
-          value={memberFilter}
-          onChange={(e) => setMemberFilter(e.target.value)}
-          title="Show only one person's calls"
-          className={`px-2.5 py-1.5 text-[12.5px] font-medium border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 ${
-            memberFilter ? "text-[#6800FF] border-[#6800FF]/40 bg-[#F0E6FF]" : "text-slate-700 border-slate-200 bg-white"
-          }`}>
-          <option value="">All members</option>
-          {callers.map((c) => <option key={c.email} value={c.email}>{c.name}</option>)}
-        </select>
-        <button onClick={() => void load()} className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+        <button onClick={() => void load()} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
           <RefreshCw size={12} /> Refresh
         </button>
       </div>

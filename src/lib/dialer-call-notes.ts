@@ -14,7 +14,7 @@ import { numberKey } from "@/lib/dialer-contacts";
 /** Wide enough to cover a long call plus the time spent writing the note afterwards. */
 const WINDOW_MS = 60 * 60_000;
 
-export type CallNoteRef = { rating: number; notes: string; memberName: string; memberEmail: string };
+export type CallNoteRef = { rating: number; notes: string; memberName: string; memberEmail: string; client: string };
 
 export async function notesForCalls(
   calls: Array<{ call_id?: string | null; id?: number; candidate_number?: string | null; call_start_time?: string | null }>,
@@ -28,7 +28,7 @@ export async function notesForCalls(
   const rows = await DialerCallFeedback.find({ number: { $in: keys } })
     .sort({ at: -1 })
     .limit(2000)
-    .lean<Array<{ number: string; memberEmail: string; memberName?: string; rating?: number; notes?: string; at?: Date }>>()
+    .lean<Array<{ number: string; memberEmail: string; memberName?: string; rating?: number; notes?: string; client?: string; at?: Date }>>()
     .catch(() => []);
   if (rows.length === 0) return {};
 
@@ -68,6 +68,7 @@ export async function notesForCalls(
       notes: best.row.notes || "",
       memberName: best.row.memberName || best.row.memberEmail.split("@")[0],
       memberEmail: best.row.memberEmail,
+      client: best.row.client || "",
     };
   }
   return out;
