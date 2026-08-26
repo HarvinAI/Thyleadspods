@@ -137,6 +137,22 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
   // page is then that colleague's, which the page has to say out loud — a call log with
   // somebody else's calls in it and no explanation is worse than an empty one.
   const [viewing, setViewing] = useState<{ seat: string; name: string; canCall?: boolean } | null>(null);
+  // What came back from authorising browser calling.
+  //
+  // The callback has always redirected here with a status and, when it failed, a reason —
+  // and nothing read either. Accepting the consent screen and landing on an unchanged
+  // badge was the entire feedback, whether it had worked, been declined, or been refused.
+  const [callingResult, setCallingResult] = useState<{ status: string; why: string } | null>(null);
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const status = p.get("calling");
+    if (!status) return;
+    setCallingResult({ status, why: p.get("why") || "" });
+    // Cleared from the address bar so a refresh does not replay it.
+    p.delete("calling"); p.delete("why");
+    const rest = p.toString();
+    window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
+  }, []);
   // Appended to every read so the server knows which client is being asked about; it
   // still decides whether that is allowed.
   const scopeQs = client ? `&client=${encodeURIComponent(client)}` : "";
@@ -196,6 +212,28 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
       </div>
 
       {configured === false && <NotConnected />}
+
+      {callingResult && (() => {
+        const good = callingResult.status === "connected";
+        const text = good
+          ? "Browser calling is connected. Calls will play in this browser."
+          : callingResult.status === "declined"
+            ? "You declined the authorisation, so browser calling is still off."
+            : callingResult.status === "noemail"
+              ? "The calling platform did not say which account was authorised, so nothing could be saved. Try again and pick an account on the consent screen."
+              : `Browser calling could not be connected.${callingResult.why ? ` ${callingResult.why}` : ""}`;
+        return (
+          <div className={`rounded-xl border px-4 py-2.5 flex items-start gap-2 text-[12.5px] ${
+            good ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-200 bg-amber-50 text-amber-900"
+          }`}>
+            {good ? <Headphones size={14} className="shrink-0 mt-px" /> : <AlertTriangle size={14} className="shrink-0 mt-px" />}
+            <span>{text}</span>
+            <button onClick={() => setCallingResult(null)} className="ml-auto text-slate-400 hover:text-slate-600" aria-label="Dismiss">
+              <X size={13} />
+            </button>
+          </div>
+        );
+      })()}
 
       {viewing && (
         <div className={`rounded-xl border px-4 py-2.5 flex items-center gap-2 text-[12.5px] ${
