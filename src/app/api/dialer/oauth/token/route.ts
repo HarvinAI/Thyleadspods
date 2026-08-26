@@ -21,7 +21,11 @@ export async function GET(req: NextRequest) {
   if (!identity) return NextResponse.json({ configured: true, connected: false });
 
   const t = await accessTokenFor(identity.email);
-  if (!t?.token) return NextResponse.json({ configured: true, connected: false, email: identity.email });
+  // Linked, but the authorisation no longer works. Said plainly so the badge can ask for a
+  // reconnect rather than offering a retry that cannot succeed.
+  if (!t?.token) {
+    return NextResponse.json({ configured: true, connected: false, needsReconnect: true, email: identity.email });
+  }
 
   return NextResponse.json({
     configured: true,
