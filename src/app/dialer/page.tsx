@@ -542,9 +542,9 @@ function NoteCell({ call, actorEmail, editable, onSaved }: {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") void save(); if (e.key === "Escape") setOpen(false); }}
           placeholder="How did it go?"
-          className="w-44 px-1.5 py-0.5 text-[12px] border border-[#6800FF]/40 rounded-md focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20"
+          className="w-44 px-1.5 py-0.5 text-[12px] border border-[#C94C1E]/40 rounded-md focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
         />
-        <button onClick={() => void save()} disabled={saving} className="text-[11.5px] font-semibold text-[#6800FF] disabled:opacity-40">
+        <button onClick={() => void save()} disabled={saving} className="text-[11.5px] font-semibold text-[#C94C1E] disabled:opacity-40">
           {saving ? "…" : "Save"}
         </button>
         <button onClick={() => setOpen(false)} className="text-[11.5px] text-slate-400">Cancel</button>
@@ -555,7 +555,7 @@ function NoteCell({ call, actorEmail, editable, onSaved }: {
   if (!has) {
     if (!editable) return <span className="text-slate-300">—</span>;
     return (
-      <button onClick={start} className="text-[12px] text-slate-400 hover:text-[#6800FF] inline-flex items-center gap-1">
+      <button onClick={start} className="text-[12px] text-slate-400 hover:text-[#C94C1E] inline-flex items-center gap-1">
         <Plus size={11} /> Add
       </button>
     );
@@ -572,7 +572,7 @@ function NoteCell({ call, actorEmail, editable, onSaved }: {
       {note?.notes && <span className="text-[12px] text-slate-600 truncate">{note.notes}</span>}
       {editable && (
         <button onClick={start} title="Edit this note"
-          className="p-0.5 rounded text-slate-300 opacity-0 group-hover:opacity-100 hover:text-[#6800FF] shrink-0">
+          className="p-0.5 rounded text-slate-300 opacity-0 group-hover:opacity-100 hover:text-[#C94C1E] shrink-0">
           <Pencil size={11} />
         </button>
       )}
@@ -1031,7 +1031,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
           {([["all", "All time"], ["today", "Today"], ["yesterday", "Yesterday"], ["custom", "Custom"]] as const).map(([key, label]) => (
             <button key={key} onClick={() => { setRange(key); setPage(1); }}
               className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${
-                range === key ? "text-[#6800FF] border-[#6800FF]/40 bg-[#F0E6FF]" : "text-slate-600 border-slate-200 bg-white hover:bg-slate-50"
+                range === key ? "text-[#C94C1E] border-[#C94C1E]/40 bg-[#FEF3EE]" : "text-slate-600 border-slate-200 bg-white hover:bg-slate-50"
               }`}>
               {label}
             </button>
@@ -2952,7 +2952,7 @@ function NumbersTab({ actorEmail }: { actorEmail: string }) {
           <div className="relative">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search"
-              className="pl-8 pr-3 py-1.5 w-64 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20" />
+              className="pl-8 pr-3 py-1.5 w-64 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20" />
           </div>
           <button onClick={() => void load()} title="Refresh"
             className="ml-auto p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50">
@@ -2976,7 +2976,7 @@ function NumbersTab({ actorEmail }: { actorEmail: string }) {
                   return (
                   <tr key={n.virtual_number_id || n.number} className="hover:bg-slate-50">
                     <td className="px-3 py-2.5 text-slate-600">{n.region || "—"}</td>
-                    <td className="px-3 py-2.5 font-semibold text-[#6800FF]">{n.name || "—"}</td>
+                    <td className="px-3 py-2.5 font-semibold text-[#C94C1E]">{n.name || "—"}</td>
                     <td className="px-3 py-2.5 text-slate-800 font-mono">{n.country_code || ""} {n.number}</td>
                     <td className="px-3 py-2.5 text-slate-600">{n.location || "—"}</td>
                     <td className="px-3 py-2.5">
