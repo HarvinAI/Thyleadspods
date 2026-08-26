@@ -17,6 +17,7 @@ import CampaignSetupWizard, { type LeadInput } from "@/components/client/campaig
 import { defaultCampaignName } from "@/lib/campaign-naming";
 import FlipStats from "@/components/flip-stats";
 import { LEAD_STAGES, stageLabel } from "@/lib/lead-stages";
+import { looksNumericColumn, valuesAreNumeric } from "@/lib/numeric-columns";
 
 const STAGE_ACCENT: Record<string, string> = {
   amber: "bg-amber-100 text-amber-700 ring-amber-200",
@@ -670,7 +671,13 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   }, []);
 
   const accountFilterGroups = useMemo<AccountFilterGroup[]>(() => accountColumns.map((c) => {
-    if (c.type === "number") {
+    // A quantity gets a range, whatever type was recorded against it. Columns surfaced
+    // from the Required Format are stored as text regardless of what they hold, so
+    // trusting the type alone left Employee Count and MAU offering a tick-list of every
+    // distinct number in the file.
+    const numericByName = looksNumericColumn(c.label || c.key)
+      && valuesAreNumeric((acctDistinct[c.key] || new Map<string, number>()).keys());
+    if (c.type === "number" || numericByName) {
       const range = acctNumFilters[c.key] || { min: "", max: "" };
       return {
         key: `acctnum:${c.key}`, label: c.label, kind: "range", icon: "number",
@@ -972,7 +979,51 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
 
       {!hideStats && (
       <FlipStats kind="leads" projectId={projectId} actor={actorEmail}>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
+          {/* Total first, badged the way Accounts is.
+              The four cards after it describe the pipeline, which only starts once an
+              account is verified — so they never add up to the lead count, and the
+              difference used to be explained in a paragraph nobody could parse. Stating
+              the total and splitting it verified / not verified says the same thing in
+              the shape people already read on the Accounts tab. */}
+          {(() => {
+            const totalLeads = rows.length;
+            const verifiedLeads = rows.filter((r) => r.accountVerified).length;
+            const waiting = Math.max(0, totalLeads - verifiedLeads);
+            const on = stageFilter === "all";
+            return (
+              <button
+                onClick={() => setStageFilter("all")}
+                title="Every lead in this project"
+                className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-all ${on ? "border-[#6800FF] ring-2 ring-[#6800FF]/15" : "border-slate-200 hover:border-slate-300"}`}
+              >
+                <div className="flex items-start justify-between">
+                  <span className="w-8 h-8 rounded-md flex items-center justify-center bg-slate-100 text-slate-600"><Users size={15} /></span>
+                </div>
+                <p className="text-[26px] font-bold text-slate-900 mt-2 tabular-nums leading-none">{totalLeads.toLocaleString()}</p>
+                <p className="text-[11.5px] font-semibold text-slate-500 mt-1">Total leads</p>
+                <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+                  <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700">
+                    <BadgeCheck size={10} /> {verifiedLeads.toLocaleString()} verified
+                  </span>
+                  {waiting > 0 && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => { e.stopPropagation(); setStageFilter(stageFilter === "pre_pipeline" ? "all" : "pre_pipeline"); }}
+                      onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); setStageFilter(stageFilter === "pre_pipeline" ? "all" : "pre_pipeline"); } }}
+                      title="Their account is not verified yet, so the pipeline has not started for them"
+                      className={`inline-flex items-center gap-1 text-[10.5px] font-semibold px-1 rounded cursor-pointer ${
+                        stageFilter === "pre_pipeline" ? "text-[#6800FF] bg-[#6800FF]/10" : "text-slate-500 hover:text-slate-700"
+                      }`}
+                    >
+                      {waiting.toLocaleString()} not verified
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })()}
           {LEAD_CARDS.map((card) => {
             const value = data?.stageCounts?.[card.key] ?? 0;
             const pct = rows.length ? Math.round((value / rows.length) * 100) : 0;
@@ -1000,26 +1051,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       </FlipStats>
       )}
 
-      {/* The cards describe the pipeline, which starts at account verification — so a lead
-          whose account is not verified yet belongs to none of them, and the four totals
-          come up short of the lead count. Rather than leave that difference unexplained,
-          it is named and can be listed. */}
-      {!hideStats && (data?.stageCounts?.pre_pipeline ?? 0) > 0 && (() => {
-        const n = data?.stageCounts?.pre_pipeline ?? 0;
-        const on = stageFilter === "pre_pipeline";
-        return (
-          <button
-            onClick={() => setStageFilter(on ? "all" : "pre_pipeline")}
-            className={`w-full text-left flex items-center gap-2 px-3.5 py-2 rounded-xl border text-[12px] transition-colors ${on ? "border-[#6800FF] bg-[#6800FF]/5 text-[#6800FF]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}
-          >
-            <AlertTriangle size={13} className="shrink-0" />
-            <span>
-              <b className="tabular-nums">{n.toLocaleString()}</b> lead{n === 1 ? "" : "s"} not in any stage yet — their account is not verified, so the pipeline has not started for them.
-            </span>
-            <span className="ml-auto font-semibold shrink-0">{on ? "Show all" : "Show these"}</span>
-          </button>
-        );
-      })()}
+
 
     <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
       <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">

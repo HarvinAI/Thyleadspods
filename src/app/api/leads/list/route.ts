@@ -18,7 +18,7 @@ import { isApiKeyConfigured } from "@/lib/google-sheets";
 import { clientOwnsProject } from "@/lib/portal-access";
 import { runOnce } from "@/lib/background-sync";
 import { loadMasterLeadsCache, masterLeadsSyncKey, syncMasterLeads } from "@/lib/master-leads-sync";
-import { requiredFormatLeadColumns, mergeFormatIntoColumns, excludedFormatKeys, dropExcludedColumns } from "@/lib/lead-format-columns";
+import { requiredFormatLeadColumns, mergeFormatIntoColumns, excludedFormatKeys, dropExcludedColumns, restrictToFormat, columnsOutsideFormat } from "@/lib/lead-format-columns";
 
 const LEADS_SYNC_TTL_MS = 60_000;
 import { defaultLeadColumns, mergeWithDefaults, sortForDisplay, applyColumnOrder, canonicalizeLeadColumns, type LeadColumn } from "@/lib/leads-columns";
@@ -333,7 +333,10 @@ export async function GET(req: NextRequest) {
   // anything the format omits, which is right for stray file headers but wrong for a
   // deliberate exclusion — those came back every time as permanently "unmapped".
   const excluded = await excludedFormatKeys(projectId, "leads").catch(() => new Set<string>());
-  const kept = dropExcludedColumns(merged as Array<{ key: string; label?: string }>, excluded) as typeof canonColumns;
+  const afterUntick = dropExcludedColumns(merged as Array<{ key: string; label?: string }>, excluded) as typeof canonColumns;
+  // Only what the Required Format asks for — the same contract the Accounts tab keeps.
+  const kept = restrictToFormat(afterUntick as Array<{ key: string; label?: string }>, formatCols) as typeof canonColumns;
+  const leadsOutsideFormat = columnsOutsideFormat(afterUntick as Array<{ key: string; label?: string }>, formatCols);
   // A column surfaced from the format has no sourceHeader, which the table renders as
   // "unmapped". If the rows already carry values for it the data plainly did resolve, so
   // flagging it would send the user off renaming sheet headers to fix nothing.
@@ -377,6 +380,9 @@ export async function GET(req: NextRequest) {
     source: snapshot.source || "upload",
     googleSheet: gsOut,
     columns,
+    // Headers that arrived but are not in the Required Format, so the table can say why
+    // they are missing rather than leaving somebody to wonder.
+    columnsOutsideFormat: leadsOutsideFormat,
     accountColumns,
     hiddenDefaultKeys: snapshot.hiddenDefaultKeys || [],
     columnOrder: snapshot.columnOrder || [],

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { excludedFormatKeys, dropExcludedColumns } from "@/lib/lead-format-columns";
+import { excludedFormatKeys, dropExcludedColumns, requiredFormatColumns, restrictToFormat, columnsOutsideFormat } from "@/lib/lead-format-columns";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
@@ -267,8 +267,16 @@ export async function GET(req: NextRequest) {
     // Same rule as the Leads tab: a column unticked in "Required Format" is a decision,
     // so it does not come back as an empty column here either.
     const excludedAcctCols = await excludedFormatKeys(projectId, "accounts").catch(() => new Set<string>());
-    out.columns = dropExcludedColumns((meta?.columns || []) as Array<{ key: string; label?: string }>, excludedAcctCols)
+    // The format is per-client (see client-column-presets), so the name has to be looked
+    // up rather than assumed from the project id.
+    const proj = await Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string } | null>().catch(() => null);
+    const acctFormat = await requiredFormatColumns(projectId, proj?.clientName || "", "accounts").catch(() => []);
+    const afterUntick = dropExcludedColumns((meta?.columns || []) as Array<{ key: string; label?: string }>, excludedAcctCols);
+    // The Required Format is the contract: a header outside it is not shown, and is
+    // reported so the person who uploaded it learns why.
+    out.columns = restrictToFormat(afterUntick, acctFormat)
       .map((c) => { const col = c as { custom?: boolean; sourceHeader?: string }; return { ...col, custom: !!col.custom && !col.sourceHeader }; });
+    out.columnsOutsideFormat = columnsOutsideFormat(afterUntick, acctFormat);
     out.googleSheet = meta?.googleSheet?.spreadsheetId ? meta.googleSheet : null;
     out.source = meta?.source || "upload";
     out.updatedAt = meta?.updatedAt ? new Date(meta.updatedAt).toISOString() : null;

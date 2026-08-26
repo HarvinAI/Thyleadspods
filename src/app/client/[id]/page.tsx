@@ -3416,11 +3416,9 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
               <h2 className="text-[18px] font-bold text-slate-900">{verifiedOnly ? "Verified Accounts" : "Accounts"}</h2>
               <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 rounded">{stats.total.toLocaleString()}</span>
             </div>
+            {/* The count and the verified badge already sit beside the heading; repeating
+                them as a sentence underneath said nothing the numbers had not. */}
             <p className="text-[11.5px] text-slate-500 mt-0.5">
-              {verifiedOnly ? "Admin-verified accounts for this client" : "All accounts in this project"}
-              {!verifiedOnly && stats.verified > 0 && (
-                <span className="ml-2 inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700"><BadgeCheck size={9} /> {stats.verified.toLocaleString()} verified</span>
-              )}
               {!importOnly && data?.googleSheet && (
                 <span className="ml-2 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#6800FF]">
                   <Link2 size={9} /> {data.googleSheet.tabTitle}
