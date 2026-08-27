@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import MasterMeeting from "@/lib/models/master-meeting";
+import ClientDetail from "@/lib/models/client-detail";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import Project from "@/lib/models/project";
 import { toE164 } from "@/lib/dialer-number";
@@ -56,40 +57,88 @@ function unswap(name: string, role: string): { name: string; role: string } {
   return nameIsTitle && !roleIsTitle && role.trim() ? { name: role, role: name } : { name, role };
 }
 
-async function fromMeetings(clientName: string): Promise<Row[]> {
-  const q: Record<string, unknown> = { contactNumber: { $nin: ["", null] } };
-  // Matched without regard to case or surrounding space.
-  //
-  // The same client has been typed several ways over the years — "CleverTap" 97 times,
-  // "Clevertap" 458, "clevertap" 5; likewise MYND/Mynd, XFlow/Xflow, VWO/Vwo. An exact
-  // match returned one spelling's contacts and silently dropped the rest, and the import
-  // list showed the variants as if they were different clients.
-  if (clientName) {
-    q.clientName = new RegExp(`^\\s*${clientName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i");
-  }
-  const rows = await MasterMeeting.find(q)
-    .select("clientName contactName contactTitle contactEmail contactNumber companyName")
-    .sort({ createdAt: -1 })
-    .limit(3000)
-    .lean<Array<{ clientName?: string; contactName?: string; contactTitle?: string; contactNumber?: string; companyName?: string }>>();
+type MeetingRow = {
+  clientName?: string; contactName?: string; contactTitle?: string;
+  contactNumber?: string; companyName?: string;
+};
 
+function toRow(r: MeetingRow, label: string): Row {
+  const fixed = unswap((r.contactName || "").trim(), (r.contactTitle || "").trim());
+  return {
+    name: fixed.name,
+    number: callable(r.contactNumber || ""),
+    role: fixed.role,
+    company: (r.companyName || "").trim(),
+    source: r.clientName || label,
+  };
+}
+
+/** Case- and space-insensitive exact match on a hand-typed label. */
+function label(name: string): RegExp {
+  return new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i");
+}
+
+/**
+ * The contacts a client can be called from, gathered from both places meetings live.
+ *
+ * There are two stores and they are not the same shape. Meeting Details — what the client
+ * tab actually shows — is per-project, keyed on projectId. The master sheet is a separate
+ * hand-labelled import keyed on a typed client name and nothing else.
+ *
+ * This used to read only the master sheet, which made it wrong in two ways at once. A
+ * client renamed since its records were imported no longer matched its own rows: CT C4S
+ * had 23 contacts sitting in its Meeting Details tab and the importer said "Nothing is
+ * filed under CT C4S", because the master sheet still says "Clevertap". And two clients
+ * whose records were typed under one label — Xflow TP and Xflow ITES, both filed as
+ * "XFlow" — could only ever be offered the merged pile.
+ *
+ * Reading the project first fixes both: projectId does not change when someone edits the
+ * client's name, and it separates two clients that share a label. The master sheet is
+ * still read, matched against the current name *and every name this client has been
+ * called before*, because it holds older records that never became project rows.
+ */
+async function fromMeetings(clientName: string, projectId: string): Promise<Row[]> {
+  const asked = clientName.trim();
+
+  const project = projectId
+    ? await Project.findOne({ id: projectId }).select("id clientName formerNames")
+        .lean<{ id: string; clientName?: string; formerNames?: string[] } | null>()
+    : asked
+      ? await Project.findOne({ clientName: label(asked) }).select("id clientName formerNames")
+          .lean<{ id: string; clientName?: string; formerNames?: string[] } | null>()
+      : null;
+
+  // Every name this client's records could be filed under.
+  const names = [...new Set([asked, project?.clientName || "", ...(project?.formerNames || [])]
+    .map((n) => n.trim()).filter(Boolean))];
+
+  const numbered = { contactNumber: { $nin: ["", null] } };
+  const [own, master] = await Promise.all([
+    project
+      ? ClientDetail.find({ projectId: project.id, ...numbered })
+          .select("clientName contactName contactTitle contactNumber companyName")
+          .sort({ createdAt: -1 }).limit(3000).lean<MeetingRow[]>()
+      : Promise.resolve([] as MeetingRow[]),
+    names.length
+      ? MasterMeeting.find({ clientName: { $in: names.map(label) }, ...numbered })
+          .select("clientName contactName contactTitle contactNumber companyName")
+          .sort({ createdAt: -1 }).limit(3000).lean<MeetingRow[]>()
+      : Promise.resolve([] as MeetingRow[]),
+  ]);
+
+  // The project's own rows are what the client sees in its Meeting Details tab, so where
+  // the same number appears in both, that is the version to keep.
   const seen = new Set<string>();
   const out: Row[] = [];
-  for (const r of rows) {
-    const number = callable(r.contactNumber || "");
-    if (!number || seen.has(number)) continue;
-    seen.add(number);
-    const fixed = unswap((r.contactName || "").trim(), (r.contactTitle || "").trim());
-    out.push({
-      name: fixed.name,
-      number,
-      role: fixed.role,
-      company: (r.companyName || "").trim(),
-      source: r.clientName || "",
-    });
+  for (const r of [...own, ...master]) {
+    const row = toRow(r, project?.clientName || asked);
+    if (!row.number || seen.has(row.number)) continue;
+    seen.add(row.number);
+    out.push(row);
   }
   return out;
 }
+
 
 /**
  * How many callable contacts each source can offer.
@@ -189,6 +238,9 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const rows = await fromMeetings(client);
+  // The client-specific dialer knows exactly which project it is on; the main dialer
+  // passes a name and the lookup resolves it.
+  const projectId = scope.scope === "client" ? scope.projectId : (sp.get("projectId") || "").trim();
+  const rows = await fromMeetings(client, projectId);
   return NextResponse.json({ rows, count: rows.length });
 }

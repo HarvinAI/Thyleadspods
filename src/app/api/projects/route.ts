@@ -93,7 +93,19 @@ export async function PATCH(req: NextRequest) {
     unpinned = [...was].filter((x) => !now.has(x));
   }
 
-  const project = await Project.findOneAndUpdate({ id }, { $set: data }, { new: true }).lean<ProjectDoc>();
+  // A rename leaves the old name behind on everything imported under it — the master
+  // meeting sheet is labelled by hand and keys on the name alone, so renaming a client
+  // used to cut it off from its own contacts. Keep the trail so lookups can follow it.
+  const rename: Record<string, unknown> = {};
+  if (data && typeof data.clientName === "string" && data.clientName.trim()) {
+    const before = await Project.findOne({ id }).select("clientName formerNames")
+      .lean<{ clientName?: string; formerNames?: string[] } | null>();
+    const was = (before?.clientName || "").trim();
+    const now = data.clientName.trim();
+    if (was && was.toLowerCase() !== now.toLowerCase()) rename.$addToSet = { formerNames: was };
+  }
+
+  const project = await Project.findOneAndUpdate({ id }, { $set: data, ...rename }, { new: true }).lean<ProjectDoc>();
   for (const cid of unpinned) {
     void removeImportedTemplatesForCampaign(id, cid).catch(() => undefined);
   }
