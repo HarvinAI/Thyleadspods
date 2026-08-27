@@ -6,6 +6,15 @@ const ProjectSchema = new Schema({
   id: { type: String, required: true, unique: true },
   clientId: { type: String, required: true },
   clientName: { type: String, required: true },
+  /**
+   * Every name this client has been called before.
+   *
+   * A client can be renamed, and the records imported under the old name do not follow —
+   * the master meeting sheet is labelled by hand and keys on the name alone. Renaming
+   * "Clevertap" to "CT C4S" therefore made its own contacts unreachable from the client
+   * that owns them. Keeping the trail means a lookup can still find them.
+   */
+  formerNames: { type: [String], default: [] },
   assignedPod: { type: String, required: true },
   monthlyTargetExternal: { type: Number, default: 0 },
   weeklyTargetExternal: { type: Number, default: 0 },

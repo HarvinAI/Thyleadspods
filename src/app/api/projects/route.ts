@@ -57,7 +57,19 @@ export async function PATCH(req: NextRequest) {
   await connectDB();
   const { id, data } = await req.json();
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
-  const project = await Project.findOneAndUpdate({ id }, { $set: data }, { new: true }).lean<ProjectDoc>();
+  // A rename leaves the old name behind on everything imported under it — the master
+  // meeting sheet is labelled by hand and keys on the name alone, so renaming a client
+  // used to cut it off from its own contacts. Keep the trail so lookups can follow it.
+  const rename: Record<string, unknown> = {};
+  if (data && typeof data.clientName === "string" && data.clientName.trim()) {
+    const before = await Project.findOne({ id }).select("clientName formerNames")
+      .lean<{ clientName?: string; formerNames?: string[] } | null>();
+    const was = (before?.clientName || "").trim();
+    const now = data.clientName.trim();
+    if (was && was.toLowerCase() !== now.toLowerCase()) rename.$addToSet = { formerNames: was };
+  }
+
+  const project = await Project.findOneAndUpdate({ id }, { $set: data, ...rename }, { new: true }).lean<ProjectDoc>();
   if (!project) return NextResponse.json({ error: "not found" }, { status: 404 });
   const portal = await ensureClientPortalUser({ id: project.id, clientName: project.clientName, clientId: project.clientId }).catch(() => null);
   return NextResponse.json({ project, portalUser: portal });
