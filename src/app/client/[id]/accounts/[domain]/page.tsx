@@ -448,7 +448,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                 <div className="absolute right-0 mt-1 w-48 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-20">
                   <button onClick={refreshIntel} disabled={refreshingIntel} className="w-full flex items-center gap-2 px-3 py-2 text-[12.5px] text-slate-700 hover:bg-slate-50 disabled:opacity-60"><RefreshCw size={13} className={`text-slate-400 ${refreshingIntel ? "animate-spin" : ""}`} /> Refresh Intelligence</button>
                   <button onClick={exportReport} className="w-full flex items-center gap-2 px-3 py-2 text-[12.5px] text-slate-700 hover:bg-slate-50"><Download size={13} className="text-slate-400" /> Export Account Report</button>
-                  <button onClick={() => { setActionsOpen(false); setTab("notes"); }} className="w-full flex items-center gap-2 px-3 py-2 text-[12.5px] text-slate-700 hover:bg-slate-50"><StickyNote size={13} className="text-slate-400" /> Add Note</button>
+                  <button onClick={() => { setActionsOpen(false); setTab("notes"); setNoteOpen(true); }} className="w-full flex items-center gap-2 px-3 py-2 text-[12.5px] text-slate-700 hover:bg-slate-50"><StickyNote size={13} className="text-slate-400" /> Add Note</button>
                 </div>
               )}
             </div>
@@ -608,7 +608,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                   )}
                   <button onClick={exportReport} className="w-full flex items-center gap-2 px-2.5 py-2 text-[12.5px] text-slate-700 rounded-lg hover:bg-slate-50"><Download size={13} className="text-slate-400" /> Export Account Report</button>
                   {!isClient && (
-                    <button onClick={() => setTab("notes")} className="w-full flex items-center gap-2 px-2.5 py-2 text-[12.5px] text-slate-700 rounded-lg hover:bg-slate-50"><StickyNote size={13} className="text-slate-400" /> Add Note</button>
+                    <button onClick={() => { setTab("notes"); setNoteOpen(true); }} className="w-full flex items-center gap-2 px-2.5 py-2 text-[12.5px] text-slate-700 rounded-lg hover:bg-slate-50"><StickyNote size={13} className="text-slate-400" /> Add Note</button>
                   )}
                 </div>
               </Card>
