@@ -84,8 +84,14 @@ export async function PATCH(req: NextRequest) {
   await connectDB();
 
   // Clearing it is a legitimate correction too — better blank than confidently wrong.
+  //
+  // Unset the two member fields rather than deleting the row: the client for this call
+  // lives on the same document, and dropping it took the client with it — the very thing
+  // the two controls are meant not to do to each other. The row is only removed once
+  // there is nothing left on it worth keeping.
   if (!memberEmail) {
-    await DialerCallOwner.deleteMany({ callId });
+    await DialerCallOwner.updateOne({ callId }, { $unset: { memberEmail: "", memberName: "" }, $set: { at: new Date() } });
+    await DialerCallOwner.deleteOne({ callId, client: { $in: ["", null] } });
     return NextResponse.json({ ok: true, cleared: true });
   }
 
