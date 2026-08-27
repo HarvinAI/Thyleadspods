@@ -8,6 +8,8 @@ import { useSoftphone } from "@/lib/use-softphone";
 import { useSharedSoftphone } from "@/lib/softphone-context";
 import { toE164, looksDialable } from "@/lib/dialer-number";
 import { announceCallEnded } from "@/components/dialer/call-wrap-up";
+import { NoteModal, NoteTrigger } from "@/components/notes/note-modal";
+import { StarRow } from "@/components/dialer/star-row";
 import {
   Phone, PhoneCall, Users, ListChecks, Hash, LayoutDashboard,
   Search, RefreshCw, AlertTriangle, Play, Plug, Loader2, Trash2, Plus, X, Tag,
@@ -578,7 +580,7 @@ function NoteCell({ call, actorEmail, editable, onSaved }: {
     setOpen(true);
   }
 
-  async function save() {
+  async function save(clear = false) {
     setSaving(true);
     try {
       await fetch("/api/dialer/call-note", {
@@ -591,7 +593,8 @@ function NoteCell({ call, actorEmail, editable, onSaved }: {
           // Stamped to the call, so it comes back on this row and not another.
           at: call.call_start_time || undefined,
           replace: true,
-          rating, notes: text,
+          rating: clear ? 0 : rating,
+          notes: clear ? "" : text,
         }),
       });
       setOpen(false);
@@ -600,70 +603,41 @@ function NoteCell({ call, actorEmail, editable, onSaved }: {
   }
 
   const has = !!note && (!!note.rating || !!note.notes);
+  const who = call.candidate_name || call.candidate_number || "this call";
 
-  if (open) {
-    return (
-      <span className="inline-flex items-center gap-1.5">
-        <span className="inline-flex items-center">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button key={n} onClick={() => setRating(n === rating ? 0 : n)} aria-label={`${n} of 5`} className="p-0.5">
-              <Star size={13} className={rating >= n ? "text-amber-400" : "text-slate-200"} fill={rating >= n ? "currentColor" : "none"} />
-            </button>
-          ))}
-        </span>
-        <input
-          value={text}
-          autoFocus
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") void save(); if (e.key === "Escape") setOpen(false); }}
-          placeholder="How did it go?"
-          className="w-44 px-1.5 py-0.5 text-[12px] border border-[#C94C1E]/40 rounded-md focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
-        />
-        <button onClick={() => void save()} disabled={saving} className="text-[11.5px] font-semibold text-[#C94C1E] disabled:opacity-40">
-          {saving ? "…" : "Save"}
-        </button>
-        <button onClick={() => setOpen(false)} className="text-[11.5px] text-slate-400">Cancel</button>
-      </span>
-    );
-  }
-
-  if (!has) {
-    if (!editable) return <span className="text-slate-300">—</span>;
-    return (
-      <button onClick={start} title="Add a note"
-        className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-slate-400 hover:text-[#C94C1E] transition-colors">
-        <Plus size={12} /> Add note
-      </button>
-    );
-  }
-
-  // Laid out like a meeting follow-up — a two-line clamp over a row of small print — so a
-  // note reads the same wherever it appears in the product.
   return (
-    <button
-      onClick={editable ? start : undefined}
-      title={`${note?.notes || ""}${note?.memberName ? ` — ${note.memberName}` : ""}`}
-      className={`w-full max-w-[260px] text-left group/note ${editable ? "cursor-pointer" : "cursor-default"}`}
-    >
-      {note?.notes && (
-        <span
-          className="block text-[12.5px] leading-snug text-slate-700 overflow-hidden group-hover/note:text-[#C94C1E] transition-colors"
-          style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}
-        >
-          {note.notes}
-        </span>
-      )}
-      <span className="mt-1 flex items-center gap-1.5 flex-wrap">
-        <span className="inline-flex items-center px-1.5 py-px rounded text-[9.5px] font-bold uppercase tracking-wider bg-sky-50 text-sky-700">Call</span>
-        {(note?.rating || 0) > 0 && (
+    <>
+      <NoteTrigger
+        value={note?.notes || ""}
+        at={call.call_start_time || undefined}
+        by={note?.memberName}
+        kind="call"
+        badges={(note?.rating || 0) > 0 ? (
           <span className="inline-flex items-center gap-0.5">
             <Star size={10} className="text-amber-400" fill="currentColor" />
             <span className="text-[10.5px] font-semibold text-slate-500 tabular-nums">{note?.rating}</span>
           </span>
-        )}
-        {note?.memberName && <span className="text-[10.5px] text-slate-400 truncate">{note.memberName}</span>}
-      </span>
-    </button>
+        ) : undefined}
+        canEdit={editable}
+        onOpen={start}
+        className="w-full max-w-[260px]"
+      />
+
+      {open && (
+        <NoteModal
+          title="Call notes"
+          subtitle={<>Notes for <span className="font-semibold text-slate-700">{who}</span> — how it went, and what happens next.</>}
+          value={text}
+          onChange={setText}
+          onClose={() => setOpen(false)}
+          onSave={() => void save()}
+          onClear={has ? () => void save(true) : undefined}
+          saving={saving}
+          hint="Only you and an admin can see this."
+          above={<StarRow rating={rating} onRate={setRating} />}
+        />
+      )}
+    </>
   );
 }
 

@@ -51,6 +51,7 @@ import ClientOnboardingTab from "@/components/client/client-onboarding-tab";
 import ReportsOverview from "@/components/reports/reports-overview";
 import AccountIntelligence from "@/components/client/account-intelligence";
 import TechScanner from "@/components/client/tech-scanner";
+import { NoteModal, NoteTrigger } from "@/components/notes/note-modal";
 
 const inputClass = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]";
 
@@ -1395,12 +1396,13 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                       </td>
                     )}
                     <td className="px-4 py-3 overflow-hidden">
-                      <FollowupCell
+                      <NoteTrigger
                         value={r.meetingFollowup || ""}
                         at={r.meetingFollowupAt}
                         by={r.meetingFollowupBy}
-                        kind={r.meetingFollowupKind}
+                        kind={r.meetingFollowupKind === "call" ? "call" : "meeting"}
                         canEdit={canEdit}
+                        emptyTitle="Add a follow-up note"
                         onOpen={() => setFollowupFor({ id: r.id, company: r.companyName, value: r.meetingFollowup || "", kind: r.meetingFollowupKind === "call" ? "call" : "meeting" })}
                       />
                     </td>
@@ -1679,83 +1681,41 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       )}
 
       {followupFor && (
-        <>
-          <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm" onClick={() => setFollowupFor(null)} />
-          <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-            <div className="px-6 pt-5 pb-4 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">Meeting followup</h3>
-              <p className="text-[12.5px] text-slate-500 mt-0.5">
-                Notes for <span className="font-semibold text-slate-700">{followupFor.company || "this meeting"}</span> — what was agreed, and what happens next.
-              </p>
-            </div>
-            <div className="px-6 py-4">
-              <textarea
-                autoFocus
-                rows={7}
-                value={followupDraft}
-                onChange={(e) => setFollowupDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                    updateDetail(id, followupFor.id, {
-                      meetingFollowup: followupDraft.trim(),
-                      meetingFollowupAt: new Date().toISOString(),
-                      meetingFollowupBy: user?.name || user?.email || "",
-                      meetingFollowupKind: followupKind,
-                    } as Partial<ClientDetail>);
-                    setFollowupFor(null);
-                  }
-                  if (e.key === "Escape") setFollowupFor(null);
-                }}
-                placeholder={"e.g. Sent the pricing deck. They want a security review before signing — follow up Thursday."}
-                className="w-full px-3.5 py-3 border border-slate-200 rounded-xl text-[13.5px] leading-relaxed text-slate-900 resize-y focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]"
-              />
-              <div className="flex items-center justify-between mt-2 gap-3 flex-wrap">
-                {/* Which conversation this came out of. The column carries both kinds now,
-                    and without saying which they read as one undifferentiated stream. */}
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="text-[11px] text-slate-400">This follow-up is from a</span>
-                  <select
-                    value={followupKind}
-                    onChange={(e) => setFollowupKind(e.target.value === "call" ? "call" : "meeting")}
-                    className="px-2 py-1 text-[12px] font-semibold border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20"
-                  >
-                    <option value="meeting">Meeting</option>
-                    <option value="call">Call</option>
-                  </select>
-                </span>
-                <span className="text-[11px] text-slate-400">{followupDraft.trim().length} characters · ⌘↵ to save</span>
-                {followupFor.value && (
-                  <button
-                    onClick={() => {
-                      updateDetail(id, followupFor.id, { meetingFollowup: "", meetingFollowupAt: null, meetingFollowupBy: "" } as unknown as Partial<ClientDetail>);
-                      setFollowupFor(null);
-                    }}
-                    className="text-[11.5px] font-semibold text-rose-500 hover:text-rose-700"
-                  >
-                    Clear note
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
-              <button onClick={() => setFollowupFor(null)} className="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">Cancel</button>
-              <button
-                onClick={() => {
-                  updateDetail(id, followupFor.id, {
-                    meetingFollowup: followupDraft.trim(),
-                    meetingFollowupAt: new Date().toISOString(),
-                    meetingFollowupBy: user?.name || user?.email || "",
-                    meetingFollowupKind: followupKind,
-                  } as Partial<ClientDetail>);
-                  setFollowupFor(null);
-                }}
-                className="px-4 py-2 text-sm font-medium text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"
+        <NoteModal
+          title="Meeting followup"
+          subtitle={<>Notes for <span className="font-semibold text-slate-700">{followupFor.company || "this meeting"}</span> — what was agreed, and what happens next.</>}
+          value={followupDraft}
+          onChange={setFollowupDraft}
+          onClose={() => setFollowupFor(null)}
+          onSave={() => {
+            updateDetail(id, followupFor.id, {
+              meetingFollowup: followupDraft.trim(),
+              meetingFollowupAt: new Date().toISOString(),
+              meetingFollowupBy: user?.name || user?.email || "",
+              meetingFollowupKind: followupKind,
+            } as Partial<ClientDetail>);
+            setFollowupFor(null);
+          }}
+          onClear={followupFor.value ? () => {
+            updateDetail(id, followupFor.id, { meetingFollowup: "", meetingFollowupAt: null, meetingFollowupBy: "" } as unknown as Partial<ClientDetail>);
+            setFollowupFor(null);
+          } : undefined}
+          meta={
+            /* Which conversation this came out of. The column carries both kinds now,
+               and without saying which they read as one undifferentiated stream. */
+            <span className="inline-flex items-center gap-1.5">
+              <span className="text-[11px] text-slate-400">This follow-up is from a</span>
+              <select
+                value={followupKind}
+                onChange={(e) => setFollowupKind(e.target.value === "call" ? "call" : "meeting")}
+                className="px-2 py-1 text-[12px] font-semibold border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
               >
-                Save note
-              </button>
-            </div>
-          </div>
-        </>
+                <option value="meeting">Meeting</option>
+                <option value="call">Call</option>
+              </select>
+            </span>
+          }
+        />
       )}
 
       {visibilityOpen && project && (
@@ -1821,62 +1781,6 @@ function MeetingCallButton({ number, name, actorEmail }: { number: string; name?
   );
 }
 
-function FollowupCell({ value, at, by, kind, canEdit, onOpen }: {
-  value: string;
-  at?: string;
-  by?: string;
-  /** "call" or "meeting" — shown as a chip so the two kinds are distinguishable. */
-  kind?: string;
-  canEdit: boolean;
-  onOpen: () => void;
-}) {
-  if (!value) {
-    return canEdit ? (
-      <button
-        onClick={onOpen}
-        className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-slate-400 hover:text-[#C94C1E] transition-colors"
-        title="Add a follow-up note"
-      >
-        <Plus size={12} /> Add note
-      </button>
-    ) : <span className="text-slate-300">—</span>;
-  }
-
-  const when = at ? new Date(at) : null;
-  const stamp = when && !Number.isNaN(when.getTime())
-    ? when.toLocaleDateString("en-US", { day: "numeric", month: "short" })
-    : "";
-
-  return (
-    <button
-      onClick={canEdit ? onOpen : undefined}
-      title={value}
-      className={`w-full text-left group/note ${canEdit ? "cursor-pointer" : "cursor-default"}`}
-    >
-      {/* Two-line preview, so one long note cannot make its row tower over the rest.
-          Written as an explicit clamp rather than the utility class because the height
-          of every row in the table depends on it holding. */}
-      <span
-        className="block text-[12.5px] leading-snug text-slate-700 overflow-hidden group-hover/note:text-[#C94C1E] transition-colors"
-        style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}
-      >
-        {value}
-      </span>
-      <span className="mt-1 flex items-center gap-1.5 flex-wrap">
-        <span className={`inline-flex items-center px-1.5 py-px rounded text-[9.5px] font-bold uppercase tracking-wider ${
-          kind === "call" ? "bg-sky-50 text-sky-700" : "bg-violet-50 text-violet-700"
-        }`}>
-          {kind === "call" ? "Call" : "Meeting"}
-        </span>
-        {(by || stamp) && (
-          <span className="text-[10.5px] text-slate-400 truncate">
-            {by}{by && stamp ? " · " : ""}{stamp}
-          </span>
-        )}
-      </span>
-    </button>
-  );
-}
 
 function PortalVisibilityModal({ project, onClose, onSave }: {
   project: { id: string; clientName: string; clientPortalTabs?: string[] };
