@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
+import { NoteModal } from "@/components/notes/note-modal";
 
 type LeadRef = { id: string; name: string; title: string };
 type AccountLead = { id: string; name: string; email: string; title: string; status: string; campaigns: string[] };
@@ -272,6 +273,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
 
   const [noteText, setNoteText] = useState("");
   const [savingNote, setSavingNote] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
   const [refreshingIntel, setRefreshingIntel] = useState(false);
 
   const addNote = useCallback(async () => {
@@ -287,6 +289,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
       const json = await res.json();
       if (res.ok && json.note) {
         mutateNotes((prev) => ({ notes: [json.note, ...(prev?.notes || [])] }));
+        setNoteOpen(false);
         setNoteText("");
       }
     } finally {
@@ -729,12 +732,30 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
 
         {tab === "notes" && !isClient && (
           <div className="max-w-2xl">
-            <div className="bg-white border border-slate-200 rounded-xl p-4 mb-4">
-              <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} rows={3} placeholder="Add a note about this account…" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-[13px] focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF] resize-none" />
-              <div className="flex justify-end mt-2">
-                <button onClick={addNote} disabled={savingNote || !noteText.trim()} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-white bg-[#6800FF] rounded-lg hover:bg-[#5800DD] disabled:opacity-50">{savingNote ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Add Note</button>
-              </div>
+            {/* Opens the same composer the meeting follow-up and the call log use, rather
+                than a second, smaller box that happens to also take words. */}
+            <div className="flex justify-end mb-4">
+              <button
+                onClick={() => setNoteOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold text-white bg-[#6800FF] rounded-lg hover:bg-[#5800DD]"
+              >
+                <Plus size={13} /> Add note
+              </button>
             </div>
+            {noteOpen && (
+              <NoteModal
+                title="Account note"
+                subtitle={<>Notes on <span className="font-semibold text-slate-700">{data.company || domain}</span> — what you learned, and what happens next.</>}
+                value={noteText}
+                onChange={setNoteText}
+                onClose={() => setNoteOpen(false)}
+                onSave={() => { void addNote(); }}
+                saving={savingNote}
+                canSave={!!noteText.trim()}
+                disabledHint="Write something first"
+                placeholder="e.g. Spoke to their VP Eng — they re-platform in Q1 and want to revisit after that."
+              />
+            )}
             {notes.length > 0 ? (
               <ul className="space-y-2.5">
                 {notes.map((n) => (
