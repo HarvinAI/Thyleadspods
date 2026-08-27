@@ -1818,7 +1818,7 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
               <button
                 onClick={() => void pasteFromClipboard()}
                 title="Paste a number from the clipboard"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-[#6800FF] hover:bg-slate-100 transition-colors"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-[var(--primary)] hover:bg-slate-100 transition-colors"
               >
                 <ClipboardPaste size={12} /> Paste
               </button>
@@ -1826,7 +1826,7 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
                 <button
                   onClick={() => void copyNumber()}
                   title="Copy this number"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-[#6800FF] hover:bg-slate-100 transition-colors"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-[var(--primary)] hover:bg-slate-100 transition-colors"
                 >
                   <Copy size={12} /> Copy
                 </button>
