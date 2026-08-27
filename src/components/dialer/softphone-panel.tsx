@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Phone, PhoneCall, PhoneIncoming, PhoneOff, Pause, Mic, MicOff } from "lucide-react";
+import { Phone, PhoneCall, PhoneIncoming, PhoneOff, Pause, Mic, MicOff, Copy, Check } from "lucide-react";
 import type { useSoftphone } from "@/lib/use-softphone";
 
 /**
@@ -13,6 +13,31 @@ import type { useSoftphone } from "@/lib/use-softphone";
 type Phone = ReturnType<typeof useSoftphone>;
 
 /** Talk time, formatted from the platform's minutes. */
+/**
+ * Copy the number you are on.
+ *
+ * Wanted often enough to be worth a button: mid-call somebody asks for the number, or it
+ * has to go into a note or a message. The number was only ever rendered as text here, so
+ * getting it out meant reading it off the screen and typing it again.
+ */
+function CopyNumber({ number }: { number?: string }) {
+  const [done, setDone] = useState(false);
+  if (!number) return null;
+  return (
+    <button
+      onClick={async () => {
+        try { await navigator.clipboard.writeText(number); setDone(true); setTimeout(() => setDone(false), 1500); }
+        catch { /* nothing useful to say inside a call panel */ }
+      }}
+      title="Copy this number"
+      className="shrink-0 p-1 rounded-md text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+      aria-label="Copy this number"
+    >
+      {done ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+    </button>
+  );
+}
+
 /** Company and role, when we recognised the number — the reason a name is useful. */
 function Context({ company, role }: { company?: string; role?: string }) {
   const parts = [role, company].map((v) => (v || "").trim()).filter(Boolean);
@@ -54,7 +79,10 @@ export function SoftphonePanel({ phone }: { phone: Phone }) {
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Incoming call</p>
               <p className="text-[17px] font-bold truncate mt-0.5">{call.name || call.number || "Unknown number"}</p>
-              {call.name && <p className="text-[12.5px] text-slate-400 truncate">{call.number}</p>}
+              <span className="flex items-center gap-1 min-w-0">
+                {call.name && <p className="text-[12.5px] text-slate-400 truncate">{call.number}</p>}
+                <CopyNumber number={call.number} />
+              </span>
               <Context company={call.company} role={call.role} />
             </div>
           </div>
@@ -92,7 +120,10 @@ export function SoftphonePanel({ phone }: { phone: Phone }) {
           <div className="min-w-0">
             <p className={`text-[10px] font-bold uppercase tracking-wider ${connected ? "text-emerald-400" : "text-amber-400"}`}>{label}</p>
             <p className="text-[17px] font-bold truncate mt-0.5">{call.name || call.number}</p>
-            {call.name && <p className="text-[12.5px] text-slate-400 truncate">{call.number}</p>}
+            <span className="flex items-center gap-1 min-w-0">
+              {call.name && <p className="text-[12.5px] text-slate-400 truncate">{call.number}</p>}
+              <CopyNumber number={call.number} />
+            </span>
             <Context company={call.company} role={call.role} />
           </div>
           <span className={`w-9 h-9 rounded-full grid place-items-center shrink-0 ${connected ? "bg-emerald-500" : "bg-amber-500 animate-pulse"}`}>
