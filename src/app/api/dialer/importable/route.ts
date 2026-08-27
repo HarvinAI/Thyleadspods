@@ -7,6 +7,7 @@ import Project from "@/lib/models/project";
 import { toE164 } from "@/lib/dialer-number";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 import { clientOptionsFor } from "@/lib/dialer-client-list";
+import { scopeFor } from "@/lib/tenancy";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 40;
@@ -97,14 +98,16 @@ function label(name: string): RegExp {
  * still read, matched against the current name *and every name this client has been
  * called before*, because it holds older records that never became project rows.
  */
-async function fromMeetings(clientName: string, projectId: string): Promise<Row[]> {
+async function fromMeetings(clientName: string, projectId: string, actor: string): Promise<Row[]> {
   const asked = clientName.trim();
 
   const project = projectId
     ? await Project.findOne({ id: projectId }).select("id clientName formerNames")
         .lean<{ id: string; clientName?: string; formerNames?: string[] } | null>()
     : asked
-      ? await Project.findOne({ clientName: label(asked) }).select("id clientName formerNames")
+      // Scoped to what this person can actually see: the database is shared across
+      // tenants, and an unscoped name lookup can land on somebody else's project.
+      ? await Project.findOne({ ...(await scopeFor(actor)), clientName: label(asked) }).select("id clientName formerNames")
           .lean<{ id: string; clientName?: string; formerNames?: string[] } | null>()
       : null;
 
@@ -241,6 +244,6 @@ export async function GET(req: NextRequest) {
   // The client-specific dialer knows exactly which project it is on; the main dialer
   // passes a name and the lookup resolves it.
   const projectId = scope.scope === "client" ? scope.projectId : (sp.get("projectId") || "").trim();
-  const rows = await fromMeetings(client, projectId);
+  const rows = await fromMeetings(client, projectId, sp.get("actor") || "");
   return NextResponse.json({ rows, count: rows.length });
 }
