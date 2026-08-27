@@ -10,7 +10,7 @@ export const maxDuration = 20;
 
 export async function GET(req: NextRequest) {
   if (!dialerConfigured()) return NextResponse.json({ configured: false, numbers: [] });
-  const scope = await resolveDialerScope(req.nextUrl.searchParams.get("actor") || "", "");
+  const scope = await resolveDialerScope(req.nextUrl.searchParams.get("actor") || "", "", req.nextUrl.searchParams.get("view") || "");
   if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
   // Virtual numbers belong to the agency's account; a client has no view of them.
   if (scope.scope === "client") return NextResponse.json({ configured: true, numbers: [] });

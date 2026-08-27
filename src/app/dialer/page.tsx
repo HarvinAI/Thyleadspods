@@ -155,7 +155,19 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
   }, []);
   // Appended to every read so the server knows which client is being asked about; it
   // still decides whether that is allowed.
-  const scopeQs = client ? `&client=${encodeURIComponent(client)}` : "";
+  // Looking at a colleague, when an admin has allowed it. Appended to every read, so the
+  // whole page answers for that person rather than each tab deciding separately.
+  const [viewMember, setViewMember] = useState("");
+  const [canSee, setCanSee] = useState<Array<{ email: string; name: string }>>([]);
+  useEffect(() => {
+    let off = false;
+    fetch(`/api/dialer/view-access?mine=1&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => { if (!off) setCanSee(j.canSee || []); })
+      .catch(() => undefined);
+    return () => { off = true; };
+  }, [actorEmail]);
+  const scopeQs = `${client ? `&client=${encodeURIComponent(client)}` : ""}${viewMember ? `&view=${encodeURIComponent(viewMember)}` : ""}`;
   // Lifted to the page so the call panel survives moving between sub-tabs, and stored so
   // it survives a reload too — refreshing mid-call is exactly when you still need to see
   // who you are talking to. Dropped after an hour so a forgotten call cannot haunt the
@@ -203,7 +215,22 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
           </h1>
           <p className="text-[12.5px] text-slate-500 mt-1">Outbound calling — logs, contacts, numbers and the people making the calls.</p>
         </div>
-        {configured && mayCall && (
+        {canSee.length > 0 && (
+          <span className="inline-flex items-center gap-1.5">
+            <Eye size={13} className="text-slate-400" />
+            <select
+              value={viewMember}
+              onChange={(e) => setViewMember(e.target.value)}
+              title="Look at a colleague's calling. Read only."
+              className={`px-2.5 py-1.5 text-[12.5px] font-medium border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 ${
+                viewMember ? "text-[#6800FF] border-[#6800FF]/40 bg-[#F0E6FF]" : "text-slate-700 border-slate-200 bg-white"
+              }`}>
+              <option value="">My calls</option>
+              {canSee.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}
+            </select>
+          </span>
+        )}
+        {configured && mayCall && !viewMember && (
           <div className="flex items-center gap-2">
             {softphone && <SoftphoneBadge phone={softphone} actorEmail={actorEmail} />}
             <DialPad actorEmail={actorEmail} onCall={setActive} softphone={softphone ?? undefined} />
@@ -212,6 +239,16 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
       </div>
 
       {configured === false && <NotConnected />}
+
+      {viewMember && (
+        <div className="rounded-xl border border-[#6800FF]/30 bg-[#F0E6FF] px-4 py-2.5 flex items-center gap-2 text-[12.5px] text-[#6800FF]">
+          <Eye size={14} className="shrink-0" />
+          <span>
+            You&apos;re looking at <b>{canSee.find((p) => p.email === viewMember)?.name || viewMember}</b>&apos;s calls and figures. Read only.
+          </span>
+          <button onClick={() => setViewMember("")} className="ml-auto font-semibold hover:underline">Back to mine</button>
+        </div>
+      )}
 
       {callingResult && (() => {
         const good = callingResult.status === "connected";
@@ -2569,6 +2606,8 @@ function UsersTab({ actorEmail }: { actorEmail: string }) {
 
       <SeatAccess actorEmail={actorEmail} onError={setError} onDone={(m) => { setFlash(m); window.setTimeout(() => setFlash(""), 4000); }} />
 
+      <ViewAccess actorEmail={actorEmail} onError={setError} onDone={(m) => { setFlash(m); window.setTimeout(() => setFlash(""), 4000); }} />
+
       {assigning && (
         <AssignNumbers
           user={assigning}
@@ -2577,6 +2616,116 @@ function UsersTab({ actorEmail }: { actorEmail: string }) {
           onClose={() => setAssigning(null)}
           onDone={(m) => { setAssigning(null); setFlash(m); void load(); window.setTimeout(() => setFlash(""), 4000); }}
         />
+      )}
+    </div>
+  );
+}
+
+type ViewMember = { email: string; name: string; role: string; accountWide: boolean };
+
+/**
+ * Who may look at whose calling.
+ *
+ * Deliberately separate from Seat access above. That decides which line somebody works —
+ * it replaces what they had. This only lets one person read another's calls and figures,
+ * it stacks on top of their own line, and it never lets them dial from it.
+ *
+ * Admins are listed but not adjustable: they see the whole account already, so a grant
+ * would change nothing.
+ */
+function ViewAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDone: (m: string) => void; onError: (e: string) => void }) {
+  const [members, setMembers] = useState<ViewMember[]>([]);
+  const [grants, setGrants] = useState<Array<{ viewer: string; subject: string }>>([]);
+  const [manageable, setManageable] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [viewer, setViewer] = useState("");
+  const [saving, setSaving] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/dialer/view-access?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+      const j = await r.json();
+      if (!r.ok) return;
+      setManageable(!!j.manageable); setMembers(j.members || []); setGrants(j.grants || []);
+    } catch { /* additive panel; a failure here should not break the tab */ } finally { setLoading(false); }
+  }, [actorEmail]);
+  useEffect(() => { void load(); }, [load]);
+
+  const allowed = useMemo(
+    () => new Set(grants.filter((g) => g.viewer === viewer).map((g) => g.subject)),
+    [grants, viewer],
+  );
+
+  async function toggle(subject: string, allow: boolean) {
+    setSaving(subject);
+    setGrants((prev) => allow
+      ? [...prev, { viewer, subject }]
+      : prev.filter((g) => !(g.viewer === viewer && g.subject === subject)));
+    try {
+      const r = await fetch("/api/dialer/view-access", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, viewer, subject, allow }),
+      });
+      const j = await r.json();
+      if (!r.ok) { onError(j.error || "Couldn't change that"); void load(); return; }
+      const who = members.find((m) => m.email === viewer)?.name || viewer;
+      const whose = members.find((m) => m.email === subject)?.name || subject;
+      onDone(allow ? `${who} can now see ${whose}'s calls` : `${who} can no longer see ${whose}'s calls`);
+    } catch { onError("Network error"); void load(); } finally { setSaving(""); }
+  }
+
+  if (loading || !manageable) return null;
+  const chosen = members.find((m) => m.email === viewer);
+  const others = members.filter((m) => m.email !== viewer);
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="px-4 py-3 border-b border-slate-200 flex items-center gap-3 flex-wrap">
+        <div>
+          <p className="text-[13px] font-bold text-slate-900">Who can see whose calls</p>
+          <p className="text-[11.5px] text-slate-500">Read-only, and on top of their own line — it does not move anybody off the number they work.</p>
+        </div>
+        <select
+          value={viewer}
+          onChange={(e) => setViewer(e.target.value)}
+          className="ml-auto px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20">
+          <option value="">Pick a person…</option>
+          {members.map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
+        </select>
+      </div>
+
+      {!viewer ? (
+        <Empty text="Pick somebody to choose whose calls they may look at." />
+      ) : chosen?.accountWide ? (
+        <div className="px-4 py-6 text-center text-[12.5px] text-slate-500">
+          {chosen.name} is an admin and already sees the whole account.
+        </div>
+      ) : (
+        <ul className="divide-y divide-slate-100 max-h-[320px] overflow-y-auto">
+          {others.map((m) => {
+            const on = allowed.has(m.email);
+            return (
+              <li key={m.email} className="px-4 py-2.5 flex items-center gap-3">
+                <span className="w-7 h-7 rounded-full grid place-items-center text-[11px] font-bold text-white shrink-0" style={{ background: avatarColor(m.email) }}>
+                  {(m.name || m.email).charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[12.5px] font-semibold text-slate-900 truncate">{m.name}</p>
+                  <p className="text-[11px] text-slate-400 truncate">{m.email}</p>
+                </div>
+                <button
+                  onClick={() => void toggle(m.email, !on)}
+                  disabled={saving === m.email}
+                  className={`ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold rounded-lg border transition-colors disabled:opacity-50 ${
+                    on ? "text-[#6800FF] bg-[#F0E6FF] border-[#6800FF]/30" : "text-slate-500 bg-white border-slate-200 hover:bg-slate-50"
+                  }`}>
+                  {saving === m.email ? <Loader2 size={11} className="animate-spin" /> : <Eye size={11} />}
+                  {on ? "Can see" : "Cannot see"}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

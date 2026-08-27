@@ -3,6 +3,7 @@ import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import { canWriteFor, hasTabAccess } from "@/lib/admin-tabs";
 import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
+import DialerViewGrant from "@/lib/models/dialer-view-grant";
 
 /**
  * Who may see which calls.
@@ -21,8 +22,8 @@ import DialerSeatGrant from "@/lib/models/dialer-seat-grant";
  */
 
 export type DialerScope =
-  | { ok: true; scope: "all"; client: string; seatEmail?: string; seatCanCall?: boolean; numberId?: string; number?: string }
-  | { ok: true; scope: "seat"; client: string; seatEmail: string; seatCanCall: boolean; numberId: string; number: string }
+  | { ok: true; scope: "all"; client: string; seatEmail?: string; seatCanCall?: boolean; numberId?: string; number?: string; viewingMember?: string }
+  | { ok: true; scope: "seat"; client: string; seatEmail: string; seatCanCall: boolean; numberId: string; number: string; viewingMember?: string }
   | { ok: true; scope: "client"; client: string; projectId: string; numberId?: string; number?: string }
   | { ok: false; status: number; error: string };
 
@@ -35,9 +36,46 @@ export type DialerScope =
  */
 const ACCOUNT_WIDE = ["superadmin", "admin"];
 
-export async function resolveDialerScope(actor: string, requestedClient = ""): Promise<DialerScope> {
+/**
+ * The colleagues this person has been allowed to look at.
+ *
+ * Read-only, additive, and set by an admin — see DialerViewGrant.
+ */
+export async function viewableMembers(actor: string): Promise<string[]> {
+  const email = (actor || "").toLowerCase().trim();
+  if (!email) return [];
+  await connectDB();
+  const rows = await DialerViewGrant.find({ viewerEmail: email })
+    .select("subjectEmail")
+    .lean<Array<{ subjectEmail?: string }>>()
+    .catch(() => []);
+  return Array.from(new Set(rows.map((r) => (r.subjectEmail || "").toLowerCase()).filter(Boolean)));
+}
+
+/**
+ * @param viewAs a colleague to look at instead of oneself. Honoured only if an admin has
+ *   allowed it (or the caller is an admin, who can see everyone anyway), and always
+ *   read-only — the returned scope reports it cannot call.
+ */
+export async function resolveDialerScope(actor: string, requestedClient = "", viewAs = ""): Promise<DialerScope> {
   const email = (actor || "").toLowerCase().trim();
   if (!email) return { ok: false, status: 401, error: "Sign in to see calls." };
+
+  // Looking at somebody else resolves THEIR scope, then strips the ability to act on it.
+  // Working it out any other way would mean teaching every route a second set of rules.
+  const subject = (viewAs || "").toLowerCase().trim();
+  if (subject && subject !== email) {
+    await connectDB();
+    const me = await UserModel.findOne({ email }).select("role").lean<{ role?: string } | null>();
+    const isAdmin = ["superadmin", "admin"].includes(me?.role || "");
+    const allowed = isAdmin || (await viewableMembers(email)).includes(subject);
+    if (!allowed) return { ok: false, status: 403, error: "You have not been given access to that person's calls." };
+
+    const theirs = await resolveDialerScope(subject, requestedClient);
+    if (!theirs.ok) return theirs;
+    if (theirs.scope === "client") return theirs;
+    return { ...theirs, seatCanCall: false, viewingMember: subject } as DialerScope;
+  }
 
   await connectDB();
   const u = await UserModel.findOne({ email })

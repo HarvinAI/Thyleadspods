@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
   }
   const sp = req.nextUrl.searchParams;
 
-  const scope = await resolveDialerScope(sp.get("actor") || "", (sp.get("client") || "").trim());
+  const scope = await resolveDialerScope(sp.get("actor") || "", (sp.get("client") || "").trim(), sp.get("view") || "");
   if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
 
   // A member's dashboard is their own calling, filtered at the platform.
