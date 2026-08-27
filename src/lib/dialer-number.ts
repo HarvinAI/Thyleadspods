@@ -74,3 +74,50 @@ export function splitE164(raw: string, defaultCc = DEFAULT_CC): { countryCode: s
   }
   return { countryCode: `+${defaultCc}`, national: digits };
 }
+
+/**
+ * Pull a dialable number out of whatever was pasted.
+ *
+ * People do not paste clean numbers. They paste "+91 98765 43210", "(080) 4123-4567",
+ * "tel:+919876543210", a signature block line reading "Mob: 98765 43210", or a whole
+ * row copied out of a spreadsheet. `toE164` cannot be handed any of that directly: it
+ * strips every non-digit from the entire string, so "2nd floor, 98765 43210" becomes
+ * 29876543210 — a plausible-looking number that is not the one on the clipboard.
+ *
+ * So the runs of number-ish characters are found first and the best one is chosen, rather
+ * than flattening the whole string and hoping. "Best" is the longest run that still has a
+ * sane digit count, which is what picks the phone number out of a line that also carries a
+ * floor number, a date or an employee id.
+ */
+export function pastedNumber(raw: string): string {
+  let text = String(raw || "").trim();
+  if (!text) return "";
+
+  // tel: and callto: links carry the number after the scheme; everything before it is noise.
+  const uri = text.match(/(?:tel|callto|sip):\+?([0-9().\-\s]+)/i);
+  if (uri) text = uri[1];
+
+  // Anything after an extension marker belongs to the switchboard, not to the number we
+  // dial — "+91 80 4123 4567 ext. 219" is one number and one extension, not a long number.
+  text = text.split(/\b(?:ext|extn|extension|x)\b\.?\s*\d+/i)[0];
+
+  // A run is an optional +, then digits with the separators people actually type between
+  // them. Anything else ends the run.
+  const runs = text.match(/\+?[0-9][0-9().\-‐-―\s]*/g) || [];
+
+  let best = "";
+  let bestLen = 0;
+  for (const run of runs) {
+    const plus = run.trim().startsWith("+");
+    const digits = run.replace(/\D/g, "");
+    // 7 is a local landline with no area code; beyond 15 it is not a phone number, it is
+    // an order id or two numbers that ran together.
+    if (digits.length < 7 || digits.length > 15) continue;
+    if (digits.length > bestLen) {
+      bestLen = digits.length;
+      best = (plus ? "+" : "") + digits;
+    }
+  }
+  if (!best) return "";
+  return toE164(best);
+}

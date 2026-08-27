@@ -6,7 +6,7 @@ import { hasTabAccess } from "@/lib/admin-tabs";
 import { PageLoader } from "@/components/page-loader";
 import { useSoftphone } from "@/lib/use-softphone";
 import { useSharedSoftphone } from "@/lib/softphone-context";
-import { toE164, looksDialable } from "@/lib/dialer-number";
+import { toE164, looksDialable, pastedNumber } from "@/lib/dialer-number";
 import { announceCallEnded } from "@/components/dialer/call-wrap-up";
 import { NoteModal, NoteTrigger } from "@/components/notes/note-modal";
 import { StarRow } from "@/components/dialer/star-row";
@@ -15,7 +15,7 @@ import {
   Search, RefreshCw, AlertTriangle, Play, Plug, Loader2, Trash2, Plus, X, Tag,
   ArrowUpRight, ArrowDownLeft, MoreHorizontal, Copy, Radio, Grid3x3, Delete, Pause, Square,
   CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, Headphones, Mic, MicOff, PhoneOff,
-  PhoneIncoming, Play as PlayIcon, Eye, Pencil, Star,
+  PhoneIncoming, Play as PlayIcon, Eye, Pencil, Star, ClipboardPaste,
 } from "lucide-react";
 
 /**
@@ -1679,21 +1679,70 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
   const [number, setNumber] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [flash, setFlash] = useState("");
+  const inputRef = useRef<HTMLInputElement | null>(null);
   // What will actually be dialled, which is not always what was typed — ten digits become
   // a full international number, and the user should see that before pressing call.
   const dialled = toE164(number);
   const ready = looksDialable(number);
 
+  function say(msg: string) {
+    setFlash(msg);
+    window.setTimeout(() => setFlash(""), 1600);
+  }
+
+  /** Take whatever is on the clipboard and keep the number out of it. */
+  const acceptPasted = useCallback((text: string) => {
+    const found = pastedNumber(text);
+    if (!found) { setError("No phone number in what you pasted."); return; }
+    setError("");
+    setNumber(found);
+    say("Pasted");
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-      else if (/^[0-9*#+]$/.test(e.key)) setNumber((n) => n + e.key);
+      if (e.key === "Escape") { setOpen(false); return; }
+      // Let the field do its own typing, and let the clipboard shortcuts through — this
+      // handler exists for tapping digits with the keypad open, not for fighting an input.
+      if (e.target === inputRef.current) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^[0-9*#+]$/.test(e.key)) setNumber((n) => n + e.key);
       else if (e.key === "Backspace") setNumber((n) => n.slice(0, -1));
     };
+    // ⌘V anywhere on the open keypad, not only inside the field — people paste at the
+    // keypad, not at a particular pixel of it.
+    const onPaste = (e: ClipboardEvent) => {
+      const text = e.clipboardData?.getData("text") || "";
+      if (!text.trim()) return;
+      e.preventDefault();
+      acceptPasted(text);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+    window.addEventListener("paste", onPaste);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("paste", onPaste); };
+  }, [open, acceptPasted]);
+
+  /** The explicit button, for when the clipboard shortcut is not the reflex. */
+  async function pasteFromClipboard() {
+    try {
+      const text = await navigator.clipboard.readText();
+      acceptPasted(text);
+    } catch {
+      // Reading the clipboard needs permission the browser may refuse. Put the cursor
+      // where a paste will land instead of failing silently.
+      inputRef.current?.focus();
+      setError("Press ⌘V to paste.");
+    }
+  }
+
+  async function copyNumber() {
+    const text = dialled || number;
+    if (!text) return;
+    try { await navigator.clipboard.writeText(text); say("Copied"); }
+    catch { inputRef.current?.select(); setError("Press ⌘C to copy."); }
+  }
 
   async function ring() {
     setBusy(true); setError("");
@@ -1720,7 +1769,7 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
   return (
     <>
       <button
-        onClick={() => setOpen(true)}
+        onClick={() => { setOpen(true); window.setTimeout(() => inputRef.current?.focus(), 0); }}
         title="Open the keypad"
         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"
       >
@@ -1736,13 +1785,60 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
               <button onClick={() => setOpen(false)} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button>
             </div>
 
+            {/* A real input, not a label: that is what makes the number pasteable with ⌘V,
+                selectable, copyable and editable in the middle, all of which people expect
+                of something that looks like a text field and none of which a <p> can do. */}
             <div className="h-14 mt-2 flex flex-col items-center justify-center">
-              <p className="text-[26px] font-light tracking-wide text-slate-900 tabular-nums truncate leading-none">
-                {number || <span className="text-slate-300">Enter a number</span>}
-              </p>
+              <input
+                ref={inputRef}
+                value={number}
+                onChange={(e) => { setError(""); setNumber(e.target.value.replace(/[^0-9+*#()\-.\s]/g, "")); }}
+                onPaste={(e) => {
+                  const text = e.clipboardData.getData("text");
+                  if (!text.trim()) return;
+                  e.preventDefault();
+                  acceptPasted(text);
+                }}
+                inputMode="tel"
+                autoComplete="tel"
+                spellCheck={false}
+                aria-label="Phone number"
+                placeholder="Enter a number"
+                className="w-full bg-transparent text-center text-[26px] font-light tracking-wide text-slate-900 tabular-nums leading-none outline-none placeholder:text-slate-300 placeholder:font-light"
+              />
               {/* Only worth saying when it differs from what was typed. */}
               {dialled && dialled !== number && (
                 <p className="text-[11px] text-slate-400 mt-1 tabular-nums">will dial {dialled}</p>
+              )}
+            </div>
+
+            {/* Paste is the point of this row; copy is here because a number you just
+                keyed in is often one you want to send to somebody else. */}
+            <div className="flex items-center justify-center gap-1.5 -mt-1">
+              <button
+                onClick={() => void pasteFromClipboard()}
+                title="Paste a number from the clipboard"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-[#6800FF] hover:bg-slate-100 transition-colors"
+              >
+                <ClipboardPaste size={12} /> Paste
+              </button>
+              {number && (
+                <button
+                  onClick={() => void copyNumber()}
+                  title="Copy this number"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-[#6800FF] hover:bg-slate-100 transition-colors"
+                >
+                  <Copy size={12} /> Copy
+                </button>
+              )}
+              {number && (
+                <button
+                  onClick={() => { setNumber(""); setError(""); inputRef.current?.focus(); }}
+                  title="Clear"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-rose-600 hover:bg-slate-100 transition-colors"
+                >
+                  Clear
+                </button>
               )}
             </div>
 
@@ -1763,6 +1859,7 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
             </div>
 
             {error && <p className="mt-3 text-[11.5px] text-rose-600 text-center">{error}</p>}
+            {!error && flash && <p className="mt-3 text-[11.5px] font-semibold text-emerald-600 text-center">{flash}</p>}
 
             <div className="grid grid-cols-3 items-center mt-4 justify-items-center">
               <span />
