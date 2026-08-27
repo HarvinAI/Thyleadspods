@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   if (!dialerConfigured()) return NextResponse.json({ configured: false, calls: [], count: 0 });
   const sp = req.nextUrl.searchParams;
 
-  const scope = await resolveDialerScope(sp.get("actor") || "", (sp.get("client") || "").trim());
+  const scope = await resolveDialerScope(sp.get("actor") || "", (sp.get("client") || "").trim(), sp.get("view") || "");
   if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
 
   const pageSize = Number(sp.get("pageSize")) || 50;
