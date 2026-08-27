@@ -7,6 +7,7 @@ import Project from "@/lib/models/project";
 import { toE164 } from "@/lib/dialer-number";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 import { clientOptionsFor } from "@/lib/dialer-client-list";
+import { AGENCY_PROJECTS } from "@/lib/agency-scope";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 40;
@@ -104,7 +105,9 @@ async function fromMeetings(clientName: string, projectId: string): Promise<Row[
     ? await Project.findOne({ id: projectId }).select("id clientName formerNames")
         .lean<{ id: string; clientName?: string; formerNames?: string[] } | null>()
     : asked
-      ? await Project.findOne({ clientName: label(asked) }).select("id clientName formerNames")
+      // Scoped to the agency's own projects: the database is shared with enterprise
+      // tenants, and an unscoped name lookup can land on one of theirs.
+      ? await Project.findOne({ ...AGENCY_PROJECTS, clientName: label(asked) }).select("id clientName formerNames")
           .lean<{ id: string; clientName?: string; formerNames?: string[] } | null>()
       : null;
 
