@@ -1001,28 +1001,44 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
   }
 
   async function setClient(c: Call, client: string) {
+    const before = calls;
     setCalls((prev) => prev.map((x) => x.id === c.id ? { ...x, client } : x));
     try {
-      await fetch("/api/dialer/attribute", {
+      // The actor is what authorises this. Without it the route answers 401 and the pick
+      // was never stored — which looked like it had worked until the page was reloaded.
+      const r = await fetch("/api/dialer/attribute", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ callId: c.call_id || c.id, number: c.candidate_number, client }),
+        body: JSON.stringify({ actor: actorEmail, callId: c.call_id || c.id, number: c.candidate_number, client }),
       });
-    } catch { setError("Couldn't save the client for that call"); }
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        setError(j.error || "Couldn't save the client for that call");
+        setCalls(before);
+      }
+    } catch { setError("Couldn't save the client for that call"); setCalls(before); }
   }
 
   /** Say who made this call. Kept apart from the disposition writes: it is our record,
    *  not the platform's, and goes to our own store. */
   async function setMember(c: Call, memberEmail: string) {
     const m = members.find((x) => x.email === memberEmail);
+    const before = calls;
     setCalls((prev) => prev.map((x) => x.id === c.id
       ? { ...x, memberEmail, memberName: m?.name || "" }
       : x));
     try {
-      await fetch("/api/dialer/attribute", {
+      // Same as the client above: no actor meant a silent 401 and a pick that vanished on
+      // the next load.
+      const r = await fetch("/api/dialer/attribute", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ callId: c.call_id || c.id, number: c.candidate_number, memberEmail }),
+        body: JSON.stringify({ actor: actorEmail, callId: c.call_id || c.id, number: c.candidate_number, memberEmail }),
       });
-    } catch { setError("Couldn't save who made that call"); }
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        setError(j.error || "Couldn't save who made that call");
+        setCalls(before);
+      }
+    } catch { setError("Couldn't save who made that call"); setCalls(before); }
   }
 
   /** Write a field back, and keep the row showing what was chosen even while it saves. */
