@@ -107,12 +107,14 @@ const MEDALS = [
 const ORDINAL = ["st", "nd", "rd"];
 
 function Podium({ row, place, metricLabel }: { row: Row; place: number; metricLabel: string }) {
-  const m = MEDALS[place - 1] || MEDALS[2];
+  // The medal follows the rank, not the position on screen: two people on the same score
+  // get the same medal and the same numeral, because they did the same work.
+  const m = MEDALS[Math.min(row.rank, 3) - 1] || MEDALS[2];
   return (
     <div className={`relative flex flex-col items-center justify-end ${place === 1 ? "order-2" : place === 2 ? "order-1" : "order-3"}`}>
       <Laurel tone={m.laurel}>
         <span className="text-white font-black leading-none" style={{ fontSize: place === 1 ? 30 : 25 }}>
-          {place}<sup className="text-[0.5em] font-bold">{ORDINAL[place - 1]}</sup>
+          {row.rank}<sup className="text-[0.5em] font-bold">{ORDINAL[Math.min(row.rank, 3) - 1]}</sup>
         </span>
       </Laurel>
       <div className={`mt-1 w-[132px] sm:w-[152px] ${m.height} rounded-2xl bg-gradient-to-b ${m.grad} ${m.glow} ring-1 ${m.ring} flex flex-col items-center justify-end px-3 pb-4 pt-5`}>
@@ -155,6 +157,7 @@ export default function LeaderboardPage() {
   const columns = board ? COLUMNS[board.key] || [] : [];
   // Only people who did something stand on a podium — an empty plinth is not an honour.
   const podium = useMemo(() => (board?.rows || []).filter((r) => r.score > 0).slice(0, 3), [board]);
+  const undated = useMemo(() => (board?.rows || []).reduce((n, r) => n + (r.stats.undated || 0), 0), [board]);
 
   if (loading && !boards.length) return <PageLoader />;
 
@@ -294,6 +297,10 @@ export default function LeaderboardPage() {
             Counted from meeting records: everything handed over, and what became a meeting that took place.
             Cold-call meetings are shown for the whole squad rather than for one person, so the column keeps
             working when somebody else picks up the phone.
+            {undated > 0 && range !== "all" && (
+              <> <span className="font-semibold text-slate-500">{undated.toLocaleString()} meetings carry no date</span>, so
+              they count only under All time.</>
+            )}
           </p>
         )}
         {board?.key === "pipeline" && (
