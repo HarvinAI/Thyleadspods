@@ -5,6 +5,7 @@ import { Trophy, RefreshCw, Search, Users } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
 import { UserAvatar } from "@/components/user-avatar";
+import { MemberProfile } from "@/components/leaderboard/member-profile";
 
 /**
  * The leaderboard.
@@ -61,9 +62,11 @@ function isoDay(d: Date): string { return d.toISOString().slice(0, 10); }
  * Positioned absolutely, the leaves reached inward over the digits at every size I tried;
  * as a row the number simply has its own space and nothing can grow into it.
  */
-function Laurel({ children, tone, scale = 1 }: { children: React.ReactNode; tone: string; scale?: number }) {
+/** One arm of the wreath. Hoisted out of Laurel so it is not redefined — and so every
+ *  card is not remounted — on each render. */
+function LaurelArm({ tone, scale, flip }: { tone: string; scale: number; flip?: boolean }) {
   const leaves = [0, 1, 2, 3, 4, 5];
-  const Arm = ({ flip }: { flip?: boolean }) => (
+  return (
     <svg width={26 * scale} height={52 * scale} viewBox="0 0 30 52" aria-hidden
       style={flip ? { transform: "scaleX(-1)" } : undefined}>
       <path d="M23 4 C10 14, 7 34, 19 49" fill="none" stroke={tone} strokeWidth="2.1" strokeLinecap="round" opacity="0.95" />
@@ -73,11 +76,21 @@ function Laurel({ children, tone, scale = 1 }: { children: React.ReactNode; tone
       ))}
     </svg>
   );
+}
+
+/**
+ * The wreath around a podium rank. Drawn rather than imported so it takes the medal's colour.
+ *
+ * Laid out as a row — arm, numeral, arm — rather than absolutely positioned around a centre.
+ * Positioned absolutely, the leaves reached inward over the digits at every size I tried;
+ * as a row the number simply has its own space and nothing can grow into it.
+ */
+function Laurel({ children, tone, scale = 1 }: { children: React.ReactNode; tone: string; scale?: number }) {
   return (
     <span className="inline-flex items-center justify-center" style={{ gap: 2 * scale }}>
-      <Arm />
+      <LaurelArm tone={tone} scale={scale} />
       <span className="px-0.5">{children}</span>
-      <Arm flip />
+      <LaurelArm tone={tone} scale={scale} flip />
     </span>
   );
 }
@@ -92,15 +105,17 @@ const MEDALS = [
 ];
 const ORDINAL = ["st", "nd", "rd"];
 
-function Podium({ row, place, metricLabel }: { row: Row; place: number; metricLabel: string }) {
+function Podium({ row, place, metricLabel, onOpen }: { row: Row; place: number; metricLabel: string; onOpen: () => void }) {
   // The medal follows the rank, not the position on screen: two people on the same score
   // get the same medal and the same numeral, because they did the same work.
   const m = MEDALS[Math.min(row.rank, 3) - 1] || MEDALS[2];
   const first = place === 1;
   return (
     <div className={`flex flex-col items-center ${first ? "order-2" : place === 2 ? "order-1" : "order-3"}`}>
-      <div
-        className={`relative rounded-t-[26px] rounded-b-[10px] bg-gradient-to-b ${m.grad} ${m.glow} ring-1 ${m.ring} flex flex-col items-center px-3 pt-4 pb-5`}
+      <button
+        onClick={onOpen}
+        title={`See everything for ${row.name}`}
+        className={`relative rounded-t-[26px] rounded-b-[10px] bg-gradient-to-b ${m.grad} ${m.glow} ring-1 ${m.ring} flex flex-col items-center px-3 pt-4 pb-5 cursor-pointer hover:brightness-105 focus:outline-none focus:ring-2 focus:ring-white/60 transition`}
         style={{ height: m.h, width: m.w }}
       >
         {/* The rank sits inside the card, at the top, the way a medal sits on a ribbon. */}
@@ -115,7 +130,7 @@ function Podium({ row, place, metricLabel }: { row: Row; place: number; metricLa
         <p className="text-[13px] font-bold text-white text-center leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.4)] line-clamp-2">{row.name}</p>
         <p className="mt-1 text-[27px] font-black text-white leading-none tabular-nums drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]">{row.score.toLocaleString()}</p>
         <p className="text-[8.5px] font-bold uppercase tracking-[0.14em] text-white/75 text-center mt-0.5 leading-tight">{metricLabel}</p>
-      </div>
+      </button>
     </div>
   );
 }
@@ -126,25 +141,30 @@ export default function LeaderboardPage() {
   const [active, setActive] = useState("meetings");
   const [range, setRange] = useState<string>("all");
   const [search, setSearch] = useState("");
+  const [openMember, setOpenMember] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // The window the board is showing. Held so the profile drawer opens on exactly the
+  // same range — a member whose panel disagreed with the row that opened it would be
+  // worse than no panel.
+  const window_ = useMemo(() => range === "all"
+    ? { from: "", to: "" }
+    : { from: isoDay(new Date(Date.now() - Number(range) * 86_400_000)), to: isoDay(new Date(Date.now() + 86_400_000)) },
+  [range]);
 
   const load = useCallback(async () => {
     if (!user?.email) return;
     setLoading(true); setError("");
     const qs = new URLSearchParams({ actor: user.email });
-    if (range !== "all") {
-      const days = Number(range);
-      qs.set("from", isoDay(new Date(Date.now() - days * 86_400_000)));
-      qs.set("to", isoDay(new Date(Date.now() + 86_400_000)));
-    }
+    if (window_.from) { qs.set("from", window_.from); qs.set("to", window_.to); }
     try {
       const r = await fetch(`/api/leaderboard?${qs}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Couldn't load the leaderboard"); setBoards([]); }
       else setBoards(j.boards || []);
     } catch { setError("Network error"); } finally { setLoading(false); }
-  }, [user?.email, range]);
+  }, [user?.email, window_]);
   useEffect(() => { void load(); }, [load]);
 
   const board = useMemo(() => boards.find((b) => b.key === active) || boards[0], [boards, active]);
@@ -229,7 +249,7 @@ export default function LeaderboardPage() {
           <div className="relative h-full flex items-end justify-center gap-4 sm:gap-7 pb-[74px] px-4">
             {podium.length === 0
               ? <p className="text-[13px] text-white/40 mb-24">Nothing counted in this range yet.</p>
-              : podium.map((r, i) => <Podium key={r.email} row={r} place={i + 1} metricLabel={board?.metricLabel || ""} />)}
+              : podium.map((r, i) => <Podium key={r.email} row={r} place={i + 1} metricLabel={board?.metricLabel || ""} onOpen={() => setOpenMember(r.email)} />)}
           </div>
         </div>
 
@@ -260,7 +280,10 @@ export default function LeaderboardPage() {
                   const assigned = r.stats.assigned || 0;
                   const pct = assigned ? Math.round(((r.stats.happened || 0) / assigned) * 100) : null;
                   return (
-                    <tr key={r.email} className="hover:bg-white/[0.035] transition-colors">
+                    <tr key={r.email} onClick={() => setOpenMember(r.email)} tabIndex={0}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenMember(r.email); } }}
+                      title={`See everything for ${r.name}`}
+                      className="hover:bg-white/[0.05] focus:bg-white/[0.05] focus:outline-none cursor-pointer transition-colors">
                       <td className="px-5 py-3.5">
                         <span className={`inline-grid place-items-center w-[38px] h-7 rounded-lg text-[11.5px] font-black tabular-nums ${
                           r.score === 0 ? "bg-white/[0.05] text-white/30"
@@ -318,6 +341,16 @@ export default function LeaderboardPage() {
           </p>
         </div>
       </div>
+
+      {openMember && (
+        <MemberProfile
+          email={openMember}
+          actor={user?.email || ""}
+          from={window_.from}
+          to={window_.to}
+          onClose={() => setOpenMember("")}
+        />
+      )}
     </div>
   );
 }
