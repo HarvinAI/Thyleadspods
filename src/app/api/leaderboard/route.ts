@@ -34,7 +34,16 @@ type Scored = {
   clients: number;
 };
 
+/**
+ * Whether a meeting falls in the window being looked at.
+ *
+ * 215 of the 1,045 meeting rows carry no date at all, 123 of them one person's. Dropping
+ * an undated row from every window silently removed a fifth of the data and took most of
+ * it off one member's total, so "All time" — which is not a window — keeps everything and
+ * only a real range can exclude something.
+ */
 function inRange(date: string, from: string, to: string): boolean {
+  if (!from && !to) return true;
   if (!date) return false;
   // Meeting dates are stored as plain YYYY-MM-DD, so a string compare is the date compare.
   return (!from || date >= from) && (!to || date <= to);
@@ -60,7 +69,7 @@ async function meetingsBoard(squad: Squad, from: string, to: string): Promise<Sc
   const acc = new Map<string, { stats: Record<string, number>; clients: Set<string> }>();
   for (const m of squad.members) {
     acc.set(m.email, {
-      stats: { assigned: 0, happened: 0, noShow: 0, lost: 0, open: 0, cold: 0 },
+      stats: { assigned: 0, happened: 0, noShow: 0, lost: 0, open: 0, cold: 0, undated: 0 },
       clients: new Set<string>(),
     });
   }
@@ -68,9 +77,12 @@ async function meetingsBoard(squad: Squad, from: string, to: string): Promise<Sc
   for (const r of rows) {
     const email = index.get((r.salesRep || "").trim().toLowerCase());
     if (!email) continue;
-    if (!inRange(r.meetingDate || "", from, to)) continue;
     const hit = acc.get(email);
     if (!hit) continue;
+    // Said out loud on the row it belongs to, so a member's total never quietly shrinks
+    // because of how their meetings happen to have been recorded.
+    if (!(r.meetingDate || "").trim()) hit.stats.undated += 1;
+    if (!inRange(r.meetingDate || "", from, to)) continue;
     const s = hit.stats;
     s.assigned += 1;
     if (r.projectId) hit.clients.add(r.projectId);
