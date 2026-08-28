@@ -61,18 +61,21 @@ async function calling(email: string, from: string, to: string) {
     return (owner?.email || (c.creator || "").toLowerCase()) === email;
   });
   let answered = 0;
-  let seconds = 0;
+  // `call_duration` is already minutes, fractional — the dashboard sums it straight into
+  // its `durationMinutes`. Treating it as seconds turned 47 answered calls into 1 minute
+  // of talk time.
+  let minutes = 0;
   let last = "";
   for (const c of mine) {
     // A recording is the honest signal that somebody picked up — see the dashboard route.
     if (String(c.recording_url || "").trim() || /^answer/i.test(c.status || "") || (Number(c.call_duration) || 0) > 0) answered += 1;
-    seconds += Number(c.call_duration) || 0;
+    minutes += Number(c.call_duration) || 0;
     const d = parseDialerTs(c.call_start_time);
     if (d) { const iso = d.toISOString(); if (iso > last) last = iso; }
   }
   return {
     total: mine.length, answered, unanswered: mine.length - answered,
-    minutes: Math.round(seconds / 60), lastCallAt: last || "",
+    minutes: Math.round(minutes), lastCallAt: last || "",
   };
 }
 
