@@ -10,7 +10,18 @@ import { clientOptionsFor } from "@/lib/dialer-client-list";
 import { resolveDialerScope } from "@/lib/dialer-scope";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 20;
+// A filtered read now walks as many pages as the dashboard does, so it needs the same
+// room to do it in.
+export const maxDuration = 40;
+
+/**
+ * How deep a filtered read goes.
+ *
+ * Matched to the dashboard's own cap on purpose: the two views count the same calls with
+ * the same attribution, so if one of them reads further than the other they will disagree
+ * again the moment somebody has more calls than the shallower one fetches.
+ */
+const WIDE_MAX_PAGES = 20;
 
 /**
  * The call log, with the one column the calling platform cannot answer.
@@ -29,10 +40,25 @@ export async function GET(req: NextRequest) {
   const pageSize = Number(sp.get("pageSize")) || 50;
   const page = Number(sp.get("page")) || 1;
 
+  /**
+   * Narrowing to one person cannot be delegated either, and for a sharper reason.
+   *
+   * The platform only knows its own `creator`, which is the seat the call went out on.
+   * Everyone sharing a line comes back under the seat owner, so asking it for Viswas's
+   * calls returns the handful he happened to place from his own seat and none of the ones
+   * he made from Akash's. Who actually called is our record, not theirs.
+   *
+   * It was not being asked at all, either: the log fetched one page of fifty and the
+   * member filter was applied to that page in the browser. So the answer was "how many of
+   * the last fifty calls were this person's" — 7 of Viswas's 74, 1 of Akash's 129, and a
+   * flat zero for anyone whose last call was more than fifty calls ago.
+   */
+  const memberFilter = (sp.get("user") || "").trim().toLowerCase();
+
   // Scoping to one client cannot be done by asking the platform — it has no idea whose
   // contact a number is. So a wider window is read and filtered here, then paged on our
   // side, which is why a scoped request costs more than an unscoped one.
-  const wide = !!scope.client;
+  const wide = !!scope.client || !!memberFilter;
   // A seat is filtered by the platform itself, which is both cheaper and stricter than
   // filtering here — the calls never leave their account.
   // A line can now sit on two seats, so when somebody is pinned to one the LINE is the
@@ -42,7 +68,7 @@ export async function GET(req: NextRequest) {
   const res = await listCalls({
     page: wide ? 1 : page,
     pageSize: wide ? 100 : pageSize,
-    userEmail: seat || sp.get("user") || undefined,
+    userEmail: seat || undefined,
     number: sp.get("number") || undefined,
     from: sp.get("from") || undefined,
     to: sp.get("to") || undefined,
@@ -50,10 +76,10 @@ export async function GET(req: NextRequest) {
   if (!res.ok) return NextResponse.json({ configured: true, error: res.error, calls: [], count: 0 }, { status: res.status });
 
   if (wide) {
-    for (let p = 2; p <= 8 && res.data.next; p++) {
+    for (let p = 2; p <= WIDE_MAX_PAGES && res.data.next; p++) {
       const more = await listCalls({
         page: p, pageSize: 100,
-        userEmail: seat || sp.get("user") || undefined,
+        userEmail: seat || undefined,
         number: sp.get("number") || undefined,
         from: sp.get("from") || undefined,
         to: sp.get("to") || undefined,
@@ -132,21 +158,58 @@ export async function GET(req: NextRequest) {
 
   const clientOptions = await clientOptionsFor(scope.scope === "client" ? scope.client : "", sp.get("actor") || "").catch((): string[] => []);
 
-  if (!scope.client) {
-    return NextResponse.json({ configured: true, count: res.data.count, hasMore: !!res.data.next, calls: enriched, clients: clientOptions });
+  // This client's calls only. Done before the member list is built so the counts beside
+  // each name are the counts for what is actually on screen.
+  const inScope = scope.client
+    ? enriched.filter((c) => (c.client || "").toLowerCase() === scope.client.toLowerCase())
+    : enriched;
+
+  /**
+   * Everyone with a call in this range, and how many.
+   *
+   * Built here rather than in the browser because the browser only ever had the page it
+   * was looking at: members whose last call fell outside it were missing from the filter
+   * entirely, so there was no way to even ask for them. Shipping the count alongside the
+   * name also makes a recurrence visible — the number next to the name and the number of
+   * rows after picking it are the same number, and if they ever drift the filter is
+   * lying again.
+   */
+  const memberCounts = new Map<string, { email: string; name: string; calls: number }>();
+  for (const c of inScope) {
+    const email = (c.memberEmail || "").toLowerCase();
+    if (!email) continue;
+    const hit = memberCounts.get(email);
+    if (hit) hit.calls += 1;
+    else memberCounts.set(email, { email, name: c.memberName || email.split("@")[0], calls: 1 });
+  }
+  const members = [...memberCounts.values()].sort((a, b) => b.calls - a.calls);
+
+  const rows = memberFilter
+    ? inScope.filter((c) => (c.memberEmail || "").toLowerCase() === memberFilter)
+    : inScope;
+
+  // Unfiltered and unscoped, the platform's own paging is already right and cheapest.
+  if (!wide) {
+    return NextResponse.json({
+      configured: true, count: res.data.count, hasMore: !!res.data.next,
+      calls: rows, members, clients: clientOptions,
+    });
   }
 
-  // Only this client's calls, paged here because the filter happened here.
-  const mine = enriched.filter((c) => (c.client || "").toLowerCase() === scope.client.toLowerCase());
+  // Filtered here, so paged here — the count is the filtered count, not the platform's
+  // total, which is what made the pager say "6 of 388".
   const start = (page - 1) * pageSize;
   return NextResponse.json({
     configured: true,
     scope: scope.scope,
     client: scope.client,
-    count: mine.length,
-    hasMore: start + pageSize < mine.length,
-    calls: mine.slice(start, start + pageSize),
+    count: rows.length,
+    hasMore: start + pageSize < rows.length,
+    calls: rows.slice(start, start + pageSize),
+    members,
     clients: clientOptions,
+    // Said out loud rather than silently showing a short total as if it were everything.
+    truncated: !!res.data.next,
   });
 }
 
