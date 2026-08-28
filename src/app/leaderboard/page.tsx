@@ -84,9 +84,9 @@ function Avatar({ name, email, size = 40, ring }: { name: string; email: string;
 function Laurel({ children, tone, scale = 1 }: { children: React.ReactNode; tone: string; scale?: number }) {
   const leaves = [0, 1, 2, 3, 4, 5];
   return (
-    <span className="relative inline-grid place-items-center" style={{ width: 96 * scale, height: 56 * scale }}>
+    <span className="relative inline-grid place-items-center" style={{ width: 116 * scale, height: 56 * scale }}>
       {[-1, 1].map((side) => (
-        <svg key={side} width={30 * scale} height={52 * scale} viewBox="0 0 30 52" aria-hidden
+        <svg key={side} width={28 * scale} height={52 * scale} viewBox="0 0 30 52" aria-hidden
           className="absolute top-1/2"
           style={{ [side === -1 ? "left" : "right"]: 0, transform: `translateY(-50%) scaleX(${side})` } as React.CSSProperties}>
           <path d="M23 4 C10 14, 7 34, 19 49" fill="none" stroke={tone} strokeWidth="2.1" strokeLinecap="round" opacity="0.95" />
@@ -103,11 +103,11 @@ function Laurel({ children, tone, scale = 1 }: { children: React.ReactNode; tone
 
 const MEDALS = [
   { grad: "from-[#FFD976] via-[#EFB13C] to-[#C4841C]", laurel: "#FFE9A8", ring: "ring-amber-200/60",
-    glow: "shadow-[0_-6px_70px_-10px_rgba(245,194,74,0.75)]", h: 292, w: 176 },
+    glow: "shadow-[0_-4px_90px_-8px_rgba(245,194,74,0.85)]", h: 300, w: 184 },
   { grad: "from-[#DCE3F0] via-[#B4BFD3] to-[#8894AC]", laurel: "#F1F5FC", ring: "ring-slate-200/50",
-    glow: "shadow-[0_-6px_54px_-16px_rgba(210,220,238,0.6)]", h: 244, w: 158 },
+    glow: "shadow-[0_-6px_58px_-16px_rgba(210,220,238,0.6)]", h: 250, w: 166 },
   { grad: "from-[#C08CF2] via-[#9B5FE0] to-[#6F35B8]", laurel: "#E7CFFB", ring: "ring-purple-200/50",
-    glow: "shadow-[0_-6px_54px_-16px_rgba(155,95,224,0.7)]", h: 230, w: 158 },
+    glow: "shadow-[0_-6px_58px_-16px_rgba(155,95,224,0.7)]", h: 236, w: 166 },
 ];
 const ORDINAL = ["st", "nd", "rd"];
 
@@ -229,7 +229,7 @@ export default function LeaderboardPage() {
         {error && <p className="text-[12.5px] text-rose-400">{error}</p>}
 
         {/* ── The podium, standing on the horizon. */}
-        <div className="relative overflow-hidden rounded-[28px] ring-1 ring-white/10 bg-gradient-to-b from-[#171033] via-[#100C24] to-[#0B0918] h-[430px]">
+        <div className="relative overflow-hidden rounded-[28px] ring-1 ring-white/10 bg-gradient-to-b from-[#171033] via-[#100C24] to-[#0B0918] h-[412px]">
           {/* Stars, scattered but fixed — a re-render should not rearrange the sky. */}
           <div aria-hidden className="absolute inset-0">
             {[[6,18],[13,52],[21,28],[29,71],[37,12],[44,44],[52,22],[59,63],[67,16],[74,49],[81,30],[88,66],[94,20],[17,80],[35,86],[70,82],[91,86],[3,40],[47,8],[62,36]]
@@ -242,10 +242,10 @@ export default function LeaderboardPage() {
           {/* The planet the cards stand on: a huge circle mostly below the frame, lit along
               its rim so the podium reads as sitting on a horizon rather than floating. */}
           <div aria-hidden className="absolute left-1/2 -translate-x-1/2 w-[190%] aspect-square rounded-full border-t border-violet-200/40"
-            style={{ top: "78%", background: "radial-gradient(circle at 50% 6%, rgba(124,58,237,0.40) 0%, rgba(49,26,110,0.30) 28%, rgba(11,9,24,0.9) 62%)", boxShadow: "0 -22px 90px -20px rgba(139,92,246,0.55)" }} />
-          <div aria-hidden className="absolute left-1/2 -translate-x-1/2 w-[130%] h-[2px] blur-[2px] bg-gradient-to-r from-transparent via-violet-200/70 to-transparent" style={{ top: "78%" }} />
+            style={{ top: "82%", background: "radial-gradient(circle at 50% 6%, rgba(124,58,237,0.40) 0%, rgba(49,26,110,0.30) 28%, rgba(11,9,24,0.9) 62%)", boxShadow: "0 -22px 90px -20px rgba(139,92,246,0.55)" }} />
+          <div aria-hidden className="absolute left-1/2 -translate-x-1/2 w-[130%] h-[2px] blur-[2px] bg-gradient-to-r from-transparent via-violet-200/70 to-transparent" style={{ top: "82%" }} />
 
-          <div className="relative h-full flex items-end justify-center gap-4 sm:gap-7 pb-[86px] px-4">
+          <div className="relative h-full flex items-end justify-center gap-4 sm:gap-7 pb-[74px] px-4">
             {podium.length === 0
               ? <p className="text-[13px] text-white/40 mb-24">Nothing counted in this range yet.</p>
               : podium.map((r, i) => <Podium key={r.email} row={r} place={i + 1} metricLabel={board?.metricLabel || ""} />)}
