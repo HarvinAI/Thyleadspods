@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseDialerTs, listCalls, updateCall, namesByEmail, dialerConfigured } from "@/lib/dialer";
+import { wrap, invalidateCached } from "@/lib/server-cache";
+import { parseDialerTs, listCalls, updateCall, namesByEmail, dialerConfigured, type DialerCall } from "@/lib/dialer";
 import { dialerTeamName } from "@/lib/dialer";
 import { clientsByNumber, clientFor, manualClientsByCallId } from "@/lib/dialer-clients";
 import { ownersForCalls } from "@/lib/dialer-owners";
@@ -55,40 +56,61 @@ export async function GET(req: NextRequest) {
    */
   const memberFilter = (sp.get("user") || "").trim().toLowerCase();
 
-  // Scoping to one client cannot be done by asking the platform — it has no idea whose
-  // contact a number is. So a wider window is read and filtered here, then paged on our
-  // side, which is why a scoped request costs more than an unscoped one.
-  const wide = !!scope.client || !!memberFilter;
   // A seat is filtered by the platform itself, which is both cheaper and stricter than
   // filtering here — the calls never leave their account.
   // A line can now sit on two seats, so when somebody is pinned to one the LINE is the
   // unit, not the seat. Filtering at the platform by seat would hide the calls they made
   // from their own seat on the very line they share.
   const seat = scope.scope === "seat" && !scope.number ? scope.seatEmail : "";
-  const res = await listCalls({
-    page: wide ? 1 : page,
-    pageSize: wide ? 100 : pageSize,
-    userEmail: seat || undefined,
-    number: sp.get("number") || undefined,
-    from: sp.get("from") || undefined,
-    to: sp.get("to") || undefined,
-  });
-  if (!res.ok) return NextResponse.json({ configured: true, error: res.error, calls: [], count: 0 }, { status: res.status });
+  const numberParam = sp.get("number") || "";
+  const from = sp.get("from") || "";
+  const to = sp.get("to") || "";
 
-  if (wide) {
-    for (let p = 2; p <= WIDE_MAX_PAGES && res.data.next; p++) {
-      const more = await listCalls({
+  /**
+   * The whole range, once, and every answer derived from it.
+   *
+   * There used to be two paths: a cheap one that let the platform page an unfiltered log,
+   * and a wide one for when we had to filter ourselves. That split is what produced a
+   * member list counted from fifty rows sitting next to a filter that searched all of
+   * them — the counts and the rows came from different reads, so they disagreed.
+   *
+   * One read now feeds the rows, the counts and the paging alike, so they cannot. It is
+   * cached for a few seconds because paging and switching between people are the two
+   * things people do most here, and both would otherwise re-walk the same pages.
+   */
+  const cacheKey = `dialer:calls:${seat}:${numberParam}:${from}:${to}`;
+  const snapshot = await wrap(cacheKey, 20_000, async () => {
+    const results: DialerCall[] = [];
+    let platformCount = 0;
+    let truncated = false;
+    for (let p = 1; p <= WIDE_MAX_PAGES; p++) {
+      const r = await listCalls({
         page: p, pageSize: 100,
         userEmail: seat || undefined,
-        number: sp.get("number") || undefined,
-        from: sp.get("from") || undefined,
-        to: sp.get("to") || undefined,
+        number: numberParam || undefined,
+        from: from || undefined,
+        to: to || undefined,
       });
-      if (!more.ok) break;
-      res.data.results.push(...more.data.results);
-      res.data.next = more.data.next;
+      if (!r.ok) {
+        if (p === 1) return { ok: false as const, error: r.error, status: r.status };
+        truncated = true;
+        break;
+      }
+      if (p === 1) platformCount = r.data.count || 0;
+      results.push(...r.data.results);
+      if (!r.data.next) break;
+      if (p === WIDE_MAX_PAGES) truncated = true;
     }
+    return { ok: true as const, results, platformCount, truncated };
+  });
+
+  if (!snapshot.ok) {
+    // Not left in the cache: a transient upstream failure should not stick for the
+    // full TTL and make the log look broken for twenty seconds.
+    invalidateCached(cacheKey);
+    return NextResponse.json({ configured: true, error: snapshot.error, calls: [], count: 0 }, { status: snapshot.status });
   }
+  const res = { data: { results: snapshot.results, count: snapshot.platformCount } };
 
   // Team is the calling organisation, not a pod. Pods are how the agency splits its own
   // staff across clients; that says nothing about which telephony account a call went out
@@ -188,28 +210,24 @@ export async function GET(req: NextRequest) {
     ? inScope.filter((c) => (c.memberEmail || "").toLowerCase() === memberFilter)
     : inScope;
 
-  // Unfiltered and unscoped, the platform's own paging is already right and cheapest.
-  if (!wide) {
-    return NextResponse.json({
-      configured: true, count: res.data.count, hasMore: !!res.data.next,
-      calls: rows, members, clients: clientOptions,
-    });
-  }
-
   // Filtered here, so paged here — the count is the filtered count, not the platform's
-  // total, which is what made the pager say "6 of 388".
+  // grand total, which is what made the pager read "6 of 388".
   const start = (page - 1) * pageSize;
   return NextResponse.json({
     configured: true,
     scope: scope.scope,
     client: scope.client,
-    count: rows.length,
+    // What we actually hold. Beyond the read cap the platform's own total is the honest
+    // number for an unfiltered log, since nothing here has narrowed it.
+    count: snapshot.truncated && !memberFilter && !scope.client
+      ? Math.max(rows.length, snapshot.platformCount)
+      : rows.length,
     hasMore: start + pageSize < rows.length,
     calls: rows.slice(start, start + pageSize),
     members,
     clients: clientOptions,
     // Said out loud rather than silently showing a short total as if it were everything.
-    truncated: !!res.data.next,
+    truncated: snapshot.truncated,
   });
 }
 
