@@ -80,23 +80,30 @@ function Avatar({ name, email, size = 40, ring }: { name: string; email: string;
   );
 }
 
-/** The wreath around a podium rank. Drawn rather than imported so it takes the medal's colour. */
+/**
+ * The wreath around a podium rank. Drawn rather than imported so it takes the medal's colour.
+ *
+ * Laid out as a row — arm, numeral, arm — rather than absolutely positioned around a centre.
+ * Positioned absolutely, the leaves reached inward over the digits at every size I tried;
+ * as a row the number simply has its own space and nothing can grow into it.
+ */
 function Laurel({ children, tone, scale = 1 }: { children: React.ReactNode; tone: string; scale?: number }) {
   const leaves = [0, 1, 2, 3, 4, 5];
-  return (
-    <span className="relative inline-grid place-items-center" style={{ width: 116 * scale, height: 56 * scale }}>
-      {[-1, 1].map((side) => (
-        <svg key={side} width={28 * scale} height={52 * scale} viewBox="0 0 30 52" aria-hidden
-          className="absolute top-1/2"
-          style={{ [side === -1 ? "left" : "right"]: 0, transform: `translateY(-50%) scaleX(${side})` } as React.CSSProperties}>
-          <path d="M23 4 C10 14, 7 34, 19 49" fill="none" stroke={tone} strokeWidth="2.1" strokeLinecap="round" opacity="0.95" />
-          {leaves.map((i) => (
-            <ellipse key={i} cx={20 - i * 2.5} cy={8 + i * 7} rx="5.6" ry="3" fill={tone}
-              opacity={0.92} transform={`rotate(${-36 + i * 5} ${20 - i * 2.5} ${8 + i * 7})`} />
-          ))}
-        </svg>
+  const Arm = ({ flip }: { flip?: boolean }) => (
+    <svg width={26 * scale} height={52 * scale} viewBox="0 0 30 52" aria-hidden
+      style={flip ? { transform: "scaleX(-1)" } : undefined}>
+      <path d="M23 4 C10 14, 7 34, 19 49" fill="none" stroke={tone} strokeWidth="2.1" strokeLinecap="round" opacity="0.95" />
+      {leaves.map((i) => (
+        <ellipse key={i} cx={20 - i * 2.5} cy={8 + i * 7} rx="5.6" ry="3" fill={tone}
+          opacity={0.92} transform={`rotate(${-36 + i * 5} ${20 - i * 2.5} ${8 + i * 7})`} />
       ))}
-      <span className="relative z-10">{children}</span>
+    </svg>
+  );
+  return (
+    <span className="inline-flex items-center justify-center" style={{ gap: 2 * scale }}>
+      <Arm />
+      <span className="px-0.5">{children}</span>
+      <Arm flip />
     </span>
   );
 }
