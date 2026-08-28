@@ -939,6 +939,9 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
   const [clients, setClients] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [memberFilter, setMemberFilter] = useState("");
+  // Everyone with a call in this range, from the server — the browser only ever had the
+  // page it was looking at, so anyone quieter than fifty calls ago was missing entirely.
+  const [callerCounts, setCallerCounts] = useState<Array<{ email: string; name: string; calls: number }>>([]);
   const [range, setRange] = useState<"all" | "today" | "yesterday" | "custom">("all");
   const [from, setFrom] = useState(() => isoDay(new Date()));
   const [to, setTo] = useState(() => isoDay(new Date()));
@@ -954,12 +957,21 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
       const qs = new URLSearchParams({ page: String(page), pageSize: "50", actor: actorEmail });
       // "All time" sends no dates at all, so the log still opens on everything.
       if (range !== "all") { qs.set("from", `${from}T00:00:00`); qs.set("to", `${to}T23:59:59`); }
+      // Narrowing to one person happens on the server, over every page in the range.
+      // Doing it here only ever filtered the fifty rows already fetched, which is a
+      // different question and a much smaller answer.
+      if (memberFilter) qs.set("user", memberFilter);
       const r = await fetch(`/api/dialer/calls?${qs}${scopeQs}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) { setError(j.error || "Couldn't load call logs"); setCalls([]); }
-      else { setCalls(j.calls || []); setCount(j.count || 0); if (Array.isArray(j.clients)) setClients(j.clients); }
+      else {
+        setCalls(j.calls || []);
+        setCount(j.count || 0);
+        if (Array.isArray(j.clients)) setClients(j.clients);
+        if (Array.isArray(j.members)) setCallerCounts(j.members);
+      }
     } catch { setError("Network error"); } finally { setLoading(false); }
-  }, [page, actorEmail, scopeQs, range, from, to]);
+  }, [page, actorEmail, scopeQs, range, from, to, memberFilter]);
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
@@ -1062,26 +1074,33 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    // Filtered on the attributed member, not the platform's creator: everyone on a shared
-    // line comes back under the seat owner, so filtering by creator would answer the
-    // wrong question entirely.
-    const byMember = memberFilter ? calls.filter((c) => (c.memberEmail || "").toLowerCase() === memberFilter) : calls;
-    if (!q) return byMember;
-    return byMember.filter((c) =>
+    // The member filter is the server's job now — it is the only side that can see every
+    // page in the range. Narrowing here as well would silently re-introduce the bug the
+    // moment the two rules drifted apart, so this is search and nothing else.
+    if (!q) return calls;
+    return calls.filter((c) =>
       [c.candidate_name, c.candidate_number, c.creator, c.memberName, c.virtual_number, c.campaign_name]
         .some((v) => String(v || "").toLowerCase().includes(q)));
-  }, [calls, search, memberFilter]);
+  }, [calls, search]);
 
-  // Offered from who actually appears in the log, so the filter never lists somebody with
-  // nothing behind them.
-  const callers = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const c of calls) {
-      const e = (c.memberEmail || "").toLowerCase();
-      if (e) m.set(e, c.memberName || userLabel(e));
-    }
-    return Array.from(m.entries()).map(([email, name]) => ({ email, name })).sort((a, b) => a.name.localeCompare(b.name));
-  }, [calls]);
+  /**
+   * Everyone with a call in this range, with how many.
+   *
+   * The count is not decoration. It comes from the same pass that filters the rows, so
+   * the number beside a name and the number of rows after picking that name are the same
+   * number — if they ever disagree the filter is lying, and it is visible immediately
+   * instead of a year later.
+   *
+   * Held steady while a filter is applied: once narrowed, the server only returns that
+   * person's calls, and rebuilding the list from those would leave the dropdown showing
+   * one name and no way back to the others.
+   */
+  const [allCallers, setAllCallers] = useState<Array<{ email: string; name: string; calls: number }>>([]);
+  useEffect(() => { if (!memberFilter && callerCounts.length) setAllCallers(callerCounts); }, [callerCounts, memberFilter]);
+  const callers = useMemo(
+    () => (memberFilter ? allCallers : callerCounts).slice().sort((a, b) => a.name.localeCompare(b.name)),
+    [callerCounts, allCallers, memberFilter],
+  );
 
   return (
     <div className="space-y-3">
@@ -1100,13 +1119,15 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
         </span>
         <select
           value={memberFilter}
-          onChange={(e) => setMemberFilter(e.target.value)}
+          onChange={(e) => { setMemberFilter(e.target.value); setPage(1); }}
           title="Show only one person's calls"
           className={`px-2.5 py-1.5 text-[12.5px] font-medium border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 ${
             memberFilter ? "text-[#C94C1E] border-[#C94C1E]/40 bg-[#FEF3EE]" : "text-slate-700 border-slate-200 bg-white"
           }`}>
           <option value="">All members</option>
-          {callers.map((c) => <option key={c.email} value={c.email}>{c.name}</option>)}
+          {/* The count is the check: pick a name and the rows that come back should be
+              exactly this many. If they are not, the filter is reading a short list. */}
+          {callers.map((c) => <option key={c.email} value={c.email}>{c.name} ({c.calls.toLocaleString()})</option>)}
         </select>
         {/* The date buttons sit where the dashboard's do — right-hand side, same order —
             so moving between the two tabs does not move the controls under the cursor. */}
