@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Trophy, RefreshCw, Search, Users } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
+import { UserAvatar } from "@/components/user-avatar";
 
 /**
  * The leaderboard.
@@ -20,7 +21,7 @@ import { PageLoader } from "@/components/page-loader";
  */
 
 type Row = {
-  email: string; name: string; rank: number; score: number;
+  email: string; name: string; avatarUrl?: string; rank: number; score: number;
   stats: Record<string, number>; clients: number;
 };
 type Board = { key: string; label: string; blurb: string; metric: string; metricLabel: string; rows: Row[] };
@@ -52,33 +53,6 @@ const RANGES = [
 ] as const;
 
 function isoDay(d: Date): string { return d.toISOString().slice(0, 10); }
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "?";
-}
-
-/** A settled colour per person, so the same face is the same colour every visit. */
-const AVATAR_TONES = [
-  "from-violet-500 to-indigo-600", "from-amber-400 to-orange-600", "from-emerald-400 to-teal-600",
-  "from-rose-400 to-pink-600", "from-sky-400 to-blue-600", "from-fuchsia-400 to-purple-600",
-];
-function toneFor(email: string): string {
-  let h = 0;
-  for (let i = 0; i < email.length; i++) h = (h * 31 + email.charCodeAt(i)) % 997;
-  return AVATAR_TONES[h % AVATAR_TONES.length];
-}
-
-function Avatar({ name, email, size = 40, ring }: { name: string; email: string; size?: number; ring?: boolean }) {
-  return (
-    <span
-      className={`inline-grid place-items-center rounded-full bg-gradient-to-br ${toneFor(email)} text-white font-bold shrink-0 ${ring ? "ring-4 ring-white/25 shadow-lg" : ""}`}
-      style={{ width: size, height: size, fontSize: size * 0.36 }}
-    >
-      {initials(name)}
-    </span>
-  );
-}
 
 /**
  * The wreath around a podium rank. Drawn rather than imported so it takes the medal's colour.
@@ -136,7 +110,7 @@ function Podium({ row, place, metricLabel }: { row: Row; place: number; metricLa
           </span>
         </Laurel>
         <div className="flex-1 grid place-items-center">
-          <Avatar name={row.name} email={row.email} size={first ? 78 : 64} ring />
+          <UserAvatar src={row.avatarUrl} name={row.name} email={row.email} size={first ? 78 : 64} ring />
         </div>
         <p className="text-[13px] font-bold text-white text-center leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.4)] line-clamp-2">{row.name}</p>
         <p className="mt-1 text-[27px] font-black text-white leading-none tabular-nums drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]">{row.score.toLocaleString()}</p>
@@ -298,7 +272,7 @@ export default function LeaderboardPage() {
                       </td>
                       <td className="px-3 py-3.5">
                         <span className="flex items-center gap-2.5 min-w-0">
-                          <Avatar name={r.name} email={r.email} size={30} />
+                          <UserAvatar src={r.avatarUrl} name={r.name} email={r.email} size={30} />
                           <span className="min-w-0">
                             <span className="block font-semibold text-white/90 truncate">{r.name}</span>
                             <span className="block text-[10.5px] text-white/35 truncate">{r.email}</span>

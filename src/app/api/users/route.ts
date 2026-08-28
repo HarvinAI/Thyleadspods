@@ -91,6 +91,7 @@ export async function GET(req: NextRequest) {
       podId?: string;
       status?: string;
       verified?: boolean;
+      avatarUrl?: string;
       createdAt: Date;
       accountType?: string;
       entRole?: string;
@@ -100,6 +101,7 @@ export async function GET(req: NextRequest) {
       name: x.name,
       email: x.email,
       role: x.role,
+      avatarUrl: x.avatarUrl || "",
       podId: x.podId || "",
       status: x.status || "approved",
       verified: !!x.verified,
@@ -296,6 +298,24 @@ export async function PATCH(req: NextRequest) {
       }
     }
   }
+  /**
+   * A member's photo.
+   *
+   * Held on the account rather than in a file store because it is one small square that
+   * every screen wants and nothing else ever reads — a downscaled data URI costs a few
+   * tens of KB on a document we already fetch, against a new collection and a serving
+   * route for the same picture. Bounded so it stays that trade and never becomes a way to
+   * put a megabyte into a user record.
+   */
+  if (typeof body.avatarUrl === "string") {
+    const url = body.avatarUrl.trim();
+    const ok = url === ""
+      || /^https:\/\//i.test(url)
+      || (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(url) && url.length <= 300_000);
+    if (!ok) return NextResponse.json({ error: "Photo must be an https link or a small image." }, { status: 400 });
+    update.avatarUrl = url;
+  }
+
   if (Object.keys(update).length === 0) return NextResponse.json({ error: "no fields to update" }, { status: 400 });
 
   const updated = await UserModel.findByIdAndUpdate(id, update, { new: true }).lean<{ email?: string; podId?: string; role?: string; entRole?: string }>();

@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Trash2, UserMinus, Shield, AlertTriangle, Check, X, RefreshCcw, UserPlus, Clock, Send, Loader2, Copy, LogIn } from "lucide-react";
 import { useAuth, type User } from "@/lib/auth-context";
 import { usePods } from "@/lib/pod-context";
+import { UserAvatar } from "@/components/user-avatar";
 
 const PRIMARY_SUPERADMIN_EMAIL = "akash@thyleads.com";
 
@@ -44,6 +45,7 @@ interface MemberRow {
   id: string;
   name: string;
   email: string;
+  avatarUrl?: string;
   role: string;
   podId: string;
   status: string;
@@ -54,6 +56,69 @@ interface MemberRow {
   /** A team member with no account yet — listed, but nothing to act on. */
   rosterOnly?: boolean;
   region?: string;
+}
+
+/**
+ * Set a member's photo by clicking their face.
+ *
+ * Downscaled to a 256px square in the browser before it is sent: the original off a phone
+ * is several megabytes and none of that survives being drawn at 30 pixels. What goes to
+ * the server is a few tens of KB, which is what makes it reasonable to keep on the account
+ * rather than in a file store.
+ */
+const AVATAR_PX = 256;
+
+async function squareDataUrl(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const side = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = AVATAR_PX;
+  canvas.height = AVATAR_PX;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas");
+  // Centre crop, so a portrait is not squashed into a square.
+  ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, AVATAR_PX, AVATAR_PX);
+  bitmap.close?.();
+  return canvas.toDataURL("image/jpeg", 0.82);
+}
+
+function AvatarPicker({ member, actor, canEdit, onSaved, onError }: {
+  member: MemberRow; actor: string; canEdit: boolean;
+  onSaved: (url: string) => void; onError: (msg: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const dataUrl = await squareDataUrl(file);
+      const res = await fetch("/api/users", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor, id: member.id, avatarUrl: dataUrl }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { onError(j.error || "Couldn't save that photo"); return; }
+      onSaved(dataUrl);
+    } catch { onError("Couldn't read that image"); } finally { setBusy(false); }
+  }
+
+  return (
+    <span className="relative inline-flex shrink-0">
+      <button
+        type="button"
+        onClick={() => canEdit && inputRef.current?.click()}
+        title={canEdit ? "Set a photo" : member.name}
+        disabled={!canEdit || busy}
+        className={`rounded-full ${canEdit ? "cursor-pointer hover:opacity-80" : "cursor-default"} ${busy ? "opacity-50" : ""} transition-opacity`}
+      >
+        <UserAvatar src={member.avatarUrl} name={member.name} email={member.email} size={28} />
+      </button>
+      <input ref={inputRef} type="file" accept="image/*" className="hidden"
+        onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+    </span>
+  );
 }
 
 interface PendingRow {
@@ -505,8 +570,19 @@ export default function MembersPage() {
               return (
                 <tr key={m.id} className={`hover:bg-slate-50 ${confirming ? "bg-red-50" : ""}`}>
                   <td className="px-3 py-2 font-medium text-slate-900">
-                    {m.name}
-                    {isMe && <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wider text-[#C94C1E]">you</span>}
+                    <span className="flex items-center gap-2.5">
+                      <AvatarPicker
+                        member={m}
+                        actor={user?.email || ""}
+                        canEdit={isSuperadmin}
+                        onSaved={(url) => setMembers((prev) => prev.map((x) => x.id === m.id ? { ...x, avatarUrl: url } : x))}
+                        onError={(msg) => { setErr(msg); showToast(msg, "err"); }}
+                      />
+                      <span>
+                        {m.name}
+                        {isMe && <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wider text-[#C94C1E]">you</span>}
+                      </span>
+                    </span>
                   </td>
                   <td className="px-3 py-2 text-slate-600 font-mono text-xs">
                     {m.email || <span className="font-sans italic text-slate-400">no login yet{m.region ? ` · ${m.region}` : ""}</span>}

@@ -28,7 +28,7 @@ type MeetingRow = {
 };
 
 type Scored = {
-  email: string; name: string; rank: number; score: number;
+  email: string; name: string; avatarUrl: string; rank: number; score: number;
   stats: Record<string, number>;
   /** The clients this person's work touched in the range. */
   clients: number;
@@ -153,7 +153,7 @@ function rank(
   const out = squad.members.map((m) => {
     const hit = acc.get(m.email);
     return {
-      email: m.email, name: m.name, rank: 0,
+      email: m.email, name: m.name, avatarUrl: "", rank: 0,
       score: hit?.stats[metric] || 0,
       stats: hit?.stats || {},
       clients: hit?.clients.size || 0,
@@ -184,15 +184,27 @@ export async function GET(req: NextRequest) {
   const from = (sp.get("from") || "").trim();
   const to = (sp.get("to") || "").trim();
 
+  /**
+   * Faces, where we have them.
+   *
+   * Filled in from the account rather than stored on the board, so a photo appears the
+   * moment one exists and nobody has to maintain a second copy of it. Missing is normal
+   * and handled — the UI falls back to a monogram.
+   */
+  const people = await UserModel.find({ email: { $in: SQUADS.flatMap((s) => s.members.map((m) => m.email)) } })
+    .select("email avatarUrl name").lean<Array<{ email?: string; avatarUrl?: string; name?: string }>>();
+  const photos = new Map(people.map((p) => [(p.email || "").toLowerCase(), p.avatarUrl || ""]));
+
   const boards = await Promise.all(SQUADS.map(async (squad) => ({
     key: squad.key,
     label: squad.label,
     blurb: squad.blurb,
     metric: squad.metric,
     metricLabel: squad.metricLabel,
-    rows: squad.key === "pipeline"
+    rows: (squad.key === "pipeline"
       ? await pipelineBoard(squad, from, to)
-      : await meetingsBoard(squad, from, to, actor),
+      : await meetingsBoard(squad, from, to, actor)
+    ).map((r) => ({ ...r, avatarUrl: photos.get(r.email) || "" })),
   })));
 
   return NextResponse.json({ ok: true, from, to, boards });
