@@ -27,40 +27,13 @@ import {
   CalendarClock,
   Phone,
 } from "lucide-react";
+import { UserAvatar } from "@/components/user-avatar";
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
 import { useSidebar } from "@/lib/sidebar-context";
 
 
-function UserAvatar({ src, name, size }: { src?: string; name?: string; size: number }) {
-  const [errored, setErrored] = useState(false);
-  const initial = name?.[0]?.toUpperCase() ?? "?";
-  if (src && !errored) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={src}
-        alt={name || "Profile"}
-        width={size}
-        height={size}
-        referrerPolicy="no-referrer"
-        onError={() => setErrored(true)}
-        className="rounded-full object-cover ring-2 ring-white/10 shrink-0"
-        style={{ width: size, height: size }}
-      />
-    );
-  }
-  return (
-    <div
-      className="rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center font-semibold text-white ring-2 ring-white/10 shrink-0"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}
-      title={name}
-    >
-      {initial}
-    </div>
-  );
-}
 
 export default function Sidebar() {
   const pathname = usePathname();
