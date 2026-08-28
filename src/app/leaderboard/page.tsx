@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Trophy, RefreshCw, Users } from "lucide-react";
+import { Trophy, RefreshCw, Search, Users } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
 
@@ -13,9 +13,10 @@ import { PageLoader } from "@/components/page-loader";
  * people leave behind doing the job — a meeting marked done, an edit written to the work
  * log — never from a field filled in to be scored.
  *
- * The podium is deliberately the loudest thing on the page and the table underneath is
- * deliberately plain: the first is for the person who won this month, the second is for
- * everyone working out what to do about it.
+ * The only dark page in the product, and deliberately so. Everything else here is a tool
+ * you work in; this is the one screen meant to be looked at, sent to somebody and enjoyed
+ * for a second. The podium carries that and the table underneath stays plain, because the
+ * first is for whoever won and the second is for everyone working out what to do about it.
  */
 
 type Row = {
@@ -24,15 +25,15 @@ type Row = {
 };
 type Board = { key: string; label: string; blurb: string; metric: string; metricLabel: string; rows: Row[] };
 
-/** Columns each board shows after the headline number, in order. */
+/** Columns each board shows, in order. `undated` is a caveat, not an achievement — see the footnote. */
 const COLUMNS: Record<string, Array<{ key: string; label: string; hint?: string }>> = {
   meetings: [
     { key: "assigned", label: "Handed over", hint: "Positive replies passed to them" },
     { key: "happened", label: "Happened", hint: "Meetings that actually took place" },
-    { key: "cold", label: "From cold calls", hint: "Of those, sourced by phone" },
+    { key: "cold", label: "Cold calls", hint: "Of those, sourced by phone" },
     { key: "noShow", label: "No-show" },
     { key: "lost", label: "Lost" },
-    { key: "open", label: "Still open" },
+    { key: "open", label: "Open" },
   ],
   pipeline: [
     { key: "changes", label: "Records touched", hint: "Everything logged in the range" },
@@ -59,8 +60,8 @@ function initials(name: string): string {
 
 /** A settled colour per person, so the same face is the same colour every visit. */
 const AVATAR_TONES = [
-  "from-violet-500 to-indigo-500", "from-amber-500 to-orange-500", "from-emerald-500 to-teal-500",
-  "from-rose-500 to-pink-500", "from-sky-500 to-blue-500", "from-fuchsia-500 to-purple-500",
+  "from-violet-500 to-indigo-600", "from-amber-400 to-orange-600", "from-emerald-400 to-teal-600",
+  "from-rose-400 to-pink-600", "from-sky-400 to-blue-600", "from-fuchsia-400 to-purple-600",
 ];
 function toneFor(email: string): string {
   let h = 0;
@@ -68,10 +69,10 @@ function toneFor(email: string): string {
   return AVATAR_TONES[h % AVATAR_TONES.length];
 }
 
-function Avatar({ name, email, size = 40 }: { name: string; email: string; size?: number }) {
+function Avatar({ name, email, size = 40, ring }: { name: string; email: string; size?: number; ring?: boolean }) {
   return (
     <span
-      className={`inline-grid place-items-center rounded-full bg-gradient-to-br ${toneFor(email)} text-white font-bold shrink-0`}
+      className={`inline-grid place-items-center rounded-full bg-gradient-to-br ${toneFor(email)} text-white font-bold shrink-0 ${ring ? "ring-4 ring-white/25 shadow-lg" : ""}`}
       style={{ width: size, height: size, fontSize: size * 0.36 }}
     >
       {initials(name)}
@@ -80,17 +81,18 @@ function Avatar({ name, email, size = 40 }: { name: string; email: string; size?
 }
 
 /** The wreath around a podium rank. Drawn rather than imported so it takes the medal's colour. */
-function Laurel({ children, tone }: { children: React.ReactNode; tone: string }) {
-  const leaves = [0, 1, 2, 3, 4];
+function Laurel({ children, tone, scale = 1 }: { children: React.ReactNode; tone: string; scale?: number }) {
+  const leaves = [0, 1, 2, 3, 4, 5];
   return (
-    <span className="relative inline-grid place-items-center w-[86px] h-[52px]">
+    <span className="relative inline-grid place-items-center" style={{ width: 96 * scale, height: 56 * scale }}>
       {[-1, 1].map((side) => (
-        <svg key={side} width="26" height="46" viewBox="0 0 26 46" aria-hidden
-          className="absolute top-1/2 -translate-y-1/2" style={{ [side === -1 ? "left" : "right"]: 0, transform: `translateY(-50%) scaleX(${side})` } as React.CSSProperties}>
-          <path d="M20 3 C8 12, 6 30, 17 43" fill="none" stroke={tone} strokeWidth="2" strokeLinecap="round" opacity="0.9" />
+        <svg key={side} width={30 * scale} height={52 * scale} viewBox="0 0 30 52" aria-hidden
+          className="absolute top-1/2"
+          style={{ [side === -1 ? "left" : "right"]: 0, transform: `translateY(-50%) scaleX(${side})` } as React.CSSProperties}>
+          <path d="M23 4 C10 14, 7 34, 19 49" fill="none" stroke={tone} strokeWidth="2.1" strokeLinecap="round" opacity="0.95" />
           {leaves.map((i) => (
-            <ellipse key={i} cx={17 - i * 2.6} cy={9 + i * 7} rx="5.2" ry="2.9" fill={tone}
-              opacity={0.85} transform={`rotate(${-34 + i * 5} ${17 - i * 2.6} ${9 + i * 7})`} />
+            <ellipse key={i} cx={20 - i * 2.5} cy={8 + i * 7} rx="5.6" ry="3" fill={tone}
+              opacity={0.92} transform={`rotate(${-36 + i * 5} ${20 - i * 2.5} ${8 + i * 7})`} />
           ))}
         </svg>
       ))}
@@ -100,9 +102,12 @@ function Laurel({ children, tone }: { children: React.ReactNode; tone: string })
 }
 
 const MEDALS = [
-  { grad: "from-[#F5C24A] via-[#E8A93B] to-[#C98A22]", laurel: "#F7D67A", ring: "ring-amber-300/50", glow: "shadow-[0_0_60px_-12px_rgba(245,194,74,0.65)]", height: "h-[236px]" },
-  { grad: "from-[#C9D2E3] via-[#A9B4C8] to-[#8894AC]", laurel: "#E4EAF4", ring: "ring-slate-300/40", glow: "shadow-[0_0_46px_-16px_rgba(200,210,227,0.5)]", height: "h-[200px]" },
-  { grad: "from-[#B07CE8] via-[#9A5FD8] to-[#7A3FBE]", laurel: "#D9BAF7", ring: "ring-purple-300/40", glow: "shadow-[0_0_46px_-16px_rgba(154,95,216,0.55)]", height: "h-[188px]" },
+  { grad: "from-[#FFD976] via-[#EFB13C] to-[#C4841C]", laurel: "#FFE9A8", ring: "ring-amber-200/60",
+    glow: "shadow-[0_-6px_70px_-10px_rgba(245,194,74,0.75)]", h: 292, w: 176 },
+  { grad: "from-[#DCE3F0] via-[#B4BFD3] to-[#8894AC]", laurel: "#F1F5FC", ring: "ring-slate-200/50",
+    glow: "shadow-[0_-6px_54px_-16px_rgba(210,220,238,0.6)]", h: 244, w: 158 },
+  { grad: "from-[#C08CF2] via-[#9B5FE0] to-[#6F35B8]", laurel: "#E7CFFB", ring: "ring-purple-200/50",
+    glow: "shadow-[0_-6px_54px_-16px_rgba(155,95,224,0.7)]", h: 230, w: 158 },
 ];
 const ORDINAL = ["st", "nd", "rd"];
 
@@ -110,18 +115,25 @@ function Podium({ row, place, metricLabel }: { row: Row; place: number; metricLa
   // The medal follows the rank, not the position on screen: two people on the same score
   // get the same medal and the same numeral, because they did the same work.
   const m = MEDALS[Math.min(row.rank, 3) - 1] || MEDALS[2];
+  const first = place === 1;
   return (
-    <div className={`relative flex flex-col items-center justify-end ${place === 1 ? "order-2" : place === 2 ? "order-1" : "order-3"}`}>
-      <Laurel tone={m.laurel}>
-        <span className="text-white font-black leading-none" style={{ fontSize: place === 1 ? 30 : 25 }}>
-          {row.rank}<sup className="text-[0.5em] font-bold">{ORDINAL[Math.min(row.rank, 3) - 1]}</sup>
-        </span>
-      </Laurel>
-      <div className={`mt-1 w-[132px] sm:w-[152px] ${m.height} rounded-2xl bg-gradient-to-b ${m.grad} ${m.glow} ring-1 ${m.ring} flex flex-col items-center justify-end px-3 pb-4 pt-5`}>
-        <Avatar name={row.name} email={row.email} size={place === 1 ? 66 : 56} />
-        <p className="mt-2.5 text-[13.5px] font-bold text-white/95 text-center leading-tight drop-shadow">{row.name}</p>
-        <p className="mt-1.5 text-[26px] font-black text-white leading-none tabular-nums drop-shadow">{row.score.toLocaleString()}</p>
-        <p className="text-[9.5px] font-bold uppercase tracking-wider text-white/70 text-center mt-1 leading-tight">{metricLabel}</p>
+    <div className={`flex flex-col items-center ${first ? "order-2" : place === 2 ? "order-1" : "order-3"}`}>
+      <div
+        className={`relative rounded-t-[26px] rounded-b-[10px] bg-gradient-to-b ${m.grad} ${m.glow} ring-1 ${m.ring} flex flex-col items-center px-3 pt-4 pb-5`}
+        style={{ height: m.h, width: m.w }}
+      >
+        {/* The rank sits inside the card, at the top, the way a medal sits on a ribbon. */}
+        <Laurel tone={m.laurel} scale={first ? 1 : 0.86}>
+          <span className="font-black leading-none text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]" style={{ fontSize: first ? 30 : 25 }}>
+            {row.rank}<sup className="text-[0.5em] font-bold">{ORDINAL[Math.min(row.rank, 3) - 1]}</sup>
+          </span>
+        </Laurel>
+        <div className="flex-1 grid place-items-center">
+          <Avatar name={row.name} email={row.email} size={first ? 78 : 64} ring />
+        </div>
+        <p className="text-[13px] font-bold text-white text-center leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.4)] line-clamp-2">{row.name}</p>
+        <p className="mt-1 text-[27px] font-black text-white leading-none tabular-nums drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]">{row.score.toLocaleString()}</p>
+        <p className="text-[8.5px] font-bold uppercase tracking-[0.14em] text-white/75 text-center mt-0.5 leading-tight">{metricLabel}</p>
       </div>
     </div>
   );
@@ -131,7 +143,8 @@ export default function LeaderboardPage() {
   const { user } = useAuth();
   const [boards, setBoards] = useState<Board[]>([]);
   const [active, setActive] = useState("meetings");
-  const [range, setRange] = useState<string>("90");
+  const [range, setRange] = useState<string>("all");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -158,157 +171,171 @@ export default function LeaderboardPage() {
   // Only people who did something stand on a podium — an empty plinth is not an honour.
   const podium = useMemo(() => (board?.rows || []).filter((r) => r.score > 0).slice(0, 3), [board]);
   const undated = useMemo(() => (board?.rows || []).reduce((n, r) => n + (r.stats.undated || 0), 0), [board]);
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return board?.rows || [];
+    return (board?.rows || []).filter((r) => `${r.name} ${r.email}`.toLowerCase().includes(q));
+  }, [board, search]);
 
   if (loading && !boards.length) return <PageLoader />;
 
   return (
-    <div className="p-6 space-y-5">
-      <div className="flex items-center gap-3 flex-wrap">
-        <span className="w-9 h-9 rounded-xl grid place-items-center bg-[var(--primary)]/10 text-[var(--primary)]">
-          <Trophy size={17} />
-        </span>
-        <div>
-          <h1 className="text-[22px] font-bold text-slate-900 leading-tight">Leaderboard</h1>
-          <p className="text-[12.5px] text-slate-500">{board?.blurb || "Where everyone stands."}</p>
+    <div className="min-h-full bg-[#0A0817] text-white">
+      <div className="p-6 space-y-5">
+        {/* ── Header */}
+        <div className="flex items-center gap-3 flex-wrap">
+          <h1 className="text-[26px] font-bold tracking-tight">Leaderboard</h1>
+          <div className="relative ml-auto">
+            <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/35" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search"
+              className="pl-9 pr-3 py-2 w-56 text-[12.5px] rounded-full bg-white/[0.04] border border-white/10 text-white placeholder:text-white/35 focus:outline-none focus:border-white/25"
+            />
+          </div>
+          <div className="flex items-center gap-1.5">
+            {RANGES.map((r) => (
+              <button key={r.key} onClick={() => setRange(r.key)}
+                className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${
+                  range === r.key
+                    ? "text-white border-white/25 bg-white/[0.10]"
+                    : "text-white/55 border-white/10 bg-white/[0.02] hover:bg-white/[0.06]"
+                }`}>{r.label}</button>
+            ))}
+            <button onClick={() => void load()} title="Refresh"
+              className="p-2 rounded-lg border border-white/10 bg-white/[0.02] text-white/55 hover:bg-white/[0.06]">
+              <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+            </button>
+          </div>
         </div>
-        <div className="ml-auto flex items-center gap-1.5">
-          {RANGES.map((r) => (
-            <button key={r.key} onClick={() => setRange(r.key)}
-              className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${
-                range === r.key
-                  ? "text-[var(--primary)] border-[var(--primary)]/40 bg-[var(--primary)]/10"
-                  : "text-slate-600 border-slate-200 bg-white hover:bg-slate-50"
-              }`}>{r.label}</button>
+
+        {/* ── Squad switcher. Two jobs, two boards — never one ranking across both. */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {boards.map((b) => (
+            <button key={b.key} onClick={() => setActive(b.key)}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 text-[12.5px] font-semibold rounded-xl border transition-colors ${
+                board?.key === b.key
+                  ? "text-white bg-[var(--primary)] border-[var(--primary)] shadow-[0_6px_24px_-8px_var(--primary)]"
+                  : "text-white/60 border-white/10 bg-white/[0.03] hover:bg-white/[0.07]"
+              }`}>
+              <Users size={13} /> {b.label}
+              <span className={`text-[10.5px] font-bold ${board?.key === b.key ? "text-white/70" : "text-white/35"}`}>{b.rows.length}</span>
+            </button>
           ))}
-          <button onClick={() => void load()} title="Refresh"
-            className="p-2 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50">
-            <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-          </button>
+          <p className="text-[12px] text-white/40 ml-1">{board?.blurb}</p>
         </div>
-      </div>
 
-      {/* Squad switcher. Two jobs, two boards — never one ranking across both. */}
-      <div className="flex items-center gap-1.5 flex-wrap">
-        {boards.map((b) => (
-          <button key={b.key} onClick={() => setActive(b.key)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold rounded-lg border transition-colors ${
-              board?.key === b.key
-                ? "text-white bg-[var(--primary)] border-[var(--primary)]"
-                : "text-slate-600 border-slate-200 bg-white hover:bg-slate-50"
-            }`}>
-            <Users size={12} /> {b.label}
-            <span className={`text-[10.5px] font-bold ${board?.key === b.key ? "text-white/70" : "text-slate-400"}`}>{b.rows.length}</span>
-          </button>
-        ))}
-      </div>
+        {error && <p className="text-[12.5px] text-rose-400">{error}</p>}
 
-      {error && <p className="text-[12.5px] text-rose-600">{error}</p>}
+        {/* ── The podium, standing on the horizon. */}
+        <div className="relative overflow-hidden rounded-[28px] ring-1 ring-white/10 bg-gradient-to-b from-[#171033] via-[#100C24] to-[#0B0918] h-[430px]">
+          {/* Stars, scattered but fixed — a re-render should not rearrange the sky. */}
+          <div aria-hidden className="absolute inset-0">
+            {[[6,18],[13,52],[21,28],[29,71],[37,12],[44,44],[52,22],[59,63],[67,16],[74,49],[81,30],[88,66],[94,20],[17,80],[35,86],[70,82],[91,86],[3,40],[47,8],[62,36]]
+              .map(([l, t], i) => (
+                <span key={i} className="absolute rounded-full bg-white"
+                  style={{ left: `${l}%`, top: `${t}%`, width: i % 4 === 0 ? 2.5 : 1.5, height: i % 4 === 0 ? 2.5 : 1.5,
+                    opacity: i % 3 === 0 ? 0.75 : 0.35 }} />
+              ))}
+          </div>
+          {/* The planet the cards stand on: a huge circle mostly below the frame, lit along
+              its rim so the podium reads as sitting on a horizon rather than floating. */}
+          <div aria-hidden className="absolute left-1/2 -translate-x-1/2 w-[190%] aspect-square rounded-full border-t border-violet-200/40"
+            style={{ top: "78%", background: "radial-gradient(circle at 50% 6%, rgba(124,58,237,0.40) 0%, rgba(49,26,110,0.30) 28%, rgba(11,9,24,0.9) 62%)", boxShadow: "0 -22px 90px -20px rgba(139,92,246,0.55)" }} />
+          <div aria-hidden className="absolute left-1/2 -translate-x-1/2 w-[130%] h-[2px] blur-[2px] bg-gradient-to-r from-transparent via-violet-200/70 to-transparent" style={{ top: "78%" }} />
 
-      {/* The podium. Dark on purpose — it is the one part of the product meant to be looked
-          at rather than read, and it has to survive being screenshotted into a group chat. */}
-      <div className="relative overflow-hidden rounded-3xl bg-[#0E0B1A] ring-1 ring-white/10 px-6 py-8">
-        <div aria-hidden className="absolute inset-0 opacity-70"
-          style={{ background: "radial-gradient(120% 80% at 50% 120%, rgba(124,58,237,0.35) 0%, rgba(14,11,26,0) 60%), radial-gradient(60% 50% at 80% 0%, rgba(56,189,248,0.10) 0%, rgba(14,11,26,0) 70%)" }} />
-        <div aria-hidden className="absolute inset-0">
-          {[[12, 22], [28, 68], [46, 14], [72, 42], [88, 76], [61, 86], [37, 38], [93, 26]].map(([l, t], i) => (
-            <span key={i} className="absolute rounded-full bg-white/50"
-              style={{ left: `${l}%`, top: `${t}%`, width: i % 3 === 0 ? 2.5 : 1.5, height: i % 3 === 0 ? 2.5 : 1.5 }} />
-          ))}
+          <div className="relative h-full flex items-end justify-center gap-4 sm:gap-7 pb-[86px] px-4">
+            {podium.length === 0
+              ? <p className="text-[13px] text-white/40 mb-24">Nothing counted in this range yet.</p>
+              : podium.map((r, i) => <Podium key={r.email} row={r} place={i + 1} metricLabel={board?.metricLabel || ""} />)}
+          </div>
         </div>
-        <div className="relative flex items-end justify-center gap-3 sm:gap-6 min-h-[268px]">
-          {podium.length === 0
-            ? <p className="text-[13px] text-white/50 self-center">Nothing counted in this range yet.</p>
-            : podium.map((r, i) => <Podium key={r.email} row={r} place={i + 1} metricLabel={board?.metricLabel || ""} />)}
-        </div>
-      </div>
 
-      {/* Everyone, with the numbers the podium is standing on. */}
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-100 flex items-center gap-2">
-          <span className="w-7 h-7 rounded-lg grid place-items-center bg-[var(--primary)]/10 text-[var(--primary)]"><Trophy size={13} /></span>
-          <p className="text-[13.5px] font-bold text-slate-900">{board?.label}</p>
-          <p className="text-[11.5px] text-slate-400">· ranked by {board?.metricLabel.toLowerCase()}</p>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-[12.5px]">
-            <thead>
-              <tr className="bg-slate-50 text-slate-500 text-[10.5px] font-bold uppercase tracking-wider">
-                <th className="text-left px-5 py-2.5 w-20">Rank</th>
-                <th className="text-left px-3 py-2.5">Member</th>
-                {columns.map((c) => (
-                  <th key={c.key} className="text-right px-3 py-2.5 whitespace-nowrap" title={c.hint}>{c.label}</th>
-                ))}
-                <th className="text-right px-3 py-2.5">Clients</th>
-                {board?.key === "meetings" && <th className="text-right px-5 py-2.5">Conversion</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {(board?.rows || []).map((r) => {
-                const assigned = r.stats.assigned || 0;
-                const pct = assigned ? Math.round(((r.stats.happened || 0) / assigned) * 100) : null;
-                return (
-                  <tr key={r.email} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="px-5 py-3">
-                      <span className={`inline-grid place-items-center w-7 h-7 rounded-lg text-[11.5px] font-black tabular-nums ${
-                        r.score === 0 ? "bg-slate-100 text-slate-400"
-                          : r.rank === 1 ? "bg-amber-100 text-amber-700"
-                          : r.rank === 2 ? "bg-slate-200 text-slate-600"
-                          : r.rank === 3 ? "bg-purple-100 text-purple-700"
-                          : "bg-slate-100 text-slate-500"
-                      }`}>{String(r.rank).padStart(2, "0")}</span>
-                    </td>
-                    <td className="px-3 py-3">
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <Avatar name={r.name} email={r.email} size={30} />
-                        <span className="min-w-0">
-                          <span className="block font-semibold text-slate-800 truncate">{r.name}</span>
-                          <span className="block text-[10.5px] text-slate-400 truncate">{r.email}</span>
-                        </span>
-                      </span>
-                    </td>
-                    {columns.map((c) => (
-                      <td key={c.key} className={`px-3 py-3 text-right tabular-nums ${
-                        c.key === board?.metric ? "font-bold text-slate-900" : "text-slate-600"
-                      }`}>
-                        {(r.stats[c.key] || 0).toLocaleString()}
+        {/* ── Everyone, with the numbers the podium is standing on. */}
+        <div className="rounded-[24px] bg-[#0E0B1E] ring-1 ring-white/10 overflow-hidden">
+          <div className="px-5 py-4 flex items-center gap-3">
+            <span className="w-9 h-9 rounded-xl grid place-items-center bg-[var(--primary)]/25 text-white ring-1 ring-white/10">
+              <Trophy size={15} />
+            </span>
+            <p className="text-[15px] font-bold">{board?.label}</p>
+            <p className="text-[11.5px] text-white/35">ranked by {board?.metricLabel.toLowerCase()}</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-[12.5px]">
+              <thead>
+                <tr className="text-white/40 text-[10.5px] font-bold uppercase tracking-wider border-y border-white/[0.07]">
+                  <th className="text-left px-5 py-3 w-24">Rank</th>
+                  <th className="text-left px-3 py-3">Member</th>
+                  {columns.map((c) => (
+                    <th key={c.key} className="text-right px-3 py-3 whitespace-nowrap" title={c.hint}>{c.label}</th>
+                  ))}
+                  <th className="text-right px-3 py-3">Clients</th>
+                  {board?.key === "meetings" && <th className="text-right px-5 py-3">Conversion</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {rows.map((r) => {
+                  const assigned = r.stats.assigned || 0;
+                  const pct = assigned ? Math.round(((r.stats.happened || 0) / assigned) * 100) : null;
+                  return (
+                    <tr key={r.email} className="hover:bg-white/[0.035] transition-colors">
+                      <td className="px-5 py-3.5">
+                        <span className={`inline-grid place-items-center w-[38px] h-7 rounded-lg text-[11.5px] font-black tabular-nums ${
+                          r.score === 0 ? "bg-white/[0.05] text-white/30"
+                            : r.rank === 1 ? "bg-amber-400/20 text-amber-300 ring-1 ring-amber-300/30"
+                            : r.rank === 2 ? "bg-slate-300/15 text-slate-200 ring-1 ring-slate-200/25"
+                            : r.rank === 3 ? "bg-purple-400/20 text-purple-200 ring-1 ring-purple-300/30"
+                            : "bg-white/[0.05] text-white/50"
+                        }`}>#{String(r.rank).padStart(2, "0")}</span>
                       </td>
-                    ))}
-                    <td className="px-3 py-3 text-right tabular-nums text-slate-600">{r.clients}</td>
-                    {board?.key === "meetings" && (
-                      <td className="px-5 py-3 text-right">
-                        {pct === null ? <span className="text-slate-300">—</span> : (
-                          <span className="inline-flex items-center gap-2 justify-end">
-                            <span className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                              <span className="block h-full rounded-full bg-[var(--primary)]" style={{ width: `${pct}%` }} />
-                            </span>
-                            <span className="font-semibold text-slate-700 tabular-nums w-9 text-right">{pct}%</span>
+                      <td className="px-3 py-3.5">
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Avatar name={r.name} email={r.email} size={30} />
+                          <span className="min-w-0">
+                            <span className="block font-semibold text-white/90 truncate">{r.name}</span>
+                            <span className="block text-[10.5px] text-white/35 truncate">{r.email}</span>
                           </span>
-                        )}
+                        </span>
                       </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {board?.key === "meetings" && (
-          <p className="px-5 py-3 text-[11px] text-slate-400 border-t border-slate-100">
-            Counted from meeting records: everything handed over, and what became a meeting that took place.
-            Cold-call meetings are shown for the whole squad rather than for one person, so the column keeps
-            working when somebody else picks up the phone.
-            {undated > 0 && range !== "all" && (
-              <> <span className="font-semibold text-slate-500">{undated.toLocaleString()} meetings carry no date</span>, so
-              they count only under All time.</>
+                      {columns.map((c) => (
+                        <td key={c.key} className={`px-3 py-3.5 text-right tabular-nums ${
+                          c.key === board?.metric ? "font-bold text-white" : "text-white/55"
+                        }`}>
+                          {(r.stats[c.key] || 0).toLocaleString()}
+                        </td>
+                      ))}
+                      <td className="px-3 py-3.5 text-right tabular-nums text-white/55">{r.clients}</td>
+                      {board?.key === "meetings" && (
+                        <td className="px-5 py-3.5 text-right">
+                          {pct === null ? <span className="text-white/20">—</span> : (
+                            <span className="inline-flex items-center gap-2 justify-end">
+                              <span className="w-16 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                                <span className="block h-full rounded-full bg-[var(--primary)]" style={{ width: `${pct}%` }} />
+                              </span>
+                              <span className="font-semibold text-white/85 tabular-nums w-9 text-right">{pct}%</span>
+                            </span>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+                {rows.length === 0 && (
+                  <tr><td colSpan={columns.length + 4} className="px-5 py-10 text-center text-white/35 text-[12.5px]">Nobody here by that name.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <p className="px-5 py-3.5 text-[11px] text-white/30 border-t border-white/[0.06]">
+            {board?.key === "pipeline"
+              ? "Counted from the work log — one entry per record added or edited against a client, written as the work happens rather than claimed afterwards."
+              : "Counted from meeting records: everything handed over, and what became a meeting that took place. Cold-call meetings are shown for the whole squad rather than for one person, so the column keeps working when somebody else picks up the phone."}
+            {board?.key === "meetings" && undated > 0 && range !== "all" && (
+              <> <span className="font-semibold text-white/50">{undated.toLocaleString()} meetings carry no date</span>, so they count only under All time.</>
             )}
           </p>
-        )}
-        {board?.key === "pipeline" && (
-          <p className="px-5 py-3 text-[11px] text-slate-400 border-t border-slate-100">
-            Counted from the work log — one entry per record added or edited against a client, written as the
-            work happens rather than claimed afterwards.
-          </p>
-        )}
+        </div>
       </div>
     </div>
   );
