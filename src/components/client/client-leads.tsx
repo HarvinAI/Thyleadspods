@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Compo
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
-import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ListChecks, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays, FileSpreadsheet, Pencil, FileText } from "lucide-react";
+import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays, FileSpreadsheet, Pencil, FileText } from "lucide-react";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import EditRowModal from "@/components/client/edit-row-modal";
 import { downloadCsv } from "@/lib/csv-download";
@@ -59,6 +59,32 @@ const STATUS_TONE: Record<string, string> = {
 
 type LeadStatusView = { key: string; label: string; cls: string; dot: string };
 
+const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// First-import time of a lead, rendered the same way the Accounts tab renders its own
+// "Date Imported" column: month + day, with the year only when it is not this one.
+function formatImported(raw: string | undefined | null): { primary: string; secondary: string; iso: string } | null {
+  const str = String(raw || "").trim();
+  if (!str) return null;
+  const d = new Date(str);
+  if (!Number.isFinite(d.getTime())) return { primary: str, secondary: "", iso: str };
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return {
+    primary: `${MONTH_ABBR[d.getMonth()]} ${d.getDate()}`,
+    secondary: sameYear ? "" : String(d.getFullYear()),
+    iso: d.toISOString().slice(0, 10),
+  };
+}
+
+// The Data Building working bucket for leads: imported, but not yet pushed to the
+// Verified Database, and not written off as junk or DNC. On a first import nothing is
+// verified and nothing is marked, so net new == total leads.
+function isNetNewLead(r: LeadRow): boolean {
+  if (r.leadVerified) return false;
+  if (r.leadDnc || r.accountDnc || r.inboxDnc) return false;
+  return (r.stage || "icp_in_progress") !== "junk";
+}
+
 // The lead's tracked status, linked to the inbox. Priority: the lead's own inbox
 // reply wins; account-level "Inbox DNC" (a burned account) and manual account DNC are
 // shown distinctly so they're differentiable from a personal reply.
@@ -93,24 +119,24 @@ const CARD_TONE: Record<string, { chip: string; bar: string }> = {
   rose: { chip: "bg-rose-100 text-rose-700", bar: "bg-rose-500" },
 };
 
-// The stages an operator actually works from. The intermediate enrichment steps
-// (Unverified ICP, Email Enrichment, Email Verified) were internal pipeline detail and
-// are no longer surfaced as filters; DNC is, because it is the one a user needs to see
-// and act on.
+// Data Building splits every imported lead into three buckets beside the total: net new
+// (imported, not yet pushed to the Verified Database), junk, and DNC. The enrichment
+// stages behind them (ICP Enrichment, Final Lead List, ...) are still on the lead and
+// still settable from "Move to" — they are pipeline detail, not the shape a person reads
+// the tab in, and mixing them with the buckets made the cards stop adding up.
 const LEAD_CARDS: Array<{ key: string; label: string; tone: string; icon: ComponentType<{ size?: number; className?: string }>; clickable: boolean }> = [
-  { key: "icp_in_progress", label: "ICP Enrichment in progress", tone: "amber", icon: Sparkles, clickable: true },
-  { key: "final", label: "Final Lead List", tone: "emerald", icon: ListChecks, clickable: true },
-  { key: "junk", label: "Junk Leads", tone: "rose", icon: Trash2, clickable: true },
+  { key: "net_new", label: "Net New Leads", tone: "amber", icon: Sparkles, clickable: true },
+  { key: "junk", label: "Junk Leads", tone: "slate", icon: Trash2, clickable: true },
   { key: "dnc", label: "DNC Leads", tone: "rose", icon: Ban, clickable: true },
 ];
 
-// Where a bulk "Move to" can send a lead: the stages the pipeline above actually shows.
-// The cards were cut to four (ICP -> Final -> Junk, plus DNC), but the bar kept offering
-// every stage the model has ever had — so moving leads to Unverified ICP, Email
-// Enrichment or Email Verified filed them under a heading no card counts and no filter
-// lists, which is a place you cannot find them again. DNC stays out of this list on
-// purpose: it is a flag on a lead, not a stage, and has its own button.
-const MOVE_TO_STAGES = LEAD_STAGES.filter((s) => LEAD_CARDS.some((c) => c.key === s.key));
+// Where a bulk "Move to" can send a lead. Kept to the stages an operator works in —
+// moving leads to Unverified ICP, Email Enrichment or Email Verified filed them under a
+// heading nothing counts and no filter lists, which is a place you cannot find them
+// again. DNC stays out on purpose: it is a flag on a lead, not a stage, and has its own
+// button.
+const MOVE_TO_STAGE_KEYS = new Set(["icp_in_progress", "final", "junk"]);
+const MOVE_TO_STAGES = LEAD_STAGES.filter((s) => MOVE_TO_STAGE_KEYS.has(s.key));
 
 type LeadGoogleSheetMeta = {
   sheetUrl: string;
@@ -263,6 +289,18 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   }, [actorEmail, projectId, fetchData, verifiedOnly]);
 
   const rows = useMemo(() => data?.rows || [], [data?.rows]);
+  // The three Data Building buckets, counted over every loaded lead. Junk is the stage;
+  // DNC is a flag reachable from the lead, its account or its replies — both are counted
+  // the same way their filters match, so a card and its list never disagree.
+  const bucketCounts = useMemo(() => {
+    let net_new = 0, junk = 0, dnc = 0;
+    for (const r of rows) {
+      if (r.leadDnc || r.accountDnc || r.inboxDnc) dnc++;
+      if ((r.stage || "icp_in_progress") === "junk") junk++;
+      if (isNetNewLead(r)) net_new++;
+    }
+    return { net_new, junk, dnc } as Record<string, number>;
+  }, [rows]);
   const columns = useMemo<LeadColumn[]>(() => {
     const all = (data?.columns || []).filter((c) => c.key !== "website");
     const hidden = new Set(data?.hiddenDefaultKeys || []);
@@ -330,12 +368,10 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       // DNC is not an enrichment stage — it is a state reached from the lead, its
       // account, or its replies, so it is matched the same way the badge decides it.
       if (stageFilter === "dnc") return !!(r.leadDnc || r.accountDnc || r.inboxDnc);
+      // Net new = imported and still waiting: not in the Verified Database, not junk,
+      // not DNC. Verifying a lead is what takes it out of this bucket.
+      if (stageFilter === "net_new") return isNetNewLead(r);
       const s = r.stage || "icp_in_progress";
-      if (stageFilter === "icp_in_progress") return s === "icp_in_progress" && !!r.accountVerified;
-      // Leads whose account has not been verified yet: they sit before the pipeline
-      // starts, so no stage card claims them. Without this they were in the total and
-      // nowhere else, with no way to list them.
-      if (stageFilter === "pre_pipeline") return s === "icp_in_progress" && !r.accountVerified;
       return s === stageFilter;
     };
     const matchesTitle = (r: LeadRow): boolean => titleFilter.size === 0 || titleFilter.has(String(r.extras?.["job_title"] || "").trim());
@@ -898,9 +934,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           </div>
           <div className="inline-flex items-center gap-1 h-9 px-2.5 bg-white border border-slate-200 rounded-lg shrink-0" title="Filter by the date leads were added">
             <CalendarDays size={13} className="text-slate-400 shrink-0" />
-            <input type="date" value={addedFrom} onChange={(e) => setAddedFrom(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added from" />
+            <input type="date" value={addedFrom} onChange={(e) => setAddedFrom(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Date imported from" />
             <span className="text-slate-300 text-xs">–</span>
-            <input type="date" value={addedTo} onChange={(e) => setAddedTo(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added to" />
+            <input type="date" value={addedTo} onChange={(e) => setAddedTo(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Date imported to" />
             {(addedFrom || addedTo) && (
               <button onClick={() => { setAddedFrom(""); setAddedTo(""); }} className="text-slate-400 hover:text-rose-600 shrink-0" title="Clear date filter"><X size={12} /></button>
             )}
@@ -981,17 +1017,15 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
 
       {!hideStats && (
       <FlipStats kind="leads" projectId={projectId} actor={actorEmail}>
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
-          {/* Total first, badged the way Accounts is.
-              The four cards after it describe the pipeline, which only starts once an
-              account is verified — so they never add up to the lead count, and the
-              difference used to be explained in a paragraph nobody could parse. Stating
-              the total and splitting it verified / not verified says the same thing in
-              the shape people already read on the Accounts tab. */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {/* Total first, then the three buckets it splits into — the same shape the
+              Accounts tab reads in. Every imported lead is in exactly one bucket: net new
+              until somebody verifies it, or junk, or DNC. Total keeps counting a lead
+              after it moves to the Verified Database, which is why it never drops when
+              Net New does. */}
           {(() => {
             const totalLeads = rows.length;
-            const verifiedLeads = rows.filter((r) => r.accountVerified).length;
-            const waiting = Math.max(0, totalLeads - verifiedLeads);
+            const verifiedLeads = rows.filter((r) => r.leadVerified).length;
             const on = stageFilter === "all";
             return (
               <button
@@ -1005,29 +1039,18 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 <p className="text-[26px] font-bold text-slate-900 mt-2 tabular-nums leading-none">{totalLeads.toLocaleString()}</p>
                 <p className="text-[11.5px] font-semibold text-slate-500 mt-1">Total leads</p>
                 <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                  <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700">
+                  <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700" title="Already pushed to the Verified Database">
                     <BadgeCheck size={10} /> {verifiedLeads.toLocaleString()} verified
                   </span>
-                  {waiting > 0 && (
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      onClick={(e) => { e.stopPropagation(); setStageFilter(stageFilter === "pre_pipeline" ? "all" : "pre_pipeline"); }}
-                      onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); setStageFilter(stageFilter === "pre_pipeline" ? "all" : "pre_pipeline"); } }}
-                      title="Their account is not verified yet, so the pipeline has not started for them"
-                      className={`inline-flex items-center gap-1 text-[10.5px] font-semibold px-1 rounded cursor-pointer ${
-                        stageFilter === "pre_pipeline" ? "text-[#C94C1E] bg-[#C94C1E]/10" : "text-slate-500 hover:text-slate-700"
-                      }`}
-                    >
-                      {waiting.toLocaleString()} not verified
-                    </span>
-                  )}
                 </div>
               </button>
             );
           })()}
           {LEAD_CARDS.map((card) => {
-            const value = data?.stageCounts?.[card.key] ?? 0;
+            // Counted off the loaded rows rather than the server's stageCounts so the
+            // cards move the instant a verify / junk / DNC lands, instead of a beat later
+            // when the list refetches.
+            const value = bucketCounts[card.key] ?? 0;
             const pct = rows.length ? Math.round((value / rows.length) * 100) : 0;
             const t = CARD_TONE[card.tone] || CARD_TONE.slate;
             const Icon = card.icon;
@@ -1372,6 +1395,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     </Fragment>
                   );
                 })}
+                <th className="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 w-[130px] min-w-[130px] whitespace-nowrap" title="When this lead was first imported into Data Building">Date Imported</th>
               </tr>
             </thead>
             <tbody>
@@ -1457,6 +1481,19 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       <td key={c.key} style={cwStyle} className="px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 text-slate-700 truncate max-w-[280px]">{v}</td>
                     );
                   })}
+                  {(() => {
+                    const dt = formatImported(r.addedAt);
+                    return (
+                      <td className="px-3 py-2 border-b border-slate-100 text-slate-600 text-[11.5px] whitespace-nowrap" title={dt?.iso}>
+                        {dt ? (
+                          <span className="inline-flex items-baseline gap-1">
+                            <span className="font-medium text-slate-700">{dt.primary}</span>
+                            {dt.secondary && <span className="text-slate-400 text-[10px]">{dt.secondary}</span>}
+                          </span>
+                        ) : <span className="text-slate-300">—</span>}
+                      </td>
+                    );
+                  })()}
                 </tr>
                 );
               })}

@@ -2655,7 +2655,10 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [sort, setSort] = useState<string>("final_score_desc");
   const [filtersModalOpen, setFiltersModalOpen] = useState(false);
   const [colSearch, setColSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "unverified" | "verified" | "high" | "in_campaign" | "dnc" | "junk">("all");
+  // "net_new" is the working bucket of Data Building: everything imported that has not
+  // been pushed to the Verified Database yet, and is not DNC or junk. Verifying a row is
+  // what takes it out of this bucket — it stays in Total Accounts, it leaves Net New.
+  const [statusFilter, setStatusFilter] = useState<"all" | "net_new" | "verified" | "high" | "in_campaign" | "dnc" | "junk">("all");
   const [jobRoleFilter, setJobRoleFilter] = useState<string[]>([]);
   const [leadStatusFilter, setLeadStatusFilter] = useState<string[]>([]);
   const [hasEmailFilter, setHasEmailFilter] = useState<string[]>([]);
@@ -3185,7 +3188,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
           if (!r.inCampaign) return false;
         } else if (statusFilter === "verified") {
           if (!r.verified) return false;
-        } else if (statusFilter === "unverified") {
+        } else if (statusFilter === "net_new") {
           if (r.verified) return false;
         } else if (statusFilter === "high") {
           if (r.band !== "high") return false;
@@ -3293,8 +3296,16 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       const inSource = sourceFilter === "all" || (sourceFilter === "uploaded" ? !r.leadDerived : !!r.leadDerived);
       if (inSource) { if ((r.leadCount || 0) > 0) withLeads++; else withoutLeads++; }
     }
-    return { total, high, good, needs, low, inCampaign, verified, dnc, junk, leadDerived, uploaded: Math.max(0, total - leadDerived), withLeads, withoutLeads };
+    // Net new = imported but not yet in the Verified Database. `total` already excludes
+    // DNC and junk (both `continue` above), so the subtraction is the whole definition:
+    // on a first import nothing is verified yet, so net new == total.
+    const netNew = Math.max(0, total - verified);
+    return { total, high, good, needs, low, inCampaign, verified, netNew, dnc, junk, leadDerived, uploaded: Math.max(0, total - leadDerived), withLeads, withoutLeads };
   }, [enriched, sourceFilter]);
+
+  // Every account that has ever been imported, whatever bucket it sits in — the number
+  // the "Total Accounts" card shows. `stats.total` is the non-DNC, non-junk part of it.
+  const everyAccount = stats.total + stats.dnc + stats.junk;
 
   const filteredKeys = useMemo(() => sorted.map((r) => r.domain), [sorted]);
   const selectedVisibleCount = filteredKeys.filter((k) => selected.has(k)).length;
@@ -3570,9 +3581,9 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
             </div>
             <div className="inline-flex items-center gap-1 h-9 px-2.5 bg-white border border-slate-200 rounded-lg shrink-0" title="Filter by the date accounts were added">
               <Calendar size={13} className="text-slate-400 shrink-0" />
-              <input type="date" value={addedFrom} onChange={(e) => setAddedFrom(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added from" />
+              <input type="date" value={addedFrom} onChange={(e) => setAddedFrom(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Date imported from" />
               <span className="text-slate-300 text-xs">–</span>
-              <input type="date" value={addedTo} onChange={(e) => setAddedTo(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Added to" />
+              <input type="date" value={addedTo} onChange={(e) => setAddedTo(e.target.value)} className="w-[108px] text-xs bg-transparent focus:outline-none text-slate-600" title="Date imported to" />
               {(addedFrom || addedTo) && (
                 <button onClick={() => { setAddedFrom(""); setAddedTo(""); }} className="text-slate-400 hover:text-rose-600 shrink-0" title="Clear date filter"><X size={12} /></button>
               )}
@@ -3645,12 +3656,16 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
 
         {!hideStats && (
         <FlipStats kind="accounts" projectId={projectId} actor={actorEmail}>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-            <StatCard label="Total Accounts" value={stats.total + stats.dnc + stats.junk} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
-            <StatCard label="Unverified" value={Math.max(0, stats.total - stats.verified)} pct={stats.total ? Math.round(((stats.total - stats.verified) / stats.total) * 100) : 0} accent="amber" icon={AlertTriangle} active={statusFilter === "unverified"} onClick={() => setStatusFilter(statusFilter === "unverified" ? "all" : "unverified")} />
-            <StatCard label="Verified" value={stats.verified} pct={stats.total ? Math.round((stats.verified / stats.total) * 100) : 0} accent="emerald" icon={BadgeCheck} active={statusFilter === "verified"} onClick={() => setStatusFilter(statusFilter === "verified" ? "all" : "verified")} />
-            <StatCard label="DNC" value={Math.max(stats.dnc, data?.totals?.manualDnc ?? 0)} sub={`${(data?.totals?.manualDnc ?? 0).toLocaleString()} uploaded`} pct={stats.total + stats.dnc + stats.junk ? Math.round((stats.dnc / (stats.total + stats.dnc + stats.junk)) * 100) : 0} accent="rose" icon={Ban} active={statusFilter === "dnc"} onClick={() => setStatusFilter(statusFilter === "dnc" ? "all" : "dnc")} />
-            <StatCard label="Junk" value={stats.junk} pct={stats.total + stats.dnc + stats.junk ? Math.round((stats.junk / (stats.total + stats.dnc + stats.junk)) * 100) : 0} accent="slate" icon={Trash2} active={statusFilter === "junk"} onClick={() => setStatusFilter(statusFilter === "junk" ? "all" : "junk")} />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {/* Data Building is four buckets, and every imported account is in exactly one
+                of them: it is net new until somebody verifies it, or it is DNC, or junk.
+                Total is all of them added up — verified accounts stay counted here even
+                after they move to the Verified Database, which is why Total never drops
+                when Net New does. */}
+            <StatCard label="Total Accounts" value={everyAccount} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
+            <StatCard label="Net New Accounts" value={stats.netNew} sub={stats.verified > 0 ? `${stats.verified.toLocaleString()} verified` : ""} pct={everyAccount ? Math.round((stats.netNew / everyAccount) * 100) : 0} accent="amber" icon={Sparkles} active={statusFilter === "net_new"} onClick={() => setStatusFilter(statusFilter === "net_new" ? "all" : "net_new")} />
+            <StatCard label="DNC" value={Math.max(stats.dnc, data?.totals?.manualDnc ?? 0)} sub={`${(data?.totals?.manualDnc ?? 0).toLocaleString()} uploaded`} pct={everyAccount ? Math.round((stats.dnc / everyAccount) * 100) : 0} accent="rose" icon={Ban} active={statusFilter === "dnc"} onClick={() => setStatusFilter(statusFilter === "dnc" ? "all" : "dnc")} />
+            <StatCard label="Junk" value={stats.junk} pct={everyAccount ? Math.round((stats.junk / everyAccount) * 100) : 0} accent="slate" icon={Trash2} active={statusFilter === "junk"} onClick={() => setStatusFilter(statusFilter === "junk" ? "all" : "junk")} />
           </div>
         </FlipStats>
         )}
@@ -3718,8 +3733,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                   {hasLeadCounts && <option value="leads_desc">Total Leads (High to Low)</option>}
                   {demoKeys.mau && <option value="mau_desc">MAU (High to Low)</option>}
                   {demoKeys.mau && <option value="mau_asc">MAU (Low to High)</option>}
-                  <option value="added_desc">Added (Newest)</option>
-                  <option value="added_asc">Added (Oldest)</option>
+                  <option value="added_desc">Date Imported (Newest)</option>
+                  <option value="added_asc">Date Imported (Oldest)</option>
                 </select>
               </div>
             </div>
@@ -3789,7 +3804,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                         </>
                       )}
                       {hasAdded && (
-                        <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200">Added</th>
+                        <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200" title="When this account was first imported into Data Building">Date Imported</th>
                       )}
                       <th rowSpan={hasSubScores ? 2 : 1} className="w-10 px-2 py-2.5 text-center align-bottom border-b border-slate-200"></th>
                     </tr>

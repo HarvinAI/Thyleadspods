@@ -295,25 +295,25 @@ export async function GET(req: NextRequest) {
     accountExtras: extrasByDomain.get(r.accountDomain || "") || {},
   }));
 
-  // The pipeline starts once an account is verified: "ICP Enrichment in progress" counts
-  // ONLY leads of verified accounts still at the default stage (not all leads). Leads of
-  // unverified accounts are pre-pipeline and excluded from that bucket.
+  // One count per enrichment stage, over every lead. Leads used to be split by whether
+  // their account was verified, which put the ones that were not into a `pre_pipeline`
+  // bucket the tab no longer has a card for — so they are simply counted under the stage
+  // they are actually at.
   const stageCounts: Record<string, number> = {};
   for (const r of rows) {
     const s = r.stage || "icp_in_progress";
-    // Still counted, just not as ICP enrichment. Skipping it outright left the lead in the
-    // total and in no bucket at all — Creatium showed 2,221 leads against 2,220 in the
-    // cards, and the one that made up the difference could not be reached from anywhere.
-    if (s === "icp_in_progress" && !r.accountVerified) {
-      stageCounts.pre_pipeline = (stageCounts.pre_pipeline || 0) + 1;
-      continue;
-    }
     stageCounts[s] = (stageCounts[s] || 0) + 1;
   }
   // DNC is a state a lead can be in from three directions — set on the lead, inherited
   // from a burned account, or derived from replies — so it is counted across all rows
   // rather than read off `stage`, which only ever holds the enrichment step.
   stageCounts.dnc = rows.filter((r) => r.leadDnc || r.accountDnc || r.inboxDnc).length;
+  // The Data Building working bucket: imported, not yet in the Verified Database, and
+  // not written off as junk or DNC. On a first import that is every lead, which is what
+  // makes "total leads == net new leads" true until somebody verifies something.
+  stageCounts.net_new = rows.filter((r) =>
+    !r.leadVerified && !(r.leadDnc || r.accountDnc || r.inboxDnc) && (r.stage || "icp_in_progress") !== "junk",
+  ).length;
   // Count verified accounts the same way the Accounts tab displays them: grouped by
   // rootKey (SLD root), so domains sharing a root collapse into one account — otherwise
   // this card over-counts vs the Accounts tab (e.g. 3382 domains = 3227 grouped accounts).

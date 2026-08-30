@@ -95,7 +95,7 @@ export async function GET(req: NextRequest) {
       items,
       total: items.length,
       nextCursor: null,
-      stats: { total: items.length, high: items.filter((i) => (i.score || 0) >= 80).length, good: items.filter((i) => (i.score || 0) >= 60 && (i.score || 0) < 80).length, needs: items.filter((i) => (i.score || 0) >= 40 && (i.score || 0) < 60).length, low: items.filter((i) => (i.score || 0) < 40).length, verified: verifiedCount, withDnc: 0, junk: 0 },
+      stats: { total: items.length, high: items.filter((i) => (i.score || 0) >= 80).length, good: items.filter((i) => (i.score || 0) >= 60 && (i.score || 0) < 80).length, needs: items.filter((i) => (i.score || 0) >= 40 && (i.score || 0) < 60).length, low: items.filter((i) => (i.score || 0) < 40).length, verified: verifiedCount, netNew: Math.max(0, demoAccountItems().length - verifiedCount), withDnc: 0, junk: 0 },
       columns: demo.columns || [],
       googleSheet: demo.googleSheet || null,
       source: demo.source || "upload",
@@ -191,7 +191,7 @@ export async function GET(req: NextRequest) {
       .lean(),
     ProjectAccount.countDocuments(filter),
     includeMeta
-      ? ProjectAccount.aggregate<{ _id: null; total: number; high: number; good: number; needs: number; low: number; verified: number; leadDerived: number }>([
+      ? ProjectAccount.aggregate<{ _id: null; total: number; high: number; good: number; needs: number; low: number; verified: number; netNew: number; leadDerived: number }>([
           { $match: { projectId, dnc: { $ne: true }, junk: { $ne: true } } },
           {
             $group: {
@@ -202,6 +202,10 @@ export async function GET(req: NextRequest) {
               needs: { $sum: { $cond: [{ $and: [{ $gte: ["$score", 40] }, { $lt: ["$score", 60] }] }, 1, 0] } },
               low: { $sum: { $cond: [{ $lt: ["$score", 40] }, 1, 0] } },
               verified: { $sum: { $cond: ["$verified", 1, 0] } },
+              // Data Building's working bucket: imported, not yet pushed to the Verified
+              // Database. The $match above already drops DNC and junk, so what is left
+              // unverified is exactly "net new".
+              netNew: { $sum: { $cond: ["$verified", 0, 1] } },
               leadDerived: { $sum: { $cond: ["$leadDerived", 1, 0] } },
             },
           },
@@ -262,8 +266,8 @@ export async function GET(req: NextRequest) {
   const out: Record<string, unknown> = { items: itemsWithCode, total, nextCursor };
   if (includeMeta) {
     out.processing = isRunning(`acct-sync:${projectId}`) || isRunning(`acct-links:${projectId}`);
-    const s = (statsAgg && statsAgg[0]) || { total: 0, high: 0, good: 0, needs: 0, low: 0, verified: 0, leadDerived: 0 };
-    out.stats = { total: s.total, high: s.high, good: s.good, needs: s.needs, low: s.low, verified: s.verified || 0, dnc: dncCount || 0, junk: junkCount || 0, leadDerived: s.leadDerived || 0, uploaded: Math.max(0, s.total - (s.leadDerived || 0)) };
+    const s = (statsAgg && statsAgg[0]) || { total: 0, high: 0, good: 0, needs: 0, low: 0, verified: 0, netNew: 0, leadDerived: 0 };
+    out.stats = { total: s.total, high: s.high, good: s.good, needs: s.needs, low: s.low, verified: s.verified || 0, netNew: s.netNew || 0, dnc: dncCount || 0, junk: junkCount || 0, leadDerived: s.leadDerived || 0, uploaded: Math.max(0, s.total - (s.leadDerived || 0)) };
     // Same rule as the Leads tab: a column unticked in "Required Format" is a decision,
     // so it does not come back as an empty column here either.
     const excludedAcctCols = await excludedFormatKeys(projectId, "accounts").catch(() => new Set<string>());
