@@ -114,6 +114,15 @@ const LEAD_COLUMNS = [
   { key: "contact_linkedin", label: "LinkedIn", type: "url", needles: [], system: false, custom: false, sourceHeader: "LinkedIn" },
 ];
 
+// Demo leads are imported over the fortnight before the sheet's last update, so the
+// "Date Imported" column and the date filters have a realistic spread to work with
+// rather than one timestamp repeated 15,000 times.
+const DEMO_IMPORT_START = Date.parse("2026-05-06T09:00:00.000Z");
+const DEMO_IMPORT_DAY_MS = 24 * 60 * 60 * 1000;
+function demoImportedAt(seed: number): string {
+  return new Date(DEMO_IMPORT_START + (Math.abs(seed) % 14) * DEMO_IMPORT_DAY_MS).toISOString();
+}
+
 export function demoLeadsList() {
   const curated = LEADS.map((l, i) => {
     const acc = ACCOUNTS.find((a) => a.domain === l.dom);
@@ -138,6 +147,7 @@ export function demoLeadsList() {
       leadDnc: false,
       inboxDnc: false,
       accountDnc: false,
+      addedAt: demoImportedAt(i),
       stage: "icp_in_progress",
       replyStatus: null as string | null,
       inCampaign: false,
@@ -149,9 +159,12 @@ export function demoLeadsList() {
   const stageCounts: Record<string, number> = {};
   for (const r of rows) {
     const s = r.stage || "icp_in_progress";
-    if (s === "icp_in_progress" && !r.accountVerified) continue;
     stageCounts[s] = (stageCounts[s] || 0) + 1;
   }
+  stageCounts.dnc = rows.filter((r) => r.leadDnc || r.inboxDnc || r.accountDnc).length;
+  stageCounts.net_new = rows.filter((r) =>
+    !r.leadVerified && !(r.leadDnc || r.inboxDnc || r.accountDnc) && (r.stage || "icp_in_progress") !== "junk",
+  ).length;
   const verifiedAccounts = demoAccountItems().filter((a) => a.verified && !a.dnc && !a.junk).length;
   return {
     projectId: DEMO_PROJECT_ID,
@@ -671,6 +684,8 @@ type DemoLeadRow = {
   extras: Record<string, string>;
   leadVerified: boolean; accountVerified: boolean; leadDnc: boolean; inboxDnc: boolean; accountDnc: boolean;
   stage: string; replyStatus: string | null; inCampaign: boolean; campaignName: string; campaigns: string[];
+  /** First-import time, so the leads table's "Date Imported" column has something to show. */
+  addedAt: string;
 };
 
 let _bigLeadRows: DemoLeadRow[] | null = null;
@@ -704,7 +719,7 @@ function bigLeadRows(): DemoLeadRow[] {
           contact_linkedin: `https://www.linkedin.com/in/${first.toLowerCase()}-${last.toLowerCase()}`,
         },
         leadVerified, accountVerified: m.verified, leadDnc: false, inboxDnc: false, accountDnc: false,
-        stage, replyStatus: null, inCampaign,
+        stage, replyStatus: null, inCampaign, addedAt: demoImportedAt(h2),
         campaignName: inCampaign ? DEMO_CAMPAIGN_NAMES[DEMO_CAMPAIGN_IDS[h2 % DEMO_CAMPAIGN_IDS.length]] : "",
         campaigns: inCampaign ? [DEMO_CAMPAIGN_NAMES[DEMO_CAMPAIGN_IDS[h2 % DEMO_CAMPAIGN_IDS.length]]] : [],
       });
