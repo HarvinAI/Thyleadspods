@@ -55,6 +55,11 @@ body {
   background-color: #94a3b8;
 }
 
+/* A strip that may overflow sideways (the accounts filter chips) scrolls without growing
+   a 6px track under it — the row has to stay one row at every width. */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { width: 0; height: 0; }
+
 @keyframes slideIn {
   from { transform: translateX(100%); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }

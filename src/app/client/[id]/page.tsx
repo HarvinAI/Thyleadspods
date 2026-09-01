@@ -2524,6 +2524,10 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
 }
 
 const ACCOUNTS_CACHE = new Map<string, LeadListResponse>();
+// When each cached view last finished a COMPLETE load, so returning to the tab does not
+// re-page a list that was read moments ago.
+const ACCOUNTS_LOADED_AT = new Map<string, number>();
+const ACCOUNTS_REFRESH_WINDOW_MS = 30_000;
 
 function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = false, watchlistId = "") {
   const cacheKey = watchlistId ? `${projectId}:wl:${watchlistId}` : verifiedOnly ? `${projectId}:verified` : projectId;
@@ -2566,6 +2570,7 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
         const built = buildAccountsData(acc, meta);
         setData(built);
         ACCOUNTS_CACHE.set(cacheKey, built);
+        ACCOUNTS_LOADED_AT.set(cacheKey, Date.now());
         setLoading(false);
       }
     } catch (e) {
@@ -2575,15 +2580,24 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
     }
   }, [projectId, actorEmail, cacheKey, verifiedOnly, watchlistId]);
   useEffect(() => { void load(); }, [load]);
+  // Coming back to the tab refreshes the table, but not on a hair trigger. Every focus
+  // used to re-page the whole account list, and because landing on cursor=0 also arms the
+  // server-side rebuild, alt-tabbing twice was enough to set the counts moving again. A
+  // recent load is still a good load; anything older than the window is worth re-reading.
   useEffect(() => {
-    const onVisible = () => { if (document.visibilityState === "visible") void load(); };
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      const last = ACCOUNTS_LOADED_AT.get(cacheKey) || 0;
+      if (Date.now() - last < ACCOUNTS_REFRESH_WINDOW_MS) return;
+      void load();
+    };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, [load]);
+  }, [load, cacheKey]);
   // Re-rank in Account Intelligence changes account scores — refetch so the
   // Accounts / Verified tables show the new score without a full reload.
   useEffect(() => {
@@ -2596,13 +2610,39 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
     window.addEventListener("accounts-scores-updated", onScores as EventListener);
     return () => window.removeEventListener("accounts-scores-updated", onScores as EventListener);
   }, [load, cacheKey, projectId]);
-  // While a sheet sync / lead-mapping is running on the server, poll every few
-  // seconds so lead counts fill in on their own when the mapping finishes.
+  // While a sheet sync / lead-mapping is running on the server, wait for it — do not
+  // re-read the table underneath the person looking at it.
+  //
+  // This used to drop the cache and re-pull every account every 4 seconds for as long as
+  // the rebuild took. But the rebuild is actively rewriting the very fields these counts
+  // are derived from — leadCount, leadDerived, inSheet — so each re-pull painted a
+  // different, half-finished set of numbers. That is what made the stat bar and the
+  // filter chips visibly count up and down: not a rendering bug, but a partial state
+  // being asked for over and over and faithfully displayed each time.
+  //
+  // So: poll a one-row probe for the processing flag alone, leave what is on screen
+  // completely alone while it is set, and do ONE full reload once the rebuild has
+  // finished and the numbers have settled. The cache is deliberately NOT dropped — with
+  // it in place `load` repaints once, at the end, instead of streaming partial pages in.
   useEffect(() => {
     if (!data?.processing) return;
-    const t = setInterval(() => { ACCOUNTS_CACHE.delete(cacheKey); void load(); }, 4000);
-    return () => clearInterval(t);
-  }, [data?.processing, load, cacheKey]);
+    let cancelled = false;
+    let tries = 0;
+    const probeParam = watchlistId ? `&watchlist=${encodeURIComponent(watchlistId)}&withDnc=1` : verifiedOnly ? "&verified=true" : "&withDnc=1";
+    const t = setInterval(async () => {
+      // Give up after ~10 minutes rather than probing a wedged sync forever.
+      if (cancelled || ++tries > 150) { clearInterval(t); return; }
+      try {
+        const res = await fetch(`/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&limit=1&cursor=0${probeParam}`, { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const json: { processing?: boolean } = await res.json();
+        if (cancelled || json.processing) return;
+        clearInterval(t);
+        void load();
+      } catch { /* transient — the next probe tries again */ }
+    }, 4000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, [data?.processing, load, projectId, actorEmail, verifiedOnly, watchlistId]);
   return { data, loading, refreshing, error, refresh: load, setData };
 }
 
@@ -3671,14 +3711,18 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         )}
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <button onClick={() => setFiltersModalOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+          {/* One row, always. This used to wrap, so a client with enough chips to fill the
+              width pushed "Showing N of M / Sort by" onto a second line while a client with
+              fewer kept it on the first — the same bar, a different shape per client. The
+              chips keep their size and the strip scrolls sideways instead. */}
+          <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-3 flex-nowrap">
+            <div className="flex items-center gap-2 min-w-0 overflow-x-auto no-scrollbar">
+              <button onClick={() => setFiltersModalOpen(true)} className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
                 <Filter size={12} /> Filters
                 {appliedFilterCount > 0 && <span className="ml-0.5 text-[10px] font-bold text-white bg-[#C94C1E] px-1.5 py-0.5 rounded-full leading-none">{appliedFilterCount}</span>}
               </button>
               {stats.leadDerived > 0 && (
-                <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5" title="Accounts created from a lead have no uploaded account details — switch to Uploaded to see only the accounts you imported">
+                <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-white p-0.5" title="Accounts created from a lead have no uploaded account details — switch to Uploaded to see only the accounts you imported">
                   {([
                     { key: "all", label: "All", count: stats.total },
                     { key: "uploaded", label: "Uploaded", count: stats.uploaded },
@@ -3700,7 +3744,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                   every account that does have leads in one pass — filter, select all,
                   mark verified — instead of reading the Leads column row by row. */}
               {(stats.withLeads > 0 || stats.withoutLeads > 0) && (
-                <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5" title="Split the list by whether the account has any leads against it">
+                <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-white p-0.5" title="Split the list by whether the account has any leads against it">
                   {([
                     { key: "all", label: "Any leads", count: stats.withLeads + stats.withoutLeads },
                     { key: "with", label: "With leads", count: stats.withLeads },
@@ -3719,8 +3763,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                 </div>
               )}
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline">Showing <span className="font-semibold text-slate-700">{sorted.length.toLocaleString()}</span> of {(leadCoverage === "with" ? stats.withLeads : leadCoverage === "without" ? stats.withoutLeads : sourceFilter === "uploaded" ? stats.uploaded : sourceFilter === "leads" ? stats.leadDerived : stats.total).toLocaleString()}</span>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline whitespace-nowrap">Showing <span className="font-semibold text-slate-700">{sorted.length.toLocaleString()}</span> of {(leadCoverage === "with" ? stats.withLeads : leadCoverage === "without" ? stats.withoutLeads : sourceFilter === "uploaded" ? stats.uploaded : sourceFilter === "leads" ? stats.leadDerived : stats.total).toLocaleString()}</span>
               <div className="inline-flex items-center gap-1">
                 <ArrowUpDown size={11} className="text-slate-400" />
                 <label className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Sort by</label>

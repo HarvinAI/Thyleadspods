@@ -295,8 +295,12 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const bucketCounts = useMemo(() => {
     let net_new = 0, junk = 0, dnc = 0;
     for (const r of rows) {
-      if (r.leadDnc || r.accountDnc || r.inboxDnc) dnc++;
-      if ((r.stage || "icp_in_progress") === "junk") junk++;
+      // Precedence, so the buckets partition rather than overlap: a lead that is both
+      // junked and DNC is one lead, and counting it under each made the cards add up to
+      // more than the total. DNC wins — it is the stronger statement about a person, and
+      // it is the order the Accounts tab already uses.
+      if (r.leadDnc || r.accountDnc || r.inboxDnc) { dnc++; continue; }
+      if ((r.stage || "icp_in_progress") === "junk") { junk++; continue; }
       if (isNetNewLead(r)) net_new++;
     }
     return { net_new, junk, dnc } as Record<string, number>;
@@ -372,6 +376,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       // not DNC. Verifying a lead is what takes it out of this bucket.
       if (stageFilter === "net_new") return isNetNewLead(r);
       const s = r.stage || "icp_in_progress";
+      // Same precedence as the cards: a DNC lead is listed under DNC, not under Junk, so
+      // the Junk card's number and the Junk list are the same set.
+      if (stageFilter === "junk") return s === "junk" && !(r.leadDnc || r.accountDnc || r.inboxDnc);
       return s === stageFilter;
     };
     const matchesTitle = (r: LeadRow): boolean => titleFilter.size === 0 || titleFilter.has(String(r.extras?.["job_title"] || "").trim());
@@ -1089,13 +1096,14 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     )}
 
     <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
-        <button onClick={() => setFiltersOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
+      {/* One row at every width, matching the Accounts bar. */}
+      <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-3 flex-nowrap">
+        <button onClick={() => setFiltersOpen(true)} className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
           <Filter size={12} /> Filters
           {appliedFilterCount > 0 && <span className="ml-0.5 text-[10px] font-bold text-white bg-[#C94C1E] px-1.5 py-0.5 rounded-full leading-none">{appliedFilterCount}</span>}
         </button>
-        <div className="flex items-center gap-2">
-          <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline">Showing <span className="font-semibold text-slate-700">{filtered.length.toLocaleString()}</span> of {(verifiedOnly ? rows.filter((r) => r.leadVerified).length : rows.length).toLocaleString()}</span>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="text-[11.5px] text-slate-500 mr-1 hidden sm:inline whitespace-nowrap">Showing <span className="font-semibold text-slate-700">{filtered.length.toLocaleString()}</span> of {(verifiedOnly ? rows.filter((r) => r.leadVerified).length : rows.length).toLocaleString()}</span>
         </div>
       </div>
 
