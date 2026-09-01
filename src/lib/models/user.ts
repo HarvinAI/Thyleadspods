@@ -30,7 +30,14 @@ const UserSchema = new Schema({
   // the person owns the data rather than being granted sight of someone else's.
   accountType: { type: String, enum: ["agency", "enterprise"], default: "agency", index: true },
   companyId: { type: String, default: "", index: true },
-  entRole: { type: String, enum: ["", "ent_admin", "sdr"], default: "" },
+  // Kept in step with EnterpriseRole in lib/enterprise. An enum here is validated on
+  // save() but NOT on updateOne(), so a role missing from this list writes cleanly at
+  // invite time and then throws the first time that person's document is saved — which
+  // is when they set their password. Adding a role means adding it here too.
+  entRole: { type: String, enum: ["", "ent_admin", "sdr", "ae"], default: "" },
+  // The SDR who added this AE. Their region is assigned by that person, and this is how
+  // their own Members view knows which AEs are theirs.
+  reportsTo: { type: String, default: "" },
   region: { type: String, default: "" },
   monthlyTarget: { type: Number, default: 0 },
   weeklyTarget: { type: Number, default: 0 },
