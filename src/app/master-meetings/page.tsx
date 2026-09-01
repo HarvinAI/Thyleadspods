@@ -7,7 +7,7 @@ import { hasTabAccess } from "@/lib/admin-tabs";
 import { useData } from "@/lib/data-context";
 import { MEETING_STATUS_LABELS, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { isDemoProject } from "@/lib/demo-data";
-import { CalendarClock, Search, Download, ChevronLeft, ChevronRight, Upload, X, Loader2, CheckCircle2, AlertTriangle } from "lucide-react";
+import { CalendarClock, Search, Download, ChevronLeft, ChevronRight, Upload, X, Loader2, CheckCircle2, AlertTriangle, StickyNote } from "lucide-react";
 
 const STATUS_BADGE: Record<string, string> = {
   scheduled: "bg-amber-50 text-amber-700 border-amber-200",
@@ -69,12 +69,14 @@ function prettyDay(key: string): string {
   return dt.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 }
 
-type MasterMeeting = ClientDetail & { projectId: string; clientLabel: string; imported?: boolean };
+type MeetingNote = { by: string; byName: string; text: string; at: string };
+type MasterMeeting = ClientDetail & { projectId: string; clientLabel: string; imported?: boolean; notes?: MeetingNote[] };
 type ImportedRow = {
   id: string; clientName: string; month: string; year: number; geo: string; salesRep: string;
   outreachStatus: string; meetingDate: string; meetingTime: string; meetingStatus: string;
   meetingLink: string; companyName: string; contactName: string; contactTitle: string;
   contactEmail: string; contactNumber: string;
+  notes?: MeetingNote[];
 };
 
 export default function MasterMeetingsPage() {
@@ -106,6 +108,12 @@ export default function MasterMeetingsPage() {
   useEffect(() => { void loadImported(); }, [loadImported]);
   const [clientFilter, setClientFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  // The meeting whose notes are open. An AE's job on a meeting is to write down what
+  // happened on it, so this is the one write the page offers.
+  const [noteFor, setNoteFor] = useState<MasterMeeting | null>(null);
+  const [noteText, setNoteText] = useState("");
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteErr, setNoteErr] = useState("");
   const [repFilter, setRepFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
 
@@ -174,6 +182,31 @@ export default function MasterMeetingsPage() {
       setImportError(e instanceof Error ? e.message : "Network error");
     } finally {
       setImporting(false);
+    }
+  }
+
+  async function saveNote() {
+    if (!noteFor || !user?.email || !noteText.trim()) return;
+    setNoteBusy(true);
+    setNoteErr("");
+    try {
+      const res = await fetch("/api/master-meetings/note", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: user.email, id: noteFor.id, text: noteText.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setNoteErr(data.error || `Failed (${res.status})`); return; }
+      // Show it straight away rather than re-reading the whole day to learn one thing we
+      // already know.
+      const appended: MeetingNote[] = [...(noteFor.notes || []), data.note];
+      setImportedMeetings((prev) => prev.map((r) => (r.id === noteFor.id ? { ...r, notes: appended } : r)));
+      setNoteFor({ ...noteFor, notes: appended });
+      setNoteText("");
+    } catch (e) {
+      setNoteErr(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setNoteBusy(false);
     }
   }
 
@@ -257,6 +290,7 @@ export default function MasterMeetingsPage() {
                     <th>Title</th>
                     <th>Email</th>
                     <th>Phone</th>
+                    <th>Notes</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 [&>tr>td]:px-3 [&>tr>td]:py-2.5">
@@ -281,6 +315,20 @@ export default function MasterMeetingsPage() {
                       <td className="text-slate-500 max-w-[150px] truncate" title={m.contactTitle}>{m.contactTitle || "—"}</td>
                       <td className="max-w-[190px] truncate" onClick={(e) => e.stopPropagation()}>{m.contactEmail ? <a href={`mailto:${m.contactEmail}`} className="text-[#C94C1E] hover:underline">{m.contactEmail}</a> : <span className="text-slate-300">—</span>}</td>
                       <td className="text-slate-600 tabular-nums">{m.contactNumber || "—"}</td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        {m.imported ? (
+                          <button
+                            onClick={() => { setNoteFor(m); setNoteText(""); setNoteErr(""); }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FBE3D8]"
+                            title={(m.notes || []).length > 0 ? `${(m.notes || []).length} note(s) — read or add` : "Add a note"}
+                          >
+                            <StickyNote size={11} />
+                            {(m.notes || []).length > 0 ? (m.notes || []).length : "Add"}
+                          </button>
+                        ) : (
+                          <span className="text-slate-300" title="Notes for a client meeting live on that client's own tab">—</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -289,6 +337,55 @@ export default function MasterMeetingsPage() {
           </div>
         )}
       </div>
+
+      {/* Notes. Read what is there, add to it — never overwrite, because two people's
+          accounts of the same call are both worth keeping. */}
+      {noteFor && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setNoteFor(null)}>
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg" onClick={(e) => e.stopPropagation()}>
+            <div className="px-5 py-4 border-b border-slate-200">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#C94C1E]">Meeting notes</p>
+              <p className="text-[15px] font-bold text-slate-900 mt-0.5">{noteFor.companyName || noteFor.clientLabel}</p>
+              <p className="text-[12px] text-slate-500">{[noteFor.contactName, noteFor.meetingDate, noteFor.geo].filter(Boolean).join(" · ")}</p>
+            </div>
+            <div className="px-5 py-4 max-h-64 overflow-auto space-y-3">
+              {(noteFor.notes || []).length === 0 ? (
+                <p className="text-[12.5px] text-slate-400">No notes on this meeting yet.</p>
+              ) : (
+                (noteFor.notes || []).map((n, i) => (
+                  <div key={i} className="border-l-2 border-slate-200 pl-3">
+                    <p className="text-[11px] text-slate-500">
+                      <span className="font-semibold text-slate-700">{n.byName || n.by}</span>
+                      {n.at ? ` · ${new Date(n.at).toLocaleString()}` : ""}
+                    </p>
+                    <p className="text-[13px] text-slate-800 whitespace-pre-wrap mt-0.5">{n.text}</p>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="px-5 py-4 border-t border-slate-200 space-y-2">
+              <textarea
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+                rows={3}
+                placeholder="What happened on this call?"
+                className="w-full px-3 py-2 text-[13px] border border-slate-200 rounded-lg focus:outline-none focus:border-[#C94C1E] resize-none"
+              />
+              {noteErr && <p className="text-[12px] text-red-600">{noteErr}</p>}
+              <div className="flex items-center justify-end gap-2">
+                <button onClick={() => setNoteFor(null)} className="px-3 py-1.5 text-[12.5px] font-semibold text-slate-600 hover:text-slate-900">Close</button>
+                <button
+                  onClick={saveNote}
+                  disabled={noteBusy || !noteText.trim()}
+                  className="px-3.5 py-1.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:opacity-50 rounded-lg"
+                >
+                  {noteBusy ? "Saving…" : "Add note"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {importOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

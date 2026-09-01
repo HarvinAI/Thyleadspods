@@ -13,7 +13,11 @@ import { activeImpersonation } from "@/lib/tenancy";
 // company scoping from being re-derived (and eventually got wrong) in each route.
 
 export type AccountType = "agency" | "enterprise";
-export type EnterpriseRole = "ent_admin" | "sdr";
+// An AE closes what an SDR books. They are not a smaller SDR: they carry no territory
+// book of their own and never see the team, they see the meetings handed to them for the
+// region their SDR put them on, and their job on those meetings is to write down what
+// happened. So the role is a third one rather than a flag on "sdr".
+export type EnterpriseRole = "ent_admin" | "sdr" | "ae";
 
 /** Free/consumer mail domains are never a company identity. */
 const PUBLIC_DOMAINS = new Set([
@@ -70,13 +74,37 @@ export const ENTERPRISE_ADMIN_TABS = [
   "dashboard", "master-meetings", "inbox", "members", "attendance",
 ];
 
-/** An SDR sees their own book, not the whole team's. */
+/**
+ * An SDR sees their own book, not the whole team's — plus the people they put on it.
+ *
+ * "members" is here so an SDR can add an AE without going through the head of sales; the
+ * page scopes itself to what the actor may administer, so an SDR opening it gets their own
+ * AEs rather than the company roster.
+ */
 export const ENTERPRISE_SDR_TABS = [
-  "dashboard", "master-meetings", "inbox",
+  "dashboard", "master-meetings", "inbox", "members",
+];
+
+/**
+ * An AE gets the meetings and nothing else.
+ *
+ * No inbox: they are not doing outreach. No members: they are not building a team. The
+ * list they land on is already filtered to their region, so the tab set and the query
+ * agree about how small their world is.
+ */
+export const ENTERPRISE_AE_TABS = [
+  "dashboard", "master-meetings",
 ];
 
 export function tabsForEnterpriseRole(role: EnterpriseRole): string[] {
-  return role === "ent_admin" ? [...ENTERPRISE_ADMIN_TABS] : [...ENTERPRISE_SDR_TABS];
+  if (role === "ent_admin") return [...ENTERPRISE_ADMIN_TABS];
+  if (role === "ae") return [...ENTERPRISE_AE_TABS];
+  return [...ENTERPRISE_SDR_TABS];
+}
+
+/** Compare regions the way people type them: "APAC" and " apac " are one region. */
+export function normalizeRegion(region: string): string {
+  return String(region || "").trim().toLowerCase();
 }
 
 export function newCompanyId(): string {
@@ -178,6 +206,25 @@ export async function enterpriseActor(email: string): Promise<EnterpriseActor | 
 export async function canAdministerCompany(email: string): Promise<EnterpriseActor | null> {
   const actor = await enterpriseActor(email);
   return actor && actor.entRole === "ent_admin" ? actor : null;
+}
+
+/**
+ * Who may add a person to this company, and in what capacity.
+ *
+ * The head of sales may add anyone. An SDR may add AEs — the people who work the meetings
+ * they book — and nothing else: not another SDR, and certainly not another admin. Asking
+ * the question with the target role in hand keeps that rule in one place instead of
+ * leaving each route to remember it.
+ */
+export async function canInviteToCompany(
+  email: string,
+  targetRole: EnterpriseRole,
+): Promise<EnterpriseActor | null> {
+  const actor = await enterpriseActor(email);
+  if (!actor) return null;
+  if (actor.entRole === "ent_admin") return actor;
+  if (actor.entRole === "sdr" && targetRole === "ae") return actor;
+  return null;
 }
 
 /**

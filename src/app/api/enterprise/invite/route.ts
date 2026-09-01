@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { sendMail } from "@/lib/mailer";
-import { canAdministerCompany, enterpriseActor, tabsForEnterpriseRole, ensureSdrProject } from "@/lib/enterprise";
+import { canAdministerCompany, canInviteToCompany, enterpriseActor, tabsForEnterpriseRole, ensureSdrProject, type EnterpriseRole } from "@/lib/enterprise";
 
 export const maxDuration = 30;
 
@@ -36,9 +36,19 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
-  const actor = await canAdministerCompany(String(body.actor || "").toLowerCase().trim());
+
+  // Two kinds of person get added here, and they are added by different people. The head
+  // of sales adds SDRs; an SDR adds the AEs who work the meetings they book. Anything
+  // else — an SDR minting another SDR, or an admin — is refused.
+  const requested = String(body.role || "sdr").trim().toLowerCase();
+  const targetRole: EnterpriseRole = requested === "ae" ? "ae" : "sdr";
+  const actor = await canInviteToCompany(String(body.actor || "").toLowerCase().trim(), targetRole);
   if (!actor) {
-    return NextResponse.json({ error: "Only the workspace admin can invite team members" }, { status: 403 });
+    return NextResponse.json({
+      error: targetRole === "ae"
+        ? "Only the workspace admin or an SDR can add an account executive"
+        : "Only the workspace admin can invite an SDR",
+    }, { status: 403 });
   }
 
   const email = String(body.email || "").trim().toLowerCase();
@@ -49,6 +59,11 @@ export async function POST(req: NextRequest) {
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: "Enter a valid email address" }, { status: 400 });
+  }
+  // An AE's region is not decoration — it IS the filter deciding which meetings they can
+  // open. Without one they would either see everything or nothing, and both are wrong.
+  if (targetRole === "ae" && !region) {
+    return NextResponse.json({ error: "An account executive needs a region — it decides which meetings they can see" }, { status: 400 });
   }
 
   await connectDB();
@@ -65,8 +80,11 @@ export async function POST(req: NextRequest) {
         name,
         accountType: "enterprise",
         companyId: actor.companyId,
-        entRole: "sdr",
-        accessTabs: tabsForEnterpriseRole("sdr"),
+        entRole: targetRole,
+        accessTabs: tabsForEnterpriseRole(targetRole),
+        // Who put them on this patch. An AE added by an SDR reports to that SDR; it is
+        // how the SDR's own Members view knows which AEs are theirs to manage.
+        reportsTo: targetRole === "ae" ? actor.email : "",
         region,
         monthlyTarget,
         weeklyTarget,
@@ -82,7 +100,12 @@ export async function POST(req: NextRequest) {
     { upsert: true },
   );
 
-  await ensureSdrProject({ companyId: actor.companyId, email, name, region, monthlyTarget, weeklyTarget });
+  // Only an SDR gets a project. An AE works meetings that already exist inside their
+  // region — giving them a book of their own would put them among their own SDR's reports
+  // on the Team Overview, which is not what they are.
+  if (targetRole === "sdr") {
+    await ensureSdrProject({ companyId: actor.companyId, email, name, region, monthlyTarget, weeklyTarget });
+  }
 
   const url = `${originFrom(req)}/?invite=${token}`;
   const companyName = actor.company?.name || "your team";
@@ -97,7 +120,7 @@ export async function POST(req: NextRequest) {
       <h1 style="margin:6px 0 0;font-size:22px;font-weight:700">You've been added to the team</h1>
     </div>
     <div style="padding:24px 28px">
-      <p style="margin:0 0 12px">${escapeHtml(actor.name || actor.email)} has added you to <strong>${escapeHtml(companyName)}</strong> on Harvin as an SDR.</p>
+      <p style="margin:0 0 12px">${escapeHtml(actor.name || actor.email)} has added you to <strong>${escapeHtml(companyName)}</strong> on Harvin as ${targetRole === "ae" ? "an Account Executive" : "an SDR"}${region ? ` for ${escapeHtml(region)}` : ""}.</p>
       ${monthlyTarget ? `<p style="margin:0 0 12px">Your monthly target is <strong>${monthlyTarget}</strong> meetings${region ? ` for <strong>${escapeHtml(region)}</strong>` : ""}.</p>` : ""}
       <p style="margin:0 0 18px"><a href="${url}" style="display:inline-block;background:#C94C1E;color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:8px">Set up your account &rarr;</a></p>
       <p style="margin:0;font-size:11px;font-family:ui-monospace,Menlo,monospace;color:#475569;word-break:break-all">${url}</p>
@@ -111,37 +134,58 @@ export async function POST(req: NextRequest) {
     }, { status: 502 });
   }
 
-  return NextResponse.json({ ok: true, invited: email, companyId: actor.companyId });
+  return NextResponse.json({ ok: true, invited: email, role: targetRole, companyId: actor.companyId });
 }
 
-/** Update an SDR's region or targets. */
+/** Update an SDR's region or targets — or move an AE onto a different region. */
 export async function PATCH(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
-  const actor = await canAdministerCompany(String(body.actor || "").toLowerCase().trim());
-  if (!actor) return NextResponse.json({ error: "Only the workspace admin can change targets" }, { status: 403 });
-
   const email = String(body.email || "").trim().toLowerCase();
   if (!email) return NextResponse.json({ error: "email required" }, { status: 400 });
 
+  await connectDB();
+
+  // The head of sales may change anything about anyone. An SDR may change the region of
+  // an AE they added — reassigning their patch is the whole point of the relationship —
+  // and nothing else: not targets, not roles, not somebody else's AE.
+  const admin = await canAdministerCompany(String(body.actor || "").toLowerCase().trim());
+  const actor = admin || await enterpriseActor(String(body.actor || "").toLowerCase().trim());
+  if (!actor) return NextResponse.json({ error: "Only the workspace admin can change targets" }, { status: 403 });
+
+  const target = await UserModel.findOne({ email, companyId: actor.companyId })
+    .select("entRole reportsTo")
+    .lean<{ entRole?: string; reportsTo?: string } | null>();
+  if (!target) return NextResponse.json({ error: "Not part of your company" }, { status: 404 });
+
+  const managesThisAe = actor.entRole === "sdr"
+    && target.entRole === "ae"
+    && String(target.reportsTo || "").toLowerCase() === actor.email.toLowerCase();
+  if (!admin && !managesThisAe) {
+    return NextResponse.json({ error: "You can only change the region of an AE you added" }, { status: 403 });
+  }
+
   const set: Record<string, unknown> = {};
   if (body.region !== undefined) set.region = String(body.region || "").trim();
-  if (body.monthlyTarget !== undefined) set.monthlyTarget = Number(body.monthlyTarget) || 0;
-  if (body.weeklyTarget !== undefined) set.weeklyTarget = Number(body.weeklyTarget) || 0;
-  if (body.entRole === "ent_admin" || body.entRole === "sdr") {
-    set.entRole = body.entRole;
-    // Promotion must move the tab grant with it, or a new head keeps an SDR's surface.
-    set.accessTabs = tabsForEnterpriseRole(body.entRole);
+  if (admin) {
+    if (body.monthlyTarget !== undefined) set.monthlyTarget = Number(body.monthlyTarget) || 0;
+    if (body.weeklyTarget !== undefined) set.weeklyTarget = Number(body.weeklyTarget) || 0;
+    if (body.entRole === "ent_admin" || body.entRole === "sdr" || body.entRole === "ae") {
+      set.entRole = body.entRole;
+      // Promotion must move the tab grant with it, or a new head keeps an SDR's surface.
+      set.accessTabs = tabsForEnterpriseRole(body.entRole);
+    }
   }
   if (!Object.keys(set).length) return NextResponse.json({ error: "nothing to update" }, { status: 400 });
 
-  await connectDB();
   const r = await UserModel.updateOne({ email, companyId: actor.companyId }, { $set: set });
   if (!r.matchedCount) return NextResponse.json({ error: "Not part of your company" }, { status: 404 });
 
   // Mirror the change onto their project row, which is what the table actually reads.
-  const after = await UserModel.findOne({ email }).select("name region monthlyTarget weeklyTarget")
-    .lean<{ name?: string; region?: string; monthlyTarget?: number; weeklyTarget?: number } | null>();
-  if (after) {
+  const after = await UserModel.findOne({ email }).select("name region monthlyTarget weeklyTarget entRole")
+    .lean<{ name?: string; region?: string; monthlyTarget?: number; weeklyTarget?: number; entRole?: string } | null>();
+  // An AE has no project to mirror onto, and creating one here would file them among their
+  // own SDR's reports on the Team Overview.
+  if (after && after.entRole !== "ae") {
     await ensureSdrProject({
       companyId: actor.companyId, email, name: after.name || email.split("@")[0],
       region: after.region, monthlyTarget: after.monthlyTarget, weeklyTarget: after.weeklyTarget,

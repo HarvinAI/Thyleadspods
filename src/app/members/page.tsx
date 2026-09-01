@@ -148,6 +148,10 @@ export default function MembersPage() {
   const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"admin" | "pod" | "client">("pod");
+  // The enterprise side has its own two roles and a region, because an AE's region is
+  // what decides which meetings they can open.
+  const [inviteEntRole, setInviteEntRole] = useState<"sdr" | "ae">("ae");
+  const [inviteRegion, setInviteRegion] = useState("");
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteResult, setInviteResult] = useState<{ kind: "ok" | "err"; text: string; url?: string } | null>(null);
   const [toast, setToast] = useState<{ msg: string; kind: "ok" | "err" } | null>(null);
@@ -159,8 +163,12 @@ export default function MembersPage() {
 
   // The enterprise workspace head administers their own company's people, which is the
   // same job the superadmin does for the agency — scoped to their tenant server-side.
-  const isEntAdmin = user?.accountType === "enterprise" && user?.entRole === "ent_admin";
-  const isSuperadmin = user?.role === "superadmin" || isEntAdmin;
+  const isEnterprise = user?.accountType === "enterprise";
+  const isEntAdmin = isEnterprise && user?.entRole === "ent_admin";
+  // An SDR gets this page too, to add and re-region the AEs who work their meetings. The
+  // list itself is scoped server-side, so what they see is their company, not the agency.
+  const isEntSdr = isEnterprise && user?.entRole === "sdr";
+  const isSuperadmin = user?.role === "superadmin" || isEntAdmin || isEntSdr;
 
   async function fetchMembers() {
     if (!user?.email) return;
@@ -199,14 +207,35 @@ export default function MembersPage() {
     setInviteBusy(true);
     setInviteResult(null);
     try {
-      const res = await fetch(`/api/users/invite`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor: user.email, name: inviteName.trim(), email: inviteEmail.trim().toLowerCase(), role: inviteRole, podId: "" }),
-      });
+      // An enterprise workspace adds its own people, not Thyleads employees. Posting these
+      // to /api/users/invite filed them as agency staff with no company against their name.
+      const res = isEnterprise
+        ? await fetch(`/api/enterprise/invite`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              actor: user.email,
+              name: inviteName.trim(),
+              email: inviteEmail.trim().toLowerCase(),
+              role: inviteEntRole,
+              region: inviteRegion.trim(),
+            }),
+          })
+        : await fetch(`/api/users/invite`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ actor: user.email, name: inviteName.trim(), email: inviteEmail.trim().toLowerCase(), role: inviteRole, podId: "" }),
+          });
       const data = await res.json();
       if (!res.ok) {
         setInviteResult({ kind: "err", text: data.error || `Failed (${res.status})` });
+      } else if (isEnterprise) {
+        setInviteResult({
+          kind: "ok",
+          text: `${inviteEntRole === "ae" ? "Account executive" : "SDR"} added and invited: ${data.invited}${inviteRegion.trim() ? ` — ${inviteRegion.trim()}` : ""}.`,
+        });
+        setInviteName(""); setInviteEmail(""); setInviteRegion("");
+        fetchMembers();
       } else {
         const sent = data.invite?.sent;
         const provider = data.invite?.provider;
@@ -440,26 +469,44 @@ export default function MembersPage() {
       {showInvite && (
         <div className="bg-white rounded-2xl border border-[#C94C1E]/30 ring-1 ring-[#C94C1E]/10 p-4 space-y-3 max-w-2xl">
           <p className="text-sm font-bold text-slate-900 inline-flex items-center gap-1.5">
-            <UserPlus size={14} className="text-[#C94C1E]" /> Invite a Thyleads employee
+            <UserPlus size={14} className="text-[#C94C1E]" /> {isEnterprise ? "Add someone to your team" : "Invite a Thyleads employee"}
           </p>
-          <p className="text-[11px] text-slate-500">Sends a one-time invitation email. They can sign in with their Google Workspace account or set a password from the link.</p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <p className="text-[11px] text-slate-500">
+            {isEnterprise
+              ? "Sends a one-time invitation email. They set a password from the link. An account executive only ever sees meetings in the region you give them here."
+              : "Sends a one-time invitation email. They can sign in with their Google Workspace account or set a password from the link."}
+          </p>
+          <div className={`grid grid-cols-1 gap-2 ${isEnterprise ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
             <div className="sm:col-span-1">
               <label className="text-[11px] font-medium text-slate-600">Name</label>
-              <input type="text" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder="Riya Sharma" className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#C94C1E]" />
+              <input type="text" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder={isEnterprise ? "Priya Sharma" : "Riya Sharma"} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#C94C1E]" />
             </div>
             <div className="sm:col-span-1">
-              <label className="text-[11px] font-medium text-slate-600">Google Workspace email</label>
-              <input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="riya@thyleads.com" className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm font-mono focus:outline-none focus:border-[#C94C1E]" />
+              <label className="text-[11px] font-medium text-slate-600">{isEnterprise ? "Work email" : "Google Workspace email"}</label>
+              <input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder={isEnterprise ? "priya@yourcompany.com" : "riya@thyleads.com"} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm font-mono focus:outline-none focus:border-[#C94C1E]" />
             </div>
             <div className="sm:col-span-1">
               <label className="text-[11px] font-medium text-slate-600">Role</label>
-              <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as "admin" | "pod" | "client")} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#C94C1E]">
-                <option value="pod">Member</option>
-                <option value="admin">Admin</option>
-                <option value="client">Client</option>
-              </select>
+              {isEnterprise ? (
+                <select value={inviteEntRole} onChange={(e) => setInviteEntRole(e.target.value as "sdr" | "ae")} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#C94C1E]">
+                  <option value="ae">Account Executive</option>
+                  {/* Only the head of sales adds SDRs; an SDR adds the AEs who work their meetings. */}
+                  {isEntAdmin && <option value="sdr">SDR</option>}
+                </select>
+              ) : (
+                <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as "admin" | "pod" | "client")} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#C94C1E]">
+                  <option value="pod">Member</option>
+                  <option value="admin">Admin</option>
+                  <option value="client">Client</option>
+                </select>
+              )}
             </div>
+            {isEnterprise && (
+              <div className="sm:col-span-1">
+                <label className="text-[11px] font-medium text-slate-600">Region{inviteEntRole === "ae" ? "" : " (optional)"}</label>
+                <input type="text" value={inviteRegion} onChange={(e) => setInviteRegion(e.target.value)} placeholder="APAC" className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#C94C1E]" />
+              </div>
+            )}
           </div>
           {inviteResult && (
             <div className={`text-[11px] rounded-lg px-3 py-2 inline-flex items-start gap-1.5 ${inviteResult.kind === "ok" ? "bg-emerald-50 border border-emerald-200 text-emerald-800" : "bg-red-50 border border-red-200 text-red-700"}`}>
