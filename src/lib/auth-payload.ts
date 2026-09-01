@@ -1,4 +1,4 @@
-import { companyById, tabsForEnterpriseRole, type CompanyDoc } from "@/lib/enterprise";
+import { companyById, tabsForEnterpriseRole, asEnterpriseRole, type CompanyDoc } from "@/lib/enterprise";
 import { activeImpersonation } from "@/lib/tenancy";
 
 // One definition of "the signed-in user" for every endpoint that returns one.
@@ -77,7 +77,7 @@ export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
     // a company should see left every existing account on the old set — and the definition
     // and the data drift apart silently. The definition wins.
     accessTabs: accountType === "enterprise"
-      ? tabsForEnterpriseRole(entRole === "ent_admin" ? "ent_admin" : "sdr")
+      ? tabsForEnterpriseRole(asEnterpriseRole(entRole))
       : (Array.isArray(doc.accessTabs) ? (doc.accessTabs as string[]) : null),
     clientAccess: doc.clientAccess && typeof doc.clientAccess === "object" ? (doc.clientAccess as Record<string, string>) : {},
     orgId: doc.orgId || "",

@@ -96,6 +96,19 @@ export const ENTERPRISE_AE_TABS = [
   "dashboard", "master-meetings",
 ];
 
+/**
+ * Read a stored role back as one we know.
+ *
+ * Two places used to write `entRole === "ent_admin" ? "ent_admin" : "sdr"`, which was
+ * fine while those were the only two and silently handed an AE the SDR's surface the
+ * moment a third existed. Anything unrecognised falls back to the narrowest role rather
+ * than the widest.
+ */
+export function asEnterpriseRole(role: string | undefined | null): EnterpriseRole {
+  const r = String(role || "").trim();
+  return r === "ent_admin" || r === "sdr" || r === "ae" ? r : "ae";
+}
+
 export function tabsForEnterpriseRole(role: EnterpriseRole): string[] {
   if (role === "ent_admin") return [...ENTERPRISE_ADMIN_TABS];
   if (role === "ae") return [...ENTERPRISE_AE_TABS];

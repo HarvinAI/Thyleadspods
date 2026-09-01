@@ -1,5 +1,5 @@
 import UserModel from "@/lib/models/user";
-import { tabsForEnterpriseRole } from "@/lib/enterprise";
+import { tabsForEnterpriseRole, asEnterpriseRole } from "@/lib/enterprise";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { hasTabAccess } from "@/lib/admin-tabs";
 
@@ -18,7 +18,7 @@ export async function actorTabAccess(email: string, tabKey: string): Promise<boo
   // its role, not from the grant written when it registered. Hiding a tab from the nav
   // while the endpoint behind it still answers is not hiding it.
   const accessTabs = u.accountType === "enterprise"
-    ? tabsForEnterpriseRole(u.entRole === "ent_admin" ? "ent_admin" : "sdr")
+    ? tabsForEnterpriseRole(asEnterpriseRole(u.entRole))
     : (Array.isArray(u.accessTabs) ? u.accessTabs : null);
   return hasTabAccess(u.role || "", accessTabs, tabKey);
 }
