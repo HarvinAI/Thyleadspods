@@ -86,7 +86,7 @@ export default function MasterMeetingsPage() {
   // business appearing in a column header a customer reads.
   const isEnterprise = user?.accountType === "enterprise";
   const repLabel = isEnterprise ? "SDR" : "Thyleads Rep";
-  const { projects, details } = useData();
+  const { projects, details, refresh } = useData();
   const router = useRouter();
   const [day, setDay] = useState<string>(todayKey());
   const [importOpen, setImportOpen] = useState(false);
@@ -202,6 +202,9 @@ export default function MasterMeetingsPage() {
       const appended: MeetingNote[] = [...(noteFor.notes || []), data.note];
       setImportedMeetings((prev) => prev.map((r) => (r.id === noteFor.id ? { ...r, notes: appended } : r)));
       setNoteFor({ ...noteFor, notes: appended });
+      // A ClientDetail row lives in the shared data context, so refresh it there too —
+      // otherwise the count on the row reverts the moment the page re-renders from it.
+      if (!noteFor.imported) void refresh();
       setNoteText("");
     } catch (e) {
       setNoteErr(e instanceof Error ? e.message : "Network error");
@@ -316,7 +319,7 @@ export default function MasterMeetingsPage() {
                       <td className="max-w-[190px] truncate" onClick={(e) => e.stopPropagation()}>{m.contactEmail ? <a href={`mailto:${m.contactEmail}`} className="text-[#C94C1E] hover:underline">{m.contactEmail}</a> : <span className="text-slate-300">—</span>}</td>
                       <td className="text-slate-600 tabular-nums">{m.contactNumber || "—"}</td>
                       <td onClick={(e) => e.stopPropagation()}>
-                        {m.imported ? (
+                        {(m.imported || isEnterprise) ? (
                           <button
                             onClick={() => { setNoteFor(m); setNoteText(""); setNoteErr(""); }}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FBE3D8]"

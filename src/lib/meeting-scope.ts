@@ -61,3 +61,42 @@ export async function tenantScope(actorEmail: string): Promise<Record<string, un
   const entNames = Array.from(new Set(entProjects.map((p) => String(p.clientName || "").trim()).filter(Boolean)));
   return entNames.length > 0 ? { clientName: { $nin: entNames } } : {};
 }
+
+/**
+ * The same question for the meeting records themselves.
+ *
+ * ClientDetail is where a meeting actually lives — for the agency under a client's
+ * project, for a company under its SDR's project with `companyId` stamped on it. So this
+ * is the boundary that decides what a person opening Meeting Details is shown, and until
+ * it existed `/api/details` returned every meeting in the database to anybody who asked.
+ *
+ * Returns null when the caller cannot be identified at all: the route turns that into a
+ * refusal rather than a filter, because "I don't know who you are" must not resolve to
+ * "here is everything".
+ */
+export async function detailScope(actorEmail: string): Promise<Record<string, unknown> | null> {
+  const email = String(actorEmail || "").trim().toLowerCase();
+  if (!email) return null;
+  await connectDB();
+  const me = await UserModel.findOne({ email })
+    .select("accountType companyId entRole region role")
+    .lean<{ accountType?: string; companyId?: string; entRole?: string; region?: string; role?: string } | null>();
+  if (!me) return null;
+
+  const companyId = me.accountType === "enterprise" ? String(me.companyId || "").trim() : "";
+
+  if (companyId) {
+    // An AE is narrower again: their region, matched the way people type it.
+    if (me.entRole === "ae") {
+      const region = normalizeRegion(me.region || "");
+      if (!region) return { companyId, _id: null };
+      const rx = new RegExp(`^\\s*${region.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i");
+      return { companyId, geo: rx };
+    }
+    return { companyId };
+  }
+
+  // Agency side: a tenant's meetings are theirs. Anything carrying a companyId belongs to
+  // a company that signed up, and has no business in our own client list.
+  return { companyId: { $in: [null, ""] } };
+}

@@ -4,11 +4,16 @@ import ClientDetail from "@/lib/models/client-detail";
 import { nextMeetingId, isNewFormatMeetingId } from "@/lib/meeting-id";
 import { runOnceAwait } from "@/lib/background-sync";
 import { carryForwardPipeline } from "@/lib/pipeline-carryover";
+import { detailScope } from "@/lib/meeting-scope";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   await connectDB();
   await runOnceAwait("pipeline-carryover", 60 * 60_000, () => carryForwardPipeline()).catch(() => {});
-  const details = await ClientDetail.find({}).lean();
+  // Who is asking decides what comes back. This route used to take no actor at all and
+  // answer `find({})` — every meeting for every client, to anyone who knew the URL.
+  const scope = await detailScope((req.nextUrl.searchParams.get("actor") || "").trim());
+  if (!scope) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const details = await ClientDetail.find(scope).lean();
   const map: Record<string, unknown[]> = {};
   for (const d of details as unknown as Array<Record<string, unknown> & { projectId: string }>) {
     const { projectId, _id, __v, createdAt, updatedAt, ...rest } = d;

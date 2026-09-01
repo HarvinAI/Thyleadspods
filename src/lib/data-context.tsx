@@ -69,8 +69,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const who = `?actor=${encodeURIComponent(user.email)}`;
     const [pRes, dRes, mRes] = await Promise.all([
       fetch(`/api/projects${who}`, { cache: "no-store" }),
-      fetch("/api/details", { cache: "no-store" }),
-      fetch("/api/metrics", { cache: "no-store" }),
+      // The actor matters here too: these are meeting records and their numbers, and
+      // which tenancy's they are is exactly the question `who` answers.
+      fetch(`/api/details${who}`, { cache: "no-store" }),
+      fetch(`/api/metrics${who}`, { cache: "no-store" }),
     ]);
     const [pJson, dJson, mJson] = await Promise.all([pRes.json(), dRes.json(), mRes.json()]);
     setProjects(pJson.projects ?? []);

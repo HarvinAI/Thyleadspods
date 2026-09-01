@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import MasterMeeting from "@/lib/models/master-meeting";
 import UserModel from "@/lib/models/user";
-import { tenantScope } from "@/lib/meeting-scope";
+import ClientDetail from "@/lib/models/client-detail";
+import { tenantScope, detailScope } from "@/lib/meeting-scope";
 
 export const maxDuration = 30;
 
@@ -31,11 +32,26 @@ export async function POST(req: NextRequest) {
   if (!me) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const note = { by: actor, byName: me.name || actor.split("@")[0], text, at: new Date() };
+
+  // A meeting lives in one of two places: ClientDetail (booked in the product, which is
+  // where every enterprise meeting is) or MasterMeeting (imported from a sheet). The
+  // caller knows an id, not a collection, so try the record's own home first and fall
+  // back — each guarded by the scope that decides whether they may see it at all.
+  const detailFilter = await detailScope(actor);
+  if (detailFilter) {
+    const r = await ClientDetail.updateOne(
+      { $and: [{ id }, detailFilter] },
+      { $push: { notes: note } },
+    );
+    if (r.matchedCount) {
+      return NextResponse.json({ ok: true, note: { ...note, at: note.at.toISOString() } });
+    }
+  }
+
   const res = await MasterMeeting.updateOne(
     { $and: [{ id }, await tenantScope(actor)] },
     { $push: { notes: note } },
   );
-
   if (!res.matchedCount) {
     return NextResponse.json({ error: "That meeting isn't one of yours" }, { status: 404 });
   }

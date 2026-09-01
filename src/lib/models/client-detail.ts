@@ -40,6 +40,18 @@ const ClientDetailSchema = new Schema({
    * notes — and without saying which, the two read as one undifferentiated stream.
    */
   meetingFollowupKind: { type: String, default: "meeting" },
+  // What happened on the call, as an append-only log. This is the AE's side of the
+  // record: they work the meeting the SDR booked, and writing down the outcome is the
+  // job. Appended rather than overwritten so one person's account never erases another's.
+  notes: {
+    type: [new Schema({
+      by: { type: String, default: "" },
+      byName: { type: String, default: "" },
+      text: { type: String, default: "" },
+      at: { type: Date, default: Date.now },
+    }, { _id: false })],
+    default: [],
+  },
 }, { strict: false, timestamps: true });
 
 ClientDetailSchema.index({ projectId: 1, id: 1 }, { unique: true });
