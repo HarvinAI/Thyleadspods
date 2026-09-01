@@ -4,7 +4,7 @@ import ClientDetail from "@/lib/models/client-detail";
 import { nextMeetingId, isNewFormatMeetingId } from "@/lib/meeting-id";
 import { runOnceAwait } from "@/lib/background-sync";
 import { carryForwardPipeline } from "@/lib/pipeline-carryover";
-import { detailScope } from "@/lib/meeting-scope";
+import { detailScope, canWriteProjectMeetings } from "@/lib/meeting-scope";
 
 export async function GET(req: NextRequest) {
   await connectDB();
@@ -25,9 +25,12 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   await connectDB();
-  const { projectId, detail } = await req.json();
+  const { projectId, detail, actor } = await req.json();
   if (!projectId || !detail?.id) {
     return NextResponse.json({ error: "projectId and detail.id required" }, { status: 400 });
+  }
+  if (!(await canWriteProjectMeetings(String(actor || ""), String(projectId)))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const existing = await ClientDetail
@@ -59,9 +62,12 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   await connectDB();
-  const { projectId, detailId, data } = await req.json();
+  const { projectId, detailId, data, actor } = await req.json();
   if (!projectId || !detailId) {
     return NextResponse.json({ error: "projectId and detailId required" }, { status: 400 });
+  }
+  if (!(await canWriteProjectMeetings(String(actor || ""), String(projectId)))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   await ClientDetail.findOneAndUpdate({ projectId, id: detailId }, { $set: data });
   return NextResponse.json({ ok: true });
@@ -73,6 +79,9 @@ export async function DELETE(req: NextRequest) {
   const detailId = req.nextUrl.searchParams.get("detailId");
   if (!projectId || !detailId) {
     return NextResponse.json({ error: "projectId and detailId required" }, { status: 400 });
+  }
+  if (!(await canWriteProjectMeetings(req.nextUrl.searchParams.get("actor") || "", projectId))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   await ClientDetail.deleteOne({ projectId, id: detailId });
   return NextResponse.json({ ok: true });

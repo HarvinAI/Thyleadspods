@@ -155,7 +155,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     void fetch("/api/details", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ projectId, detail }),
+      body: JSON.stringify({ projectId, detail, actor: user?.email || "" }),
     })
       .then((res) => res.json().catch(() => null))
       .then((data) => {
@@ -181,7 +181,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     void fetch("/api/details", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ projectId, detailId, data }),
+      body: JSON.stringify({ projectId, detailId, data, actor: user?.email || "" }),
     });
     const contact = data.contactName || details[projectId]?.find((d) => d.id === detailId)?.contactName || "a contact";
     notifyAdmins(`${podPrefix()} updated ${contact} for ${projectName(projectId)}`);
@@ -193,7 +193,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       [projectId]: (prev[projectId] ?? []).filter((d) => d.id !== detailId),
     }));
-    void fetch(`/api/details?projectId=${encodeURIComponent(projectId)}&detailId=${encodeURIComponent(detailId)}`, {
+    void fetch(`/api/details?projectId=${encodeURIComponent(projectId)}&detailId=${encodeURIComponent(detailId)}&actor=${encodeURIComponent(user?.email || "")}`, {
       method: "DELETE",
     });
     notifyAdmins(`${podPrefix()} deleted ${existing?.contactName || "a contact"} from ${projectName(projectId)}`);

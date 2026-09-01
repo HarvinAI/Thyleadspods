@@ -100,3 +100,33 @@ export async function detailScope(actorEmail: string): Promise<Record<string, un
   // a company that signed up, and has no business in our own client list.
   return { companyId: { $in: [null, ""] } };
 }
+
+/**
+ * May this person write to this project's meetings?
+ *
+ * Reading and writing were both unguarded here, so closing only the read would have left
+ * the more damaging half open: anyone with the URL could create, edit or delete a meeting
+ * on any client. The rule is the same one reading uses — the project has to be inside the
+ * caller's tenancy — asked of the project rather than of the row.
+ */
+export async function canWriteProjectMeetings(actorEmail: string, projectId: string): Promise<boolean> {
+  const email = String(actorEmail || "").trim().toLowerCase();
+  const pid = String(projectId || "").trim();
+  if (!email || !pid) return false;
+  await connectDB();
+
+  const me = await UserModel.findOne({ email }).select("accountType companyId").lean<{ accountType?: string; companyId?: string } | null>();
+  if (!me) return false;
+
+  const project = await Project.findOne({ id: pid }).select("companyId").lean<{ companyId?: string } | null>();
+  // A project we have never heard of is not a reason to allow the write.
+  if (!project) return false;
+  const projectCompany = String(project.companyId || "").trim();
+
+  if (me.accountType === "enterprise") {
+    const mine = String(me.companyId || "").trim();
+    return !!mine && mine === projectCompany;
+  }
+  // Agency side: our own clients only, never a tenant's.
+  return projectCompany === "";
+}

@@ -22,6 +22,7 @@ const ROLE_LABEL: Record<string, string> = {
 const ENT_ROLE_LABEL: Record<string, string> = {
   ent_admin: "Super Admin",
   sdr: "Member",
+  ae: "Account Executive",
 };
 
 /**
@@ -169,6 +170,10 @@ export default function MembersPage() {
   // list itself is scoped server-side, so what they see is their company, not the agency.
   const isEntSdr = isEnterprise && user?.entRole === "sdr";
   const isSuperadmin = user?.role === "superadmin" || isEntAdmin || isEntSdr;
+  // Opening the page and emptying it are different rights. The delete endpoint requires
+  // an agency superadmin or the workspace's own admin, so an SDR pressing this could only
+  // ever get a 403 — the button is removed rather than left to fail.
+  const canRemoveMembers = user?.role === "superadmin" || isEntAdmin;
 
   async function fetchMembers() {
     if (!user?.email) return;
@@ -727,7 +732,7 @@ export default function MembersPage() {
                         )}
                         {/* Nothing to delete for a roster row — there is no account behind
                             it. It is removed by removing the SDR from the team screen. */}
-                        {!m.rosterOnly && (
+                        {!m.rosterOnly && canRemoveMembers && (
                           <button
                             onClick={() => setConfirmDeleteId(m.id)}
                             disabled={busyId === m.id || isMe}
