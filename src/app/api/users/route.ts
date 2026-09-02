@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { tabsForEnterpriseRole, type EnterpriseRole } from "@/lib/enterprise";
 import Project from "@/lib/models/project";
 import { purgeProject } from "@/lib/purge-project";
 import { connectDB } from "@/lib/mongodb";
@@ -78,10 +79,17 @@ export async function GET(req: NextRequest) {
   const docs = await UserModel.find(scope).sort({ createdAt: -1 }).lean();
   const tombDocs = await DeletedSeedEmail.find({}).select("email").lean<{ email?: string }[]>();
   const tombSet = new Set(tombDocs.map((d) => (d.email || "").toLowerCase()));
-  const filteredDocs = docs.filter((u) => {
-    const email = ((u as { email?: string }).email || "").toLowerCase();
-    return !REMOVED_EMAIL_SET.has(email) && !tombSet.has(email);
-  });
+  // Tombstones are the AGENCY's record that one of its own accounts was deleted and must
+  // not be re-seeded. They have no authority over a customer's roster: a company inviting
+  // somebody we once removed from our side is not resurrecting our account, it is hiring.
+  // Applied to a tenant, this silently swallowed a member the SDR had just added — the
+  // invite succeeded, the person existed, and the team page simply never showed them.
+  const filteredDocs = tenancy.kind === "agency"
+    ? docs.filter((u) => {
+        const email = ((u as { email?: string }).email || "").toLowerCase();
+        return !REMOVED_EMAIL_SET.has(email) && !tombSet.has(email);
+      })
+    : docs;
   const users = filteredDocs.map((u) => {
     const x = u as unknown as {
       _id: { toString(): string };
@@ -265,7 +273,7 @@ export async function PATCH(req: NextRequest) {
   // account — its agency `role` stays "pod" so that owning a workspace never implies
   // standing on ours.
   if (typeof body.entRole === "string") {
-    if (!["ent_admin", "sdr"].includes(body.entRole)) {
+    if (!["ent_admin", "sdr", "ae"].includes(body.entRole)) {
       return NextResponse.json({ error: "Unknown role" }, { status: 400 });
     }
     if (target.accountType !== "enterprise") {
@@ -279,6 +287,9 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "This is the company's only Super Admin — promote someone else first." }, { status: 409 });
     }
     update.entRole = body.entRole;
+    // The surface has to move with the standing, or somebody promoted out of AE keeps an
+    // AE's tabs and somebody demoted into it keeps an SDR's.
+    update.accessTabs = tabsForEnterpriseRole(body.entRole as EnterpriseRole);
   }
   // Agency role and pod are ours to assign — a company head administers their own people,
   // not their standing on our side of the product.

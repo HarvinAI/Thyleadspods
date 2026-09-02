@@ -649,11 +649,16 @@ export default function MembersPage() {
                         onChange={(e) => changeEntRole(m, e.target.value)}
                         disabled={busyId === m.id}
                         className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 disabled:opacity-50 ${
-                          m.entRole === "ent_admin" ? "bg-violet-50 text-violet-700" : "bg-slate-100 text-slate-600"
+                          m.entRole === "ent_admin" ? "bg-violet-50 text-violet-700" :
+                          m.entRole === "ae" ? "bg-sky-50 text-sky-700" : "bg-slate-100 text-slate-600"
                         }`}
                       >
                         <option value="ent_admin">Super Admin</option>
                         <option value="sdr">Member</option>
+                        {/* Without this the browser has nothing matching "ae" to select
+                            and falls back to showing the first option, which read as
+                            "Super Admin" against every account executive in the list. */}
+                        <option value="ae">Account Executive</option>
                       </select>
                     ) : isMe || isEnterpriseRow(m) || m.rosterOnly ? (
                       // An enterprise account's role is the company's to set, not ours —
