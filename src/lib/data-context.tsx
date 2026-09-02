@@ -61,17 +61,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [projects]);
 
   const fetchAll = useCallback(async () => {
+    // Nothing is loaded until we know WHO is asking. These are client meeting records and
+    // their numbers; which of them come back depends entirely on the actor, so fetching
+    // first and identifying afterwards would race — an anonymous response landing last
+    // would leave the wrong data on screen. The endpoints refuse an unknown caller now,
+    // so asking early would simply fail.
+    if (!user?.email) return -1;
+    const who = `?actor=${encodeURIComponent(user.email)}`;
     const [pRes, dRes, mRes] = await Promise.all([
       fetch("/api/projects", { cache: "no-store" }),
-      fetch("/api/details", { cache: "no-store" }),
-      fetch("/api/metrics", { cache: "no-store" }),
+      fetch(`/api/details${who}`, { cache: "no-store" }),
+      fetch(`/api/metrics${who}`, { cache: "no-store" }),
     ]);
     const [pJson, dJson, mJson] = await Promise.all([pRes.json(), dRes.json(), mRes.json()]);
     setProjects(pJson.projects ?? []);
     setDetails(dJson.details ?? {});
     setMetrics(mJson.metrics ?? {});
     return (pJson.projects ?? []).length as number;
-  }, []);
+  }, [user?.email]);
 
   const refresh = useCallback(async () => {
     await fetchAll();
@@ -143,7 +150,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     void fetch("/api/details", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ projectId, detail }),
+      body: JSON.stringify({ projectId, detail, actor: user?.email || "" }),
     })
       .then((res) => res.json().catch(() => null))
       .then((data) => {
@@ -169,7 +176,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     void fetch("/api/details", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ projectId, detailId, data }),
+      body: JSON.stringify({ projectId, detailId, data, actor: user?.email || "" }),
     });
     const contact = data.contactName || details[projectId]?.find((d) => d.id === detailId)?.contactName || "a contact";
     notifyAdmins(`${podPrefix()} updated ${contact} for ${projectName(projectId)}`);
@@ -181,7 +188,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       [projectId]: (prev[projectId] ?? []).filter((d) => d.id !== detailId),
     }));
-    void fetch(`/api/details?projectId=${encodeURIComponent(projectId)}&detailId=${encodeURIComponent(detailId)}`, {
+    void fetch(`/api/details?projectId=${encodeURIComponent(projectId)}&detailId=${encodeURIComponent(detailId)}&actor=${encodeURIComponent(user?.email || "")}`, {
       method: "DELETE",
     });
     notifyAdmins(`${podPrefix()} deleted ${existing?.contactName || "a contact"} from ${projectName(projectId)}`);
@@ -209,7 +216,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     void fetch("/api/metrics", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ projectId, date, month, year, leads, accounts }),
+      body: JSON.stringify({ projectId, date, month, year, leads, accounts, actor: user?.email || "" }),
     });
     notifyAdmins(`${podPrefix()} logged ${leads} leads / ${accounts} accounts on ${date} for ${projectName(projectId)}`);
   }
@@ -226,7 +233,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     void fetch("/api/metrics", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ projectId, month, year, date, data }),
+      body: JSON.stringify({ projectId, month, year, date, data, actor: user?.email || "" }),
     });
     notifyAdmins(`${podPrefix()} edited metrics for ${date} on ${projectName(projectId)}`);
   }
@@ -240,7 +247,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           : m
       ),
     }));
-    const qs = new URLSearchParams({ projectId, month, year: String(year), date });
+    const qs = new URLSearchParams({ projectId, month, year: String(year), date, actor: user?.email || "" });
     void fetch(`/api/metrics?${qs.toString()}`, { method: "DELETE" });
     notifyAdmins(`${podPrefix()} deleted metrics for ${date} on ${projectName(projectId)}`);
   }
