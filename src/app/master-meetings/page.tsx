@@ -120,8 +120,20 @@ export default function MasterMeetingsPage() {
       const clientLabel = clientNameById.get(projectId) || (list[0]?.clientName ?? projectId);
       for (const d of list) out.push({ ...(d as ClientDetail), projectId, clientLabel });
     }
+    // Imported sheet rows only belong here if they belong to a client we still run.
+    // 1,048 of them name a client that no longer exists, and they were shown as rows you
+    // could not open — "past client, not linked" — cluttering a screen whose job is
+    // today's meetings. One that does name a live client is linked to it instead, so it
+    // behaves like every other row rather than being a dead end.
+    const projectIdByName = new Map<string, string>();
+    for (const [pid, name] of clientNameById) {
+      const key = String(name || "").trim().toLowerCase();
+      if (key && !projectIdByName.has(key)) projectIdByName.set(key, pid);
+    }
     for (const im of importedMeetings) {
-      out.push({ ...(im as unknown as ClientDetail), projectId: "", clientLabel: im.clientName || "—", imported: true });
+      const pid = projectIdByName.get(String(im.clientName || "").trim().toLowerCase());
+      if (!pid) continue;
+      out.push({ ...(im as unknown as ClientDetail), projectId: pid, clientLabel: clientNameById.get(pid) || im.clientName || "—", imported: true });
     }
     return out;
   }, [details, clientNameById, importedMeetings]);
@@ -176,7 +188,7 @@ export default function MasterMeetingsPage() {
   function exportCsv() {
     const headers = ["Client", "Company", "Month", "Meeting Date", "Meeting Time", "Geo", "Thyleads Rep", "Source", "Meeting Status", "Meeting Link", "Contact Name", "Contact Title", "Contact Email", "Contact Number"];
     const rows = filtered.map((m) => [
-      m.clientLabel, m.companyName, meetingMonthYear(m.meetingDate, m.month, m.year).month, m.meetingDate, m.meetingTime, m.geo, m.salesRep,
+      m.clientLabel, m.companyName, (m.imported ? (m.month || meetingMonthYear(m.meetingDate, m.month, m.year).month) : meetingMonthYear(m.meetingDate, m.month, m.year).month), m.meetingDate, m.meetingTime, m.geo, m.salesRep,
       OUTREACH_STATUS_LABELS[(m.outreachStatus || "email") as OutreachStatus] || m.outreachStatus || "",
       MEETING_STATUS_LABELS[m.meetingStatus as MeetingStatus] || m.meetingStatus,
       m.meetingLink, m.contactName, m.contactTitle, m.contactEmail, m.contactNumber,
@@ -259,13 +271,20 @@ export default function MasterMeetingsPage() {
                   {filtered.map((m) => (
                     <tr
                       key={`${m.projectId}-${m.id}`}
-                      onClick={m.projectId ? () => router.push(`/client/${m.projectId}?tab=meetings&meeting=${encodeURIComponent(m.id)}`) : undefined}
-                      className={`transition-colors ${m.projectId ? "hover:bg-[#f6f0ff] cursor-pointer" : "hover:bg-slate-50/60"}`}
-                      title={m.projectId ? `Open in ${m.clientLabel}` : "Imported meeting (past client — not linked)"}
+                      onClick={() => router.push(`/client/${m.projectId}?tab=meetings&meeting=${encodeURIComponent(m.id)}`)}
+                      className="transition-colors hover:bg-[#f6f0ff] cursor-pointer"
+                      title={`Open in ${m.clientLabel}`}
                     >
                       <td><span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold text-[#6800FF] bg-[#f0e6ff]">{m.clientLabel}</span></td>
                       <td className="font-medium text-slate-900 max-w-[200px] truncate" title={m.companyName}>{m.companyName || "—"}</td>
-                      <td className="text-slate-600">{meetingMonthYear(m.meetingDate, m.month, m.year).month || "—"}</td>
+                      {/* Which field to believe depends on where the row came from. A
+                          meeting booked in the product has a reliable date and a label
+                          that drifted from it. An imported one is the other way round:
+                          the sheet's D/M/Y dates were read as M/D/Y, so 1,565 of them
+                          carry a date whose month is simply wrong, while the month column
+                          they were imported alongside is right. Believing the date for
+                          those would print the mis-parse back at you with confidence. */}
+                      <td className="text-slate-600">{(m.imported ? (m.month || meetingMonthYear(m.meetingDate, m.month, m.year).month) : meetingMonthYear(m.meetingDate, m.month, m.year).month) || "—"}</td>
                       <td className="text-slate-600 tabular-nums">{m.meetingDate || "—"}</td>
                       <td className="text-slate-700 tabular-nums">{m.meetingTime || "—"}</td>
                       <td className="text-slate-600">{m.geo || "—"}</td>
