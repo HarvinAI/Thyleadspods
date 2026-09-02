@@ -4,7 +4,7 @@ import ClientDetail from "@/lib/models/client-detail";
 import { nextMeetingId, isNewFormatMeetingId } from "@/lib/meeting-id";
 import { runOnceAwait } from "@/lib/background-sync";
 import { carryForwardPipeline } from "@/lib/pipeline-carryover";
-import { detailScope, canWriteProjectMeetings } from "@/lib/meeting-scope";
+import { detailScope, canWriteProjectMeetings, canAssignMeetings } from "@/lib/meeting-scope";
 
 export async function GET(req: NextRequest) {
   await connectDB();
@@ -68,6 +68,12 @@ export async function PATCH(req: NextRequest) {
   }
   if (!(await canWriteProjectMeetings(String(actor || ""), String(projectId)))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  // Being able to edit a meeting is not the same as being able to decide whose it is.
+  // An AE writes up the calls they were given; they do not get to hand themselves
+  // another one, or pass one to a colleague.
+  if (data && Object.prototype.hasOwnProperty.call(data, "assignedAe") && !(await canAssignMeetings(String(actor || "")))) {
+    return NextResponse.json({ error: "Only an SDR or the workspace admin can assign a meeting" }, { status: 403 });
   }
   await ClientDetail.findOneAndUpdate({ projectId, id: detailId }, { $set: data });
   return NextResponse.json({ ok: true });

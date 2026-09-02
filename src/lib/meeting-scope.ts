@@ -1,7 +1,6 @@
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import { connectDB } from "@/lib/mongodb";
-import { normalizeRegion } from "@/lib/enterprise";
 
 /** Every meeting belonging to one company, however it got filed there. */
 export async function companyMeetingFilter(companyId: string): Promise<Record<string, unknown>> {
@@ -44,11 +43,12 @@ export async function tenantScope(actorEmail: string): Promise<Record<string, un
   // region is matched case-insensitively because it is typed by hand at both ends — the
   // SDR types it onto the AE, and it arrives on the meeting from a spreadsheet column.
   // An AE with no region sees nothing, for the same reason the company scope fails shut.
+  // Same rule as the meeting records: an AE sees what was handed to them. An imported
+  // sheet row carries no assignment, so an AE sees none of them — which is right, since
+  // nobody has said any of those calls are theirs.
   if (companyId && me?.entRole === "ae") {
-    const region = normalizeRegion(me.region || "");
-    if (!region) return NOTHING;
     const mine = await companyMeetingFilter(companyId);
-    return { $and: [mine, { geo: new RegExp(`^\\s*${region.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i") }] };
+    return { $and: [mine, { assignedAe: actorEmail }] };
   }
 
   if (companyId) return companyMeetingFilter(companyId);
@@ -86,12 +86,15 @@ export async function detailScope(actorEmail: string): Promise<Record<string, un
   const companyId = me.accountType === "enterprise" ? String(me.companyId || "").trim() : "";
 
   if (companyId) {
-    // An AE is narrower again: their region, matched the way people type it.
+    // An AE sees the meetings that were handed to them, and only those.
+    //
+    // Region was the first cut at this and it is the wrong unit: it says which patch
+    // somebody works, not which calls are theirs. Two AEs can share APAC, and the SDR
+    // booking the meeting is the one who knows which of them is taking it. So the
+    // assignment on the record is what decides, and an AE with nothing assigned sees
+    // nothing rather than everything in their territory.
     if (me.entRole === "ae") {
-      const region = normalizeRegion(me.region || "");
-      if (!region) return { companyId, _id: null };
-      const rx = new RegExp(`^\\s*${region.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i");
-      return { companyId, geo: rx };
+      return { companyId, assignedAe: email };
     }
     return { companyId };
   }
@@ -129,4 +132,15 @@ export async function canWriteProjectMeetings(actorEmail: string, projectId: str
   }
   // Agency side: our own clients only, never a tenant's.
   return projectCompany === "";
+}
+
+/** Who decides whose meeting this is: the head of sales, and the SDRs who book them. */
+export async function canAssignMeetings(actorEmail: string): Promise<boolean> {
+  const email = String(actorEmail || "").trim().toLowerCase();
+  if (!email) return false;
+  await connectDB();
+  const me = await UserModel.findOne({ email }).select("accountType entRole role").lean<{ accountType?: string; entRole?: string; role?: string } | null>();
+  if (!me) return false;
+  if (me.accountType !== "enterprise") return me.role === "superadmin" || me.role === "admin";
+  return me.entRole === "ent_admin" || me.entRole === "sdr";
 }

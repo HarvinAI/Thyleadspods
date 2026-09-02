@@ -127,7 +127,7 @@ const BASE_CONTACT_COLS = [
   { label: "Meeting Date", short: "Date", bp: 120, w: 130 },
   { label: "Meeting Time", short: "Time", bp: 120, w: 120 },
   { label: "Geo", short: "Geo", bp: 80, w: 90 },
-  { label: "Thyleads Rep", short: "Rep", bp: 110, w: 140 },
+  { label: "Thyleads Rep", short: "Rep", bp: 110, w: 160 },
   { label: "Source", short: "Source", bp: 130, w: 150 },
   { label: "Meeting Status", short: "Meeting", bp: 140, w: 180 },
   { label: "Meeting Link", short: "Link", bp: 100, w: 100 },
@@ -174,6 +174,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const router = useRouter();
   const { user } = useAuth();
   const { pods, podMap } = usePods();
+  // Inside a company's own workspace this table is their meetings, and the person a
+  // meeting belongs to is one of their AEs — not a rep of ours. Our name has no business
+  // in a column header a customer reads, and the agency's pod roster has no business in
+  // the picker underneath it.
+  const isEnterpriseWorkspace = user?.accountType === "enterprise";
+  const canAssignMeeting = isEnterpriseWorkspace && (user?.entRole === "ent_admin" || user?.entRole === "sdr");
   const { projects, details, addDetail, updateDetail, deleteDetail, updateProject } = useData();
   const { addNotification } = useNotifications();
 
@@ -200,6 +206,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       const repIdx = cols.findIndex((c) => c.label === "Thyleads Rep");
       cols.splice(repIdx + 1, 0, { label: "Pazo Rep", short: "Pazo Rep", bp: 110, w: 140 });
     }
+    if (isEnterpriseWorkspace) {
+      // Same column, different question: who is taking this call, not who booked it.
+      const repIdx = cols.findIndex((c) => c.label === "Thyleads Rep");
+      if (repIdx >= 0) cols[repIdx] = { label: "Account Executive", short: "AE", bp: 110, w: 160 };
+    }
     if (isThyLeadsClient(clientName)) {
       cols.push({ label: "Amount", short: "Amt", bp: 90, w: 130 });
     }
@@ -208,9 +219,24 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     // same job on every account.
     cols.push({ label: "Followup", short: "Followup", bp: 130, w: 200 });
     return cols;
-  }, [isPazo, isClevertap, clientName]);
+  }, [isPazo, isClevertap, clientName, isEnterpriseWorkspace]);
   const contactResize = useResizableCols(contactCols.map((c) => c.w));
   const podLabel = project?.assignedPod ? (podMap[project.assignedPod]?.name ?? "") : "";
+
+  const [companyAes, setCompanyAes] = useState<Array<{ email: string; name: string; region: string }>>([]);
+  useEffect(() => {
+    if (!isEnterpriseWorkspace || !user?.email) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/enterprise/aes?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!cancelled && Array.isArray(json.aes)) setCompanyAes(json.aes);
+      } catch { /* the picker just stays empty */ }
+    })();
+    return () => { cancelled = true; };
+  }, [isEnterpriseWorkspace, user?.email]);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -225,6 +251,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     year: String(new Date().getFullYear()),
     geo: "India",
     salesRep: user?.name || "",
+    assignedAe: "",
     accountManager: "",
     meetingDate: "", meetingTime: "", meetingStatus: "scheduled" as MeetingStatus, outreachStatus: "email" as OutreachStatus, meetingLink: "",
     companyName: "", contactName: "", contactTitle: "", contactEmail: "", contactNumber: "",
@@ -551,6 +578,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       year: String(new Date().getFullYear()),
       geo: "India",
       salesRep: user?.name || "",
+      assignedAe: "",
       accountManager: "",
       meetingDate: "", meetingTime: "", meetingStatus: "scheduled" as MeetingStatus, outreachStatus: "email" as OutreachStatus, meetingLink: "",
       companyName: "", contactName: "", contactTitle: "", contactEmail: "", contactNumber: "",
@@ -563,6 +591,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     const payload = {
       month: detailForm.month, year: Number(detailForm.year), clientName,
       geo: detailForm.geo, salesRep: detailForm.salesRep, accountManager: detailForm.accountManager, meetingDate: detailForm.meetingDate,
+      // Only sent from a workspace that has AEs, so an agency save never writes an empty
+      // assignment over a field it does not use.
+      ...(isEnterpriseWorkspace ? {
+        assignedAe: detailForm.assignedAe,
+        assignedAeName: companyAes.find((a) => a.email === detailForm.assignedAe)?.name || "",
+      } : {}),
       meetingTime: detailForm.meetingTime, meetingStatus: detailForm.meetingStatus, outreachStatus: detailForm.outreachStatus, meetingLink: detailForm.meetingLink,
       companyName: detailForm.companyName, contactName: detailForm.contactName, contactTitle: detailForm.contactTitle,
       contactEmail: detailForm.contactEmail, contactNumber: detailForm.contactNumber,
@@ -626,7 +660,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   function startEditDetail(d: ClientDetail) {
     setEditingDetailId(d.id);
     setDetailForm({
-      month: d.month, year: String(d.year), geo: d.geo, salesRep: d.salesRep, accountManager: d.accountManager || "",
+      month: d.month, year: String(d.year), geo: d.geo, salesRep: d.salesRep, assignedAe: (d as { assignedAe?: string }).assignedAe || "", accountManager: d.accountManager || "",
       meetingDate: d.meetingDate, meetingTime: d.meetingTime, meetingStatus: d.meetingStatus, outreachStatus: d.outreachStatus ?? "email", meetingLink: d.meetingLink,
       companyName: d.companyName, contactName: d.contactName, contactTitle: d.contactTitle,
       contactEmail: d.contactEmail, contactNumber: d.contactNumber,
@@ -1217,6 +1251,20 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 <select value={detailForm.geo} onChange={(e) => setDetailForm({ ...detailForm, geo: e.target.value })} className={inputClass}>
                   {GEO_OPTIONS.map((g) => <option key={g} value={g}>{g}</option>)}
                 </select>
+                {isEnterpriseWorkspace ? (
+                  <select
+                    value={detailForm.assignedAe}
+                    onChange={(e) => setDetailForm({ ...detailForm, assignedAe: e.target.value })}
+                    disabled={!canAssignMeeting}
+                    title={canAssignMeeting ? "Who is taking this meeting" : "Only an SDR or the workspace admin can assign a meeting"}
+                    className={inputClass}
+                  >
+                    <option value="">Unassigned</option>
+                    {companyAes.map((a) => (
+                      <option key={a.email} value={a.email}>{a.name}{a.region ? ` · ${a.region}` : ""}</option>
+                    ))}
+                  </select>
+                ) : (
                 <select value={detailForm.salesRep} onChange={(e) => setDetailForm({ ...detailForm, salesRep: e.target.value })} className={inputClass}>
                   <option value="">Select Thyleads Rep</option>
                   {(() => {
@@ -1227,6 +1275,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <option value={detailForm.salesRep}>{detailForm.salesRep} (legacy)</option>
                   )}
                 </select>
+                )}
                 {isPazo && (
                   <input placeholder="Pazo Rep" value={detailForm.accountManager} onChange={(e) => setDetailForm({ ...detailForm, accountManager: e.target.value })} className={inputClass} />
                 )}
@@ -1305,7 +1354,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     {!isClevertap && <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingDate}</td>}
                     {!isClevertap && <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingTime}</td>}
                     <td className="px-4 py-3 overflow-hidden"><span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 truncate">{r.geo}</span></td>
-                    <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.salesRep}</td>
+                    <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">
+                      {isEnterpriseWorkspace
+                        ? ((r as { assignedAeName?: string }).assignedAeName
+                            || <span className="text-slate-400 italic">Unassigned</span>)
+                        : r.salesRep}
+                    </td>
                     {isPazo && <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.accountManager || "—"}</td>}
                     <td className="px-4 py-3 overflow-hidden">
                       <div className="flex items-center justify-center">

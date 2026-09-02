@@ -40,6 +40,16 @@ const ClientDetailSchema = new Schema({
    * notes — and without saying which, the two read as one undifferentiated stream.
    */
   meetingFollowupKind: { type: String, default: "meeting" },
+  /**
+   * The AE this meeting was handed to, and their name at the time.
+   *
+   * Assignment is what an AE can see — not their region. A region says which patch
+   * somebody works; this says which meetings are actually theirs, and an SDR booking
+   * into a region they share needs to be able to say which of two people takes the call.
+   * The name is denormalised so the table can render without joining every row to a user.
+   */
+  assignedAe: { type: String, default: "" },
+  assignedAeName: { type: String, default: "" },
   // What happened on the call, as an append-only log. This is the AE's side of the
   // record: they work the meeting the SDR booked, and writing down the outcome is the
   // job. Appended rather than overwritten so one person's account never erases another's.
