@@ -4,6 +4,7 @@ import ClientDetail from "@/lib/models/client-detail";
 import { nextMeetingId, isNewFormatMeetingId } from "@/lib/meeting-id";
 import { runOnceAwait } from "@/lib/background-sync";
 import { carryForwardPipeline } from "@/lib/pipeline-carryover";
+import { meetingMonthYear } from "@/lib/meeting-month";
 
 export async function GET() {
   await connectDB();
@@ -42,7 +43,11 @@ export async function POST(req: NextRequest) {
     meetingId = await nextMeetingId(detail.clientName);
   }
 
-  const finalDetail = { ...detail, meetingId };
+  // Keep the label with the fact. month/year are a description of meetingDate, and
+  // storing them independently let a meeting dated in September be filed under August —
+  // which is exactly how one turned up in today's list wearing another month's name.
+  const { month, year } = meetingMonthYear(detail.meetingDate, detail.month, detail.year);
+  const finalDetail = { ...detail, meetingId, ...(month ? { month, year } : {}) };
 
   await ClientDetail.findOneAndUpdate(
     { projectId, id: detail.id },
@@ -58,7 +63,14 @@ export async function PATCH(req: NextRequest) {
   if (!projectId || !detailId) {
     return NextResponse.json({ error: "projectId and detailId required" }, { status: 400 });
   }
-  await ClientDetail.findOneAndUpdate({ projectId, id: detailId }, { $set: data });
+  // A partial update that moves the date has to move the label with it; one that does not
+  // mention the date must leave both alone.
+  const patch = { ...(data || {}) } as Record<string, unknown>;
+  if (Object.prototype.hasOwnProperty.call(patch, "meetingDate")) {
+    const my = meetingMonthYear(String(patch.meetingDate || ""), undefined, undefined);
+    if (my.month) { patch.month = my.month; patch.year = my.year; }
+  }
+  await ClientDetail.findOneAndUpdate({ projectId, id: detailId }, { $set: patch });
   return NextResponse.json({ ok: true });
 }
 

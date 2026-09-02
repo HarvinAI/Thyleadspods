@@ -15,6 +15,7 @@ import { ORG_OUTCOME_LABEL, outcomePillClass } from "@/lib/meeting-status";
 import MultiMonthSelect from "@/components/multi-month-select";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
+import { meetingMonthYear } from "@/lib/meeting-month";
 import { useNotifications } from "@/lib/notification-context";
 import { usePods } from "@/lib/pod-context";
 import { useSidebar } from "@/lib/sidebar-context";
@@ -449,7 +450,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     const rows = records.filter((r) => {
       const isDrop = r.meetingStatus === "notInterested" || r.meetingStatus === "noShow" || r.meetingStatus === "dealLost";
       if (isDrop && statusFilter !== r.meetingStatus) return false;
-      if (monthFilters.length > 0 && !monthFilters.includes(r.month)) return false;
+      if (monthFilters.length > 0 && !monthFilters.includes(meetingMonthYear(r.meetingDate, r.month, r.year).month)) return false;
       if (statusFilter !== "all" && r.meetingStatus !== statusFilter) return false;
       if (search) {
         const q = search.toLowerCase();
@@ -468,7 +469,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const dropoffFiltered = useMemo(() => {
     const rows = records.filter((r) => {
       if (r.meetingStatus !== "notInterested" && r.meetingStatus !== "noShow") return false;
-      if (monthFilters.length > 0 && !monthFilters.includes(r.month)) return false;
+      if (monthFilters.length > 0 && !monthFilters.includes(meetingMonthYear(r.meetingDate, r.month, r.year).month)) return false;
       if (search) {
         const q = search.toLowerCase();
         return r.contactName.toLowerCase().includes(q) || r.salesRep.toLowerCase().includes(q) ||

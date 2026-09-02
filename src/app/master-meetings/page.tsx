@@ -7,6 +7,7 @@ import { hasTabAccess } from "@/lib/admin-tabs";
 import { useData } from "@/lib/data-context";
 import { MEETING_STATUS_LABELS, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { isDemoProject } from "@/lib/demo-data";
+import { meetingMonthYear } from "@/lib/meeting-month";
 import { CalendarClock, Search, Download, ChevronLeft, ChevronRight, Upload, X, Loader2, CheckCircle2, AlertTriangle } from "lucide-react";
 
 const STATUS_BADGE: Record<string, string> = {
@@ -175,7 +176,7 @@ export default function MasterMeetingsPage() {
   function exportCsv() {
     const headers = ["Client", "Company", "Month", "Meeting Date", "Meeting Time", "Geo", "Thyleads Rep", "Source", "Meeting Status", "Meeting Link", "Contact Name", "Contact Title", "Contact Email", "Contact Number"];
     const rows = filtered.map((m) => [
-      m.clientLabel, m.companyName, m.month, m.meetingDate, m.meetingTime, m.geo, m.salesRep,
+      m.clientLabel, m.companyName, meetingMonthYear(m.meetingDate, m.month, m.year).month, m.meetingDate, m.meetingTime, m.geo, m.salesRep,
       OUTREACH_STATUS_LABELS[(m.outreachStatus || "email") as OutreachStatus] || m.outreachStatus || "",
       MEETING_STATUS_LABELS[m.meetingStatus as MeetingStatus] || m.meetingStatus,
       m.meetingLink, m.contactName, m.contactTitle, m.contactEmail, m.contactNumber,
@@ -264,7 +265,7 @@ export default function MasterMeetingsPage() {
                     >
                       <td><span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold text-[#6800FF] bg-[#f0e6ff]">{m.clientLabel}</span></td>
                       <td className="font-medium text-slate-900 max-w-[200px] truncate" title={m.companyName}>{m.companyName || "—"}</td>
-                      <td className="text-slate-600">{m.month || "—"}</td>
+                      <td className="text-slate-600">{meetingMonthYear(m.meetingDate, m.month, m.year).month || "—"}</td>
                       <td className="text-slate-600 tabular-nums">{m.meetingDate || "—"}</td>
                       <td className="text-slate-700 tabular-nums">{m.meetingTime || "—"}</td>
                       <td className="text-slate-600">{m.geo || "—"}</td>
