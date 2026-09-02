@@ -38,6 +38,10 @@ const UserSchema = new Schema({
   // The SDR who added this AE. Their region is assigned by that person, and this is how
   // their own Members view knows which AEs are theirs.
   reportsTo: { type: String, default: "" },
+  // A live invitation. Declared rather than left to strict:false, because it is a working
+  // key to this account and code that reads it should not have to guess it exists.
+  inviteToken: { type: String, default: "" },
+  inviteTokenExpiresAt: { type: Date, default: null },
   region: { type: String, default: "" },
   monthlyTarget: { type: Number, default: 0 },
   weeklyTarget: { type: Number, default: 0 },

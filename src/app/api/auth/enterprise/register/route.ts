@@ -5,7 +5,7 @@ import UserModel from "@/lib/models/user";
 import OtpModel from "@/lib/models/otp";
 import DeletedSeedEmail from "@/lib/models/deleted-seed-email";
 import { sendOtpEmail } from "@/lib/mailer";
-import { ensureCompanyFor, domainFromEmail, isCompanyDomain, tabsForEnterpriseRole, ensureSdrProject } from "@/lib/enterprise";
+import { ensureCompanyFor, domainFromEmail, isCompanyDomain, tabsForEnterpriseRole, ensureSdrProject, asEnterpriseRole, type EnterpriseRole } from "@/lib/enterprise";
 
 export const maxDuration = 30;
 
@@ -55,17 +55,29 @@ export async function POST(req: NextRequest) {
 
   // The first person from a domain runs the workspace; anyone joining an existing one is
   // an SDR until the head promotes them.
-  const entRole = created ? "ent_admin" : "sdr";
+  //
+  // Unless somebody already decided what they are. A person holding an unused invite was
+  // put in this workspace deliberately — as an AE on a named region, say — and if they
+  // sign up at that same address instead of following the link, the standing they were
+  // given must survive it. Overwriting it here silently demoted an AE to an SDR and cost
+  // them the region that decides which meetings they can even see.
+  const invited = !!existing && !!String(existing.inviteToken || "").trim() && !!String(existing.companyId || "").trim();
+  const entRole: EnterpriseRole = invited
+    ? asEnterpriseRole(existing!.entRole)
+    : (created ? "ent_admin" : "sdr");
 
   if (existing) {
     existing.name = name;
     existing.password = hashed;
     existing.accountType = "enterprise";
-    existing.companyId = company.companyId;
+    if (!invited) existing.companyId = company.companyId;
     existing.entRole = entRole;
     existing.accessTabs = tabsForEnterpriseRole(entRole);
     existing.role = "pod";
     existing.status = "approved";
+    // The invitation has been taken up. Leaving the token live would keep a working
+    // second key to this account lying in an old email.
+    existing.inviteToken = "";
     await existing.save();
   } else {
     await UserModel.create({
