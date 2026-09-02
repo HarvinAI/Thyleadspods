@@ -1354,12 +1354,68 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     {!isClevertap && <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingDate}</td>}
                     {!isClevertap && <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingTime}</td>}
                     <td className="px-4 py-3 overflow-hidden"><span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 truncate">{r.geo}</span></td>
-                    <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">
-                      {isEnterpriseWorkspace
-                        ? ((r as { assignedAeName?: string }).assignedAeName
-                            || <span className="text-slate-400 italic">Unassigned</span>)
-                        : r.salesRep}
-                    </td>
+                    {isEnterpriseWorkspace ? (() => {
+                      // Assigning is the SDR's day job, so it happens on the row rather
+                      // than three clicks into an edit form. Same control the agency uses
+                      // to hand a meeting to a team member: a pill you can read at a
+                      // glance, and a picker under the chevron to move or clear it.
+                      const assignee = (r as { assignedAe?: string }).assignedAe || "";
+                      const assignedName = (r as { assignedAeName?: string }).assignedAeName
+                        || companyAes.find((a) => a.email === assignee)?.name || assignee;
+                      const setAssignee = (email: string) => {
+                        updateDetail(id, r.id, {
+                          assignedAe: email,
+                          assignedAeName: email ? (companyAes.find((a) => a.email === email)?.name || "") : "",
+                        } as Partial<ClientDetail>);
+                      };
+                      return (
+                        <td className="px-4 py-3 overflow-hidden" onClick={(e) => e.stopPropagation()}>
+                          {!canAssignMeeting ? (
+                            <span className="text-slate-700 truncate">{assignedName || <span className="text-slate-400 italic">Unassigned</span>}</span>
+                          ) : assignee ? (
+                            <div className="inline-flex items-center gap-1">
+                              <span className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-[#C94C1E]/8 border border-[#C94C1E]/20 text-[#C94C1E] text-[12px] font-semibold max-w-[150px]">
+                                <span className="w-5 h-5 rounded-full bg-[#C94C1E] text-white flex items-center justify-center text-[9px] font-bold shrink-0">{(assignedName || "?").charAt(0).toUpperCase()}</span>
+                                <span className="truncate">{assignedName}</span>
+                              </span>
+                              <div className="relative w-6 h-6 shrink-0">
+                                <select
+                                  value={assignee}
+                                  onChange={(e) => setAssignee(e.target.value)}
+                                  title="Reassign or unassign"
+                                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                >
+                                  <option value={assignee}>Keep {assignedName}</option>
+                                  <option value="">Unassign</option>
+                                  {companyAes.filter((a) => a.email !== assignee).map((a) => (
+                                    <option key={a.email} value={a.email}>Move to {a.name}</option>
+                                  ))}
+                                </select>
+                                <span className="absolute inset-0 flex items-center justify-center rounded-md text-slate-400 pointer-events-none"><ChevronDown size={13} /></span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="relative inline-block">
+                              <select
+                                value=""
+                                onChange={(e) => { if (e.target.value) setAssignee(e.target.value); }}
+                                title={companyAes.length === 0 ? "No account executives yet — add one from Team" : "Assign this meeting"}
+                                className="appearance-none pl-6 pr-7 py-1 text-[11.5px] font-semibold bg-amber-50 hover:bg-amber-100 border border-dashed border-amber-300 text-amber-700 rounded-full cursor-pointer focus:outline-none transition-colors"
+                              >
+                                <option value="">Assign</option>
+                                {companyAes.map((a) => (
+                                  <option key={a.email} value={a.email}>{a.name}{a.region ? ` · ${a.region}` : ""}</option>
+                                ))}
+                              </select>
+                              <Plus size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-amber-600 pointer-events-none" />
+                              <ChevronDown size={11} className="absolute right-2 top-1/2 -translate-y-1/2 text-amber-500 pointer-events-none" />
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })() : (
+                      <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.salesRep}</td>
+                    )}
                     {isPazo && <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.accountManager || "—"}</td>}
                     <td className="px-4 py-3 overflow-hidden">
                       <div className="flex items-center justify-center">
