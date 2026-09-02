@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
   // Password accepted. Whether that is the whole sign-in is the account's own choice now,
   // not a consequence of its role — see lib/two-factor for what an account gets before it
   // has ever expressed one.
-  if (!twoFactorEnabled(user as { role?: string; twoFactorEnabled?: unknown })) {
+  if (!twoFactorEnabled(user as { role?: string; accountType?: string; twoFactorEnabled?: unknown })) {
     UserModel.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }).catch(() => {});
     // The same identity the OTP path returns. clientUserPayload carries no tab grants and
     // no tenancy, so a staff member who turned two-step off would otherwise have been

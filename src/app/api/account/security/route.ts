@@ -18,6 +18,7 @@ type SecurityDoc = {
   email?: string;
   name?: string;
   role?: string;
+  accountType?: string;
   twoFactorEnabled?: unknown;
   lastLoginAt?: Date | null;
   createdAt?: Date | null;
@@ -28,7 +29,7 @@ async function loadSelf(email: string): Promise<SecurityDoc | null> {
   if (!e) return null;
   await connectDB();
   return UserModel.findOne({ email: e })
-    .select("email name role twoFactorEnabled lastLoginAt createdAt")
+    .select("email name role accountType twoFactorEnabled lastLoginAt createdAt")
     .lean<SecurityDoc | null>();
 }
 
@@ -45,7 +46,7 @@ export async function GET(req: NextRequest) {
     // Whether this is a real choice or the default they inherited — worth showing, because
     // "on because you chose it" and "on because it always was" are different states.
     twoFactorExplicit: typeof me.twoFactorEnabled === "boolean",
-    twoFactorDefault: defaultTwoFactor(me.role),
+    twoFactorDefault: defaultTwoFactor(me),
     lastLoginAt: me.lastLoginAt ? new Date(me.lastLoginAt).toISOString() : null,
   });
 }
