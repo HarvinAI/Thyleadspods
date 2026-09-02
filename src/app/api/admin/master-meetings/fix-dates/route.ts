@@ -91,6 +91,39 @@ export async function POST(req: NextRequest) {
   }
   await connectDB();
 
+  // Undo a previous daymonth run, identified by when it wrote. The swap is its own
+  // inverse, so this is the same operation applied to exactly the rows that run touched —
+  // no guessing about which ones they were.
+  if ((req.nextUrl.searchParams.get("mode") || "") === "revert") {
+    const from = new Date(String(req.nextUrl.searchParams.get("from") || ""));
+    const to = new Date(String(req.nextUrl.searchParams.get("to") || ""));
+    if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime())) {
+      return NextResponse.json({ error: "from and to (ISO timestamps) required" }, { status: 400 });
+    }
+    const dry = req.nextUrl.searchParams.get("dryRun") !== "0";
+    const rows = await MasterMeeting.find({ updatedAt: { $gte: from, $lte: to } })
+      .select("id meetingDate month year")
+      .lean<Array<{ id: string; meetingDate?: string; month?: string; year?: number }>>();
+    const planned: Array<{ id: string; from: string; to: string }> = [];
+    for (const r of rows) {
+      const m = String(r.meetingDate || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) continue;
+      planned.push({ id: r.id, from: String(r.meetingDate), to: `${m[1]}-${m[3]}-${m[2]}` });
+    }
+    if (!dry && planned.length > 0) {
+      const BATCH = 500;
+      for (let i = 0; i < planned.length; i += BATCH) {
+        await MasterMeeting.bulkWrite(
+          planned.slice(i, i + BATCH).map((c) => ({
+            updateOne: { filter: { id: c.id }, update: { $set: { meetingDate: c.to } } },
+          })),
+          { ordered: false },
+        );
+      }
+    }
+    return NextResponse.json({ ok: true, mode: "revert", dryRun: dry, matched: rows.length, reverting: planned.length, samples: planned.slice(0, 8) });
+  }
+
   if ((req.nextUrl.searchParams.get("mode") || "") === "daymonth") {
     // Writing is the deliberate choice, not the default: this rewrites production rows.
     return NextResponse.json(await repairDayMonth(req.nextUrl.searchParams.get("dryRun") !== "0"));
