@@ -84,6 +84,97 @@ async function repairDayMonth(dry: boolean) {
   };
 }
 
+/**
+ * Rebuild an imported meeting's date from the three columns that describe it.
+ *
+ * The sheets are day-first and the importer read them month-first, so "9/3/2026" — 9
+ * March — was stored as 2026-09-03 and turns up on the 3rd of September. The row carries
+ * its own month name and year beside that date, and between them the true date is
+ * determined rather than guessed:
+ *
+ *   the stored DAY is really the month  (that is the misparse signature, and the check)
+ *   the stored MONTH is really the day
+ *   the year comes from the year column, not from the date
+ *
+ * Taking the year from the column is what the previous attempt missed. It swapped day and
+ * month only, which left rows whose year was also wrong — and by correcting their month it
+ * moved them off dates nobody looks at and onto dates people do. A record broken in two
+ * places is either fixed in both or left alone.
+ *
+ * Rows that do not show the signature are not touched: if the stored day is not the month
+ * the row claims, this is not the fault being repaired and guessing would make it worse.
+ */
+async function repairFromColumns(dry: boolean) {
+  const rows = await MasterMeeting.find({})
+    .select("id month year meetingDate clientName companyName")
+    .lean<Array<{ id: string; month?: string; year?: number; meetingDate?: string; clientName?: string; companyName?: string }>>();
+
+  let consistent = 0;
+  let noSignature = 0;
+  const planned: Array<{ id: string; from: string; to: string; client?: string; company?: string }> = [];
+
+  for (const r of rows) {
+    const iso = String(r.meetingDate || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!iso) continue;
+    const mIdx = MONTH_IDX[String(r.month || "").trim().toLowerCase().slice(0, 3)];
+    const yr = Number(r.year);
+    if (mIdx === undefined || !yr || yr < 1990 || yr > 2100) continue;
+
+    const storedY = Number(iso[1]);
+    const storedM = Number(iso[2]);
+    const storedD = Number(iso[3]);
+
+    // Already describing the same date its own columns describe: nothing to do.
+    if (storedY === yr && storedM - 1 === mIdx) { consistent++; continue; }
+
+    // The signature of the misparse: the stored DAY is the month the row claims.
+    if (storedD - 1 !== mIdx) { noSignature++; continue; }
+
+    const trueMonth = mIdx + 1;
+    const trueDay = storedM;
+    if (trueDay < 1 || trueDay > new Date(yr, trueMonth, 0).getDate()) { noSignature++; continue; }
+
+    const to = `${yr}-${String(trueMonth).padStart(2, "0")}-${String(trueDay).padStart(2, "0")}`;
+    if (to === r.meetingDate) { consistent++; continue; }
+    planned.push({ id: r.id, from: String(r.meetingDate), to, client: r.clientName, company: r.companyName });
+  }
+
+  // Where the rows LAND, not just how many move. Skipping this is what made the last
+  // attempt worse than doing nothing: it reported 1,637 changes and never said that some
+  // of them would arrive on today's screen.
+  const landing: Record<string, number> = {};
+  for (const c of planned) landing[c.to.slice(0, 7)] = (landing[c.to.slice(0, 7)] || 0) + 1;
+  const todayIsoStr = todayIso();
+  const ontoToday = planned.filter((c) => c.to === todayIsoStr);
+  const intoFuture = planned.filter((c) => c.to > todayIsoStr);
+
+  if (!dry && planned.length > 0) {
+    const BATCH = 500;
+    for (let i = 0; i < planned.length; i += BATCH) {
+      await MasterMeeting.bulkWrite(
+        planned.slice(i, i + BATCH).map((c) => ({
+          updateOne: { filter: { id: c.id }, update: { $set: { meetingDate: c.to } } },
+        })),
+        { ordered: false },
+      );
+    }
+  }
+
+  return {
+    ok: true,
+    mode: "columns",
+    dryRun: dry,
+    scanned: rows.length,
+    alreadyConsistent: consistent,
+    noSignatureLeftAlone: noSignature,
+    wouldFix: planned.length,
+    landsOnToday: ontoToday.length,
+    landsInFuture: intoFuture.length,
+    landingByMonth: Object.fromEntries(Object.entries(landing).sort()),
+    samples: planned.slice(0, 8),
+  };
+}
+
 export async function POST(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   if (!(await isSuperadmin(actor))) {
@@ -94,6 +185,10 @@ export async function POST(req: NextRequest) {
   // Undo a previous daymonth run, identified by when it wrote. The swap is its own
   // inverse, so this is the same operation applied to exactly the rows that run touched —
   // no guessing about which ones they were.
+  if ((req.nextUrl.searchParams.get("mode") || "") === "columns") {
+    return NextResponse.json(await repairFromColumns(req.nextUrl.searchParams.get("dryRun") !== "0"));
+  }
+
   if ((req.nextUrl.searchParams.get("mode") || "") === "revert") {
     const from = new Date(String(req.nextUrl.searchParams.get("from") || ""));
     const to = new Date(String(req.nextUrl.searchParams.get("to") || ""));
