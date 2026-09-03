@@ -24,7 +24,10 @@ export interface User {
   /** True while a platform admin is switched into a customer workspace. */
   impersonating?: boolean;
   companyId?: string;
-  entRole?: "ent_admin" | "sdr" | "";
+  // The third role is not optional knowledge: leaving "ae" out of the type is how an AE
+  // ends up compared against a union that cannot contain them, and every such check
+  // silently reads false.
+  entRole?: "ent_admin" | "sdr" | "ae" | "";
   company?: { companyId: string; name: string; domain: string; logoUrl: string } | null;
 }
 

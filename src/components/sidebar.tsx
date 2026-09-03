@@ -42,8 +42,17 @@ export default function Sidebar() {
   const isSuperadmin = user?.role === "superadmin";
   const isEnterprise = user?.accountType === "enterprise";
   const workspaceName = isEnterprise ? (user?.company?.name || "Workspace") : "Harvin";
+  // Name the job, not the account tier. "Member" is the agency's word for a pod user, and
+  // every enterprise person carries role "pod" by design — so the ternary that only knew
+  // about ent_admin told an SDR they were a "Member" and an AE the same. Each role reads
+  // back as the thing that person actually is.
+  const ENTERPRISE_STANDING: Record<string, string> = {
+    ent_admin: "Admin",
+    sdr: "SDR",
+    ae: "Account Executive",
+  };
   const standing = isEnterprise
-    ? (user?.entRole === "ent_admin" ? "Super Admin" : "Member")
+    ? (ENTERPRISE_STANDING[String(user?.entRole || "")] || "SDR")
     : (user?.role === "superadmin" ? "Super Admin" : isAdmin ? "Admin" : user?.name || "");
 
   // "Master X" is what these screens are called on our side, where they span every
@@ -162,9 +171,8 @@ export default function Sidebar() {
         <img src="/harvin-logo.png" alt="Harvin" width={32} height={32} />
         <div className="flex-1 min-w-0">
           {/* Inside a company's own workspace the header names the company, not the
-              product, and says what this person is in it. Their agency role is "pod" by
-              design — it exists so signing up implies nothing on our side — and reading
-              that back to them said "Member" of a workspace they own. */}
+              product, and says what this person does in it — SDR, Account Executive or
+              Admin — rather than their agency account tier. */}
           <h1 className="text-base font-bold text-white tracking-wide truncate">{workspaceName}</h1>
           <p className="text-[11px] text-slate-400 truncate">{standing}</p>
         </div>

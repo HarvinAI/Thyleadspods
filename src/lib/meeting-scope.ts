@@ -85,7 +85,29 @@ export async function detailScope(actorEmail: string): Promise<Record<string, un
 
   const companyId = me.accountType === "enterprise" ? String(me.companyId || "").trim() : "";
 
+  // Which PROJECTS the tenancy owns, not which rows claim a companyId.
+  //
+  // This filtered on `companyId` on the meeting record itself, and ClientDetail has no
+  // such field — so the query matched nothing and every enterprise workspace showed an
+  // empty Meeting Details. Worse, it looked like a save bug: the SDR added a meeting,
+  // saw it sitting in the table from local state, and it vanished on refresh because the
+  // reload was the first time the filter was consulted. The row was always written.
+  //
+  // A meeting belongs to a project, and the project is the thing that carries companyId.
+  // Going through projects makes the boundary exact with no field to backfill and no way
+  // for a row to be orphaned by a missing stamp.
+  const entProjects = await Project.find({ companyId: { $exists: true, $nin: ["", null] } })
+    .select("id companyId")
+    .lean<{ id?: string; companyId?: string }[]>();
+
   if (companyId) {
+    const mine = entProjects
+      .filter((p) => String(p.companyId || "").trim() === companyId)
+      .map((p) => String(p.id || "").trim())
+      .filter(Boolean);
+    // No projects yet means no meetings yet — not "every meeting".
+    if (mine.length === 0) return { projectId: { $in: [] as string[] } };
+
     // An AE sees the meetings that were handed to them, and only those.
     //
     // Region was the first cut at this and it is the wrong unit: it says which patch
@@ -93,15 +115,14 @@ export async function detailScope(actorEmail: string): Promise<Record<string, un
     // booking the meeting is the one who knows which of them is taking it. So the
     // assignment on the record is what decides, and an AE with nothing assigned sees
     // nothing rather than everything in their territory.
-    if (me.entRole === "ae") {
-      return { companyId, assignedAe: email };
-    }
-    return { companyId };
+    if (me.entRole === "ae") return { projectId: { $in: mine }, assignedAe: email };
+    return { projectId: { $in: mine } };
   }
 
-  // Agency side: a tenant's meetings are theirs. Anything carrying a companyId belongs to
-  // a company that signed up, and has no business in our own client list.
-  return { companyId: { $in: [null, ""] } };
+  // Agency side: a tenant's meetings are theirs, and listing them among our own clients
+  // is the same leak in reverse.
+  const entIds = entProjects.map((p) => String(p.id || "").trim()).filter(Boolean);
+  return entIds.length > 0 ? { projectId: { $nin: entIds } } : {};
 }
 
 /**

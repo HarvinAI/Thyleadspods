@@ -260,6 +260,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const initialTab = (() => {
     const t = searchParams.get("tab");
     const allowed = ["meetings", "campaigns", "linkedin", "linkedin-campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "watchlist", "look-a-like", "intelligence", "templates", "reports", "mailboxes", "dialer", "onboarding"] as const;
+    // No section rail in a company workspace, so a stray ?tab= would strand someone on a
+    // screen with no way back to the meetings they came for.
+    if (isEnterpriseWorkspace) return "meetings" as const;
     const resolved = (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
     if (resolved === "linkedin-campaigns") return "linkedin" as const;
     return resolved === "accounts" || resolved === "leads" ? "lead-building" as const : resolved;
@@ -703,6 +706,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       {celebration && <CelebrationBanner message={celebration} onClose={() => setCelebration(null)} />}
 
       <div className="flex-1 min-h-0 flex">
+        {/* The section rail belongs to the agency's client workspace, where a client really
+            does have Campaigns, Data Building, Look-a-like and the rest. A company running
+            its own team navigates from the main sidebar, and rendering this alongside it put
+            two sidebars on the screen offering different things. One nav, and it is the one
+            that already knows which tabs this workspace has. */}
+        {!isEnterpriseWorkspace && (
         <aside className={`${subSidebarCollapsed ? "w-14" : "w-60"} shrink-0 border-r-2 border-slate-300 bg-slate-50/60 ${subSidebarCollapsed ? "px-2" : "pl-8 pr-6"} pt-4 pb-6 shadow-[inset_-1px_0_0_rgba(15,23,42,0.04)] overflow-y-auto transition-[width] duration-200`}>
           <div>
             <div className={`flex items-center ${subSidebarCollapsed ? "justify-center" : "justify-between"} mb-3 px-2`}>
@@ -838,6 +847,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             )}
           </div>
         </aside>
+        )}
 
         <main className={`relative flex-1 min-w-0 min-h-0 ${activeTab === "inbox" ? "overflow-hidden" : "overflow-y-auto pl-8 pr-8 pt-5 pb-8 space-y-8"}`}>
 
