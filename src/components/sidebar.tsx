@@ -2,19 +2,21 @@
 
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import Image from "next/image";
-import { LayoutDashboard, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone } from "lucide-react";
+import { LayoutDashboard, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, BadgeCheck, Star, Target, Sparkles, Search } from "lucide-react";
 import { UserAvatar } from "@/components/user-avatar";
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
 import { useSidebar } from "@/lib/sidebar-context";
+import { SDR_SECTIONS, sdrWorkspaceId } from "@/lib/sdr-workspace";
 
 
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { user, logout } = useAuth();
   // Pods still colour and label a member row; nothing here edits them any more.
   const { pods } = usePods();
@@ -115,6 +117,32 @@ export default function Sidebar() {
     // security controls.
     { key: "settings", href: "/settings", icon: Settings, label: "Settings", exact: false, roles: ["superadmin", "admin", "pod", "client"] },
   ];
+  // An SDR's whole job lives inside one project — their own. Those sections used to appear
+  // as a second rail inside the page, which meant two sidebars offering different things.
+  // The sections come up here instead, pointing at that project, so there is one nav and
+  // everything in it is already scoped to this person.
+  const SDR_ICONS: Record<string, typeof Inbox> = {
+    CalendarClock, Inbox, Megaphone, Users, Building2, BadgeCheck, Star, Target, Sparkles,
+    Search, FileText, BarChart3, Mail, Phone,
+  };
+  const isEntSdr = isEnterprise && user?.entRole === "sdr";
+  const sdrHome = isEntSdr ? sdrWorkspaceId(projects, user) : "";
+  const activeTabParam = searchParams.get("tab") || "meetings";
+  const sdrNav = SDR_SECTIONS.map((sec) => ({
+    key: sec.tab,
+    // Meeting Details is where an SDR starts, so it is also what "home" means for them.
+    href: `/client/${sdrHome}?tab=${sec.tab}`,
+    icon: SDR_ICONS[sec.icon] || FolderKanban,
+    label: sec.label,
+    exact: false,
+    roles: [] as string[],
+  }));
+
+  // Team is not in the section list because it is not a section — it is the only way an SDR
+  // adds an account executive, and without it the AE flow has no entry point at all.
+  sdrNav.push({ key: "members", href: "/members", icon: Shield, label: "Team", exact: true, roles: [] });
+  sdrNav.push({ key: "settings", href: "/settings", icon: Settings, label: "Settings", exact: true, roles: [] });
+
   const navItems = NAV_CATALOG.map((it) => (
     isEnterprise && ENTERPRISE_LABELS[it.key] ? { ...it, label: ENTERPRISE_LABELS[it.key] } : it
   )).filter((it) => {
@@ -127,6 +155,19 @@ export default function Sidebar() {
     return it.roles.includes(role);
   });
 
+  // Falling back to the catalog when the project cannot be resolved is deliberate: an SDR
+  // with no workspace yet still needs a way around the product.
+  const items = isEntSdr && sdrHome ? sdrNav : navItems;
+
+  // Every SDR section shares one pathname and differs only by ?tab=, so "which page am I
+  // on" is the tab, not the path.
+  const isItemActive = (item: { key: string; href: string; exact: boolean }) => {
+    if (isEntSdr && sdrHome && item.href.startsWith("/client/")) {
+      return pathname === `/client/${sdrHome}` && activeTabParam === item.key;
+    }
+    return item.exact ? pathname === item.href : pathname.startsWith(item.href);
+  };
+
   if (collapsed) {
     return (
       <aside className="w-16 bg-[#0D0D0C] text-slate-300 h-screen flex flex-col items-center border-r border-neutral-800 py-3 shrink-0 z-10 transition-all duration-200">
@@ -137,8 +178,8 @@ export default function Sidebar() {
         </button>
 
         <div className="space-y-1">
-          {navItems.map((item) => {
-            const isActive = item.exact ? pathname === item.href : pathname.startsWith(item.href);
+          {items.map((item) => {
+            const isActive = isItemActive(item);
             const Icon = item.icon;
             return (
               <Link key={item.href} href={item.href} className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${isActive ? "bg-[#C94C1E]/20 text-[#E56B2C]" : "text-slate-400 hover:text-white hover:bg-white/5"}`} title={item.label === "Members" && pendingCount > 0 ? `Members · ${pendingCount} pending approval${pendingCount === 1 ? "" : "s"}` : item.label}>
@@ -183,8 +224,8 @@ export default function Sidebar() {
 
       <div className="flex-1 overflow-y-auto">
         <nav className="p-3 space-y-0.5">
-          {navItems.map((item) => {
-            const isActive = item.exact ? pathname === item.href : pathname.startsWith(item.href);
+          {items.map((item) => {
+            const isActive = isItemActive(item);
             const Icon = item.icon;
             return (
               <Link

@@ -10,9 +10,9 @@ import ProjectTable from "@/components/project-table";
 import DashboardHeader from "@/components/dashboard-header";
 import StatCards from "@/components/stat-cards";
 import PodDashboard from "@/components/pod-dashboard";
-import EnterpriseAeOverview from "@/components/enterprise-ae-overview";
 import SendPortalCredentials from "@/components/send-portal-credentials";
 import { Eye, Sparkles, Loader2, BarChart3 } from "lucide-react";
+import { sdrWorkspaceId } from "@/lib/sdr-workspace";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -55,20 +55,27 @@ export default function Dashboard() {
   // every downstream screen are the same ones the agency uses — an SDR is simply a
   // project whose "client" is a person.
   const isEnterprise = user?.accountType === "enterprise";
-  // Team Overview is the head of sales' screen: a roster of SDRs and how their territories
-  // are tracking. For an SDR it is a one-row table containing themselves, and for an AE it
-  // is a list of colleagues they are not supposed to be looking at. Both of them work
-  // through account executives instead, so both get the AE view — the SDR sees the AEs they
-  // hand meetings to, the AE sees their own.
-  const showsAeOverview = isEnterprise && (user?.entRole === "sdr" || user?.entRole === "ae");
+  // An SDR does not have a dashboard separate from their book — the book IS the dashboard.
+  // Their home is the meeting table in their own workspace, and the sidebar's sections hang
+  // off the same project, so landing anywhere else is a detour through a screen that only
+  // ever showed them one row: themselves.
+  const isEntSdr = isEnterprise && user?.entRole === "sdr";
+  const sdrHome = isEntSdr ? sdrWorkspaceId(projects, user) : "";
 
   const dashboardHidden = !!user && !isEnterprise && !hasTabAccess(user.role, user.accessTabs, "dashboard");
   useEffect(() => {
     if (user && dashboardHidden) router.replace(firstAccessibleHref(user.role, user.accessTabs));
   }, [user, dashboardHidden, router]);
 
+  // Waiting for the project list to arrive before redirecting: sending them to /client/
+  // with an empty id lands on a page that cannot exist.
+  useEffect(() => {
+    if (sdrHome) router.replace(`/client/${sdrHome}?tab=meetings`);
+  }, [sdrHome, router]);
+
   if (!user) return null;
   if (dashboardHidden) return null;
+  if (isEntSdr) return null;
 
   // Every member (pod role) gets the member dashboard — only their assigned
   // projects, with an empty state if none — never the admin Project Overview.
@@ -161,14 +168,8 @@ export default function Dashboard() {
             </div>
           </div>
         )}
-        {showsAeOverview ? (
-          <EnterpriseAeOverview selectedMonths={selectedMonths} selectedYear={selectedYear} />
-        ) : (
-          <>
-            <StatCards selectedMonths={selectedMonths} selectedYear={selectedYear} />
-            <ProjectTable selectedMonths={selectedMonths} selectedYear={selectedYear} />
-          </>
-        )}
+        <StatCards selectedMonths={selectedMonths} selectedYear={selectedYear} />
+        <ProjectTable selectedMonths={selectedMonths} selectedYear={selectedYear} />
       </div>
     </div>
   );

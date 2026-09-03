@@ -180,6 +180,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   // the picker underneath it.
   const isEnterpriseWorkspace = user?.accountType === "enterprise";
   const canAssignMeeting = isEnterpriseWorkspace && (user?.entRole === "ent_admin" || user?.entRole === "sdr");
+  // Their own workspace, navigated from the main sidebar — not a project they are visiting.
+  const isSdrWorkspace = isEnterpriseWorkspace && user?.entRole === "sdr";
   const { projects, details, addDetail, updateDetail, deleteDetail, updateProject } = useData();
   const { addNotification } = useNotifications();
 
@@ -257,17 +259,25 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     companyName: "", contactName: "", contactTitle: "", contactEmail: "", contactNumber: "",
   }));
   const searchParams = useSearchParams();
-  const initialTab = (() => {
-    const t = searchParams.get("tab");
-    const allowed = ["meetings", "campaigns", "linkedin", "linkedin-campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "watchlist", "look-a-like", "intelligence", "templates", "reports", "mailboxes", "dialer", "onboarding"] as const;
-    // No section rail in a company workspace, so a stray ?tab= would strand someone on a
-    // screen with no way back to the meetings they came for.
-    if (isEnterpriseWorkspace) return "meetings" as const;
+  // "tech-scanner" was missing from this list while being a real tab, so ?tab=tech-scanner
+  // quietly resolved to meetings — invisible until something navigated by URL.
+  const resolveTab = (t: string | null) => {
+    const allowed = ["meetings", "campaigns", "linkedin", "linkedin-campaigns", "inbox", "lead-building", "accounts", "leads", "verified-accounts", "watchlist", "look-a-like", "intelligence", "tech-scanner", "templates", "reports", "mailboxes", "dialer", "onboarding", "settings"] as const;
     const resolved = (allowed as readonly string[]).includes(t || "") ? (t as typeof allowed[number]) : "meetings";
     if (resolved === "linkedin-campaigns") return "linkedin" as const;
     return resolved === "accounts" || resolved === "leads" ? "lead-building" as const : resolved;
-  })();
+  };
+  const initialTab = resolveTab(searchParams.get("tab"));
   const [activeTab, setActiveTab] = useState<"meetings" | "campaigns" | "linkedin-campaigns" | "inbox" | "lead-building" | "accounts" | "leads" | "verified-accounts" | "watchlist" | "look-a-like" | "intelligence" | "tech-scanner" | "templates" | "reports" | "mailboxes" | "dialer" | "onboarding" | "linkedin" | "settings">(initialTab);
+  // The sidebar's sections all point at this page and differ only by ?tab=, and changing a
+  // search param does not remount a route — so without this the nav would highlight the new
+  // section while the page went on rendering the old one.
+  const urlTab = searchParams.get("tab");
+  useEffect(() => {
+    if (urlTab) setActiveTab(resolveTab(urlTab));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlTab]);
+
   const initialEditId = searchParams.get("edit") || null;
   const [pendingEditCampaignId, setPendingEditCampaignId] = useState<string | null>(initialEditId);
   const focusMeetingId = searchParams.get("meeting");
@@ -706,12 +716,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       {celebration && <CelebrationBanner message={celebration} onClose={() => setCelebration(null)} />}
 
       <div className="flex-1 min-h-0 flex">
-        {/* The section rail belongs to the agency's client workspace, where a client really
-            does have Campaigns, Data Building, Look-a-like and the rest. A company running
-            its own team navigates from the main sidebar, and rendering this alongside it put
-            two sidebars on the screen offering different things. One nav, and it is the one
-            that already knows which tabs this workspace has. */}
-        {!isEnterpriseWorkspace && (
+        {/* An SDR reaches these sections from the main sidebar — this project is their whole
+            workspace, so the rail was a second nav offering the same places. Everyone else
+            keeps it: an AE or the head of sales is opening somebody's project, not living
+            in it. */}
+        {!isSdrWorkspace && (
         <aside className={`${subSidebarCollapsed ? "w-14" : "w-60"} shrink-0 border-r-2 border-slate-300 bg-slate-50/60 ${subSidebarCollapsed ? "px-2" : "pl-8 pr-6"} pt-4 pb-6 shadow-[inset_-1px_0_0_rgba(15,23,42,0.04)] overflow-y-auto transition-[width] duration-200`}>
           <div>
             <div className={`flex items-center ${subSidebarCollapsed ? "justify-center" : "justify-between"} mb-3 px-2`}>
