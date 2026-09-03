@@ -111,10 +111,15 @@ export async function GET(req: NextRequest) {
   const me = await UserModel.findOne({ email: (actor || "").toLowerCase().trim() })
     .select("accountType entRole region email")
     .lean<{ accountType?: string; entRole?: string; region?: string; email?: string } | null>();
-  if (me?.accountType === "enterprise" && me.entRole === "sdr") {
-    const mine: Record<string, unknown>[] = [{ reportsTo: me.email }];
-    if (String(me.region || "").trim()) {
-      mine.push({ reportsTo: { $in: ["", null] }, region: new RegExp(`^\\s*${String(me.region).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i") });
+  const isSdrActor = me?.accountType === "enterprise" && me.entRole === "sdr";
+  if (isSdrActor) {
+    // Either they added the AE, or the AE works their patch. Region is not a fallback for
+    // a missing reportsTo — an AE the head of sales hired onto this SDR's territory is
+    // still this SDR's AE, and requiring reportsTo to be empty hid exactly those.
+    const mine: Record<string, unknown>[] = [{ reportsTo: me!.email }];
+    const region = String(me!.region || "").trim();
+    if (region) {
+      mine.push({ region: new RegExp(`^\\s*${region.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i") });
     }
     Object.assign(scope, { entRole: "ae", $or: mine });
   }
@@ -168,7 +173,9 @@ export async function GET(req: NextRequest) {
   // with no login until someone invites them. They are the team as much as anyone with a
   // password is, so the roster is listed alongside the accounts rather than being visible
   // only as a row in the projects table.
-  if (tenancy.kind === "enterprise") {
+  // Not for an SDR: the roster is built from SDR projects, so appending it handed them
+  // back the very rows the scope above removed — starting with themselves.
+  if (tenancy.kind === "enterprise" && !isSdrActor) {
     const known = new Set(users.map((u) => (u.email || "").toLowerCase()).filter(Boolean));
     const knownNames = new Set(users.map((u) => (u.name || "").trim().toLowerCase()).filter(Boolean));
     const roster = await Project.find({ companyId: tenancy.companyId })
