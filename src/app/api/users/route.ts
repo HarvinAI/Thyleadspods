@@ -111,6 +111,12 @@ export async function GET(req: NextRequest) {
   const me = await UserModel.findOne({ email: (actor || "").toLowerCase().trim() })
     .select("accountType entRole region email")
     .lean<{ accountType?: string; entRole?: string; region?: string; email?: string } | null>();
+  // An AE has no team page, and the rule is that they never see one — but "no tab for it"
+  // is not a boundary, it is the absence of a link. Asking the endpoint directly returned
+  // the whole company roster. They get themselves.
+  if (me?.accountType === "enterprise" && me.entRole === "ae") {
+    Object.assign(scope, { email: me.email });
+  }
   const isSdrActor = me?.accountType === "enterprise" && me.entRole === "sdr";
   if (isSdrActor) {
     // Either they added the AE, or the AE works their patch. Region is not a fallback for
@@ -175,7 +181,8 @@ export async function GET(req: NextRequest) {
   // only as a row in the projects table.
   // Not for an SDR: the roster is built from SDR projects, so appending it handed them
   // back the very rows the scope above removed — starting with themselves.
-  if (tenancy.kind === "enterprise" && !isSdrActor) {
+  const isAeActor = me?.accountType === "enterprise" && me.entRole === "ae";
+  if (tenancy.kind === "enterprise" && !isSdrActor && !isAeActor) {
     const known = new Set(users.map((u) => (u.email || "").toLowerCase()).filter(Boolean));
     const knownNames = new Set(users.map((u) => (u.name || "").trim().toLowerCase()).filter(Boolean));
     const roster = await Project.find({ companyId: tenancy.companyId })
