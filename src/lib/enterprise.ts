@@ -59,19 +59,22 @@ export function logoUrlForDomain(domain: string): string {
  * work their own book, not the whole company's.
  */
 /**
- * What a company sees inside its own workspace.
+ * What the head of a company sees inside their own workspace.
  *
- * Every tab here is the company's own data — the scoping guarantees that — but the set
- * was still the agency's: Master Accounts, Master Infra, Template Library, Master Report.
- * Handing a customer our operating console and relying on the filter to make it theirs is
- * the wrong shape. A company came here to run its team, so it gets its team: the replies
- * coming in, the meetings those produce, and the people producing them.
+ * This was deliberately narrow — meetings, inbox, team — on the argument that handing a
+ * customer our operating console was the wrong shape. That call has been reversed: the
+ * head of sales runs the whole operation and wants the whole console, so they get it.
  *
- * Nothing is removed from what they can reach by permission alone — the scoping stays as
- * the guarantee. This is about not offering screens that were never meant for them.
+ * Two are still withheld, and not by oversight. "organizations" is the platform's list of
+ * other tenants. "access" edits tab grants through /api/access, which is not tenant-scoped
+ * and offers the AGENCY's tab catalog — a company admin opening it would be looking at our
+ * side of the product, not theirs. Every other tab here resolves to the company's own data
+ * because the scoping does that work; these two would not.
  */
 export const ENTERPRISE_ADMIN_TABS = [
-  "dashboard", "master-meetings", "inbox", "members", "attendance",
+  "dashboard", "master-meetings", "inbox", "campaigns", "templates", "accounts",
+  "mailboxes", "reports", "onboarding", "dialer", "attendance", "leaderboard",
+  "signatures", "members",
 ];
 
 /**

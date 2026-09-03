@@ -173,7 +173,10 @@ export default function MembersPage() {
   // Opening the page and emptying it are different rights. The delete endpoint requires
   // an agency superadmin or the workspace's own admin, so an SDR pressing this could only
   // ever get a 403 — the button is removed rather than left to fail.
-  const canRemoveMembers = user?.role === "superadmin" || isEntAdmin;
+  // An SDR's list is now only the AEs reporting to them, and adding someone you cannot
+  // remove is a one-way door. The server checks the same thing per target, so this is the
+  // button matching the rule rather than the rule itself.
+  const canRemoveMembers = user?.role === "superadmin" || isEntAdmin || isEntSdr;
 
   async function fetchMembers() {
     if (!user?.email) return;

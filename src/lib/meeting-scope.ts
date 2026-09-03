@@ -2,6 +2,21 @@ import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import { connectDB } from "@/lib/mongodb";
 
+/**
+ * The projects one company owns.
+ *
+ * The join between a company and its meeting records. ClientDetail carries no companyId —
+ * anything asking "which rows are this company's?" has to come through here, or it asks
+ * for a field that is not on the document and quietly gets nothing back.
+ */
+export async function companyProjectIds(companyId: string): Promise<string[]> {
+  const id = String(companyId || "").trim();
+  if (!id) return [];
+  await connectDB();
+  const rows = await Project.find({ companyId: id }).select("id").lean<{ id?: string }[]>();
+  return rows.map((p) => String(p.id || "").trim()).filter(Boolean);
+}
+
 /** Every meeting belonging to one company, however it got filed there. */
 export async function companyMeetingFilter(companyId: string): Promise<Record<string, unknown>> {
   const [projects, colleagues] = await Promise.all([

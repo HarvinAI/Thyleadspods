@@ -30,6 +30,30 @@ async function actorRole(email: string): Promise<string> {
 }
 
 /**
+ * The SDR removing one of their own account executives.
+ *
+ * An SDR adds AEs, so an SDR has to be able to take them off again — but only the ones
+ * that are theirs, and only ever AEs. Returns the actor's company when the target is an AE
+ * reporting to them, "" otherwise, so the caller treats it exactly like the admin case.
+ */
+async function sdrOwnsAe(actorEmail: string, target: { accountType?: string; entRole?: string; companyId?: string; reportsTo?: string; region?: string }): Promise<string> {
+  const e = (actorEmail || "").toLowerCase().trim();
+  if (!e) return "";
+  const me = await UserModel.findOne({ email: e })
+    .select("accountType entRole companyId region")
+    .lean<{ accountType?: string; entRole?: string; companyId?: string; region?: string } | null>();
+  if (!me || me.accountType !== "enterprise" || me.entRole !== "sdr") return "";
+  if (target.accountType !== "enterprise" || target.entRole !== "ae") return "";
+  if ((target.companyId || "") !== (me.companyId || "")) return "";
+  const reports = String(target.reportsTo || "").toLowerCase().trim();
+  if (reports) return reports === e ? me.companyId || "" : "";
+  // Added before reportsTo existed: fall back to the patch they share.
+  const a = String(me.region || "").trim().toLowerCase();
+  const b = String(target.region || "").trim().toLowerCase();
+  return a && a === b ? me.companyId || "" : "";
+}
+
+/**
  * The company an enterprise head may administer, or "" for anyone else.
  *
  * A company's own Super Admin runs its team — who is an admin of it, and who is still on
@@ -76,6 +100,24 @@ export async function GET(req: NextRequest) {
   const scope = tenancy.kind === "agency"
     ? await agencyPeopleFilter()
     : { ...companyScope(tenancy), accountType: "enterprise" };
+
+  // An SDR's "team" is the account executives they put on their own patch — not the
+  // company roster. Showing them every SDR and the head of sales made this a directory of
+  // colleagues they have no business administering, and offered a Remove button beside
+  // people they must never be able to remove.
+  //
+  // reportsTo is written when the AE is invited, so it is the answer. Region is the
+  // fallback for anyone added before that field existed.
+  const me = await UserModel.findOne({ email: (actor || "").toLowerCase().trim() })
+    .select("accountType entRole region email")
+    .lean<{ accountType?: string; entRole?: string; region?: string; email?: string } | null>();
+  if (me?.accountType === "enterprise" && me.entRole === "sdr") {
+    const mine: Record<string, unknown>[] = [{ reportsTo: me.email }];
+    if (String(me.region || "").trim()) {
+      mine.push({ reportsTo: { $in: ["", null] }, region: new RegExp(`^\\s*${String(me.region).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i") });
+    }
+    Object.assign(scope, { entRole: "ae", $or: mine });
+  }
   const docs = await UserModel.find(scope).sort({ createdAt: -1 }).lean();
   const tombDocs = await DeletedSeedEmail.find({}).select("email").lean<{ email?: string }[]>();
   const tombSet = new Set(tombDocs.map((d) => (d.email || "").toLowerCase()));
@@ -164,14 +206,17 @@ export async function DELETE(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
   const id = req.nextUrl.searchParams.get("id") || "";
   const role = await actorRole(actor);
-  const actorCompany = await entAdminCompany(actor);
+  if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+  const purgeClient = req.nextUrl.searchParams.get("purgeClient") === "1";
+  const target = await UserModel.findById(id).lean<{ email?: string; name?: string; role?: string; projectId?: string; orgRole?: string; accountType?: string; companyId?: string; entRole?: string; reportsTo?: string; region?: string }>();
+  if (!target) return NextResponse.json({ error: "User not found" }, { status: 404 });
+  // Who this actor may remove: the head of a company removes anyone in it, an SDR removes
+  // the AEs reporting to them. Resolved against the TARGET, so an SDR pointed at anybody
+  // else falls straight through to the refusal below.
+  const actorCompany = (await entAdminCompany(actor)) || (await sdrOwnsAe(actor, target));
   if (role !== "superadmin" && !actorCompany) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
-  const purgeClient = req.nextUrl.searchParams.get("purgeClient") === "1";
-  const target = await UserModel.findById(id).lean<{ email?: string; name?: string; role?: string; projectId?: string; orgRole?: string; accountType?: string; companyId?: string; entRole?: string }>();
-  if (!target) return NextResponse.json({ error: "User not found" }, { status: 404 });
   const targetEmail = (target.email || "").toLowerCase();
   if (targetEmail === SUPERADMIN_EMAIL) {
     return NextResponse.json({ error: "Cannot delete the primary superadmin account" }, { status: 403 });

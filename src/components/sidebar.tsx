@@ -64,6 +64,11 @@ export default function Sidebar() {
     dashboard: "Dashboard",
     "master-meetings": "Meeting Details",
     inbox: "Inbox",
+    campaigns: "Campaigns",
+    templates: "Templates",
+    accounts: "Accounts",
+    mailboxes: "Mailboxes",
+    reports: "Reports",
     members: "Team",
     attendance: "Team Attendance",
   };
@@ -140,7 +145,9 @@ export default function Sidebar() {
 
   // Team is not in the section list because it is not a section — it is the only way an SDR
   // adds an account executive, and without it the AE flow has no entry point at all.
-  sdrNav.push({ key: "members", href: "/members", icon: Shield, label: "Team", exact: true, roles: [] });
+  // Not "Team" — an SDR is not looking at the company's team, they are looking at the
+  // account executives on their own patch, which is the only roster they administer.
+  sdrNav.push({ key: "members", href: "/members", icon: Shield, label: "My AEs", exact: true, roles: [] });
   sdrNav.push({ key: "settings", href: "/settings", icon: Settings, label: "Settings", exact: true, roles: [] });
 
   const navItems = NAV_CATALOG.map((it) => (

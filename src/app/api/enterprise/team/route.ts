@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import ClientDetail from "@/lib/models/client-detail";
 import { enterpriseActor, companyMembers } from "@/lib/enterprise";
+import { companyProjectIds } from "@/lib/meeting-scope";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -48,7 +49,12 @@ export async function GET(req: NextRequest) {
 
   // Meetings belonging to this company's people. Matching on salesRep by name keeps this
   // working for meetings imported before the SDR had an account.
-  const filter: Record<string, unknown> = { companyId: actor.companyId };
+  //
+  // Scoped by project, not by a companyId on the meeting: ClientDetail has no such field,
+  // so this counted only the handful of rows the demo seeder stamped by hand and reported
+  // every real SDR as zero booked, zero achieved.
+  const pids = await companyProjectIds(actor.companyId);
+  const filter: Record<string, unknown> = { projectId: { $in: pids } };
   if (month) filter.month = month;
   if (year) filter.year = year;
   const details = await ClientDetail.find(filter)
