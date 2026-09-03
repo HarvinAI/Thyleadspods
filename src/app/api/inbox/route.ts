@@ -259,35 +259,44 @@ export async function GET(req: NextRequest) {
   // Scoping the project list alone was not enough — the threads themselves came back
   // unfiltered, so a company saw every reply the agency had ever received.
   const tenancy = await tenancyOf(actor);
+  // The tenant restriction as a clause, so it can be merged into EVERY query below rather
+  // than only the one that lists threads. Scoping the list alone left the counts beside it
+  // global: a company workspace showed the agency's totals in its own sidebar — 3,950 in
+  // the inbox, 2,322 unread, and a Views list of the agency's reply categories — while the
+  // thread list itself was correctly empty. The numbers are the leak.
+  const tenantClause: Record<string, unknown> = {};
   if (tenancy.kind === "enterprise") {
     const projIds = (await Project.find(await scopeFor(actor)).select("id").lean<Array<{ id: string }>>()).map((p) => p.id);
     const camps = await ClientCampaign.find({ projectId: { $in: projIds } })
       .select("smartleadCampaignId").lean<Array<{ smartleadCampaignId?: number }>>();
     const ids = camps.map((c) => c.smartleadCampaignId).filter((n): n is number => Number.isFinite(n));
     // No campaigns yet means no inbox — never "everything".
-    filter.campaignId = ids.length ? { $in: ids } : -1;
+    tenantClause.campaignId = ids.length ? { $in: ids } : -1;
+    Object.assign(filter, tenantClause);
   }
+  // Counts are cached; a global key hands the first caller's tenant to everyone after them.
+  const tenantKey = tenancy.kind === "enterprise" ? tenancy.companyId : "agency";
 
   const [threads, total, categories, unreadCount, availableCategories, folderCounts] = await Promise.all([
     InboxThread.find(filter).sort({ lastReplyAt: -1 }).skip(offset).limit(limit).lean(),
     InboxThread.countDocuments(filter),
-    wrap("inbox-categoryfacet", 30_000, () => InboxThread.aggregate<{ _id: string; count: number }>([
-      { $match: { category: { $ne: "" } } },
+    wrap(`inbox-categoryfacet:${tenantKey}`, 30_000, () => InboxThread.aggregate<{ _id: string; count: number }>([
+      { $match: { ...tenantClause, category: { $ne: "" } } },
       { $group: { _id: "$category", count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ])),
-    InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null, $nor: [...untrackedOr, HIDDEN_CATEGORY_CLAUSE] }),
+    InboxThread.countDocuments({ ...tenantClause, locallyReadAt: null, archivedAt: null, $nor: [...untrackedOr, HIDDEN_CATEGORY_CLAUSE] }),
     fetchLeadCategories().catch(() => []),
-    wrap("inbox-foldercounts", 15_000, async () => {
+    wrap(`inbox-foldercounts:${tenantKey}`, 15_000, async () => {
       const [inbox, unreadReplies, important, sent, snoozed, reminders, archived, untracked] = await Promise.all([
-        InboxThread.countDocuments({ archivedAt: null, $nor: [...untrackedOr, HIDDEN_CATEGORY_CLAUSE] }),
-        InboxThread.countDocuments({ locallyReadAt: null, archivedAt: null, $nor: [...untrackedOr, HIDDEN_CATEGORY_CLAUSE] }),
-        InboxThread.countDocuments({ starred: true }),
-        InboxThread.countDocuments({ hasSentReply: true, archivedAt: null }),
-        InboxThread.countDocuments({ snoozedUntil: { $gt: now } }),
-        InboxThread.countDocuments({ reminderAt: { $ne: null } }),
-        InboxThread.countDocuments({ archivedAt: { $ne: null } }),
-        InboxThread.countDocuments({ $or: untrackedOr, archivedAt: null }),
+        InboxThread.countDocuments({ ...tenantClause, archivedAt: null, $nor: [...untrackedOr, HIDDEN_CATEGORY_CLAUSE] }),
+        InboxThread.countDocuments({ ...tenantClause, locallyReadAt: null, archivedAt: null, $nor: [...untrackedOr, HIDDEN_CATEGORY_CLAUSE] }),
+        InboxThread.countDocuments({ ...tenantClause, starred: true }),
+        InboxThread.countDocuments({ ...tenantClause, hasSentReply: true, archivedAt: null }),
+        InboxThread.countDocuments({ ...tenantClause, snoozedUntil: { $gt: now } }),
+        InboxThread.countDocuments({ ...tenantClause, reminderAt: { $ne: null } }),
+        InboxThread.countDocuments({ ...tenantClause, archivedAt: { $ne: null } }),
+        InboxThread.countDocuments({ ...tenantClause, $or: untrackedOr, archivedAt: null }),
       ]);
       return { inbox, unread: unreadReplies, drafts: 0, sent, important, snoozed, reminders, scheduled: scheduledKeys.length, archived, untracked };
     }),
