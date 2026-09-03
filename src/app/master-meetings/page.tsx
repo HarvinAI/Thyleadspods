@@ -138,7 +138,31 @@ export default function MasterMeetingsPage() {
     return out;
   }, [details, clientNameById, importedMeetings]);
 
-  const forDay = useMemo(() => allMeetings.filter((m) => dayKey(m.meetingDate) === day), [allMeetings, day]);
+  /**
+   * A meeting belongs on this day only if its own record agrees that it does.
+   *
+   * Imported rows carry a month name beside their date, and for many of them the two
+   * disagree — the sheets are day-first and the importer read them month-first, so 9 March
+   * ("9/3/2026") was stored as 2026-09-03 and lands on the 3rd of September. A row that
+   * says March is not a September meeting under any reading of it, whatever its stored
+   * date claims, so it is not shown here.
+   *
+   * This deliberately does not try to work out when those meetings actually were. Both
+   * fields that could answer that are unreliable: the date has day and month transposed,
+   * and the year column disagrees with the date in both directions — 80 rows label
+   * themselves December 2026 while their dates say 2025, and others do the reverse. Until
+   * that is settled, placing them on a specific day would be a guess, and a guess put on
+   * today's screen is worse than an absence. They stay out of the day view rather than
+   * being filed somewhere wrong.
+   */
+  const forDay = useMemo(() => allMeetings.filter((m) => {
+    if (dayKey(m.meetingDate) !== day) return false;
+    if (!m.imported) return true;
+    const claimed = String(m.month || "").trim().toLowerCase().slice(0, 3);
+    if (!claimed) return true;
+    const actual = meetingMonthYear(m.meetingDate, m.month, m.year).month.toLowerCase().slice(0, 3);
+    return claimed === actual;
+  }), [allMeetings, day]);
 
   const clientOptions = useMemo(() => Array.from(new Set(forDay.map((m) => m.clientLabel))).sort((a, b) => a.localeCompare(b)), [forDay]);
   const statusOptions = useMemo(() => Array.from(new Set(forDay.map((m) => m.meetingStatus))).sort(), [forDay]);
