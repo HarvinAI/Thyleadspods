@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
-import OtpModel from "@/lib/models/otp";
 import bcrypt from "bcryptjs";
 import { sendOtpEmail } from "@/lib/mailer";
+import { createChallenge, magicLinkUrl } from "@/lib/login-challenge";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
 function clientUserPayload(user: { name?: string; email: string; role: string; projectId?: string; approverId?: string; avatarUrl?: string; orgId?: string; orgRole?: string; clientAccess?: Record<string, string> }) {
@@ -83,17 +83,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ user: clientUserPayload(user) });
   }
 
-  const otp = String(Math.floor(100000 + Math.random() * 900000));
-  await OtpModel.deleteMany({ email: email.toLowerCase(), type: "login" });
-  await OtpModel.create({
-    email: email.toLowerCase(),
-    otp,
-    type: "login",
-    expiresAt: new Date(Date.now() + 10 * 60 * 1000),
-  });
+  const challenge = await createChallenge(email.toLowerCase(), "login");
 
   try {
-    await sendOtpEmail(email.toLowerCase(), otp, "verify");
+    // "login", not "verify". The mailer has had a Login Verification template all along
+    // (mailer.ts), and passing the wrong type sent people signing in an email headed
+    // "Verify Your Email" telling them to complete a registration they finished long ago.
+    await sendOtpEmail(email.toLowerCase(), challenge.otp, "login", magicLinkUrl(challenge.token));
   } catch {
     return NextResponse.json({ error: "Failed to send verification email" }, { status: 500 });
   }

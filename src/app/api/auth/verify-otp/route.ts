@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
-import OtpModel from "@/lib/models/otp";
+import { consumeByCode } from "@/lib/login-challenge";
 import { reconcileRoleFromSeed } from "@/lib/seed-users";
 
 export async function POST(req: NextRequest) {
@@ -12,18 +12,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing fields" }, { status: 400 });
   }
 
-  const record = await OtpModel.findOne({
-    email: email.toLowerCase(),
-    otp,
-    type,
-    expiresAt: { $gt: new Date() },
-  });
-
-  if (!record) {
+  // Wrong guesses are counted now. This used to be a bare lookup with nothing tracking how
+  // often it had been tried, so the six digits could simply be enumerated inside the ten
+  // minutes they were alive — the expiry limited the time, and nothing limited the tries.
+  const spent = await consumeByCode(String(email), String(otp), type);
+  if (!spent.ok) {
+    if (spent.reason === "locked") {
+      return NextResponse.json(
+        { error: "Too many incorrect codes. Request a new one to try again." },
+        { status: 429 },
+      );
+    }
     return NextResponse.json({ error: "Invalid or expired OTP" }, { status: 400 });
   }
-
-  await OtpModel.deleteMany({ email: email.toLowerCase(), type });
 
   if (type === "verify" || type === "login") {
     if (type === "verify") {

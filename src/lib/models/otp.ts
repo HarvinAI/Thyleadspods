@@ -6,6 +6,21 @@ const OtpSchema = new Schema({
   email: { type: String, required: true },
   otp: { type: String, required: true },
   type: { type: String, enum: ["verify", "reset", "login"], required: true },
+  /**
+   * The same challenge, openable the other way.
+   *
+   * One record holds both the six digits and a long random token, so clicking the link in
+   * the email and typing the code are two doors into ONE pending sign-in — and using
+   * either closes both. Kept sparse because only login challenges mint a token; a
+   * password-reset code has no link.
+   */
+  token: { type: String, index: { unique: true, sparse: true } },
+  /**
+   * Wrong guesses so far. Six digits is a million possibilities, which sounds like a lot
+   * until nothing is counting: at that point the code can simply be enumerated inside its
+   * ten-minute life. This is what makes the window finite in tries as well as in time.
+   */
+  attempts: { type: Number, default: 0 },
   expiresAt: { type: Date, required: true },
   createdAt: { type: Date, default: Date.now },
 }, { strict: false });

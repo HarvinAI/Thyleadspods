@@ -455,10 +455,17 @@ export default function LoginPage() {
                   </h2>
                   <p className="text-slate-500 text-sm font-light">
                     {otpType === "login"
-                      ? <>We sent a 6-digit verification code to <span className="font-medium text-slate-700">{email}</span></>
+                      ? <>We sent a sign-in link to <span className="font-medium text-slate-700">{email}</span></>
                       : <>We sent a 6-digit code to <span className="font-medium text-slate-700">{email}</span></>
                     }
                   </p>
+                  {/* Say the link exists. Somebody looking at a box for six digits will go
+                      hunting for six digits and never notice the button above them. */}
+                  {otpType === "login" && (
+                    <p className="text-slate-400 text-[12.5px] font-light mt-1.5">
+                      Open it on this device and you&apos;re in — or type the code below instead.
+                    </p>
+                  )}
                 </div>
 
                 {error && (
