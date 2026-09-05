@@ -1687,6 +1687,34 @@ function smartleadResponseIsOk(status: number, json: unknown): boolean {
   return false;
 }
 
+/**
+ * Smartlead says "no" inside a 200.
+ *
+ * The reconnect endpoint answers HTTP 200 with a body explaining that it did nothing — a
+ * daily quota spent, most often — and a status-code check reads that as success. That is
+ * how unblocking 42 mailboxes reported 42 successes while Smartlead had declined every
+ * one: the UI said "Reconnect queued" for all of them and not a single connection was
+ * retried. A reply that says a limit was hit is a failure however it is dressed.
+ *
+ * Deliberately narrow. It matches refusals actually seen from this endpoint rather than
+ * second-guessing every 200 Smartlead sends, because treating an unrecognised success as
+ * a failure would be its own kind of lie.
+ */
+const RECONNECT_REFUSALS = [
+  /cannot be consumed/i,
+  /more than \d+ times/i,
+  /limit (has been )?(reached|exceeded)/i,
+  /quota (exceeded|reached)/i,
+  /too many requests/i,
+];
+
+function reconnectRefusal(json: unknown): string {
+  if (!json || typeof json !== "object") return "";
+  const msg = String((json as { message?: unknown }).message ?? "").trim();
+  if (!msg) return "";
+  return RECONNECT_REFUSALS.some((re) => re.test(msg)) ? msg : "";
+}
+
 export async function unblockEmailAccount(emailAccountId: number | string): Promise<{ ok: true; via: string; message?: string; raw?: unknown }> {
   const numericId = Number(emailAccountId);
   const attempts: Array<{ path: string; body: unknown; label: string }> = [
@@ -1701,6 +1729,8 @@ export async function unblockEmailAccount(emailAccountId: number | string): Prom
   for (const a of attempts) {
     const { status, bodyText, bodyJson } = await rawSmartleadPost(a.path, a.body);
     if (smartleadResponseIsOk(status, bodyJson)) {
+      const refused = reconnectRefusal(bodyJson);
+      if (refused) { errors.push(`${a.label}: ${refused}`); continue; }
       const message = bodyJson && typeof bodyJson === "object"
         ? (bodyJson as { message?: string }).message
         : undefined;
