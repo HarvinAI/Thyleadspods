@@ -42,15 +42,32 @@ type Num = { name: string; number: string; country_code: string; virtual_number_
 type ContactList = { id: number; list_id: string; title: string; total_contacts: number; assigned_contacts: number; created_at: string };
 type Analytics = { user: string; total_calls: number; answered_calls: number; total_minutes: string | null; team: string };
 
-const SUBTABS = [
-  { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { key: "calls", label: "Call Logs", icon: PhoneCall },
-  { key: "autodial", label: "Autodial", icon: Radio },
-  { key: "lists", label: "Contact Lists", icon: ListChecks },
-  { key: "users", label: "Users", icon: Users },
-  { key: "numbers", label: "Virtual Numbers", icon: Hash },
+/**
+ * The rail down the left, in two groups.
+ *
+ * The split is not decorative: "Set up" is exactly the set gated behind `canCall`, so
+ * somebody who only reads a colleague's calls sees the first group and nothing else. The
+ * grouping states the rule the permission check was already applying.
+ */
+const SUBTAB_GROUPS = [
+  {
+    label: "Calling",
+    items: [
+      { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { key: "calls", label: "Call Logs", icon: PhoneCall },
+      { key: "autodial", label: "Autodial", icon: Radio },
+    ],
+  },
+  {
+    label: "Set up",
+    items: [
+      { key: "lists", label: "Contact Lists", icon: ListChecks },
+      { key: "users", label: "Users", icon: Users },
+      { key: "numbers", label: "Virtual Numbers", icon: Hash },
+    ],
+  },
 ] as const;
-type SubTab = (typeof SUBTABS)[number]["key"];
+type SubTab = (typeof SUBTAB_GROUPS)[number]["items"][number]["key"];
 
 /**
  * Call duration arrives in MINUTES, not seconds.
@@ -208,14 +225,14 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
   const mayCall = canCall && (!viewing || !!viewing.canCall);
 
   return (
-    <div className="px-8 py-6 space-y-5">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
+    <div className="h-full flex flex-col bg-[#F8F8F7]">
+      <header className="bg-white border-b border-slate-200 px-6 py-3 flex items-start justify-between gap-4 flex-wrap shrink-0">
         <div>
-          <h1 className="text-[22px] font-bold text-slate-900 inline-flex items-center gap-2">
-            <span className="w-9 h-9 rounded-xl bg-[#C94C1E]/10 text-[#C94C1E] grid place-items-center"><Phone size={18} /></span>
+          <h1 className="text-base font-bold text-slate-900 inline-flex items-center gap-2">
+            <span className="w-8 h-8 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] grid place-items-center"><Phone size={16} /></span>
             Dialer
           </h1>
-          <p className="text-[12.5px] text-slate-500 mt-1">Outbound calling — logs, contacts, numbers and the people making the calls.</p>
+          <p className="text-[11px] text-slate-500 mt-0.5">Outbound calling — logs, contacts, numbers and the people making the calls.</p>
         </div>
         {canSee.length > 0 && (
           <span className="inline-flex items-center gap-1.5">
@@ -238,8 +255,47 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
             <DialPad actorEmail={actorEmail} onCall={setActive} softphone={softphone ?? undefined} />
           </div>
         )}
-      </div>
+      </header>
 
+      <div className="flex-1 flex min-h-0">
+        {/* The rail. Same shape as the Inbox's, so moving between the two screens does not
+            mean learning a second way to get around. */}
+        <aside className="w-60 shrink-0 border-r border-slate-200 bg-white overflow-y-auto">
+          <div className="p-3 space-y-5">
+            {SUBTAB_GROUPS.map((group) => {
+              const items = group.items.filter((t) => canCall || !["lists", "users", "numbers"].includes(t.key));
+              if (items.length === 0) return null;
+              return (
+                <div key={group.label}>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-2">{group.label}</p>
+                  <div className="space-y-0.5">
+                    {items.map((t) => {
+                      const Icon = t.icon;
+                      const on = tab === t.key;
+                      return (
+                        <button
+                          key={t.key}
+                          onClick={() => setTab(t.key)}
+                          className={`w-full text-left px-2 py-1.5 rounded-lg text-[13px] flex items-center gap-2.5 transition-colors ${
+                            on
+                              ? "bg-[var(--primary-light)] text-[var(--primary)] font-semibold"
+                              : "text-slate-600 hover:bg-slate-50"
+                          }`}
+                          aria-current={on ? "page" : undefined}
+                        >
+                          <Icon size={15} className={on ? "text-[var(--primary)] shrink-0" : "text-slate-400 shrink-0"} />
+                          <span className="truncate">{t.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </aside>
+
+        <main className="flex-1 min-w-0 overflow-y-auto px-8 py-6 space-y-5">
       {configured === false && <NotConnected />}
 
       {viewMember && (
@@ -287,24 +343,6 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
         </div>
       )}
 
-      <div className="border-b border-slate-200 flex items-center gap-1 overflow-x-auto">
-        {SUBTABS.filter((t) => canCall || !["lists", "users", "numbers"].includes(t.key)).map((t) => {
-          const Icon = t.icon;
-          const on = tab === t.key;
-          return (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold border-b-2 whitespace-nowrap transition-colors ${
-                on ? "border-[#C94C1E] text-[#C94C1E]" : "border-transparent text-slate-500 hover:text-slate-800"
-              }`}
-            >
-              <Icon size={14} /> {t.label}
-            </button>
-          );
-        })}
-      </div>
-
       {configured !== false && (
         <>
           {tab === "dashboard" && <DashboardTab actorEmail={actorEmail} scopeQs={scopeQs} />}
@@ -325,6 +363,8 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
           onAnswered={(at) => setActive((c) => (c && !c.answeredAt ? { ...c, answeredAt: at } : c))}
         />
       )}
+        </main>
+      </div>
     </div>
   );
 }
