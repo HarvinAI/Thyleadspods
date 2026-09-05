@@ -56,7 +56,14 @@ export async function sendHtmlEmail(args: {
   }
 }
 
-export async function sendOtpEmail(to: string, otp: string, type: "verify" | "reset" | "login") {
+/**
+ * The code, and — when there is one — the link that spends it for you.
+ *
+ * `magicLink` is optional because only a login challenge mints one. The code stays under
+ * the button rather than being replaced by it: people read mail on a phone and sign in on
+ * a laptop, and for them the link opens the wrong device.
+ */
+export async function sendOtpEmail(to: string, otp: string, type: "verify" | "reset" | "login", magicLink = "") {
   const subjects: Record<string, string> = {
     verify: `${MAIL_FROM_NAME} — Verify Your Email`,
     reset: `${MAIL_FROM_NAME} — Reset Your Password`,
@@ -70,7 +77,7 @@ export async function sendOtpEmail(to: string, otp: string, type: "verify" | "re
   const descriptions: Record<string, string> = {
     verify: "Enter this code to complete your registration",
     reset: "Enter this code to reset your password",
-    login: "Enter this code to verify your login",
+    login: magicLink ? "Sign in with one click, or enter the code below" : "Enter this code to verify your login",
   };
   const subject = subjects[type];
 
@@ -86,11 +93,19 @@ export async function sendOtpEmail(to: string, otp: string, type: "verify" | "re
         <p style="color: #64748b; font-size: 14px; margin: 0 0 24px;">
           ${descriptions[type]}
         </p>
-        <div style="background: #f1f5f9; border-radius: 12px; padding: 20px; margin: 0 auto; display: inline-block;">
+        ${magicLink ? `
+        <a href="${magicLink}" style="display: inline-block; background: #C94C1E; color: #ffffff; text-decoration: none; font-size: 15px; font-weight: 600; padding: 13px 30px; border-radius: 10px;">
+          Sign in
+        </a>
+        <p style="color: #94a3b8; font-size: 12px; margin: 18px 0 0;">
+          Signing in on a different device? Use this code instead:
+        </p>
+        ` : ""}
+        <div style="background: #f1f5f9; border-radius: 12px; padding: 20px; margin: ${magicLink ? "12px auto 0" : "0 auto"}; display: inline-block;">
           <span style="font-size: 36px; font-weight: bold; letter-spacing: 8px; color: #C94C1E; font-family: monospace;">${otp}</span>
         </div>
         <p style="color: #94a3b8; font-size: 12px; margin: 24px 0 0;">
-          This code expires in 10 minutes. Do not share it with anyone.
+          ${magicLink ? "The link and the code are the same sign-in — using either one retires the other. They expire" : "This code expires"} in 10 minutes. Do not share ${magicLink ? "them" : "it"} with anyone.
         </p>
       </div>
     </div>
