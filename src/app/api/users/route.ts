@@ -156,6 +156,8 @@ export async function GET(req: NextRequest) {
       createdAt: Date;
       accountType?: string;
       entRole?: string;
+      reportsTo?: string;
+      region?: string;
     };
     return {
       id: String(x._id),
@@ -173,6 +175,9 @@ export async function GET(req: NextRequest) {
       // up described as a "Member" of their workspace.
       accountType: x.accountType || "agency",
       entRole: x.entRole || "",
+      // Who an AE works to, so the Team list can show and change it.
+      reportsTo: x.reportsTo || "",
+      region: x.region || "",
     };
   });
   // An SDR added from the team screen is a name and a territory — a person to track,
@@ -350,6 +355,39 @@ export async function PATCH(req: NextRequest) {
     // AE's tabs and somebody demoted into it keeps an SDR's.
     update.accessTabs = tabsForEnterpriseRole(body.entRole as EnterpriseRole);
   }
+  /**
+   * Which SDR an account executive works to.
+   *
+   * The head of sales decides this and nobody else: an SDR reassigning AEs between
+   * themselves and a colleague would be moving other people's books around. reportsTo is
+   * also what the SDR's own Team list is built from, so this is the control that decides
+   * whose roster somebody appears on.
+   *
+   * "" detaches them, which leaves the AE reachable by region alone — the same fallback
+   * used for anyone invited before this existed.
+   */
+  if (typeof body.reportsTo === "string") {
+    if (!actorCompany && role !== "superadmin") {
+      return NextResponse.json({ error: "Only the head of sales can assign account executives" }, { status: 403 });
+    }
+    if (target.accountType !== "enterprise" || target.entRole !== "ae") {
+      return NextResponse.json({ error: "Only an account executive reports to an SDR" }, { status: 400 });
+    }
+    const to = body.reportsTo.toLowerCase().trim();
+    if (to) {
+      const sdr = await UserModel.findOne({ email: to })
+        .select("companyId entRole accountType")
+        .lean<{ companyId?: string; entRole?: string; accountType?: string } | null>();
+      if (!sdr || sdr.accountType !== "enterprise" || (sdr.companyId || "") !== (target.companyId || "")) {
+        return NextResponse.json({ error: "That SDR is not in this company" }, { status: 400 });
+      }
+      if (sdr.entRole !== "sdr" && sdr.entRole !== "ent_admin") {
+        return NextResponse.json({ error: "An account executive reports to an SDR" }, { status: 400 });
+      }
+    }
+    update.reportsTo = to;
+  }
+
   // Agency role and pod are ours to assign — a company head administers their own people,
   // not their standing on our side of the product.
   if (typeof body.podId === "string" && role === "superadmin") {

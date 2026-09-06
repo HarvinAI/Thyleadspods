@@ -22,6 +22,16 @@ const UserSchema = new Schema({
   verified: { type: Boolean, default: false },
   status: { type: String, enum: ["approved", "pending", "rejected"], default: "approved" },
   accessTabs: { type: [String], default: undefined },
+  /**
+   * A per-person tab set for an enterprise account, set from Access Control.
+   *
+   * Deliberately not `accessTabs`. An enterprise account's surface is derived from its
+   * role, and accessTabs is written automatically whenever that role changes — so a grant
+   * stored there would be silently overwritten by the next promotion, and reading it back
+   * would resurrect the drift that made the derivation necessary. Undefined means "however
+   * the role defines it", which is what almost every account should stay on.
+   */
+  accessTabsOverride: { type: [String], default: undefined },
   clientAccess: { type: Schema.Types.Mixed, default: undefined },
   canViewAllAttendance: { type: Boolean, default: false },
   // --- Enterprise tenancy -----------------------------------------------------------

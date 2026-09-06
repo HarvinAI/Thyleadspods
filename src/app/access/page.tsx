@@ -15,10 +15,29 @@ type AccessUser = {
   accessTabs: string[] | null;
   clientAccess: Record<string, string>;
   canViewAllAttendance: boolean;
+  /**
+   * A member of a customer's workspace rather than of ours.
+   *
+   * Held in the same list so selecting, granting and clearing all work the same way, but
+   * marked, because the tabs that mean anything to them are the company surface and their
+   * default comes from their company role rather than an agency one.
+   */
+  isEnterprise?: boolean;
+  entRole?: string;
+  companyName?: string;
+  roleTabs?: string[];
 };
 type ProjectLite = { id: string; clientName: string; clientPortalTabs: string[] | null };
 
 const ROLE_LABEL: Record<string, string> = { superadmin: "Super Admin", admin: "Admin", pod: "Member", client: "Client" };
+const ENT_ROLE_LABEL: Record<string, string> = { ent_admin: "Head of SDR", sdr: "SDR", ae: "Account Exec" };
+const ENTERPRISE_TAB_LABEL: Record<string, string> = {
+  dashboard: "Dashboard", "master-meetings": "Meeting Details", inbox: "Inbox",
+  campaigns: "Campaigns", templates: "Templates", accounts: "Accounts",
+  mailboxes: "Mailboxes", reports: "Reports", onboarding: "Onboarding",
+  dialer: "Dialer", attendance: "Team Attendance", leaderboard: "Leaderboard",
+  signatures: "Signatures", members: "Team",
+};
 const ROLE_BADGE: Record<string, string> = {
   superadmin: "bg-[#C94C1E]/10 text-[#C94C1E]",
   admin: "bg-sky-50 text-sky-700",
@@ -49,7 +68,22 @@ export default function AccessControlPage() {
       const res = await fetch(`/api/access?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) { setError(json.error || "Failed to load"); return; }
-      setUsers(json.users || []);
+      // One list, agency first. A company's people are appended so the same selection,
+      // grant and clear machinery covers them without a parallel screen.
+      const ent: AccessUser[] = (json.enterpriseUsers || []).map((u: Record<string, unknown>) => ({
+        name: String(u.name || ""),
+        email: String(u.email || ""),
+        role: "pod",
+        projectId: "",
+        accessTabs: Array.isArray(u.accessTabs) ? (u.accessTabs as string[]) : null,
+        clientAccess: {},
+        canViewAllAttendance: false,
+        isEnterprise: true,
+        entRole: String(u.entRole || "sdr"),
+        companyName: String(u.companyName || ""),
+        roleTabs: Array.isArray(u.roleTabs) ? (u.roleTabs as string[]) : [],
+      }));
+      setUsers([...(json.users || []), ...ent]);
       setProjects(json.projects || []);
       setError("");
       if (!selectedEmail && (json.users || []).length) {
@@ -67,7 +101,10 @@ export default function AccessControlPage() {
 
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return users.filter((u) => !q || u.name.toLowerCase().includes(q) || u.email.includes(q));
+    return users.filter((u) => !q
+      || u.name.toLowerCase().includes(q)
+      || u.email.includes(q)
+      || (u.companyName || "").toLowerCase().includes(q));
   }, [users, search]);
 
   const selected = users.find((u) => u.email === selectedEmail) || null;
@@ -91,11 +128,16 @@ export default function AccessControlPage() {
   const isClientUser = selected?.role === "client";
   const tabCatalog = useMemo<Array<{ key: string; label: string }>>(() => {
     if (!selected) return [];
+    if (selected.isEnterprise) {
+      return Object.keys(ENTERPRISE_TAB_LABEL).map((k) => ({ key: k, label: ENTERPRISE_TAB_LABEL[k] }));
+    }
     if (selected.role === "client") return ALL_PORTAL_TABS.map((k) => ({ key: k, label: PORTAL_TAB_LABELS[k] }));
     return ADMIN_TABS.map((t) => ({ key: t.key, label: t.label }));
   }, [selected]);
   const defaultKeys = useMemo<string[]>(() => {
     if (!selected) return [];
+    // For a company member the default is what their company role grants, not an agency one.
+    if (selected.isEnterprise) return selected.roleTabs || [];
     if (selected.role === "client") return [...ALL_PORTAL_TABS];
     return tabsForRole(selected.role).map((t) => t.key);
   }, [selected]);
@@ -184,9 +226,17 @@ export default function AccessControlPage() {
                         <p className={`text-[13px] font-semibold truncate ${active ? "text-[#C94C1E]" : "text-slate-900"}`}>{u.name || u.email}</p>
                         {restricted && <Lock size={10} className="text-amber-500 shrink-0" />}
                       </div>
-                      <p className="text-[10.5px] text-slate-400 truncate">{u.email}</p>
+                      <p className="text-[10.5px] text-slate-400 truncate">
+                        {u.email}{u.isEnterprise && u.companyName ? ` · ${u.companyName}` : ""}
+                      </p>
                     </div>
-                    <span className={`text-[9.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${ROLE_BADGE[u.role] || "bg-slate-100 text-slate-600"}`}>{ROLE_LABEL[u.role] || u.role}</span>
+                    {u.isEnterprise ? (
+                      <span className="text-[9.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 bg-violet-50 text-violet-700" title={u.companyName}>
+                        {ENT_ROLE_LABEL[u.entRole || "sdr"] || "SDR"}
+                      </span>
+                    ) : (
+                      <span className={`text-[9.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${ROLE_BADGE[u.role] || "bg-slate-100 text-slate-600"}`}>{ROLE_LABEL[u.role] || u.role}</span>
+                    )}
                   </button>
                 );
               })}
@@ -204,7 +254,13 @@ export default function AccessControlPage() {
                       <span className="w-10 h-10 rounded-full bg-[#C94C1E]/10 text-[#C94C1E] flex items-center justify-center text-[15px] font-bold">{(selected.name || selected.email).charAt(0).toUpperCase()}</span>
                       <div>
                         <p className="text-[15px] font-bold text-slate-900">{selected.name || selected.email}</p>
-                        <p className="text-[12px] text-slate-500">{selected.email} · <span className="font-semibold">{ROLE_LABEL[selected.role] || selected.role}</span></p>
+                        <p className="text-[12px] text-slate-500">
+                          {selected.email} · <span className="font-semibold">
+                            {selected.isEnterprise
+                              ? `${ENT_ROLE_LABEL[selected.entRole || "sdr"] || "SDR"}${selected.companyName ? ` · ${selected.companyName}` : ""}`
+                              : (ROLE_LABEL[selected.role] || selected.role)}
+                          </span>
+                        </p>
                       </div>
                     </div>
                     {savingEmail === selected.email && <span className="inline-flex items-center gap-1 text-[11.5px] text-slate-400"><Loader2 size={12} className="animate-spin" /> Saving…</span>}
@@ -216,7 +272,13 @@ export default function AccessControlPage() {
 
                 <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
                   <h3 className="text-[14px] font-bold text-slate-900 mb-1">{isClientUser ? "Visible Portal Tabs" : "Visible Tabs"}</h3>
-                  <p className="text-[11.5px] text-slate-500 mb-3">Tick every section this {isClientUser ? "client" : "member"} can open. Unticked tabs disappear from their {isClientUser ? "portal" : "sidebar"}.</p>
+                  <p className="text-[11.5px] text-slate-500 mb-3">
+                    Tick every section this {isClientUser ? "client" : "member"} can open. Unticked tabs disappear from their {isClientUser ? "portal" : "sidebar"}.
+                    {selected.isEnterprise && (
+                      <> These are <span className="font-semibold">{selected.companyName}</span>&apos;s own tabs. Leave them all
+                      at the default and this person keeps whatever their role grants.</>
+                    )}
+                  </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {tabCatalog.map((t) => {
                       const on = effectiveTabs.has(t.key);
@@ -257,7 +319,7 @@ export default function AccessControlPage() {
                       </div>
                     )}
                   </div>
-                ) : (
+                ) : selected.isEnterprise ? null : (
                   <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
                     <h3 className="text-[14px] font-bold text-slate-900 mb-1">Client Write Access</h3>
                     <p className="text-[11.5px] text-slate-500 mb-3">Set per client: <span className="font-semibold text-[#C94C1E]">Write</span> = can edit &amp; create, <span className="font-semibold text-sky-700">Read</span> = view only, <span className="font-semibold text-rose-600">None</span> = hidden.</p>
@@ -293,7 +355,7 @@ export default function AccessControlPage() {
                   </div>
                 )}
 
-                {!isClientUser && selected.role !== "superadmin" && (
+                {!isClientUser && !selected.isEnterprise && selected.role !== "superadmin" && (
                   <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
                     <h3 className="text-[14px] font-bold text-slate-900 mb-1">Attendance Visibility</h3>
                     <p className="text-[11.5px] text-slate-500 mb-3">Let this member open the <span className="font-semibold">Member Attendance</span> view and see everyone&apos;s punch-in/out — not just their own.</p>

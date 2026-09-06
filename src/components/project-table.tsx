@@ -771,13 +771,17 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
               className="w-64 pl-9 pr-4 py-2 bg-white border border-slate-200/80 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E] transition-all shadow-sm"
             />
           </div>
-          {(isEnterprise ? isEntAdmin : isAdmin) && (
+          {/* No "Add SDR" here. People join a company by being invited from the Team tab —
+              that is where a role and a region are set and where the invitation is sent.
+              Creating a bare project row from the dashboard made a second, thinner way in
+              that produced a teammate with no login and no standing. */}
+          {!isEnterprise && isAdmin && (
             <button
               onClick={() => setShowAddForm(!showAddForm)}
               className="flex items-center gap-2 px-4 py-2 bg-[#C94C1E] hover:bg-[#A93D18] text-white rounded-xl text-sm font-medium transition-colors shadow-sm"
             >
               {showAddForm ? <X size={15} /> : <Plus size={15} />}
-              {showAddForm ? "Cancel" : isEnterprise ? "Add SDR" : "Add Client"}
+              {showAddForm ? "Cancel" : "Add Client"}
             </button>
           )}
           {(isAdmin || archivedCount > 0) && (

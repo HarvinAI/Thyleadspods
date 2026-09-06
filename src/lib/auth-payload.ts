@@ -36,7 +36,7 @@ export type UserDoc = {
   avatarUrl?: string; approverId?: string; status?: string;
   accessTabs?: unknown; clientAccess?: unknown;
   orgId?: string; orgRole?: string; canViewAllAttendance?: boolean;
-  accountType?: string; companyId?: string; entRole?: string;
+  accountType?: string; companyId?: string; entRole?: string; accessTabsOverride?: unknown;
 };
 
 /**
@@ -72,12 +72,17 @@ export async function publicUserPayload(doc: UserDoc): Promise<PublicUser> {
     avatarUrl: doc.avatarUrl || "",
     approverId: doc.approverId || "",
     status: doc.status || "approved",
-    // An enterprise account's surface is derived from its role, not read back from what
-    // was stored when it signed up. The grant is written at registration, so changing what
-    // a company should see left every existing account on the old set — and the definition
-    // and the data drift apart silently. The definition wins.
+    // An enterprise account's surface comes from its ROLE, not from whatever was stored
+    // when it signed up: accessTabs is rewritten on every role change, so reading it back
+    // left accounts on an old set and let the definition and the data drift apart.
+    //
+    // The one thing that outranks the role is a grant somebody deliberately made in Access
+    // Control, which is kept in its own field precisely so a later promotion cannot
+    // silently erase it.
     accessTabs: accountType === "enterprise"
-      ? tabsForEnterpriseRole(asEnterpriseRole(entRole))
+      ? (Array.isArray(doc.accessTabsOverride) && doc.accessTabsOverride.length > 0
+        ? (doc.accessTabsOverride as string[])
+        : tabsForEnterpriseRole(asEnterpriseRole(entRole)))
       : (Array.isArray(doc.accessTabs) ? (doc.accessTabs as string[]) : null),
     clientAccess: doc.clientAccess && typeof doc.clientAccess === "object" ? (doc.clientAccess as Record<string, string>) : {},
     orgId: doc.orgId || "",
