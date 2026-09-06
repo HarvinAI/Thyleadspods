@@ -149,24 +149,82 @@ export function templateBodyToHtml(body: string, mode: "chips" | "sample" = "chi
 // HTML body (Smartlead's <div>…</div><br> format) -> plain, readable text with
 // real line breaks. Variables ({{x}}, %x%) and spintax ({a|b}) are kept verbatim
 // so the user edits normal text and we can round-trip it back to HTML on save.
+/**
+ * HTML -> the readable text the editor and the send path both work in.
+ *
+ * Line breaks follow the rule a browser actually applies, because anything less exact
+ * shows up as mangled copy in someone's inbox:
+ *
+ *   a <br> ALWAYS ends the current line
+ *   a block boundary ends the line only if that line has content
+ *
+ * Written as a scan rather than a stack of regexes because those two rules cannot be
+ * expressed independently — every regex that got a case right broke another. Reading only
+ * CLOSING tags is what joined "Regards" to the name under it: contentEditable writes a
+ * bare text node followed by a <div> when someone types a line before ever pressing Enter,
+ * so the break lived on the OPENING tag, which was stripped with nothing in its place.
+ */
 export function htmlToReadableText(html: string): string {
   if (!html) return "";
   if (!/<[a-z][\s\S]*>/i.test(html)) return html.trim();
-  let s = html
+
+  const cleaned = html
     .replace(/<style[\s\S]*?<\/style>/gi, "")
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(div|p|h[1-6]|li|tr)>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "• ")
-    .replace(/<\/?[a-z][^>]*>/gi, "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "");
+
+  const BLOCK = /^(?:div|p|h[1-6]|tr|li|ul|ol|table|tbody|thead|blockquote|section|article|header|footer|pre|hr)$/;
+  const decode = (t: string) => t
     .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
-  s = s.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
-  return s.trim();
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&");
+
+  let out = "";
+  let lineHasContent = false;
+  // A bullet has been written but its text has not arrived yet. Without this, markup like
+  // <li><div>text</div></li> breaks the line between the bullet and the words it belongs
+  // to, leaving "•" stranded on a line of its own.
+  let awaitingBulletText = false;
+  const endLine = () => { out += "\n"; lineHasContent = false; };
+
+  const token = /<\/?([a-z][a-z0-9]*)\b[^>]*>|<!--[\s\S]*?-->|[^<]+/gi;
+  let m: RegExpExecArray | null;
+  while ((m = token.exec(cleaned)) !== null) {
+    const raw = m[0];
+    if (raw.startsWith("<!--")) continue;
+    if (raw[0] !== "<") {
+      // Whitespace in HTML text collapses to a single space, and a run of it at the start
+      // of a line is source indentation rather than content — otherwise pretty-printed
+      // markup arrives with the newlines between its tags baked into the copy.
+      let text = decode(raw).replace(/\s+/g, " ");
+      if (!lineHasContent) text = text.replace(/^ /, "");
+      if (!text) continue;
+      if (text === " ") { if (lineHasContent) out += " "; continue; }
+      out += text;
+      lineHasContent = true;
+      awaitingBulletText = false;
+      continue;
+    }
+    const tag = (m[1] || "").toLowerCase();
+    const closing = raw.startsWith("</");
+    if (tag === "br") { endLine(); awaitingBulletText = false; continue; }
+    if (tag === "li" && !closing) {
+      if (lineHasContent) endLine();
+      out += "• ";
+      lineHasContent = true;
+      awaitingBulletText = true;
+      continue;
+    }
+    if (BLOCK.test(tag)) {
+      if (lineHasContent && !awaitingBulletText) endLine();
+      awaitingBulletText = false;
+    }
+    // Everything else is inline and contributes no break.
+  }
+
+  return out.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 // Plain readable text -> Smartlead's <div>-wrapped HTML. Each line becomes a
