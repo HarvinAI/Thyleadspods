@@ -72,7 +72,7 @@ const ClientCampaignSchema = new Schema({
    * campaign run on", kept beside the campaign and shown in review, with the switch itself
    * thrown in Smartlead. Wiring it up is a small change if v1 ever exposes the field.
    */
-  privateInfra: { type: String, enum: ["multi", "single", "none"], default: "none" },
+  privateInfra: { type: String, enum: ["multi", "single", "none"], default: "single" },
   /** Set when someone confirms they applied the choice in Smartlead. */
   privateInfraAppliedAt: { type: Date, default: null },
   createdBy: { type: String, default: "" },

@@ -1246,7 +1246,10 @@ function PrivateInfraPicker({ value, onChange, smartleadCampaignId, appliedAt, o
   appliedAt: string | null;
   onApplied: (v: boolean) => void;
 }) {
-  const settingsUrl = `https://app.smartlead.ai/app/email-campaign/${encodeURIComponent(String(smartleadCampaignId))}/settings`;
+  // /analytics, not a guessed /settings path: this is the campaign URL the rest of the app
+  // already links to and is known to resolve. An invented deep link that opens nothing is
+  // worse than one extra click once you are on the campaign.
+  const campaignUrl = `https://app.smartlead.ai/app/email-campaign/${encodeURIComponent(String(smartleadCampaignId))}/analytics`;
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1283,15 +1286,16 @@ function PrivateInfraPicker({ value, onChange, smartleadCampaignId, appliedAt, o
           <b>Recorded here, switched on in Smartlead.</b> Smartlead doesn&apos;t expose private
           infrastructure through the API we connect with, so this saves the decision against the
           campaign and shows it in Final Review — it doesn&apos;t change the sending setup on its own.
+          Open the campaign below, then set it under its own Settings.
         </p>
         <div className="flex items-center gap-3 flex-wrap">
           <a
-            href={settingsUrl}
+            href={campaignUrl}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[var(--primary)] hover:opacity-90 rounded-lg transition-opacity"
           >
-            Open campaign settings in Smartlead <ExternalLink size={12} />
+            Open this campaign in Smartlead <ExternalLink size={12} />
           </a>
           <label className="inline-flex items-center gap-2 text-[12.5px] text-amber-900 cursor-pointer">
             <input
@@ -1327,7 +1331,8 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, client
   onNext: () => void;
 }) {
   const [modal, setModal] = useState<null | "sender" | "schedule" | "settings" | "infra">(null);
-  const [infra, setInfra] = useState<PrivateInfra>("none");
+  // Matches the model's default so a brand-new campaign shows what it will be saved as.
+  const [infra, setInfra] = useState<PrivateInfra>("single");
   const [infraAppliedAt, setInfraAppliedAt] = useState<string | null>(null);
   const [senders, setSenders] = useState<Array<{ fromEmail?: string; from_email?: string; fromName?: string; from_name?: string }>>([]);
   const [schedule, setSchedule] = useState<Record<string, unknown> | null>(null);
