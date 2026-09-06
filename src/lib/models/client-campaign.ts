@@ -31,6 +31,19 @@ const ClientCampaignSchema = new Schema({
   notWorkingNotes: { type: String, default: "" },
   smartleadCampaignId: { type: Number, default: null },
   sequenceSteps: { type: [SequenceStepSchema], default: [] },
+  /**
+   * Which sending infrastructure this campaign is meant to run on.
+   *
+   * A decision, recorded — not a setting that takes effect here. Smartlead's public API
+   * carries no infrastructure field on a campaign or a mailbox, and every plausible
+   * endpoint 404s; the selector in their dashboard talks to their session-authenticated
+   * v2, which our API key is not for. So this is the team's answer to "what should this
+   * campaign run on", kept beside the campaign and shown in review, with the switch itself
+   * thrown in Smartlead. Wiring it up is a small change if v1 ever exposes the field.
+   */
+  privateInfra: { type: String, enum: ["multi", "single", "none"], default: "none" },
+  /** Set when someone confirms they applied the choice in Smartlead. */
+  privateInfraAppliedAt: { type: Date, default: null },
   createdBy: { type: String, default: "" },
   archived: { type: Boolean, default: false },
   tags: { type: [String], default: [] },
