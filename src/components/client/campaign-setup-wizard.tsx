@@ -8,7 +8,7 @@ import {
 } from "@/components/client/campaign-wizard-ui";
 
 export type { LeadInput };
-import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase, Trash2, Star, Users, Folder, LayoutGrid, UserSquare } from "lucide-react";
+import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase, Trash2, Star, Users, Folder, LayoutGrid, UserSquare, Network, Server, Ban, ExternalLink } from "lucide-react";
 import { personaOf, segmentOf, sortShelves } from "@/lib/template-grouping";
 import { sanitizeEmailHtml, normalizeComposedBodyHtml } from "@/lib/sanitize-email-html";
 import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeTokens, templateBodyToHtml } from "@/lib/templates-helpers";
@@ -78,7 +78,7 @@ function isEmail(s: string): boolean {
 
 type SeqStep = { subject: string; body: string; delayDays: number };
 type ReviewLead = { email: string; first_name: string; last_name: string; company_name: string };
-type SetupState = { sender: boolean; schedule: boolean; settings: boolean };
+type SetupState = { sender: boolean; schedule: boolean; settings: boolean; infra?: boolean };
 type DraftShape = { step?: StepKey; name?: string; done?: StepKey[]; seqSteps?: SeqStep[] | null; importedLeads?: ReviewLead[]; setupDone?: SetupState };
 
 const MERGE_TAGS = [
@@ -1218,6 +1218,101 @@ function SequencePreview({ smartleadCampaignId, actorEmail, subject, body, stepL
   );
 }
 
+export type PrivateInfra = "multi" | "single" | "none";
+
+export const PRIVATE_INFRA_OPTIONS: { key: PrivateInfra; label: string; blurb: string; icon: typeof Network }[] = [
+  { key: "multi", label: "Multi SmartInfra", blurb: "3 dedicated SmartInfra", icon: Network },
+  { key: "single", label: "Single Server", blurb: "Only 1 dedicated IP", icon: Server },
+  { key: "none", label: "None", blurb: "No private infra", icon: Ban },
+];
+
+export function privateInfraLabel(v: string | undefined): string {
+  return PRIVATE_INFRA_OPTIONS.find((o) => o.key === (v || "none"))?.label || "None";
+}
+
+/**
+ * Which infrastructure this campaign should run on.
+ *
+ * The panel records the decision; it does not throw the switch. Smartlead's public API has
+ * no infrastructure field on a campaign or a mailbox and no endpoint that accepts one —
+ * the control in their dashboard talks to a session-authenticated API our key cannot use.
+ * A selector here that silently changed nothing would be worse than no selector at all, so
+ * it says plainly where the change actually happens and links straight there.
+ */
+function PrivateInfraPicker({ value, onChange, smartleadCampaignId, appliedAt, onApplied }: {
+  value: PrivateInfra;
+  onChange: (v: PrivateInfra) => void;
+  smartleadCampaignId: number;
+  appliedAt: string | null;
+  onApplied: (v: boolean) => void;
+}) {
+  const settingsUrl = `https://app.smartlead.ai/app/email-campaign/${encodeURIComponent(String(smartleadCampaignId))}/settings`;
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {PRIVATE_INFRA_OPTIONS.map((o) => {
+          const Icon = o.icon;
+          const on = value === o.key;
+          return (
+            <button
+              key={o.key}
+              type="button"
+              onClick={() => onChange(o.key)}
+              aria-pressed={on}
+              className={`text-left rounded-xl border p-4 transition-colors ${
+                on ? "border-[var(--primary)] bg-[var(--primary-light)]" : "border-slate-200 bg-white hover:border-slate-300"
+              }`}
+            >
+              <div className="flex items-start justify-between">
+                <span className={`w-9 h-9 rounded-lg grid place-items-center ${on ? "bg-white text-[var(--primary)]" : "bg-slate-100 text-slate-500"}`}>
+                  <Icon size={17} />
+                </span>
+                <span className={`w-[18px] h-[18px] rounded-full border-2 grid place-items-center shrink-0 ${on ? "border-[var(--primary)]" : "border-slate-300"}`}>
+                  {on && <span className="w-2.5 h-2.5 rounded-full bg-[var(--primary)]" />}
+                </span>
+              </div>
+              <p className="text-[15px] font-semibold text-slate-900 mt-3">{o.label}</p>
+              <p className="text-[12.5px] text-slate-500 mt-0.5">{o.blurb}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-2.5">
+        <p className="text-[12.5px] text-amber-900">
+          <b>Recorded here, switched on in Smartlead.</b> Smartlead doesn&apos;t expose private
+          infrastructure through the API we connect with, so this saves the decision against the
+          campaign and shows it in Final Review — it doesn&apos;t change the sending setup on its own.
+        </p>
+        <div className="flex items-center gap-3 flex-wrap">
+          <a
+            href={settingsUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[var(--primary)] hover:opacity-90 rounded-lg transition-opacity"
+          >
+            Open campaign settings in Smartlead <ExternalLink size={12} />
+          </a>
+          <label className="inline-flex items-center gap-2 text-[12.5px] text-amber-900 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={!!appliedAt}
+              onChange={(e) => onApplied(e.target.checked)}
+              className="w-3.5 h-3.5 accent-[var(--primary)]"
+            />
+            I&apos;ve applied it there
+          </label>
+          {appliedAt && (
+            <span className="text-[11.5px] text-amber-700">
+              marked applied {new Date(appliedAt).toLocaleDateString("en-US", { day: "numeric", month: "short" })}
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, clientName, actorEmail, setupDone, setSetupDone, onDirty, onBack, onNext }: {
   smartleadCampaignId: number;
   localCampaignId?: string;
@@ -1231,7 +1326,9 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, client
   onBack: () => void;
   onNext: () => void;
 }) {
-  const [modal, setModal] = useState<null | "sender" | "schedule" | "settings">(null);
+  const [modal, setModal] = useState<null | "sender" | "schedule" | "settings" | "infra">(null);
+  const [infra, setInfra] = useState<PrivateInfra>("none");
+  const [infraAppliedAt, setInfraAppliedAt] = useState<string | null>(null);
   const [senders, setSenders] = useState<Array<{ fromEmail?: string; from_email?: string; fromName?: string; from_name?: string }>>([]);
   const [schedule, setSchedule] = useState<Record<string, unknown> | null>(null);
 
@@ -1252,6 +1349,39 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, client
     })();
     return () => { cancelled = true; };
   }, [localCampaignId, setSetupDone]);
+
+  // The recorded choice lives on our own campaign record, so it survives a reload and is
+  // there for Final Review.
+  useEffect(() => {
+    if (!localCampaignId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        // metrics=0: this endpoint otherwise pulls Smartlead analytics and sequences, which is a
+        // lot of work — and a Smartlead call — to read one recorded string.
+        const res = await fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}?metrics=0`, { cache: "no-store" });
+        if (!res.ok) return;
+        const d = await res.json();
+        const c = d.campaign || d;
+        if (cancelled || !c) return;
+        if (c.privateInfra) setInfra(c.privateInfra as PrivateInfra);
+        setInfraAppliedAt(c.privateInfraAppliedAt || null);
+        setSetupDone((p) => ({ ...p, infra: p.infra || !!c.privateInfra }));
+      } catch { /* the picker just starts at None */ }
+    })();
+    return () => { cancelled = true; };
+  }, [localCampaignId, setSetupDone]);
+
+  const saveInfra = useCallback(async (next: PrivateInfra, applied: string | null) => {
+    if (!localCampaignId) return;
+    try {
+      await fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ privateInfra: next, privateInfraAppliedAt: applied }),
+      });
+    } catch { /* a failed save leaves the previous choice standing */ }
+  }, [localCampaignId]);
 
   const senderSummary = senders.length
     ? `${senders.length} mailbox${senders.length === 1 ? "" : "es"}: ${senders.slice(0, 3).map((a) => a.fromEmail || a.from_email).filter(Boolean).join(", ")}${senders.length > 3 ? " …" : ""}`
@@ -1285,6 +1415,16 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, client
             action="Modify Settings"
             onClick={() => setModal("settings")}
           />
+          <div className="border-t border-slate-100" />
+          <SetupRow
+            done={!!infraAppliedAt}
+            title="Private Infrastructure"
+            subtitle={infra === "none"
+              ? "Shared sending infrastructure"
+              : `${privateInfraLabel(infra)}${infraAppliedAt ? " — applied in Smartlead" : " — not yet applied in Smartlead"}`}
+            action="Choose Infrastructure"
+            onClick={() => setModal("infra")}
+          />
         </div>
       </div>
 
@@ -1292,6 +1432,21 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, client
         <GhostBtn onClick={onBack}><ArrowLeft size={14} /> Back</GhostBtn>
         <PrimaryBtn onClick={onNext} disabled={!setupDone.sender}>Save & Next <ChevronRight size={15} /></PrimaryBtn>
       </BottomBar>
+
+      {modal === "infra" && (
+        <Modal title="Private Infrastructure" onClose={() => setModal(null)} wide>
+          <PrivateInfraPicker
+            value={infra}
+            smartleadCampaignId={smartleadCampaignId}
+            appliedAt={infraAppliedAt}
+            onChange={(v) => { setInfra(v); void saveInfra(v, infraAppliedAt); setSetupDone((p) => ({ ...p, infra: true })); onDirty?.(); }}
+            onApplied={(yes) => {
+              const at = yes ? new Date().toISOString() : null;
+              setInfraAppliedAt(at); void saveInfra(infra, at); onDirty?.();
+            }}
+          />
+        </Modal>
+      )}
 
       {modal === "sender" && (
         <Modal title="Choose Sender Accounts" onClose={() => setModal(null)} wide>
@@ -1838,6 +1993,7 @@ function SettingRow({ title, sub, checked, onChange }: { title: string; sub?: st
 
 function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId, actorEmail, name, seqSteps, importedLeads, isRunning, dirty }: { smartleadCampaignId: number; localCampaignId?: string; actorEmail: string; name: string; seqSteps: SeqStep[]; importedLeads: ReviewLead[]; isRunning?: boolean; dirty?: boolean; onBack: () => void; onDone: () => void }) {
   const [fetchedLeads, setFetchedLeads] = useState<ReviewLead[]>([]);
+  const [infra, setInfra] = useState<{ choice: PrivateInfra; appliedAt: string | null }>({ choice: "none", appliedAt: null });
   const [loading, setLoading] = useState(importedLeads.length === 0);
   const [selectedEmail, setSelectedEmail] = useState<string>(importedLeads[0]?.email || "");
   const [stepIdx, setStepIdx] = useState(0);
@@ -1868,6 +2024,25 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
     })();
     return () => { cancelled = true; };
   }, [smartleadCampaignId, actorEmail, importedLeads.length]);
+
+  // The infrastructure decision, so the launch confirm can point out that it was chosen
+  // but never switched on — the one moment where that gap actually costs something.
+  useEffect(() => {
+    if (!localCampaignId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        // metrics=0: this endpoint otherwise pulls Smartlead analytics and sequences, which is a
+        // lot of work — and a Smartlead call — to read one recorded string.
+        const res = await fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}?metrics=0`, { cache: "no-store" });
+        if (!res.ok) return;
+        const d = await res.json();
+        const c = d.campaign || d;
+        if (!cancelled && c) setInfra({ choice: (c.privateInfra as PrivateInfra) || "none", appliedAt: c.privateInfraAppliedAt || null });
+      } catch { /* the reminder simply does not appear */ }
+    })();
+    return () => { cancelled = true; };
+  }, [localCampaignId]);
 
   const leads = importedLeads.length > 0 ? importedLeads : fetchedLeads;
   const steps = seqSteps;
@@ -2041,6 +2216,16 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
                 </p>
               </div>
             </div>
+            {infra.choice !== "none" && !infra.appliedAt && (
+              <div className="mx-6 mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 flex items-start gap-2">
+                <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
+                <p className="text-[12px] text-amber-900 leading-relaxed">
+                  This campaign is marked for <b>{privateInfraLabel(infra.choice)}</b>, but nobody has
+                  confirmed it was switched on in Smartlead. It will send on shared infrastructure
+                  until that is done there.
+                </p>
+              </div>
+            )}
             <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
               <button onClick={() => setConfirmOpen(false)} className="px-4 py-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-200/60 rounded-lg">Cancel</button>
               <button onClick={() => void doUpdate()} className="inline-flex items-center gap-1.5 px-5 py-2 text-[13px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"><Zap size={14} /> {isRunning ? "Update Campaign" : "Start Campaign"}</button>
