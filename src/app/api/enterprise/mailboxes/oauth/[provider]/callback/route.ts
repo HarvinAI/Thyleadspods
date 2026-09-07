@@ -39,9 +39,27 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
     return back("That sign-in has expired. Start again from Mailboxes.", false);
   }
 
-  let meta: { actor?: string; companyId?: string; fromEmail?: string; fromName?: string } = {};
+  let meta: { actor?: string; companyId?: string; fromEmail?: string; fromName?: string; adminConsent?: boolean; tenant?: string } = {};
   try { meta = JSON.parse(pending.meta || "{}"); } catch { /* falls through to the guard below */ }
   const companyId = String(meta.companyId || "");
+
+  /**
+   * Org-wide approval: nothing is attached, the point was the consent itself.
+   *
+   * The code is still redeemed rather than discarded, because a code that redeems is the
+   * only proof the grant actually landed — the consent screen looking right is not the
+   * same as it having worked. The tokens are then dropped: this trip authorised the app
+   * for the tenant, it did not claim anybody's mailbox.
+   */
+  if (meta.adminConsent) {
+    try {
+      await exchangeCode(p, code);
+    } catch (e) {
+      return back(e instanceof Error ? e.message : "Approval did not complete.", false);
+    }
+    return back(`${meta.tenant || "Your organisation"} has approved sending. Mailboxes in it can now be connected.`, true);
+  }
+
   const fromEmail = String(meta.fromEmail || pending.email || "").toLowerCase();
   if (!companyId || !fromEmail) return back("That sign-in is missing its mailbox.", false);
 

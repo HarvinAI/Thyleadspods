@@ -25,13 +25,33 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pro
   const actor = String(body.actor || "").toLowerCase().trim();
   const fromEmail = String(body.fromEmail || "").toLowerCase().trim();
   const fromName = String(body.fromName || "").trim();
+  /**
+   * Approve the app for a whole tenant instead of attaching one mailbox.
+   *
+   * Work tenants routinely disable user consent, so the first SDR to try gets "Need admin
+   * approval" and stops. An admin runs this once for the tenant and every mailbox in it
+   * connects normally afterwards. It is a separate trip on purpose: the person who can
+   * approve is usually not the person whose mailbox is being attached, and conflating them
+   * is what makes the admin sign in and accidentally connect their OWN mailbox.
+   */
+  const adminConsent = body.adminConsent === true;
+  // Which directory to approve for. The common endpoint cannot grant org-wide consent
+  // because it does not know which organisation is being spoken for.
+  const tenant = String(body.tenant || "").trim();
 
   const ent = await enterpriseActor(actor);
   if (!ent) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (ent.entRole === "ae") {
     return NextResponse.json({ error: "Account executives do not send campaigns" }, { status: 403 });
   }
-  if (!fromEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail)) {
+  if (adminConsent) {
+    if (ent.entRole !== "ent_admin") {
+      return NextResponse.json({ error: "Only the head of sales can approve the app for your organisation" }, { status: 403 });
+    }
+    if (!tenant) {
+      return NextResponse.json({ error: "Which organisation? Pass its tenant domain or id." }, { status: 400 });
+    }
+  } else if (!fromEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail)) {
     return NextResponse.json({ error: "Enter the mailbox address first" }, { status: 400 });
   }
 
@@ -48,20 +68,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pro
   await connectDB();
   const state = crypto.randomBytes(24).toString("base64url");
   // Reusing the challenge store: same lifetime, same single-use semantics, same cleanup.
-  await OtpModel.deleteMany({ email: fromEmail, type: "mailbox-oauth" });
+  const stateKey = adminConsent ? `admin-consent:${tenant}` : fromEmail;
+  await OtpModel.deleteMany({ email: stateKey, type: "mailbox-oauth" });
   // The model is strict:false so the pending consent can carry its context; the cast is
   // only to tell TypeScript what Mongoose already allows.
   await OtpModel.create({
-    email: fromEmail,
+    email: stateKey,
     otp: crypto.randomBytes(4).toString("hex"),
     type: "mailbox-oauth",
     token: state,
     attempts: 0,
     expiresAt: new Date(Date.now() + 10 * 60 * 1000),
-    meta: JSON.stringify({ actor, companyId: ent.companyId, fromEmail, fromName, provider: p }),
+    meta: JSON.stringify({ actor, companyId: ent.companyId, fromEmail, fromName, provider: p, adminConsent, tenant }),
   } as Record<string, unknown>);
 
   // login_hint sends the SDR straight to the right account rather than an account picker
   // that they can, and do, get wrong.
-  return NextResponse.json({ url: consentUrl(p, state, fromEmail) });
+  return NextResponse.json({
+    url: adminConsent ? consentUrl(p, state, "", tenant) : consentUrl(p, state, fromEmail),
+  });
 }

@@ -26,8 +26,14 @@ export function redirectUri(p: MailProvider): string {
   return `${appUrl()}${PROVIDERS[p].callbackPath}`;
 }
 
-/** Where to send the SDR to grant access. `state` is the caller's to verify on return. */
-export function consentUrl(p: MailProvider, state: string, loginHint?: string): string {
+/**
+ * Where to send someone to grant access. `state` is the caller's to verify on return.
+ *
+ * `tenant` names the directory being spoken for. The common endpoint deliberately cannot
+ * grant consent for an organisation, because it has no idea which one is meant — so
+ * org-wide approval has to be addressed to a specific tenant.
+ */
+export function consentUrl(p: MailProvider, state: string, loginHint?: string, tenant?: string): string {
   const spec = PROVIDERS[p];
   const q = new URLSearchParams({
     client_id: (process.env[spec.clientIdEnv] || "").trim(),
@@ -38,13 +44,19 @@ export function consentUrl(p: MailProvider, state: string, loginHint?: string): 
     state,
   });
   if (loginHint) q.set("login_hint", loginHint);
+  // Forces the account picker, so an admin who is already signed in as somebody else is
+  // not silently consented as the wrong identity.
+  if (tenant) q.set("prompt", "select_account");
   if (p === "google") {
     // Google only returns a refresh token when both are set, and silently omits it on a
     // repeat consent otherwise — which fails much later, at the first token refresh.
     q.set("access_type", "offline");
     q.set("prompt", "consent");
   }
-  return `${spec.authorizeUrl}?${q.toString()}`;
+  const base = tenant
+    ? spec.authorizeUrl.replace("/common/", `/${encodeURIComponent(tenant)}/`)
+    : spec.authorizeUrl;
+  return `${base}?${q.toString()}`;
 }
 
 type TokenResponse = {
