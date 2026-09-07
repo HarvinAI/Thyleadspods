@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Users, Loader2, ExternalLink, AlertTriangle, Inbox as InboxIcon, Megaphone, BarChart3 } from "lucide-react";
+import { Users, Loader2, AlertTriangle, Inbox as InboxIcon, Megaphone, BarChart3 } from "lucide-react";
 
 type Section = "campaigns" | "inbox" | "reports" | "accounts" | "infra" | "templates";
 
@@ -17,12 +17,14 @@ function str(o: Record<string, unknown> | undefined, keys: string[]): string {
   return "";
 }
 
-const SECTION_META: Record<Section, { title: string; Icon: typeof Megaphone; endpoint?: string; note: string }> = {
+const SECTION_META: Record<Section, { title: string; Icon: typeof Megaphone; endpoint?: string; resource?: "senders" | "lists"; note: string }> = {
   campaigns: { title: "LinkedIn Campaigns", Icon: Megaphone, endpoint: "campaigns", note: "Live LinkedIn outreach campaigns." },
   inbox: { title: "LinkedIn Inbox", Icon: InboxIcon, endpoint: "inbox", note: "LinkedIn conversations across your connected sender accounts." },
   reports: { title: "LinkedIn Performance", Icon: BarChart3, endpoint: "stats", note: "Aggregate LinkedIn outreach stats." },
-  accounts: { title: "LinkedIn Lists", Icon: Users, endpoint: undefined, note: "Lead lists are managed on the LinkedIn platform." },
-  infra: { title: "LinkedIn Sender Accounts", Icon: Users, endpoint: undefined, note: "Connected LinkedIn sender accounts are managed on the LinkedIn platform." },
+  accounts: { title: "LinkedIn Lists", Icon: Users, resource: "lists", note: "Lead lists and how many people are on each." },
+  infra: { title: "LinkedIn Sender Accounts", Icon: Users, resource: "senders", note: "The accounts your LinkedIn outreach sends from." },
+  // Sequences are the one thing the API genuinely does not expose — they live inside a
+  // campaign and there is no endpoint for their steps.
   templates: { title: "LinkedIn Sequences", Icon: Users, endpoint: undefined, note: "Message sequences live inside each LinkedIn campaign." },
 };
 
@@ -30,6 +32,9 @@ export function HeyReachPanel({ section, actorEmail }: { section: Section; actor
   const meta = SECTION_META[section];
   const [status, setStatus] = useState<Status | null>(null);
   const [data, setData] = useState<{ items?: unknown[]; stats?: Record<string, unknown> | null; error?: string } | null>(null);
+  type Sender = { id: number; name: string; email: string; isActive: boolean; authIsValid: boolean; activeCampaigns: number; profileUrl: string };
+  type ListRow = { id: number; name: string; count: number };
+  const [resources, setResources] = useState<{ senders: Sender[]; lists: ListRow[] } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -45,6 +50,11 @@ export function HeyReachPanel({ section, actorEmail }: { section: Section; actor
           const j = await r.json();
           if (!cancelled) setData(j);
         }
+        if (s.configured && s.connected && meta.resource) {
+          const r = await fetch(`/api/heyreach/resources?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+          const j = await r.json();
+          if (!cancelled) setResources({ senders: j.senders || [], lists: j.lists || [] });
+        }
       } catch {
         if (!cancelled) setStatus({ configured: false, connected: false });
       } finally {
@@ -52,7 +62,7 @@ export function HeyReachPanel({ section, actorEmail }: { section: Section; actor
       }
     })();
     return () => { cancelled = true; };
-  }, [section, actorEmail, meta.endpoint]);
+  }, [section, actorEmail, meta.endpoint, meta.resource]);
 
   const Icon = meta.Icon;
   const Shell = ({ children }: { children: React.ReactNode }) => (
@@ -87,10 +97,77 @@ export function HeyReachPanel({ section, actorEmail }: { section: Section; actor
     return <Shell><div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-[12.5px] text-rose-700">The LinkedIn API key is set but the connection check failed. Verify the key on the LinkedIn platform → Settings → API.</div></Shell>;
   }
 
+  // The sender accounts the outreach goes out from — read from the API rather than
+  // pointing somebody at another product and hoping they find it.
+  if (meta.resource === "senders") {
+    const senders = resources?.senders || [];
+    if (senders.length === 0) return <Shell><p className="text-[12.5px] text-slate-400">No LinkedIn sender accounts connected yet.</p></Shell>;
+    const broken = senders.filter((a) => !a.authIsValid).length;
+    return (
+      <Shell>
+        <div className="flex items-center gap-2 mb-3 flex-wrap">
+          <span className="text-[11.5px] font-semibold text-slate-600">{senders.length} account{senders.length === 1 ? "" : "s"}</span>
+          <span className="text-[11.5px] text-slate-400">·</span>
+          <span className="text-[11.5px] text-emerald-700">{senders.filter((a) => a.isActive).length} active</span>
+          {broken > 0 && (
+            <span className="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-full px-2 py-0.5">
+              {broken} need re-authentication
+            </span>
+          )}
+        </div>
+        <ul className="divide-y divide-slate-100">
+          {senders.map((a) => (
+            <li key={a.id} className="py-2.5 flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-full bg-[#0a66c2]/10 text-[#0a66c2] flex items-center justify-center text-[11px] font-bold shrink-0">
+                {(a.name || "?").charAt(0).toUpperCase()}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold text-slate-900 truncate">{a.name}</p>
+                {a.email && <p className="text-[11.5px] text-slate-500 truncate">{a.email}</p>}
+              </div>
+              {a.activeCampaigns > 0 && (
+                <span className="text-[11px] text-slate-500 tabular-nums shrink-0">{a.activeCampaigns} campaign{a.activeCampaigns === 1 ? "" : "s"}</span>
+              )}
+              <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${
+                !a.authIsValid ? "bg-rose-50 text-rose-700" : a.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
+              }`}>
+                {!a.authIsValid ? "Re-auth" : a.isActive ? "Active" : "Paused"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Shell>
+    );
+  }
+
+  if (meta.resource === "lists") {
+    const lists = resources?.lists || [];
+    if (lists.length === 0) return <Shell><p className="text-[12.5px] text-slate-400">No LinkedIn lead lists yet.</p></Shell>;
+    const total = lists.reduce((n, l) => n + (l.count || 0), 0);
+    return (
+      <Shell>
+        <p className="text-[11.5px] font-semibold text-slate-600 mb-3">
+          {lists.length} list{lists.length === 1 ? "" : "s"} · {total.toLocaleString()} lead{total === 1 ? "" : "s"}
+        </p>
+        <ul className="divide-y divide-slate-100">
+          {lists.map((l) => (
+            <li key={l.id} className="py-2.5 flex items-center justify-between gap-3">
+              <p className="text-[13px] font-medium text-slate-800 truncate">{l.name}</p>
+              <span className="text-[12px] text-slate-500 tabular-nums shrink-0">{(l.count || 0).toLocaleString()}</span>
+            </li>
+          ))}
+        </ul>
+      </Shell>
+    );
+  }
+
   if (!meta.endpoint) {
     return (
       <Shell>
-        <a href="https://app.heyreach.io" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0a66c2] hover:underline">Open the LinkedIn platform <ExternalLink size={12} /></a>
+        <p className="text-[12.5px] text-slate-400">
+          A campaign carries its own sequence, and the steps aren&apos;t exposed through the API —
+          open a campaign from <span className="font-semibold text-slate-600">LinkedIn Campaigns</span> to see or change them.
+        </p>
       </Shell>
     );
   }
