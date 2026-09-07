@@ -1,21 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/mongodb";
-import UserModel from "@/lib/models/user";
-import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { addLeadsToCampaign, fetchCampaignLeads, type SmartleadLeadInput } from "@/lib/smartlead";
 import { canActorWriteCampaign } from "@/lib/campaign-access";
 import { seedEnrolments } from "@/lib/execution/enrolment";
 import { filterSuppressed } from "@/lib/execution/suppression";
 import { harvinCampaignFor } from "@/lib/execution/spec-writer";
-
-async function actorRole(email: string): Promise<string> {
-  if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
-  const e = (email || "").toLowerCase().trim();
-  if (!e) return "";
-  await connectDB();
-  const u = await UserModel.findOne({ email: e }).select("role").lean<{ role?: string }>();
-  return u?.role || "";
-}
 
 function isEmail(s: unknown): s is string {
   return typeof s === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
@@ -51,8 +39,7 @@ function normalizeLeads(raw: unknown): SmartleadLeadInput[] {
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const actor = req.nextUrl.searchParams.get("actor") || "";
-  const role = await actorRole(actor);
-  if (!["superadmin", "admin", "pod"].includes(role) && !(await canActorWriteCampaign(actor, id))) {
+  if (!(await canActorWriteCampaign(actor, id))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const limit = Number(req.nextUrl.searchParams.get("limit")) || 100;
@@ -69,8 +56,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
   const actor = (body.actor as string) || "";
-  const role = await actorRole(actor);
-  if (!["superadmin", "admin", "pod"].includes(role) && !(await canActorWriteCampaign(actor, id))) {
+  if (!(await canActorWriteCampaign(actor, id))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const leads = normalizeLeads(body.leads);
