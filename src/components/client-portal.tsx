@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
-import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen, Phone as PhoneIcon } from "lucide-react";
+import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen, Phone as PhoneIcon, Download } from "lucide-react";
 import { isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
+import { downloadCsv } from "@/lib/csv-download";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import CompanyAvatar from "@/components/company-avatar";
 import { effectivePortalTabs, PORTAL_TAB_LABELS, type PortalTab } from "@/lib/data-types";
@@ -1954,6 +1955,42 @@ function DashboardView({
 
   const filtersAreActive = statusFilter !== "all" || monthFilter !== "all" || search.trim() !== "";
 
+  /**
+   * Take the table away as a spreadsheet.
+   *
+   * The columns are read off the table the client is looking at rather than declared
+   * separately, so a filtered view exports what it shows and the two can never drift into
+   * disagreeing about what "Source" or the rep column means. Whichever table is on screen
+   * is the one that leaves — drop-offs included, since those rows are only reachable there.
+   */
+  function exportMeetings() {
+    const rows = tableFlipped ? dropoffFiltered : allFiltered;
+    const headers = [
+      "Month", "Meeting Date", "Meeting Time", "Company Name", "Geo", "Thyleads Rep",
+      isPazo ? "Pazo Rep" : "Account Manager", "Source", "Status", "Meeting Link",
+      "Contact Name", "Contact Title", "Contact Email", "Contact Number",
+    ];
+    const body = rows.map((m) => [
+      m.month || "",
+      m.meetingDate || "",
+      m.meetingTime || "",
+      m.companyName || "",
+      m.geo || "",
+      m.salesRep || "",
+      m.accountManager || "",
+      OUTREACH_STATUS_LABELS[(m.outreachStatus ?? "email") as OutreachStatus] || "Email",
+      (statusStyle[m.meetingStatus] || statusStyle.pipeline).label,
+      m.meetingLink || "",
+      m.contactName || "",
+      m.contactTitle || "",
+      m.contactEmail || "",
+      m.contactNumber || "",
+    ]);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const what = tableFlipped ? "dropoffs" : "meetings";
+    downloadCsv([headers, ...body], `${(clientName || "client").replace(/\s+/g, "_")}_${what}_${stamp}.csv`);
+  }
+
   // ── Redesigned dashboard metrics (month-over-month) ──
   const dateMs = (m: ClientDetail) => Date.parse(m.meetingDate || "");
   const thisMonthStart = new Date(currentYear, now.getMonth(), 1).getTime();
@@ -2160,6 +2197,15 @@ function DashboardView({
               title={tableFlipped ? "Show all meetings" : "Show Not Interested / No Show drop-offs"}
             >
               <RefreshCw size={12} /> {tableFlipped ? "All meetings" : `Drop-offs (${dropoffFiltered.length})`}
+            </button>
+            <button
+              type="button"
+              onClick={exportMeetings}
+              disabled={(tableFlipped ? dropoffFiltered : allFiltered).length === 0}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-semibold text-slate-600 hover:text-[#6800FF] hover:border-[#6800FF]/40 disabled:opacity-40 disabled:hover:text-slate-600 disabled:hover:border-slate-200 shadow-sm transition-colors"
+              title="Download these rows as a CSV"
+            >
+              <Download size={12} /> Export
             </button>
           </div>
         </div>
