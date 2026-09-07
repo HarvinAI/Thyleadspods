@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Mail, Loader2, Plus, Trash2, ShieldCheck, Clock, X, AlertTriangle } from "lucide-react";
+import { Mail, Loader2, Plus, Trash2, ShieldCheck, Clock, X, AlertTriangle, Plug, Zap } from "lucide-react";
 
 type Row = {
   id: string;
@@ -11,7 +11,11 @@ type Row = {
   verified: boolean;
   isPrimary: boolean;
   createdAt: string | null;
+  connected: boolean;
+  platformError: string;
 };
+
+type Preset = { label: string; smtpHost: string; smtpPort: number; smtpPortType: "TLS" | "SSL"; imapHost: string; imapPort: number; needsAppPassword?: boolean; help?: string };
 
 /**
  * The addresses a company sends from.
@@ -34,6 +38,12 @@ export function EnterpriseMailboxes({ actorEmail }: { actorEmail: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [flash, setFlash] = useState("");
+  // The address being connected to the sending platform, and what it needs to get there.
+  const [connecting, setConnecting] = useState<Row | null>(null);
+  const [preset, setPreset] = useState<Preset | null>(null);
+  const [pw, setPw] = useState("");
+  const [smtpHost, setSmtpHost] = useState("");
+  const [imapHost, setImapHost] = useState("");
 
   const load = useCallback(async () => {
     if (!actorEmail) return;
@@ -94,7 +104,37 @@ export function EnterpriseMailboxes({ actorEmail }: { actorEmail: string }) {
     return window.confirm(`Stop sending from ${row.fromEmail}?\n\nIt is removed from this workspace only — the mailbox itself is untouched.`);
   }
 
+  async function openConnect(row: Row) {
+    setConnecting(row); setPw(""); setErr(""); setFlash("");
+    try {
+      const r = await fetch(`/api/enterprise/mailboxes/connect?actor=${encodeURIComponent(actorEmail)}&email=${encodeURIComponent(row.fromEmail)}`, { cache: "no-store" });
+      const j = await r.json();
+      if (j.preset) { setPreset(j.preset); setSmtpHost(j.preset.smtpHost || ""); setImapHost(j.preset.imapHost || ""); }
+    } catch { /* the fields simply start empty */ }
+  }
+
+  async function doConnect() {
+    if (!connecting) return;
+    setBusy(true); setErr("");
+    try {
+      const r = await fetch("/api/enterprise/mailboxes/connect", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          actor: actorEmail, id: connecting.id, password: pw,
+          smtpHost, imapHost,
+          smtpPort: preset?.smtpPort, imapPort: preset?.imapPort, smtpPortType: preset?.smtpPortType,
+        }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErr(j.error || "Could not connect that mailbox"); return; }
+      setConnecting(null); setPw("");
+      await load();
+    } catch { setErr("Network error"); }
+    finally { setBusy(false); }
+  }
+
   const verified = rows.filter((r) => r.verified).length;
+  const live = rows.filter((r) => r.connected).length;
 
   return (
     <section className="bg-white border border-slate-200 rounded-2xl shadow-sm">
@@ -104,7 +144,7 @@ export function EnterpriseMailboxes({ actorEmail }: { actorEmail: string }) {
           <div>
             <h3 className="text-[15px] font-bold text-slate-900">Sending Addresses</h3>
             <p className="text-[11.5px] text-slate-500">
-              {loading ? "Loading…" : `${verified} connected${rows.length > verified ? ` · ${rows.length - verified} pending` : ""}`}
+              {loading ? "Loading…" : `${live} sending${verified > live ? ` · ${verified - live} verified, not connected` : ""}${rows.length > verified ? ` · ${rows.length - verified} awaiting code` : ""}`}
               {showsOwner ? " · across the team" : ""}
             </p>
           </div>
@@ -198,14 +238,31 @@ export function EnterpriseMailboxes({ actorEmail }: { actorEmail: string }) {
                   ) : null}
                 </p>
               </div>
-              {m.verified ? (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 rounded px-1.5 py-0.5 shrink-0">
-                  <ShieldCheck size={10} /> Connected
-                </span>
-              ) : (
+              {!m.verified ? (
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 rounded px-1.5 py-0.5 shrink-0">
                   <Clock size={10} /> Awaiting code
                 </span>
+              ) : m.connected ? (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 rounded px-1.5 py-0.5 shrink-0" title="Registered with the sending platform — campaigns can send from this address">
+                  <Zap size={10} /> Sending
+                </span>
+              ) : (
+                <>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-600 bg-slate-100 rounded px-1.5 py-0.5 shrink-0" title="You own this address, but the platform cannot send from it yet">
+                    <ShieldCheck size={10} /> Verified
+                  </span>
+                  {canAdd && (
+                    <button
+                      onClick={() => void openConnect(m)}
+                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-white bg-[var(--primary)] hover:opacity-90 rounded-md shrink-0"
+                    >
+                      <Plug size={11} /> Connect
+                    </button>
+                  )}
+                </>
+              )}
+              {m.platformError && !m.connected && (
+                <span title={m.platformError} className="text-[10px] text-rose-600 shrink-0 max-w-[160px] truncate">{m.platformError}</span>
               )}
               {canAdd && !m.isPrimary && (
                 <button onClick={() => void remove(m)} disabled={busy}
@@ -217,6 +274,65 @@ export function EnterpriseMailboxes({ actorEmail }: { actorEmail: string }) {
             </li>
           ))}
         </ul>
+      )}
+      {connecting && (
+        <>
+          <div className="fixed inset-0 z-[70] bg-black/40" onClick={() => setConnecting(null)} />
+          <div className="fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
+              <div>
+                <h4 className="text-[15px] font-bold text-slate-900">Connect for sending</h4>
+                <p className="text-[11.5px] text-slate-500 mt-0.5 font-mono">{connecting.fromEmail}</p>
+              </div>
+              <button onClick={() => setConnecting(null)} className="p-1 rounded text-slate-400 hover:text-slate-700"><X size={15} /></button>
+            </div>
+
+            <div className="px-5 py-4 space-y-3">
+              <p className="text-[12px] text-slate-600">
+                The sending platform signs in to this mailbox to send, so it needs the password.
+                {preset?.label ? <> We recognised <span className="font-semibold">{preset.label}</span> and filled in the servers.</> : null}
+              </p>
+              {preset?.needsAppPassword && preset.help && (
+                <p className="text-[11.5px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{preset.help}</p>
+              )}
+
+              <div>
+                <label className="text-[11px] font-medium text-slate-600">Mailbox password</label>
+                <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="off"
+                  placeholder={preset?.needsAppPassword ? "App password" : "Password"}
+                  className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded-lg text-[13px] focus:outline-none focus:border-[var(--primary)]" />
+                <p className="text-[10.5px] text-slate-400 mt-1">Passed straight to the sending platform and never stored here.</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600">SMTP host</label>
+                  <input value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} placeholder="smtp.example.com"
+                    className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded-lg text-[12.5px] font-mono focus:outline-none focus:border-[var(--primary)]" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600">IMAP host</label>
+                  <input value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="imap.example.com"
+                    className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded-lg text-[12.5px] font-mono focus:outline-none focus:border-[var(--primary)]" />
+                </div>
+              </div>
+              {preset && (
+                <p className="text-[10.5px] text-slate-400">
+                  Ports {preset.smtpPort} ({preset.smtpPortType}) for sending, {preset.imapPort} for reading replies.
+                </p>
+              )}
+              {err && <p className="text-[11.5px] text-rose-600 inline-flex items-start gap-1.5"><AlertTriangle size={12} className="mt-0.5 shrink-0" /> {err}</p>}
+            </div>
+
+            <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button onClick={() => setConnecting(null)} className="px-3.5 py-2 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-200/60 rounded-lg">Cancel</button>
+              <button onClick={() => void doConnect()} disabled={busy || !pw || !smtpHost || !imapHost}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[var(--primary)] hover:opacity-90 rounded-lg disabled:opacity-40">
+                {busy ? <Loader2 size={13} className="animate-spin" /> : <Plug size={13} />} Connect
+              </button>
+            </div>
+          </div>
+        </>
       )}
     </section>
   );

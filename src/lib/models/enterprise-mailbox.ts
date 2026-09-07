@@ -33,6 +33,25 @@ const EnterpriseMailboxSchema = new Schema({
   verifiedAt: { type: Date, default: null },
   /** Whose login this address IS, when the SDR attached their own — not an extra seat. */
   isPrimary: { type: Boolean, default: false },
+  /**
+   * The sending platform's id for this address, once it has been registered there.
+   *
+   * Present means campaigns can actually send from it. Absent means we know the person
+   * owns the address and nothing more — which is worth showing as its own state, because
+   * "verified" and "able to send" are different things and conflating them would leave
+   * somebody wondering why their campaign has no sender.
+   *
+   * The mailbox PASSWORD is deliberately not here. It is passed through to the platform at
+   * connect time and dropped; that is where every other mailbox's credentials already
+   * live, and a second copy would be somewhere else to leak from without enabling anything.
+   */
+  platformAccountId: { type: Number, default: null },
+  platformConnectedAt: { type: Date, default: null },
+  platformError: { type: String, default: "" },
+  smtpHost: { type: String, default: "" },
+  smtpPort: { type: Number, default: 0 },
+  imapHost: { type: String, default: "" },
+  imapPort: { type: Number, default: 0 },
   addedBy: { type: String, default: "" },
 }, { timestamps: true });
 

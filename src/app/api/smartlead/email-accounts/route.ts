@@ -33,7 +33,10 @@ export async function GET(req: NextRequest) {
   if (ent) {
     const { rows } = await listMailboxes(actor);
     return NextResponse.json({
-      accounts: rows.filter((m) => m.verified).map((m) => ({
+      // Only addresses the platform can actually sign in to. A verified-but-unconnected
+      // one is an address we know they own and nothing more — offering it as a sender
+      // would build a campaign that has no way to send.
+      accounts: rows.filter((m) => m.connected).map((m) => ({
         id: m.id,
         from_email: m.fromEmail,
         from_name: m.fromName || m.fromEmail,

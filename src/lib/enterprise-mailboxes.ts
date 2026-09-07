@@ -27,6 +27,9 @@ export type MailboxRow = {
   verified: boolean;
   isPrimary: boolean;
   createdAt: string | null;
+  /** Registered with the sending platform, so a campaign can actually send from it. */
+  connected: boolean;
+  platformError: string;
 };
 
 export async function listMailboxes(actorEmail: string): Promise<{ actor: EnterpriseActor | null; rows: MailboxRow[] }> {
@@ -39,6 +42,7 @@ export async function listMailboxes(actorEmail: string): Promise<{ actor: Enterp
   const docs = await EnterpriseMailbox.find(filter).sort({ isPrimary: -1, createdAt: 1 }).lean<Array<{
     _id: { toString(): string }; fromEmail?: string; fromName?: string; ownerEmail?: string;
     verifiedAt?: Date | null; isPrimary?: boolean; createdAt?: Date;
+    platformAccountId?: number | null; platformError?: string;
   }>>();
 
   return {
@@ -51,6 +55,8 @@ export async function listMailboxes(actorEmail: string): Promise<{ actor: Enterp
       verified: !!d.verifiedAt,
       isPrimary: !!d.isPrimary,
       createdAt: d.createdAt ? new Date(d.createdAt).toISOString() : null,
+      connected: !!d.platformAccountId,
+      platformError: d.platformError || "",
     })),
   };
 }

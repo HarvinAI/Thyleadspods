@@ -1715,6 +1715,71 @@ function reconnectRefusal(json: unknown): string {
   return RECONNECT_REFUSALS.some((re) => re.test(msg)) ? msg : "";
 }
 
+/**
+ * Register a sending address with the platform so campaigns can actually send from it.
+ *
+ * POST /email-accounts/save requires real mailbox credentials — username, password,
+ * smtp_host/port and imap_host/port — because the platform has to log in and send. Proving
+ * somebody owns an address (which is what our own code-to-the-address check does) is a
+ * different question and does not answer this one, so the credentials have to be supplied.
+ *
+ * The password is passed straight through and never stored on our side: the platform is
+ * where mailbox credentials already live for every other account, and holding a second
+ * copy would add a place to leak from without adding a capability.
+ */
+export type SaveEmailAccountInput = {
+  fromName: string;
+  fromEmail: string;
+  username: string;
+  password: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpPortType?: "TLS" | "SSL";
+  imapHost: string;
+  imapPort: number;
+  maxEmailPerDay?: number;
+  warmupEnabled?: boolean;
+  warmupPerDay?: number;
+  dailyRampup?: number;
+};
+
+export async function saveEmailAccountToSmartlead(input: SaveEmailAccountInput): Promise<{ id: number | null; raw: unknown }> {
+  const body: Record<string, unknown> = {
+    from_name: input.fromName || input.fromEmail,
+    from_email: input.fromEmail,
+    // user_name, not username. The published docs say "username"; the API rejects that and
+    // asks for user_name, which only a real call reveals.
+    user_name: input.username || input.fromEmail,
+    password: input.password,
+    smtp_host: input.smtpHost,
+    smtp_port: Number(input.smtpPort),
+    // smtp_port_type is documented as required and is in fact REJECTED — "not allowed".
+    // The port itself carries the intent (587 submission, 465 implicit TLS).
+    imap_host: input.imapHost,
+    imap_port: Number(input.imapPort),
+  };
+  if (input.maxEmailPerDay) body.max_email_per_day = Number(input.maxEmailPerDay);
+
+  // warmup_enabled is required, which the published docs do not mention — the API asks for
+  // it. Warmup is on by default because a brand-new sending address that starts at full
+  // volume is the fastest way to get a domain filtered; the ramp mirrors the defaults the
+  // mailbox screens already assume.
+  body.warmup_enabled = input.warmupEnabled !== false;
+  body.total_warmup_per_day = Number(input.warmupPerDay) || 40;
+  body.daily_rampup = Number(input.dailyRampup) || 3;
+
+  const res = await smartleadPost<Record<string, unknown>>("/email-accounts/save", body);
+  // The id comes back under a few different names depending on create vs update.
+  const raw = res as Record<string, unknown>;
+  const nested = (raw?.data || raw?.emailAccount || {}) as Record<string, unknown>;
+  const idish = raw?.id ?? raw?.emailAccountId ?? raw?.email_account_id ?? nested?.id;
+  const id = Number(idish);
+  await invalidateSmartleadCache(ALL_ACCOUNTS_PATH).catch(() => undefined);
+  responseCache.delete(ALL_ACCOUNTS_PATH);
+  inFlight.delete(ALL_ACCOUNTS_PATH);
+  return { id: Number.isFinite(id) && id > 0 ? id : null, raw: res };
+}
+
 export async function unblockEmailAccount(emailAccountId: number | string): Promise<{ ok: true; via: string; message?: string; raw?: unknown }> {
   const numericId = Number(emailAccountId);
   const attempts: Array<{ path: string; body: unknown; label: string }> = [
