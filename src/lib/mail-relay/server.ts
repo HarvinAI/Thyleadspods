@@ -113,6 +113,7 @@ async function upstreamToken(m: NonNullable<Awaited<ReturnType<MailboxLookup>>>)
 
 async function connectSmtpUpstream(spec: { host: string; port: number }, user: string, token: string): Promise<net.Socket> {
   const plain = net.connect({ host: spec.host, port: spec.port });
+  plain.on("error", () => plain.destroy());
   await new Promise<void>((res, rej) => {
     plain.once("connect", () => res());
     plain.once("error", rej);
@@ -135,6 +136,7 @@ async function connectSmtpUpstream(spec: { host: string; port: number }, user: s
   r.stop();
 
   const secure = tls.connect({ socket: plain, servername: spec.host });
+  secure.on("error", () => secure.destroy());
   await new Promise<void>((res, rej) => {
     secure.once("secureConnect", () => res());
     secure.once("error", rej);
@@ -188,6 +190,7 @@ async function handleSmtp(client: net.Socket, opts: RelayOptions) {
         say("220 Ready to start TLS");
         r.stop();
         const upgraded = new tls.TLSSocket(sock, { isServer: true, key: tlsOpts.key, cert: tlsOpts.cert });
+        upgraded.on("error", () => upgraded.destroy());
         await new Promise<void>((res) => upgraded.once("secure", () => res()));
         sock = upgraded;
         r = lineReader(sock);
@@ -254,6 +257,7 @@ async function handleSmtp(client: net.Socket, opts: RelayOptions) {
 
 async function connectImapUpstream(spec: { host: string; port: number }, user: string, token: string): Promise<tls.TLSSocket> {
   const sock = tls.connect({ host: spec.host, port: spec.port, servername: spec.host });
+  sock.on("error", () => sock.destroy());
   await new Promise<void>((res, rej) => {
     sock.once("secureConnect", () => res());
     sock.once("error", rej);
@@ -357,12 +361,27 @@ export function startRelay(opts: RelayOptions): { smtp: net.Server; imap: net.Se
   const imapPort = opts.imapPort ?? Number(process.env.MAIL_RELAY_IMAP_PORT ?? 2993);
   const host = opts.host ?? process.env.MAIL_RELAY_BIND ?? "0.0.0.0";
 
-  const smtp = net.createServer((s) => { void handleSmtp(s, opts); });
+  /**
+   * A dropped connection must not take the relay with it.
+   *
+   * These listeners face the open internet, so half-open connections, port scans and
+   * health probes are constant background noise. A socket that errors with no handler
+   * attached raises an unhandled 'error' event, which in Node is fatal to the PROCESS —
+   * one `nc -z` would end sending for every mailbox. The handler goes on before any
+   * await, because the gap before the first one is exactly when a probe disconnects.
+   */
+  const smtp = net.createServer((s) => {
+    s.on("error", () => s.destroy());
+    void handleSmtp(s, opts);
+  });
   smtp.on("error", (e) => log(`smtp listener error: ${e.message}`));
   smtp.listen(smtpPort, host, () => log(`relay smtp listening on ${host}:${smtpPort}`));
 
   // IMAP is implicit TLS on 993 — there is no cleartext phase to upgrade from.
-  const imap = tls.createServer({ key: opts.tlsKey, cert: opts.tlsCert }, (s) => { void handleImap(s, opts); });
+  const imap = tls.createServer({ key: opts.tlsKey, cert: opts.tlsCert }, (s) => {
+    s.on("error", () => s.destroy());
+    void handleImap(s, opts);
+  });
   imap.on("error", (e) => log(`imap listener error: ${e.message}`));
   imap.listen(imapPort, host, () => log(`relay imap listening on ${host}:${imapPort}`));
 
