@@ -53,6 +53,42 @@ const EnterpriseMailboxSchema = new Schema({
   imapHost: { type: String, default: "" },
   imapPort: { type: Number, default: 0 },
   addedBy: { type: String, default: "" },
+
+  /**
+   * How this mailbox proves who it is: a password the SDR typed, or a token they granted.
+   *
+   * "smtp" keeps the original path — the SDR supplies host, port and an App Password, and
+   * the platform holds those credentials. "microsoft" and "google" mean the SDR signed in
+   * with the provider instead and we hold a refresh token; nobody ever typed a password.
+   * Both remain first-class, because a mailbox on a provider we have no OAuth app for
+   * still has to be connectable.
+   */
+  authType: { type: String, enum: ["smtp", "microsoft", "google"], default: "smtp", index: true },
+
+  /**
+   * The long-lived grant, encrypted at rest.
+   *
+   * A refresh token is a standing permission to read and send this person's mail, so it is
+   * sealed with MAIL_RELAY_KEY rather than stored as issued. The short-lived access token
+   * is deliberately NOT persisted — it is minted per connection and thrown away, which
+   * keeps the blast radius of a database read to "needs the key too".
+   */
+  oauthRefreshToken: { type: String, default: "" },
+  oauthScope: { type: String, default: "" },
+  /** The account as the provider names it, which is not always what the SDR typed. */
+  oauthAccountEmail: { type: String, default: "" },
+  oauthConnectedAt: { type: Date, default: null },
+
+  /**
+   * The password the SENDING PLATFORM is given for this mailbox.
+   *
+   * The platform cannot hold an OAuth token, so it is handed a random per-mailbox secret
+   * and pointed at our relay instead. The relay recognises the secret, swaps it for a live
+   * access token and proxies onward to the provider — so the platform keeps doing warmup,
+   * bounce handling and reply detection against what looks to it like an ordinary mailbox,
+   * while the real credential never leaves us.
+   */
+  relaySecret: { type: String, default: "" },
 }, { timestamps: true });
 
 // One company cannot hold the same address twice, however many SDRs try to attach it.

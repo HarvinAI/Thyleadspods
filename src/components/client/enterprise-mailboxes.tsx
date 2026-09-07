@@ -29,6 +29,10 @@ export function EnterpriseMailboxes({ actorEmail }: { actorEmail: string }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [canAdd, setCanAdd] = useState(false);
   const [showsOwner, setShowsOwner] = useState(false);
+  // Which providers the SERVER says it can finish a consent for. Never assumed here: a
+  // button that starts a real sign-in and cannot finish leaves the grant given and the
+  // mailbox still dead.
+  const [signIn, setSignIn] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [email, setEmail] = useState("");
@@ -51,12 +55,56 @@ export function EnterpriseMailboxes({ actorEmail }: { actorEmail: string }) {
     try {
       const r = await fetch(`/api/enterprise/mailboxes?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
       const j = await r.json();
-      if (r.ok) { setRows(j.mailboxes || []); setCanAdd(!!j.canAdd); setShowsOwner(!!j.showsOwner); }
+      if (r.ok) { setRows(j.mailboxes || []); setCanAdd(!!j.canAdd); setShowsOwner(!!j.showsOwner); setSignIn(Array.isArray(j.signIn) ? j.signIn : []); }
     } catch { /* the list simply stays as it was */ }
     finally { setLoading(false); }
   }, [actorEmail]);
 
   useEffect(() => { void load(); }, [load]);
+
+  /**
+   * Report what happened on the way back from the provider.
+   *
+   * The consent round-trip leaves and re-enters the app, so the outcome arrives in the URL
+   * rather than in a response. Read once and stripped from the address bar, so a refresh
+   * does not keep re-announcing a connection made minutes ago.
+   */
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const outcome = q.get("mailbox");
+    if (!outcome) return;
+    const detail = q.get("detail") || "";
+    if (outcome === "connected") setFlash(detail || "Mailbox connected.");
+    else setErr(detail || "Could not connect that mailbox.");
+    q.delete("mailbox"); q.delete("detail");
+    const rest = q.toString();
+    window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
+  }, []);
+
+  /**
+   * Hand the SDR to the provider to grant access.
+   *
+   * A full-page redirect rather than a popup: consent screens routinely refuse to render
+   * in a popup opened from a nested context, and the failure is a blank window with no
+   * error. The callback brings them back to this screen with the outcome.
+   */
+  async function startOAuth(provider: string) {
+    setBusy(true); setErr(""); setFlash("");
+    try {
+      const r = await fetch(`/api/enterprise/mailboxes/oauth/${provider}/start`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, fromEmail: email.trim(), fromName: name.trim() }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.url) { setErr(j.error || "Could not start sign-in"); return; }
+      window.location.href = j.url;
+    } catch {
+      setErr("Could not reach the server");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function sendCode() {
     setBusy(true); setErr("");
@@ -180,9 +228,30 @@ export function EnterpriseMailboxes({ actorEmail }: { actorEmail: string }) {
                 <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Priya Sharma"
                   className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded-lg text-[13px] focus:outline-none focus:border-[var(--primary)]" />
               </div>
+              {/*
+                Two ways in, and both stay.
+                Signing in is better where we have an app for the provider — nobody types a
+                password and nothing of theirs is stored. But a mailbox on a provider we
+                have no app for still has to be connectable, so the code-and-App-Password
+                route is the fallback rather than the loser.
+              */}
+              {signIn.map((p) => (
+                <button key={p} onClick={() => void startOAuth(p)} disabled={busy || !email.trim()}
+                  title={`Grant access by signing in to ${p === "microsoft" ? "Microsoft" : "Google"} — no App Password needed`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold text-white bg-[var(--primary)] hover:opacity-90 rounded-lg disabled:opacity-40">
+                  {busy ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />}
+                  Sign in with {p === "microsoft" ? "Microsoft" : "Google"}
+                </button>
+              ))}
               <button onClick={() => void sendCode()} disabled={busy || !email.trim()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold text-white bg-[var(--primary)] hover:opacity-90 rounded-lg disabled:opacity-40">
-                {busy ? <Loader2 size={13} className="animate-spin" /> : <Mail size={13} />} Send code
+                title="Verify by emailed code, then connect with SMTP details and an App Password"
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold rounded-lg disabled:opacity-40 ${
+                  signIn.length
+                    ? "text-slate-700 bg-white border border-slate-200 hover:bg-slate-50"
+                    : "text-white bg-[var(--primary)] hover:opacity-90"
+                }`}>
+                {busy ? <Loader2 size={13} className="animate-spin" /> : <Mail size={13} />}
+                {signIn.length ? "Use SMTP instead" : "Send code"}
               </button>
             </div>
           ) : (

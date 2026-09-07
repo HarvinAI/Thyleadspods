@@ -5,6 +5,8 @@ import { enterpriseActor } from "@/lib/enterprise";
 import { listMailboxes, ensurePrimaryMailbox, mailboxFilterFor } from "@/lib/enterprise-mailboxes";
 import { createChallenge, consumeByCode } from "@/lib/login-challenge";
 import { sendOtpEmail } from "@/lib/mailer";
+import { readyProviders } from "@/lib/mail-relay/providers";
+import { relayConfigured } from "@/lib/mail-relay/config";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +27,15 @@ export async function GET(req: NextRequest) {
     canAdd: actor.entRole === "sdr" || actor.entRole === "ent_admin",
     // The head sees everyone's, so the list needs to say whose each one is.
     showsOwner: actor.entRole === "ent_admin",
+    /**
+     * Which ways of connecting this deployment can actually complete.
+     *
+     * Sent rather than assumed by the screen, because signing in with a provider needs an
+     * app registration AND somewhere to route the mail, and either can be missing. A
+     * button that starts a real consent and then cannot finish is worse than no button:
+     * the permission is granted, the mailbox still does not work.
+     */
+    signIn: relayConfigured() ? readyProviders() : [],
   });
 }
 
