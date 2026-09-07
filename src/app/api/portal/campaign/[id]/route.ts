@@ -25,7 +25,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
   if (isDemoProject(projectId)) return NextResponse.json(demoCampaignDetail(Number(id)));
   if (!process.env.SMARTLEAD_API_KEY) {
-    return NextResponse.json({ error: "Smartlead not configured" }, { status: 503 });
+    return NextResponse.json({ error: "Sending platform not connected" }, { status: 503 });
   }
 
   await connectDB();
@@ -66,6 +66,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       : analytics;
     return NextResponse.json({ campaign: meta, analytics: enrichedAnalytics, sequences, accounts });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error" }, { status: 502 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Sending platform error" }, { status: 502 });
   }
 }

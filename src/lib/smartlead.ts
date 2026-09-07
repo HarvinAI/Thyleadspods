@@ -313,7 +313,7 @@ async function liveFetch<T>(path: string, opts?: { interactive?: boolean }): Pro
     }
     throw new Error(lastError);
   }
-  throw new Error(lastError || "Smartlead request failed");
+  throw new Error(lastError || "Sending platform request failed");
 }
 
 async function persistToCache(path: string, data: unknown) {
@@ -1400,7 +1400,7 @@ export async function createSmartleadCampaign(name: string, options?: { clientId
     if (wrapped.campaign?.id) return wrapped.campaign;
     if (wrapped.data?.id) return wrapped.data;
   }
-  throw new Error("Smartlead create returned unexpected payload");
+  throw new Error("The sending platform returned an unexpected response");
 }
 
 export interface PushSequenceStep {
@@ -1627,7 +1627,7 @@ export async function deleteSmartleadCampaign(campaignId: number | string): Prom
   const deadline = Date.now() + INTERACTIVE_MAX_WAIT_MS;
   while (true) {
     try { await waitForRateBudget(true); }
-    catch { return { ok: false, error: "Smartlead rate limited — try again shortly" }; }
+    catch { return { ok: false, error: "Sending platform rate limited — try again shortly" }; }
     await acquireSlot();
     let res: Response;
     try {
@@ -1646,7 +1646,7 @@ export async function deleteSmartleadCampaign(campaignId: number | string): Prom
       const cooldown = Math.min(Math.max(retryAfter * 1000 || 10_000, 5_000), 60_000);
       tripGlobalCooldown(cooldown, `DELETE /campaigns/${campaignId} 429`);
       if (Date.now() < deadline) { await sleep(Math.min(cooldown, 1500)); continue; }
-      return { ok: false, error: "Smartlead rate limited — try again shortly" };
+      return { ok: false, error: "Sending platform rate limited — try again shortly" };
     }
     return { ok: false, error: `Smartlead ${res.status}: ${text.slice(0, 200)}` };
   }

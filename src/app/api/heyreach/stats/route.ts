@@ -24,6 +24,6 @@ export async function GET(req: NextRequest) {
     const stats = await heyreachOverallStats({});
     return NextResponse.json({ configured: true, stats });
   } catch (e) {
-    return NextResponse.json({ configured: true, stats: null, error: e instanceof Error ? e.message : "HeyReach error" });
+    return NextResponse.json({ configured: true, stats: null, error: e instanceof Error ? e.message : "LinkedIn platform error" });
   }
 }

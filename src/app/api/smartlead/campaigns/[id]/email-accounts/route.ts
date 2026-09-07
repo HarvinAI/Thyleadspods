@@ -26,7 +26,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const accounts = await fetchCampaignEmailAccounts(id);
     return NextResponse.json({ accounts });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error", accounts: [] }, { status: 502 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Sending platform error", accounts: [] }, { status: 502 });
   }
 }
 
@@ -57,6 +57,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (emails.length) await persistMailboxes(id, emails).catch(() => undefined);
     return NextResponse.json({ ok: true, assigned: ids, added: result.added, removed: result.removed });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error" }, { status: 502 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Sending platform error" }, { status: 502 });
   }
 }

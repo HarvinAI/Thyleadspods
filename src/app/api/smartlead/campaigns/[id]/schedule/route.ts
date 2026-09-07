@@ -26,7 +26,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const schedule = await fetchCampaignSchedule(id, { force: true });
     return NextResponse.json({ schedule });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error", schedule: null }, { status: 502 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Sending platform error", schedule: null }, { status: 502 });
   }
 }
 
@@ -71,6 +71,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }).catch(() => undefined);
     return NextResponse.json({ ok: true });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error" }, { status: 502 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Sending platform error" }, { status: 502 });
   }
 }

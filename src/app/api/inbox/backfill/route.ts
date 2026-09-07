@@ -31,7 +31,7 @@ async function run(actor: string, email: string, projectId: string, explicitCamp
 
   const lead = await fetchLeadByEmail(email);
   if (!lead) {
-    return NextResponse.json({ email, found: false, note: "Smartlead has no lead with this email (check spelling / that it's in a Smartlead campaign)." });
+    return NextResponse.json({ email, found: false, note: "No lead with this email on the sending platform (check spelling / that it's in a campaign)." });
   }
 
   // Candidate campaigns: explicit list → project's campaigns → all campaigns.

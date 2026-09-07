@@ -141,7 +141,7 @@ export default function CompanyMembersDrawer({ actorEmail, companyId, canManage 
                             {m.name || m.email}
                             {m.entRole === "ent_admin" && (
                               <span className="inline-flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wider text-violet-700 bg-violet-50 border border-violet-200 rounded px-1.5 py-0.5">
-                                <ShieldCheck size={9} /> Admin
+                                <ShieldCheck size={9} /> Head of SDR
                               </span>
                             )}
                             {m.pending && (
@@ -163,9 +163,10 @@ export default function CompanyMembersDrawer({ actorEmail, companyId, canManage 
                         </div>
                         {canManage && (
                           <div className="flex items-center gap-1.5 shrink-0">
-                            {/* Two roles, because two is what the company actually has: the
-                                Super Admin who runs the workspace and the members who work
-                                in it. */}
+                            {/* Three roles, which is what a company actually has. When this
+                                offered only two, an account executive had no matching option
+                                and the browser fell back to showing the first one — so every
+                                AE in the list read as "Super Admin". */}
                             <select
                               value={m.entRole}
                               disabled={busyEmail === m.email}
@@ -173,8 +174,9 @@ export default function CompanyMembersDrawer({ actorEmail, companyId, canManage 
                               className="text-[11px] font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-200 disabled:opacity-40"
                               title="Set this person's standing in the company"
                             >
-                              <option value="ent_admin">Super Admin</option>
-                              <option value="sdr">Member</option>
+                              <option value="ent_admin">Head of SDR</option>
+                              <option value="sdr">SDR</option>
+                              <option value="ae">Account Executive</option>
                             </select>
                             {confirmRemove === m.email ? (
                               <>

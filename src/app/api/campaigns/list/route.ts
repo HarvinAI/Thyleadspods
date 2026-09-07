@@ -180,7 +180,7 @@ export async function GET(req: NextRequest) {
         updatedAt: new Date().toISOString(),
       });
     } catch (e) {
-      return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error", campaigns: [] }, { status: 502 });
+      return NextResponse.json({ error: e instanceof Error ? e.message : "Sending platform error", campaigns: [] }, { status: 502 });
     }
   }
 

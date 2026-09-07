@@ -26,6 +26,6 @@ export async function GET(req: NextRequest) {
     const accounts = await fetchAllEmailAccounts();
     return NextResponse.json({ accounts });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error", accounts: [] }, { status: 502 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Sending platform error", accounts: [] }, { status: 502 });
   }
 }

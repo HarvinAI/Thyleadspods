@@ -27,6 +27,13 @@ async function platformAdmin(email: string): Promise<boolean> {
   return u?.accountType !== "enterprise" && (u?.role === "superadmin" || u?.role === "admin");
 }
 
+/** What each company role is called wherever a person is shown. */
+const ENT_ROLE_LABEL: Record<string, string> = {
+  ent_admin: "Head of SDR",
+  sdr: "SDR",
+  ae: "Account Executive",
+};
+
 export async function GET(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   const companyId = (req.nextUrl.searchParams.get("companyId") || "").trim();
@@ -68,8 +75,9 @@ export async function GET(req: NextRequest) {
     members: members.map((m) => ({
       name: m.name || "",
       email: (m.email || "").toLowerCase(),
-      // Standing, in the product's own vocabulary — not a job title.
-      role: m.entRole === "ent_admin" ? "Super Admin" : "Member",
+      // What this person does in the company. The ternary here knew about two roles when
+      // there are three, so every account executive was reported as a "Member".
+      role: ENT_ROLE_LABEL[m.entRole || "sdr"] || "SDR",
       entRole: m.entRole || "sdr",
       region: m.region || "",
       monthlyTarget: Number(m.monthlyTarget) || 0,
@@ -125,7 +133,10 @@ export async function POST(req: NextRequest) {
 
   if (action === "role") {
     const entRole = String(body.entRole || "").trim();
-    if (!["ent_admin", "sdr"].includes(entRole)) return NextResponse.json({ error: "Unknown role" }, { status: 400 });
+    // "ae" belongs here. Leaving it out meant the drawer could not save an account
+    // executive at all — and because the picker had no matching option either, every AE
+    // was displayed as whatever sat first in the list.
+    if (!["ent_admin", "sdr", "ae"].includes(entRole)) return NextResponse.json({ error: "Unknown role" }, { status: 400 });
     // A company with no admin has nobody who can invite, retarget or remove anyone — it
     // would need one of us to fix it from the outside.
     if (target.entRole === "ent_admin" && entRole !== "ent_admin") {

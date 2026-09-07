@@ -272,7 +272,7 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
             onClick={() => fetchData({ force: true })}
             disabled={loading || forceRefreshing}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] disabled:bg-slate-300 rounded-lg transition-colors"
-            title="Bypass cache and pull the latest mailboxes from Smartlead"
+            title="Bypass cache and pull the latest mailboxes"
           >
             {forceRefreshing ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
             {forceRefreshing ? "Syncing…" : "Sync"}
@@ -739,7 +739,7 @@ function PortalMailboxRow({ m, actorEmail, limit, onLimitChange, selected, onSel
               {canEdit && (
                 <button
                   onClick={() => { setDraft(String(limit)); setEditing(true); setErr(""); }}
-                  title="Edit daily sending limit (syncs to Smartlead)"
+                  title="Edit daily sending limit (syncs to the sending platform)"
                   className="ml-0.5 text-slate-300 hover:text-[#C94C1E] transition-colors self-center"
                 >
                   <Pencil size={10} />
@@ -969,7 +969,7 @@ export function MailboxRow({ m, projectLabel, projectHref, actorEmail, editableL
               <span className="text-[16px] font-extrabold text-slate-900 tabular-nums leading-none">{m.dailySent.toLocaleString()}</span>
               <span className="text-[12px] font-semibold text-slate-400 tabular-nums">/ {effectiveLimit.toLocaleString()}</span>
               {canEditLimit && (
-                <button onClick={(e) => { e.stopPropagation(); setLimitDraft(String(effectiveLimit)); setEditingLimit(true); setLimitErr(""); }} title="Edit daily sending limit (syncs to Smartlead)" className="text-slate-300 hover:text-[#C94C1E] transition-colors self-center"><Pencil size={11} /></button>
+                <button onClick={(e) => { e.stopPropagation(); setLimitDraft(String(effectiveLimit)); setEditingLimit(true); setLimitErr(""); }} title="Edit daily sending limit (syncs to the sending platform)" className="text-slate-300 hover:text-[#C94C1E] transition-colors self-center"><Pencil size={11} /></button>
               )}
             </div>
           )}

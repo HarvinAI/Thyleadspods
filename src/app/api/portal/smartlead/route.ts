@@ -151,7 +151,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (e) {
     return NextResponse.json({
-      error: e instanceof Error ? e.message : "Smartlead error",
+      error: e instanceof Error ? e.message : "Sending platform error",
       campaigns: [],
       totals: EMPTY_TOTALS,
       configured: false,

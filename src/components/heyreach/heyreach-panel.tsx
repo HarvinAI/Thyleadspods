@@ -18,12 +18,12 @@ function str(o: Record<string, unknown> | undefined, keys: string[]): string {
 }
 
 const SECTION_META: Record<Section, { title: string; Icon: typeof Megaphone; endpoint?: string; note: string }> = {
-  campaigns: { title: "LinkedIn Campaigns", Icon: Megaphone, endpoint: "campaigns", note: "Live LinkedIn outreach campaigns from HeyReach." },
+  campaigns: { title: "LinkedIn Campaigns", Icon: Megaphone, endpoint: "campaigns", note: "Live LinkedIn outreach campaigns." },
   inbox: { title: "LinkedIn Inbox", Icon: InboxIcon, endpoint: "inbox", note: "LinkedIn conversations across your connected sender accounts." },
-  reports: { title: "LinkedIn Performance", Icon: BarChart3, endpoint: "stats", note: "Aggregate LinkedIn outreach stats from HeyReach." },
-  accounts: { title: "LinkedIn Lists", Icon: Users, endpoint: undefined, note: "Lead lists are managed inside HeyReach." },
-  infra: { title: "LinkedIn Sender Accounts", Icon: Users, endpoint: undefined, note: "Connected LinkedIn sender accounts are managed inside HeyReach." },
-  templates: { title: "LinkedIn Sequences", Icon: Users, endpoint: undefined, note: "Message sequences live inside each HeyReach campaign." },
+  reports: { title: "LinkedIn Performance", Icon: BarChart3, endpoint: "stats", note: "Aggregate LinkedIn outreach stats." },
+  accounts: { title: "LinkedIn Lists", Icon: Users, endpoint: undefined, note: "Lead lists are managed on the LinkedIn platform." },
+  infra: { title: "LinkedIn Sender Accounts", Icon: Users, endpoint: undefined, note: "Connected LinkedIn sender accounts are managed on the LinkedIn platform." },
+  templates: { title: "LinkedIn Sequences", Icon: Users, endpoint: undefined, note: "Message sequences live inside each LinkedIn campaign." },
 };
 
 export function HeyReachPanel({ section, actorEmail }: { section: Section; actorEmail: string }) {
@@ -76,21 +76,21 @@ export function HeyReachPanel({ section, actorEmail }: { section: Section; actor
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-[12.5px] text-amber-800 flex items-start gap-2">
           <AlertTriangle size={14} className="shrink-0 mt-0.5" />
           <div>
-            <p className="font-semibold">HeyReach isn&apos;t connected yet.</p>
-            <p className="mt-0.5">Add a <code className="bg-white/60 px-1 rounded">HEYREACH_API_KEY</code> on the server and point HeyReach webhooks at <code className="bg-white/60 px-1 rounded">/api/heyreach/webhook</code> to activate the LinkedIn channel.</p>
+            <p className="font-semibold">LinkedIn isn&apos;t connected yet.</p>
+            <p className="mt-0.5">Add a <code className="bg-white/60 px-1 rounded">HEYREACH_API_KEY</code> on the server and point the LinkedIn platform&apos;s webhooks at <code className="bg-white/60 px-1 rounded">/api/heyreach/webhook</code> to activate the LinkedIn channel.</p>
           </div>
         </div>
       </Shell>
     );
   }
   if (!status.connected) {
-    return <Shell><div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-[12.5px] text-rose-700">HeyReach API key is set but the connection check failed. Verify the key in HeyReach → Settings → API.</div></Shell>;
+    return <Shell><div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-[12.5px] text-rose-700">The LinkedIn API key is set but the connection check failed. Verify the key on the LinkedIn platform → Settings → API.</div></Shell>;
   }
 
   if (!meta.endpoint) {
     return (
       <Shell>
-        <a href="https://app.heyreach.io" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0a66c2] hover:underline">Open HeyReach <ExternalLink size={12} /></a>
+        <a href="https://app.heyreach.io" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0a66c2] hover:underline">Open the LinkedIn platform <ExternalLink size={12} /></a>
       </Shell>
     );
   }

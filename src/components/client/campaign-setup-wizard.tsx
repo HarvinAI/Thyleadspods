@@ -1283,8 +1283,8 @@ function PrivateInfraPicker({ value, onChange, smartleadCampaignId, appliedAt, o
 
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-2.5">
         <p className="text-[12.5px] text-amber-900">
-          <b>Recorded here, switched on in Smartlead.</b> Smartlead doesn&apos;t expose private
-          infrastructure through the API we connect with, so this saves the decision against the
+          <b>Recorded here, switched on in the sending platform.</b> Private infrastructure
+          isn&apos;t exposed through the API we connect with, so this saves the decision against the
           campaign and shows it in Final Review — it doesn&apos;t change the sending setup on its own.
           Open the campaign below, then set it under its own Settings.
         </p>
@@ -1295,7 +1295,7 @@ function PrivateInfraPicker({ value, onChange, smartleadCampaignId, appliedAt, o
             rel="noreferrer"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[var(--primary)] hover:opacity-90 rounded-lg transition-opacity"
           >
-            Open this campaign in Smartlead <ExternalLink size={12} />
+            Open this campaign in the sending platform <ExternalLink size={12} />
           </a>
           <label className="inline-flex items-center gap-2 text-[12.5px] text-amber-900 cursor-pointer">
             <input
@@ -1426,7 +1426,7 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, client
             title="Private Infrastructure"
             subtitle={infra === "none"
               ? "Shared sending infrastructure"
-              : `${privateInfraLabel(infra)}${infraAppliedAt ? " — applied in Smartlead" : " — not yet applied in Smartlead"}`}
+              : `${privateInfraLabel(infra)}${infraAppliedAt ? " — applied on the sending platform" : " — not yet applied on the sending platform"}`}
             action="Choose Infrastructure"
             onClick={() => setModal("infra")}
           />
@@ -2226,8 +2226,8 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
                 <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
                 <p className="text-[12px] text-amber-900 leading-relaxed">
                   This campaign is marked for <b>{privateInfraLabel(infra.choice)}</b>, but nobody has
-                  confirmed it was switched on in Smartlead. It will send on shared infrastructure
-                  until that is done there.
+                  confirmed it was switched on in the sending platform. It will send on shared
+                  infrastructure until that is done there.
                 </p>
               </div>
             )}

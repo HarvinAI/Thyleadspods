@@ -191,7 +191,7 @@ export default function CampaignsPage() {
         <header className="px-6 pt-6 pb-3 bg-white border-b border-slate-200 flex items-start justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold text-slate-900">LinkedIn Campaigns</h1>
-            <p className="text-xs text-slate-500 mt-0.5">LinkedIn outreach campaigns via HeyReach</p>
+            <p className="text-xs text-slate-500 mt-0.5">LinkedIn outreach campaigns</p>
           </div>
           <ChannelToggle value={channel} onChange={setChannel} />
         </header>

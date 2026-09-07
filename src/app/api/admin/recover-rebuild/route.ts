@@ -99,5 +99,5 @@ export async function POST(req: NextRequest) {
   }
   out.campaignsLinked = linked;
 
-  return NextResponse.json({ ok: true, ...out, note: "Campaign snapshots + inbox will populate from Smartlead via background sync over the next few minutes." });
+  return NextResponse.json({ ok: true, ...out, note: "Campaign snapshots + inbox will populate via background sync over the next few minutes." });
 }

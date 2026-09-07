@@ -61,7 +61,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const resp = await fetchCampaignLeads(id, { limit, offset });
     return NextResponse.json(resp);
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Smartlead error", data: [] }, { status: 502 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Sending platform error", data: [] }, { status: 502 });
   }
 }
 

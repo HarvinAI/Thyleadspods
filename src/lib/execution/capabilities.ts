@@ -36,7 +36,7 @@ const caps = (id: ProviderId, label: string, list: Capability[], limits?: Provid
   ({ id, label, supports: new Set(list), limits });
 
 const REGISTRY: Partial<Record<ProviderId, ProviderCapabilities>> = {
-  smartlead: caps("smartlead", "Smartlead", [
+  smartlead: caps("smartlead", "Sending platform", [
     "schedule", "sendGap", "dailyCap",
     "stopOnReply", "stopOnClick", "stopOnOpen",
     "trackOpens", "trackClicks", "plainText", "espMatching",

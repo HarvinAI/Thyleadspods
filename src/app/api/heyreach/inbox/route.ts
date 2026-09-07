@@ -26,6 +26,6 @@ export async function GET(req: NextRequest) {
     const data = await heyreachConversations({ offset, limit });
     return NextResponse.json({ configured: true, ...(data as object) });
   } catch (e) {
-    return NextResponse.json({ configured: true, items: [], error: e instanceof Error ? e.message : "HeyReach error" });
+    return NextResponse.json({ configured: true, items: [], error: e instanceof Error ? e.message : "LinkedIn platform error" });
   }
 }
