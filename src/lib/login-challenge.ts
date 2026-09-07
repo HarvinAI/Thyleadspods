@@ -12,7 +12,7 @@ import OtpModel from "@/lib/models/otp";
  * opinion.
  */
 
-export type ChallengeType = "verify" | "reset" | "login";
+export type ChallengeType = "verify" | "reset" | "login" | "mailbox";
 
 /** Ten minutes, matching what the email tells people. */
 const TTL_MS = 10 * 60 * 1000;

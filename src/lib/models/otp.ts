@@ -5,7 +5,11 @@ const modelName = "Otp";
 const OtpSchema = new Schema({
   email: { type: String, required: true },
   otp: { type: String, required: true },
-  type: { type: String, enum: ["verify", "reset", "login"], required: true },
+  // "mailbox" proves somebody controls a sending address they are attaching to a company
+  // workspace. The address is the key here rather than a user's login, which is exactly
+  // what makes the existing challenge machinery fit: the code goes to the thing being
+  // claimed, and the attempt cap and single-use rules come along unchanged.
+  type: { type: String, enum: ["verify", "reset", "login", "mailbox"], required: true },
   /**
    * The same challenge, openable the other way.
    *

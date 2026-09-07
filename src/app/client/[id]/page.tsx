@@ -52,6 +52,7 @@ import ReportsOverview from "@/components/reports/reports-overview";
 import AccountIntelligence from "@/components/client/account-intelligence";
 import TechScanner from "@/components/client/tech-scanner";
 import { NoteModal, NoteTrigger } from "@/components/notes/note-modal";
+import { EnterpriseMailboxes } from "@/components/client/enterprise-mailboxes";
 
 const inputClass = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E]";
 
@@ -1756,7 +1757,11 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {project && mountedTabs.has("mailboxes") && (
           <div style={{ display: activeTab === "mailboxes" ? undefined : "none" }}>
-            <MemoClientMailboxes projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
+            {/* A company sends from addresses it attached itself. The agency's mailbox view
+                is about OUR sending infrastructure and holds nothing that belongs to them. */}
+            {isEnterpriseWorkspace
+              ? <EnterpriseMailboxes actorEmail={user?.email || ""} />
+              : <MemoClientMailboxes projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />}
           </div>
         )}
 

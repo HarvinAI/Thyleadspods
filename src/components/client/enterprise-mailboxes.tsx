@@ -1,0 +1,223 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Mail, Loader2, Plus, Trash2, ShieldCheck, Clock, X, AlertTriangle } from "lucide-react";
+
+type Row = {
+  id: string;
+  fromEmail: string;
+  fromName: string;
+  ownerEmail: string;
+  verified: boolean;
+  isPrimary: boolean;
+  createdAt: string | null;
+};
+
+/**
+ * The addresses a company sends from.
+ *
+ * Attaching one is two steps because an address is not a sender until somebody proves they
+ * can read its mail — so a code goes to the address itself, and the row stays pending until
+ * that code comes back. Which is also why this is not the invite flow: adding a sender must
+ * not create a person, a login or a seat.
+ */
+export function EnterpriseMailboxes({ actorEmail }: { actorEmail: string }) {
+  const [rows, setRows] = useState<Row[]>([]);
+  const [canAdd, setCanAdd] = useState(false);
+  const [showsOwner, setShowsOwner] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [adding, setAdding] = useState(false);
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [stage, setStage] = useState<"idle" | "sent">("idle");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [flash, setFlash] = useState("");
+
+  const load = useCallback(async () => {
+    if (!actorEmail) return;
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/enterprise/mailboxes?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
+      const j = await r.json();
+      if (r.ok) { setRows(j.mailboxes || []); setCanAdd(!!j.canAdd); setShowsOwner(!!j.showsOwner); }
+    } catch { /* the list simply stays as it was */ }
+    finally { setLoading(false); }
+  }, [actorEmail]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function sendCode() {
+    setBusy(true); setErr("");
+    try {
+      const r = await fetch("/api/enterprise/mailboxes", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, fromEmail: email.trim(), fromName: name.trim() }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErr(j.error || "Could not send the code"); return; }
+      setStage("sent");
+      setFlash(`We sent a 6-digit code to ${email.trim()}.`);
+    } catch { setErr("Network error"); }
+    finally { setBusy(false); }
+  }
+
+  async function confirm() {
+    setBusy(true); setErr("");
+    try {
+      const r = await fetch("/api/enterprise/mailboxes", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, fromEmail: email.trim(), code: code.trim() }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErr(j.error || "That code is not right"); return; }
+      setAdding(false); setStage("idle"); setEmail(""); setName(""); setCode(""); setFlash("");
+      await load();
+    } catch { setErr("Network error"); }
+    finally { setBusy(false); }
+  }
+
+  async function remove(row: Row) {
+    if (!confirmRemoval(row)) return;
+    setBusy(true);
+    try {
+      const r = await fetch(`/api/enterprise/mailboxes?actor=${encodeURIComponent(actorEmail)}&id=${encodeURIComponent(row.id)}`, { method: "DELETE" });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) setErr(j.error || "Could not remove that address");
+      else await load();
+    } catch { setErr("Network error"); }
+    finally { setBusy(false); }
+  }
+
+  function confirmRemoval(row: Row) {
+    return window.confirm(`Stop sending from ${row.fromEmail}?\n\nIt is removed from this workspace only — the mailbox itself is untouched.`);
+  }
+
+  const verified = rows.filter((r) => r.verified).length;
+
+  return (
+    <section className="bg-white border border-slate-200 rounded-2xl shadow-sm">
+      <header className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2.5">
+          <span className="w-8 h-8 rounded-xl bg-[var(--primary-light)] text-[var(--primary)] grid place-items-center"><Mail size={16} /></span>
+          <div>
+            <h3 className="text-[15px] font-bold text-slate-900">Sending Addresses</h3>
+            <p className="text-[11.5px] text-slate-500">
+              {loading ? "Loading…" : `${verified} connected${rows.length > verified ? ` · ${rows.length - verified} pending` : ""}`}
+              {showsOwner ? " · across the team" : ""}
+            </p>
+          </div>
+        </div>
+        {canAdd && !adding && (
+          <button
+            onClick={() => { setAdding(true); setErr(""); setFlash(""); }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[var(--primary)] hover:opacity-90 rounded-lg transition-opacity"
+          >
+            <Plus size={13} /> Add an address
+          </button>
+        )}
+      </header>
+
+      {adding && (
+        <div className="px-5 py-4 bg-slate-50/70 border-b border-slate-100">
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-[12.5px] font-semibold text-slate-700">
+              {stage === "idle" ? "Which address will you send from?" : "Enter the code we sent"}
+            </p>
+            <button onClick={() => { setAdding(false); setStage("idle"); setErr(""); setFlash(""); }} className="p-1 rounded text-slate-400 hover:text-slate-700"><X size={14} /></button>
+          </div>
+
+          {stage === "idle" ? (
+            <div className="flex items-end gap-2 flex-wrap">
+              <div className="min-w-[220px] flex-1">
+                <label className="text-[11px] font-medium text-slate-600">Email address</label>
+                <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="priya@yourcompany.com" type="email"
+                  className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded-lg text-[13px] font-mono focus:outline-none focus:border-[var(--primary)]" />
+              </div>
+              <div className="min-w-[160px] flex-1">
+                <label className="text-[11px] font-medium text-slate-600">From name <span className="text-slate-400">(optional)</span></label>
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Priya Sharma"
+                  className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded-lg text-[13px] focus:outline-none focus:border-[var(--primary)]" />
+              </div>
+              <button onClick={() => void sendCode()} disabled={busy || !email.trim()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold text-white bg-[var(--primary)] hover:opacity-90 rounded-lg disabled:opacity-40">
+                {busy ? <Loader2 size={13} className="animate-spin" /> : <Mail size={13} />} Send code
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-end gap-2 flex-wrap">
+              <div className="min-w-[160px]">
+                <label className="text-[11px] font-medium text-slate-600">6-digit code</label>
+                <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="000000"
+                  className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded-lg text-[15px] font-mono tracking-[0.3em] focus:outline-none focus:border-[var(--primary)]" />
+              </div>
+              <button onClick={() => void confirm()} disabled={busy || code.length !== 6}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold text-white bg-[var(--primary)] hover:opacity-90 rounded-lg disabled:opacity-40">
+                {busy ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />} Connect
+              </button>
+              <button onClick={() => { setStage("idle"); setCode(""); setErr(""); }} className="px-3 py-2 text-[12.5px] font-medium text-slate-500 hover:text-slate-800">
+                Use a different address
+              </button>
+            </div>
+          )}
+
+          {flash && !err && <p className="text-[11.5px] text-slate-500 mt-2">{flash}</p>}
+          {err && (
+            <p className="text-[11.5px] text-rose-600 mt-2 inline-flex items-center gap-1.5">
+              <AlertTriangle size={12} /> {err}
+            </p>
+          )}
+        </div>
+      )}
+
+      {loading && rows.length === 0 ? (
+        <div className="p-5 space-y-3"><div className="skln h-10 rounded-lg" /><div className="skln h-10 rounded-lg" /></div>
+      ) : rows.length === 0 ? (
+        <p className="px-5 py-10 text-center text-[12.5px] text-slate-400">
+          No sending addresses yet. Add one and we&apos;ll send it a code to confirm you can read its mail.
+        </p>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {rows.map((m) => (
+            <li key={m.id} className="px-5 py-3 flex items-center gap-3">
+              <span className={`w-8 h-8 rounded-full grid place-items-center text-[11px] font-bold shrink-0 ${
+                m.verified ? "bg-[var(--primary-light)] text-[var(--primary)]" : "bg-amber-50 text-amber-700"
+              }`}>
+                {(m.fromName || m.fromEmail).charAt(0).toUpperCase()}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold text-slate-900 truncate">
+                  {m.fromName || m.fromEmail}
+                  {m.isPrimary && <span className="ml-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 rounded px-1.5 py-0.5">their own login</span>}
+                </p>
+                <p className="text-[11.5px] text-slate-500 truncate font-mono">
+                  {m.fromEmail}
+                  {showsOwner && m.ownerEmail && m.ownerEmail !== m.fromEmail ? (
+                    <span className="font-sans"> · added by {m.ownerEmail}</span>
+                  ) : null}
+                </p>
+              </div>
+              {m.verified ? (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 rounded px-1.5 py-0.5 shrink-0">
+                  <ShieldCheck size={10} /> Connected
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 rounded px-1.5 py-0.5 shrink-0">
+                  <Clock size={10} /> Awaiting code
+                </span>
+              )}
+              {canAdd && !m.isPrimary && (
+                <button onClick={() => void remove(m)} disabled={busy}
+                  title={`Remove ${m.fromEmail}`}
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 shrink-0 disabled:opacity-40">
+                  <Trash2 size={14} />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

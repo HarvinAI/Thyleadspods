@@ -3,6 +3,8 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { fetchAllEmailAccounts } from "@/lib/smartlead";
+import { enterpriseActor } from "@/lib/enterprise";
+import { listMailboxes } from "@/lib/enterprise-mailboxes";
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";
@@ -19,6 +21,29 @@ export async function GET(req: NextRequest) {
   if (!["superadmin", "admin", "pod"].includes(role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  /**
+   * A company sends from its OWN addresses, never from ours.
+   *
+   * This route answered every caller with the whole agency pool, so an enterprise SDR
+   * opening "Choose Sender Accounts" was shown 434 mailboxes belonging to our clients —
+   * names, domains and addresses — and could have picked one to send from. Their senders
+   * are the ones they attached and verified, and nothing else is theirs to offer.
+   */
+  const ent = await enterpriseActor(actor);
+  if (ent) {
+    const { rows } = await listMailboxes(actor);
+    return NextResponse.json({
+      accounts: rows.filter((m) => m.verified).map((m) => ({
+        id: m.id,
+        from_email: m.fromEmail,
+        from_name: m.fromName || m.fromEmail,
+        is_smtp_success: true,
+        is_imap_success: true,
+      })),
+      enterprise: true,
+    });
+  }
+
   if (!process.env.SMARTLEAD_API_KEY) {
     return NextResponse.json({ error: "SMARTLEAD_API_KEY missing on server", accounts: [] }, { status: 503 });
   }
