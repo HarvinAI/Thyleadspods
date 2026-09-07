@@ -36,12 +36,28 @@ export async function GET(req: NextRequest) {
       // Only addresses the platform can actually sign in to. A verified-but-unconnected
       // one is an address we know they own and nothing more — offering it as a sender
       // would build a campaign that has no way to send.
-      accounts: rows.filter((m) => m.connected).map((m) => ({
-        id: m.id,
+      accounts: rows.filter((m) => m.connected && m.platformAccountId).map((m) => ({
+        // The PLATFORM's id, because that is what assigning a sender to a campaign speaks.
+        id: m.platformAccountId,
         from_email: m.fromEmail,
         from_name: m.fromName || m.fromEmail,
         is_smtp_success: true,
         is_imap_success: true,
+      })),
+      /**
+       * The rest of their mailboxes, and why each one cannot send yet.
+       *
+       * Dropping these silently is what made "Choose Sender Accounts" read as empty to
+       * someone who had just added five addresses: four had failed to register with the
+       * sending platform, and the picker said only "no mailboxes match your search". An
+       * address the user added is theirs and belongs on this list — shown, unpickable,
+       * and carrying the reason, so the fix is obvious instead of invisible.
+       */
+      unavailable: rows.filter((m) => !(m.connected && m.platformAccountId)).map((m) => ({
+        from_email: m.fromEmail,
+        from_name: m.fromName || m.fromEmail,
+        reason: m.platformError
+          || "Not connected for sending yet — open Mailboxes and connect this address.",
       })),
       enterprise: true,
     });

@@ -29,6 +29,14 @@ export type MailboxRow = {
   createdAt: string | null;
   /** Registered with the sending platform, so a campaign can actually send from it. */
   connected: boolean;
+  /**
+   * The platform's own id for this address.
+   *
+   * This is what a campaign is assigned, not our record's id — the assignment endpoint
+   * speaks the platform's numbering, and handing it a Mongo id produces NaN and a refusal
+   * that reads as "email_account_ids required".
+   */
+  platformAccountId: number | null;
   platformError: string;
 };
 
@@ -56,6 +64,7 @@ export async function listMailboxes(actorEmail: string): Promise<{ actor: Enterp
       isPrimary: !!d.isPrimary,
       createdAt: d.createdAt ? new Date(d.createdAt).toISOString() : null,
       connected: !!d.platformAccountId,
+      platformAccountId: d.platformAccountId ?? null,
       platformError: d.platformError || "",
     })),
   };

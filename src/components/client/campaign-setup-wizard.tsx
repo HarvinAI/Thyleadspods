@@ -1515,6 +1515,9 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
   const [assignedIds, setAssignedIds] = useState<Set<number>>(new Set());
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
+  // Mailboxes the company added that cannot send yet. Listed but not selectable —
+  // see the route for why they are returned rather than dropped.
+  const [unavailable, setUnavailable] = useState<Array<{ from_email: string; from_name: string; reason: string }>>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1535,6 +1538,7 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
         const merged = Array.from(byId.values());
         if (merged.length === 0 && !allRes.ok) { setError(allData?.error || "Failed to load mailboxes"); return; }
         setAccounts(merged);
+        setUnavailable(Array.isArray(allData?.unavailable) ? allData.unavailable : []);
         const already = new Set<number>(assignedList.map((a) => Number(a.id)).filter((n: number) => Number.isFinite(n)));
         setAssignedIds(already);
         setSelected(new Set(already));
@@ -1546,6 +1550,12 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
     })();
     return () => { cancelled = true; };
   }, [smartleadCampaignId, actorEmail]);
+
+  const unavailableFiltered = useMemo(() => {
+    const q = search.toLowerCase().trim();
+    if (!q) return unavailable;
+    return unavailable.filter((u) => (u.from_email || "").toLowerCase().includes(q) || (u.from_name || "").toLowerCase().includes(q));
+  }, [unavailable, search]);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
@@ -1630,9 +1640,10 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
             </tr>
           </thead>
           <tbody>
-            {filtered.length === 0 ? (
+            {filtered.length === 0 && unavailableFiltered.length === 0 ? (
               <tr><td colSpan={4} className="px-3 py-10 text-center text-slate-400">No mailboxes match your search.</td></tr>
-            ) : filtered.map((a) => {
+            ) : null}
+            {filtered.map((a) => {
               const checked = selected.has(a.id);
               const rep = a.warmup_details?.warmup_reputation;
               return (
@@ -1649,6 +1660,27 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
                 </tr>
               );
             })}
+            {unavailableFiltered.length > 0 && (
+              <>
+                <tr>
+                  <td colSpan={4} className="px-3 pt-5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Not ready to send ({unavailableFiltered.length})
+                  </td>
+                </tr>
+                {unavailableFiltered.map((u) => (
+                  <tr key={u.from_email} className="border-b border-slate-50 bg-slate-50/40">
+                    <td className="px-3 py-3 align-top">
+                      <input type="checkbox" checked={false} disabled readOnly title="This mailbox cannot send yet" className="h-4 w-4 opacity-40 cursor-not-allowed" />
+                    </td>
+                    <td className="px-3 py-3" colSpan={3}>
+                      <div className="font-semibold text-slate-500">{u.from_name || "—"}</div>
+                      <div className="text-[12px] text-slate-400">{u.from_email}</div>
+                      <div className="mt-1.5 inline-block text-[11.5px] text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-1">{u.reason}</div>
+                    </td>
+                  </tr>
+                ))}
+              </>
+            )}
           </tbody>
         </table>
       </div>
