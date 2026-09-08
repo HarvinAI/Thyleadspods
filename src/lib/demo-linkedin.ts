@@ -131,16 +131,68 @@ export function demoLinkedInSummary(days = 30) {
     { connectionsSent: 0, connectionsAccepted: 0, messagesSent: 0, totalMessageStarted: 0, totalMessageReplies: 0, totalInmailStarted: 0, totalInmailReplies: 0, autoTaggedInterested: 0 },
   );
 
+  const pct = (num: number, den: number) => (den > 0 ? Math.round((num / den) * 1000) / 10 : 0);
+  const replies = totals.totalMessageReplies + totals.totalInmailReplies;
+
+  /**
+   * Shaped as the real summary is, not as its raw totals are.
+   *
+   * The LinkedIn tab renders nothing at all unless it can see campaigns — deliberately, so
+   * a client who has never run LinkedIn is told that rather than shown four zeroed cards.
+   * A demo answer that omitted campaignsCount and topCampaigns tripped exactly that guard
+   * and hid the whole tab.
+   */
   return {
     configured: true,
     linked: true,
     campaignIds: [910001, 910002],
     days,
-    totals,
     series,
-    campaigns: [
-      { id: 910001, name: "LinkedIn — Procurement Heads (EMEA)", status: "ACTIVE" },
-      { id: 910002, name: "LinkedIn — Ops Leaders (DACH)", status: "PAUSED" },
+    kpis: {
+      connectionsSent: totals.connectionsSent,
+      connectionsAccepted: totals.connectionsAccepted,
+      messagesSent: totals.messagesSent,
+      messageReplies: totals.totalMessageReplies,
+      inmailReplies: totals.totalInmailReplies,
+      interestedLeads: totals.autoTaggedInterested,
+      acceptanceRate: pct(totals.connectionsAccepted, totals.connectionsSent),
+      replyRate: pct(replies, totals.connectionsAccepted),
+      inmailReplyRate: pct(totals.totalInmailReplies, Math.max(totals.totalInmailStarted, 1)),
+    },
+    campaignsCount: 2,
+    activeCampaigns: 1,
+    sendersCount: SENDERS.length,
+    topCampaigns: [
+      {
+        id: 910001,
+        name: "LinkedIn — Procurement Heads (EMEA)",
+        status: "ACTIVE",
+        totalUsers: 1180,
+        finished: 742,
+        inProgress: 438,
+        startedAt: iso(34, 9),
+        connectionsSent: Math.round(totals.connectionsSent * 0.62),
+        connectionsAccepted: Math.round(totals.connectionsAccepted * 0.64),
+        replies: Math.round(replies * 0.66),
+        interested: Math.max(1, Math.round(totals.autoTaggedInterested * 0.6)),
+        acceptanceRate: pct(Math.round(totals.connectionsAccepted * 0.64), Math.round(totals.connectionsSent * 0.62)),
+        replyRate: pct(Math.round(replies * 0.66), Math.round(totals.connectionsAccepted * 0.64)),
+      },
+      {
+        id: 910002,
+        name: "LinkedIn — Ops Leaders (DACH)",
+        status: "PAUSED",
+        totalUsers: 690,
+        finished: 690,
+        inProgress: 0,
+        startedAt: iso(61, 9),
+        connectionsSent: Math.round(totals.connectionsSent * 0.38),
+        connectionsAccepted: Math.round(totals.connectionsAccepted * 0.36),
+        replies: Math.round(replies * 0.34),
+        interested: Math.max(1, Math.round(totals.autoTaggedInterested * 0.4)),
+        acceptanceRate: pct(Math.round(totals.connectionsAccepted * 0.36), Math.round(totals.connectionsSent * 0.38)),
+        replyRate: pct(Math.round(replies * 0.34), Math.round(totals.connectionsAccepted * 0.36)),
+      },
     ],
   };
 }
