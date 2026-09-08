@@ -272,3 +272,28 @@ export function demoDialerCalls(pageSize = 25, page = 1) {
     truncated: false,
   };
 }
+
+/**
+ * Per-caller totals for the dialer dashboard.
+ *
+ * A separate endpoint from the call log, so it needs its own answer — the dashboard was
+ * still reporting "No Calllog Found" over zeroed cards while the log behind it was full.
+ * Derived from the same calls so the two views cannot disagree.
+ */
+export function demoDialerAnalytics() {
+  const calls = demoDialerCalls(1000, 1).calls;
+  const byUser = new Map<string, { name: string; totalCalls: number; answered: number; unanswered: number; minutes: number }>();
+  for (const c of calls) {
+    const email = c.creator === "Marcus Hale" ? "sdrdemo@harvin.ai" : "sdrheaddemo@harvin.ai";
+    const row = byUser.get(email) || { name: c.creator, totalCalls: 0, answered: 0, unanswered: 0, minutes: 0 };
+    row.totalCalls += 1;
+    if (c.call_duration > 0) row.answered += 1; else row.unanswered += 1;
+    row.minutes += c.call_duration;
+    byUser.set(email, row);
+  }
+  return {
+    configured: true,
+    scope: "all",
+    rows: [...byUser.entries()].map(([user, r]) => ({ user, ...r, team: "Harvin Demo" })),
+  };
+}

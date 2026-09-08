@@ -1,12 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callAnalytics, dialerTeamName, dialerConfigured } from "@/lib/dialer";
 import { resolveDialerScope } from "@/lib/dialer-scope";
+import { isDemoEnterpriseActor, demoDialerAnalytics } from "@/lib/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 20;
 
 /** Per-user calling totals for the Dialer dashboard. */
 export async function GET(req: NextRequest) {
+  // Same reason as the call log: this company has no seat on the calling platform.
+  if (await isDemoEnterpriseActor(req.nextUrl.searchParams.get("actor") || "")) {
+    return NextResponse.json(demoDialerAnalytics());
+  }
   if (!dialerConfigured()) return NextResponse.json({ configured: false, rows: [] });
   const sp = req.nextUrl.searchParams;
   // Per-user totals cannot be split by client, so a client login is sent to the dashboard
