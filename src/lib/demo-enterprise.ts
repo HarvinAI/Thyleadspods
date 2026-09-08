@@ -37,47 +37,84 @@ export const DEMO_HEAD = "sdrheaddemo@harvin.ai";
 export const DEMO_SDR = "sdrdemo@harvin.ai";
 export const DEMO_AE = "aedemo@harvin.ai";
 
-const COMPANIES = [
-  ["Northwind Logistics", "northwindlogistics.com", "Logistics", "United Kingdom"],
-  ["Bluepeak Health", "bluepeakhealth.com", "Healthcare", "United States"],
-  ["Cobalt Systems", "cobaltsystems.io", "SaaS", "Germany"],
-  ["Harbour & Finch", "harbourfinch.co.uk", "Financial Services", "United Kingdom"],
-  ["Verdant Foods", "verdantfoods.com", "FMCG", "Netherlands"],
-  ["Sable Manufacturing", "sablemfg.com", "Manufacturing", "United States"],
-  ["Lumen Retail Group", "lumenretail.com", "Retail", "France"],
-  ["Ironbridge Energy", "ironbridge-energy.com", "Energy", "United Kingdom"],
-  ["Meridian Travel", "meridiantravel.io", "Travel", "Spain"],
-  ["Fernway Education", "fernwayedu.org", "Education", "Ireland"],
-  ["Quillon Analytics", "quillon.ai", "SaaS", "United States"],
-  ["Tessera Property", "tesseraproperty.com", "Real Estate", "United Kingdom"],
-  ["Alder & Vine", "alderandvine.com", "Hospitality", "Italy"],
-  ["Kestrel Security", "kestrelsec.com", "Cyber Security", "Israel"],
-  ["Pallas Biotech", "pallasbio.com", "Biotech", "Switzerland"],
-  ["Rowan Textiles", "rowantextiles.in", "Textiles", "India"],
-  ["Copperfield Media", "copperfieldmedia.com", "Media", "United States"],
-  ["Silverline Marine", "silverlinemarine.no", "Marine", "Norway"],
-  ["Ashgrove Legal", "ashgrovelegal.co.uk", "Legal", "United Kingdom"],
-  ["Nimbus Cloudworks", "nimbuscloudworks.com", "SaaS", "Canada"],
-  ["Thornbury Insurance", "thornburyinsure.com", "Insurance", "United Kingdom"],
-  ["Elgin Automotive", "elginauto.com", "Automotive", "United States"],
-  ["Marlow Fintech", "marlowfintech.com", "Fintech", "Singapore"],
-  ["Beacon Housing", "beaconhousing.org", "Non-profit", "United States"],
+/**
+ * A book of accounts big enough to behave like a real one.
+ *
+ * Generated rather than listed, because the point of the volume is that paging, filtering,
+ * sorting and the bucket counts all have enough rows to actually exercise them — and a
+ * hand-written list long enough to do that is a list nobody will keep correct. Combining
+ * two name pools gives distinct, plausible companies deterministically, so the same demo
+ * rebuilds identically instead of churning every time it is re-seeded.
+ */
+const NAME_A = [
+  "Northwind", "Bluepeak", "Cobalt", "Harbour", "Verdant", "Sable", "Lumen", "Ironbridge",
+  "Meridian", "Fernway", "Quillon", "Tessera", "Alder", "Kestrel", "Pallas", "Rowan",
+  "Copperfield", "Silverline", "Ashgrove", "Nimbus", "Thornbury", "Elgin", "Marlow",
+  "Beacon", "Redwood", "Halcyon", "Brightwater", "Stonegate", "Larkspur", "Vantage",
 ] as const;
 
-const PEOPLE = [
-  ["Amelia", "Whitfield", "VP Operations"],
-  ["Daniel", "Okonkwo", "Head of Growth"],
-  ["Priya", "Raman", "Director of Marketing"],
-  ["Tomas", "Lindqvist", "Chief Technology Officer"],
-  ["Grace", "Mbeki", "Head of Procurement"],
-  ["Julien", "Moreau", "Commercial Director"],
-  ["Sofia", "Castellanos", "Head of People"],
-  ["Rohan", "Deshpande", "Finance Director"],
-  ["Elena", "Petrova", "Head of Partnerships"],
-  ["Marcus", "Feld", "General Manager"],
-  ["Aisha", "Rahman", "Head of Digital"],
-  ["Callum", "Bright", "Operations Lead"],
+const NAME_B = ["Logistics", "Health", "Systems", "Partners", "Industries"] as const;
+
+const SEGMENTS = [
+  "Logistics", "Healthcare", "SaaS", "Financial Services", "FMCG", "Manufacturing",
+  "Retail", "Energy", "Travel", "Education", "Real Estate", "Hospitality",
+  "Cyber Security", "Biotech", "Media", "Insurance", "Automotive", "Fintech",
 ] as const;
+
+const COUNTRIES = [
+  "United Kingdom", "United States", "Germany", "Netherlands", "France", "Spain",
+  "Ireland", "Italy", "Switzerland", "India", "Norway", "Canada", "Singapore", "Sweden",
+] as const;
+
+const TLDS = [".com", ".io", ".co.uk", ".ai", ".org", ".net"] as const;
+
+export type DemoCompany = { company: string; domain: string; segment: string; country: string };
+
+/** 150 accounts: 30 first-words x 5 second-words, each pairing used once. */
+function buildCompanies(count = 150): DemoCompany[] {
+  const out: DemoCompany[] = [];
+  for (let i = 0; i < count; i++) {
+    const a = NAME_A[i % NAME_A.length];
+    const b = NAME_B[Math.floor(i / NAME_A.length) % NAME_B.length];
+    const company = `${a} ${b}`;
+    out.push({
+      company,
+      domain: `${a}${b}`.toLowerCase() + TLDS[i % TLDS.length],
+      segment: SEGMENTS[i % SEGMENTS.length],
+      country: COUNTRIES[i % COUNTRIES.length],
+    });
+  }
+  return out;
+}
+
+const COMPANIES = buildCompanies(150);
+
+const FIRSTS = [
+  "Amelia", "Daniel", "Priya", "Tomas", "Grace", "Julien", "Sofia", "Rohan", "Elena",
+  "Marcus", "Aisha", "Callum", "Ingrid", "Mateo", "Nadia", "Oliver", "Farah", "Diego",
+  "Hannah", "Yusuf", "Clara", "Niall", "Leila", "Sven",
+] as const;
+
+const LASTS = [
+  "Whitfield", "Okonkwo", "Raman", "Lindqvist", "Mbeki", "Moreau", "Castellanos",
+  "Deshpande", "Petrova", "Feld", "Rahman", "Bright", "Halvorsen", "Alvarez", "Ellis",
+  "Doyle", "Haddad", "Costa", "Bergman", "Nakamura", "Fontaine", "Kowalski", "Iyer", "Novak",
+] as const;
+
+const TITLES = [
+  "VP Operations", "Head of Growth", "Director of Marketing", "Chief Technology Officer",
+  "Head of Procurement", "Commercial Director", "Head of People", "Finance Director",
+  "Head of Partnerships", "General Manager", "Head of Digital", "Operations Lead",
+] as const;
+
+/** A stable person for slot i, so re-seeding does not reshuffle who works where. */
+function personAt(i: number): { first: string; last: string; title: string } {
+  return {
+    first: FIRSTS[i % FIRSTS.length],
+    last: LASTS[(i * 7) % LASTS.length],
+    title: TITLES[(i * 5) % TITLES.length],
+  };
+}
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -188,11 +225,16 @@ async function seedProjects(): Promise<{ sdrProject: string; headProject: string
 
 /** Meetings, spread across statuses so the pipeline and drop-off views both have something. */
 async function seedMeetings(projectId: string): Promise<number> {
-  const statuses = ["done", "scheduled", "pipeline", "done", "notInterested", "done", "scheduled", "noShow", "done", "pipeline", "done", "scheduled"];
-  const rows = COMPANIES.slice(0, 12).map(([company, domain, , country], i) => {
-    const [first, last, title] = PEOPLE[i % PEOPLE.length];
-    const status = statuses[i];
-    const when = status === "scheduled" ? daysAhead(2 + i) : daysAgo(3 + i * 2);
+  // Weighted so the board looks like a working month: mostly held, a healthy pipeline,
+  // some upcoming, and a realistic tail of drop-offs for the Drop-offs view.
+  const statuses = [
+    "done", "scheduled", "pipeline", "done", "notInterested", "done", "scheduled", "noShow",
+    "done", "pipeline", "done", "scheduled", "done", "pipeline", "done", "notInterested",
+  ];
+  const rows = COMPANIES.slice(0, 48).map(({ company, domain, country }, i) => {
+    const { first, last, title } = personAt(i);
+    const status = statuses[i % statuses.length];
+    const when = status === "scheduled" ? daysAhead(1 + (i % 21)) : daysAgo(2 + (i % 70));
     return {
       projectId,
       id: `demo-mtg-${i + 1}`,
@@ -205,14 +247,14 @@ async function seedMeetings(projectId: string): Promise<number> {
       accountManager: "Deepa Krishnan",
       outreachStatus: i % 4 === 3 ? "linkedin" : "email",
       meetingDate: iso(when),
-      meetingTime: ["10:00 AM", "11:30 AM", "2:00 PM", "3:30 PM", "4:00 PM"][i % 5],
+      meetingTime: ["9:30 AM", "10:00 AM", "11:30 AM", "1:00 PM", "2:00 PM", "3:30 PM", "4:00 PM"][i % 7],
       meetingStatus: status,
       meetingLink: `https://meet.google.com/demo-${slug(company).slice(0, 10)}`,
       companyName: company,
       contactName: `${first} ${last}`,
       contactTitle: title,
       contactEmail: `${first.toLowerCase()}.${last.toLowerCase()}@${domain}`,
-      contactNumber: `+44 7700 9008${String(10 + i).slice(-2)}`,
+      contactNumber: `+44 7700 9${String(100 + i).slice(-3)}${String(10 + (i % 90)).slice(-2)}`,
       remarks: status === "notInterested" ? "Using an incumbent until renewal in Q3." : "",
       additionalInfo: "",
       meetingSummary: status === "done" ? `Walked ${company} through the outbound workflow; they asked for a security overview.` : "",
@@ -230,7 +272,7 @@ async function seedMeetings(projectId: string): Promise<number> {
 
 /** Accounts and leads, plus the ProjectAccount rows the Data Building buckets count. */
 async function seedDataBuilding(projectId: string): Promise<SeedReport> {
-  const acctRows = COMPANIES.map(([company, domain, segment, country], i) => ({
+  const acctRows = COMPANIES.map(({ company, domain, segment, country }, i) => ({
     domain,
     company,
     dnc: i % 11 === 10,
@@ -244,7 +286,8 @@ async function seedDataBuilding(projectId: string): Promise<SeedReport> {
     },
   }));
 
-  const verified = acctRows.slice(0, 14).map((r) => r.domain);
+  // Roughly 60% verified, so the Verified Database is substantial without being everything.
+  const verified = acctRows.filter((_, i) => i % 5 !== 0 && i % 7 !== 0).map((r) => r.domain);
 
   await AccountsSheet.updateOne(
     { projectId },
@@ -265,9 +308,9 @@ async function seedDataBuilding(projectId: string): Promise<SeedReport> {
     { upsert: true },
   );
 
-  const leadRows = COMPANIES.flatMap(([company, domain, , country], i) => {
-    const picks = [PEOPLE[i % PEOPLE.length], PEOPLE[(i + 5) % PEOPLE.length]];
-    return picks.map(([first, last, title], j) => ({
+  const leadRows = COMPANIES.flatMap(({ company, domain, country }, i) => {
+    const picks = [personAt(i), personAt(i + 97)];
+    return picks.map(({ first, last, title }, j) => ({
       id: `demo-lead-${i + 1}-${j + 1}`,
       extras: {
         full_name: `${first} ${last}`,
@@ -303,10 +346,13 @@ async function seedDataBuilding(projectId: string): Promise<SeedReport> {
   // merged, and scoped to the demo project alone — this is the one place a re-seed should
   // leave nothing behind from a previous shape of the demo.
   await ProjectAccount.deleteMany({ projectId });
-  for (const [i, r] of acctRows.entries()) {
-    await ProjectAccount.updateOne(
-      { projectId, acctKey: r.domain },
-      {
+  // Cast: mongoose's bulk op typing does not accept a partial $set against a schema with
+  // required fields, though the upsert is exactly that.
+  await ProjectAccount.bulkWrite(acctRows.map((r, i) => ({
+    updateOne: {
+      filter: { projectId, acctKey: r.domain },
+      upsert: true,
+      update: {
         $set: {
           projectId,
           acctKey: r.domain,
@@ -327,9 +373,8 @@ async function seedDataBuilding(projectId: string): Promise<SeedReport> {
           syncedAt: new Date(),
         },
       },
-      { upsert: true },
-    );
-  }
+    },
+  })) as never);
 
   return { accounts: acctRows.length, leads: leadRows.length, verified: verified.length };
 }
@@ -337,9 +382,9 @@ async function seedDataBuilding(projectId: string): Promise<SeedReport> {
 /** Two email campaigns and one LinkedIn campaign, with the snapshots the detail view reads. */
 async function seedCampaigns(projectId: string): Promise<number> {
   const defs = [
-    { id: "demo-camp-1", sid: 900001, name: "EMEA Logistics — Q3 Outbound", status: "ACTIVE", channel: "email", sent: 1840, opens: 921, replies: 148, positive: 37 },
-    { id: "demo-camp-2", sid: 900002, name: "SaaS Ops Leaders — Founder-led", status: "ACTIVE", channel: "email", sent: 1120, opens: 604, replies: 96, positive: 24 },
-    { id: "demo-camp-3", sid: 900003, name: "LinkedIn — Procurement Heads", status: "PAUSED", channel: "linkedin", sent: 640, opens: 0, replies: 71, positive: 19 },
+    { id: "demo-camp-1", sid: 900001, name: "EMEA Logistics — Q3 Outbound", status: "ACTIVE", channel: "email", sent: 6120, opens: 3070, replies: 486, positive: 118 },
+    { id: "demo-camp-2", sid: 900002, name: "SaaS Ops Leaders — Founder-led", status: "ACTIVE", channel: "email", sent: 4380, opens: 2410, replies: 371, positive: 94 },
+    { id: "demo-camp-3", sid: 900003, name: "LinkedIn — Procurement Heads", status: "PAUSED", channel: "linkedin", sent: 2240, opens: 0, replies: 248, positive: 63 },
   ];
 
   for (const c of defs) {
@@ -357,7 +402,7 @@ async function seedCampaigns(projectId: string): Promise<number> {
           smartleadCampaignId: c.sid,
           owner: "Marcus Hale",
           description: c.channel === "linkedin" ? "Connection requests and follow-ups to procurement leads." : "Three-step sequence with a case-study follow-up.",
-          targetLeads: 600,
+          targetLeads: 2000,
           targetMeetings: 12,
           createdBy: DEMO_SDR,
           archived: false,
@@ -384,7 +429,7 @@ async function seedCampaigns(projectId: string): Promise<number> {
           },
           uniqueReplies: c.replies,
           positiveReplies: c.positive,
-          totalLeads: 600,
+          totalLeads: 2000,
           emailAccounts: [
             { fromName: "Marcus Hale", fromEmail: "marcus@harvin.ai", dailyLimit: 40, dailySent: 28, smtpOk: true, imapOk: true, warmupStatus: "ACTIVE", warmupReputation: "98%", blocked: false },
           ],
@@ -428,13 +473,13 @@ async function seedInbox(): Promise<number> {
   ];
 
   let n = 0;
-  for (let i = 0; i < 8; i++) {
-    const [company, domain] = COMPANIES[i];
-    const [first, last, title] = PEOPLE[i];
+  for (let i = 0; i < 40; i++) {
+    const { company, domain } = COMPANIES[i];
+    const { first, last, title } = personAt(i);
     const leadId = 700000 + i;
     const campaignId = 900001 + (i % 3);
     const threadKey = `demo-${campaignId}-${leadId}`;
-    const at = daysAgo(1 + i);
+    const at = daysAgo(1 + (i % 30));
 
     await InboxThread.updateOne(
       { threadKey },
@@ -450,10 +495,10 @@ async function seedInbox(): Promise<number> {
           leadEmail: `${first.toLowerCase()}.${last.toLowerCase()}@${domain}`,
           leadCompany: company,
           leadTitle: title,
-          category: cats[i],
+          category: cats[i % cats.length],
           replyCount: 1,
           lastReplyAt: at,
-          lastReplyPreview: bodies[i].slice(0, 120),
+          lastReplyPreview: bodies[i % bodies.length].slice(0, 120),
           lastReplySubject: `Re: ${company} — quick question`,
           syncedAt: new Date(),
         },
@@ -472,7 +517,7 @@ async function seedInbox(): Promise<number> {
           time: at,
           type: "REPLY",
           subject: `Re: ${company} — quick question`,
-          body: `<p>${bodies[i]}</p><p>${first}</p>`,
+          body: `<p>${bodies[i % bodies.length]}</p><p>${first}</p>`,
           fromEmail: `${first.toLowerCase()}.${last.toLowerCase()}@${domain}`,
           toEmail: "marcus@harvin.ai",
           syncedAt: new Date(),
@@ -488,8 +533,9 @@ async function seedInbox(): Promise<number> {
 /** Watchlists, templates and the sending addresses the workspace shows. */
 async function seedWorkspace(projectId: string): Promise<SeedReport> {
   const lists = [
-    { name: "Q3 EMEA shortlist", keys: COMPANIES.slice(0, 8).map(([, d]) => d) },
-    { name: "Enterprise manufacturing", keys: COMPANIES.slice(5, 12).map(([, d]) => d) },
+    { name: "Q3 EMEA shortlist", keys: COMPANIES.slice(0, 24).map((c) => c.domain) },
+    { name: "Enterprise manufacturing", keys: COMPANIES.filter((c) => c.segment === "Manufacturing").map((c) => c.domain) },
+    { name: "SaaS & Fintech watch", keys: COMPANIES.filter((c) => c.segment === "SaaS" || c.segment === "Fintech").map((c) => c.domain) },
   ];
   for (const l of lists) {
     await Watchlist.updateOne(

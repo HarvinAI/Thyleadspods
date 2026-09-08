@@ -5,6 +5,7 @@ import { fetchAllCampaigns, fetchCampaignAnalytics, getCampaignReplyMetrics } fr
 import { isDemoProject, demoCampaigns } from "@/lib/demo-data";
 import { persistCampaignAnalytics } from "@/lib/campaign-analytics-store";
 import ClientCampaign from "@/lib/models/client-campaign";
+import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 
 // How long a user-set status outranks the Smartlead list. Long enough to cover the
 // list's 2-minute cache plus their API's own propagation lag; short enough that a
@@ -92,6 +93,27 @@ export async function GET(req: NextRequest) {
     const all = await fetchAllCampaigns();
     const byId = new Map(all.map((c) => [String(c.id), c]));
 
+    /**
+     * What we know about a campaign ourselves, for when the platform does not.
+     *
+     * A pinned id the platform's list has never heard of used to render as
+     * "Campaign 900001 / unknown" with no counters — which is what a campaign built here
+     * looks like, and also what a real one looks like after somebody deletes it over
+     * there. We hold the name, the status and a synced copy of the analytics either way,
+     * so there is no reason to show a placeholder.
+     */
+    const numericIds = unionIds.map(Number).filter(Number.isFinite);
+    const [localRows, snapRows] = await Promise.all([
+      ClientCampaign.find({ smartleadCampaignId: { $in: numericIds } })
+        .select("smartleadCampaignId name status")
+        .lean<Array<{ smartleadCampaignId?: number; name?: string; status?: string }>>(),
+      CampaignSnapshot.find({ smartleadCampaignId: { $in: numericIds } })
+        .select("smartleadCampaignId analytics uniqueReplies positiveReplies")
+        .lean<Array<{ smartleadCampaignId?: number; analytics?: Record<string, number>; uniqueReplies?: number; positiveReplies?: number }>>(),
+    ]);
+    const localById = new Map(localRows.filter((r) => r.smartleadCampaignId != null).map((r) => [String(r.smartleadCampaignId), r]));
+    const snapById = new Map(snapRows.filter((r) => r.smartleadCampaignId != null).map((r) => [String(r.smartleadCampaignId), r]));
+
     // A status the user set in the last few minutes outranks whatever the (cached, and
     // slightly lagging) Smartlead list reports. Every view that renders a campaign
     // status reads this endpoint, so applying the override here fixes all of them at
@@ -112,8 +134,8 @@ export async function GET(req: NextRequest) {
         return {
           ...stats,
           campaign_id: Number(id),
-          name: meta?.name || stats.campaign_name || `Campaign ${id}`,
-          status: pinnedStatus.get(id) || meta?.status || stats.campaign_status || "unknown",
+          name: meta?.name || localById.get(id)?.name || stats.campaign_name || `Campaign ${id}`,
+          status: pinnedStatus.get(id) || meta?.status || localById.get(id)?.status || stats.campaign_status || "unknown",
           created_at: meta?.created_at,
           start_date: meta?.start_date,
           pinned: manualSet.has(id),
@@ -124,15 +146,21 @@ export async function GET(req: NextRequest) {
         // counters — using whatever the campaign list already told us. Dropping the row
         // meant a paused or completed campaign could be pinned and simply never show up,
         // with nothing anywhere to say why.
-        if (!meta) return null;
+        const local = localById.get(id);
+        if (!meta && !local) return null;
+        const snap = snapById.get(id)?.analytics || {};
+        const haveSnap = Object.keys(snap).length > 0;
         return {
+          ...snap,
+          unique_reply_count: snapById.get(id)?.uniqueReplies ?? 0,
+          positive_reply_count: snapById.get(id)?.positiveReplies ?? 0,
           campaign_id: Number(id),
-          name: meta.name || `Campaign ${id}`,
-          status: pinnedStatus.get(id) || meta.status || "unknown",
-          created_at: meta.created_at,
-          start_date: meta.start_date,
+          name: meta?.name || local?.name || `Campaign ${id}`,
+          status: pinnedStatus.get(id) || meta?.status || local?.status || "unknown",
+          created_at: meta?.created_at,
+          start_date: meta?.start_date,
           pinned: manualSet.has(id),
-          statsUnavailable: true,
+          statsUnavailable: !haveSnap,
         } as unknown as Awaited<ReturnType<typeof fetchCampaignAnalytics>> & Record<string, unknown>;
       }
     }));

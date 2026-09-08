@@ -6,6 +6,7 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { clientOwnsProject } from "@/lib/portal-access";
 import { heyreachConfigured, heyreachConversationsFor } from "@/lib/heyreach";
 import { wrap } from "@/lib/server-cache";
+import { isDemoEnterpriseProject, demoLinkedInConversations } from "@/lib/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,10 @@ export async function GET(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
   if (!(await canRead(actor, projectId))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  // The demo workspace answers for itself: these screens read straight through to the
+  // outreach platform, so there is no row anywhere that seeding could put in front of them.
+  if (isDemoEnterpriseProject(projectId)) return NextResponse.json(demoLinkedInConversations());
 
   await connectDB();
   const link = await HeyreachLink.findOne({ projectId }).lean<{ campaignIds?: number[] }>();
