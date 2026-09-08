@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
   const slugLeadKey = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
   const normLabel = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\boptional\b/g, "").trim();
 
-  const existing = await LeadsSheet.findOne({ projectId }).select("columns rows mandatoryColumns rejectedRows").lean<{ columns?: LeadColumn[]; rows?: { id: string; extras: Record<string, string> }[]; mandatoryColumns?: string[]; rejectedRows?: Array<{ name?: string; missing?: string[]; extras?: Record<string, string> }> }>();
+  const existing = await LeadsSheet.findOne({ projectId }).select("columns rows mandatoryColumns mandatoryColumnsSet rejectedRows").lean<{ columns?: LeadColumn[]; rows?: { id: string; extras: Record<string, string> }[]; mandatoryColumns?: string[]; mandatoryColumnsSet?: boolean; rejectedRows?: Array<{ name?: string; missing?: string[]; extras?: Record<string, string> }> }>();
 
   // When the import modal supplies the exact ordered column set the user chose, that
   // set is AUTHORITATIVE: map every column to the uploaded header by exact (normalized)
@@ -99,8 +99,10 @@ export async function POST(req: NextRequest) {
       let key = slugLeadKey(h); while (usedKeys.has(key)) key = `${key}_x`; usedKeys.add(key);
       resolved.push({ key, label: h, type: "text", needles: [normLabel(h)], custom: true, system: false, sourceHeader: h } as LeadColumn);
     }
-    mandatoryKeys = (existing?.mandatoryColumns && existing.mandatoryColumns.length)
-      ? existing.mandatoryColumns.map(String).filter(Boolean)
+    // See the accounts upload: an empty list is a decision once the flag says so, and
+    // overriding it here would reject rows the admin had just said were not required.
+    mandatoryKeys = existing?.mandatoryColumnsSet === true
+      ? (existing.mandatoryColumns || []).map(String).filter(Boolean)
       : presetCols.filter((c) => c.label && c.optional !== true).map((c) => slugLeadKey(String(c.label)));
   } else {
     mandatoryKeys = (existing?.mandatoryColumns || []).map(String).filter(Boolean);

@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
 
   await migrateLegacyGlobalSheet();
   type ParsedAcctRow = { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> };
-  const existingConfig = await AccountsSheet.findOne({ projectId }).select("columns rows mandatoryColumns rejectedRows").lean<{ columns?: AccountColumn[]; rows?: ParsedAcctRow[]; mandatoryColumns?: string[]; rejectedRows?: Array<{ company?: string; domain: string; missing?: string[]; extras?: Record<string, string> }> }>();
+  const existingConfig = await AccountsSheet.findOne({ projectId }).select("columns rows mandatoryColumns mandatoryColumnsSet rejectedRows").lean<{ columns?: AccountColumn[]; rows?: ParsedAcctRow[]; mandatoryColumns?: string[]; mandatoryColumnsSet?: boolean; rejectedRows?: Array<{ company?: string; domain: string; missing?: string[]; extras?: Record<string, string> }> }>();
   const slugKey = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
   const normLabel = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\boptional\b/g, "").trim();
 
@@ -126,8 +126,11 @@ export async function POST(req: NextRequest) {
       let key = slugKey(h); while (usedKeys.has(key)) key = `${key}_x`; usedKeys.add(key);
       resolvedCols.push({ key, label: h, type: "text", needles: [normLabel(h)], custom: true, system: false, sourceHeader: h } as AccountColumn & { sourceHeader: string });
     }
-    mandatoryKeys = (existingConfig?.mandatoryColumns && existingConfig.mandatoryColumns.length)
-      ? existingConfig.mandatoryColumns.map(String).filter(Boolean)
+    // Falling back whenever the list is EMPTY would override an admin who deliberately
+    // made every column optional — their import would still reject rows for the preset's
+    // required columns. The flag says whether a choice was actually made.
+    mandatoryKeys = existingConfig?.mandatoryColumnsSet === true
+      ? (existingConfig.mandatoryColumns || []).map(String).filter(Boolean)
       : presetCols.filter((c) => c.label && c.optional !== true).map((c) => slugKey(String(c.label)));
   } else {
     mandatoryKeys = (existingConfig?.mandatoryColumns || []).map(String).filter(Boolean);

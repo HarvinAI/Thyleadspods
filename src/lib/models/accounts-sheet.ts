@@ -42,6 +42,16 @@ const SheetSchema = new Schema({
   },
   columns: { type: [ColumnConfigSchema], default: [] },
   mandatoryColumns: { type: [String], default: [] },
+  /**
+   * Whether an admin has actually chosen which columns are mandatory.
+   *
+   * Without this, "nothing is mandatory" and "nobody has decided yet" are the same stored
+   * value — an empty array — so an admin who made every column optional had the preset's
+   * own required columns handed straight back on the next read. Saying "none" is a
+   * decision, and it has to be distinguishable from never having been asked.
+   */
+  mandatoryColumnsSet: { type: Boolean, default: false },
+
   mandatoryUpdatedBy: { type: String, default: "" },
   hiddenDefaultKeys: { type: [String], default: [] },
   columnOverrides: { type: Schema.Types.Mixed, default: {} },

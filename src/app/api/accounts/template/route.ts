@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const sheet = await AccountsSheet.findOne({ projectId }).select("templateAccountsColOrder templateExcludedAccountsCols templateCustomAccountsCols mandatoryColumns").lean<{ templateAccountsColOrder?: string[]; templateExcludedAccountsCols?: string[]; templateCustomAccountsCols?: Array<{ key: string; label: string }>; mandatoryColumns?: string[] }>();
+  const sheet = await AccountsSheet.findOne({ projectId }).select("templateAccountsColOrder templateExcludedAccountsCols templateCustomAccountsCols mandatoryColumns mandatoryColumnsSet").lean<{ templateAccountsColOrder?: string[]; templateExcludedAccountsCols?: string[]; templateCustomAccountsCols?: Array<{ key: string; label: string }>; mandatoryColumns?: string[]; mandatoryColumnsSet?: boolean }>();
 
   const slugCol = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
   const merged: Array<{ key: string; label: string; optional?: boolean }> = cols.map((c) => ({ key: c.key, label: c.label, optional: c.optional }));
@@ -63,7 +63,14 @@ export async function GET(req: NextRequest) {
     if (key && cc?.label && !present.has(key)) { merged.push({ key, label: String(cc.label), optional: true }); present.add(key); }
   }
   const adminMandatory = new Set((sheet?.mandatoryColumns || []).map(String).filter(Boolean));
-  const useAdmin = adminMandatory.size > 0;
+  /**
+   * An empty list means "nothing is mandatory" ONLY once somebody has said so.
+   *
+   * Inferring it from the list being empty made "every column optional" impossible to
+   * save: it read back as "never configured" and the preset's own required columns came
+   * straight back. The flag is what separates a decision from an absence.
+   */
+  const useAdmin = sheet?.mandatoryColumnsSet === true;
   const columns = merged.map((c) => {
     const mandatory = useAdmin ? adminMandatory.has(c.key) : !c.optional;
     return { key: c.key, label: c.label, optional: !mandatory, mandatory };
@@ -132,6 +139,7 @@ export async function POST(req: NextRequest) {
   // Mandatory columns — ADMIN/SUPERADMIN only.
   if (Array.isArray(body.mandatoryCols) && isAdmin) {
     set.mandatoryColumns = Array.from(new Set(body.mandatoryCols.map((c) => String(c || "").trim()).filter(Boolean)));
+    set.mandatoryColumnsSet = true;
   }
 
   if (Object.keys(set).length > 0) {
