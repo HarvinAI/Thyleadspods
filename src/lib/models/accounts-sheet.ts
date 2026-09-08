@@ -82,6 +82,21 @@ const SheetSchema = new Schema({
   templateExcludedAccountsCols: { type: [String], default: [] },
   templateExcludedLeadsCols: { type: [String], default: [] },
   templateCustomAccountsCols: { type: Array, default: undefined },
+  /**
+   * The order the user arranged those columns into.
+   *
+   * Reordering was the one thing in that modal that only ever moved a row on screen — it
+   * was never sent anywhere, so it was gone the moment the modal closed. Order is not
+   * decoration here: it sets the header order of the downloaded template and the mapping
+   * the upload is read against, so losing it quietly means the next import is read in an
+   * order the person did not choose.
+   *
+   * Stored as keys, and applied as a ranking rather than a replacement — a column added to
+   * the preset later is simply unranked and falls to the end, instead of disappearing
+   * because an older saved order did not mention it.
+   */
+  templateAccountsColOrder: { type: [String], default: [] },
+  templateLeadsColOrder: { type: [String], default: [] },
 }, { strict: false, timestamps: true });
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];

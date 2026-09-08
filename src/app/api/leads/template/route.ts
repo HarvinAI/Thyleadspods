@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const sheet = await AccountsSheet.findOne({ projectId }).select("templateExcludedLeadsCols").lean<{ templateExcludedLeadsCols?: string[] }>();
+  const sheet = await AccountsSheet.findOne({ projectId }).select("templateLeadsColOrder templateExcludedLeadsCols").lean<{ templateLeadsColOrder?: string[]; templateExcludedLeadsCols?: string[] }>();
   const leadCfg = await LeadsSheet.findOne({ projectId }).select("templateCustomLeadsCols mandatoryColumns").lean<{ templateCustomLeadsCols?: Array<{ key: string; label: string }>; mandatoryColumns?: string[] }>();
 
   const slugCol = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
@@ -73,8 +73,22 @@ export async function GET(req: NextRequest) {
     return { key: c.key, label: c.label, optional: !mandatory, mandatory };
   });
 
+  /**
+   * Put the columns back in the order the user arranged them.
+   *
+   * A ranking, not a replacement: anything the saved order does not name keeps its preset
+   * position after the ranked ones, so a column added to a preset later appears at the end
+   * rather than vanishing because an older saved order predates it.
+   */
+  const savedOrder = (sheet?.templateLeadsColOrder || []).map(String).filter(Boolean);
+  if (savedOrder.length > 0) {
+    const rank = new Map(savedOrder.map((k, i) => [k, i]));
+    columns.sort((a, b) => (rank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.key) ?? Number.MAX_SAFE_INTEGER));
+  }
+
   return NextResponse.json({
     columns,
+    colOrder: savedOrder,
     mandatoryColumns: columns.filter((c) => c.mandatory).map((c) => c.key),
     excludedCols: sheet?.templateExcludedLeadsCols || [],
     presetKey,
@@ -86,7 +100,7 @@ export async function GET(req: NextRequest) {
 // Mandatory columns are now fixed by the client's preset format (non-optional
 // columns), so there is nothing to save — this endpoint just echoes them back.
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string; excludedCols?: string[]; customCols?: Array<{ label?: string }>; mandatoryCols?: string[] };
+  let body: { actor?: string; projectId?: string; excludedCols?: string[]; colOrder?: string[]; customCols?: Array<{ label?: string }>; mandatoryCols?: string[] };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
   const projectId = String(body.projectId || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
@@ -101,6 +115,18 @@ export async function POST(req: NextRequest) {
     await AccountsSheet.updateOne(
       { projectId },
       { $set: { templateExcludedLeadsCols: excluded }, $setOnInsert: { projectId, rows: [] } },
+      { upsert: true },
+    );
+  }
+
+  // The order the columns were arranged into — saved for the same reason the ticks are:
+  // it is a decision the user made, and it survives nowhere else. Kept alongside the
+  // leads exclusions on AccountsSheet, which is already where that pair lives.
+  if (Array.isArray(body.colOrder)) {
+    const colOrder = Array.from(new Set(body.colOrder.map((c) => String(c || "").trim()).filter(Boolean)));
+    await AccountsSheet.updateOne(
+      { projectId },
+      { $set: { templateLeadsColOrder: colOrder }, $setOnInsert: { projectId, rows: [] } },
       { upsert: true },
     );
   }

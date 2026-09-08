@@ -107,14 +107,44 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
   const columnsJson = JSON.stringify(chosen.map((c) => ({ label: c.label, optional: !!c.optional })));
   const title = kind === "accounts" ? "Accounts" : "Leads";
 
+  /**
+   * Save one change, and say so when it fails.
+   *
+   * Every write here used to end in `.catch(() => {})` with no check on the response, so a
+   * refused save looked exactly like a successful one — the row moved, the tick flipped,
+   * and the modal only admitted otherwise when it was reopened and everything was back as
+   * before. A silent revert is the hardest kind of bug to report, so failures are surfaced
+   * where the change was made.
+   */
+  async function persist(patch: Record<string, unknown>) {
+    setErr("");
+    try {
+      const r = await fetch(base, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, projectId, ...patch }),
+      });
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        setErr(j.error || "That change could not be saved.");
+        return false;
+      }
+      return true;
+    } catch {
+      setErr("That change could not be saved — check your connection.");
+      return false;
+    }
+  }
+
   function move(idx: number, dir: -1 | 1) {
-    setCols((prev) => {
-      const a = [...prev];
-      const j = idx + dir;
-      if (j < 0 || j >= a.length) return prev;
-      [a[idx], a[j]] = [a[j], a[idx]];
-      return a;
-    });
+    const j = idx + dir;
+    if (j < 0 || j >= cols.length) return;
+    const next = [...cols];
+    [next[idx], next[j]] = [next[j], next[idx]];
+    setCols(next);
+    // Order is part of the format, not a view preference: it sets the template's header
+    // order and the mapping the upload is read against.
+    void persist({ colOrder: next.map((c) => c.key) });
   }
   function toggleInclude(key: string) {
     const target = cols.find((c) => c.key === key);
@@ -123,19 +153,14 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
     setCols(next);
     // Persist the unselected columns per project so they stay unselected for everyone.
     const excluded = next.filter((c) => !c.included).map((c) => c.key);
-    void fetch(base, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ actor: actorEmail, projectId, excludedCols: excluded }),
-    }).catch(() => {});
+    void persist({ excludedCols: excluded });
   }
   async function addCustomCol() {
     const label = newCol.trim();
     if (!label) return;
     setNewCol("");
     try {
-      await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, customCols: [{ label }] }) });
-      await load();
+      if (await persist({ customCols: [{ label }] })) await load();
     } catch { /* ignore */ }
   }
   function toggleMandatory(key: string) {
@@ -143,7 +168,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
     const next = cols.map((c) => (c.key === key ? { ...c, mandatory: !c.mandatory, optional: c.mandatory, included: c.mandatory ? c.included : true } : c));
     setCols(next);
     const mandatoryCols = next.filter((c) => c.mandatory).map((c) => c.key);
-    void fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, mandatoryCols }) }).catch(() => {});
+    void persist({ mandatoryCols });
   }
   const doUpload = (f: File) => { if (onUpload) void onUpload(f, columnsJson); };
 
