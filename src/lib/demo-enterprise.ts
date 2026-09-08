@@ -14,6 +14,7 @@ import InboxMessage from "@/lib/models/inbox-message";
 import Watchlist from "@/lib/models/watchlist";
 import Template from "@/lib/models/template";
 import EnterpriseMailbox from "@/lib/models/enterprise-mailbox";
+import AccountNews from "@/lib/models/account-news";
 import { tabsForEnterpriseRole, sdrProjectId, logoUrlForDomain } from "@/lib/enterprise";
 
 /**
@@ -592,6 +593,60 @@ async function seedWorkspace(projectId: string): Promise<SeedReport> {
   return { watchlists: lists.length, templates: templates.length, mailboxes: mailboxes.length };
 }
 
+/**
+ * Buyer-signal news, so Account Intelligence has something to rank.
+ *
+ * Written as real AccountNews rows rather than answered by a demo branch, because that is
+ * where the route already looks — the Top News list, the category donut and the signal
+ * scoring are all computed from these, so seeding them means the whole tab behaves rather
+ * than merely renders.
+ */
+async function seedIntelligence(projectId: string): Promise<number> {
+  const STORIES: Array<[string, string, "funding" | "hiring" | "layoff" | "scaling" | "acquisition" | "product" | "other"]> = [
+    ["{company} raises ${n}M Series B to expand across {country}", "funding", "funding"],
+    ["{company} names new Chief Operating Officer", "hiring", "hiring"],
+    ["{company} opens second distribution hub in {country}", "scaling", "scaling"],
+    ["{company} acquires regional competitor to widen its footprint", "acquisition", "acquisition"],
+    ["{company} launches self-serve platform for mid-market buyers", "product", "product"],
+    ["{company} plans {n} new hires across operations and sales", "hiring", "hiring"],
+    ["{company} restructures support team, cutting {n} roles", "layoff", "layoff"],
+    ["{company} partners with logistics network to cut delivery times", "other", "other"],
+  ];
+  const SOURCES = ["Reuters", "TechCrunch", "Business Standard", "Sifted", "The Register", "City AM"];
+
+  // A slice of the book, not all of it: an intelligence tab where every single account has
+  // news is the one shape real data never takes.
+  const covered = COMPANIES.slice(0, 60);
+  await AccountNews.deleteMany({ projectId });
+  await AccountNews.bulkWrite(covered.map(({ company, domain, segment, country }, i) => {
+    const count = 1 + ((i * 3) % 4);
+    const items = Array.from({ length: count }, (_, k) => {
+      const [tpl, , category] = STORIES[(i + k * 3) % STORIES.length];
+      const days = 1 + ((i * 5 + k * 11) % 45);
+      const n = 10 + ((i * 7 + k * 13) % 90);
+      const title = tpl.replace("{company}", company).replace("{country}", country).replace("{n}", String(n));
+      return {
+        title,
+        url: `https://news.example.com/${domain.split(".")[0]}/${encodeURIComponent(title.slice(0, 32))}`,
+        source: SOURCES[(i + k) % SOURCES.length],
+        snippet: `${company} (${segment}, ${country}) — ${title.toLowerCase()}. Coverage suggests continued investment through the next two quarters.`,
+        publishedAt: daysAgo(days).toISOString(),
+        category,
+        score: Math.max(20, 96 - days - k * 4),
+      };
+    });
+    return {
+      updateOne: {
+        filter: { projectId, domain },
+        upsert: true,
+        update: { $set: { projectId, domain, company, items, fetchedAt: new Date(), error: "" } },
+      },
+    };
+  }) as never);
+
+  return covered.length;
+}
+
 export async function seedDemoEnterprise(): Promise<SeedReport> {
   await connectDB();
   const ids = await seedIdentities();
@@ -602,6 +657,7 @@ export async function seedDemoEnterprise(): Promise<SeedReport> {
   const campaigns = await seedCampaigns(sdrProject);
   const inbox = await seedInbox();
   const workspace = await seedWorkspace(sdrProject);
+  const newsAccounts = await seedIntelligence(sdrProject);
 
   return {
     ...ids,
@@ -612,5 +668,6 @@ export async function seedDemoEnterprise(): Promise<SeedReport> {
     campaigns,
     inboxThreads: inbox,
     ...workspace,
+    newsAccounts,
   };
 }
