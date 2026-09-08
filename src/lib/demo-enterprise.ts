@@ -139,6 +139,13 @@ const LEAD_COLS = [
   { key: "country", label: "Country", type: "text", needles: ["country"] },
 ];
 
+/** Three steps, so the sequence tab has a real ladder to show. */
+const SEQ_STEPS = [
+  { subject: "Quick question about {{company_name}}", body: "<p>Hi {{first_name}},</p><p>Noticed {{company_name}} is scaling its operations team. We help teams like yours cut manual coordination by about a third.</p><p>Worth a short call?</p>" },
+  { subject: "Re: {{company_name}}", body: "<p>Hi {{first_name}},</p><p>Sharing a short case study from a company in your sector.</p>" },
+  { subject: "Closing the loop, {{first_name}}", body: "<p>Hi {{first_name}},</p><p>I haven't heard back so I'll stop here. If the timing changes, I'm easy to find.</p>" },
+];
+
 export type SeedReport = Record<string, number | string>;
 
 /** The three logins, and the workspace they share. */
@@ -434,7 +441,48 @@ async function seedCampaigns(projectId: string): Promise<number> {
           emailAccounts: [
             { fromName: "Marcus Hale", fromEmail: "marcus@harvin.ai", dailyLimit: 40, dailySent: 28, smtpOk: true, imapOk: true, warmupStatus: "ACTIVE", warmupReputation: "98%", blocked: false },
           ],
-          dailyReach: Array.from({ length: 14 }, (_, d) => ({ date: iso(daysAgo(14 - d)), sent: 90 + ((d * 17) % 55) })),
+          // Both numbers, because the trend chart plots replies against sends; a series
+          // carrying only one of them draws a flat line under a healthy curve.
+          dailyReach: Array.from({ length: 30 }, (_, d) => {
+            const sent = 90 + ((d * 17) % 55);
+            return { date: iso(daysAgo(30 - d)), sent, replied: Math.round(sent * (0.06 + ((d % 5) * 0.008))) };
+          }),
+          /**
+           * The steps, and how each one performed.
+           *
+           * Campaign Intelligence renders per-step performance from these; a snapshot with
+           * analytics but no sequences shows headline numbers over an empty sequence tab,
+           * which reads as broken rather than as a campaign with one step.
+           */
+          sequences: SEQ_STEPS.map((step, k) => {
+            const decay = 1 - k * 0.22;
+            const sent = Math.max(0, Math.round((c.sent / SEQ_STEPS.length) * decay));
+            return {
+              id: `${c.id}-seq-${k + 1}`,
+              seq_number: k + 1,
+              seq_delay_details: { delay_in_days: k === 0 ? 0 : 2 + k },
+              subject: step.subject,
+              email_body: step.body,
+              sent_count: sent,
+              open_count: Math.round(sent * 0.42),
+              click_count: Math.round(sent * 0.11),
+              reply_count: Math.round(sent * 0.06),
+              bounce_count: Math.round(sent * 0.012),
+            };
+          }),
+          sequenceBreakup: SEQ_STEPS.map((_, k) => {
+            const decay = 1 - k * 0.22;
+            const sent = Math.max(0, Math.round((c.sent / SEQ_STEPS.length) * decay));
+            return {
+              step: k + 1, sent,
+              opened: Math.round(sent * 0.42), clicked: Math.round(sent * 0.11),
+              replied: Math.round(sent * 0.06), bounced: Math.round(sent * 0.012),
+              unsubscribed: Math.round(sent * 0.004),
+            };
+          }),
+          leadStatusCounts: { COMPLETED: 980, INPROGRESS: 640, NOTSTARTED: 280, PAUSED: 60, STOPPED: 40 },
+          coverageDomains: COMPANIES.slice(0, 90).map((x) => x.domain),
+          statsSampled: false,
           syncedAt: new Date(),
           analyticsSyncedAt: new Date(),
         },

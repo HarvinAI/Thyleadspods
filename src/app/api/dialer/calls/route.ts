@@ -9,6 +9,7 @@ import { identifyNumbers } from "@/lib/dialer-lookup";
 import { notesForCalls } from "@/lib/dialer-call-notes";
 import { clientOptionsFor } from "@/lib/dialer-client-list";
 import { resolveDialerScope } from "@/lib/dialer-scope";
+import { isDemoEnterpriseActor, demoDialerCalls } from "@/lib/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 // A filtered read now walks as many pages as the dashboard does, so it needs the same
@@ -32,6 +33,14 @@ const WIDE_MAX_PAGES = 20;
  * chart to render a column.
  */
 export async function GET(req: NextRequest) {
+  // The demo workspace answers for itself. The dialer reads straight through to the
+  // calling platform, where that company has no seat and never will — so there is no row
+  // to seed and nothing for the real path to find.
+  if (await isDemoEnterpriseActor(req.nextUrl.searchParams.get("actor") || "")) {
+    const pageSize = Math.max(1, Number(req.nextUrl.searchParams.get("pageSize") || 25));
+    const page = Math.max(1, Number(req.nextUrl.searchParams.get("page") || 1));
+    return NextResponse.json(demoDialerCalls(pageSize, page));
+  }
   if (!dialerConfigured()) return NextResponse.json({ configured: false, calls: [], count: 0 });
   const sp = req.nextUrl.searchParams;
 

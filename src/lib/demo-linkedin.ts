@@ -11,6 +11,22 @@ import { DEMO_COMPANY_ID } from "@/lib/demo-enterprise";
  * Deterministic, so the demo shows the same conversations every time somebody opens it.
  */
 
+/**
+ * Whether the person asking belongs to the demo company.
+ *
+ * The dialer is keyed on the actor rather than a project, so the project-name test below
+ * cannot answer for it.
+ */
+export async function isDemoEnterpriseActor(email: string): Promise<boolean> {
+  const e = String(email || "").toLowerCase().trim();
+  if (!e) return false;
+  const { connectDB } = await import("@/lib/mongodb");
+  const { default: UserModel } = await import("@/lib/models/user");
+  await connectDB();
+  const u = await UserModel.findOne({ email: e }).select("companyId").lean<{ companyId?: string } | null>();
+  return (u?.companyId || "") === DEMO_COMPANY_ID;
+}
+
 /** Every project belonging to the demo company is named for it. */
 export function isDemoEnterpriseProject(projectId: string | null | undefined): boolean {
   return String(projectId || "").startsWith(`${DEMO_COMPANY_ID}__`);
@@ -194,5 +210,65 @@ export function demoLinkedInSummary(days = 30) {
         replyRate: pct(Math.round(replies * 0.34), Math.round(totals.connectionsAccepted * 0.36)),
       },
     ],
+  };
+}
+
+/**
+ * Call history for the demo workspace.
+ *
+ * Lives here with the LinkedIn answers for the same reason: the dialer reads straight
+ * through to the calling platform, so no row we could write would ever reach that screen.
+ * The demo company has no seat there and never will, which is exactly why it needs one.
+ */
+const OUTCOMES = ["Connected", "No answer", "Voicemail", "Callback requested", "Wrong number", "Not interested"];
+const REASONS = ["Follow-up", "Discovery", "Meeting confirmation", "Re-engagement"];
+
+export function demoDialerCalls(pageSize = 25, page = 1) {
+  const CALLERS = ["Marcus Hale", "Deepa Krishnan"];
+  const rows = Array.from({ length: 64 }, (_, i) => {
+    const [first, last, company] = [
+      ["Amelia", "Whitfield", "Northwind Logistics"], ["Tomas", "Lindqvist", "Cobalt Systems"],
+      ["Grace", "Mbeki", "Verdant Partners"], ["Julien", "Moreau", "Sable Industries"],
+      ["Priya", "Raman", "Bluepeak Health"], ["Rohan", "Deshpande", "Meridian Systems"],
+      ["Elena", "Petrova", "Kestrel Partners"], ["Callum", "Bright", "Ironbridge Industries"],
+    ][i % 8];
+    const outcome = OUTCOMES[i % OUTCOMES.length];
+    const connected = outcome === "Connected" || outcome === "Callback requested";
+    const start = new Date(Date.now() - (i * 3.4 + 1) * 3_600_000);
+    const duration = connected ? 90 + ((i * 37) % 520) : 0;
+    return {
+      id: 500000 + i,
+      call_id: `demo-call-${i + 1}`,
+      candidate_name: `${first} ${last}`,
+      candidate_number: `+44 7700 9${String(200 + i).slice(-3)}${String(10 + (i % 80)).slice(-2)}`,
+      creator: CALLERS[i % CALLERS.length],
+      virtual_number: `+44 20 7946 0${String(10 + (i % 80))}`,
+      call_reason: REASONS[i % REASONS.length],
+      call_outcome: outcome,
+      cost: (duration / 60 * 0.011).toFixed(3),
+      notes: connected ? `Spoke with ${first} at ${company}. ${outcome === "Callback requested" ? "Asked for a callback next week." : "Walked through the workflow; sending a summary."}` : "",
+      call_type: i % 4 === 3 ? "incoming" : "outgoing",
+      call_start_time: start.toISOString(),
+      call_end_time: new Date(start.getTime() + duration * 1000).toISOString(),
+      status: connected ? "completed" : "missed",
+      call_duration: duration,
+      recording_url: connected ? `https://recordings.example.com/demo-call-${i + 1}.mp3` : "",
+      campaign_name: i % 3 === 0 ? "EMEA Logistics — Q3 Outbound" : "SaaS Ops Leaders — Founder-led",
+      tags: [],
+      client: company,
+      member: CALLERS[i % CALLERS.length],
+    };
+  });
+  const start = (page - 1) * pageSize;
+  return {
+    configured: true,
+    scope: "all",
+    client: "",
+    count: rows.length,
+    hasMore: start + pageSize < rows.length,
+    calls: rows.slice(start, start + pageSize),
+    members: CALLERS.map((n) => ({ email: n === "Marcus Hale" ? "sdrdemo@harvin.ai" : "sdrheaddemo@harvin.ai", name: n })),
+    clients: [...new Set(rows.map((r) => r.client))],
+    truncated: false,
   };
 }

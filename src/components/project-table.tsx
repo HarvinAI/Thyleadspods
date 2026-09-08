@@ -765,7 +765,9 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
             <input
               type="text"
-              placeholder="Search clients..."
+              // The heading right above already says "Team Projects" here; a company using
+              // the platform for its own outbound has no clients to search.
+              placeholder={isEnterprise ? "Search SDRs..." : "Search clients..."}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-64 pl-9 pr-4 py-2 bg-white border border-slate-200/80 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#C94C1E]/20 focus:border-[#C94C1E] transition-all shadow-sm"
