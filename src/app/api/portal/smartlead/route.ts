@@ -131,8 +131,13 @@ export async function GET(req: NextRequest) {
       const meta = byId.get(id);
       try {
         const stats = await fetchCampaignAnalytics(id);
+        // An id the platform's list does not contain gets zeros from its analytics call
+        // rather than an error, so "did that call fail" is the wrong question — whether it
+        // knows the campaign at all is the right one.
+        const snapA = meta ? null : snapById.get(id);
         return {
-          ...stats,
+          ...(snapA?.analytics || {}),
+          ...(meta ? stats : {}),
           campaign_id: Number(id),
           name: meta?.name || localById.get(id)?.name || stats.campaign_name || `Campaign ${id}`,
           status: pinnedStatus.get(id) || meta?.status || localById.get(id)?.status || stats.campaign_status || "unknown",
@@ -165,7 +170,18 @@ export async function GET(req: NextRequest) {
       }
     }));
     const base = settled.filter((c): c is NonNullable<typeof c> => c !== null);
-    const campaigns = await enrichWithReplyMetrics(base);
+    const enriched = await enrichWithReplyMetrics(base);
+    // enrichWithReplyMetrics asks the platform for unique/positive replies, which is zero
+    // for a campaign it does not have. Our own counts stand for those.
+    const campaigns = enriched.map((c) => {
+      const snap = snapById.get(String(c.campaign_id));
+      if (!snap || byId.has(String(c.campaign_id))) return c;
+      return {
+        ...c,
+        unique_reply_count: snap.uniqueReplies ?? c.unique_reply_count,
+        positive_reply_count: snap.positiveReplies ?? c.positive_reply_count,
+      };
+    });
     // These cards are usually the freshest numbers in the app — store them so every other
     // view (Performance, Analytics, reports) renders the SAME figures instead of its own copy.
     await Promise.all(campaigns.map((c) => persistCampaignAnalytics(c.campaign_id, c as unknown as Record<string, unknown>)));
