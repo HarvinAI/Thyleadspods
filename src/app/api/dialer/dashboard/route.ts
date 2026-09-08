@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listCalls, namesByEmail, parseDialerTs, dialerTeamName, dialerConfigured, type DialerCall } from "@/lib/dialer";
+import { isDemoEnterpriseActor, demoDialerDashboard } from "@/lib/demo-linkedin";
 
 import { clientsByNumber, clientFor } from "@/lib/dialer-clients";
 import { resolveDialerScope } from "@/lib/dialer-scope";
@@ -54,6 +55,13 @@ function answered(c: DialerCall): boolean {
 }
 
 export async function GET(req: NextRequest) {
+  // Same reason as the call log and the analytics table: no seat on the calling platform.
+  if (await isDemoEnterpriseActor(req.nextUrl.searchParams.get("actor") || "")) {
+    return NextResponse.json(demoDialerDashboard(
+      req.nextUrl.searchParams.get("from") || "",
+      req.nextUrl.searchParams.get("to") || "",
+    ));
+  }
   if (!dialerConfigured()) {
     return NextResponse.json({ configured: false, totals: null, series: [], byUser: [], users: [], teams: [] });
   }

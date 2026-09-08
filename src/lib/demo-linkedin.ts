@@ -297,3 +297,77 @@ export function demoDialerAnalytics() {
     rows: [...byUser.entries()].map(([user, r]) => ({ user, ...r, team: "Harvin Demo" })),
   };
 }
+
+/**
+ * The dialer dashboard — a third endpoint, with its own shape again.
+ *
+ * `from`/`to` are honoured rather than ignored: the dashboard opens on "Today", so an
+ * answer that returned everything regardless would show a day's card totals that no
+ * amount of changing the range could ever move.
+ */
+export function demoDialerDashboard(from = "", to = "") {
+  const all = demoDialerCalls(1000, 1).calls;
+  const lo = from ? new Date(from).getTime() : 0;
+  const hi = to ? new Date(to).getTime() + 86_400_000 : Number.MAX_SAFE_INTEGER;
+  const scoped = all.filter((c) => {
+    const t = new Date(c.call_start_time).getTime();
+    return t >= lo && t < hi;
+  });
+  const emailOf = (creator: string) => (creator === "Marcus Hale" ? "sdrdemo@harvin.ai" : "sdrheaddemo@harvin.ai");
+  const answered = (c: { call_duration: number }) => c.call_duration > 0;
+
+  const byDay = new Map<string, { date: string; total: number; answered: number; unanswered: number }>();
+  const byUser = new Map<string, { user: string; name: string; team: string; totalCalls: number; minutes: number; answered: number; unanswered: number }>();
+  let minutes = 0;
+  let answeredCount = 0;
+  for (const c of scoped) {
+    const day = c.call_start_time.slice(0, 10);
+    const d = byDay.get(day) || { date: day, total: 0, answered: 0, unanswered: 0 };
+    d.total += 1;
+    if (answered(c)) d.answered += 1; else d.unanswered += 1;
+    byDay.set(day, d);
+
+    const email = emailOf(c.creator);
+    const u = byUser.get(email) || { user: email, name: c.creator, team: "Harvin Demo", totalCalls: 0, minutes: 0, answered: 0, unanswered: 0 };
+    u.totalCalls += 1;
+    u.minutes += c.call_duration;
+    if (answered(c)) u.answered += 1; else u.unanswered += 1;
+    byUser.set(email, u);
+
+    minutes += c.call_duration;
+    if (answered(c)) answeredCount += 1;
+  }
+
+  return {
+    configured: true,
+    truncated: false,
+    range: { from, to },
+    scope: "all",
+    client: "",
+    totals: {
+      users: byUser.size,
+      totalCalls: scoped.length,
+      uniqueCalls: new Set(scoped.map((c) => c.candidate_number)).size,
+      answered: answeredCount,
+      unanswered: scoped.length - answeredCount,
+      durationMinutes: minutes,
+    },
+    series: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    byUser: [...byUser.values()].sort((a, b) => b.totalCalls - a.totalCalls),
+    calls: scoped.slice(0, 500).map((c) => ({
+      id: c.id,
+      number: c.candidate_number,
+      name: c.candidate_name,
+      at: c.call_start_time,
+      minutes: c.call_duration,
+      answered: answered(c),
+      recording: !!c.recording_url,
+      user: emailOf(c.creator),
+      userName: c.creator,
+      line: c.virtual_number,
+      type: c.call_type,
+    })),
+    users: [...byUser.keys()].sort(),
+    teams: ["Harvin Demo"],
+  };
+}
