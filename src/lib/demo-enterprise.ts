@@ -396,6 +396,20 @@ async function seedCampaigns(projectId: string): Promise<number> {
       { upsert: true },
     );
   }
+
+  /**
+   * Tell the project which campaigns are its own.
+   *
+   * The Inbox resolves threads through Project.smartleadCampaignIds, and only falls back
+   * to matching campaign NAMES against the sending platform when that list is empty. A
+   * demo campaign exists nowhere but our database, so the fallback can never find it —
+   * without this the workspace has campaigns, has replies, and shows an empty inbox.
+   */
+  await Project.updateOne(
+    { id: projectId },
+    { $set: { smartleadCampaignIds: defs.map((d) => String(d.sid)) } },
+  );
+
   return defs.length;
 }
 
