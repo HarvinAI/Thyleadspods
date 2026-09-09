@@ -20,7 +20,7 @@ import type { LucideIcon } from "lucide-react";
 import { usePods } from "@/lib/pod-context";
 import type { PodInfo } from "@/lib/pod-context";
 import { useData, type ClientProject } from "@/lib/data-context";
-import { isClevertapC4sClient } from "@/lib/client-data";
+import { isClevertapC4sClient, isWiseClient } from "@/lib/client-data";
 import { getWeeklyTargetFromMonthly, getExpectedMeetingsToDate } from "@/lib/week-range";
 import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
@@ -559,8 +559,23 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
   function getFilteredSignupDone(project: ClientProject): number {
     return projectSignupDoneCounts[project.id] || 0;
   }
+  /**
+   * What "achieved" means depends on what the client is paying for.
+   *
+   * For most, a held meeting is the deliverable. For CT C4S and Wise it is a completed
+   * signup — the meeting is a step on the way, not the outcome, so counting meetings
+   * credited them for work they had not finished and their Achieved column never matched
+   * the number either side was actually tracking.
+   *
+   * Both read the same underlying status; "Signup Done" and "Signup Completed" are two
+   * names for it rather than two things.
+   */
+  function measuresSignups(project: ClientProject): boolean {
+    return isClevertapC4sClient(project.clientName, project.id) || isWiseClient(project.clientName);
+  }
+
   function achievedFor(project: ClientProject): { value: number; isSignup: boolean } {
-    if (isClevertapC4sClient(project.clientName, project.id)) return { value: getFilteredSignupDone(project), isSignup: true };
+    if (measuresSignups(project)) return { value: getFilteredSignupDone(project), isSignup: true };
     return { value: getFilteredCompleted(project), isSignup: false };
   }
 
@@ -732,11 +747,10 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
   function exportProjects() {
     const headers = ["Client ID", "Client Name", "Members", "Monthly Target", "Weekly Target", "Achieved", "Completion %", "Pipeline", "Health"];
     const rows = filteredProjects.map((p) => {
-      const completed = getFilteredCompleted(p);
       const achieved = achievedFor(p).value;
-      const pct = p.monthlyTargetInternal > 0 ? Math.round((completed / p.monthlyTargetInternal) * 100) : 0;
+      const pct = p.monthlyTargetInternal > 0 ? Math.round((achieved / p.monthlyTargetInternal) * 100) : 0;
       const expectedToDate = getExpectedMeetingsToDate(p.monthlyTargetInternal);
-      const healthPct = expectedToDate === 0 ? 0 : Math.round((completed / expectedToDate) * 100);
+      const healthPct = expectedToDate === 0 ? 0 : Math.round((achieved / expectedToDate) * 100);
       const health = healthPct >= 75 ? "On Track" : healthPct >= 50 ? "Needs Attention" : "At Risk";
       const weekly = getWeeklyTargetFromMonthly(p.monthlyTargetInternal);
       const members = (p.assignedMembers || []).join(" · ");
@@ -947,12 +961,16 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredProjects.map((project) => {
-                  const completed = getFilteredCompleted(project);
+                  // Completion and health measure progress toward the SAME monthly target
+                  // the Achieved column reports against, so they have to count the same
+                  // thing. Reading meetings here while Achieved read signups made a Wise or
+                  // CT C4S row disagree with itself.
+                  const achievedNow = achievedFor(project).value;
                   const booked = getFilteredBooked(project);
-                  const percent = project.monthlyTargetInternal === 0 ? 0 : Math.round((completed / project.monthlyTargetInternal) * 100);
+                  const percent = project.monthlyTargetInternal === 0 ? 0 : Math.round((achievedNow / project.monthlyTargetInternal) * 100);
                   const weeklyTarget = getWeeklyTarget(project);
                   const expectedToDate = getExpectedMeetingsToDate(project.monthlyTargetInternal);
-                  const healthPct = expectedToDate === 0 ? 0 : Math.round((completed / expectedToDate) * 100);
+                  const healthPct = expectedToDate === 0 ? 0 : Math.round((achievedNow / expectedToDate) * 100);
                   const completionStatus = getHealthStatus(percent);
                   const health = getHealthStatus(healthPct);
                   const hc = healthConfig[health];
@@ -992,7 +1010,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                       <EditableTargetCell value={weeklyTarget} editable={false} onSave={() => {}} />
 
                       <td className="px-3 py-4 overflow-hidden">
-                        <div className="flex items-center gap-2 min-w-0" title={`${completed} of ${project.monthlyTargetInternal} monthly target (${percent}%)`}>
+                        <div className="flex items-center gap-2 min-w-0" title={`${achievedNow} of ${project.monthlyTargetInternal} monthly target (${percent}%)`}>
                           <div className="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
                             <div
                               className={`h-full rounded-full transition-all duration-500 ease-out ${
@@ -1012,7 +1030,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                           const ach = achievedFor(project);
                           return (
                             <>
-                              <span className="text-base font-semibold text-slate-900 tabular-nums" title={ach.isSignup ? `${ach.value} signup done of ${project.monthlyTargetInternal} monthly target` : `${ach.value} of ${project.monthlyTargetInternal} monthly target`}>
+                              <span className="text-base font-semibold text-slate-900 tabular-nums" title={ach.isSignup ? `${ach.value} signups completed of ${project.monthlyTargetInternal} monthly target` : `${ach.value} meetings held of ${project.monthlyTargetInternal} monthly target`}>
                                 {ach.value}/{project.monthlyTargetInternal || "?"}
                               </span>
                               {!ach.isSignup && booked > 0 && (
@@ -1043,10 +1061,10 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                         <div className="flex justify-center items-center gap-1.5">
                           <span
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border whitespace-nowrap ${hc.bg} ${hc.text} ${hc.border}`}
-                            title={expectedToDate === 0 ? "No monthly target set" : `${completed} of ${expectedToDate} expected by today (${healthPct}%)`}
+                            title={expectedToDate === 0 ? "No monthly target set" : `${achievedNow} of ${expectedToDate} expected by today (${healthPct}%)`}
                           >
                             <StatusIcon size={14} className={`shrink-0 ${hc.iconColor}`} />
-                            <span className="truncate">{hc.label} · {completed}/{expectedToDate || "?"} <span className="opacity-60">today</span></span>
+                            <span className="truncate">{hc.label} · {achievedNow}/{expectedToDate || "?"} <span className="opacity-60">today</span></span>
                           </span>
                           {isAdmin && (
                             <button
