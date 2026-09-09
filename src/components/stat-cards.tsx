@@ -10,6 +10,7 @@ import {
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
 import { getExpectedMeetingsToDate } from "@/lib/week-range";
+import { countsAsAchieved } from "@/lib/client-data";
 import { useAuth } from "@/lib/auth-context";
 
 interface StatCardsProps {
@@ -36,15 +37,19 @@ export default function StatCards({ selectedMonths, selectedYear }: StatCardsPro
   const projectStats = useMemo(() => {
     if (selectedMonths.length === 0) return null;
     const stats: Record<string, { completed: number; booked: number }> = {};
+    const nameById = new Map(projects.map((p) => [p.id, p.clientName]));
     for (const [projectId, list] of Object.entries(details)) {
       const filtered = list.filter((d) => selectedMonths.includes(d.month) && d.year === selectedYear);
       stats[projectId] = {
-        completed: filtered.filter((d) => d.meetingStatus === "done").length,
+        // Meetings for most clients, completed signups for CT C4S and Wise — the same rule
+        // the projects table and the pod cards read, so the headline total agrees with the
+        // rows beneath it.
+        completed: filtered.filter((d) => countsAsAchieved(d.meetingStatus, nameById.get(projectId), projectId)).length,
         booked: filtered.filter((d) => d.meetingStatus === "scheduled").length,
       };
     }
     return stats;
-  }, [details, selectedMonths, selectedYear]);
+  }, [details, selectedMonths, selectedYear, projects]);
 
   // Which clients count for the selected month(s): past months → those with activity
   // that month; current/future month → every active (non-archived) client, since an

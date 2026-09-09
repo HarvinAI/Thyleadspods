@@ -20,7 +20,7 @@ import type { LucideIcon } from "lucide-react";
 import { usePods } from "@/lib/pod-context";
 import type { PodInfo } from "@/lib/pod-context";
 import { useData, type ClientProject } from "@/lib/data-context";
-import { isClevertapC4sClient, isWiseClient } from "@/lib/client-data";
+import { achievedStatusFor } from "@/lib/client-data";
 import { getWeeklyTargetFromMonthly, getExpectedMeetingsToDate } from "@/lib/week-range";
 import { useAuth } from "@/lib/auth-context";
 import { useNotifications } from "@/lib/notification-context";
@@ -571,7 +571,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
    * names for it rather than two things.
    */
   function measuresSignups(project: ClientProject): boolean {
-    return isClevertapC4sClient(project.clientName, project.id) || isWiseClient(project.clientName);
+    return achievedStatusFor(project.clientName, project.id) === "signupCompleted";
   }
 
   function achievedFor(project: ClientProject): { value: number; isSignup: boolean } {
