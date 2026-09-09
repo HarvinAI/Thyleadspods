@@ -234,7 +234,16 @@ export function demoDialerCalls(pageSize = 25, page = 1) {
     ][i % 8];
     const outcome = OUTCOMES[i % OUTCOMES.length];
     const connected = outcome === "Connected" || outcome === "Callback requested";
-    const start = new Date(Date.now() - (i * 3.4 + 1) * 3_600_000);
+    /**
+     * Weighted toward today, not spread evenly.
+     *
+     * The dashboard opens on "Today", so an even spread over a fortnight puts two calls on
+     * the screen somebody actually lands on. The first fourteen sit in today's working
+     * hours; the rest fall back across the previous thirteen days.
+     */
+    const start = i < 14
+      ? new Date(new Date().setHours(9, 0, 0, 0) + i * 40 * 60_000)
+      : new Date(new Date().setHours(11, 0, 0, 0) - (1 + ((i - 14) % 13)) * 86_400_000 + ((i * 37) % 400) * 60_000);
     const duration = connected ? 90 + ((i * 37) % 520) : 0;
     return {
       id: 500000 + i,
