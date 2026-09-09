@@ -62,6 +62,33 @@ function shiftDay(key: string, delta: number): string {
   return `${dt.getFullYear()}-${mo}-${da}`;
 }
 
+/**
+ * The month a day belongs to, and how to move between months.
+ *
+ * Kept alongside the day helpers because the two views share one source of truth: the
+ * month is always derived from a real date rather than from the meeting's own "month"
+ * text field, which is free-form and disagrees with the date often enough to matter.
+ */
+function monthKey(dayOrMonth: string): string {
+  return String(dayOrMonth || "").slice(0, 7);
+}
+
+function thisMonthKey(): string {
+  return monthKey(todayKey());
+}
+
+function shiftMonth(key: string, delta: number): string {
+  const [y, m] = key.split("-").map(Number);
+  const dt = new Date(y || 1970, (m || 1) - 1 + delta, 1);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function prettyMonth(key: string): string {
+  const [y, m] = key.split("-").map(Number);
+  if (!y) return key;
+  return new Date(y, (m || 1) - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+}
+
 function prettyDay(key: string): string {
   const [y, m, d] = key.split("-").map(Number);
   if (!y) return key;
@@ -89,6 +116,15 @@ export default function MasterMeetingsPage() {
   const { projects, details, refresh } = useData();
   const router = useRouter();
   const [day, setDay] = useState<string>(todayKey());
+  /**
+   * Whether the page is showing one day or a whole month.
+   *
+   * A day is the right default — this screen is used to run today — but a month is what
+   * anyone reviewing performance actually wants, and until now the only way to see one was
+   * to click through thirty days.
+   */
+  const [scope, setScope] = useState<"day" | "month">("day");
+  const [month, setMonth] = useState<string>(thisMonthKey());
   const [importOpen, setImportOpen] = useState(false);
   const [importUrl, setImportUrl] = useState("");
   const [importing, setImporting] = useState(false);
@@ -138,7 +174,13 @@ export default function MasterMeetingsPage() {
     return out;
   }, [details, clientNameById, importedMeetings]);
 
-  const forDay = useMemo(() => allMeetings.filter((m) => dayKey(m.meetingDate) === day), [allMeetings, day]);
+  const forDay = useMemo(
+    () => allMeetings.filter((m) => {
+      const k = dayKey(m.meetingDate);
+      return scope === "month" ? monthKey(k) === month : k === day;
+    }),
+    [allMeetings, day, month, scope],
+  );
 
   const clientOptions = useMemo(() => Array.from(new Set(forDay.map((m) => m.clientLabel))).sort((a, b) => a.localeCompare(b)), [forDay]);
   const statusOptions = useMemo(() => Array.from(new Set(forDay.map((m) => m.meetingStatus))).sort(), [forDay]);
@@ -155,8 +197,13 @@ export default function MasterMeetingsPage() {
         if (!hay.includes(q)) return false;
       }
       return true;
-    }).sort((a, b) => (a.meetingTime || "").localeCompare(b.meetingTime || "") || a.clientLabel.localeCompare(b.clientLabel));
-  }, [forDay, clientFilter, statusFilter, repFilter, search]);
+    }).sort((a, b) =>
+      // Within one day the time is the whole order; across a month the date has to lead,
+      // or the 3rd at 9am sorts above the 1st at 10am.
+      (scope === "month" ? dayKey(a.meetingDate).localeCompare(dayKey(b.meetingDate)) : 0)
+      || (a.meetingTime || "").localeCompare(b.meetingTime || "")
+      || a.clientLabel.localeCompare(b.clientLabel));
+  }, [forDay, clientFilter, statusFilter, repFilter, search, scope]);
 
   const counts = useMemo(() => {
     const done = filtered.filter((m) => m.meetingStatus === "done").length;
@@ -225,7 +272,7 @@ export default function MasterMeetingsPage() {
     const csv = [headers, ...rows].map((r) => r.map(esc).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
-    a.href = url; a.download = `master-meetings-${day}.csv`; a.click();
+    a.href = url; a.download = `master-meetings-${scope === "month" ? month : day}.csv`; a.click();
     URL.revokeObjectURL(url);
   }
 
@@ -245,12 +292,55 @@ export default function MasterMeetingsPage() {
 
         <div className="mt-4 flex items-center gap-2 flex-wrap">
           <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-1 py-0.5">
-            <button onClick={() => setDay((d) => shiftDay(d, -1))} className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100" title="Previous day"><ChevronLeft size={15} /></button>
-            <span className="inline-flex items-center gap-1.5 px-2 text-[13px] font-semibold text-slate-700"><CalendarClock size={14} className="text-[#C94C1E]" /> {prettyDay(day)}</span>
-            <button onClick={() => setDay((d) => shiftDay(d, 1))} className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100" title="Next day"><ChevronRight size={15} /></button>
+            <button
+              onClick={() => (scope === "month" ? setMonth((m) => shiftMonth(m, -1)) : setDay((d) => shiftDay(d, -1)))}
+              className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100"
+              title={scope === "month" ? "Previous month" : "Previous day"}
+            ><ChevronLeft size={15} /></button>
+            <span className="inline-flex items-center gap-1.5 px-2 text-[13px] font-semibold text-slate-700">
+              <CalendarClock size={14} className="text-[#C94C1E]" /> {scope === "month" ? prettyMonth(month) : prettyDay(day)}
+            </span>
+            <button
+              onClick={() => (scope === "month" ? setMonth((m) => shiftMonth(m, 1)) : setDay((d) => shiftDay(d, 1)))}
+              className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100"
+              title={scope === "month" ? "Next month" : "Next day"}
+            ><ChevronRight size={15} /></button>
           </div>
-          <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="px-2.5 py-1.5 text-[13px] border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#C94C1E]" />
-          <button onClick={() => setDay(todayKey())} className="px-2.5 py-1.5 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg">Today</button>
+
+          {/*
+            Day or month, switched here rather than by a separate screen.
+            Moving between them carries the position across — switching to Month lands on
+            the month you were already looking at, and back to Day on a date inside it —
+            so the toggle never throws away where you were.
+          */}
+          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
+            {(["day", "month"] as const).map((s) => (
+              <button
+                key={s}
+                onClick={() => {
+                  if (s === scope) return;
+                  if (s === "month") setMonth(monthKey(day));
+                  else setDay(monthKey(day) === month ? day : `${month}-01`);
+                  setScope(s);
+                }}
+                className={`px-2.5 py-1 text-[12.5px] font-semibold rounded-md transition-colors ${
+                  scope === s ? "bg-[#FEF3EE] text-[#C94C1E]" : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                {s === "day" ? "Day" : "Month"}
+              </button>
+            ))}
+          </div>
+
+          {scope === "month" ? (
+            <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="px-2.5 py-1.5 text-[13px] border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#C94C1E]" />
+          ) : (
+            <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="px-2.5 py-1.5 text-[13px] border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#C94C1E]" />
+          )}
+          <button
+            onClick={() => (scope === "month" ? setMonth(thisMonthKey()) : setDay(todayKey()))}
+            className="px-2.5 py-1.5 text-[12.5px] font-semibold text-[#C94C1E] bg-[#FEF3EE] hover:bg-[#FDDECB] rounded-lg"
+          >{scope === "month" ? "This month" : "Today"}</button>
           <div className="flex-1" />
           <button onClick={() => { setImportOpen(true); setImportResult(null); setImportError(""); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-white bg-[#C94C1E] hover:bg-[#A93D18] rounded-lg"><Upload size={14} /> Import from Sheet</button>
           <button onClick={exportCsv} disabled={filtered.length === 0} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg"><Download size={14} /> Export CSV</button>
@@ -272,7 +362,7 @@ export default function MasterMeetingsPage() {
 
       <div className="flex-1 overflow-auto p-6">
         {filtered.length === 0 ? (
-          <div className="text-center py-24 text-sm text-slate-400"><CalendarClock size={30} className="text-slate-300 mx-auto mb-3" />No meetings {anyFilter ? "match your filters" : "on this day"}.</div>
+          <div className="text-center py-24 text-sm text-slate-400"><CalendarClock size={30} className="text-slate-300 mx-auto mb-3" />No meetings {anyFilter ? "match your filters" : scope === "month" ? "in this month" : "on this day"}.</div>
         ) : (
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
