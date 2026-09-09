@@ -171,7 +171,18 @@ export default function MasterMeetingsPage() {
     for (const im of importedMeetings) {
       out.push({ ...(im as unknown as ClientDetail), projectId: "", clientLabel: im.clientName || "—", imported: true });
     }
-    return out;
+    /**
+     * Pipeline rows are not meetings.
+     *
+     * "Pipeline" means an account still being qualified — nothing has been booked, so it
+     * has no date, no time and nobody to be in a room with. On a screen whose whole job is
+     * "what is happening on this day", they were the overwhelming majority of the rows and
+     * pushed the actual meetings out of sight.
+     *
+     * Dropped at the source rather than filtered in the view, so the counts, the status
+     * dropdown and the export all agree that they were never part of this list.
+     */
+    return out.filter((m) => m.meetingStatus !== "pipeline");
   }, [details, clientNameById, importedMeetings]);
 
   const forDay = useMemo(
