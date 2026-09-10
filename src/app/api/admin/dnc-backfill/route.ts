@@ -34,7 +34,16 @@ export async function POST(req: NextRequest) {
 
   await connectDB();
 
-  const projects = await Project.find(onlyProject ? { id: onlyProject } : {})
+  /**
+   * Agency clients only.
+   *
+   * Prod and stage share one database, so an unqualified Project.find returns every
+   * enterprise workspace as well — the dry run duly offered to put 21 domains on the demo
+   * company's DNC list and 1 on a real customer's. An enterprise workspace is somebody
+   * else's book of accounts; the agency's backfill has no business writing to it.
+   */
+  const AGENCY_ONLY = { $or: [{ companyId: "" }, { companyId: { $exists: false } }, { companyId: null }] };
+  const projects = await Project.find(onlyProject ? { id: onlyProject, ...AGENCY_ONLY } : AGENCY_ONLY)
     .select("id clientName")
     .lean<Array<{ id: string; clientName?: string }>>();
 
