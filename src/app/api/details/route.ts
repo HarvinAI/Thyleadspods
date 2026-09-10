@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { addDomainsToDnc } from "@/lib/account-dnc";
+import { meetingDomainOf } from "@/lib/meeting-account-key";
 import { connectDB } from "@/lib/mongodb";
 import ClientDetail from "@/lib/models/client-detail";
 import { nextMeetingId, isNewFormatMeetingId } from "@/lib/meeting-id";
@@ -6,6 +8,33 @@ import { runOnceAwait } from "@/lib/background-sync";
 import { carryForwardPipeline } from "@/lib/pipeline-carryover";
 import { resolveTenant, projectScopedFilter, canWriteProject } from "@/lib/tenant";
 import { meetingMonthYear } from "@/lib/meeting-month";
+
+/**
+ * A company we have actually met is no longer a cold prospect.
+ *
+ * Marking a meeting as happened puts that company on the client's DNC list, so the
+ * outbound machinery stops treating them as someone to chase. Doing it here rather than
+ * in the screen that flips the dropdown means every path gets it — the table, the detail
+ * drawer, a bulk edit, an import — instead of whichever one was wired up first.
+ *
+ * The domain comes from the contact's email address, because that is what an account IS
+ * in this system; a company name is not something the accounts side can match on. A
+ * meeting recorded without an email simply has nothing to add, and is left alone rather
+ * than guessed at.
+ */
+async function dncIfMeetingHappened(
+  projectId: string,
+  status: unknown,
+  contactEmail: unknown,
+  actor: string,
+): Promise<void> {
+  if (status !== "done") return;
+  const domain = meetingDomainOf(String(contactEmail || ""));
+  if (!domain) return;
+  // Never let this fail the save. The meeting being recorded is the important part; the
+  // DNC is a consequence of it, and a consequence that throws must not undo the fact.
+  await addDomainsToDnc(projectId, [domain], actor).catch(() => undefined);
+}
 
 export async function GET(req: NextRequest) {
   await connectDB();
@@ -62,6 +91,7 @@ export async function POST(req: NextRequest) {
     { $set: { projectId, ...finalDetail } },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
+  await dncIfMeetingHappened(String(projectId), finalDetail.meetingStatus, finalDetail.contactEmail, String(actor || ""));
   return NextResponse.json({ ok: true, detail: finalDetail });
 }
 
@@ -82,6 +112,14 @@ export async function PATCH(req: NextRequest) {
     if (my.month) { patch.month = my.month; patch.year = my.year; }
   }
   await ClientDetail.findOneAndUpdate({ projectId, id: detailId }, { $set: patch });
+  // A partial update usually carries the status and nothing else, so the address it
+  // belongs to is read back from the row rather than expected in the patch.
+  if (patch.meetingStatus === "done") {
+    const row = await ClientDetail.findOne({ projectId, id: detailId })
+      .select("contactEmail")
+      .lean<{ contactEmail?: string } | null>();
+    await dncIfMeetingHappened(String(projectId), "done", row?.contactEmail, String(actor || ""));
+  }
   return NextResponse.json({ ok: true });
 }
 
