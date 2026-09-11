@@ -878,8 +878,21 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   function exportRows(scope: "selected" | "all") {
     const source = scope === "selected" ? filtered.filter((r) => selected.has(r.id)) : filtered;
     if (source.length === 0) return;
-    const headerRow = columns.map((c) => c.label);
-    const dataRows = source.map((r) => columns.map((c) => r.extras?.[c.key] || ""));
+    /**
+     * Everything the table is showing, not only the format columns.
+     *
+     * Status, Campaign and Date Imported are pinned columns rendered beside the dynamic
+     * ones, and leaving them out meant the export disagreed with the screen it was taken
+     * from — the three facts somebody most often exports a selection to act on were the
+     * three the file did not carry.
+     */
+    const headerRow = [...columns.map((c) => c.label), "Status", "Campaign", "Date Imported"];
+    const dataRows = source.map((r) => [
+      ...columns.map((c) => r.extras?.[c.key] || ""),
+      effectiveLeadStatus(r).label,
+      (r.campaigns || []).join(", "),
+      formatImported(r.addedAt)?.iso || "",
+    ]);
     const csv = [headerRow, ...dataRows].map((row) =>
       row.map((cell) => {
         const s = String(cell ?? "");

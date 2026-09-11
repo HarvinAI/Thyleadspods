@@ -3262,8 +3262,26 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   function exportAccounts(scope: "selected" | "all") {
     const source = scope === "selected" ? sorted.filter((r) => selected.has(r.domain)) : sorted;
     if (source.length === 0) return;
+    /**
+     * Everything the table is showing, not only the format columns.
+     *
+     * Status and Date Imported are rendered on every row — the badges beside the account
+     * name and the last column — but neither reached the file, so an exported selection
+     * could not tell you which of those accounts was verified, on DNC, or already in a
+     * campaign. Those are the facts a selection is usually exported to act on.
+     */
+    const statusOf = (r: typeof source[number]) => [
+      r.verified ? "Verified" : "",
+      r.dnc ? "DNC" : "",
+      r.junk ? "Junk" : "",
+      r.leadDerived ? "From lead" : "",
+      r.inCampaign ? (r.campaignName ? `In campaign: ${r.campaignName}` : "In campaign") : "",
+      r.replyStatus?.label || "",
+    ].filter(Boolean).join(" · ");
+
     const headerRow = ["Domain", "Company", "Tags", ...columns.map((c) => c.label),
-      ...(hasLeadCounts ? ["Total Leads"] : []), ...(hasFinal ? [isDemoScore ? "Score" : "Final Score"] : [])];
+      ...(hasLeadCounts ? ["Total Leads"] : []), ...(hasFinal ? [isDemoScore ? "Score" : "Final Score"] : []),
+      "Status", "Date Imported"];
     const dataRows = source.map((r) => [
       r.domain,
       r.company || "",
@@ -3271,6 +3289,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       ...columns.map((c) => r.extras?.[c.key] || ""),
       ...(hasLeadCounts ? [String(r.leadCount || 0)] : []),
       ...(hasFinal ? [r.finalScore != null ? String(r.finalScore) : ""] : []),
+      statusOf(r),
+      formatAddedOn(r.addedOn)?.iso || "",
     ]);
     const csv = [headerRow, ...dataRows].map((row) =>
       row.map((cell) => {
@@ -3503,8 +3523,18 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
             <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-9 h-9 shrink-0 text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Refresh">
               <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
             </button>
-            <button onClick={() => exportAccounts("all")} disabled={stats.total === 0} className="inline-flex items-center gap-1.5 h-9 px-3 shrink-0 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60">
-              <Download size={12} /> Export
+            {/*
+              Exports the selection when there is one, as the Leads toolbar already did.
+              Having the same control mean "all" on one tab and "the rows I picked" on the
+              other is the kind of difference nobody reads a tooltip to discover.
+            */}
+            <button
+              onClick={() => exportAccounts(selected.size > 0 ? "selected" : "all")}
+              disabled={stats.total === 0}
+              title={selected.size > 0 ? `Export ${selected.size} selected` : "Export all visible accounts as CSV"}
+              className="inline-flex items-center gap-1.5 h-9 px-3 shrink-0 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg disabled:opacity-60"
+            >
+              <Download size={12} /> {selected.size > 0 ? `Export ${selected.size}` : "Export"}
             </button>
             {!scoped && !readOnly && (
             <div className="relative shrink-0">
