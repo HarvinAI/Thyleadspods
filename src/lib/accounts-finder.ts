@@ -491,32 +491,48 @@ export async function suggestQueries(projectId: string): Promise<{ queries: stri
     Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => k);
 
   const where = top(countryCount, 1)[0] || "";
+  // Ten rather than four: the narrow segments are the ones that reach companies a broad
+  // "top brands" list never names.
   const segments = profile.primary.size > 0 && profile.from === "onboarding form"
-    ? Array.from(profile.primary).slice(0, 4)
-    : top(segmentCount, 4);
+    ? Array.from(profile.primary).slice(0, 10)
+    : top(segmentCount, 10);
 
   /**
    * Whether this client sells to consumer brands or to industry.
    *
    * It decides both the noun and the seed queries, because handing an industrial
-   * procurement client "top d2c brands" sends the whole run looking in the wrong market —
-   * which is what it did before this check existed.
+   * procurement client "top d2c brands" sends the whole run looking in the wrong market.
    */
   const COMMERCE_WORDS = /(fashion|apparel|beauty|cosmetic|personal care|grocery|food|beverage|footwear|jewel|furniture|wellness|retail|ecommerce|e-commerce|d2c|consumer|lifestyle|fitness|travel|gifting|fragrance)/i;
   const sellsToConsumer = segments.some((s) => COMMERCE_WORDS.test(s));
   const noun = sellsToConsumer ? "brands" : "companies";
-
   const inWhere = where ? ` in ${where.toLowerCase()}` : "";
+
+  /**
+   * Two kinds of query, because they fail in opposite ways.
+   *
+   * Rephrasings of the same broad question all land on the same article — six variants of
+   * "top d2c brands" returned one identical listicle, whose companies the client already
+   * owned. Asking for a deeper list is what reaches past the famous names: "top 200"
+   * surfaced fifty-one companies this client did not have, where "top" alone surfaced the
+   * same twenty everybody writes about.
+   *
+   * The other half is narrowness. A category question goes somewhere the broad one never
+   * does — "top pet care brands" found a dozen small brands that no general D2C list
+   * mentions at all. So the client's own segments are asked about one at a time, and more
+   * of them than would fit in a broad query.
+   */
+  const deep = sellsToConsumer
+    ? [`top 200 d2c ${noun}${inWhere}`, `top 100 d2c ${noun}${inWhere}`, `d2c ${noun} list${inWhere}`]
+    : [`top 200 ${noun}${inWhere}`, `list of ${noun}${inWhere}`];
+
   const queries = [
-    ...(sellsToConsumer ? [`top d2c brands${inWhere}`, `fastest growing ecommerce brands${inWhere}`] : []),
+    ...deep,
     ...segments.map((s) => `top ${s} ${noun}${inWhere}`),
-    // Only when the client's book says nothing at all — otherwise this is the one query
-    // guaranteed to be about somebody else's market.
-    ...(segments.length === 0 ? [`fastest growing companies${inWhere}`] : []),
   ];
 
   return {
-    queries: Array.from(new Set(queries)).slice(0, 8),
+    queries: Array.from(new Set(queries)).slice(0, 13),
     from: segments.length ? `${rows.length} accounts${where ? `, mostly ${where}` : ""}` : "no profile yet",
     // Passed back so looking a company up by name can say which country it means. "Snitch"
     // is a men's fashion label in India and several other things everywhere else.
