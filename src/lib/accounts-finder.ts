@@ -390,3 +390,72 @@ export async function addFoundAccount(
   );
   return { added: true };
 }
+
+/**
+ * What to type into a search engine to find more companies like this client's good ones.
+ *
+ * The researcher's own method, written down: they search "top d2c brands in india", read
+ * the listicles that come back, and open the brands named in them. The only part worth
+ * automating is the guessing — which words describe this client's book — and that is
+ * already known from their accounts and their stated ICP.
+ *
+ * Returned as editable suggestions rather than applied silently. A researcher knows their
+ * market better than a frequency count does, and the good queries are often the ones that
+ * name a trend the data has not caught up with yet.
+ */
+export async function suggestQueries(projectId: string): Promise<{ queries: string[]; from: string }> {
+  await connectDB();
+  const profile = await profileFor(projectId);
+
+  const rows = await ProjectAccount.find({ projectId })
+    .select("extras")
+    .limit(1500)
+    .lean<Array<{ extras?: Record<string, string> }>>();
+
+  // Frequency matters here in a way it does not for scoring: a segment two accounts share
+  // is a coincidence, one forty accounts share is the client's market.
+  const segmentCount = new Map<string, number>();
+  const countryCount = new Map<string, number>();
+  for (const r of rows) {
+    const ex = r.extras || {};
+    const seg = String(ex.category_or_segment || ex.industry || "").trim().toLowerCase();
+    if (seg.length >= 4 && !GENERIC_TOKENS.has(seg)) {
+      segmentCount.set(seg, (segmentCount.get(seg) || 0) + 1);
+    }
+    const country = String(ex.country || "").trim();
+    if (country.length >= 2) countryCount.set(country, (countryCount.get(country) || 0) + 1);
+  }
+
+  const top = (m: Map<string, number>, n: number) =>
+    Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => k);
+
+  const where = top(countryCount, 1)[0] || "";
+  const segments = profile.primary.size > 0 && profile.from === "onboarding form"
+    ? Array.from(profile.primary).slice(0, 4)
+    : top(segmentCount, 4);
+
+  /**
+   * Whether this client sells to consumer brands or to industry.
+   *
+   * It decides both the noun and the seed queries, because handing an industrial
+   * procurement client "top d2c brands" sends the whole run looking in the wrong market —
+   * which is what it did before this check existed.
+   */
+  const COMMERCE_WORDS = /(fashion|apparel|beauty|cosmetic|personal care|grocery|food|beverage|footwear|jewel|furniture|wellness|retail|ecommerce|e-commerce|d2c|consumer|lifestyle|fitness|travel|gifting|fragrance)/i;
+  const sellsToConsumer = segments.some((s) => COMMERCE_WORDS.test(s));
+  const noun = sellsToConsumer ? "brands" : "companies";
+
+  const inWhere = where ? ` in ${where.toLowerCase()}` : "";
+  const queries = [
+    ...(sellsToConsumer ? [`top d2c brands${inWhere}`, `fastest growing ecommerce brands${inWhere}`] : []),
+    ...segments.map((s) => `top ${s} ${noun}${inWhere}`),
+    // Only when the client's book says nothing at all — otherwise this is the one query
+    // guaranteed to be about somebody else's market.
+    ...(segments.length === 0 ? [`fastest growing companies${inWhere}`] : []),
+  ];
+
+  return {
+    queries: Array.from(new Set(queries)).slice(0, 8),
+    from: segments.length ? `${rows.length} accounts${where ? `, mostly ${where}` : ""}` : "no profile yet",
+  };
+}
