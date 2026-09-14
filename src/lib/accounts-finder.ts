@@ -4,6 +4,7 @@ import ProjectAccount from "@/lib/models/project-account";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import OnboardingIntakeV13 from "@/lib/models/onboarding/intake-v13";
 import { normalizeDomain } from "@/lib/accounts-domain";
+import { VENDORS, vendorKeyForName } from "@/lib/accounts-finder-vendors";
 
 /**
  * Deciding whether a page is worth adding as an account.
@@ -254,7 +255,11 @@ async function profileFor(projectId: string): Promise<ClientProfile> {
   };
 }
 
-export async function evaluatePage(projectId: string, ev: PageEvidence): Promise<FinderVerdict> {
+export async function evaluatePage(
+  projectId: string,
+  ev: PageEvidence,
+  clientName?: string,
+): Promise<FinderVerdict> {
   await connectDB();
 
   const domain = hostOf(ev.url);
@@ -264,6 +269,20 @@ export async function evaluatePage(projectId: string, ev: PageEvidence): Promise
 
   // A payment SDK loaded at runtime is as strong as a cart: nobody embeds Razorpay to
   // write about it.
+  /**
+   * Which marketing platform this company is paying for.
+   *
+   * Read from the URLs the page actually loaded, not from a global, because a global is
+   * only set once the SDK finishes initialising and a tag that is merely present is proof
+   * enough. This is the single most valuable fact on the page: a company already running a
+   * competitor has the budget, the use case and a renewal date.
+   */
+  const loaded = [...(ev.scriptSrcs || []), ...(ev.networkUrls || [])].join(" ");
+  const byUrl: FinderSignal[] = [];
+  for (const [key, v] of Object.entries(VENDORS)) {
+    if (v.url.test(loaded)) byUrl.push({ key, label: v.label, detail: "loaded on the live page", strong: true });
+  }
+
   const commerce = [...pick(globals, COMMERCE, true), ...commerceFromHtml(html)];
   const strongCommerce = commerce.filter((c) => c.strong);
   const supportCommerce = commerce.filter((c) => c.support);
@@ -272,7 +291,14 @@ export async function evaluatePage(projectId: string, ev: PageEvidence): Promise
   // publishes both its shipping and its returns terms.
   const sells = strongCommerce.length >= 1 || supportCommerce.length >= 2;
   const editorial = editorialOrAgency(html, ev.meta || {}, ev.url);
-  const engagement = pick(globals, ENGAGEMENT);
+  const engagementRaw = [...pick(globals, ENGAGEMENT), ...byUrl];
+  const engagement = engagementRaw.filter((e, i) => engagementRaw.findIndex((x) => x.key === e.key) === i);
+
+  // The client's own product. A company running it is already their customer, and
+  // recommending it as a prospect is the most embarrassing thing this can do.
+  const ownKey = vendorKeyForName(clientName || "");
+  const runsOwn = ownKey ? engagement.find((e) => e.key === ownKey) : undefined;
+  const competitors = engagement.filter((e) => e.key !== ownKey);
   const analytics = pick(globals, ANALYTICS);
 
   // ── standing: what the client already knows about this domain ──
@@ -346,6 +372,8 @@ export async function evaluatePage(projectId: string, ev: PageEvidence): Promise
 
   if (standing === "dnc") {
     reasons.push("On the DNC list — not to be contacted.");
+  } else if (runsOwn) {
+    reasons.push(`Already running ${runsOwn.label} — this is this client's own customer.`);
   } else if (matchedNever.length > 0) {
     // An industry the client explicitly ruled out during onboarding. This outranks every
     // commercial signal on the page: they have already answered this question.
@@ -356,6 +384,14 @@ export async function evaluatePage(projectId: string, ev: PageEvidence): Promise
     // Checked before commerce, because these pages do carry commerce-shaped words: a
     // funding story quotes revenue, an agency publishes a price list.
     reasons.push(`This is ${editorial}.`);
+  } else if (competitors.length > 0) {
+    // Enough on its own, without a storefront. A company paying for MoEngage has an app
+    // and an engagement budget whether or not it sells anything from its homepage, and
+    // requiring a cart on top of that was losing exactly the prospects worth having.
+    recommend = "add";
+    reasons.push(`Pays for ${competitors.map((c) => c.label).join(", ")} — a competitor's customer.`);
+    if (sells) reasons.push(`Sells online: ${(strongCommerce.length ? strongCommerce : supportCommerce).map((c) => c.label.toLowerCase()).join(", ")}.`);
+    if (matched.length > 0) reasons.push(`Matches the client's profile on: ${matched.join(", ")}.`);
   } else if (!sells) {
     // One signal is never enough, and a price is not a checkout. Seven of eight results in
     // a real run were news and agency pages that cleared a looser bar than this one.
@@ -368,9 +404,6 @@ export async function evaluatePage(projectId: string, ev: PageEvidence): Promise
     recommend = "add";
     const shown = (strongCommerce.length ? strongCommerce : supportCommerce).map((c) => c.label.toLowerCase());
     reasons.push(`${shown.length} storefront signal${shown.length === 1 ? "" : "s"} on the live page: ${shown.join(", ")}.`);
-    if (engagement.length > 0) {
-      reasons.push(`Already runs ${engagement.map((e) => e.label).join(", ")} — an existing buyer of this category.`);
-    }
     if (matched.length > 0) reasons.push(`Matches the client's profile on: ${matched.join(", ")}.`);
     if (analytics.length >= 2) reasons.push(`Measures its funnel (${analytics.length} analytics tools).`);
   }
@@ -467,6 +500,7 @@ export async function addFoundAccount(
 export async function suggestQueries(projectId: string): Promise<{ queries: string[]; from: string; country: string }> {
   await connectDB();
   const profile = await profileFor(projectId);
+  const project = await Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string } | null>();
 
   const rows = await ProjectAccount.find({ projectId })
     .select("extras")
@@ -526,13 +560,32 @@ export async function suggestQueries(projectId: string): Promise<{ queries: stri
     ? [`top 200 d2c ${noun}${inWhere}`, `top 100 d2c ${noun}${inWhere}`, `d2c ${noun} list${inWhere}`]
     : [`top 200 ${noun}${inWhere}`, `list of ${noun}${inWhere}`];
 
+  /**
+   * When the client sells the software, their competitors publish the prospect list.
+   *
+   * A company already paying for MoEngage has the budget, the use case and a renewal date,
+   * and is not yet this client's customer — which is a better qualification than any
+   * "top brands" article can offer. Those vendors name their customers themselves, on
+   * pages built to be found.
+   *
+   * Only asked when the client is one of these vendors; for everyone else it is somebody
+   * else's market.
+   */
+  const ownKey = vendorKeyForName(project?.clientName || "");
+  const PEERS = ["moengage", "webengage", "netcore", "wigzo", "contlo", "onesignal", "izooto", "insider", "braze", "klaviyo"];
+  const rivals = ownKey
+    ? PEERS.filter((k) => k !== ownKey).map((k) => VENDORS[k]?.label).filter(Boolean).slice(0, 6)
+    : [];
+
   const queries = [
+    ...rivals.map((r) => `brands using ${r}${inWhere}`),
+    ...rivals.slice(0, 3).map((r) => `${r} customers case studies`),
     ...deep,
     ...segments.map((s) => `top ${s} ${noun}${inWhere}`),
   ];
 
   return {
-    queries: Array.from(new Set(queries)).slice(0, 13),
+    queries: Array.from(new Set(queries)).slice(0, 18),
     from: segments.length ? `${rows.length} accounts${where ? `, mostly ${where}` : ""}` : "no profile yet",
     // Passed back so looking a company up by name can say which country it means. "Snitch"
     // is a men's fashion label in India and several other things everywhere else.

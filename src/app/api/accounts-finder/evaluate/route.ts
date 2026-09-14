@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   if (!project) return NextResponse.json({ error: "Unknown client" }, { status: 404 });
 
   try {
-    const verdict = await evaluatePage(projectId, evidence);
+    const verdict = await evaluatePage(projectId, evidence, project.clientName);
     return NextResponse.json({ ok: true, clientName: project.clientName || projectId, ...verdict });
   } catch (e) {
     return NextResponse.json(
