@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const sheet = await AccountsSheet.findOne({ projectId }).select("templateAccountsColOrder templateExcludedAccountsCols templateCustomAccountsCols mandatoryColumns mandatoryColumnsSet").lean<{ templateAccountsColOrder?: string[]; templateExcludedAccountsCols?: string[]; templateCustomAccountsCols?: Array<{ key: string; label: string }>; mandatoryColumns?: string[]; mandatoryColumnsSet?: boolean }>();
+  const sheet = await AccountsSheet.findOne({ projectId }).select("templateDeletedAccountsCols templateAccountsColOrder templateExcludedAccountsCols templateCustomAccountsCols mandatoryColumns mandatoryColumnsSet").lean<{ templateDeletedAccountsCols?: string[]; templateAccountsColOrder?: string[]; templateExcludedAccountsCols?: string[]; templateCustomAccountsCols?: Array<{ key: string; label: string }>; mandatoryColumns?: string[]; mandatoryColumnsSet?: boolean }>();
 
   const slugCol = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
   const merged: Array<{ key: string; label: string; optional?: boolean; custom?: boolean }> = cols.map((c) => ({ key: c.key, label: c.label, optional: c.optional }));
@@ -62,6 +62,17 @@ export async function GET(req: NextRequest) {
     const key = (cc?.key || slugCol(String(cc?.label || ""))).trim();
     if (key && cc?.label && !present.has(key)) { merged.push({ key, label: String(cc.label), optional: true, custom: true }); present.add(key); }
   }
+  /**
+   * Columns the client has removed never reach the list.
+   *
+   * Applied before the mandatory and order passes so nothing downstream has to remember
+   * that a key might refer to a column that is no longer part of the format.
+   */
+  const deleted = new Set((sheet?.templateDeletedAccountsCols || []).map(String).filter(Boolean));
+  const kept = merged.filter((c) => !deleted.has(c.key));
+  merged.length = 0;
+  merged.push(...kept);
+
   const adminMandatory = new Set((sheet?.mandatoryColumns || []).map(String).filter(Boolean));
   /**
    * An empty list means "nothing is mandatory" ONLY once somebody has said so.
@@ -94,6 +105,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     columns,
     colOrder: savedOrder,
+    deletedCols: Array.from(deleted).sort(),
     mandatoryColumns: columns.filter((c) => c.mandatory).map((c) => c.key),
     excludedCols: sheet?.templateExcludedAccountsCols || [],
     presetKey,
@@ -105,7 +117,7 @@ export async function GET(req: NextRequest) {
 // Mandatory columns are now fixed by the client's preset format (non-optional
 // columns), so there is nothing to save — this endpoint just echoes them back.
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string; excludedCols?: string[]; colOrder?: string[]; customCols?: Array<{ label?: string }>; removeCustomCols?: string[]; mandatoryCols?: string[] };
+  let body: { actor?: string; projectId?: string; excludedCols?: string[]; colOrder?: string[]; customCols?: Array<{ label?: string }>; removeCustomCols?: string[]; deleteCols?: string[]; restoreCols?: string[]; mandatoryCols?: string[] };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
   const projectId = String(body.projectId || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
@@ -140,27 +152,40 @@ export async function POST(req: NextRequest) {
   }
 
   /**
-   * Remove a column somebody added.
+   * Remove a column from the format, or put one back.
    *
-   * Only custom columns can go: a preset one belongs to the client's format and would be
-   * regenerated on the next read, so offering to delete it would be a button that appears
-   * to work and silently does not. Unticking is how a preset column leaves the format.
+   * Any column can go, not only one somebody added. Most of them come from the client's
+   * PRESET, which is code — so removal is recorded as a list of keys the read filters out,
+   * rather than by editing a preset that other clients share.
+   *
+   * Nothing is destroyed, which is what makes restoring possible and is why a custom
+   * column's definition is kept rather than deleted alongside: a removal you cannot undo
+   * on a screen this easy to click would be a trap.
    *
    * The key is cleared from the exclusion list, the saved order and the mandatory list at
-   * the same time. Leaving it behind would mean a column that no longer exists still
-   * carrying an opinion — and a later column that happened to slug to the same key would
-   * inherit it.
+   * the same time. A column that is not in the format should not still carry an opinion —
+   * and since keys are slugged from labels, a later column named similarly would inherit
+   * it.
    */
-  if (Array.isArray(body.removeCustomCols) && body.removeCustomCols.length > 0) {
-    const drop = new Set(body.removeCustomCols.map((c) => String(c || "").trim()).filter(Boolean));
+  if (Array.isArray(body.deleteCols) || Array.isArray(body.restoreCols)) {
+    const drop = new Set((body.deleteCols || []).map((c) => String(c || "").trim()).filter(Boolean));
+    const back = new Set((body.restoreCols || []).map((c) => String(c || "").trim()).filter(Boolean));
     const cur = await AccountsSheet.findOne({ projectId })
-      .select("templateCustomAccountsCols templateExcludedAccountsCols templateAccountsColOrder mandatoryColumns")
-      .lean<{ templateCustomAccountsCols?: Array<{ key: string; label: string }>; templateExcludedAccountsCols?: string[]; templateAccountsColOrder?: string[]; mandatoryColumns?: string[] } | null>();
-    set.templateCustomAccountsCols = (cur?.templateCustomAccountsCols || []).filter((cc) => cc?.key && !drop.has(cc.key));
-    set.templateExcludedAccountsCols = (cur?.templateExcludedAccountsCols || []).filter((k) => !drop.has(String(k)));
-    set.templateAccountsColOrder = (cur?.templateAccountsColOrder || []).filter((k) => !drop.has(String(k)));
-    set.mandatoryColumns = (cur?.mandatoryColumns || []).filter((k) => !drop.has(String(k)));
+      .select("templateDeletedAccountsCols templateExcludedAccountsCols templateAccountsColOrder mandatoryColumns")
+      .lean<{ templateDeletedAccountsCols?: string[]; templateExcludedAccountsCols?: string[]; templateAccountsColOrder?: string[]; mandatoryColumns?: string[] } | null>();
+
+    const nextDeleted = new Set((cur?.templateDeletedAccountsCols || []).map(String).filter(Boolean));
+    for (const k of drop) nextDeleted.add(k);
+    for (const k of back) nextDeleted.delete(k);
+    set.templateDeletedAccountsCols = Array.from(nextDeleted).sort();
+
+    if (drop.size > 0) {
+      set.templateExcludedAccountsCols = (cur?.templateExcludedAccountsCols || []).filter((k) => !drop.has(String(k)));
+      set.templateAccountsColOrder = (cur?.templateAccountsColOrder || []).filter((k) => !drop.has(String(k)));
+      set.mandatoryColumns = (cur?.mandatoryColumns || []).filter((k) => !drop.has(String(k)));
+    }
   }
+
   // Mandatory columns — ADMIN/SUPERADMIN only.
   if (Array.isArray(body.mandatoryCols) && isAdmin) {
     set.mandatoryColumns = Array.from(new Set(body.mandatoryCols.map((c) => String(c || "").trim()).filter(Boolean)));

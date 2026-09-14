@@ -107,6 +107,21 @@ const SheetSchema = new Schema({
    */
   templateAccountsColOrder: { type: [String], default: [] },
   templateLeadsColOrder: { type: [String], default: [] },
+  /**
+   * Columns removed from the format outright.
+   *
+   * Distinct from the excluded list, which is the tick box: an unticked column is still
+   * offered, because "not in the format right now" is a thing you flip back. A removed one
+   * is gone from the list entirely.
+   *
+   * It needs storing because most columns come from the client's PRESET, which is code —
+   * deleting one without recording it would simply regenerate it on the next read. Kept as
+   * a list of keys rather than by editing the preset, so the preset stays the shared
+   * definition and this stays one client's decision about it. Restorable for the same
+   * reason: nothing has been destroyed, only hidden.
+   */
+  templateDeletedAccountsCols: { type: [String], default: [] },
+  templateDeletedLeadsCols: { type: [String], default: [] },
 }, { strict: false, timestamps: true });
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];

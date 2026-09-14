@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Download, Loader2, FileSpreadsheet, Check, ShieldAlert, Plus, Info, ChevronUp, ChevronDown, Trash2 } from "lucide-react";
+import { X, Download, Loader2, FileSpreadsheet, Check, ShieldAlert, Plus, Info, ChevronUp, ChevronDown, Trash2, RotateCcw } from "lucide-react";
 
 type Col = { key: string; label: string; system?: boolean; mandatory: boolean; optional?: boolean; custom?: boolean };
 
@@ -75,6 +75,9 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
   const base = kind === "accounts" ? "/api/accounts/template" : "/api/leads/template";
   const [cols, setCols] = useState<Array<Col & { included: boolean }>>([]);
   const [presetLabel, setPresetLabel] = useState("");
+  // Columns removed from the format. Held so the screen can offer them back — a removal
+  // you cannot undo, on a control this easy to click, would be a trap.
+  const [deletedCols, setDeletedCols] = useState<string[]>([]);
   const [canEditMandatory, setCanEditMandatory] = useState(false);
   const [newCol, setNewCol] = useState("");
   const [loading, setLoading] = useState(true);
@@ -92,6 +95,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
       const excludedSet = new Set<string>(Array.isArray(j.excludedCols) ? j.excludedCols.map(String) : []);
       setCols(((j.columns || []) as Col[]).map((c) => ({ ...c, included: c.mandatory ? true : !excludedSet.has(c.key) })));
       setPresetLabel(String(j.presetLabel || ""));
+      setDeletedCols(Array.isArray(j.deletedCols) ? j.deletedCols.map(String) : []);
       setCanEditMandatory(!!j.canEditMandatory);
     } catch (e) { setErr(e instanceof Error ? e.message : "Network error"); }
     finally { setLoading(false); }
@@ -164,21 +168,25 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
     } catch { /* ignore */ }
   }
   /**
-   * Remove a column somebody added.
+   * Remove a column from the format, or put one back.
    *
-   * Offered only on custom columns: a preset column belongs to the client's format and
-   * comes back on the next read, so a delete button there would appear to work and
-   * quietly not. Unticking is how a preset column leaves the format.
+   * Any column, not only one somebody added: the client's preset is a starting point, not
+   * a contract, and a column nobody fills in is noise on every import screen.
    *
-   * Confirmed first, because it is the one control here that discards a decision rather
-   * than changing one — and reloaded after, since the server also clears the key from the
+   * Confirmed first — it is the only control here that discards a decision rather than
+   * changing one — and reloaded after, since the server also clears the key from the
    * exclusion, order and mandatory lists.
    */
-  async function removeCustomCol(key: string, label: string) {
-    if (!window.confirm(`Remove the "${label}" column from this format?\n\nUploaded data keeps the field — it just stops being part of the required format.`)) return;
+  async function removeCol(key: string, label: string) {
+    if (!window.confirm(`Remove the "${label}" column from this format?\n\nUploaded data keeps the field — it just stops being part of the required format. You can put it back from "removed" below.`)) return;
     setCols((prev) => prev.filter((c) => c.key !== key));
-    if (await persist({ removeCustomCols: [key] })) await load();
-    else await load();
+    await persist({ deleteCols: [key] });
+    await load();
+  }
+
+  async function restoreCols() {
+    await persist({ restoreCols: deletedCols });
+    await load();
   }
 
   function toggleMandatory(key: string) {
@@ -250,25 +258,15 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                             <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="text-slate-300 hover:text-[#6800FF] disabled:opacity-30 leading-none"><ChevronUp size={13} /></button>
                             <button type="button" onClick={() => move(i, 1)} disabled={i === cols.length - 1} className="text-slate-300 hover:text-[#6800FF] disabled:opacity-30 leading-none"><ChevronDown size={13} /></button>
                           </div>
-                          {/*
-                            Only on columns somebody added. A preset column has no delete
-                            because deleting it would not stick — it is part of the client's
-                            format and returns on the next read.
-                          */}
-                          {col.custom ? (
-                            <button
-                              type="button"
-                              onClick={() => void removeCustomCol(col.key, col.label)}
-                              title="Remove this column from the format"
-                              aria-label={`Remove ${col.label}`}
-                              className="shrink-0 p-1 rounded text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          ) : (
-                            // Keeps every row the same width, so the arrows stay in one column.
-                            <span className="shrink-0 w-[22px]" aria-hidden />
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => void removeCol(col.key, col.label)}
+                            title="Remove this column from the format"
+                            aria-label={`Remove ${col.label}`}
+                            className="shrink-0 p-1 rounded text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                          >
+                            <Trash2 size={12} />
+                          </button>
                         </div>
                       ))}
                     </div>
@@ -281,6 +279,22 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                         className="flex-1 min-w-0 px-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-md focus:outline-none focus:border-[#6800FF]"
                       />
                       <button type="button" onClick={() => void addCustomCol()} disabled={!newCol.trim()} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#6800FF] bg-[#f0e6ff] hover:bg-[#e6d5ff] rounded-md disabled:opacity-50 shrink-0"><Plus size={12} /> Add</button>
+                      {/*
+                        The way back. Without this a removal is permanent, and the preset
+                        columns somebody removes here are the ones they are most likely to
+                        want again — a client who starts filling in a field they had
+                        dismissed.
+                      */}
+                      {deletedCols.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void restoreCols()}
+                          title={`Put back: ${deletedCols.join(", ")}`}
+                          className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-slate-500 hover:text-[#6800FF] shrink-0"
+                        >
+                          <RotateCcw size={11} /> Restore {deletedCols.length}
+                        </button>
+                      )}
                     </div>
                   </div>
 
