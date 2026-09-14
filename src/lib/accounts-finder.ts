@@ -523,3 +523,52 @@ export async function suggestQueries(projectId: string): Promise<{ queries: stri
     country: where,
   };
 }
+
+/** "The Souled Store" and thesouledstore.com are the same thing said two ways. */
+function nameKey(value: string): string {
+  return value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "");
+}
+
+/**
+ * Which of these companies the client already has.
+ *
+ * Asked before going to look for a company's website, because finding it costs two tabs —
+ * one to search for the site, one to open and judge it — and a client with three thousand
+ * accounts already owns most of the famous names a "top brands" search returns. Thirteen
+ * of the first twenty checked were already theirs.
+ *
+ * Matching is by name rather than by domain, which is the whole point: the domain is the
+ * thing not yet known. A company is counted as known if its name matches an account's
+ * company name or the memorable part of its domain.
+ */
+export async function knownNames(projectId: string, names: string[]): Promise<string[]> {
+  await connectDB();
+  const rows = await ProjectAccount.find({ projectId })
+    .select("domain company")
+    .lean<Array<{ domain?: string; company?: string }>>();
+
+  const have = new Set<string>();
+  for (const r of rows) {
+    if (r.company) have.add(nameKey(r.company));
+    const domain = (r.domain || "").toLowerCase();
+    if (!domain) continue;
+    have.add(nameKey(domain));
+    // "mamaearth.in" and "mamaearth.ca" are one brand asked about once.
+    const stem = domain.split(".")[0];
+    if (stem.length >= 4) have.add(nameKey(stem));
+  }
+
+  const sheet = await AccountsSheet.findOne({ projectId }).select("manualDnc").lean<{ manualDnc?: string[] } | null>();
+  for (const d of sheet?.manualDnc || []) {
+    const domain = normalizeDomain(d);
+    if (!domain) continue;
+    have.add(nameKey(domain));
+    const stem = domain.split(".")[0];
+    if (stem.length >= 4) have.add(nameKey(stem));
+  }
+
+  return names.filter((n) => {
+    const key = nameKey(n);
+    return key.length >= 3 && have.has(key);
+  });
+}
