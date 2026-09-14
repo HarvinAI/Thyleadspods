@@ -28,7 +28,12 @@ export type PageEvidence = {
   networkUrls?: string[];
 };
 
-export type FinderSignal = { key: string; label: string; detail: string };
+/**
+ * `strong` separates evidence of a storefront from evidence of a page that mentions money.
+ * A funding article says "₹100 crore" and a marketing agency publishes a price list; only
+ * one of the two has a checkout.
+ */
+export type FinderSignal = { key: string; label: string; detail: string; strong?: boolean; support?: boolean };
 
 export type FinderVerdict = {
   domain: string;
@@ -83,27 +88,65 @@ const ANALYTICS: Record<string, string> = {
   segment: "Segment",
 };
 
-function pick(globals: Record<string, boolean>, table: Record<string, string>): FinderSignal[] {
+function pick(globals: Record<string, boolean>, table: Record<string, string>, strong = false): FinderSignal[] {
   return Object.entries(table)
     .filter(([key]) => globals[key])
-    .map(([key, label]) => ({ key, label, detail: `window.${key} present at runtime` }));
+    .map(([key, label]) => ({ key, label, detail: `window.${key} present at runtime`, strong }));
 }
 
-/** Cart and checkout wording, which a storefront has and a brochure site does not. */
+/**
+ * Cart and checkout wording, which a storefront has and an article about storefronts does
+ * not. Every pattern here was tightened after a run returned seven news and agency sites:
+ * a bare currency amount is the language of funding coverage, and "checkout" on its own
+ * catches every blog that writes "checkout our latest post".
+ */
 function commerceFromHtml(html: string): FinderSignal[] {
   const out: FinderSignal[] = [];
   const text = html.toLowerCase();
-  const probes: Array<[string, string, RegExp]> = [
-    ["cart", "Cart", /\b(add to cart|shopping cart|my cart|view cart)\b/],
-    ["checkout", "Checkout", /\b(checkout|proceed to pay|place order)\b/],
-    ["price", "Pricing on page", /(₹|\$|£|€)\s?\d[\d,]*/],
-    ["shipping", "Shipping policy", /\b(free shipping|shipping policy|delivery charges)\b/],
-    ["returns", "Returns policy", /\b(return policy|returns? &amp; exchange|refund policy)\b/],
+  const probes: Array<[string, string, RegExp, boolean]> = [
+    ["cart", "Cart", /\b(add to cart|shopping cart|my cart|view cart|added to (your )?cart)\b/, true],
+    ["checkout", "Checkout", /\b(proceed to checkout|secure checkout|place order|proceed to pay|continue to payment)\b/, true],
+    ["buy", "Buy control", /\b(buy now|shop now|add to bag|order now)\b/, true],
+    // Supporting, not conclusive. A news site that sells subscriptions publishes a refund
+    // policy, and that alone was enough to recommend it.
+    ["shipping", "Shipping policy", /\b(free shipping|shipping policy|delivery charges|cash on delivery)\b/, false],
+    ["returns", "Returns policy", /\b(return policy|returns? &amp; exchange|refund policy|easy returns)\b/, false],
+    // Kept, but never enough on its own — this is the one that let the articles through.
+    ["price", "Prices on page", /(₹|\$|£|€)\s?\d[\d,]*/, false],
   ];
-  for (const [key, label, re] of probes) {
-    if (re.test(text)) out.push({ key, label, detail: "found in the rendered page" });
+  for (const [key, label, re, strong] of probes) {
+    if (!re.test(text)) continue;
+    const support = !strong && key !== "price";
+    out.push({ key, label, detail: "found in the rendered page", strong, support });
   }
   return out;
+}
+
+/**
+ * Pages that write about companies, or sell services to them.
+ *
+ * Not a list of domains — the web has an unbounded supply of small agencies and niche
+ * trade sites, and naming them one by one never finishes. These are the things such a page
+ * says about itself that a shop never does.
+ */
+function editorialOrAgency(html: string, meta: Record<string, string>, url: string): string {
+  const text = html.toLowerCase();
+  const path = (() => { try { return new URL(url).pathname.toLowerCase(); } catch { return ""; } })();
+
+  if ((meta["og:type"] || "").toLowerCase() === "article") return "an article, not a company";
+  if (/\/(blog|news|article|insights?|resources?|press|stories|story|posts?|guides?)\//.test(path)) return "a blog or news post";
+  if (/\/20\d\d\/\d{1,2}\//.test(path)) return "a dated article";
+
+  const agency = [
+    /\b(digital marketing|seo|growth|branding|advertising|creative|design|development|staffing) agency\b/,
+    /\bour (services|clients|portfolio|case studies)\b/,
+    /\b(book a demo|get a quote|request a quote|schedule a call|free consultation)\b/,
+    /\bwe help (brands|businesses|companies|startups)\b/,
+    /\bcase stud(y|ies)\b/,
+  ].filter((re) => re.test(text)).length;
+  if (agency >= 2) return "an agency selling services, not a company to sell to";
+
+  return "";
 }
 
 function hostOf(url: string): string {
@@ -219,7 +262,16 @@ export async function evaluatePage(projectId: string, ev: PageEvidence): Promise
   const globals = ev.jsGlobals || {};
   const html = ev.html || "";
 
-  const commerce = [...pick(globals, COMMERCE), ...commerceFromHtml(html)];
+  // A payment SDK loaded at runtime is as strong as a cart: nobody embeds Razorpay to
+  // write about it.
+  const commerce = [...pick(globals, COMMERCE, true), ...commerceFromHtml(html)];
+  const strongCommerce = commerce.filter((c) => c.strong);
+  const supportCommerce = commerce.filter((c) => c.support);
+  // A cart, a checkout or a payment provider settles it. Failing that, two supporting
+  // signals together will do — a shop whose cart only exists once JavaScript runs still
+  // publishes both its shipping and its returns terms.
+  const sells = strongCommerce.length >= 1 || supportCommerce.length >= 2;
+  const editorial = editorialOrAgency(html, ev.meta || {}, ev.url);
   const engagement = pick(globals, ENGAGEMENT);
   const analytics = pick(globals, ANALYTICS);
 
@@ -300,13 +352,22 @@ export async function evaluatePage(projectId: string, ev: PageEvidence): Promise
     reasons.push(`In an industry this client ruled out: ${matchedNever.join(", ")}.`);
   } else if (standing === "existing") {
     reasons.push("Already in this client's accounts.");
-  } else if (commerce.length === 0) {
-    // The rule the crawler's own contract insists on: one signal is never enough, and
-    // no commerce signal at all means this is not a storefront.
-    reasons.push("No commerce signals — this does not look like a store.");
+  } else if (editorial) {
+    // Checked before commerce, because these pages do carry commerce-shaped words: a
+    // funding story quotes revenue, an agency publishes a price list.
+    reasons.push(`This is ${editorial}.`);
+  } else if (!sells) {
+    // One signal is never enough, and a price is not a checkout. Seven of eight results in
+    // a real run were news and agency pages that cleared a looser bar than this one.
+    reasons.push(
+      commerce.length > 0
+        ? "Mentions prices or a policy page but has no cart, checkout or payment provider — not a storefront."
+        : "No commerce signals — this does not look like a store.",
+    );
   } else {
     recommend = "add";
-    reasons.push(`${commerce.length} commerce signal${commerce.length === 1 ? "" : "s"} on the live page.`);
+    const shown = (strongCommerce.length ? strongCommerce : supportCommerce).map((c) => c.label.toLowerCase());
+    reasons.push(`${shown.length} storefront signal${shown.length === 1 ? "" : "s"} on the live page: ${shown.join(", ")}.`);
     if (engagement.length > 0) {
       reasons.push(`Already runs ${engagement.map((e) => e.label).join(", ")} — an existing buyer of this category.`);
     }
