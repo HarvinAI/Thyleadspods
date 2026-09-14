@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Download, Loader2, FileSpreadsheet, Check, ShieldAlert, Plus, Info, ChevronUp, ChevronDown } from "lucide-react";
+import { X, Download, Loader2, FileSpreadsheet, Check, ShieldAlert, Plus, Info, ChevronUp, ChevronDown, Trash2 } from "lucide-react";
 
-type Col = { key: string; label: string; system?: boolean; mandatory: boolean; optional?: boolean };
+type Col = { key: string; label: string; system?: boolean; mandatory: boolean; optional?: boolean; custom?: boolean };
 
 // Two example values per column so the preview reads like a real spreadsheet.
 function sampleFor(label: string): [string, string] {
@@ -163,6 +163,24 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
       if (await persist({ customCols: [{ label }] })) await load();
     } catch { /* ignore */ }
   }
+  /**
+   * Remove a column somebody added.
+   *
+   * Offered only on custom columns: a preset column belongs to the client's format and
+   * comes back on the next read, so a delete button there would appear to work and
+   * quietly not. Unticking is how a preset column leaves the format.
+   *
+   * Confirmed first, because it is the one control here that discards a decision rather
+   * than changing one — and reloaded after, since the server also clears the key from the
+   * exclusion, order and mandatory lists.
+   */
+  async function removeCustomCol(key: string, label: string) {
+    if (!window.confirm(`Remove the "${label}" column from this format?\n\nUploaded data keeps the field — it just stops being part of the required format.`)) return;
+    setCols((prev) => prev.filter((c) => c.key !== key));
+    if (await persist({ removeCustomCols: [key] })) await load();
+    else await load();
+  }
+
   function toggleMandatory(key: string) {
     if (!canEditMandatory) return;
     const next = cols.map((c) => (c.key === key ? { ...c, mandatory: !c.mandatory, optional: c.mandatory, included: c.mandatory ? c.included : true } : c));
@@ -232,6 +250,25 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                             <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="text-slate-300 hover:text-[#6800FF] disabled:opacity-30 leading-none"><ChevronUp size={13} /></button>
                             <button type="button" onClick={() => move(i, 1)} disabled={i === cols.length - 1} className="text-slate-300 hover:text-[#6800FF] disabled:opacity-30 leading-none"><ChevronDown size={13} /></button>
                           </div>
+                          {/*
+                            Only on columns somebody added. A preset column has no delete
+                            because deleting it would not stick — it is part of the client's
+                            format and returns on the next read.
+                          */}
+                          {col.custom ? (
+                            <button
+                              type="button"
+                              onClick={() => void removeCustomCol(col.key, col.label)}
+                              title="Remove this column from the format"
+                              aria-label={`Remove ${col.label}`}
+                              className="shrink-0 p-1 rounded text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          ) : (
+                            // Keeps every row the same width, so the arrows stay in one column.
+                            <span className="shrink-0 w-[22px]" aria-hidden />
+                          )}
                         </div>
                       ))}
                     </div>

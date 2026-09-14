@@ -56,11 +56,11 @@ export async function GET(req: NextRequest) {
   const sheet = await AccountsSheet.findOne({ projectId }).select("templateAccountsColOrder templateExcludedAccountsCols templateCustomAccountsCols mandatoryColumns mandatoryColumnsSet").lean<{ templateAccountsColOrder?: string[]; templateExcludedAccountsCols?: string[]; templateCustomAccountsCols?: Array<{ key: string; label: string }>; mandatoryColumns?: string[]; mandatoryColumnsSet?: boolean }>();
 
   const slugCol = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
-  const merged: Array<{ key: string; label: string; optional?: boolean }> = cols.map((c) => ({ key: c.key, label: c.label, optional: c.optional }));
+  const merged: Array<{ key: string; label: string; optional?: boolean; custom?: boolean }> = cols.map((c) => ({ key: c.key, label: c.label, optional: c.optional }));
   const present = new Set(merged.map((c) => c.key));
   for (const cc of (sheet?.templateCustomAccountsCols || [])) {
     const key = (cc?.key || slugCol(String(cc?.label || ""))).trim();
-    if (key && cc?.label && !present.has(key)) { merged.push({ key, label: String(cc.label), optional: true }); present.add(key); }
+    if (key && cc?.label && !present.has(key)) { merged.push({ key, label: String(cc.label), optional: true, custom: true }); present.add(key); }
   }
   const adminMandatory = new Set((sheet?.mandatoryColumns || []).map(String).filter(Boolean));
   /**
@@ -73,7 +73,9 @@ export async function GET(req: NextRequest) {
   const useAdmin = sheet?.mandatoryColumnsSet === true;
   const columns = merged.map((c) => {
     const mandatory = useAdmin ? adminMandatory.has(c.key) : !c.optional;
-    return { key: c.key, label: c.label, optional: !mandatory, mandatory };
+    // `custom` travels with the column because only a column somebody ADDED can be
+    // removed; a preset one would simply be regenerated on the next read.
+    return { key: c.key, label: c.label, optional: !mandatory, mandatory, custom: !!c.custom };
   });
 
   /**
@@ -103,7 +105,7 @@ export async function GET(req: NextRequest) {
 // Mandatory columns are now fixed by the client's preset format (non-optional
 // columns), so there is nothing to save — this endpoint just echoes them back.
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string; excludedCols?: string[]; colOrder?: string[]; customCols?: Array<{ label?: string }>; mandatoryCols?: string[] };
+  let body: { actor?: string; projectId?: string; excludedCols?: string[]; colOrder?: string[]; customCols?: Array<{ label?: string }>; removeCustomCols?: string[]; mandatoryCols?: string[] };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
   const projectId = String(body.projectId || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
@@ -135,6 +137,29 @@ export async function POST(req: NextRequest) {
       if (key) byKey.set(key, { key, label });
     }
     set.templateCustomAccountsCols = Array.from(byKey.values());
+  }
+
+  /**
+   * Remove a column somebody added.
+   *
+   * Only custom columns can go: a preset one belongs to the client's format and would be
+   * regenerated on the next read, so offering to delete it would be a button that appears
+   * to work and silently does not. Unticking is how a preset column leaves the format.
+   *
+   * The key is cleared from the exclusion list, the saved order and the mandatory list at
+   * the same time. Leaving it behind would mean a column that no longer exists still
+   * carrying an opinion — and a later column that happened to slug to the same key would
+   * inherit it.
+   */
+  if (Array.isArray(body.removeCustomCols) && body.removeCustomCols.length > 0) {
+    const drop = new Set(body.removeCustomCols.map((c) => String(c || "").trim()).filter(Boolean));
+    const cur = await AccountsSheet.findOne({ projectId })
+      .select("templateCustomAccountsCols templateExcludedAccountsCols templateAccountsColOrder mandatoryColumns")
+      .lean<{ templateCustomAccountsCols?: Array<{ key: string; label: string }>; templateExcludedAccountsCols?: string[]; templateAccountsColOrder?: string[]; mandatoryColumns?: string[] } | null>();
+    set.templateCustomAccountsCols = (cur?.templateCustomAccountsCols || []).filter((cc) => cc?.key && !drop.has(cc.key));
+    set.templateExcludedAccountsCols = (cur?.templateExcludedAccountsCols || []).filter((k) => !drop.has(String(k)));
+    set.templateAccountsColOrder = (cur?.templateAccountsColOrder || []).filter((k) => !drop.has(String(k)));
+    set.mandatoryColumns = (cur?.mandatoryColumns || []).filter((k) => !drop.has(String(k)));
   }
   // Mandatory columns — ADMIN/SUPERADMIN only.
   if (Array.isArray(body.mandatoryCols) && isAdmin) {

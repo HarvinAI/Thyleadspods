@@ -60,11 +60,11 @@ export async function GET(req: NextRequest) {
   const leadCfg = await LeadsSheet.findOne({ projectId }).select("templateCustomLeadsCols mandatoryColumns mandatoryColumnsSet").lean<{ templateCustomLeadsCols?: Array<{ key: string; label: string }>; mandatoryColumns?: string[]; mandatoryColumnsSet?: boolean }>();
 
   const slugCol = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
-  const merged: Array<{ key: string; label: string; optional?: boolean }> = cols.map((c) => ({ key: c.key, label: c.label, optional: c.optional }));
+  const merged: Array<{ key: string; label: string; optional?: boolean; custom?: boolean }> = cols.map((c) => ({ key: c.key, label: c.label, optional: c.optional }));
   const present = new Set(merged.map((c) => c.key));
   for (const cc of (leadCfg?.templateCustomLeadsCols || [])) {
     const key = (cc?.key || slugCol(String(cc?.label || ""))).trim();
-    if (key && cc?.label && !present.has(key)) { merged.push({ key, label: String(cc.label), optional: true }); present.add(key); }
+    if (key && cc?.label && !present.has(key)) { merged.push({ key, label: String(cc.label), optional: true, custom: true }); present.add(key); }
   }
   const adminMandatory = new Set((leadCfg?.mandatoryColumns || []).map(String).filter(Boolean));
   /**
@@ -77,7 +77,9 @@ export async function GET(req: NextRequest) {
   const useAdmin = leadCfg?.mandatoryColumnsSet === true;
   const columns = merged.map((c) => {
     const mandatory = useAdmin ? adminMandatory.has(c.key) : !c.optional;
-    return { key: c.key, label: c.label, optional: !mandatory, mandatory };
+    // `custom` travels with the column because only a column somebody ADDED can be
+    // removed; a preset one would simply be regenerated on the next read.
+    return { key: c.key, label: c.label, optional: !mandatory, mandatory, custom: !!c.custom };
   });
 
   /**
@@ -107,7 +109,7 @@ export async function GET(req: NextRequest) {
 // Mandatory columns are now fixed by the client's preset format (non-optional
 // columns), so there is nothing to save — this endpoint just echoes them back.
 export async function POST(req: NextRequest) {
-  let body: { actor?: string; projectId?: string; excludedCols?: string[]; colOrder?: string[]; customCols?: Array<{ label?: string }>; mandatoryCols?: string[] };
+  let body: { actor?: string; projectId?: string; excludedCols?: string[]; colOrder?: string[]; customCols?: Array<{ label?: string }>; removeCustomCols?: string[]; mandatoryCols?: string[] };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
   const projectId = String(body.projectId || "").trim();
   if (!projectId) return NextResponse.json({ error: "projectId required" }, { status: 400 });
@@ -150,6 +152,37 @@ export async function POST(req: NextRequest) {
       if (key) byKey.set(key, { key, label });
     }
     leadSet.templateCustomLeadsCols = Array.from(byKey.values());
+  }
+
+  /**
+   * Remove a column somebody added. See the accounts route for why only custom ones go.
+   *
+   * The leads format is split across two collections — the custom columns sit on
+   * LeadsSheet while the exclusions and order sit on AccountsSheet — so the cleanup has
+   * to touch both, or the key survives in a list belonging to a column that is gone.
+   */
+  if (Array.isArray(body.removeCustomCols) && body.removeCustomCols.length > 0) {
+    const drop = new Set(body.removeCustomCols.map((c) => String(c || "").trim()).filter(Boolean));
+    const curLead = await LeadsSheet.findOne({ projectId })
+      .select("templateCustomLeadsCols mandatoryColumns")
+      .lean<{ templateCustomLeadsCols?: Array<{ key: string; label: string }>; mandatoryColumns?: string[] } | null>();
+    leadSet.templateCustomLeadsCols = (curLead?.templateCustomLeadsCols || []).filter((cc) => cc?.key && !drop.has(cc.key));
+    leadSet.mandatoryColumns = (curLead?.mandatoryColumns || []).filter((k) => !drop.has(String(k)));
+
+    const curAcc = await AccountsSheet.findOne({ projectId })
+      .select("templateExcludedLeadsCols templateLeadsColOrder")
+      .lean<{ templateExcludedLeadsCols?: string[]; templateLeadsColOrder?: string[] } | null>();
+    await AccountsSheet.updateOne(
+      { projectId },
+      {
+        $set: {
+          templateExcludedLeadsCols: (curAcc?.templateExcludedLeadsCols || []).filter((k) => !drop.has(String(k))),
+          templateLeadsColOrder: (curAcc?.templateLeadsColOrder || []).filter((k) => !drop.has(String(k))),
+        },
+        $setOnInsert: { projectId, rows: [] },
+      },
+      { upsert: true },
+    );
   }
   if (Array.isArray(body.mandatoryCols) && isAdmin) {
     leadSet.mandatoryColumns = Array.from(new Set(body.mandatoryCols.map((c) => String(c || "").trim()).filter(Boolean)));
