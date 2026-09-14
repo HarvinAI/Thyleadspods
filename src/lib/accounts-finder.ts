@@ -403,7 +403,7 @@ export async function addFoundAccount(
  * market better than a frequency count does, and the good queries are often the ones that
  * name a trend the data has not caught up with yet.
  */
-export async function suggestQueries(projectId: string): Promise<{ queries: string[]; from: string }> {
+export async function suggestQueries(projectId: string): Promise<{ queries: string[]; from: string; country: string }> {
   await connectDB();
   const profile = await profileFor(projectId);
 
@@ -457,5 +457,8 @@ export async function suggestQueries(projectId: string): Promise<{ queries: stri
   return {
     queries: Array.from(new Set(queries)).slice(0, 8),
     from: segments.length ? `${rows.length} accounts${where ? `, mostly ${where}` : ""}` : "no profile yet",
+    // Passed back so looking a company up by name can say which country it means. "Snitch"
+    // is a men's fashion label in India and several other things everywhere else.
+    country: where,
   };
 }
