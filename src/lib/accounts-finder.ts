@@ -1,0 +1,392 @@
+import { connectDB } from "@/lib/mongodb";
+import Project from "@/lib/models/project";
+import ProjectAccount from "@/lib/models/project-account";
+import AccountsSheet from "@/lib/models/accounts-sheet";
+import OnboardingIntakeV13 from "@/lib/models/onboarding/intake-v13";
+import { normalizeDomain } from "@/lib/accounts-domain";
+
+/**
+ * Deciding whether a page is worth adding as an account.
+ *
+ * The crawler answers "is this a D2C company" from text. This answers a narrower and more
+ * useful question — "is this a company THIS client should be talking to, that they are not
+ * already talking to" — which needs three things the page cannot tell you: what they
+ * already have, who they have ruled out, and what their good accounts look like.
+ *
+ * The evidence comes from a real browser, so the platform, payment and engagement
+ * fingerprints are the runtime ones. Those are the honest signals: a storefront declares
+ * its stack by loading it, not by describing it.
+ */
+
+export type PageEvidence = {
+  url: string;
+  title?: string;
+  html?: string;
+  meta?: Record<string, string>;
+  jsGlobals?: Record<string, boolean>;
+  scriptSrcs?: string[];
+  networkUrls?: string[];
+};
+
+export type FinderSignal = { key: string; label: string; detail: string };
+
+export type FinderVerdict = {
+  domain: string;
+  company: string;
+  /**
+   * Where this domain already stands with the client.
+   *
+   * "dnc" outranks "existing" because it is the stronger instruction: an account can be
+   * both, and being told not to contact someone matters more than already having them.
+   */
+  standing: "new" | "existing" | "dnc";
+  standingDetail: string;
+  recommend: "add" | "skip";
+  reasons: string[];
+  commerce: FinderSignal[];
+  engagement: FinderSignal[];
+  analytics: FinderSignal[];
+  fit: { score: number; matched: string[]; profileFrom: string };
+  industry: string;
+  country: string;
+};
+
+/** Engagement platforms. Finding one means the company already buys this category. */
+const ENGAGEMENT: Record<string, string> = {
+  clevertap: "CleverTap",
+  moengage: "MoEngage",
+  webengage: "WebEngage",
+  klaviyo: "Klaviyo",
+  intercom: "Intercom",
+  hubspot: "HubSpot",
+};
+
+/** Selling online. Any one of these is supporting evidence, never proof on its own. */
+const COMMERCE: Record<string, string> = {
+  shopify: "Shopify",
+  stripe: "Stripe",
+  razorpay: "Razorpay",
+  payu: "PayU",
+  cashfree: "Cashfree",
+};
+
+const ANALYTICS: Record<string, string> = {
+  gtm: "Google Tag Manager",
+  dataLayer: "GA / dataLayer",
+  facebookPixel: "Meta Pixel",
+  tiktokPixel: "TikTok Pixel",
+  pinterest: "Pinterest Tag",
+  hotjar: "Hotjar",
+  clarity: "Microsoft Clarity",
+  mixpanel: "Mixpanel",
+  amplitude: "Amplitude",
+  segment: "Segment",
+};
+
+function pick(globals: Record<string, boolean>, table: Record<string, string>): FinderSignal[] {
+  return Object.entries(table)
+    .filter(([key]) => globals[key])
+    .map(([key, label]) => ({ key, label, detail: `window.${key} present at runtime` }));
+}
+
+/** Cart and checkout wording, which a storefront has and a brochure site does not. */
+function commerceFromHtml(html: string): FinderSignal[] {
+  const out: FinderSignal[] = [];
+  const text = html.toLowerCase();
+  const probes: Array<[string, string, RegExp]> = [
+    ["cart", "Cart", /\b(add to cart|shopping cart|my cart|view cart)\b/],
+    ["checkout", "Checkout", /\b(checkout|proceed to pay|place order)\b/],
+    ["price", "Pricing on page", /(₹|\$|£|€)\s?\d[\d,]*/],
+    ["shipping", "Shipping policy", /\b(free shipping|shipping policy|delivery charges)\b/],
+    ["returns", "Returns policy", /\b(return policy|returns? &amp; exchange|refund policy)\b/],
+  ];
+  for (const [key, label, re] of probes) {
+    if (re.test(text)) out.push({ key, label, detail: "found in the rendered page" });
+  }
+  return out;
+}
+
+function hostOf(url: string): string {
+  try {
+    return normalizeDomain(new URL(url).hostname);
+  } catch {
+    return normalizeDomain(url);
+  }
+}
+
+function companyFrom(ev: PageEvidence, domain: string): string {
+  const meta = ev.meta || {};
+  const candidate =
+    meta["og:site_name"] ||
+    meta["application-name"] ||
+    (ev.title || "").split(/[|–—\-:]/)[0] ||
+    "";
+  const cleaned = candidate.trim().replace(/\s+/g, " ");
+  if (cleaned && cleaned.length <= 60) return cleaned;
+  const base = domain.split(".")[0] || domain;
+  return base.charAt(0).toUpperCase() + base.slice(1);
+}
+
+/** Answers are free-form: a value may be a string, a list, or a list of {name, reason}. */
+/**
+ * Words too common to mean anything.
+ *
+ * A client's account list contains segments like "app" and "media", and looking for those
+ * in a page's text matches nearly everything. They are dropped rather than scored: a
+ * match that every page produces is not evidence.
+ */
+const GENERIC_TOKENS = new Set([
+  "app", "apps", "art", "media", "portal", "online", "digital", "store", "shop", "retail",
+  "tech", "technology", "services", "service", "products", "product", "business", "company",
+  "platform", "solutions", "group", "brand", "brands", "other", "others", "general", "misc",
+  "marketing", "community", "content", "customer", "customers", "mobile", "web", "data",
+]);
+
+function namesFrom(value: unknown): string[] {
+  const out: string[] = [];
+  for (const v of Array.isArray(value) ? value : [value]) {
+    const raw =
+      typeof v === "string" ? v
+      : v && typeof v === "object" && "name" in (v as Record<string, unknown>) ? String((v as Record<string, unknown>).name ?? "")
+      : "";
+    const s = raw.trim().toLowerCase();
+    // Four characters minimum, and nothing from the generic list: below that a token
+    // stops describing an industry and starts describing the internet.
+    if (s.length >= 4 && !GENERIC_TOKENS.has(s)) out.push(s);
+  }
+  return out;
+}
+
+type ClientProfile = {
+  primary: Set<string>;
+  secondary: Set<string>;
+  never: Set<string>;
+  from: string;
+};
+
+/**
+ * What this client wants, and what they have ruled out.
+ *
+ * Read from the onboarding form first, which is where a client states it: primary and
+ * secondary industries they want, and the ones they never want. That last list is the
+ * reason this cannot be a simple similarity score — "never" is an instruction, and an
+ * account matching it should be refused however commercial the page looks.
+ *
+ * Most forms are started and not finished, so blank answers fall through to the client's
+ * existing verified accounts. An empirical profile is a fair substitute and arguably the
+ * more honest one: it describes who they actually work with rather than who they once
+ * said they wanted.
+ */
+async function profileFor(projectId: string): Promise<ClientProfile> {
+  const intake = await OnboardingIntakeV13.findOne({ projectId })
+    .select("answers")
+    .lean<{ answers?: Record<string, unknown> } | null>();
+  const answers = (intake?.answers || {}) as Record<string, unknown>;
+
+  const primary = new Set(namesFrom(answers.primaryIndustries));
+  const secondary = new Set(namesFrom(answers.secondaryIndustries));
+  const never = new Set(namesFrom(answers.neverIndustries));
+
+  if (primary.size > 0 || secondary.size > 0 || never.size > 0) {
+    return { primary, secondary, never, from: "onboarding form" };
+  }
+
+  const rows = await ProjectAccount.find({ projectId, verified: true })
+    .select("extras")
+    .limit(400)
+    .lean<Array<{ extras?: Record<string, string> }>>();
+  const learned = new Set<string>();
+  for (const r of rows) {
+    for (const [k, v] of Object.entries(r.extras || {})) {
+      if (!/categor|segment|industr/i.test(k)) continue;
+      const val = String(v ?? "").trim().toLowerCase();
+      if (val.length >= 4 && !GENERIC_TOKENS.has(val)) learned.add(val);
+    }
+  }
+  return {
+    primary: learned,
+    secondary: new Set(),
+    never: new Set(),
+    from: rows.length ? `${rows.length} verified accounts` : "no profile yet",
+  };
+}
+
+export async function evaluatePage(projectId: string, ev: PageEvidence): Promise<FinderVerdict> {
+  await connectDB();
+
+  const domain = hostOf(ev.url);
+  const company = companyFrom(ev, domain);
+  const globals = ev.jsGlobals || {};
+  const html = ev.html || "";
+
+  const commerce = [...pick(globals, COMMERCE), ...commerceFromHtml(html)];
+  const engagement = pick(globals, ENGAGEMENT);
+  const analytics = pick(globals, ANALYTICS);
+
+  // ── standing: what the client already knows about this domain ──
+  const [existing, sheet] = await Promise.all([
+    ProjectAccount.findOne({ projectId, domain })
+      .select("domain company dnc verified extras")
+      .lean<{ domain?: string; company?: string; dnc?: boolean; verified?: boolean; extras?: Record<string, string> } | null>(),
+    AccountsSheet.findOne({ projectId }).select("manualDnc").lean<{ manualDnc?: string[] } | null>(),
+  ]);
+  const onDnc = (sheet?.manualDnc || []).map((d) => normalizeDomain(d)).includes(domain) || !!existing?.dnc;
+
+  let standing: FinderVerdict["standing"] = "new";
+  let standingDetail = "Not in this client's accounts yet.";
+  if (onDnc) {
+    standing = "dnc";
+    standingDetail = "On this client's do-not-contact list.";
+  } else if (existing) {
+    standing = "existing";
+    standingDetail = existing.verified ? "Already a verified account." : "Already in Data Building.";
+  }
+
+  // ── fit against the client's profile ──
+  const profile = await profileFor(projectId);
+  /**
+   * What the page says about itself, not every byte it is made of.
+   *
+   * Matching against raw HTML matches script URLs, class names and framework noise —
+   * which is how a clothing store came back as a match for "jewelry" and "art". The
+   * description, the title and the visible text are where a company states its business.
+   */
+  const haystack = [
+    ev.title || "",
+    ev.meta?.description || "",
+    ev.meta?.["og:description"] || "",
+    ev.meta?.keywords || "",
+    ev.meta?.["og:site_name"] || "",
+    html.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " "),
+  ].join(" ").toLowerCase().replace(/\s+/g, " ");
+
+  /**
+   * Whole words only.
+   *
+   * Substring matching put "art" inside "cart" and "start", so every storefront in the
+   * world matched an "art" segment. A boundary check is the difference between a fit
+   * score that means something and one that is always high.
+   */
+  const hit = (set: Set<string>) =>
+    Array.from(set)
+      .filter((t) => new RegExp(`(^|[^a-z0-9])${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(haystack))
+      .slice(0, 5);
+
+  const matchedPrimary = hit(profile.primary);
+  const matchedSecondary = hit(profile.secondary);
+  const matchedNever = hit(profile.never);
+  const matched = [...matchedPrimary, ...matchedSecondary];
+
+  // Primary counts double: it is what the client asked for, secondary is what they will
+  // accept. A page matching nothing scores zero rather than being penalised — most pages
+  // simply do not name their industry.
+  // Four strong matches is a confident yes; one is a hint. Dividing by eight puts a single
+  // primary match at a quarter and keeps the top of the scale for pages that really do
+  // look like this client's book, rather than saturating on the first two words.
+  const weighted = matchedPrimary.length * 2 + matchedSecondary.length;
+  const fitScore = profile.primary.size + profile.secondary.size === 0
+    ? 0
+    : Math.min(100, Math.round((weighted / 8) * 100));
+
+  // ── the verdict ──
+  const reasons: string[] = [];
+  let recommend: FinderVerdict["recommend"] = "skip";
+
+  if (standing === "dnc") {
+    reasons.push("On the DNC list — not to be contacted.");
+  } else if (matchedNever.length > 0) {
+    // An industry the client explicitly ruled out during onboarding. This outranks every
+    // commercial signal on the page: they have already answered this question.
+    reasons.push(`In an industry this client ruled out: ${matchedNever.join(", ")}.`);
+  } else if (standing === "existing") {
+    reasons.push("Already in this client's accounts.");
+  } else if (commerce.length === 0) {
+    // The rule the crawler's own contract insists on: one signal is never enough, and
+    // no commerce signal at all means this is not a storefront.
+    reasons.push("No commerce signals — this does not look like a store.");
+  } else {
+    recommend = "add";
+    reasons.push(`${commerce.length} commerce signal${commerce.length === 1 ? "" : "s"} on the live page.`);
+    if (engagement.length > 0) {
+      reasons.push(`Already runs ${engagement.map((e) => e.label).join(", ")} — an existing buyer of this category.`);
+    }
+    if (matched.length > 0) reasons.push(`Matches the client's profile on: ${matched.join(", ")}.`);
+    if (analytics.length >= 2) reasons.push(`Measures its funnel (${analytics.length} analytics tools).`);
+  }
+
+  const extras = existing?.extras || {};
+  return {
+    domain,
+    company: existing?.company || company,
+    standing,
+    standingDetail,
+    recommend,
+    reasons,
+    commerce,
+    engagement,
+    analytics,
+    fit: { score: fitScore, matched, profileFrom: profile.from },
+    industry: String(extras.category_or_segment || extras.industry || ""),
+    country: String(extras.country || ""),
+  };
+}
+
+/** Add the domain to this client's Data Building as an account found by the extension. */
+export async function addFoundAccount(
+  projectId: string,
+  verdict: { domain: string; company: string; industry?: string; country?: string },
+  actor: string,
+): Promise<{ added: boolean; reason?: string }> {
+  await connectDB();
+  const domain = normalizeDomain(verdict.domain);
+  if (!domain) return { added: false, reason: "No domain." };
+
+  const project = await Project.findOne({ id: projectId }).select("id").lean<{ id: string } | null>();
+  if (!project) return { added: false, reason: "Unknown project." };
+
+  const sheet = await AccountsSheet.findOne({ projectId }).select("manualDnc").lean<{ manualDnc?: string[] } | null>();
+  if ((sheet?.manualDnc || []).map((d) => normalizeDomain(d)).includes(domain)) {
+    // Checked again here, not only at evaluate time: the two are separate requests and
+    // the list can change between them.
+    return { added: false, reason: "That domain is on the DNC list." };
+  }
+
+  const now = new Date();
+  await ProjectAccount.updateOne(
+    { projectId, acctKey: domain },
+    {
+      $set: {
+        projectId,
+        acctKey: domain,
+        domain,
+        rootKey: domain,
+        company: verdict.company || domain,
+        syncedAt: now,
+      },
+      $setOnInsert: {
+        extras: {
+          company_name: verdict.company || domain,
+          domain,
+          ...(verdict.industry ? { category_or_segment: verdict.industry } : {}),
+          ...(verdict.country ? { country: verdict.country } : {}),
+        },
+        tags: ["accounts-finder"],
+        dnc: false,
+        junk: false,
+        verified: false,
+        leadCount: 0,
+        leadList: [],
+        score: 0,
+        // Found by browsing, not uploaded from a sheet — inSheet false keeps the
+        // "uploaded" view honest about where the client's data came from.
+        inSheet: false,
+        leadDerived: false,
+        importedAt: now,
+        addedOn: now,
+        addedBy: String(actor || "").toLowerCase(),
+      },
+    },
+    { upsert: true },
+  );
+  return { added: true };
+}
