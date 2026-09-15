@@ -1,5 +1,15 @@
 export const DEMO_PROJECT_ID = "demo-acme";
 
+/**
+ * The demo client by name rather than by id.
+ *
+ * The dialer is scoped by client name, not project id, so the usual test cannot answer
+ * for it.
+ */
+export function isDemoClientName(name: string | null | undefined): boolean {
+  return String(name || "").trim().toLowerCase() === CLIENT_NAME.toLowerCase();
+}
+
 export function isDemoProject(projectId: string | null | undefined): boolean {
   return (projectId || "").trim() === DEMO_PROJECT_ID;
 }
@@ -474,11 +484,12 @@ export function demoClientCampaigns() {
     { step: 2, delayDays: 3, subject: "Re: " + s, body: "Following up in case this slipped — happy to send a one-pager if useful." },
     { step: 3, delayDays: 5, subject: "One more thought", body: "Last note from me — if timing's off, just say the word and I'll circle back next quarter." },
   ];
+  let seq = 0;
   const mk = (id: string, name: string, status: string, sid: number, leads: number, meetings: number, angle: string, subj: string) => ({
-    id, projectId: DEMO_PROJECT_ID, clientName: CLIENT_NAME, name, month: "May", year: 2026, status, owner: "demo@thyleads.com",
+    id, projectId: DEMO_PROJECT_ID, clientName: CLIENT_NAME, name, ...demoMonthYear(seq++ % 3), status, owner: "demo@thyleads.com",
     description: "Outbound motion targeting decision makers in the ICP.", targetLeads: leads, targetMeetings: meetings, targetSignups: 0,
     angles: [angle, "Peer social proof", "Speed-to-value"], workingNotes: "Subject line A/B is winning on opens.", notWorkingNotes: "",
-    smartleadCampaignId: sid, sequenceSteps: steps(subj), createdBy: "demo@thyleads.com", archived: false, createdAt: "2026-04-02T10:00:00.000Z",
+    smartleadCampaignId: sid, sequenceSteps: steps(subj), createdBy: "demo@thyleads.com", archived: false, createdAt: demoIso(60),
   });
   return { campaigns: [
     mk("dc-1", "Acme · SaaS Founders Q2", "active", 9001, 1200, 40, "Pipeline efficiency", "Quick idea for {{company}}'s pipeline"),
@@ -491,6 +502,29 @@ export function demoClientCampaigns() {
     mk("dc-8", "Acme · Logistics & Supply Chain", "active", 9008, 510, 17, "Cost per shipment", "Cutting freight cost at {{company}}"),
     mk("dc-9", "Acme · Mobility Decision Makers", "paused", 9009, 340, 11, "Fleet utilisation", "Lifting fleet uptime at {{company}}"),
   ] };
+}
+
+/**
+ * Demo dates are relative, never fixed.
+ *
+ * A demo dated "May 2026" is obviously stale by September and reads as an abandoned
+ * account rather than a live one — and the campaign list is filtered and sorted by these,
+ * so a stale date can hide the data outright.
+ */
+function demoIso(daysAgo: number): string {
+  const d = new Date(Date.now() - daysAgo * 86_400_000);
+  d.setHours(10, 0, 0, 0);
+  return d.toISOString();
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Spreads the demo campaigns across this month and the two before it. */
+function demoMonthYear(offset: number): { month: string; year: number } {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - offset);
+  return { month: MONTHS[d.getMonth()], year: d.getFullYear() };
 }
 
 export function demoCampaigns() {
@@ -509,7 +543,10 @@ export function demoCampaigns() {
     campaign_id: r.id, id: r.id, name: r.name, status: r.status,
     sent_count: r.sent, reply_count: r.replies, unique_reply_count: r.unique, positive_reply_count: r.positive,
     bounce_count: r.bounces, unsubscribed_count: r.unsub, open_count: Math.round(r.sent * 0.42), click_count: Math.round(r.sent * 0.11),
-    lead_count: r.leads, created_at: "2026-04-02T10:00:00.000Z",
+    // The card divides sent by this. Without it every campaign reads "4,820 / 0 leads"
+    // and 0% contacted, which is the one number a prospect actually looks at.
+    total_count: Math.round(r.sent * 1.18),
+    lead_count: r.leads, created_at: demoIso(150),
   }));
   const sum = (k: keyof typeof rows[number]) => rows.reduce((s, r) => s + (r[k] as number), 0);
   const sent = sum("sent"), replies = sum("replies"), uniqueReplies = sum("unique"), positiveReplies = sum("positive"), bounces = sum("bounces"), unsubscribes = sum("unsub");

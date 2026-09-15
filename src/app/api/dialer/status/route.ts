@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dialerConfigured, listUsers } from "@/lib/dialer";
 import { resolveDialerScope } from "@/lib/dialer-scope";
+import { isDemoClientName } from "@/lib/demo-data";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,11 @@ export const dynamic = "force-dynamic";
  * offering to dial from a number that is not theirs.
  */
 export async function GET(req: NextRequest) {
+  // The demo client has a dialer in the demo and no seat in reality; without this the
+  // whole tab renders its "not set up" state instead of the call log.
+  if (isDemoClientName(req.nextUrl.searchParams.get("client"))) {
+    return NextResponse.json({ configured: true });
+  }
   const configured = dialerConfigured();
   const actor = req.nextUrl.searchParams.get("actor") || "";
   if (!configured || !actor) return NextResponse.json({ configured });

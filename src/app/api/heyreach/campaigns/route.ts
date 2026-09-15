@@ -19,6 +19,8 @@ import {
   type HeyreachLeadInput,
 } from "@/lib/heyreach";
 import { invalidateCached } from "@/lib/server-cache";
+import { isDemoProject } from "@/lib/demo-data";
+import { demoLinkedInCampaignList } from "@/lib/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +47,11 @@ const STEP_TYPES = new Set(["CONNECTION_REQUEST", "MESSAGE", "INMAIL", "VIEW_PRO
 export async function GET(req: NextRequest) {
   if (!(await isStaff(req.nextUrl.searchParams.get("actor") || ""))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  // The demo client answers before the vendor gate: it has no HeyReach workspace and never
+  // will, so "not configured" is the true answer and the useless one.
+  if (isDemoProject(req.nextUrl.searchParams.get("projectId"))) {
+    return NextResponse.json(demoLinkedInCampaignList());
   }
   if (!heyreachConfigured()) return NextResponse.json({ configured: false, items: [] });
   const offset = Number(req.nextUrl.searchParams.get("offset") || 0);

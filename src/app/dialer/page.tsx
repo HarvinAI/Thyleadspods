@@ -213,12 +213,16 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
 
   useEffect(() => {
     let off = false;
-    fetch(`/api/dialer/status?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" })
+    // The client goes along, as it does on every other call here. Without it this one
+    // question is asked unscoped, and a workspace whose answer depends on which client is
+    // open — the demo one — gets told calling is not set up and renders nothing else.
+    const clientQs = client ? `&client=${encodeURIComponent(client)}` : "";
+    fetch(`/api/dialer/status?actor=${encodeURIComponent(actorEmail)}${clientQs}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((j) => { if (!off) { setConfigured(!!j.configured); setViewing(j.viewing || null); } })
       .catch(() => { if (!off) setConfigured(false); });
     return () => { off = true; };
-  }, [actorEmail]);
+  }, [actorEmail, client]);
 
   // A viewer reads; they do not dial — unless the seat was shared with them for calling
   // too, which is a separate thing to be given.

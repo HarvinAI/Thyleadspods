@@ -9,6 +9,8 @@ import { identifyNumbers } from "@/lib/dialer-lookup";
 import { notesForCalls } from "@/lib/dialer-call-notes";
 import { clientOptionsFor } from "@/lib/dialer-client-list";
 import { resolveDialerScope } from "@/lib/dialer-scope";
+import { isDemoClientName } from "@/lib/demo-data";
+import { demoDialerCalls } from "@/lib/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 // A filtered read now walks as many pages as the dashboard does, so it needs the same
@@ -32,8 +34,14 @@ const WIDE_MAX_PAGES = 20;
  * chart to render a column.
  */
 export async function GET(req: NextRequest) {
-  if (!dialerConfigured()) return NextResponse.json({ configured: false, calls: [], count: 0 });
   const sp = req.nextUrl.searchParams;
+
+  // The demo client answers before the vendor gate: it has no dialer seat and never will,
+  // so "not configured" is the true answer and the useless one.
+  if (isDemoClientName(sp.get("client"))) {
+    return NextResponse.json(demoDialerCalls(Number(sp.get("pageSize")) || 25, Number(sp.get("page")) || 1));
+  }
+  if (!dialerConfigured()) return NextResponse.json({ configured: false, calls: [], count: 0 });
 
   const scope = await resolveDialerScope(sp.get("actor") || "", (sp.get("client") || "").trim(), sp.get("view") || "");
   if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });

@@ -6,6 +6,8 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { clientOwnsProject } from "@/lib/portal-access";
 import { heyreachConfigured, heyreachConversationsFor } from "@/lib/heyreach";
 import { wrap } from "@/lib/server-cache";
+import { isDemoProject } from "@/lib/demo-data";
+import { demoLinkedInConversations } from "@/lib/demo-linkedin";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +29,9 @@ export async function GET(req: NextRequest) {
   if (!(await canRead(actor, projectId))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   await connectDB();
+  // The demo client answers before the vendor gate: it has no HeyReach workspace and never
+  // will, so "not configured" is the true answer and the useless one.
+  if (isDemoProject(projectId)) return NextResponse.json(demoLinkedInConversations());
   const link = await HeyreachLink.findOne({ projectId }).lean<{ campaignIds?: number[] }>();
   const campaignIds = (link?.campaignIds || []).filter((n) => Number.isFinite(n));
   if (!heyreachConfigured() || campaignIds.length === 0) {
