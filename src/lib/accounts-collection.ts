@@ -72,9 +72,21 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
   const rejectedSet = new Set((snapshot.rejectedRows || []).map((r) => normalizeDomain(r.domain)).filter(Boolean));
   const notRejected = (r: StoredRow): boolean => !rejectedSet.has(normalizeDomain(r.domain));
 
-  const rows = (hasMandatory
-    ? sheetRows.filter(meetsMandatory)
-    : [...sheetRows, ...derived]).filter(notRejected);
+  /**
+   * Mandatory columns judge uploaded rows, never lead-derived ones.
+   *
+   * An uploaded row missing a required column is an incomplete upload, which is what the
+   * rule is for. A lead-derived account has no uploaded columns at all — that is its
+   * definition — so it can never satisfy the rule, and putting it on the same branch meant
+   * that any client who set a mandatory column silently lost every account their leads
+   * would have created. Clevertap had 334 waiting in the snapshot and none on the tab.
+   *
+   * rejectedRows still applies to both: that is the authoritative never-build list.
+   */
+  const rows = [
+    ...(hasMandatory ? sheetRows.filter(meetsMandatory) : sheetRows),
+    ...derived,
+  ].filter(notRejected);
   const columns = snapshot.columns || [];
   const tagsMap = snapshot.accountTags || {};
   const linksMap = snapshot.leadLinks || {};
