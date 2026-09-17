@@ -6,6 +6,7 @@ import OnboardingIntakeV13 from "@/lib/models/onboarding/intake-v13";
 import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { VENDORS, vendorKeyForName } from "@/lib/accounts-finder-vendors";
 import { resolveCategory, type ConsumerCategory } from "@/lib/accounts-finder-categories";
+import { scoreD2C, scoreRelevance } from "@/lib/accounts-finder-score";
 
 /**
  * Deciding whether a page is worth adding as an account.
@@ -54,6 +55,10 @@ export type FinderVerdict = {
   engagement: FinderSignal[];
   analytics: FinderSignal[];
   fit: { score: number; matched: string[]; profileFrom: string };
+  /** How much this reads as a consumer company selling direct. */
+  d2c: { score: number; band: string };
+  /** How much it reads as a company that needs engagement software. */
+  relevance: { score: number; band: string; matched: string[] };
   industry: string;
   country: string;
 };
@@ -401,6 +406,17 @@ export async function evaluatePage(
       .filter((t) => new RegExp(`(^|[^a-z0-9])${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(haystack))
       .slice(0, 5);
 
+  /**
+   * The crawler's two scores, over this page.
+   *
+   * They answer different questions and are kept apart deliberately: a meditation app is a
+   * poor D2C match and an excellent engagement prospect, and counting carts can only ever
+   * see the first half of that.
+   */
+  const prominent = [ev.title || "", ev.meta?.description || "", ev.meta?.["og:description"] || ""].join(" ");
+  const d2c = scoreD2C(haystack, prominent);
+  const relevance = scoreRelevance(haystack, prominent);
+
   const matchedPrimary = hit(profile.primary);
   const matchedSecondary = hit(profile.secondary);
   const matchedNever = hit(profile.never);
@@ -435,6 +451,23 @@ export async function evaluatePage(
     // Checked before commerce, because these pages do carry commerce-shaped words: a
     // funding story quotes revenue, an agency publishes a price list.
     reasons.push(`This is ${editorial}.`);
+  } else if (relevance.score >= 40 && competitors.length === 0 && !sells) {
+    // Worth adding on the strength of what the company needs, with no storefront and no
+    // rival tag to go on. This is how an app company qualifies: it has accounts, push,
+    // personalisation and a loyalty programme, and never a cart.
+    recommend = "add";
+    // .matched is {signal, term, weight}; joining it raw prints [object Object], which is
+    // the second time that has reached a user-visible string in this file.
+    const signals = relevance.matched.slice(0, 3).map((m) => m.signal.replace(/_/g, " ")).join(", ");
+    reasons.push(`Needs engagement software — ${relevance.band.toLowerCase()} relevance (${relevance.score}): ${signals}.`);
+    if (d2c.score >= 40) reasons.push(`Reads as a consumer company (${d2c.band.toLowerCase()}).`);
+  } else if (competitors.length > 0 && d2c.score < 20 && relevance.score < 20) {
+    // A rival's tag is not enough on its own. A news site runs MoEngage for its own
+    // newsletter and Segment for its own analytics, and inc42 was being recommended to a
+    // client who sells to consumer brands on exactly that basis. The classifier already
+    // knows better — it scored that page 10 for D2C and 0 for relevance — so the tag has
+    // to be corroborated by the company looking like one worth selling to.
+    reasons.push(`Runs ${competitors.map((c) => c.label).join(", ")}, but does not read as a company for this client — D2C ${d2c.score}, relevance ${relevance.score}.`);
   } else if (competitors.length > 0) {
     // Enough on its own, without a storefront. A company paying for MoEngage has an app
     // and an engagement budget whether or not it sells anything from its homepage, and
@@ -471,6 +504,8 @@ export async function evaluatePage(
     engagement,
     analytics,
     fit: { score: fitScore, matched, profileFrom: profile.from },
+    d2c: { score: d2c.score, band: d2c.band },
+    relevance: { score: relevance.score, band: relevance.band, matched: relevance.matched.map((m) => m.signal.replace(/_/g, " ")) },
     industry: String(extras.category_or_segment || extras.industry || ""),
     country: String(extras.country || ""),
   };
