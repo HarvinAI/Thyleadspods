@@ -81,12 +81,32 @@ export async function POST(req: NextRequest) {
   const body_ = rows.map((r) => COLUMNS.map((c) => csvCell(r[c])).join(",")).join("\n");
   const csv = writeHeader ? `${COLUMNS.join(",")}\n${body_}` : body_;
 
-  await fs.mkdir(dir, { recursive: true });
-  if (writeHeader) await fs.writeFile(file, `${csv}\n`, "utf8");
-  else await fs.appendFile(file, `${csv}\n`, "utf8");
+  /**
+   * Writing a file here is a convenience, never the delivery mechanism.
+   *
+   * Production runs two instances behind a load balancer, so a run's second batch lands on
+   * the other machine from its first and appends to a file that is not there — and the
+   * container filesystem may be read-only anyway. The extension therefore builds and saves
+   * the CSV itself, and this endpoint is what makes the file appear in the working tree
+   * when somebody is running the portal locally, which is genuinely useful and must never
+   * be the reason a finished run reports failure.
+   */
+  try {
+    await fs.mkdir(dir, { recursive: true });
+    if (writeHeader) await fs.writeFile(file, `${csv}\n`, "utf8");
+    else await fs.appendFile(file, `${csv}\n`, "utf8");
+  } catch (e) {
+    return NextResponse.json({
+      ok: true,
+      written: false,
+      rows: rows.length,
+      reason: e instanceof Error ? e.message : "could not write here",
+    });
+  }
 
   return NextResponse.json({
     ok: true,
+    written: true,
     rows: rows.length,
     path: file,
     relativePath: path.relative(process.cwd(), file),
