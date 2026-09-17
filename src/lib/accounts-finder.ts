@@ -3,7 +3,7 @@ import Project from "@/lib/models/project";
 import ProjectAccount from "@/lib/models/project-account";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import OnboardingIntakeV13 from "@/lib/models/onboarding/intake-v13";
-import { normalizeDomain } from "@/lib/accounts-domain";
+import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { VENDORS, vendorKeyForName } from "@/lib/accounts-finder-vendors";
 
 /**
@@ -301,14 +301,56 @@ export async function evaluatePage(
   const competitors = engagement.filter((e) => e.key !== ownKey);
   const analytics = pick(globals, ANALYTICS);
 
-  // ── standing: what the client already knows about this domain ──
-  const [existing, sheet] = await Promise.all([
-    ProjectAccount.findOne({ projectId, domain })
-      .select("domain company dnc verified extras")
-      .lean<{ domain?: string; company?: string; dnc?: boolean; verified?: boolean; extras?: Record<string, string> } | null>(),
-    AccountsSheet.findOne({ projectId }).select("manualDnc").lean<{ manualDnc?: string[] } | null>(),
+  /**
+   * What the client already knows about this domain.
+   *
+   * Every account in Data Building counts, however it got there: uploaded from a sheet or
+   * invented from a lead. They are one collection, and a company the client already has is
+   * not a find — the researcher does not care which door it came in through, only that
+   * opening it again wastes their afternoon.
+   *
+   * Matched on the root as well as the exact host, because gap.com and
+   * bananarepublic.gap.com are one company to this app and it groups accounts that way.
+   */
+  const root = rootKeyFor(domain) || domain;
+  const SELECT = "domain company dnc junk verified leadDerived extras";
+  type Acct = { domain?: string; company?: string; dnc?: boolean; junk?: boolean; verified?: boolean; leadDerived?: boolean; extras?: Record<string, string> };
+
+  const [exact, sheet] = await Promise.all([
+    ProjectAccount.findOne({ projectId, $or: [{ domain }, { acctKey: domain }] }).select(SELECT).lean<Acct | null>(),
+    AccountsSheet.findOne({ projectId }).select("manualDnc junkDomains").lean<{ manualDnc?: string[]; junkDomains?: string[] } | null>(),
   ]);
-  const onDnc = (sheet?.manualDnc || []).map((d) => normalizeDomain(d)).includes(domain) || !!existing?.dnc;
+  /**
+   * The same brand at a different address — mamaearth.in when mamaearth.com is already an
+   * account — is worth catching, and rootKey is how this app groups those.
+   *
+   * But rootKey is the FIRST LABEL of a domain, not its registrable part: shop.mamaearth.in
+   * and shop.cookdtv.com both reduce to "shop", and bananarepublic.gap.com reduces to
+   * "bananarepublic" rather than "gap". So it is only asked for a bare brand.tld, where the
+   * first label IS the brand, and never for a generic one — otherwise every storefront on a
+   * shop. subdomain is reported as a company the client already has.
+   */
+  const labels = domain.split(".");
+  const GENERIC_HOST = new Set(["shop", "store", "www", "app", "apps", "blog", "help", "support", "my", "web", "online", "info", "news", "mail", "go", "get", "try", "portal"]);
+  const rootIsBrand = labels.length === 2 && root.length >= 3 && !GENERIC_HOST.has(root);
+
+  // Only when this exact host is unknown is a relative worth looking for. Asking for both
+  // at once and taking whichever the database answered with first described the wrong row:
+  // an uploaded account came back labelled as one a lead invented.
+  const related = exact || !rootIsBrand
+    ? null
+    : await ProjectAccount.findOne({ projectId, rootKey: root }).select(SELECT).lean<Acct | null>();
+  const existing = exact || related;
+
+  // The uploaded list and the per-account flag are separate facts and either one is an
+  // instruction not to contact. The list is much the larger of the two: most domains on it
+  // were never imported as accounts at all.
+  const dncSet = new Set((sheet?.manualDnc || []).map((d) => normalizeDomain(d)).filter(Boolean));
+  const dncRoots = new Set(Array.from(dncSet).map((d) => rootKeyFor(d) || d));
+  const onDnc = dncSet.has(domain) || dncRoots.has(root) || !!existing?.dnc;
+
+  const junkSet = new Set((sheet?.junkDomains || []).map((d) => normalizeDomain(d)).filter(Boolean));
+  const isJunk = junkSet.has(domain) || !!existing?.junk;
 
   let standing: FinderVerdict["standing"] = "new";
   let standingDetail = "Not in this client's accounts yet.";
@@ -317,7 +359,15 @@ export async function evaluatePage(
     standingDetail = "On this client's do-not-contact list.";
   } else if (existing) {
     standing = "existing";
-    standingDetail = existing.verified ? "Already a verified account." : "Already in Data Building.";
+    // Said out loud, because "already an account" and "already an account somebody's lead
+    // invented" look very different to a researcher deciding whether to trust it.
+    const how = existing.leadDerived ? "came in from a lead" : "was uploaded";
+    standingDetail = exact
+      ? (exact.verified ? `Already a verified account — ${how}.` : `Already in Data Building — ${how}.`)
+      : `${related?.domain || root} is already an account — same company, ${how}.`;
+  } else if (isJunk) {
+    standing = "existing";
+    standingDetail = "Already marked junk for this client.";
   }
 
   // ── fit against the client's profile ──
@@ -627,8 +677,11 @@ export async function knownNames(projectId: string, names: string[]): Promise<st
     if (stem.length >= 4) have.add(nameKey(stem));
   }
 
-  const sheet = await AccountsSheet.findOne({ projectId }).select("manualDnc").lean<{ manualDnc?: string[] } | null>();
-  for (const d of sheet?.manualDnc || []) {
+  // The two lists that say "not this one" even when no account exists for it.
+  const sheet = await AccountsSheet.findOne({ projectId })
+    .select("manualDnc junkDomains")
+    .lean<{ manualDnc?: string[]; junkDomains?: string[] } | null>();
+  for (const d of [...(sheet?.manualDnc || []), ...(sheet?.junkDomains || [])]) {
     const domain = normalizeDomain(d);
     if (!domain) continue;
     have.add(nameKey(domain));
