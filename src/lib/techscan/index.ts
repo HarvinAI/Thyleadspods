@@ -29,9 +29,26 @@ export type ScanResult = {
   techChanges?: { added: string[]; removed: string[]; previousScanAt?: Date };
 };
 
+/**
+ * `pageData` lets a caller that has already rendered the page hand it over instead of
+ * making the scanner fetch it again.
+ *
+ * That is the difference between reading the served HTML and reading the DOM: a storefront
+ * attaches its platform, payment provider and engagement SDK with JavaScript, so a fetch
+ * sees none of them. The extension is already looking at the rendered page, and this is how
+ * that evidence reaches the same detection engine the Tech Scanner tab uses.
+ */
+export type ScanPageData = {
+  html?: string;
+  scriptSrcs?: string[];
+  networkUrls?: string[];
+  jsGlobals?: Record<string, boolean>;
+  cookies?: string;
+};
+
 export async function scanSingleUrl(
   url: string,
-  opts: { forceRefresh?: boolean; metaOnly?: boolean } = {},
+  opts: { forceRefresh?: boolean; metaOnly?: boolean; pageData?: ScanPageData | null } = {},
 ): Promise<ScanResult> {
   const { scanSingleUrl: run } = require("./scan.js");
   return run(url, opts) as Promise<ScanResult>;

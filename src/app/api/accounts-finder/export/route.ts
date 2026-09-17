@@ -10,7 +10,9 @@ export const dynamic = "force-dynamic";
 const COLUMNS = [
   "company", "domain", "website", "standing", "recommend", "fit_score", "fit_matched",
   "engagement", "commerce", "analytics", "d2c_score", "d2c_band", "relevance_score", "relevance_band",
-  "relevance_signals", "industry", "country", "found_via", "found_on", "checked_at",
+  "relevance_signals", "industry", "sub_category", "category_source", "business_model",
+  "app_presence", "offline_stores", "monthly_visits", "tech_count", "tech_stack",
+  "country", "found_via", "found_on", "checked_at",
 ] as const;
 
 /** Quote everything: company names carry commas, and a stray quote must not shift a column. */
