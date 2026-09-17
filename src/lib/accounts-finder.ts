@@ -5,6 +5,7 @@ import AccountsSheet from "@/lib/models/accounts-sheet";
 import OnboardingIntakeV13 from "@/lib/models/onboarding/intake-v13";
 import { normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { VENDORS, vendorKeyForName } from "@/lib/accounts-finder-vendors";
+import { resolveCategory, type ConsumerCategory } from "@/lib/accounts-finder-categories";
 
 /**
  * Deciding whether a page is worth adding as an account.
@@ -588,23 +589,76 @@ export async function suggestQueries(projectId: string): Promise<{ queries: stri
    * procurement client "top d2c brands" sends the whole run looking in the wrong market.
    */
   const COMMERCE_WORDS = /(fashion|apparel|beauty|cosmetic|personal care|grocery|food|beverage|footwear|jewel|furniture|wellness|retail|ecommerce|e-commerce|d2c|consumer|lifestyle|fitness|travel|gifting|fragrance)/i;
-  const sellsToConsumer = segments.some((s) => COMMERCE_WORDS.test(s));
+
+  /**
+   * Resolve the client's own segments to taxonomy categories.
+   *
+   * A segment arrives as whatever the client's sheet called it, and a search engine does
+   * not think in taxonomy labels: "top Beauty & Personal Care brands" returns trade-press
+   * definitions, "top skincare brands" returns brands. Resolving first means every way of
+   * writing a segment produces the same, better search.
+   *
+   * Segments that resolve to nothing are still asked about verbatim — a client's own word
+   * for their market is worth more than a taxonomy that has not heard of it.
+   */
+  const resolved = new Map<string, ConsumerCategory>();
+  const unresolved: string[] = [];
+  for (const seg of segments) {
+    const cat = resolveCategory(seg);
+    if (cat) { if (!resolved.has(cat.key)) resolved.set(cat.key, cat); }
+    else unresolved.push(seg);
+  }
+
+  /**
+   * Which market this client actually sells into, weighed rather than guessed.
+   *
+   * The consumer taxonomy will always find something: an industrial procurement client
+   * whose book covers automotive parts and industrial nutrition resolved two categories
+   * and flipped the entire run to "top d2c brands" and "car accessories DTC brands". The
+   * words that give it away are the ones the consumer taxonomy has no interest in, so both
+   * sides are counted and the larger wins.
+   */
+  const INDUSTRIAL_WORDS = /(mining|metals?|machinery|industrial|manufactur|oil|gas|energy|power|chemical|aerospace|defence|defense|construction|steel|cement|freight|logistics|procurement|engineering|fabrication|equipment|refinery|petro|infrastructure|utilities|mining)/i;
+  const consumerHits = segments.filter((s) => resolveCategory(s) || COMMERCE_WORDS.test(s)).length;
+  const industrialHits = segments.filter((s) => INDUSTRIAL_WORDS.test(s)).length;
+  const sellsToConsumer = consumerHits > industrialHits;
   const noun = sellsToConsumer ? "brands" : "companies";
   const inWhere = where ? ` in ${where.toLowerCase()}` : "";
 
   /**
-   * Two kinds of query, because they fail in opposite ways.
+   * Four phrasings per category, as the crawler generates them.
    *
-   * Rephrasings of the same broad question all land on the same article — six variants of
-   * "top d2c brands" returned one identical listicle, whose companies the client already
-   * owned. Asking for a deeper list is what reaches past the famous names: "top 200"
-   * surfaced fifty-one companies this client did not have, where "top" alone surfaced the
-   * same twenty everybody writes about.
+   * Different articles use different words for the same market — one writes "D2C", the
+   * next "DTC", the next just "online" — and they are not the same article, so they do not
+   * name the same brands.
+   */
+  const VARIANTS = sellsToConsumer
+    ? ["{c} D2C brands{w}", "{c} DTC brands{w}", "{c} consumer brands{w}", "top {c} brands{w}"]
+    : ["top {c} companies{w}", "largest {c} companies{w}"];
+
+  const expand = (term: string) =>
+    VARIANTS.map((v) => v.replace("{c}", term).replace("{w}", inWhere));
+
+  /**
+   * The narrowest term the taxonomy has, not the category label.
    *
-   * The other half is narrowness. A category question goes somewhere the broad one never
-   * does — "top pet care brands" found a dozen small brands that no general D2C list
-   * mentions at all. So the client's own segments are asked about one at a time, and more
-   * of them than would fit in a broad query.
+   * "beauty personal care D2C brands" is a phrase nobody writes. Its terms — skincare,
+   * haircare, fragrance — are what articles are actually titled, and each one reaches a
+   * different set of companies.
+   */
+  // Only for a client who sells to consumers: this is a consumer-category taxonomy, and
+  // its terms describe somebody else's market entirely for anyone who does not.
+  const categoryQueries = sellsToConsumer
+    ? Array.from(resolved.values()).flatMap((c) => [
+        ...expand(c.terms[0] || c.label),
+        ...(c.terms[1] ? expand(c.terms[1]).slice(0, 1) : []),
+      ])
+    : [];
+
+  /**
+   * Asking for a deeper list reaches past the famous names — measured: "top 200" surfaced
+   * fifty-one companies a client did not have where "top" alone surfaced the twenty
+   * everybody writes about.
    */
   const deep = sellsToConsumer
     ? [`top 200 d2c ${noun}${inWhere}`, `top 100 d2c ${noun}${inWhere}`, `d2c ${noun} list${inWhere}`]
@@ -614,12 +668,7 @@ export async function suggestQueries(projectId: string): Promise<{ queries: stri
    * When the client sells the software, their competitors publish the prospect list.
    *
    * A company already paying for MoEngage has the budget, the use case and a renewal date,
-   * and is not yet this client's customer — which is a better qualification than any
-   * "top brands" article can offer. Those vendors name their customers themselves, on
-   * pages built to be found.
-   *
-   * Only asked when the client is one of these vendors; for everyone else it is somebody
-   * else's market.
+   * and is not yet this client's customer.
    */
   const ownKey = vendorKeyForName(project?.clientName || "");
   const PEERS = ["moengage", "webengage", "netcore", "wigzo", "contlo", "onesignal", "izooto", "insider", "braze", "klaviyo"];
@@ -631,11 +680,12 @@ export async function suggestQueries(projectId: string): Promise<{ queries: stri
     ...rivals.map((r) => `brands using ${r}${inWhere}`),
     ...rivals.slice(0, 3).map((r) => `${r} customers case studies`),
     ...deep,
-    ...segments.map((s) => `top ${s} ${noun}${inWhere}`),
+    ...categoryQueries,
+    ...unresolved.map((s) => `top ${s} ${noun}${inWhere}`),
   ];
 
   return {
-    queries: Array.from(new Set(queries)).slice(0, 18),
+    queries: Array.from(new Set(queries)).slice(0, 24),
     from: segments.length ? `${rows.length} accounts${where ? `, mostly ${where}` : ""}` : "no profile yet",
     // Passed back so looking a company up by name can say which country it means. "Snitch"
     // is a men's fashion label in India and several other things everywhere else.
