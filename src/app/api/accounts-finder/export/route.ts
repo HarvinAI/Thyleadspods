@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
   if (!(await actorIsStaff(actor))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!projectId) return NextResponse.json({ error: "Pick a client first" }, { status: 400 });
   if (rows.length === 0) return NextResponse.json({ error: "Nothing to export" }, { status: 400 });
+  if (rows.length > 5000) return NextResponse.json({ error: "Send this in batches of 5000 or fewer" }, { status: 413 });
 
   await connectDB();
   const project = await Project.findOne({ id: projectId })
@@ -48,18 +49,41 @@ export async function POST(req: NextRequest) {
     .lean<{ id: string; clientName?: string } | null>();
   if (!project) return NextResponse.json({ error: "Unknown client" }, { status: 404 });
 
-  const slug = (project.clientName || projectId).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || projectId;
-  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
   const dir = path.join(process.cwd(), "exports", "accounts-finder");
-  const file = path.join(dir, `${slug}-${stamp}.csv`);
 
-  const csv = [
-    COLUMNS.join(","),
-    ...rows.map((r) => COLUMNS.map((c) => csvCell(r[c])).join(",")),
-  ].join("\n");
+  /**
+   * A large run arrives in batches, and they must land in one file.
+   *
+   * Twenty thousand rows is about ten megabytes of JSON — one request a server is entitled
+   * to refuse, and one failure that would lose the whole run. So the first batch creates
+   * the file with its header and every later batch appends to it, addressed by the path
+   * the first one returned.
+   *
+   * That path is checked rather than trusted: it is the one value here a caller supplies
+   * that names a file, so it has to resolve inside the exports directory and nowhere else.
+   */
+  const append = String(body.append || "").trim();
+  let file: string;
+  let writeHeader = true;
+  if (append) {
+    const resolved = path.resolve(process.cwd(), append);
+    if (!resolved.startsWith(dir + path.sep)) {
+      return NextResponse.json({ error: "That is not an export file" }, { status: 400 });
+    }
+    file = resolved;
+    writeHeader = false;
+  } else {
+    const slug = (project.clientName || projectId).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || projectId;
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+    file = path.join(dir, `${slug}-${stamp}.csv`);
+  }
+
+  const body_ = rows.map((r) => COLUMNS.map((c) => csvCell(r[c])).join(",")).join("\n");
+  const csv = writeHeader ? `${COLUMNS.join(",")}\n${body_}` : body_;
 
   await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(file, `${csv}\n`, "utf8");
+  if (writeHeader) await fs.writeFile(file, `${csv}\n`, "utf8");
+  else await fs.appendFile(file, `${csv}\n`, "utf8");
 
   return NextResponse.json({
     ok: true,
