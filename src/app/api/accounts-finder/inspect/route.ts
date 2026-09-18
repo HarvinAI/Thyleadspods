@@ -5,7 +5,7 @@ import { actorIsStaff } from "@/lib/accounts-finder-actor";
 import { evaluatePage, type PageEvidence } from "@/lib/accounts-finder";
 import { scanSingleUrl, lookupKnownBrand, normalizeScanDomain } from "@/lib/techscan";
 import { resolveCategory } from "@/lib/accounts-finder-categories";
-import { clientIcpCategories, qualify } from "@/lib/accounts-finder-qualify";
+import { clientIcpCategories, qualify, matchesKeyword } from "@/lib/accounts-finder-qualify";
 import { readFirmographics } from "@/lib/accounts-finder-firmographics";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +29,7 @@ export async function POST(req: NextRequest) {
   const projectId = String(body.projectId || "").trim();
   const evidence = body.evidence as (PageEvidence & { cookies?: string }) | undefined;
   const geo = String(body.geo || "").trim();
+  const keyword = String(body.keyword || "").trim();
 
   if (!(await actorIsStaff(actor))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!evidence?.url) return NextResponse.json({ error: "No page to look at" }, { status: 400 });
@@ -130,7 +131,30 @@ export async function POST(req: NextRequest) {
       )
     : null;
 
-  if (qualification && geoStatus === "elsewhere") {
+  /**
+   * The keyword is an instruction, not a hint.
+   *
+   * Checked against what the company says about itself — its title, description and visible
+   * text — because that is where a company states its business. A page that never mentions
+   * the thing that was searched for is not what was asked for, however good a company it is.
+   */
+  const selfDescription = [
+    evidence.title || "",
+    evidence.meta?.description || "",
+    evidence.meta?.["og:description"] || "",
+    evidence.meta?.keywords || "",
+    (evidence.html || "").replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " "),
+  ].join(" ");
+  const kw = keyword ? matchesKeyword(selfDescription, keyword) : { checked: false, matched: [] };
+
+  if (qualification && kw.checked && kw.matched.length === 0) {
+    qualification = {
+      status: "Disqualified",
+      priority: "—",
+      recommendation: "Exclude",
+      rationale: `Nothing on this page is about "${keyword}" — it came from a list that also covered other categories.`,
+    };
+  } else if (qualification && geoStatus === "elsewhere") {
     qualification = {
       status: "Disqualified",
       priority: "—",
@@ -153,6 +177,7 @@ export async function POST(req: NextRequest) {
     icp,
     qualification,
     geo: { requested: geo, headquarters: hq, status: geoStatus, evidence: firmo.hqEvidence },
+    keyword: { requested: keyword, checked: kw.checked, matched: kw.matched },
     firmographics: {
       funding: firmo.funding,
       fundingEvidence: firmo.fundingEvidence,

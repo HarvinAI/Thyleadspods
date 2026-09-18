@@ -166,3 +166,62 @@ export function qualify(ev: Evidence, icp: string[], clientName: string): Qualif
     rationale: `Within ${where}, but the page gives limited evidence of a real use case${supporting.length ? ` beyond ${supporting[0]}` : ""}.`,
   };
 }
+
+/**
+ * Whether a company is actually about the thing that was searched for.
+ *
+ * A run does not only open what the search returned — it mines the listicles for the
+ * companies they name, and a listicle covering nine categories names companies from all
+ * nine. So a search for skincare brands came back with a cannabis company, a furniture
+ * company and a bakery: each was genuinely on the page that the skincare search found.
+ *
+ * Asking for a keyword should mean asking for that keyword. This is the check that makes
+ * it so, and it is deliberately literal: it matches the words the researcher typed, not
+ * what a taxonomy thinks they are near. Widening "skincare" to its category siblings would
+ * re-admit haircare and fragrance, which is the drift being removed.
+ */
+
+// The scaffolding every query is built from, which says nothing about what was asked for.
+const QUERY_NOISE = new Set([
+  "top", "best", "leading", "biggest", "largest", "fastest", "growing", "new", "emerging",
+  "brands", "brand", "companies", "company", "startups", "startup", "list", "lists",
+  "d2c", "dtc", "direct", "consumer", "online", "ecommerce", "e-commerce",
+  "in", "the", "and", "of", "for", "with", "using", "customers", "case", "studies",
+  "india", "indian", "us", "usa", "uk", "uae", "singapore", "australia", "canada", "global",
+  "retail", "services", "chains", "platforms", "sellers", "2024", "2025", "2026",
+]);
+
+/** The words in a query that carry its meaning. */
+export function keywordTerms(query: string): string[] {
+  return Array.from(
+    new Set(
+      String(query || "")
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length >= 4 && !QUERY_NOISE.has(w) && !/^\d+$/.test(w)),
+    ),
+  );
+}
+
+/**
+ * Does this page talk about what was searched for?
+ *
+ * Whole-word, and against what the company says about itself rather than its whole markup —
+ * the same discipline the fit score needed after "art" inside "cart" matched every shop.
+ *
+ * A query with no meaningful words of its own — "top 200 d2c brands" is all scaffolding —
+ * cannot gate anything, and says so rather than refusing every company it finds.
+ */
+export function matchesKeyword(text: string, query: string): { checked: boolean; matched: string[] } {
+  const terms = keywordTerms(query);
+  if (terms.length === 0) return { checked: false, matched: [] };
+
+  const hay = String(text || "").toLowerCase();
+  const matched = terms.filter((t) => {
+    const safe = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // "skin care" written with a space is the same word as "skincare".
+    const spaced = safe.length > 6 ? `${safe.slice(0, 4)}\\s?${safe.slice(4)}` : safe;
+    return new RegExp(`(^|[^a-z0-9])${spaced}([^a-z0-9]|$)`, "i").test(hay);
+  });
+  return { checked: true, matched };
+}
