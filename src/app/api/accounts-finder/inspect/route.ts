@@ -6,6 +6,7 @@ import { evaluatePage, type PageEvidence } from "@/lib/accounts-finder";
 import { scanSingleUrl, lookupKnownBrand, normalizeScanDomain } from "@/lib/techscan";
 import { resolveCategory } from "@/lib/accounts-finder-categories";
 import { clientIcpCategories, qualify } from "@/lib/accounts-finder-qualify";
+import { readFirmographics } from "@/lib/accounts-finder-firmographics";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -27,6 +28,7 @@ export async function POST(req: NextRequest) {
   const actor = String(body.actor || "").toLowerCase().trim();
   const projectId = String(body.projectId || "").trim();
   const evidence = body.evidence as (PageEvidence & { cookies?: string }) | undefined;
+  const geo = String(body.geo || "").trim();
 
   if (!(await actorIsStaff(actor))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!evidence?.url) return NextResponse.json({ error: "No page to look at" }, { status: 400 });
@@ -77,9 +79,41 @@ export async function POST(req: NextRequest) {
    * interesting to THIS client. Of 152 companies one run produced, 78 were in the client's
    * category — and separating those by hand afterwards was the job this is meant to remove.
    */
+  /**
+   * Where it is run from, what it raised, what it turns over — read from the page itself.
+   *
+   * The scanner's own region is a market, not a head office, and the two differ exactly
+   * where it matters: a global brand selling into India is not an Indian company. So the
+   * page is read for the things that follow a head office — a registered address, a
+   * company number, a country domain.
+   */
+  const ev = evidence as PageEvidence & { orgAddress?: string; footerText?: string };
+  const firmo = readFirmographics(
+    evidence.html || "", evidence.meta || {}, domain, ev.orgAddress || "", ev.footerText || "",
+  );
+
+  /**
+   * The geography rule, as a researcher means it.
+   *
+   * Asking for India does not mean "sells in India" — a global brand counts only if it is
+   * run from India. A company whose head office cannot be established is neither refused
+   * nor waved through: it is flagged, because that is a question for a person and not for
+   * a regular expression.
+   */
+  // Only a head office established from the page counts. The scanner's region is a market
+  // — "Global" is not a country, and treating it as one reported a US brand as Indian.
+  const hq = firmo.headquarters;
+  const geoStatus = !geo
+    ? ""
+    : !firmo.headquarters
+      ? "unknown"
+      : firmo.headquarters.toLowerCase() === geo.toLowerCase()
+        ? "match"
+        : "elsewhere";
+
   const v = (verdict || {}) as Record<string, unknown>;
   const icp = projectId ? await clientIcpCategories(projectId) : [];
-  const qualification = projectId && verdict && !("error" in v)
+  let qualification = projectId && verdict && !("error" in v)
     ? qualify(
         {
           category: (meta.category || known?.category || fromPage?.label || "") as string,
@@ -96,12 +130,35 @@ export async function POST(req: NextRequest) {
       )
     : null;
 
+  if (qualification && geoStatus === "elsewhere") {
+    qualification = {
+      status: "Disqualified",
+      priority: "—",
+      recommendation: "Exclude",
+      rationale: `Run from ${firmo.headquarters}, not ${geo} — ${firmo.hqEvidence || "per the page"}.`,
+    };
+  } else if (qualification && geoStatus === "unknown" && qualification.status === "Qualified") {
+    qualification = {
+      ...qualification,
+      status: "Review",
+      recommendation: "Confirm head office",
+      rationale: `${qualification.rationale} Head office could not be established from the page — confirm it is in ${geo}.`,
+    };
+  }
+
   return NextResponse.json({
     ok: true,
     domain,
     clientName: project?.clientName || "",
     icp,
     qualification,
+    geo: { requested: geo, headquarters: hq, status: geoStatus, evidence: firmo.hqEvidence },
+    firmographics: {
+      funding: firmo.funding,
+      fundingEvidence: firmo.fundingEvidence,
+      revenue: firmo.revenue,
+      revenueEvidence: firmo.revenueEvidence,
+    },
     verdict,
     tech: scanned
       ? { technologies: scanned.technologies || [], count: scanned.count || 0, blocked: !!scanned.blocked, message: scanned.message || "" }

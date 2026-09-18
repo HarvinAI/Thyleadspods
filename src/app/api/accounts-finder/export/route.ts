@@ -12,7 +12,8 @@ const COLUMNS = [
   // hand-cleaned sheet this replaces, so a run's output drops straight into that workflow
   // instead of being reshaped first.
   "Company", "Domain", "Website", "ICP status", "Priority", "Recommendation", "Fit rationale",
-  "Industry", "Sub-category", "Country", "Business model", "App presence", "Store signal",
+  "Industry", "Sub-category", "Country", "Headquarters", "Total funding", "Revenue",
+  "Business model", "App presence", "Store signal",
   "D2C score", "Relevance score", "Digital signals", "Engagement tools", "Commerce signals",
   "Source list", "Source label", "Captured",
 ] as const;
