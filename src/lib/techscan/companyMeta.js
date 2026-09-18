@@ -5628,7 +5628,17 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
 
       // Auto-compute Harvin Score v1 (signal-based scoring)
       try {
-        const { computeHarvinScore } = require('../scoring/harvinScore');
+        /**
+         * Scoring that lives in the scanner's original home, not here.
+         *
+         * Already inside a try/catch — the scan is meant to carry on without it — but the
+         * bundler resolves the path while compiling, long before that catch exists, and a
+         * file that does not exist in this repo failed the whole build. The escape hatch
+         * emits a plain require that runs when the line does, so an absent module becomes
+         * a skipped optional step rather than a broken build.
+         */
+        const req = typeof __non_webpack_require__ === 'function' ? __non_webpack_require__ : require;
+        const { computeHarvinScore } = req('../scoring/harvinScore');
         const sixMonthsAgo = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000);
         const techNames = Array.isArray(technologies) ? technologies.map(t => t.name || t) : [];
 

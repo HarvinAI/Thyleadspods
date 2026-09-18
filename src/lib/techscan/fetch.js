@@ -2,6 +2,33 @@ const axios = require('axios');
 const https = require('https');
 const http  = require('http');
 
+/**
+ * Require a package that may not be installed, without the bundler deciding for us.
+ *
+ * Every browser strategy below is already wrapped in try/catch, so a missing puppeteer is
+ * meant to fall through to the next strategy and finally to plain HTTP. That works at
+ * runtime and not at build time: the bundler resolves `optionalRequire('puppeteer-extra')` while
+ * compiling, long before any catch exists, and a package that is not installed fails the
+ * whole build — which is what "Module not found ./src/lib/techscan/fetch.js:89" was.
+ *
+ * __non_webpack_require__ is the bundler's own escape hatch: it emits a plain require that
+ * is resolved when the line actually runs. So an absent package becomes what it always
+ * should have been — one strategy that did not work.
+ *
+ * These are genuinely optional. The extension sends the rendered DOM it already has, which
+ * is better evidence than a headless browser could fetch, and production could not usefully
+ * run Chromium anyway on a read-only filesystem.
+ */
+const optionalRequire = (name) => {
+  try {
+    const req = typeof __non_webpack_require__ === 'function' ? __non_webpack_require__ : require;
+    return req(name);
+  } catch {
+    return null;
+  }
+};
+
+
 const httpsAgent = new https.Agent({ rejectUnauthorized: false, keepAlive: false });
 const httpAgent  = new http.Agent({ keepAlive: false });
 
@@ -55,8 +82,9 @@ async function getBrowser() {
   // ── Serverless (Vercel/Lambda): puppeteer-core + @sparticuz/chromium + stealth ──
   if (isServerless) {
     try {
-      const chromium  = require('@sparticuz/chromium');
-      const puppeteerCore = require('puppeteer-core');
+      const chromium  = optionalRequire('@sparticuz/chromium');
+      const puppeteerCore = optionalRequire('puppeteer-core');
+      if (!chromium || !puppeteerCore) throw new Error('serverless chromium not installed');
       chromium.setHeadlessMode = true;
       chromium.setGraphicsMode = false;
       const execPath = await chromium.executablePath();
@@ -64,8 +92,10 @@ async function getBrowser() {
       // Wrap puppeteer-core with stealth plugin for better bot bypass
       let launcher = puppeteerCore;
       try {
-        const { addExtra } = require('puppeteer-extra');
-        const StealthPlugin = require('puppeteer-extra-plugin-stealth');
+        const extra = optionalRequire('puppeteer-extra');
+        const StealthPlugin = optionalRequire('puppeteer-extra-plugin-stealth');
+        if (!extra || !StealthPlugin) throw new Error('stealth plugin not installed');
+        const { addExtra } = extra;
         launcher = addExtra(puppeteerCore);
         launcher.use(StealthPlugin());
       } catch (stealthErr) {
@@ -86,9 +116,11 @@ async function getBrowser() {
 
   // ── Local/Dev: puppeteer-extra with stealth (best for bypassing bot protection) ──
   try {
-    const puppeteerExtra = require('puppeteer-extra');
+    const puppeteerExtra = optionalRequire('puppeteer-extra');
+    if (!puppeteerExtra) throw new Error('puppeteer-extra not installed');
     if (!_stealthConfigured) {
-      const StealthPlugin = require('puppeteer-extra-plugin-stealth');
+      const StealthPlugin = optionalRequire('puppeteer-extra-plugin-stealth');
+      if (!StealthPlugin) throw new Error('stealth plugin not installed');
       puppeteerExtra.use(StealthPlugin());
       _stealthConfigured = true;
     }
@@ -101,7 +133,8 @@ async function getBrowser() {
 
   // ── Fallback: plain puppeteer ──
   try {
-    const puppeteer = require('puppeteer');
+    const puppeteer = optionalRequire('puppeteer');
+    if (!puppeteer) throw new Error('puppeteer not installed');
     _browser = await puppeteer.launch({ headless: true, args: BROWSER_ARGS });
     return _browser;
   } catch {}
@@ -109,8 +142,9 @@ async function getBrowser() {
   // ── Last resort: puppeteer-core + @sparticuz/chromium (non-serverless) ──
   if (!isServerless) {
     try {
-      const chromium  = require('@sparticuz/chromium');
-      const puppeteer = require('puppeteer-core');
+      const chromium  = optionalRequire('@sparticuz/chromium');
+      const puppeteer = optionalRequire('puppeteer-core');
+      if (!chromium || !puppeteer) throw new Error('puppeteer-core not installed');
       _browser = await puppeteer.launch({
         args: [...chromium.args, ...BROWSER_ARGS],
         defaultViewport: { width: 1920, height: 1080 },
