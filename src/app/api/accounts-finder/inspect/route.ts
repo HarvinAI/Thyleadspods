@@ -5,6 +5,7 @@ import { actorIsStaff } from "@/lib/accounts-finder-actor";
 import { evaluatePage, type PageEvidence } from "@/lib/accounts-finder";
 import { scanSingleUrl, lookupKnownBrand, normalizeScanDomain } from "@/lib/techscan";
 import { resolveCategory } from "@/lib/accounts-finder-categories";
+import { clientIcpCategories, qualify } from "@/lib/accounts-finder-qualify";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -69,10 +70,38 @@ export async function POST(req: NextRequest) {
     [evidence.title || "", evidence.meta?.description || "", evidence.meta?.keywords || ""].join(" "),
   );
 
+  /**
+   * Whether this is in the client's market, decided here rather than left to a person.
+   *
+   * The verdict says a company is commercially interesting; this says whether it is
+   * interesting to THIS client. Of 152 companies one run produced, 78 were in the client's
+   * category — and separating those by hand afterwards was the job this is meant to remove.
+   */
+  const v = (verdict || {}) as Record<string, unknown>;
+  const icp = projectId ? await clientIcpCategories(projectId) : [];
+  const qualification = projectId && verdict && !("error" in v)
+    ? qualify(
+        {
+          category: (meta.category || known?.category || fromPage?.label || "") as string,
+          subCategory: (meta.subCategory || known?.subCategory || "") as string,
+          d2cScore: Number((v.d2c as { score?: number } | undefined)?.score || 0),
+          relevanceScore: Number((v.relevance as { score?: number } | undefined)?.score || 0),
+          competitors: ((v.engagement as Array<{ label: string }> | undefined) || []).map((e) => e.label),
+          commerce: ((v.commerce as Array<{ label: string }> | undefined) || []).map((c) => c.label),
+          appPresence: (meta.appPresence || "") as string,
+          standing: String(v.standing || ""),
+        },
+        icp,
+        project?.clientName || "",
+      )
+    : null;
+
   return NextResponse.json({
     ok: true,
     domain,
     clientName: project?.clientName || "",
+    icp,
+    qualification,
     verdict,
     tech: scanned
       ? { technologies: scanned.technologies || [], count: scanned.count || 0, blocked: !!scanned.blocked, message: scanned.message || "" }

@@ -8,11 +8,13 @@ import { actorIsStaff } from "@/lib/accounts-finder-actor";
 export const dynamic = "force-dynamic";
 
 const COLUMNS = [
-  "company", "domain", "website", "standing", "recommend", "fit_score", "fit_matched",
-  "engagement", "commerce", "analytics", "d2c_score", "d2c_band", "relevance_score", "relevance_band",
-  "relevance_signals", "industry", "sub_category", "category_source", "business_model",
-  "app_presence", "offline_stores", "monthly_visits", "tech_count", "tech_stack",
-  "country", "found_via", "found_on", "checked_at",
+  // The shape a researcher already works in — the columns, names and order of the
+  // hand-cleaned sheet this replaces, so a run's output drops straight into that workflow
+  // instead of being reshaped first.
+  "Company", "Domain", "Website", "ICP status", "Priority", "Recommendation", "Fit rationale",
+  "Industry", "Sub-category", "Country", "Business model", "App presence", "Store signal",
+  "D2C score", "Relevance score", "Digital signals", "Engagement tools", "Commerce signals",
+  "Source list", "Source label", "Captured",
 ] as const;
 
 /** Quote everything: company names carry commas, and a stray quote must not shift a column. */
@@ -78,8 +80,11 @@ export async function POST(req: NextRequest) {
     file = path.join(dir, `${slug}-${stamp}.csv`);
   }
 
-  const body_ = rows.map((r) => COLUMNS.map((c) => csvCell(r[c])).join(",")).join("\n");
-  const csv = writeHeader ? `${COLUMNS.join(",")}\n${body_}` : body_;
+  // CRLF, which is what the CSV standard says and what the spreadsheet this replaces
+  // produces — so a file from a run and a file from Sheets are byte-comparable.
+  const EOL = "\r\n";
+  const body_ = rows.map((r) => COLUMNS.map((c) => csvCell(r[c])).join(",")).join(EOL);
+  const csv = writeHeader ? `${COLUMNS.join(",")}${EOL}${body_}` : body_;
 
   /**
    * Writing a file here is a convenience, never the delivery mechanism.
@@ -93,8 +98,8 @@ export async function POST(req: NextRequest) {
    */
   try {
     await fs.mkdir(dir, { recursive: true });
-    if (writeHeader) await fs.writeFile(file, `${csv}\n`, "utf8");
-    else await fs.appendFile(file, `${csv}\n`, "utf8");
+    if (writeHeader) await fs.writeFile(file, `${csv}${EOL}`, "utf8");
+    else await fs.appendFile(file, `${csv}${EOL}`, "utf8");
   } catch (e) {
     return NextResponse.json({
       ok: true,

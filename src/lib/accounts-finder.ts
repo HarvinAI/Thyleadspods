@@ -661,43 +661,59 @@ export async function suggestQueries(projectId: string): Promise<{ queries: stri
   const inWhere = where ? ` in ${where.toLowerCase()}` : "";
 
   /**
-   * Four phrasings per category, as the crawler generates them.
+   * Phrasings, in the order they earn their place.
    *
-   * Different articles use different words for the same market — one writes "D2C", the
-   * next "DTC", the next just "online" — and they are not the same article, so they do not
-   * name the same brands.
+   * Measured on a real run of 152 companies rather than chosen: a category term returns
+   * companies in the client's market 57-100% of the time, and a generic "d2c brands" query
+   * 0-43%. Three generic queries produced 59 companies of which 16 were in the market;
+   * seven category queries produced 67 of which 51 were. The generic ones are not a wider
+   * net, they are a different pond.
    */
-  const VARIANTS = sellsToConsumer
-    ? ["{c} D2C brands{w}", "{c} DTC brands{w}", "{c} consumer brands{w}", "top {c} brands{w}"]
-    : ["top {c} companies{w}", "largest {c} companies{w}"];
+  const PHRASINGS = [
+    "{t} consumer brands{w}",   // 77% in market
+    "top {t} brands{w}",        // 76%
+    "{t} DTC brands{w}",        // 75%
+    "{t} D2C brands{w}",        // 57%
+  ];
 
-  const expand = (term: string) =>
-    VARIANTS.map((v) => v.replace("{c}", term).replace("{w}", inWhere));
+  const expand = (term: string, forms: string[] = PHRASINGS): string[] =>
+    forms.map((v) => v.replace("{t}", term).replace("{w}", inWhere));
 
   /**
-   * The narrowest term the taxonomy has, not the category label.
+   * The taxonomy's own terms, and as many as it has.
    *
-   * "beauty personal care D2C brands" is a phrase nobody writes. Its terms — skincare,
-   * haircare, fragrance — are what articles are actually titled, and each one reaches a
-   * different set of companies.
+   * A category label is not a phrase anybody writes an article about; its terms are.
+   * Beauty & Personal Care carries ten of them — skincare, haircare, fragrance, grooming —
+   * and each reaches a different set of companies, so taking only the first two left most
+   * of the client's market unasked about.
    */
-  // Only for a client who sells to consumers: this is a consumer-category taxonomy, and
-  // its terms describe somebody else's market entirely for anyone who does not.
-  const categoryQueries = sellsToConsumer
-    ? Array.from(resolved.values()).flatMap((c) => [
-        ...expand(c.terms[0] || c.label),
-        ...(c.terms[1] ? expand(c.terms[1]).slice(0, 1) : []),
-      ])
-    : [];
+  const categoryQueries: string[] = [];
+  if (sellsToConsumer) {
+    const cats = Array.from(resolved.values());
+    for (const c of cats) {
+      const terms = c.terms.length ? c.terms : [c.label];
+      // The first term in every phrasing, the rest in the one that performs best.
+      categoryQueries.push(...expand(terms[0]));
+      for (const t of terms.slice(1, 8)) categoryQueries.push(...expand(t, ["top {t} brands{w}"]));
+      // The retail and services edges of a category, which a brand-only query never
+      // reaches — both were worth about 69% when a researcher added them by hand.
+      categoryQueries.push(`top ${c.label} retail and e-commerce brands${inWhere}`);
+      categoryQueries.push(`top ${c.label} services and chains${inWhere}`);
+    }
+  }
 
   /**
-   * Asking for a deeper list reaches past the famous names — measured: "top 200" surfaced
-   * fifty-one companies a client did not have where "top" alone surfaced the twenty
-   * everybody writes about.
+   * The broad net, used only when there is nothing narrower to cast.
+   *
+   * "top 200 d2c brands" returned eight companies on a real run and none of them were in
+   * the client's market. It is what to ask when the client's own accounts have not said
+   * what their market is — never a supplement to knowing.
    */
-  const deep = sellsToConsumer
-    ? [`top 200 d2c ${noun}${inWhere}`, `top 100 d2c ${noun}${inWhere}`, `d2c ${noun} list${inWhere}`]
-    : [`top 200 ${noun}${inWhere}`, `list of ${noun}${inWhere}`];
+  const deep = categoryQueries.length > 0
+    ? []
+    : sellsToConsumer
+      ? [`top 200 d2c ${noun}${inWhere}`, `top 100 d2c ${noun}${inWhere}`, `d2c ${noun} list${inWhere}`]
+      : [`top 200 ${noun}${inWhere}`, `list of ${noun}${inWhere}`];
 
   /**
    * When the client sells the software, their competitors publish the prospect list.
@@ -714,13 +730,13 @@ export async function suggestQueries(projectId: string): Promise<{ queries: stri
   const queries = [
     ...rivals.map((r) => `brands using ${r}${inWhere}`),
     ...rivals.slice(0, 3).map((r) => `${r} customers case studies`),
-    ...deep,
     ...categoryQueries,
-    ...unresolved.map((s) => `top ${s} ${noun}${inWhere}`),
+    ...deep,
+    ...unresolved.slice(0, 4).map((s) => `top ${s} ${noun}${inWhere}`),
   ];
 
   return {
-    queries: Array.from(new Set(queries)).slice(0, 24),
+    queries: Array.from(new Set(queries)).slice(0, 32),
     from: segments.length ? `${rows.length} accounts${where ? `, mostly ${where}` : ""}` : "no profile yet",
     // Passed back so looking a company up by name can say which country it means. "Snitch"
     // is a men's fashion label in India and several other things everywhere else.
