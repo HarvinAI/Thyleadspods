@@ -145,9 +145,25 @@ export async function POST(req: NextRequest) {
     evidence.meta?.keywords || "",
     (evidence.html || "").replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " "),
   ].join(" ");
-  const kw = keyword ? matchesKeyword(selfDescription, keyword) : { checked: false, matched: [] };
+  /**
+   * A page with nothing on it cannot fail a keyword check.
+   *
+   * The gate refuses a company whose page does not mention what was searched for — but a
+   * page that did not render says nothing about anything, and refusing it reports the wrong
+   * reason for the wrong problem. A real skincare brand came back "not about skincare"
+   * when the truth was that its page had not loaded.
+   */
+  const readable = selfDescription.replace(/\s+/g, " ").trim().length >= 200;
+  const kw = keyword && readable ? matchesKeyword(selfDescription, keyword) : { checked: false, matched: [] };
 
-  if (qualification && kw.checked && kw.matched.length === 0) {
+  if (qualification && keyword && !readable) {
+    qualification = {
+      ...qualification,
+      status: "Review",
+      recommendation: "Open the page yourself",
+      rationale: `Too little of this page loaded to tell whether it is about "${keyword}".`,
+    };
+  } else if (qualification && kw.checked && kw.matched.length === 0) {
     qualification = {
       status: "Disqualified",
       priority: "—",
@@ -177,7 +193,7 @@ export async function POST(req: NextRequest) {
     icp,
     qualification,
     geo: { requested: geo, headquarters: hq, status: geoStatus, evidence: firmo.hqEvidence },
-    keyword: { requested: keyword, checked: kw.checked, matched: kw.matched },
+    keyword: { requested: keyword, checked: kw.checked, matched: kw.matched, readable },
     firmographics: {
       funding: firmo.funding,
       fundingEvidence: firmo.fundingEvidence,
