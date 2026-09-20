@@ -1,0 +1,343 @@
+"use client";
+
+import Link from "next/link";
+import {
+  AlertTriangle,
+  ArrowRight,
+  ArrowUpRight,
+  BadgeCheck,
+  BarChart3,
+  Briefcase,
+  Building2,
+  CalendarCheck,
+  CalendarDays,
+  CheckCircle2,
+  Coins,
+  Gauge,
+  Megaphone,
+  Phone,
+  Radio,
+  Target,
+  TrendingUp,
+  UserRound,
+  Users,
+  Video,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import type {
+  AttentionItem,
+  AttentionTone,
+  Delta,
+  FunnelStage,
+  Kpi,
+  ScheduleItem,
+  SignalRow,
+} from "@/lib/command-center";
+
+/**
+ * The panels the Command Center is made of.
+ *
+ * Kept together because they share one visual language — a white card, a soft icon tile,
+ * a number and the change against the window before it — and splitting that language
+ * across six files is how two cards end up disagreeing about what "up" looks like.
+ */
+
+/** "↑ 2 vs last week". Green for better, red for worse — and the two are not always up. */
+export function DeltaTag({ delta, comparison }: { delta: Delta; comparison: string }) {
+  if (!delta) return <span className="text-xs text-slate-400">no prior period</span>;
+  if (delta.dir === "flat") return <span className="text-xs text-slate-400">unchanged {comparison}</span>;
+  const good = delta.inverse ? delta.dir === "down" : delta.dir === "up";
+  const suffix = delta.unit === "percent" ? "%" : delta.unit === "points" ? " pts" : "";
+  return (
+    <span className={`text-xs font-semibold ${good ? "text-emerald-600" : "text-rose-500"}`}>
+      {delta.dir === "up" ? "↑" : "↓"} {delta.value.toLocaleString()}{suffix}{" "}
+      <span className="font-normal text-slate-400">{comparison}</span>
+    </span>
+  );
+}
+
+const KPI_STYLE: Record<string, { icon: LucideIcon; bg: string; fg: string }> = {
+  sdrs: { icon: Users, bg: "bg-indigo-50", fg: "text-indigo-500" },
+  attainment: { icon: Target, bg: "bg-emerald-50", fg: "text-emerald-500" },
+  booked: { icon: CalendarDays, bg: "bg-violet-50", fg: "text-violet-500" },
+  held: { icon: Phone, bg: "bg-orange-50", fg: "text-orange-500" },
+  qualified: { icon: CheckCircle2, bg: "bg-green-50", fg: "text-green-600" },
+  pipeline: { icon: BarChart3, bg: "bg-rose-50", fg: "text-rose-500" },
+};
+
+export function KpiRow({ kpis, comparison }: { kpis: Kpi[]; comparison: string }) {
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+      {kpis.map((k) => {
+        const style = KPI_STYLE[k.key] || { icon: Gauge, bg: "bg-slate-100", fg: "text-slate-500" };
+        const Icon = style.icon;
+        return (
+          <div
+            key={k.key}
+            title={k.hint}
+            className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm hover:shadow-md transition-shadow"
+          >
+            <div className="flex items-start gap-3">
+              <span className={`shrink-0 grid place-items-center w-10 h-10 rounded-xl ${style.bg}`}>
+                <Icon size={18} className={style.fg} />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[22px] leading-tight font-bold text-slate-900 tabular-nums tracking-tight">
+                  {k.display}
+                </span>
+                <span className="block text-[13px] text-slate-600 font-medium truncate">{k.label}</span>
+              </span>
+            </div>
+            <div className="mt-2.5">
+              {k.delta ? <DeltaTag delta={k.delta} comparison={comparison} /> : <span className="text-xs text-slate-400">{k.sub}</span>}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const TONE: Record<AttentionTone, { row: string; tile: string; icon: string; button: string }> = {
+  rose: { row: "bg-rose-50/80 border-rose-100", tile: "bg-rose-100", icon: "text-rose-500", button: "text-rose-600 border-rose-200 hover:bg-rose-50" },
+  amber: { row: "bg-amber-50/80 border-amber-100", tile: "bg-amber-100", icon: "text-amber-600", button: "text-amber-700 border-amber-200 hover:bg-amber-50" },
+  blue: { row: "bg-blue-50/70 border-blue-100", tile: "bg-blue-100", icon: "text-blue-500", button: "text-blue-600 border-blue-200 hover:bg-blue-50" },
+  emerald: { row: "bg-emerald-50/70 border-emerald-100", tile: "bg-emerald-100", icon: "text-emerald-600", button: "text-emerald-700 border-emerald-200 hover:bg-emerald-50" },
+};
+
+const ATTENTION_ICON: Record<AttentionItem["icon"], LucideIcon> = {
+  person: UserRound,
+  campaign: Megaphone,
+  calendar: CalendarCheck,
+  workload: Gauge,
+  accounts: Building2,
+};
+
+export function AttentionPanel({ items, onAction }: { items: AttentionItem[]; onAction: (href: string) => void }) {
+  return (
+    <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-5 flex flex-col">
+      <div className="flex items-center gap-3 mb-4">
+        <span className="grid place-items-center w-8 h-8 rounded-full bg-rose-500 text-white">
+          <AlertTriangle size={16} />
+        </span>
+        <h2 className="text-lg font-bold text-slate-900">Needs Your Attention</h2>
+      </div>
+
+      {items.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center text-center py-10 px-6 rounded-xl bg-emerald-50/60 border border-emerald-100">
+          <BadgeCheck size={28} className="text-emerald-500 mb-2" />
+          <p className="text-sm font-semibold text-slate-800">Nothing needs you right now</p>
+          <p className="text-xs text-slate-500 mt-1">
+            No quality drops, no SDR behind pace, and every upcoming meeting has an owner.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {items.map((it) => {
+            const tone = TONE[it.tone];
+            const Icon = ATTENTION_ICON[it.icon];
+            return (
+              <div key={it.id} className={`flex items-center gap-3 p-3 rounded-xl border ${tone.row}`}>
+                <span className={`shrink-0 grid place-items-center w-9 h-9 rounded-lg ${tone.tile}`}>
+                  <Icon size={16} className={tone.icon} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-slate-900 truncate">{it.title}</p>
+                  <p className="text-xs text-slate-500 truncate">{it.detail}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onAction(it.action.href)}
+                  className={`shrink-0 px-3 py-1.5 text-xs font-semibold bg-white border rounded-lg transition-colors ${tone.button}`}
+                >
+                  {it.action.label}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const BAR_TONES = [
+  "bg-blue-500",
+  "bg-sky-400",
+  "bg-violet-400",
+  "bg-violet-300",
+  "bg-rose-300",
+  "bg-orange-300",
+  "bg-amber-300",
+];
+
+export function TeamFunnel({
+  stages, comparison, insight, control,
+}: {
+  stages: FunnelStage[];
+  comparison: string;
+  insight: { headline: string; detail: string; dir: "up" | "down" } | null;
+  control: React.ReactNode;
+}) {
+  const max = Math.max(1, ...stages.map((s) => s.value));
+  return (
+    <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-5 flex flex-col">
+      <div className="flex items-center justify-between gap-3 mb-5">
+        <h2 className="text-lg font-bold text-slate-900">Team Funnel</h2>
+        {control}
+      </div>
+
+      <div className="space-y-3.5">
+        {stages.map((s, i) => {
+          const width = Math.max(2, Math.round((s.value / max) * 100));
+          return (
+            <div key={s.key} className="flex items-center gap-3">
+              <span className="w-[108px] shrink-0 text-[13px] text-slate-600">{s.label}</span>
+              <div className="flex-1 min-w-0 flex items-center gap-2">
+                <div className="flex-1 h-7 rounded-md bg-slate-100/80 overflow-hidden">
+                  <div className={`h-full rounded-md ${BAR_TONES[i % BAR_TONES.length]}`} style={{ width: `${width}%` }} />
+                </div>
+                <span className="w-[104px] shrink-0 text-right text-[13px] font-semibold text-slate-800 tabular-nums">
+                  {s.value.toLocaleString()}
+                  {s.conversion !== null && <span className="font-normal text-slate-400"> ({s.conversion}%)</span>}
+                </span>
+              </div>
+              <span className="w-[56px] shrink-0 text-right">
+                {s.delta && s.delta.dir !== "flat" ? (
+                  <span className={`text-xs font-semibold ${s.delta.dir === "up" ? "text-emerald-600" : "text-rose-500"}`}>
+                    {s.delta.dir === "up" ? "↑" : "↓"} {s.delta.value.toLocaleString()}
+                  </span>
+                ) : (
+                  <span className="text-xs text-slate-300">—</span>
+                )}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      {insight && (
+        <div className={`mt-5 flex items-start gap-3 p-4 rounded-xl border ${insight.dir === "up" ? "bg-emerald-50/70 border-emerald-100" : "bg-amber-50/70 border-amber-100"}`}>
+          <span className={`shrink-0 grid place-items-center w-9 h-9 rounded-lg ${insight.dir === "up" ? "bg-emerald-100" : "bg-amber-100"}`}>
+            {insight.dir === "up"
+              ? <TrendingUp size={16} className="text-emerald-600" />
+              : <BarChart3 size={16} className="text-amber-600" />}
+          </span>
+          <div className="min-w-0">
+            <p className={`text-sm font-semibold ${insight.dir === "up" ? "text-emerald-700" : "text-amber-800"}`}>
+              {insight.headline}
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">{insight.detail}</p>
+          </div>
+        </div>
+      )}
+      <p className="mt-3 text-[11px] text-slate-400">Change shown {comparison}.</p>
+    </div>
+  );
+}
+
+const SCHEDULE_STYLE: Record<ScheduleItem["kind"], { icon: LucideIcon; bg: string; fg: string }> = {
+  meeting: { icon: Users, bg: "bg-indigo-50", fg: "text-indigo-500" },
+  event: { icon: Video, bg: "bg-violet-50", fg: "text-violet-500" },
+  followup: { icon: CalendarCheck, bg: "bg-orange-50", fg: "text-orange-500" },
+};
+
+export function SchedulePanel({ items, note }: { items: ScheduleItem[]; note: string }) {
+  return (
+    <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-5">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-bold text-slate-900">Today&apos;s Schedule</h2>
+        <Link href="/master-meetings" className="text-sm font-medium text-blue-600 hover:text-blue-700">
+          View Calendar
+        </Link>
+      </div>
+
+      {items.length === 0 ? (
+        <div className="py-8 text-center">
+          <CalendarDays size={24} className="mx-auto text-slate-300 mb-2" />
+          <p className="text-sm text-slate-500">{note}</p>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {items.map((it) => {
+            const style = SCHEDULE_STYLE[it.kind];
+            const Icon = style.icon;
+            return (
+              <div key={it.id} className="flex items-center gap-3">
+                <span className="w-[62px] shrink-0 text-[11px] font-semibold text-slate-500 tabular-nums">{it.time}</span>
+                <Link
+                  href={it.href}
+                  className="flex-1 min-w-0 flex items-center gap-3 p-2.5 rounded-xl border border-slate-200/80 hover:border-slate-300 hover:bg-slate-50/60 transition-colors"
+                >
+                  <span className={`shrink-0 grid place-items-center w-8 h-8 rounded-lg ${style.bg}`}>
+                    <Icon size={15} className={style.fg} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-slate-800 truncate">{it.title}</span>
+                    <span className="block text-xs text-slate-500 truncate">{it.sub}</span>
+                  </span>
+                </Link>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SIGNAL_ICON: Record<string, { icon: LucideIcon; fg: string }> = {
+  funding: { icon: Coins, fg: "text-amber-500" },
+  hiring: { icon: Briefcase, fg: "text-blue-500" },
+  expansion: { icon: ArrowUpRight, fg: "text-violet-500" },
+};
+
+export function SignalsPanel({ highIntent, rows, window: days }: { highIntent: number; rows: SignalRow[]; window: number }) {
+  return (
+    <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-5">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-bold text-slate-900">Live Signals</h2>
+        <Link href="/master-accounts" className="text-sm font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1">
+          View Signals <ArrowRight size={13} />
+        </Link>
+      </div>
+
+      <div className="rounded-xl bg-emerald-50/60 border border-emerald-100 p-4">
+        <div className="flex items-center gap-3">
+          <span className="grid place-items-center w-10 h-10 rounded-full bg-white border border-emerald-100">
+            <Radio size={17} className="text-emerald-500" />
+          </span>
+          <div>
+            <p className="text-base font-bold text-slate-900">
+              {highIntent.toLocaleString()} high-intent account{highIntent === 1 ? "" : "s"}
+            </p>
+            <p className="text-[11px] text-slate-500">Buying signals in the last {days} days</p>
+          </div>
+        </div>
+
+        {rows.length > 0 && (
+          <div className="mt-3.5 space-y-2.5 pl-1">
+            {rows.map((r) => {
+              const style = SIGNAL_ICON[r.key] || { icon: Radio, fg: "text-slate-400" };
+              const Icon = style.icon;
+              return (
+                <div key={r.key} className="flex items-center gap-3">
+                  <Icon size={16} className={style.fg} />
+                  <span className="text-sm text-slate-700">
+                    <span className="font-semibold text-slate-900">{r.count}</span> {r.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {highIntent === 0 && (
+          <p className="mt-3 text-xs text-slate-500">
+            No fresh funding, hiring or expansion news on the accounts in your book.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

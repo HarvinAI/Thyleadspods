@@ -61,7 +61,9 @@ export default function Sidebar() {
   // client. Inside one company they span nothing — they are simply that company's
   // meetings, inbox and team, and reading "Master" implies a scope they do not have.
   const ENTERPRISE_LABELS: Record<string, string> = {
-    dashboard: "Dashboard",
+    // Not "Dashboard": for the head of sales this screen is where the day is run from —
+    // the alerts, the funnel and today's calls — and the nav should say so.
+    dashboard: "Command Center",
     "master-meetings": "Meeting Details",
     inbox: "Inbox",
     campaigns: "Campaigns",

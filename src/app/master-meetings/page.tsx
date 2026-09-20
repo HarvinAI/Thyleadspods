@@ -7,6 +7,9 @@ import { hasTabAccess } from "@/lib/admin-tabs";
 import { useData } from "@/lib/data-context";
 import { MEETING_STATUS_LABELS, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { isDemoProject } from "@/lib/demo-data";
+// The day helpers live in their own module now — the Command Center groups by day too,
+// and a second copy of "what day is this hand-typed date" is a second answer.
+import { dayKey, shiftDay, todayKey } from "@/lib/day-key";
 import { CalendarClock, Search, Download, ChevronLeft, ChevronRight, Upload, X, Loader2, CheckCircle2, AlertTriangle, StickyNote } from "lucide-react";
 
 const STATUS_BADGE: Record<string, string> = {
@@ -26,41 +29,6 @@ function statusBadge(s: string): string {
   return STATUS_BADGE[s] || "bg-slate-100 text-slate-600 border-slate-200";
 }
 
-function todayKey(): string {
-  const d = new Date();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${m}-${day}`;
-}
-
-function dayKey(raw: string | undefined | null): string {
-  const s = String(raw || "").trim().replace(/(\d{1,2})(st|nd|rd|th)\b/gi, "$1");
-  if (!s) return "";
-  let d = new Date(s);
-  if (!Number.isFinite(d.getTime())) {
-    const m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
-    if (m) {
-      const mm = Number(m[1]);
-      const dd = Number(m[2]);
-      let yy = Number(m[3]);
-      if (yy < 100) yy += 2000;
-      d = new Date(yy, mm - 1, dd);
-    }
-  }
-  if (!Number.isFinite(d.getTime())) return "";
-  const mo = String(d.getMonth() + 1).padStart(2, "0");
-  const da = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${mo}-${da}`;
-}
-
-function shiftDay(key: string, delta: number): string {
-  const [y, m, d] = key.split("-").map(Number);
-  const dt = new Date(y, (m || 1) - 1, d || 1);
-  dt.setDate(dt.getDate() + delta);
-  const mo = String(dt.getMonth() + 1).padStart(2, "0");
-  const da = String(dt.getDate()).padStart(2, "0");
-  return `${dt.getFullYear()}-${mo}-${da}`;
-}
 
 /**
  * The month a day belongs to, and how to move between months.

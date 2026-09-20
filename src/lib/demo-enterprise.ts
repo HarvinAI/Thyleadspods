@@ -257,6 +257,11 @@ async function seedMeetings(projectId: string): Promise<number> {
       meetingDate: iso(when),
       meetingTime: ["9:30 AM", "10:00 AM", "11:30 AM", "1:00 PM", "2:00 PM", "3:30 PM", "4:00 PM"][i % 7],
       meetingStatus: status,
+      // A deal value on the meetings that are still alive. Without one the head of
+      // sales' Pipeline Created card reads ₹0 on a demo whose whole point is that the
+      // pipeline is moving — and the card is computed from this field, not from a
+      // demo branch, so it exercises the real path.
+      contractAmount: status === "notInterested" || status === "noShow" ? 0 : 400_000 + ((i * 137_000) % 2_600_000),
       meetingLink: `https://meet.google.com/demo-${slug(company).slice(0, 10)}`,
       companyName: company,
       contactName: `${first} ${last}`,

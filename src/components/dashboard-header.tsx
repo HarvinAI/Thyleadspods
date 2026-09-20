@@ -33,7 +33,7 @@ export default function DashboardHeader({ selectedMonths, selectedYear, onFilter
             {isEnterprise ? (company || "Workspace") : "Admin Dashboard"}
           </p>
           <h1 className="text-3xl font-bold text-slate-900 tracking-tight">
-            {isEnterprise ? "Team Overview" : "Project Overview"}
+            {isEnterprise ? "Command Center" : "Project Overview"}
           </h1>
           <div className="flex items-center gap-2 mt-2 text-slate-500">
             <CalendarDays size={14} />

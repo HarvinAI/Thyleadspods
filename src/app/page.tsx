@@ -7,6 +7,7 @@ import { hasTabAccess, firstAccessibleHref } from "@/lib/admin-tabs";
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
 import ProjectTable from "@/components/project-table";
+import CommandCenter from "@/components/command-center/command-center";
 import DashboardHeader from "@/components/dashboard-header";
 import StatCards from "@/components/stat-cards";
 import PodDashboard from "@/components/pod-dashboard";
@@ -61,6 +62,9 @@ export default function Dashboard() {
   // ever showed them one row: themselves.
   const isEntSdr = isEnterprise && user?.entRole === "sdr";
   const sdrHome = isEntSdr ? sdrWorkspaceId(projects, user) : "";
+  // The head of sales runs the team, so their home is the Command Center — the read on
+  // the whole floor — rather than the roster table every other role starts from.
+  const isEntHead = isEnterprise && user?.entRole === "ent_admin";
 
   const dashboardHidden = !!user && !isEnterprise && !hasTabAccess(user.role, user.accessTabs, "dashboard");
   useEffect(() => {
@@ -76,6 +80,7 @@ export default function Dashboard() {
   if (!user) return null;
   if (dashboardHidden) return null;
   if (isEntSdr) return null;
+  if (isEntHead) return <CommandCenter />;
 
   // Every member (pod role) gets the member dashboard — only their assigned
   // projects, with an empty state if none — never the admin Project Overview.
