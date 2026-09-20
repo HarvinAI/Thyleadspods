@@ -205,7 +205,7 @@ export function TeamFunnel({
                 />
                 <span className="absolute inset-y-0 right-2 flex items-center text-[12.5px] font-semibold text-slate-800 tabular-nums">
                   {s.value.toLocaleString()}
-                  {s.conversion !== null && <span className="font-normal text-slate-500"> ({s.conversion}%)</span>}
+                  {s.conversion !== null && <span className="font-normal text-slate-500">{"\u00A0"}({s.conversion}%)</span>}
                 </span>
               </div>
               <span className="w-[42px] shrink-0 text-right">

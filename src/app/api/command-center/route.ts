@@ -418,7 +418,9 @@ export async function GET(req: NextRequest) {
     });
   };
   pushStage("accounts", "Accounts Added", accountsNow, accountsPrev, null);
-  if (anyLeadLinks) pushStage("leads", "Leads Added", leadsNow, leadsPrev, accountsNow || null);
+  // No parent for leads: several leads belong to one account, so "214% of accounts
+  // added" is not a conversion, it is a ratio wearing a conversion's clothes.
+  if (anyLeadLinks) pushStage("leads", "Leads Added", leadsNow, leadsPrev, null);
   pushStage("contacted", "Contacted", reachNow.sent, reachPrev.sent, null);
   pushStage("replied", "Replied", reachNow.replied, reachPrev.replied, reachNow.sent || null);
   pushStage("booked", "Meetings Booked", now.booked, before.booked, reachNow.replied || null);
