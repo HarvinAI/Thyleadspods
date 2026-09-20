@@ -242,7 +242,11 @@ async function seedMeetings(projectId: string): Promise<number> {
   const rows = COMPANIES.slice(0, 48).map(({ company, domain, country }, i) => {
     const { first, last, title } = personAt(i);
     const status = statuses[i % statuses.length];
-    const when = status === "scheduled" ? daysAhead(1 + (i % 21)) : daysAgo(2 + (i % 70));
+    // A few of the upcoming meetings land today, so the head of sales' Today's Schedule
+    // has the thing it exists to show rather than an empty state on every demo.
+    const when = status === "scheduled"
+      ? (i % 16 === 1 ? daysAhead(0) : daysAhead(1 + (i % 21)))
+      : daysAgo(2 + (i % 70));
     return {
       projectId,
       id: `demo-mtg-${i + 1}`,

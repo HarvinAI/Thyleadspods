@@ -75,17 +75,19 @@ export function KpiRow({ kpis, comparison }: { kpis: Kpi[]; comparison: string }
           <div
             key={k.key}
             title={k.hint}
-            className="bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm hover:shadow-md transition-shadow"
+            className="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-sm hover:shadow-md transition-shadow"
           >
-            <div className="flex items-start gap-3">
-              <span className={`shrink-0 grid place-items-center w-10 h-10 rounded-xl ${style.bg}`}>
-                <Icon size={18} className={style.fg} />
+            <div className="flex items-start gap-2.5">
+              <span className={`shrink-0 grid place-items-center w-9 h-9 rounded-xl ${style.bg}`}>
+                <Icon size={17} className={style.fg} />
               </span>
               <span className="min-w-0">
                 <span className="block text-[22px] leading-tight font-bold text-slate-900 tabular-nums tracking-tight">
                   {k.display}
                 </span>
-                <span className="block text-[13px] text-slate-600 font-medium truncate">{k.label}</span>
+                {/* Wraps rather than truncates: "Goal Attainment" on a six-across row at
+                    1440px does not fit on one line, and "Goal Attainm…" is not a label. */}
+                <span className="block text-[12.5px] leading-snug text-slate-600 font-medium">{k.label}</span>
               </span>
             </div>
             <div className="mt-2.5">
@@ -137,18 +139,18 @@ export function AttentionPanel({ items, onAction }: { items: AttentionItem[]; on
             const tone = TONE[it.tone];
             const Icon = ATTENTION_ICON[it.icon];
             return (
-              <div key={it.id} className={`flex items-center gap-3 p-3 rounded-xl border ${tone.row}`}>
+              <div key={it.id} className={`flex items-start gap-3 p-3 rounded-xl border ${tone.row}`}>
                 <span className={`shrink-0 grid place-items-center w-9 h-9 rounded-lg ${tone.tile}`}>
                   <Icon size={16} className={tone.icon} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-slate-900 truncate">{it.title}</p>
-                  <p className="text-xs text-slate-500 truncate">{it.detail}</p>
+                  <p className="text-[13.5px] font-semibold text-slate-900 leading-snug">{it.title}</p>
+                  <p className="text-xs text-slate-500 leading-snug mt-0.5">{it.detail}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onAction(it.action.href)}
-                  className={`shrink-0 px-3 py-1.5 text-xs font-semibold bg-white border rounded-lg transition-colors ${tone.button}`}
+                  className={`shrink-0 self-center px-3 py-1.5 text-xs font-semibold bg-white border rounded-lg whitespace-nowrap transition-colors ${tone.button}`}
                 >
                   {it.action.label}
                 </button>
@@ -191,21 +193,25 @@ export function TeamFunnel({
         {stages.map((s, i) => {
           const width = Math.max(2, Math.round((s.value / max) * 100));
           return (
-            <div key={s.key} className="flex items-center gap-3">
-              <span className="w-[108px] shrink-0 text-[13px] text-slate-600">{s.label}</span>
-              <div className="flex-1 min-w-0 flex items-center gap-2">
-                <div className="flex-1 h-7 rounded-md bg-slate-100/80 overflow-hidden">
-                  <div className={`h-full rounded-md ${BAR_TONES[i % BAR_TONES.length]}`} style={{ width: `${width}%` }} />
-                </div>
-                <span className="w-[104px] shrink-0 text-right text-[13px] font-semibold text-slate-800 tabular-nums">
+            <div key={s.key} className="flex items-center gap-2.5">
+              <span className="w-[92px] shrink-0 text-[12.5px] leading-tight text-slate-600">{s.label}</span>
+              {/* The count sits on the track rather than in a column of its own: in a
+                  third-width panel a fixed number column leaves the bar too short to
+                  read as a funnel at all. */}
+              <div className="relative flex-1 min-w-0 h-7 rounded-md bg-slate-100/80">
+                <div
+                  className={`absolute inset-y-0 left-0 rounded-md ${BAR_TONES[i % BAR_TONES.length]}`}
+                  style={{ width: `${width}%` }}
+                />
+                <span className="absolute inset-y-0 right-2 flex items-center text-[12.5px] font-semibold text-slate-800 tabular-nums">
                   {s.value.toLocaleString()}
-                  {s.conversion !== null && <span className="font-normal text-slate-400"> ({s.conversion}%)</span>}
+                  {s.conversion !== null && <span className="font-normal text-slate-500"> ({s.conversion}%)</span>}
                 </span>
               </div>
-              <span className="w-[56px] shrink-0 text-right">
+              <span className="w-[42px] shrink-0 text-right">
                 {s.delta && s.delta.dir !== "flat" ? (
                   <span className={`text-xs font-semibold ${s.delta.dir === "up" ? "text-emerald-600" : "text-rose-500"}`}>
-                    {s.delta.dir === "up" ? "↑" : "↓"} {s.delta.value.toLocaleString()}
+                    {s.delta.dir === "up" ? "↑" : "↓"}{s.delta.value.toLocaleString()}
                   </span>
                 ) : (
                   <span className="text-xs text-slate-300">—</span>
