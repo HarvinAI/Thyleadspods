@@ -273,18 +273,18 @@ export function TeamFunnel({
           const width = Math.max(2, Math.round((s.value / max) * 100));
           return (
             <div key={s.key} className="flex items-center gap-2">
-              <span className="w-[86px] shrink-0 text-[12px] leading-tight text-slate-600">{s.label}</span>
+              <span className="w-[100px] shrink-0 text-[12px] leading-tight text-slate-600">{s.label}</span>
               <div className="flex-1 min-w-0 h-7 rounded-md bg-slate-100/70 overflow-hidden">
                 <div
                   className={`h-full rounded-md ${BAR_TONES[i % BAR_TONES.length]} transition-[width] duration-500`}
                   style={{ width: `${width}%` }}
                 />
               </div>
-              <span className="w-[84px] shrink-0 text-right text-[12.5px] font-semibold text-slate-800 tabular-nums">
+              <span className="w-[76px] shrink-0 text-right text-[12.5px] font-semibold text-slate-800 tabular-nums">
                 {s.value.toLocaleString()}
                 {s.conversion !== null && <span className="font-normal text-slate-400">{" "}({s.conversion}%)</span>}
               </span>
-              <span className="w-[38px] shrink-0 text-right">
+              <span className="w-[34px] shrink-0 text-right">
                 {s.delta && s.delta.dir !== "flat" ? (
                   <span className={`text-xs font-semibold ${s.delta.dir === "up" ? "text-emerald-600" : "text-rose-500"}`}>
                     {s.delta.dir === "up" ? "↑" : "↓"}{s.delta.value.toLocaleString()}

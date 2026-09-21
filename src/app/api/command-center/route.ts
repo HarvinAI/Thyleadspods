@@ -733,8 +733,11 @@ export async function GET(req: NextRequest) {
       id: `campaign-${c.id}`,
       tone: c.status === "critical" ? "rose" : "amber",
       icon: "campaign",
-      title: `Campaign: ${c.name} underperforming`,
+      // The campaign's own name leads: "Campaign: <long name> underperforming" wrapped to
+      // three lines in a third-width card and buried the name it was about.
+      title: c.name,
       detail: [
+        "Underperforming",
         `${campaigns.filter((x) => x.reasons.length > 0).length} of ${campaigns.length} campaigns need attention`,
         c.owner,
       ].filter(Boolean).join(" · "),
