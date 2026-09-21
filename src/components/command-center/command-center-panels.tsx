@@ -85,8 +85,8 @@ export function DeltaTag({ delta, comparison }: { delta: Delta; comparison: stri
  */
 function Sparkline({ points, tone }: { points: number[]; tone: string }) {
   if (!points || points.length < 2 || points.every((p) => p === points[0])) return null;
-  const w = 62;
-  const h = 20;
+  const w = 48;
+  const h = 18;
   const max = Math.max(...points);
   const min = Math.min(...points);
   const span = max - min || 1;
@@ -124,30 +124,34 @@ export function KpiRow({ kpis, comparison }: { kpis: Kpi[]; comparison: string }
             title={k.hint}
             className={`${CARD} group relative p-3.5 transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(16,24,40,0.08)] hover:border-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94C1E]/30`}
           >
-            <ArrowUpRight
-              size={14}
-              className="absolute top-3 right-3 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity"
-            />
             <div className="flex items-start gap-2.5">
               <span className={`shrink-0 grid place-items-center w-9 h-9 rounded-xl ${style.bg}`}>
                 <Icon size={17} className={style.fg} />
               </span>
-              <span className="min-w-0">
+              <span className="min-w-0 flex-1">
                 <span className="block text-[22px] leading-tight font-bold text-slate-900 tabular-nums tracking-tight">
                   {k.display}
                 </span>
                 {/* Wraps rather than truncates: "Goal Attainment" on a six-across row at
                     1440px does not fit on one line, and "Goal Attainm…" is not a label. */}
-                <span className="block text-[12.5px] leading-snug text-slate-600 font-medium">{k.label}</span>
+                <span className="block text-[12.5px] leading-snug text-slate-600 font-medium">
+                  {k.label}
+                  <ArrowUpRight
+                    size={12}
+                    className="inline ml-0.5 -mt-0.5 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity"
+                  />
+                </span>
+              </span>
+              {/* The trend sits up here, not under the delta: "↑ 226% vs last week" needs
+                  the full width of the card, and sharing a row with it wrapped both. */}
+              <span className="shrink-0 pt-1">
+                <Sparkline points={k.spark} tone={style.fg} />
               </span>
             </div>
-            <div className="mt-2.5 flex items-end justify-between gap-2">
-              <span className="min-w-0">
-                {k.delta
-                  ? <DeltaTag delta={k.delta} comparison={comparison} />
-                  : <span className="text-xs text-slate-400">{k.sub}</span>}
-              </span>
-              <Sparkline points={k.spark} tone={style.fg} />
+            <div className="mt-2.5 whitespace-nowrap overflow-hidden text-ellipsis">
+              {k.delta
+                ? <DeltaTag delta={k.delta} comparison={comparison} />
+                : <span className="text-xs text-slate-400">{k.sub}</span>}
             </div>
           </Link>
         );
