@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import {
-  AlertTriangle,
+  AlertCircle,
   ArrowRight,
   ArrowUpRight,
   BadgeCheck,
@@ -173,10 +173,10 @@ const ATTENTION_ICON: Record<AttentionItem["icon"], LucideIcon> = {
 
 export function AttentionPanel({ items, onAction }: { items: AttentionItem[]; onAction: (href: string) => void }) {
   return (
-    <div className={`${CARD} p-5 flex flex-col`}>
+    <div className={`${CARD} p-5 h-full flex flex-col`}>
       <div className="flex items-center gap-3 mb-4">
-        <span className="grid place-items-center w-8 h-8 rounded-full bg-rose-500 text-white shadow-sm shadow-rose-200">
-          <AlertTriangle size={16} />
+        <span className="grid place-items-center w-9 h-9 rounded-full bg-rose-500 text-white shadow-sm shadow-rose-200">
+          <AlertCircle size={19} />
         </span>
         <div>
           <h2 className="text-[17px] font-bold text-slate-900 tracking-tight">Needs Your Attention</h2>
@@ -222,10 +222,10 @@ export function AttentionPanel({ items, onAction }: { items: AttentionItem[]; on
                     to live in panels of their own; an alert that only says
                     "underperforming" moves the work rather than doing it. */}
                 {it.meta && (
-                  <p className="mt-2 ml-12 text-[11.5px] font-medium text-slate-500 tabular-nums">{it.meta}</p>
+                  <p className="mt-2 text-[11.5px] font-medium text-slate-500 tabular-nums">{it.meta}</p>
                 )}
                 {it.facts && it.facts.length > 0 && (
-                  <div className="mt-2 ml-12 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     {it.facts.map((f) => (
                       <span
                         key={f}
@@ -265,26 +265,26 @@ export function TeamFunnel({
 }) {
   const max = Math.max(1, ...stages.map((s) => s.value));
   return (
-    <div className={`${CARD} p-5 flex flex-col`}>
+    <div className={`${CARD} p-5 h-full flex flex-col`}>
       <PanelHeading title="Team Funnel" sub="Where the period is being won and lost" action={control} />
 
       <div className="space-y-3.5">
         {stages.map((s, i) => {
           const width = Math.max(2, Math.round((s.value / max) * 100));
           return (
-            <div key={s.key} className="flex items-center gap-3">
-              <span className="w-[126px] shrink-0 text-[13px] leading-tight text-slate-600">{s.label}</span>
-              <div className="flex-1 min-w-0 h-8 rounded-lg bg-slate-100/70 overflow-hidden">
+            <div key={s.key} className="flex items-center gap-2">
+              <span className="w-[86px] shrink-0 text-[12px] leading-tight text-slate-600">{s.label}</span>
+              <div className="flex-1 min-w-0 h-7 rounded-md bg-slate-100/70 overflow-hidden">
                 <div
-                  className={`h-full rounded-lg ${BAR_TONES[i % BAR_TONES.length]} transition-[width] duration-500`}
+                  className={`h-full rounded-md ${BAR_TONES[i % BAR_TONES.length]} transition-[width] duration-500`}
                   style={{ width: `${width}%` }}
                 />
               </div>
-              <span className="w-[112px] shrink-0 text-right text-[13px] font-semibold text-slate-800 tabular-nums">
+              <span className="w-[84px] shrink-0 text-right text-[12.5px] font-semibold text-slate-800 tabular-nums">
                 {s.value.toLocaleString()}
                 {s.conversion !== null && <span className="font-normal text-slate-400">{" "}({s.conversion}%)</span>}
               </span>
-              <span className="w-[52px] shrink-0 text-right">
+              <span className="w-[38px] shrink-0 text-right">
                 {s.delta && s.delta.dir !== "flat" ? (
                   <span className={`text-xs font-semibold ${s.delta.dir === "up" ? "text-emerald-600" : "text-rose-500"}`}>
                     {s.delta.dir === "up" ? "↑" : "↓"}{s.delta.value.toLocaleString()}
@@ -379,7 +379,7 @@ const SIGNAL_ICON: Record<string, { icon: LucideIcon; fg: string }> = {
 
 export function SignalsPanel({ highIntent, rows, window: days }: { highIntent: number; rows: SignalRow[]; window: number }) {
   return (
-    <div className={`${CARD} p-5`}>
+    <div className={`${CARD} p-5 h-full`}>
       <PanelHeading
         title="Live Signals"
         action={

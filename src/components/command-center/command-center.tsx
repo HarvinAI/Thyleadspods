@@ -152,27 +152,22 @@ export default function CommandCenter() {
           <>
             <KpiRow kpis={data.kpis} comparison={data.range.comparison} />
 
-            {/* Four panels, laid out as a working column and a rail rather than three
-                equal thirds: what needs deciding and where the funnel leaks are the
-                work, and they need the width. Today and the signals are reference —
-                they read fine in a narrower column beside it. */}
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-              <div className="xl:col-span-8 space-y-5">
-                <AttentionPanel items={data.attention} onAction={onAction} />
-                <TeamFunnel
-                  stages={data.funnel}
-                  comparison={data.range.comparison}
-                  insight={data.insight}
-                  control={<RangePicker preset={preset} range={range} onChange={changeRange} compact />}
-                />
-              </div>
-              {/* The rail sticks: today's calls and the buying signals are what you keep
-                  glancing at while you work down the alerts and the funnel, and they are
-                  shorter than the column beside them — so they follow rather than scroll
-                  away and leave the page lopsided. */}
-              <div className="xl:col-span-4 space-y-5 xl:sticky xl:top-[76px]">
+            {/* Three columns, as designed: what needs deciding, where the funnel leaks,
+                and what today looks like. The cards stretch to a shared height rather
+                than ending raggedly — the row reads as one band across the page. */}
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+              <AttentionPanel items={data.attention} onAction={onAction} />
+              <TeamFunnel
+                stages={data.funnel}
+                comparison={data.range.comparison}
+                insight={data.insight}
+                control={<RangePicker preset={preset} range={range} onChange={changeRange} compact />}
+              />
+              <div className="flex flex-col gap-5">
                 <SchedulePanel items={data.schedule} note={data.scheduleNote} />
-                <SignalsPanel highIntent={data.signals.highIntent} rows={data.signals.rows} window={data.signals.window} />
+                <div className="flex-1">
+                  <SignalsPanel highIntent={data.signals.highIntent} rows={data.signals.rows} window={data.signals.window} />
+                </div>
               </div>
             </div>
           </>
