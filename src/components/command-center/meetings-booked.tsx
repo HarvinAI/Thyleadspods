@@ -201,8 +201,11 @@ function BarList({ rows, tones }: {
   tones: string[];
 }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
+  // Spreading two rows over a card sized for six leaves a canyon between them. Rows
+  // share out the height only when there are enough of them for that to read as a list.
+  const spread = rows.length >= 4 ? "justify-between" : "justify-start";
   return (
-    <div className="flex-1 flex flex-col justify-between gap-3">
+    <div className={`flex-1 flex flex-col ${spread} gap-3`}>
       {rows.map((r, i) => (
         <div key={r.label} className="flex items-center gap-3">
           <span className="w-[112px] shrink-0 text-[12.5px] leading-tight text-slate-600">{r.label}</span>
@@ -572,8 +575,8 @@ export default function MeetingsBooked() {
             </Panel>
 
             <Panel
-              title="Reasons for No-Show / Rejection"
-              action={<Link href="/master-meetings" className="text-sm font-medium text-blue-600 hover:text-blue-700">View AE Feedback</Link>}
+              title="No-Show / Rejection Reasons"
+              action={<Link href="/master-meetings" className="text-sm font-medium text-blue-600 hover:text-blue-700 whitespace-nowrap">AE Feedback</Link>}
             >
               <BarList
                 rows={data.reasons.map((r) => ({ label: r.label, value: r.count, share: r.share }))}
