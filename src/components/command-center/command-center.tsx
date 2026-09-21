@@ -152,11 +152,11 @@ export default function CommandCenter() {
           <>
             <KpiRow kpis={data.kpis} comparison={data.range.comparison} />
 
-            {/* Three columns, as designed: what needs deciding, where the funnel leaks,
-                and what today looks like. Each card ends where its content ends —
-                stretching them to a shared height is what left a screen of nothing
-                under the funnel and under Live Signals. */}
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
+            {/* Three columns of equal height, as designed. Equal height only works if
+                the content fills it, so each panel spreads its own rows rather than
+                pooling the slack at the bottom — stretch alone is what put a block of
+                nothing under the funnel and under Live Signals. */}
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-stretch">
               <AttentionPanel items={data.attention} onAction={onAction} />
               <TeamFunnel
                 stages={data.funnel}
@@ -165,8 +165,10 @@ export default function CommandCenter() {
                 control={<RangePicker preset={preset} range={range} onChange={changeRange} compact />}
               />
               <div className="flex flex-col gap-5">
-                <SchedulePanel items={data.schedule} note={data.scheduleNote} />
-                <SignalsPanel highIntent={data.signals.highIntent} rows={data.signals.rows} window={data.signals.window} />
+                <div className="flex-1"><SchedulePanel items={data.schedule} note={data.scheduleNote} /></div>
+                <div className="flex-1">
+                  <SignalsPanel highIntent={data.signals.highIntent} rows={data.signals.rows} window={data.signals.window} />
+                </div>
               </div>
             </div>
           </>

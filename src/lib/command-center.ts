@@ -121,6 +121,90 @@ export function formatInrCompact(n: number): string {
   return `${sign}₹${a}`;
 }
 
+
+// --- Shared counting rules ----------------------------------------------------------
+//
+// The Command Center and the Meetings Booked breakdown answer the same questions at
+// different depths, and the moment each owned its own copy of "what counts as held" the
+// headline and the page it links to would start disagreeing. One definition, imported by
+// both.
+
+/** A meeting that fell over. Counted separately because a rise here is bad news. */
+export const LOST_STATUSES = new Set(["notInterested", "dealLost", "noShow"]);
+
+/**
+ * A meeting that survived the AE.
+ *
+ * Two ways to earn it. The explicit one is a status past the meeting itself — an
+ * opportunity, a contract, a won deal, a completed signup. The implicit one is a meeting
+ * that happened and is sitting with a named AE: the SDR handed it over and the AE kept it.
+ * Teams that do not use the later statuses still get a number that means something.
+ */
+export const QUALIFIED_STATUSES = new Set([
+  "opportunity", "contractSent", "dealWon", "signupCompleted", "firstTransactionDone", "postMeetingFollowups",
+]);
+
+export function pct(part: number, whole: number): number {
+  if (!whole) return 0;
+  return Math.round((part / whole) * 100);
+}
+
+/** Every day in the range, in order — the x-axis every trend is drawn against. */
+export function daysOf(range: DateRange): string[] {
+  const out: string[] = [];
+  let cursor = range.from;
+  // Guarded rather than while(true): a malformed range must not spin the request.
+  for (let i = 0; i < 400 && cursor <= range.to; i++) {
+    out.push(cursor);
+    cursor = shiftDay(cursor, 1);
+  }
+  return out;
+}
+
+/**
+ * A month's target, scaled to the days the range actually covers.
+ *
+ * Targets are set per month and looked at per week, so the two have to be reconciled
+ * somewhere. Counting calendar days rather than working days keeps it predictable: a
+ * seven-day window is always a seventh of a 30-day month, whichever days it lands on.
+ */
+export function proratedTarget(monthly: number, range: DateRange): number {
+  if (!monthly || monthly <= 0) return 0;
+  let total = 0;
+  let cursor = range.from;
+  while (cursor <= range.to) {
+    const d = dayKeyToDate(cursor);
+    const year = d.getFullYear();
+    const month = d.getMonth();
+    const lastOfMonth = new Date(year, month + 1, 0).getDate();
+    const monthEndKey = `${year}-${String(month + 1).padStart(2, "0")}-${String(lastOfMonth).padStart(2, "0")}`;
+    const sliceEnd = monthEndKey < range.to ? monthEndKey : range.to;
+    total += (monthly * daysInRange(cursor, sliceEnd)) / lastOfMonth;
+    cursor = shiftDay(sliceEnd, 1);
+  }
+  return total;
+}
+
+/** "9:30 AM" as minutes past midnight, for sorting a day's meetings. */
+export function minutesOfDay(raw: string | undefined): number {
+  const s = String(raw || "").trim().toUpperCase();
+  const m = s.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/);
+  if (!m) return 24 * 60;
+  let h = Number(m[1]) || 0;
+  const mins = Number(m[2] || 0);
+  if (m[3] === "PM" && h < 12) h += 12;
+  if (m[3] === "AM" && h === 12) h = 0;
+  return h * 60 + mins;
+}
+
+export function clockLabel(mins: number): string {
+  const h24 = Math.floor(mins / 60) % 24;
+  const m = mins % 60;
+  const ampm = h24 >= 12 ? "PM" : "AM";
+  const h = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
+}
+
 // --- The payload ------------------------------------------------------------------
 
 /** A change against the previous window. `unit` decides whether it reads as 12 or 12%. */
@@ -240,6 +324,28 @@ export type CommandCenterPayload = {
   schedule: ScheduleItem[];
   scheduleNote: string;
   signals: { highIntent: number; rows: SignalRow[]; window: number };
+  generatedAt: string;
+};
+
+
+/** The Meetings Booked breakdown — the screen the headline card opens. */
+export type MeetingsBookedPayload = {
+  ok: true;
+  company: string;
+  range: DateRange & { label: string; preset: RangePreset; comparison: string; prev: DateRange };
+  kpis: Kpi[];
+  trend: Array<{ label: string; booked: number; target: number; conversion: number }>;
+  insights: Array<{ tone: "up" | "down" | "idea"; title: string; detail: string }>;
+  bySdr: Array<{
+    id: string; name: string; initials: string; region: string;
+    target: number; booked: number; toTarget: number; vsPrev: number; href: string;
+  }>;
+  byCampaign: Array<{ name: string; booked: number; share: number }>;
+  bySource: Array<{ key: string; label: string; count: number; share: number }>;
+  topAccounts: Array<{ company: string; campaign: string; booked: number; status: string; statusKey: string }>;
+  quality: Array<{ key: string; label: string; value: number; share: number }>;
+  reasons: Array<{ label: string; count: number; share: number }>;
+  lostTotal: number;
   generatedAt: string;
 };
 

@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import Image from "next/image";
-import { LayoutDashboard, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, BadgeCheck, Star, Target, Sparkles, Search } from "lucide-react";
+import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, BadgeCheck, Star, Target, Sparkles, Search } from "lucide-react";
 import { UserAvatar } from "@/components/user-avatar";
 import { usePods } from "@/lib/pod-context";
 import { useData } from "@/lib/data-context";
@@ -166,7 +166,24 @@ export default function Sidebar() {
 
   // Falling back to the catalog when the project cannot be resolved is deliberate: an SDR
   // with no workspace yet still needs a way around the product.
+  // The Command Center's detail screens hang off it in the nav. They are not tab grants —
+  // they are part of the head of sales' own dashboard — so they are inserted here rather
+  // than added to the catalog, where the accessTabs filter would drop them.
+  const isEntHead = isEnterprise && user?.entRole === "ent_admin";
   const items = isEntSdr && sdrHome ? sdrNav : navItems;
+  if (isEntHead) {
+    const at = items.findIndex((it) => it.key === "dashboard");
+    if (at !== -1) {
+      items.splice(at + 1, 0, {
+        key: "meetings-booked",
+        href: "/command-center/meetings-booked",
+        icon: CalendarCheck,
+        label: "Meetings Booked",
+        exact: true,
+        roles: [],
+      });
+    }
+  }
 
   // Every SDR section shares one pathname and differs only by ?tab=, so "which page am I
   // on" is the tab, not the path.

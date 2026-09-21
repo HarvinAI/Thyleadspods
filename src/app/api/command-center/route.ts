@@ -11,12 +11,19 @@ import ClientCampaign from "@/lib/models/client-campaign";
 import { enterpriseActor } from "@/lib/enterprise";
 import { countsAsAchieved } from "@/lib/client-data";
 import { getCalendarEvents } from "@/lib/google-calendar";
-import { dayKey, dayKeyToDate, daysInRange, rangeLabel, shiftDay, todayKey } from "@/lib/day-key";
+import { dayKey, dayKeyToDate, daysInRange, rangeLabel, todayKey } from "@/lib/day-key";
 import {
+  clockLabel,
   comparisonLabel,
+  daysOf,
   DEFAULT_PRESET,
   formatInrCompact,
+  LOST_STATUSES,
+  minutesOfDay,
+  pct,
   previousRange,
+  proratedTarget,
+  QUALIFIED_STATUSES,
   resolveRange,
   sanitizeRange,
   type AeFeedback,
@@ -70,22 +77,6 @@ type MeetingRow = {
 
 type Keyed = MeetingRow & { key: string };
 
-/** A meeting that fell over. Counted separately because a rise here is bad news. */
-const LOST_STATUSES = new Set(["notInterested", "dealLost", "noShow"]);
-
-/**
- * A meeting that survived the AE.
- *
- * Two ways to earn it. The explicit one is a status past the meeting itself — an
- * opportunity, a contract, a won deal, a completed signup. The implicit one is a meeting
- * that happened and is sitting with a named AE: the SDR handed it over and the AE kept
- * it. Teams that do not use the later statuses still get a number that means something,
- * and teams that do get the stricter one automatically.
- */
-const QUALIFIED_STATUSES = new Set([
-  "opportunity", "contractSent", "dealWon", "signupCompleted", "firstTransactionDone", "postMeetingFollowups",
-]);
-
 const BUYING_SIGNALS = new Set(["funding", "hiring", "scaling", "acquisition"]);
 
 function inRange(key: string, r: DateRange): boolean {
@@ -107,66 +98,6 @@ function pointDelta(now: number, before: number): Delta {
 function percentDelta(now: number, before: number): Delta {
   if (before <= 0) return now > 0 ? { value: 100, dir: "up", unit: "percent" } : null;
   return delta(Math.round(((now - before) / before) * 100), 0, "percent");
-}
-
-function pct(part: number, whole: number): number {
-  if (!whole) return 0;
-  return Math.round((part / whole) * 100);
-}
-
-function minutesOfDay(raw: string | undefined): number {
-  const s = String(raw || "").trim().toUpperCase();
-  const m = s.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/);
-  if (!m) return 24 * 60;
-  let h = Number(m[1]) || 0;
-  const mins = Number(m[2] || 0);
-  if (m[3] === "PM" && h < 12) h += 12;
-  if (m[3] === "AM" && h === 12) h = 0;
-  return h * 60 + mins;
-}
-
-function clockLabel(mins: number): string {
-  const h24 = Math.floor(mins / 60) % 24;
-  const m = mins % 60;
-  const ampm = h24 >= 12 ? "PM" : "AM";
-  const h = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
-}
-
-/**
- * A month's target, scaled to the days the range actually covers.
- *
- * Targets are set per month and looked at per week, so the two have to be reconciled
- * somewhere. Counting calendar days rather than working days keeps it predictable: a
- * seven-day window is always a seventh of a 30-day month, whichever days it lands on.
- */
-function proratedTarget(monthly: number, range: DateRange): number {
-  if (!monthly || monthly <= 0) return 0;
-  let total = 0;
-  let cursor = range.from;
-  while (cursor <= range.to) {
-    const d = dayKeyToDate(cursor);
-    const year = d.getFullYear();
-    const month = d.getMonth();
-    const lastOfMonth = new Date(year, month + 1, 0).getDate();
-    const monthEndKey = `${year}-${String(month + 1).padStart(2, "0")}-${String(lastOfMonth).padStart(2, "0")}`;
-    const sliceEnd = monthEndKey < range.to ? monthEndKey : range.to;
-    total += (monthly * daysInRange(cursor, sliceEnd)) / lastOfMonth;
-    cursor = shiftDay(sliceEnd, 1);
-  }
-  return total;
-}
-
-/** Every day in the range, in order — the x-axis every sparkline is drawn against. */
-function daysOf(range: DateRange): string[] {
-  const out: string[] = [];
-  let cursor = range.from;
-  // Guarded rather than while(true): a malformed range must not spin the request.
-  for (let i = 0; i < 400 && cursor <= range.to; i++) {
-    out.push(cursor);
-    cursor = shiftDay(cursor, 1);
-  }
-  return out;
 }
 
 type Reach = { sent: number; replied: number };
@@ -567,7 +498,7 @@ export async function GET(req: NextRequest) {
       sub: `${sdrCountNow > 0 ? (now.booked / sdrCountNow).toFixed(1) : "0"} per SDR`,
       delta: delta(now.booked, before.booked, "count"),
       hint: "Meetings dated inside this range, pipeline rows excluded",
-      href: "/master-meetings",
+      href: "/command-center/meetings-booked",
       spark: series(bookedByDay),
     },
     {

@@ -173,7 +173,7 @@ const ATTENTION_ICON: Record<AttentionItem["icon"], LucideIcon> = {
 
 export function AttentionPanel({ items, onAction }: { items: AttentionItem[]; onAction: (href: string) => void }) {
   return (
-    <div className={`${CARD} p-5 flex flex-col`}>
+    <div className={`${CARD} p-5 h-full flex flex-col`}>
       <div className="flex items-center gap-3 mb-4">
         <span className="grid place-items-center w-9 h-9 rounded-full bg-rose-500 text-white shadow-sm shadow-rose-200">
           <AlertCircle size={19} />
@@ -195,7 +195,7 @@ export function AttentionPanel({ items, onAction }: { items: AttentionItem[]; on
           </p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="flex-1 flex flex-col justify-between gap-2">
           {items.map((it) => {
             const tone = TONE[it.tone];
             const Icon = ATTENTION_ICON[it.icon];
@@ -265,10 +265,13 @@ export function TeamFunnel({
 }) {
   const max = Math.max(1, ...stages.map((s) => s.value));
   return (
-    <div className={`${CARD} p-5 flex flex-col`}>
+    <div className={`${CARD} p-5 h-full flex flex-col`}>
       <PanelHeading title="Team Funnel" sub="Where the period is being won and lost" action={control} />
 
-      <div className="space-y-3">
+      {/* The bars take the height the card was given and share it out between them,
+          so a column that is taller than its content breathes instead of ending in a
+          block of nothing. */}
+      <div className="flex-1 flex flex-col justify-between gap-3 min-h-[240px]">
         {stages.map((s, i) => {
           const width = Math.max(2, Math.round((s.value / max) * 100));
           return (
@@ -326,7 +329,7 @@ const SCHEDULE_STYLE: Record<ScheduleItem["kind"], { icon: LucideIcon; bg: strin
 
 export function SchedulePanel({ items, note }: { items: ScheduleItem[]; note: string }) {
   return (
-    <div className={`${CARD} p-5`}>
+    <div className={`${CARD} p-5 h-full flex flex-col`}>
       <PanelHeading
         title="Today's Schedule"
         sub={items.length > 0 ? note : undefined}
@@ -343,7 +346,7 @@ export function SchedulePanel({ items, note }: { items: ScheduleItem[]; note: st
           <p className="text-sm text-slate-500">{note}</p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="flex-1 flex flex-col justify-between gap-2">
           {items.map((it) => {
             const style = SCHEDULE_STYLE[it.kind];
             const Icon = style.icon;
@@ -379,7 +382,7 @@ const SIGNAL_ICON: Record<string, { icon: LucideIcon; fg: string }> = {
 
 export function SignalsPanel({ highIntent, rows, window: days }: { highIntent: number; rows: SignalRow[]; window: number }) {
   return (
-    <div className={`${CARD} p-5`}>
+    <div className={`${CARD} p-5 h-full flex flex-col`}>
       <PanelHeading
         title="Live Signals"
         action={
@@ -389,7 +392,7 @@ export function SignalsPanel({ highIntent, rows, window: days }: { highIntent: n
         }
       />
 
-      <div className="rounded-xl bg-emerald-50/60 border border-emerald-100 p-4">
+      <div className="flex-1 flex flex-col justify-center rounded-xl bg-emerald-50/60 border border-emerald-100 p-4">
         <div className="flex items-center gap-3">
           <span className="grid place-items-center w-10 h-10 rounded-full bg-white border border-emerald-100">
             <Radio size={17} className="text-emerald-500" />
