@@ -166,7 +166,11 @@ export default function CommandCenter() {
                   control={<RangePicker preset={preset} range={range} onChange={changeRange} compact />}
                 />
               </div>
-              <div className="xl:col-span-4 space-y-5">
+              {/* The rail sticks: today's calls and the buying signals are what you keep
+                  glancing at while you work down the alerts and the funnel, and they are
+                  shorter than the column beside them — so they follow rather than scroll
+                  away and leave the page lopsided. */}
+              <div className="xl:col-span-4 space-y-5 xl:sticky xl:top-[76px]">
                 <SchedulePanel items={data.schedule} note={data.scheduleNote} />
                 <SignalsPanel highIntent={data.signals.highIntent} rows={data.signals.rows} window={data.signals.window} />
               </div>
