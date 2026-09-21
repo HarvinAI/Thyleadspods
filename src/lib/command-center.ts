@@ -154,6 +154,14 @@ export type AttentionItem = {
   icon: "person" | "campaign" | "calendar" | "workload" | "accounts";
   title: string;
   detail: string;
+  /** The numbers behind the alert, on one line — "3,495 sent · 6% reply · 5% bounce". */
+  meta?: string;
+  /**
+   * The specifics, as chips: every test a campaign failed, the SDRs behind pace, the
+   * meetings an AE sent back. This is what a separate panel used to hold — an alert that
+   * says "underperforming" and nothing else just moves the work somewhere else.
+   */
+  facts?: string[];
   action: { label: string; href: string };
   /** Higher sorts first. */
   severity: number;
@@ -231,9 +239,6 @@ export type CommandCenterPayload = {
   insight: { headline: string; detail: string; dir: "up" | "down" } | null;
   schedule: ScheduleItem[];
   scheduleNote: string;
-  campaigns: CampaignHealth[];
-  campaignNote: string;
-  ae: AeFeedback;
   signals: { highIntent: number; rows: SignalRow[]; window: number };
   generatedAt: string;
 };

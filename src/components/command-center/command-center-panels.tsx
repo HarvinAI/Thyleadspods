@@ -15,9 +15,7 @@ import {
   Coins,
   Gauge,
   Megaphone,
-  MessageSquareX,
   Phone,
-  Quote,
   Radio,
   Target,
   TrendingUp,
@@ -27,10 +25,8 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type {
-  AeFeedback,
   AttentionItem,
   AttentionTone,
-  CampaignHealth,
   Delta,
   FunnelStage,
   Kpi,
@@ -160,11 +156,11 @@ export function KpiRow({ kpis, comparison }: { kpis: Kpi[]; comparison: string }
   );
 }
 
-const TONE: Record<AttentionTone, { row: string; tile: string; icon: string; button: string }> = {
-  rose: { row: "bg-rose-50/70 border-rose-100", tile: "bg-rose-100", icon: "text-rose-500", button: "text-rose-600 border-rose-200 hover:bg-rose-50" },
-  amber: { row: "bg-amber-50/70 border-amber-100", tile: "bg-amber-100", icon: "text-amber-600", button: "text-amber-700 border-amber-200 hover:bg-amber-50" },
-  blue: { row: "bg-blue-50/60 border-blue-100", tile: "bg-blue-100", icon: "text-blue-500", button: "text-blue-600 border-blue-200 hover:bg-blue-50" },
-  emerald: { row: "bg-emerald-50/60 border-emerald-100", tile: "bg-emerald-100", icon: "text-emerald-600", button: "text-emerald-700 border-emerald-200 hover:bg-emerald-50" },
+const TONE: Record<AttentionTone, { row: string; tile: string; icon: string; button: string; chip: string }> = {
+  rose: { row: "bg-rose-50/70 border-rose-100", tile: "bg-rose-100", icon: "text-rose-500", button: "text-rose-600 border-rose-200 hover:bg-rose-50", chip: "border-rose-100 text-rose-700" },
+  amber: { row: "bg-amber-50/70 border-amber-100", tile: "bg-amber-100", icon: "text-amber-600", button: "text-amber-700 border-amber-200 hover:bg-amber-50", chip: "border-amber-100 text-amber-800" },
+  blue: { row: "bg-blue-50/60 border-blue-100", tile: "bg-blue-100", icon: "text-blue-500", button: "text-blue-600 border-blue-200 hover:bg-blue-50", chip: "border-blue-100 text-blue-700" },
+  emerald: { row: "bg-emerald-50/60 border-emerald-100", tile: "bg-emerald-100", icon: "text-emerald-600", button: "text-emerald-700 border-emerald-200 hover:bg-emerald-50", chip: "border-emerald-100 text-emerald-700" },
 };
 
 const ATTENTION_ICON: Record<AttentionItem["icon"], LucideIcon> = {
@@ -204,21 +200,42 @@ export function AttentionPanel({ items, onAction }: { items: AttentionItem[]; on
             const tone = TONE[it.tone];
             const Icon = ATTENTION_ICON[it.icon];
             return (
-              <div key={it.id} className={`flex items-start gap-3 p-3 rounded-xl border ${tone.row}`}>
-                <span className={`shrink-0 grid place-items-center w-9 h-9 rounded-lg ${tone.tile}`}>
-                  <Icon size={16} className={tone.icon} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[13.5px] font-semibold text-slate-900 leading-snug">{it.title}</p>
-                  <p className="text-xs text-slate-500 leading-snug mt-0.5">{it.detail}</p>
+              <div key={it.id} className={`p-3.5 rounded-xl border ${tone.row}`}>
+                <div className="flex items-start gap-3">
+                  <span className={`shrink-0 grid place-items-center w-9 h-9 rounded-lg ${tone.tile}`}>
+                    <Icon size={16} className={tone.icon} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13.5px] font-semibold text-slate-900 leading-snug">{it.title}</p>
+                    <p className="text-xs text-slate-500 leading-snug mt-0.5">{it.detail}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onAction(it.action.href)}
+                    className={`shrink-0 px-3 py-1.5 text-xs font-semibold bg-white border rounded-lg whitespace-nowrap transition-colors ${tone.button}`}
+                  >
+                    {it.action.label}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onAction(it.action.href)}
-                  className={`shrink-0 self-center px-3 py-1.5 text-xs font-semibold bg-white border rounded-lg whitespace-nowrap transition-colors ${tone.button}`}
-                >
-                  {it.action.label}
-                </button>
+
+                {/* The numbers that earned the alert, and then the specifics. Both used
+                    to live in panels of their own; an alert that only says
+                    "underperforming" moves the work rather than doing it. */}
+                {it.meta && (
+                  <p className="mt-2 ml-12 text-[11.5px] font-medium text-slate-500 tabular-nums">{it.meta}</p>
+                )}
+                {it.facts && it.facts.length > 0 && (
+                  <div className="mt-2 ml-12 flex flex-wrap gap-1.5">
+                    {it.facts.map((f) => (
+                      <span
+                        key={f}
+                        className={`px-2 py-1 text-[11px] rounded-md bg-white/80 border ${tone.chip}`}
+                      >
+                        {f}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -251,26 +268,23 @@ export function TeamFunnel({
     <div className={`${CARD} p-5 flex flex-col`}>
       <PanelHeading title="Team Funnel" sub="Where the period is being won and lost" action={control} />
 
-      <div className="space-y-3">
+      <div className="space-y-3.5">
         {stages.map((s, i) => {
           const width = Math.max(2, Math.round((s.value / max) * 100));
           return (
-            <div key={s.key} className="flex items-center gap-2.5">
-              <span className="w-[92px] shrink-0 text-[12.5px] leading-tight text-slate-600">{s.label}</span>
-              {/* The count sits on the track rather than in a column of its own: in a
-                  third-width panel a fixed number column leaves the bar too short to
-                  read as a funnel at all. */}
-              <div className="relative flex-1 min-w-0 h-7 rounded-md bg-slate-100/80">
+            <div key={s.key} className="flex items-center gap-3">
+              <span className="w-[126px] shrink-0 text-[13px] leading-tight text-slate-600">{s.label}</span>
+              <div className="flex-1 min-w-0 h-8 rounded-lg bg-slate-100/70 overflow-hidden">
                 <div
-                  className={`absolute inset-y-0 left-0 rounded-md ${BAR_TONES[i % BAR_TONES.length]}`}
+                  className={`h-full rounded-lg ${BAR_TONES[i % BAR_TONES.length]} transition-[width] duration-500`}
                   style={{ width: `${width}%` }}
                 />
-                <span className="absolute inset-y-0 right-2 flex items-center text-[12.5px] font-semibold text-slate-800 tabular-nums">
-                  {s.value.toLocaleString()}
-                  {s.conversion !== null && <span className="font-normal text-slate-500">{" "}({s.conversion}%)</span>}
-                </span>
               </div>
-              <span className="w-[42px] shrink-0 text-right">
+              <span className="w-[112px] shrink-0 text-right text-[13px] font-semibold text-slate-800 tabular-nums">
+                {s.value.toLocaleString()}
+                {s.conversion !== null && <span className="font-normal text-slate-400">{" "}({s.conversion}%)</span>}
+              </span>
+              <span className="w-[52px] shrink-0 text-right">
                 {s.delta && s.delta.dir !== "flat" ? (
                   <span className={`text-xs font-semibold ${s.delta.dir === "up" ? "text-emerald-600" : "text-rose-500"}`}>
                     {s.delta.dir === "up" ? "↑" : "↓"}{s.delta.value.toLocaleString()}
@@ -411,184 +425,6 @@ export function SignalsPanel({ highIntent, rows, window: days }: { highIntent: n
           </p>
         )}
       </div>
-    </div>
-  );
-}
-
-const CAMPAIGN_STATUS: Record<CampaignHealth["status"], { dot: string; pill: string; label: string }> = {
-  critical: { dot: "bg-rose-500", pill: "bg-rose-50 text-rose-600 border-rose-200", label: "Needs fixing" },
-  warning: { dot: "bg-amber-400", pill: "bg-amber-50 text-amber-700 border-amber-200", label: "Watch" },
-  healthy: { dot: "bg-emerald-500", pill: "bg-emerald-50 text-emerald-700 border-emerald-200", label: "Healthy" },
-};
-
-function Metric({ value, label, tone = "text-slate-800" }: { value: string; label: string; tone?: string }) {
-  return (
-    <div className="text-right">
-      <p className={`text-[13.5px] font-semibold tabular-nums ${tone}`}>{value}</p>
-      <p className="text-[10px] uppercase tracking-wider text-slate-400">{label}</p>
-    </div>
-  );
-}
-
-/**
- * Which campaign is letting the team down, and why.
- *
- * "Underperforming" on its own sends the head of sales off to work out what changed, which
- * is the job this screen exists to do — so every row carries the reasons that earned its
- * status, phrased as the thing to go and fix.
- */
-export function CampaignPanel({ campaigns, note }: { campaigns: CampaignHealth[]; note: string }) {
-  return (
-    <div className={`${CARD} p-5`}>
-      <PanelHeading
-        title="Campaign Performance"
-        sub={note}
-        action={
-          <Link href="/campaigns" className="text-sm font-medium text-blue-600 hover:text-blue-700 shrink-0">
-            All campaigns
-          </Link>
-        }
-      />
-
-      {campaigns.length === 0 ? (
-        <div className="py-10 text-center">
-          <Megaphone size={24} className="mx-auto text-slate-300 mb-2" />
-          <p className="text-sm text-slate-500">No campaign data for this period yet.</p>
-        </div>
-      ) : (
-        <div className="divide-y divide-slate-100">
-          {campaigns.map((c) => {
-            const status = CAMPAIGN_STATUS[c.status];
-            return (
-              <Link key={c.id} href={c.href} className="block py-3.5 first:pt-0 group">
-                <div className="flex items-start gap-3">
-                  <span className={`shrink-0 mt-1.5 w-2 h-2 rounded-full ${status.dot}`} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-[13.5px] font-semibold text-slate-900 group-hover:text-[#C94C1E] transition-colors">
-                        {c.name}
-                      </p>
-                      <span className={`px-1.5 py-0.5 text-[10px] font-semibold rounded border ${status.pill}`}>
-                        {status.label}
-                      </span>
-                    </div>
-                    {c.owner && <p className="text-xs text-slate-400 mt-0.5">{c.owner}</p>}
-                  </div>
-                  {/* With nothing sent inside the range the windowed numbers are all
-                      zero, which says less than nothing — so the row falls back to the
-                      campaign's lifetime figures and says that is what they are. */}
-                  <div className="shrink-0 flex items-start gap-5">
-                    <Metric
-                      value={(c.windowed ? c.sent : c.lifetimeSent).toLocaleString()}
-                      label={c.windowed ? "sent" : "sent · all time"}
-                    />
-                    <Metric
-                      value={`${c.windowed ? c.replyRate : c.lifetimeReplyRate}%`}
-                      label={c.windowed ? "reply" : "reply · all time"}
-                      tone={(c.windowed ? c.replyRate : c.lifetimeReplyRate) >= 5 ? "text-emerald-600" : "text-rose-500"}
-                    />
-                    <Metric
-                      value={`${c.bounceRate}%`}
-                      label="bounce · all time"
-                      tone={c.bounceRate >= 3 ? "text-rose-500" : "text-slate-800"}
-                    />
-                  </div>
-                </div>
-
-                {c.reasons.length > 0 ? (
-                  <div className="mt-2 ml-5 flex flex-wrap gap-1.5">
-                    {c.reasons.map((r) => (
-                      <span
-                        key={r}
-                        className={`px-2 py-1 text-[11px] rounded-md border ${c.status === "critical" ? "bg-rose-50/70 text-rose-700 border-rose-100" : "bg-amber-50/70 text-amber-800 border-amber-100"}`}
-                      >
-                        {r}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="mt-1.5 ml-5 text-[11px] text-emerald-600">
-                    Holding up — nothing in this campaign is trending the wrong way.
-                  </p>
-                )}
-              </Link>
-            );
-          })}
-        </div>
-      )}
-      <p className="mt-3 text-[11px] text-slate-400">
-        Sends and replies are counted in the selected range unless marked all-time; bounce rates are always lifetime totals.
-      </p>
-    </div>
-  );
-}
-
-/** What the AEs sent back — the other half of "meetings booked". */
-export function AeFeedbackPanel({ ae }: { ae: AeFeedback }) {
-  return (
-    <div className={`${CARD} p-5`}>
-      <PanelHeading
-        title="AE Feedback"
-        sub="Meetings handed over that came back negative"
-        action={
-          <Link href="/master-meetings" className="text-sm font-medium text-blue-600 hover:text-blue-700 shrink-0">
-            View all
-          </Link>
-        }
-      />
-
-      <div className="flex items-center gap-4 p-4 rounded-xl bg-rose-50/60 border border-rose-100">
-        <span className="shrink-0 grid place-items-center w-11 h-11 rounded-xl bg-white border border-rose-100">
-          <MessageSquareX size={19} className="text-rose-500" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-2xl font-bold text-slate-900 tabular-nums leading-tight">{ae.rejected}</p>
-          <p className="text-[12.5px] text-slate-600 font-medium">
-            rejected by AEs
-            {ae.rejected > 0 && <span className="text-slate-400"> · {ae.rate}% of handovers</span>}
-          </p>
-        </div>
-      </div>
-
-      {ae.topReason && (
-        <div className="mt-3 flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-100">
-          <Quote size={14} className="shrink-0 mt-0.5 text-slate-300" />
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Top reason</p>
-            <p className="text-[12.5px] text-slate-700 leading-snug mt-0.5">{ae.topReason}</p>
-          </div>
-        </div>
-      )}
-
-      {ae.items.length > 0 && (
-        <div className="mt-3 space-y-1.5">
-          {ae.items.map((it) => (
-            <Link
-              key={it.id}
-              href={it.href}
-              className="block px-3 py-2 rounded-lg border border-slate-200/70 hover:border-slate-300 hover:bg-slate-50/60 transition-colors"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-[13px] font-medium text-slate-800 truncate">{it.company}</p>
-                <span className="shrink-0 text-[11px] text-slate-400 tabular-nums">{it.date}</span>
-              </div>
-              <p className="text-[11px] text-slate-400 truncate">
-                {[it.sdr && `booked by ${it.sdr}`, it.ae && `worked by ${it.ae}`].filter(Boolean).join(" · ")}
-              </p>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {ae.rejected === 0 && (
-        <p className="mt-3 text-xs text-slate-500">
-          Nothing the team handed over was turned down in this period.
-        </p>
-      )}
-
-      <p className="mt-3 pt-3 border-t border-slate-100 text-[11px] text-slate-400">
-        {ae.selfDisqualified} closed out before an AE saw them · {ae.noShows} no-show{ae.noShows === 1 ? "" : "s"}
-      </p>
     </div>
   );
 }

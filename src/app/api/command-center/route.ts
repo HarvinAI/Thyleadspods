@@ -453,7 +453,6 @@ export async function GET(req: NextRequest) {
 
   const RANK: Record<CampaignHealth["status"], number> = { critical: 0, warning: 1, healthy: 2 };
   campaigns.sort((a, b) => RANK[a.status] - RANK[b.status] || b.sent - a.sent);
-  const worstCampaign = campaigns.find((c) => c.status !== "healthy") || null;
 
   // --- What the AEs sent back ----------------------------------------------------------
   //
@@ -717,25 +716,36 @@ export async function GET(req: NextRequest) {
       tone: "amber",
       icon: "workload",
       title: `${behind.length} SDR${behind.length === 1 ? "" : "s"} behind on targets`,
-      detail: behind
-        .slice(0, 3)
-        .map((s) => `${s.name} (${s.pace}%)`)
-        .join(", ") + (behind.length > 3 ? `, +${behind.length - 3} more` : "") + ".",
+      detail: "Against the target for the days elapsed in this range.",
+      facts: behind.slice(0, 5).map((s) => `${s.name} — ${s.pace}% of pace`),
       action: { label: "View Workload", href: "/members" },
       severity: 80,
     });
   }
 
-  if (worstCampaign && worstCampaign.reasons.length > 0) {
+  // The campaign summary lives here rather than in a panel of its own: the head of sales
+  // only needs to know about a campaign when something is wrong with it, and that is what
+  // this list is for. Two at most — the third is a report, not an alert.
+  const troubled = campaigns.filter((c) => c.reasons.length > 0).slice(0, 2);
+  for (const c of troubled) {
+    const windowNote = c.windowed ? "" : " (all time)";
     attention.push({
-      id: `campaign-${worstCampaign.id}`,
-      tone: worstCampaign.status === "critical" ? "rose" : "amber",
+      id: `campaign-${c.id}`,
+      tone: c.status === "critical" ? "rose" : "amber",
       icon: "campaign",
-      title: `Campaign: ${worstCampaign.name} underperforming`,
-      // The first reason is the one that set the status, so it is the one worth the row.
-      detail: worstCampaign.reasons[0] + (worstCampaign.reasons.length > 1 ? ` · +${worstCampaign.reasons.length - 1} more` : ""),
-      action: { label: "Investigate", href: worstCampaign.href },
-      severity: worstCampaign.status === "critical" ? 85 : 62,
+      title: `Campaign: ${c.name} underperforming`,
+      detail: [
+        `${campaigns.filter((x) => x.reasons.length > 0).length} of ${campaigns.length} campaigns need attention`,
+        c.owner,
+      ].filter(Boolean).join(" · "),
+      meta: [
+        `${(c.windowed ? c.sent : c.lifetimeSent).toLocaleString()} sent${windowNote}`,
+        `${c.windowed ? c.replyRate : c.lifetimeReplyRate}% reply${windowNote}`,
+        `${c.bounceRate}% bounce (all time)`,
+      ].join(" · "),
+      facts: c.reasons,
+      action: { label: "Investigate", href: c.href },
+      severity: c.status === "critical" ? 85 : 62,
     });
   }
 
@@ -745,9 +755,13 @@ export async function GET(req: NextRequest) {
       tone: "rose",
       icon: "person",
       title: `${ae.rejected} meeting${ae.rejected === 1 ? "" : "s"} rejected by AEs`,
-      detail: ae.topReason
-        ? `Top reason: ${ae.topReason}`
-        : `${ae.rate}% of what the team handed over came back negative.`,
+      detail: ae.topReason ? `Top reason: ${ae.topReason}` : "Handed over, worked, and turned down.",
+      meta: [
+        `${ae.rate}% of handovers`,
+        `${ae.selfDisqualified} closed out before an AE`,
+        `${ae.noShows} no-show${ae.noShows === 1 ? "" : "s"}`,
+      ].join(" · "),
+      facts: ae.items.slice(0, 4).map((i) => [i.company, i.ae && `→ ${i.ae}`].filter(Boolean).join(" ")),
       action: { label: "View Feedback", href: "/master-meetings" },
       severity: 75 + ae.rejected,
     });
@@ -876,11 +890,6 @@ export async function GET(req: NextRequest) {
     insight,
     schedule: schedule.slice(0, 12),
     scheduleNote,
-    campaigns: campaigns.slice(0, 6),
-    campaignNote: campaigns.length === 0
-      ? "No campaigns have run for this team yet."
-      : `${campaigns.filter((c) => c.status !== "healthy").length} of ${campaigns.length} campaigns need attention`,
-    ae,
     signals: {
       highIntent,
       rows: [
