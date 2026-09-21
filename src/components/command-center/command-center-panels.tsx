@@ -173,7 +173,7 @@ const ATTENTION_ICON: Record<AttentionItem["icon"], LucideIcon> = {
 
 export function AttentionPanel({ items, onAction }: { items: AttentionItem[]; onAction: (href: string) => void }) {
   return (
-    <div className={`${CARD} p-5 h-full flex flex-col`}>
+    <div className={`${CARD} p-5 flex flex-col`}>
       <div className="flex items-center gap-3 mb-4">
         <span className="grid place-items-center w-9 h-9 rounded-full bg-rose-500 text-white shadow-sm shadow-rose-200">
           <AlertCircle size={19} />
@@ -195,12 +195,12 @@ export function AttentionPanel({ items, onAction }: { items: AttentionItem[]; on
           </p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {items.map((it) => {
             const tone = TONE[it.tone];
             const Icon = ATTENTION_ICON[it.icon];
             return (
-              <div key={it.id} className={`p-3.5 rounded-xl border ${tone.row}`}>
+              <div key={it.id} className={`p-3 rounded-xl border ${tone.row}`}>
                 <div className="flex items-start gap-3">
                   <span className={`shrink-0 grid place-items-center w-9 h-9 rounded-lg ${tone.tile}`}>
                     <Icon size={16} className={tone.icon} />
@@ -222,14 +222,14 @@ export function AttentionPanel({ items, onAction }: { items: AttentionItem[]; on
                     to live in panels of their own; an alert that only says
                     "underperforming" moves the work rather than doing it. */}
                 {it.meta && (
-                  <p className="mt-2 text-[11.5px] font-medium text-slate-500 tabular-nums">{it.meta}</p>
+                  <p className="mt-1.5 text-[11.5px] font-medium text-slate-500 tabular-nums">{it.meta}</p>
                 )}
                 {it.facts && it.facts.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {it.facts.map((f) => (
                       <span
                         key={f}
-                        className={`px-2 py-1 text-[11px] rounded-md bg-white/80 border ${tone.chip}`}
+                        className={`px-2 py-0.5 text-[11px] rounded-md bg-white/80 border ${tone.chip}`}
                       >
                         {f}
                       </span>
@@ -265,10 +265,10 @@ export function TeamFunnel({
 }) {
   const max = Math.max(1, ...stages.map((s) => s.value));
   return (
-    <div className={`${CARD} p-5 h-full flex flex-col`}>
+    <div className={`${CARD} p-5 flex flex-col`}>
       <PanelHeading title="Team Funnel" sub="Where the period is being won and lost" action={control} />
 
-      <div className="space-y-3.5">
+      <div className="space-y-3">
         {stages.map((s, i) => {
           const width = Math.max(2, Math.round((s.value / max) * 100));
           return (
@@ -299,7 +299,7 @@ export function TeamFunnel({
       </div>
 
       {insight && (
-        <div className={`mt-5 flex items-start gap-3 p-4 rounded-xl border ${insight.dir === "up" ? "bg-emerald-50/70 border-emerald-100" : "bg-amber-50/70 border-amber-100"}`}>
+        <div className={`mt-4 flex items-start gap-3 p-3.5 rounded-xl border ${insight.dir === "up" ? "bg-emerald-50/70 border-emerald-100" : "bg-amber-50/70 border-amber-100"}`}>
           <span className={`shrink-0 grid place-items-center w-9 h-9 rounded-lg ${insight.dir === "up" ? "bg-emerald-100" : "bg-amber-100"}`}>
             {insight.dir === "up"
               ? <TrendingUp size={16} className="text-emerald-600" />
@@ -313,7 +313,7 @@ export function TeamFunnel({
           </div>
         </div>
       )}
-      <p className="mt-3 text-[11px] text-slate-400">Change shown {comparison}.</p>
+      <p className="mt-2.5 text-[11px] text-slate-400">Change shown {comparison}.</p>
     </div>
   );
 }
@@ -343,7 +343,7 @@ export function SchedulePanel({ items, note }: { items: ScheduleItem[]; note: st
           <p className="text-sm text-slate-500">{note}</p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {items.map((it) => {
             const style = SCHEDULE_STYLE[it.kind];
             const Icon = style.icon;
@@ -379,7 +379,7 @@ const SIGNAL_ICON: Record<string, { icon: LucideIcon; fg: string }> = {
 
 export function SignalsPanel({ highIntent, rows, window: days }: { highIntent: number; rows: SignalRow[]; window: number }) {
   return (
-    <div className={`${CARD} p-5 h-full`}>
+    <div className={`${CARD} p-5`}>
       <PanelHeading
         title="Live Signals"
         action={

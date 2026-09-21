@@ -103,7 +103,7 @@ export default function CommandCenter() {
         refreshing={busy}
       />
 
-      <div className="px-8 pt-7 pb-10 space-y-5">
+      <div className="px-8 pt-6 pb-8 space-y-5">
         <div className="flex items-start justify-between gap-8 flex-wrap">
           <div>
             {data?.company && (
@@ -153,9 +153,10 @@ export default function CommandCenter() {
             <KpiRow kpis={data.kpis} comparison={data.range.comparison} />
 
             {/* Three columns, as designed: what needs deciding, where the funnel leaks,
-                and what today looks like. The cards stretch to a shared height rather
-                than ending raggedly — the row reads as one band across the page. */}
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+                and what today looks like. Each card ends where its content ends —
+                stretching them to a shared height is what left a screen of nothing
+                under the funnel and under Live Signals. */}
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
               <AttentionPanel items={data.attention} onAction={onAction} />
               <TeamFunnel
                 stages={data.funnel}
@@ -165,9 +166,7 @@ export default function CommandCenter() {
               />
               <div className="flex flex-col gap-5">
                 <SchedulePanel items={data.schedule} note={data.scheduleNote} />
-                <div className="flex-1">
-                  <SignalsPanel highIntent={data.signals.highIntent} rows={data.signals.rows} window={data.signals.window} />
-                </div>
+                <SignalsPanel highIntent={data.signals.highIntent} rows={data.signals.rows} window={data.signals.window} />
               </div>
             </div>
           </>
