@@ -142,17 +142,25 @@ export async function GET(req: NextRequest) {
   const snapshots = await CampaignSnapshot.find({ projectId: { $in: allProjectIds } })
     .select("dailyReach").limit(500)
     .lean<Array<{ dailyReach?: unknown }>>();
-  const sentByDay = new Map<string, number>();
+  const repliedByDay = new Map<string, number>();
   for (const snap of snapshots) {
     if (!Array.isArray(snap.dailyReach)) continue;
     for (const raw of snap.dailyReach as Array<Record<string, unknown>>) {
       const k = dayKey(String(raw?.date || ""));
-      if (k) sentByDay.set(k, (sentByDay.get(k) || 0) + (Number(raw?.sent) || 0));
+      if (k) repliedByDay.set(k, (repliedByDay.get(k) || 0) + (Number(raw?.replied) || 0));
     }
   }
-  const sentIn = (r: DateRange) => {
+  /**
+   * Replies, not sends.
+   *
+   * A sequence sends the same person three or four times, so meetings-per-send lands at
+   * a fraction of a percent — a number that looks broken and tells nobody anything. A
+   * reply is one person answering once, and "of the people who answered, how many took a
+   * meeting" is the rate a head of sales actually manages.
+   */
+  const repliedIn = (r: DateRange) => {
     let total = 0;
-    for (const [k, v] of sentByDay) if (inRange(k, r)) total += v;
+    for (const [k, v] of repliedByDay) if (inRange(k, r)) total += v;
     return total;
   };
 
@@ -163,7 +171,7 @@ export async function GET(req: NextRequest) {
       to: shiftDay(range.to, -span * back),
     };
     const count = rows.filter((r) => inRange(r.key, window) && isBooked(r)).length;
-    const contacted = sentIn(window);
+    const contacted = repliedIn(window);
     return {
       label: rangeLabel(window.from, window.to),
       booked: count,

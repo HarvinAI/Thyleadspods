@@ -306,6 +306,18 @@ async function seedDataBuilding(projectId: string): Promise<SeedReport> {
   // Roughly 60% verified, so the Verified Database is substantial without being everything.
   const verified = acctRows.filter((_, i) => i % 5 !== 0 && i % 7 !== 0).map((r) => r.domain);
 
+  // Which campaign each account was worked in. Meetings are attributed to campaigns
+  // through their account — with nothing here, every meeting on the Meetings Booked
+  // breakdown files under "not attributed", which is true of the data and useless as a
+  // demo. A third of the book stays out of any campaign, as it would in real life.
+  const CAMPAIGN_MEMBERSHIP: Array<[string, string]> = [
+    ["demo-camp-1", "EMEA Logistics — Q3 Outbound"],
+    ["demo-camp-2", "SaaS Ops Leaders — Founder-led"],
+    ["demo-camp-3", "LinkedIn — Procurement Heads"],
+  ];
+  const campaignFor = (i: number): [string, string] | null =>
+    i % 3 === 2 ? null : CAMPAIGN_MEMBERSHIP[i % CAMPAIGN_MEMBERSHIP.length];
+
   await AccountsSheet.updateOne(
     { projectId },
     {
@@ -385,6 +397,9 @@ async function seedDataBuilding(projectId: string): Promise<SeedReport> {
           verifiedBy: verified.includes(r.domain) ? DEMO_SDR : "",
           importedAt: daysAgo(20 - (i % 15)),
           addedOn: daysAgo(20 - (i % 15)),
+          campaignIds: campaignFor(i) ? [campaignFor(i)![0]] : [],
+          campaignNames: campaignFor(i) ? { [campaignFor(i)![0]]: campaignFor(i)![1] } : {},
+          inCampaignAt: campaignFor(i) ? daysAgo(18 - (i % 12)) : null,
           inSheet: true,
           leadDerived: false,
           syncedAt: new Date(),
