@@ -140,6 +140,10 @@ export type Kpi = {
   delta: Delta;
   /** What this number actually counts, shown on hover. */
   hint: string;
+  /** Where the card takes you — every headline number answers to a screen. */
+  href: string;
+  /** One point per day in the range, for the card's sparkline. Empty when meaningless. */
+  spark: number[];
 };
 
 export type AttentionTone = "rose" | "amber" | "blue" | "emerald";
@@ -176,6 +180,41 @@ export type ScheduleItem = {
 
 export type SignalRow = { key: string; label: string; count: number };
 
+/**
+ * One campaign, and why it is or is not working.
+ *
+ * "Underperforming" on its own sends the head of sales to open the campaign and work it
+ * out themselves, which is the job the screen was supposed to do. So every row carries the
+ * reasons that earned its status, phrased as the thing to go and fix.
+ */
+export type CampaignHealth = {
+  id: string;
+  name: string;
+  owner: string;
+  status: "critical" | "warning" | "healthy";
+  sent: number;
+  replied: number;
+  replyRate: number;
+  prevReplyRate: number | null;
+  bounceRate: number;
+  openRate: number;
+  positive: number;
+  reasons: string[];
+  href: string;
+};
+
+/** What the AEs sent back, and why. */
+export type AeFeedback = {
+  rejected: number;
+  held: number;
+  rate: number;
+  /** Closed out negative without ever being handed to an AE. */
+  selfDisqualified: number;
+  noShows: number;
+  topReason: string;
+  items: Array<{ id: string; company: string; sdr: string; ae: string; reason: string; date: string; href: string }>;
+};
+
 export type CommandCenterPayload = {
   ok: true;
   company: string;
@@ -187,6 +226,9 @@ export type CommandCenterPayload = {
   insight: { headline: string; detail: string; dir: "up" | "down" } | null;
   schedule: ScheduleItem[];
   scheduleNote: string;
+  campaigns: CampaignHealth[];
+  campaignNote: string;
+  ae: AeFeedback;
   signals: { highIntent: number; rows: SignalRow[]; window: number };
   generatedAt: string;
 };

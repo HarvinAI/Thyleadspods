@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronDown, Search, X, Loader2 } from "lucide-react";
+import { CalendarDays, ChevronDown, Loader2, LogOut, RefreshCw, Search, Settings, X } from "lucide-react";
 import NotificationBell from "@/components/notification-bell";
-import { UserAvatar } from "@/components/user-avatar";
 import { useAuth } from "@/lib/auth-context";
 import { RANGE_PRESETS, rangeLabel, type DateRange, type RangePreset } from "@/lib/command-center";
 
@@ -231,23 +231,138 @@ export function RangePicker({
   );
 }
 
+/** The stand-in portrait, for accounts with no photo of their own. */
+const FALLBACK_AVATAR = "/avatar-demo.svg";
+
+const ROLE_LABEL: Record<string, string> = {
+  ent_admin: "Head of Sales",
+  sdr: "SDR",
+  ae: "Account Executive",
+};
+
+/**
+ * The person, and the one thing they need from their own face: a way out.
+ *
+ * A photo rather than initials — a monogram in the corner of a working console reads as a
+ * placeholder somebody forgot to finish. When the account has no picture, the drawn
+ * stand-in is used rather than a stock photograph of someone who does not exist.
+ */
+function ProfileMenu() {
+  const { user, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onDocClick(e: MouseEvent) {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
+    }
+    function onEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onEsc);
+    return () => { document.removeEventListener("mousedown", onDocClick); document.removeEventListener("keydown", onEsc); };
+  }, []);
+
+  const photo = user?.avatarUrl || FALLBACK_AVATAR;
+  const standing = ROLE_LABEL[String(user?.entRole || "")] || "Admin";
+
+  return (
+    <div ref={boxRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="flex items-center gap-1.5 rounded-full p-0.5 pr-1.5 hover:bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C94C1E]/30"
+        title={user?.name || "Account"}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={photo}
+          alt={user?.name || "Profile"}
+          width={36}
+          height={36}
+          referrerPolicy="no-referrer"
+          onError={(e) => { (e.currentTarget as HTMLImageElement).src = FALLBACK_AVATAR; }}
+          className="w-9 h-9 rounded-full object-cover ring-2 ring-white shadow-sm bg-slate-100"
+        />
+        <ChevronDown size={14} className={`text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {open && (
+        <div role="menu" className="absolute right-0 top-full mt-2 w-60 bg-white border border-slate-200 rounded-xl shadow-xl z-40 overflow-hidden">
+          <div className="flex items-center gap-3 px-3.5 py-3 border-b border-slate-100">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={photo}
+              alt=""
+              width={40}
+              height={40}
+              referrerPolicy="no-referrer"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).src = FALLBACK_AVATAR; }}
+              className="w-10 h-10 rounded-full object-cover bg-slate-100"
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-slate-900 truncate">{user?.name || "Account"}</p>
+              <p className="text-xs text-slate-400 truncate">{user?.email}</p>
+            </div>
+          </div>
+          <div className="px-3.5 py-2 border-b border-slate-100">
+            <span className="inline-flex items-center px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded bg-[#C94C1E]/8 text-[#C94C1E]">
+              {standing}
+            </span>
+            {user?.company?.name && <span className="ml-2 text-xs text-slate-400">{user.company.name}</span>}
+          </div>
+          <div className="p-1.5">
+            <Link
+              href="/settings"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2.5 px-2.5 py-2 text-sm text-slate-700 rounded-lg hover:bg-slate-50 transition-colors"
+            >
+              <Settings size={15} className="text-slate-400" /> Settings
+            </Link>
+            <button
+              type="button"
+              onClick={() => { setOpen(false); logout(); }}
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 text-sm font-medium text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
+            >
+              <LogOut size={15} /> Sign out
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function CommandCenterTopBar({
-  preset, range, onRangeChange,
+  preset, range, onRangeChange, onRefresh, refreshing,
 }: {
   preset: RangePreset;
   range: DateRange;
   onRangeChange: (next: { preset: RangePreset; range?: DateRange }) => void;
+  onRefresh: () => void;
+  refreshing: boolean;
 }) {
-  const { user } = useAuth();
   return (
-    <div className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200/80 px-6 py-3">
+    <div className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/70 px-6 py-3">
       <div className="flex items-center gap-4">
         <GlobalSearch />
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex items-center gap-2.5">
           <RangePicker preset={preset} range={range} onChange={onRangeChange} />
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={refreshing}
+            title="Recalculate every number on this page"
+            className="grid place-items-center w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-[#C94C1E] hover:border-slate-300 disabled:opacity-60 transition-colors"
+          >
+            <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
+          </button>
           <NotificationBell />
           <span className="w-px h-7 bg-slate-200" />
-          <UserAvatar src={user?.avatarUrl} name={user?.name} email={user?.email} size={36} />
+          <ProfileMenu />
         </div>
       </div>
     </div>

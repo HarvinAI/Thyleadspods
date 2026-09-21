@@ -19,7 +19,9 @@ import {
   previousRange,
   resolveRange,
   sanitizeRange,
+  type AeFeedback,
   type AttentionItem,
+  type CampaignHealth,
   type CommandCenterPayload,
   type DateRange,
   type Delta,
@@ -63,6 +65,7 @@ type MeetingRow = {
   meetingLink?: string;
   assignedAe?: string;
   assignedAeName?: string;
+  remarks?: string;
 };
 
 type Keyed = MeetingRow & { key: string };
@@ -152,6 +155,18 @@ function proratedTarget(monthly: number, range: DateRange): number {
     cursor = shiftDay(sliceEnd, 1);
   }
   return total;
+}
+
+/** Every day in the range, in order — the x-axis every sparkline is drawn against. */
+function daysOf(range: DateRange): string[] {
+  const out: string[] = [];
+  let cursor = range.from;
+  // Guarded rather than while(true): a malformed range must not spin the request.
+  for (let i = 0; i < 400 && cursor <= range.to; i++) {
+    out.push(cursor);
+    cursor = shiftDay(cursor, 1);
+  }
+  return out;
 }
 
 type Reach = { sent: number; replied: number };
@@ -253,11 +268,12 @@ export async function GET(req: NextRequest) {
       { meetingDate: { $not: /^\d{4}-\d{2}-\d{2}$/ } },
     ],
   })
-    .select("projectId id meetingDate meetingTime meetingStatus contractAmount companyName contactName contactTitle salesRep geo clientName meetingLink assignedAe assignedAeName")
+    .select("projectId id meetingDate meetingTime meetingStatus contractAmount companyName contactName contactTitle salesRep geo clientName meetingLink assignedAe assignedAeName remarks")
     .limit(20000)
     .lean<MeetingRow[]>();
 
   const rows: Keyed[] = meetingDocs.map((r) => ({ ...r, key: dayKey(r.meetingDate) }));
+  const projectById = new Map(projectDocs.map((p) => [String(p.id), p]));
   const now = bucketFor(rows, range);
   const before = bucketFor(rows, prev);
 
@@ -277,30 +293,46 @@ export async function GET(req: NextRequest) {
   // --- Campaign reach (from the worker's snapshots, never from the provider) --------
   const [snapshots, campaignDocs] = await Promise.all([
     CampaignSnapshot.find({ projectId: { $in: allProjectIds } })
-      .select("localId projectId dailyReach")
+      .select("localId projectId dailyReach analytics uniqueReplies positiveReplies")
       .limit(500)
-      .lean<Array<{ localId?: string; projectId?: string; dailyReach?: unknown }>>(),
+      .lean<Array<{ localId?: string; projectId?: string; dailyReach?: unknown; analytics?: Record<string, unknown> | null; uniqueReplies?: number; positiveReplies?: number }>>(),
     ClientCampaign.find({ projectId: { $in: allProjectIds } })
-      .select("id name projectId archived")
+      .select("id name projectId archived owner status")
       .limit(500)
-      .lean<Array<{ id?: string; name?: string; projectId?: string; archived?: boolean }>>(),
+      .lean<Array<{ id?: string; name?: string; projectId?: string; archived?: boolean; owner?: string; status?: string }>>(),
   ]);
-  const campaignName = new Map(campaignDocs.map((c) => [String(c.id || ""), String(c.name || "")]));
+  const campaignMeta = new Map(campaignDocs.map((c) => [String(c.id || ""), c]));
 
   const reachNow: Reach = { sent: 0, replied: 0 };
   const reachPrev: Reach = { sent: 0, replied: 0 };
-  const perCampaign: Array<{ id: string; name: string; projectId: string; now: Reach; prev: Reach }> = [];
-  for (const s of snapshots) {
-    const a = sumReach(s.dailyReach, range);
-    const b = sumReach(s.dailyReach, prev);
+  const perCampaign: Array<{
+    id: string; name: string; owner: string; projectId: string; now: Reach; prev: Reach;
+    lifetimeSent: number; opens: number; bounces: number; unsubs: number; positive: number; replies: number;
+  }> = [];
+  for (const snap of snapshots) {
+    const a = sumReach(snap.dailyReach, range);
+    const b = sumReach(snap.dailyReach, prev);
     reachNow.sent += a.sent; reachNow.replied += a.replied;
     reachPrev.sent += b.sent; reachPrev.replied += b.replied;
+    const id = String(snap.localId || "");
+    const meta = campaignMeta.get(id);
+    const an = (snap.analytics || {}) as Record<string, unknown>;
+    const num = (k: string) => Number(an[k]) || 0;
     perCampaign.push({
-      id: String(s.localId || ""),
-      name: campaignName.get(String(s.localId || "")) || "Campaign",
-      projectId: String(s.projectId || ""),
+      id,
+      name: String(meta?.name || "Campaign"),
+      owner: String(meta?.owner || ""),
+      projectId: String(snap.projectId || ""),
       now: a,
       prev: b,
+      // Sends and replies are windowed from dailyReach; the quality counters below are
+      // lifetime — Smartlead reports them as totals and the UI labels them that way.
+      lifetimeSent: num("sent_count"),
+      opens: num("open_count"),
+      bounces: num("bounce_count"),
+      unsubs: num("unsubscribed_count"),
+      positive: Number(snap.positiveReplies) || 0,
+      replies: Number(snap.uniqueReplies) || num("reply_count"),
     });
   }
 
@@ -340,11 +372,159 @@ export async function GET(req: NextRequest) {
     if (cats.has("scaling") || cats.has("acquisition")) signalCounts.expansion += 1;
   }
 
+  // --- Campaign health, and why ------------------------------------------------------
+  //
+  // A campaign is judged on what it did in THIS window (sends and replies, from the daily
+  // series) and on the quality counters that only exist as lifetime totals (bounces,
+  // opens, unsubscribes). Each failing test contributes the sentence that explains it, so
+  // the row says what to go and fix rather than "underperforming".
+  const campaigns: CampaignHealth[] = perCampaign.map((c) => {
+    const replyRate = pct(c.now.replied, c.now.sent);
+    const prevReplyRate = c.prev.sent >= 50 ? pct(c.prev.replied, c.prev.sent) : null;
+    const bounceRate = pct(c.bounces, c.lifetimeSent);
+    const openRate = pct(c.opens, c.lifetimeSent);
+    const unsubRate = pct(c.unsubs, c.lifetimeSent);
+    const reasons: string[] = [];
+    let status: CampaignHealth["status"] = "healthy";
+
+    if (c.now.sent === 0 && c.lifetimeSent > 0) {
+      reasons.push("No sends in this period — the campaign is idle or paused");
+      status = "warning";
+    }
+    if (c.now.sent >= 200 && c.now.replied === 0) {
+      reasons.push(`No replies from ${c.now.sent.toLocaleString()} sends`);
+      status = "critical";
+    }
+    if (prevReplyRate !== null && prevReplyRate > 0 && c.now.sent >= 200) {
+      const drop = Math.round(((prevReplyRate - replyRate) / prevReplyRate) * 100);
+      if (drop >= 30) {
+        reasons.push(`Reply rate down ${drop}% — ${prevReplyRate}% to ${replyRate}%`);
+        status = "critical";
+      }
+    }
+    if (bounceRate >= 3) {
+      reasons.push(`${bounceRate}% bounce rate — list quality or sender reputation`);
+      status = bounceRate >= 5 ? "critical" : status === "critical" ? status : "warning";
+    }
+    // Opens are only evidence when the campaign tracks them at all; a plain-text
+    // campaign reports zero opens by design and is not therefore undeliverable.
+    if (c.opens > 0 && openRate < 25 && c.lifetimeSent >= 200) {
+      reasons.push(`${openRate}% open rate — subject lines or deliverability`);
+      if (status === "healthy") status = "warning";
+    }
+    if (unsubRate >= 1) {
+      reasons.push(`${unsubRate}% unsubscribing — targeting or message fit`);
+      if (status === "healthy") status = "warning";
+    }
+    if (c.replies >= 10 && pct(c.positive, c.replies) < 20) {
+      reasons.push(`Only ${pct(c.positive, c.replies)}% of replies are positive`);
+      if (status === "healthy") status = "warning";
+    }
+
+    return {
+      id: c.id,
+      name: c.name,
+      owner: c.owner,
+      status,
+      sent: c.now.sent,
+      replied: c.now.replied,
+      replyRate,
+      prevReplyRate,
+      bounceRate,
+      openRate,
+      positive: c.positive,
+      reasons,
+      href: c.projectId ? `/client/${c.projectId}?tab=campaigns` : "/campaigns",
+    };
+  });
+  const RANK: Record<CampaignHealth["status"], number> = { critical: 0, warning: 1, healthy: 2 };
+  campaigns.sort((a, b) => RANK[a.status] - RANK[b.status] || b.sent - a.sent);
+  const worstCampaign = campaigns.find((c) => c.status !== "healthy") || null;
+
+  // --- What the AEs sent back ----------------------------------------------------------
+  //
+  // A rejection is a meeting that was HANDED to an AE and came back negative: the AE
+  // worked it and it did not qualify. A negative meeting nobody was ever assigned to is
+  // the SDR closing out their own row, which is a different fact and counted separately.
+  const rejectedRows = rows.filter(
+    (r) => inRange(r.key, range)
+      && String(r.assignedAe || "").trim()
+      && ["notInterested", "dealLost"].includes(String(r.meetingStatus || "")),
+  );
+  const selfDisqualified = rows.filter(
+    (r) => inRange(r.key, range)
+      && !String(r.assignedAe || "").trim()
+      && ["notInterested", "dealLost"].includes(String(r.meetingStatus || "")),
+  ).length;
+  const reasonTally = new Map<string, number>();
+  for (const r of rejectedRows) {
+    const reason = String(r.remarks || "").trim();
+    if (reason) reasonTally.set(reason, (reasonTally.get(reason) || 0) + 1);
+  }
+  const topReason = Array.from(reasonTally.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+  const ae: AeFeedback = {
+    rejected: rejectedRows.length,
+    held: now.held,
+    rate: pct(rejectedRows.length, now.held + rejectedRows.length),
+    selfDisqualified,
+    noShows: now.noShow,
+    topReason,
+    items: rejectedRows
+      .slice()
+      .sort((a, b) => b.key.localeCompare(a.key))
+      .slice(0, 6)
+      .map((r) => ({
+        id: `${r.projectId}-${r.id}`,
+        company: String(r.companyName || r.contactName || "—"),
+        sdr: String(r.salesRep || projectById.get(r.projectId)?.clientName || ""),
+        ae: String(r.assignedAeName || r.assignedAe || ""),
+        reason: String(r.remarks || "").trim(),
+        date: r.key,
+        href: `/client/${r.projectId}?tab=meetings`,
+      })),
+  };
+
   // --- KPI row ---------------------------------------------------------------------
   const showRate = pct(now.held, now.booked);
   const qualRate = pct(now.qualified, now.held);
   const qualRatePrev = pct(before.qualified, before.held);
   const hasMoney = now.pipelineAmount > 0 || before.pipelineAmount > 0;
+
+  // One point per day, so each headline number carries the shape of how it got there.
+  const days = daysOf(range);
+  const bookedByDay = new Map<string, number>();
+  const heldByDay = new Map<string, number>();
+  const amountByDay = new Map<string, number>();
+  for (const r of rows) {
+    if (!inRange(r.key, range)) continue;
+    const status = String(r.meetingStatus || "");
+    if (status === "pipeline") continue;
+    bookedByDay.set(r.key, (bookedByDay.get(r.key) || 0) + 1);
+    if (countsAsAchieved(status, r.clientName, r.projectId)) {
+      heldByDay.set(r.key, (heldByDay.get(r.key) || 0) + 1);
+    }
+    if (!LOST_STATUSES.has(status)) {
+      amountByDay.set(r.key, (amountByDay.get(r.key) || 0) + (Number(r.contractAmount) || 0));
+    }
+  }
+  const repliedByDay = new Map<string, number>();
+  for (const snap of snapshots) {
+    if (!Array.isArray(snap.dailyReach)) continue;
+    for (const raw of snap.dailyReach as Array<Record<string, unknown>>) {
+      const k = dayKey(String(raw?.date || ""));
+      if (!inRange(k, range)) continue;
+      repliedByDay.set(k, (repliedByDay.get(k) || 0) + (Number(raw?.replied) || 0));
+    }
+  }
+  const series = (m: Map<string, number>) => days.map((d) => m.get(d) || 0);
+  // Attainment climbs through the range rather than bouncing day to day: it is a
+  // cumulative race against a target, and drawing it per-day would say nothing.
+  const heldSeries = series(heldByDay);
+  const attainmentSpark = heldSeries.map((_, i) => {
+    const run = heldSeries.slice(0, i + 1).reduce((a, b) => a + b, 0);
+    const share = targetNow > 0 ? (targetNow * (i + 1)) / days.length : 0;
+    return share > 0 ? Math.round((run / share) * 100) : 0;
+  });
 
   const kpis: Kpi[] = [
     {
@@ -354,6 +534,8 @@ export async function GET(req: NextRequest) {
       sub: `${new Set(sdrProjects.map((p) => (p.clientId || "").trim()).filter(Boolean)).size} territories`,
       delta: joinedInRange > 0 ? { value: joinedInRange, dir: "up", unit: "count" } : null,
       hint: "Active SDR workspaces in this company",
+      href: "/members",
+      spark: [],
     },
     {
       key: "attainment",
@@ -362,6 +544,8 @@ export async function GET(req: NextRequest) {
       sub: `${now.held} of ${Math.round(targetNow)} target`,
       delta: pointDelta(attainNow, attainPrev),
       hint: "Meetings held against the monthly target, scaled to the days in this range",
+      href: "/reports",
+      spark: attainmentSpark,
     },
     {
       key: "booked",
@@ -370,6 +554,8 @@ export async function GET(req: NextRequest) {
       sub: `${sdrCountNow > 0 ? (now.booked / sdrCountNow).toFixed(1) : "0"} per SDR`,
       delta: delta(now.booked, before.booked, "count"),
       hint: "Meetings dated inside this range, pipeline rows excluded",
+      href: "/master-meetings",
+      spark: series(bookedByDay),
     },
     {
       key: "held",
@@ -378,6 +564,8 @@ export async function GET(req: NextRequest) {
       sub: `${showRate}% show rate`,
       delta: delta(now.held, before.held, "count"),
       hint: "Meetings that actually happened",
+      href: "/master-meetings",
+      spark: heldSeries,
     },
     {
       key: "qualified",
@@ -386,6 +574,8 @@ export async function GET(req: NextRequest) {
       sub: `${now.qualified} of ${now.held} held`,
       delta: pointDelta(qualRate, qualRatePrev),
       hint: "Held meetings an AE took on, or that moved to an opportunity or beyond",
+      href: "/master-meetings",
+      spark: [],
     },
     hasMoney
       ? {
@@ -395,6 +585,8 @@ export async function GET(req: NextRequest) {
           sub: "deal value added",
           delta: percentDelta(now.pipelineAmount, before.pipelineAmount),
           hint: "Sum of deal values on meetings in this range, lost ones excluded",
+          href: "/reports",
+          spark: series(amountByDay),
         }
       : {
           key: "pipeline",
@@ -403,6 +595,8 @@ export async function GET(req: NextRequest) {
           sub: `${pct(reachNow.replied, reachNow.sent)}% reply rate`,
           delta: delta(reachNow.replied, reachPrev.replied, "count"),
           hint: "Replies across every campaign in this range — shown here until deal values are recorded",
+          href: "/campaigns",
+          spark: series(repliedByDay),
         },
   ];
 
@@ -464,7 +658,6 @@ export async function GET(req: NextRequest) {
 
   // --- Needs your attention -----------------------------------------------------------
   const attention: AttentionItem[] = [];
-  const projectById = new Map(projectDocs.map((p) => [String(p.id), p]));
 
   // Per-SDR, so the alerts can name the person rather than the team.
   const perSdr = sdrProjects.map((p) => {
@@ -514,26 +707,35 @@ export async function GET(req: NextRequest) {
         .slice(0, 3)
         .map((s) => `${s.name} (${s.pace}%)`)
         .join(", ") + (behind.length > 3 ? `, +${behind.length - 3} more` : "") + ".",
-      action: { label: "View Workload", href: "#team-projects" },
+      action: { label: "View Workload", href: "/members" },
       severity: 80,
     });
   }
 
-  const slipping = perCampaign
-    .filter((c) => c.now.sent >= 200 && c.prev.sent >= 200)
-    .map((c) => ({ ...c, rateNow: pct(c.now.replied, c.now.sent), ratePrev: pct(c.prev.replied, c.prev.sent) }))
-    .filter((c) => c.ratePrev > 0 && (c.ratePrev - c.rateNow) / c.ratePrev >= 0.3)
-    .sort((a, b) => (b.ratePrev - b.rateNow) - (a.ratePrev - a.rateNow))[0];
-  if (slipping) {
-    const drop = Math.round(((slipping.ratePrev - slipping.rateNow) / slipping.ratePrev) * 100);
+  if (worstCampaign && worstCampaign.reasons.length > 0) {
     attention.push({
-      id: `campaign-${slipping.id}`,
-      tone: "rose",
+      id: `campaign-${worstCampaign.id}`,
+      tone: worstCampaign.status === "critical" ? "rose" : "amber",
       icon: "campaign",
-      title: `Campaign: ${slipping.name} underperforming`,
-      detail: `Reply rate down ${drop}% — ${slipping.rateNow}% on ${slipping.now.sent.toLocaleString()} sends this period.`,
-      action: { label: "Investigate", href: slipping.projectId ? `/client/${slipping.projectId}?tab=campaigns` : "/campaigns" },
-      severity: 85,
+      title: `Campaign: ${worstCampaign.name} underperforming`,
+      // The first reason is the one that set the status, so it is the one worth the row.
+      detail: worstCampaign.reasons[0] + (worstCampaign.reasons.length > 1 ? ` · +${worstCampaign.reasons.length - 1} more` : ""),
+      action: { label: "Investigate", href: worstCampaign.href },
+      severity: worstCampaign.status === "critical" ? 85 : 62,
+    });
+  }
+
+  if (ae.rejected > 0) {
+    attention.push({
+      id: "ae-rejections",
+      tone: "rose",
+      icon: "person",
+      title: `${ae.rejected} meeting${ae.rejected === 1 ? "" : "s"} rejected by AEs`,
+      detail: ae.topReason
+        ? `Top reason: ${ae.topReason}`
+        : `${ae.rate}% of what the team handed over came back negative.`,
+      action: { label: "View Feedback", href: "/master-meetings" },
+      severity: 75 + ae.rejected,
     });
   }
 
@@ -557,16 +759,17 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const fellThrough = now.lost;
-  if (fellThrough >= 3) {
+  // No-shows only: the negative outcomes an AE decided on are reported by the row above,
+  // and counting them twice made the panel read as two separate problems.
+  if (now.noShow >= 2) {
     attention.push({
-      id: "fell-through",
-      tone: "rose",
+      id: "no-shows",
+      tone: "amber",
       icon: "calendar",
-      title: `${fellThrough} meetings didn't convert`,
-      detail: `${now.noShow} no-show${now.noShow === 1 ? "" : "s"} and ${fellThrough - now.noShow} marked not interested in this range.`,
-      action: { label: "View Feedback", href: "/master-meetings" },
-      severity: 60 + fellThrough,
+      title: `${now.noShow} meetings were no-shows`,
+      detail: "Prospects who never joined — worth checking confirmations and reminders.",
+      action: { label: "View Meetings", href: "/master-meetings" },
+      severity: 58 + now.noShow,
     });
   }
 
@@ -654,11 +857,16 @@ export async function GET(req: NextRequest) {
       prev,
     },
     kpis,
-    attention: attention.slice(0, 5),
+    attention: attention.slice(0, 6),
     funnel,
     insight,
     schedule: schedule.slice(0, 12),
     scheduleNote,
+    campaigns: campaigns.slice(0, 6),
+    campaignNote: campaigns.length === 0
+      ? "No campaigns have run for this team yet."
+      : `${campaigns.filter((c) => c.status !== "healthy").length} of ${campaigns.length} campaigns need attention`,
+    ae,
     signals: {
       highIntent,
       rows: [

@@ -1,14 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, RefreshCw } from "lucide-react";
-import ProjectTable from "@/components/project-table";
 import { PageLoader } from "@/components/page-loader";
 import CommandCenterTopBar, { RangePicker } from "@/components/command-center/command-center-topbar";
-import { AttentionPanel, KpiRow, SchedulePanel, SignalsPanel, TeamFunnel } from "@/components/command-center/command-center-panels";
+import {
+  AeFeedbackPanel,
+  AttentionPanel,
+  CampaignPanel,
+  KpiRow,
+  SchedulePanel,
+  SignalsPanel,
+  TeamFunnel,
+} from "@/components/command-center/command-center-panels";
 import { useAuth } from "@/lib/auth-context";
-import { dayKeyToDate } from "@/lib/day-key";
 import {
   DEFAULT_PRESET,
   greetingFor,
@@ -25,35 +30,14 @@ import {
  * What they had before was the same table their SDRs see, with four totals on top of it —
  * a list of rows to read down rather than a read on the team. This answers the three
  * questions the job actually starts with: what needs me today, where is the funnel losing
- * people, and what is on my calendar. The team table stays underneath, because the alerts
- * point into it and it is still how you get to one person's book.
+ * people, and what is on my calendar — then, beneath, which campaign is failing and what
+ * the AEs sent back. The roster table is deliberately NOT here: it is the SDR's own view
+ * of their book and it lives one click away under Team.
  *
  * Every number comes from /api/command-center in one pass, so the cards, the funnel and
  * the alerts cannot contradict each other — and the range picker in the header is the one
  * control that moves all of them.
  */
-
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
-
-/** The months the table beneath should show, so it agrees with the range above it. */
-function monthsForRange(range: DateRange): { months: string[]; year: number } {
-  const end = dayKeyToDate(range.to);
-  const year = end.getFullYear();
-  const months: string[] = [];
-  const cursor = dayKeyToDate(range.from);
-  while (cursor <= end) {
-    if (cursor.getFullYear() === year) {
-      const name = MONTHS[cursor.getMonth()];
-      if (!months.includes(name)) months.push(name);
-    }
-    cursor.setMonth(cursor.getMonth() + 1, 1);
-  }
-  if (months.length === 0) months.push(MONTHS[end.getMonth()]);
-  return { months, year };
-}
 
 export default function CommandCenter() {
   const { user } = useAuth();
@@ -100,16 +84,8 @@ export default function CommandCenter() {
     return () => clearInterval(t);
   }, [load]);
 
-  const tableRef = useRef<HTMLDivElement>(null);
-  const onAction = useCallback((href: string) => {
-    if (href.startsWith("#")) {
-      tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
-    router.push(href);
-  }, [router]);
+  const onAction = useCallback((href: string) => router.push(href), [router]);
 
-  const { months, year } = useMemo(() => monthsForRange(range), [range]);
   const greeting = greetingFor();
   const quote = quoteForDay();
   const firstName = data?.person.firstName || (user?.name || "").split(/\s+/)[0] || "there";
@@ -121,12 +97,23 @@ export default function CommandCenter() {
 
   return (
     <div className="min-h-full">
-      <CommandCenterTopBar preset={preset} range={range} onRangeChange={changeRange} />
+      <CommandCenterTopBar
+        preset={preset}
+        range={range}
+        onRangeChange={changeRange}
+        onRefresh={() => void load()}
+        refreshing={busy}
+      />
 
-      <div className="px-8 pt-7 pb-8 space-y-6">
+      <div className="px-8 pt-7 pb-10 space-y-5">
         <div className="flex items-start justify-between gap-8 flex-wrap">
           <div>
-            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">
+            {data?.company && (
+              <p className="text-[11px] font-semibold text-[#C94C1E] tracking-[0.12em] uppercase mb-1.5">
+                {data.company}
+              </p>
+            )}
+            <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">
               {greeting}, {firstName}! <span aria-hidden>👋</span>
             </h1>
             <p className="text-sm text-slate-500 mt-1.5">
@@ -134,7 +121,7 @@ export default function CommandCenter() {
               {preset === "this-week" ? "this week" : `from ${data?.range.label || ""}`}.
             </p>
           </div>
-          <p className="max-w-sm text-right text-sm italic text-slate-400 leading-relaxed">“{quote}”</p>
+          <p className="max-w-sm text-right text-sm italic text-slate-400 leading-relaxed pt-1">“{quote}”</p>
         </div>
 
         {error && (
@@ -180,23 +167,17 @@ export default function CommandCenter() {
                 <SignalsPanel highIntent={data.signals.highIntent} rows={data.signals.rows} window={data.signals.window} />
               </div>
             </div>
+
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
+              <div className="xl:col-span-2">
+                <CampaignPanel campaigns={data.campaigns} note={data.campaignNote} />
+              </div>
+              <AeFeedbackPanel ae={data.ae} />
+            </div>
           </>
         )}
 
-        <div ref={tableRef} id="team-projects" className="scroll-mt-24 space-y-3">
-          <div className="flex items-center justify-end gap-2">
-            <button
-              onClick={() => void load()}
-              disabled={busy}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-60 rounded-lg transition-colors"
-              title="Recalculate every number on this page"
-            >
-              {busy ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
-              {busy ? "Refreshing…" : "Refresh"}
-            </button>
-          </div>
-          <ProjectTable selectedMonths={months} selectedYear={year} />
-        </div>
+
       </div>
     </div>
   );

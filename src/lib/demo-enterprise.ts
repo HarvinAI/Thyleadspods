@@ -398,10 +398,14 @@ async function seedDataBuilding(projectId: string): Promise<SeedReport> {
 
 /** Two email campaigns and one LinkedIn campaign, with the snapshots the detail view reads. */
 async function seedCampaigns(projectId: string): Promise<number> {
+  // One of the three is deliberately in trouble — replies tailing off and a bounce rate
+  // through the roof. A demo where every campaign is healthy shows the head of sales a
+  // Campaign Performance panel that never has anything to say, which is the opposite of
+  // the point: the numbers here are read by the same diagnosis the real ones go through.
   const defs = [
-    { id: "demo-camp-1", sid: 900001, name: "EMEA Logistics — Q3 Outbound", status: "ACTIVE", channel: "email", sent: 6120, opens: 3070, replies: 486, positive: 118 },
-    { id: "demo-camp-2", sid: 900002, name: "SaaS Ops Leaders — Founder-led", status: "ACTIVE", channel: "email", sent: 4380, opens: 2410, replies: 371, positive: 94 },
-    { id: "demo-camp-3", sid: 900003, name: "LinkedIn — Procurement Heads", status: "PAUSED", channel: "linkedin", sent: 2240, opens: 0, replies: 248, positive: 63 },
+    { id: "demo-camp-1", sid: 900001, name: "EMEA Logistics — Q3 Outbound", status: "ACTIVE", channel: "email", sent: 6120, opens: 3070, replies: 486, positive: 118, slump: false },
+    { id: "demo-camp-2", sid: 900002, name: "SaaS Ops Leaders — Founder-led", status: "ACTIVE", channel: "email", sent: 4380, opens: 2410, replies: 371, positive: 41, slump: true },
+    { id: "demo-camp-3", sid: 900003, name: "LinkedIn — Procurement Heads", status: "PAUSED", channel: "linkedin", sent: 2240, opens: 0, replies: 248, positive: 63, slump: false },
   ];
 
   for (const c of defs) {
@@ -441,7 +445,7 @@ async function seedCampaigns(projectId: string): Promise<number> {
             open_count: c.opens,
             reply_count: c.replies,
             click_count: Math.round(c.opens * 0.18),
-            bounce_count: Math.round(c.sent * 0.012),
+            bounce_count: Math.round(c.sent * (c.slump ? 0.054 : 0.012)),
             unsubscribed_count: Math.round(c.sent * 0.004),
           },
           uniqueReplies: c.replies,
@@ -454,7 +458,10 @@ async function seedCampaigns(projectId: string): Promise<number> {
           // carrying only one of them draws a flat line under a healthy curve.
           dailyReach: Array.from({ length: 30 }, (_, d) => {
             const sent = 90 + ((d * 17) % 55);
-            return { date: iso(daysAgo(30 - d)), sent, replied: Math.round(sent * (0.06 + ((d % 5) * 0.008))) };
+            // The slumping campaign held a normal reply rate until the last week, which is
+            // exactly the shape a deliverability problem makes.
+            const rate = c.slump && d >= 23 ? 0.008 : 0.06 + ((d % 5) * 0.008);
+            return { date: iso(daysAgo(30 - d)), sent, replied: Math.round(sent * rate) };
           }),
           /**
            * The steps, and how each one performed.
