@@ -196,6 +196,11 @@ export type CampaignHealth = {
   replied: number;
   replyRate: number;
   prevReplyRate: number | null;
+  /** Totals since the campaign began — the only form the provider reports quality in. */
+  lifetimeSent: number;
+  lifetimeReplyRate: number;
+  /** False when nothing was sent inside the range, so the UI shows lifetime instead. */
+  windowed: boolean;
   bounceRate: number;
   openRate: number;
   positive: number;

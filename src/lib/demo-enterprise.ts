@@ -461,7 +461,7 @@ async function seedCampaigns(projectId: string): Promise<number> {
             // The slumping campaign held a normal reply rate until the last week, which is
             // exactly the shape a deliverability problem makes.
             const rate = c.slump && d >= 23 ? 0.008 : 0.06 + ((d % 5) * 0.008);
-            return { date: iso(daysAgo(30 - d)), sent, replied: Math.round(sent * rate) };
+            return { date: iso(daysAgo(29 - d)), sent, replied: Math.round(sent * rate) };
           }),
           /**
            * The steps, and how each one performed.

@@ -470,16 +470,22 @@ export function CampaignPanel({ campaigns, note }: { campaigns: CampaignHealth[]
                     </div>
                     {c.owner && <p className="text-xs text-slate-400 mt-0.5">{c.owner}</p>}
                   </div>
+                  {/* With nothing sent inside the range the windowed numbers are all
+                      zero, which says less than nothing — so the row falls back to the
+                      campaign's lifetime figures and says that is what they are. */}
                   <div className="shrink-0 flex items-start gap-5">
-                    <Metric value={c.sent.toLocaleString()} label="sent" />
                     <Metric
-                      value={`${c.replyRate}%`}
-                      label="reply"
-                      tone={c.replyRate >= 5 ? "text-emerald-600" : c.sent > 0 ? "text-rose-500" : "text-slate-400"}
+                      value={(c.windowed ? c.sent : c.lifetimeSent).toLocaleString()}
+                      label={c.windowed ? "sent" : "sent · all time"}
+                    />
+                    <Metric
+                      value={`${c.windowed ? c.replyRate : c.lifetimeReplyRate}%`}
+                      label={c.windowed ? "reply" : "reply · all time"}
+                      tone={(c.windowed ? c.replyRate : c.lifetimeReplyRate) >= 5 ? "text-emerald-600" : "text-rose-500"}
                     />
                     <Metric
                       value={`${c.bounceRate}%`}
-                      label="bounce"
+                      label="bounce · all time"
                       tone={c.bounceRate >= 3 ? "text-rose-500" : "text-slate-800"}
                     />
                   </div>
@@ -507,7 +513,7 @@ export function CampaignPanel({ campaigns, note }: { campaigns: CampaignHealth[]
         </div>
       )}
       <p className="mt-3 text-[11px] text-slate-400">
-        Sends and replies are counted in the selected range; bounce and open rates are the campaign&apos;s lifetime totals.
+        Sends and replies are counted in the selected range unless marked all-time; bounce rates are always lifetime totals.
       </p>
     </div>
   );

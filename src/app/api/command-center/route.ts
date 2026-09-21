@@ -378,7 +378,15 @@ export async function GET(req: NextRequest) {
   // series) and on the quality counters that only exist as lifetime totals (bounces,
   // opens, unsubscribes). Each failing test contributes the sentence that explains it, so
   // the row says what to go and fix rather than "underperforming".
-  const campaigns: CampaignHealth[] = perCampaign.map((c) => {
+  //
+  // How much of the range has actually happened matters: on a Monday morning "this week"
+  // is one day old, and calling every campaign idle because it has not sent yet today is
+  // a false alarm dressed as a diagnosis.
+  const elapsedDays = daysInRange(range.from, range.to < today ? range.to : today);
+  const campaigns: CampaignHealth[] = perCampaign
+    // A campaign that has never sent anything is a draft, not a performance problem.
+    .filter((c) => c.lifetimeSent > 0 || c.now.sent > 0 || c.prev.sent > 0)
+    .map((c) => {
     const replyRate = pct(c.now.replied, c.now.sent);
     const prevReplyRate = c.prev.sent >= 50 ? pct(c.prev.replied, c.prev.sent) : null;
     const bounceRate = pct(c.bounces, c.lifetimeSent);
@@ -387,8 +395,10 @@ export async function GET(req: NextRequest) {
     const reasons: string[] = [];
     let status: CampaignHealth["status"] = "healthy";
 
-    if (c.now.sent === 0 && c.lifetimeSent > 0) {
-      reasons.push("No sends in this period — the campaign is idle or paused");
+    // Stalled means it WAS sending and stopped, judged only once the period is old
+    // enough for the silence to mean something.
+    if (c.now.sent === 0 && c.prev.sent > 0 && elapsedDays >= 3) {
+      reasons.push("Sending has stopped — nothing went out this period");
       status = "warning";
     }
     if (c.now.sent >= 200 && c.now.replied === 0) {
@@ -430,6 +440,9 @@ export async function GET(req: NextRequest) {
       replied: c.now.replied,
       replyRate,
       prevReplyRate,
+      lifetimeSent: c.lifetimeSent,
+      lifetimeReplyRate: pct(c.replies, c.lifetimeSent),
+      windowed: c.now.sent > 0,
       bounceRate,
       openRate,
       positive: c.positive,
@@ -437,6 +450,7 @@ export async function GET(req: NextRequest) {
       href: c.projectId ? `/client/${c.projectId}?tab=campaigns` : "/campaigns",
     };
   });
+
   const RANK: Record<CampaignHealth["status"], number> = { critical: 0, warning: 1, healthy: 2 };
   campaigns.sort((a, b) => RANK[a.status] - RANK[b.status] || b.sent - a.sent);
   const worstCampaign = campaigns.find((c) => c.status !== "healthy") || null;
