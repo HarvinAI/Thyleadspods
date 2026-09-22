@@ -3279,15 +3279,44 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       r.replyStatus?.label || "",
     ].filter(Boolean).join(" · ");
 
-    const headerRow = ["Domain", "Company", "Tags", ...columns.map((c) => c.label),
-      ...(hasLeadCounts ? ["Total Leads"] : []), ...(hasFinal ? [isDemoScore ? "Score" : "Final Score"] : []),
+    /**
+     * The table's own columns, not the saved ones.
+     *
+     * `columns` is what the client's sheet was configured with. The table renders
+     * `visibleDynamicCols`, which is that list PLUS every column actually observed in the
+     * rows, in the order the columns were dragged into, minus the ones hidden. For an
+     * upload-only client — no saved configuration at all — the two barely overlap, so a
+     * screen full of data exported as four columns. Reading the same list the table reads
+     * is the only way the file can keep agreeing with it.
+     */
+    const exportCols = visibleDynamicCols;
+    // Fit/Intent/Why New/Reach are rendered as their own columns, from keys the sheet may
+    // not expose as ordinary columns. Added only when the underlying key is not already
+    // being exported above, so a sheet that does carry them is not exported twice.
+    const scoreCols: Array<{ label: string; value: (r: typeof source[number]) => string }> = [];
+    if (hasSubScores) {
+      const shown = new Set(exportCols.map((c) => c.key));
+      const add = (key: string | undefined, label: string, pick: (r: typeof source[number]) => number | null | undefined) => {
+        if (!key || shown.has(key)) return;
+        scoreCols.push({ label, value: (r) => { const v = pick(r); return v != null ? String(v) : ""; } });
+      };
+      add(detected.fitScore, "Fit Score", (r) => r.fitScore);
+      add(detected.intentScore, "Intent Score", (r) => r.intentScore);
+      add(detected.whyNewScore, "Why New Score", (r) => r.whyNewScore);
+      add(detected.reachScore, "Reach Score", (r) => r.reachScore);
+    }
+
+    const headerRow = ["Domain", "Company", "Tags", ...exportCols.map((c) => c.label),
+      ...(hasLeadCounts ? ["Total Leads"] : []), ...scoreCols.map((c) => c.label),
+      ...(hasFinal ? [isDemoScore ? "Score" : "Final Score"] : []),
       "Status", "Date Imported"];
     const dataRows = source.map((r) => [
       r.domain,
       r.company || "",
       (r.tags || []).join(", "),
-      ...columns.map((c) => r.extras?.[c.key] || ""),
+      ...exportCols.map((c) => r.extras?.[c.key] || ""),
       ...(hasLeadCounts ? [String(r.leadCount || 0)] : []),
+      ...scoreCols.map((c) => c.value(r)),
       ...(hasFinal ? [r.finalScore != null ? String(r.finalScore) : ""] : []),
       statusOf(r),
       formatAddedOn(r.addedOn)?.iso || "",
