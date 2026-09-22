@@ -176,7 +176,10 @@ export async function GET(req: NextRequest) {
       label: rangeLabel(window.from, window.to),
       booked: count,
       target: Math.round(sdrProjects.reduce((s, p) => s + proratedTarget(Number(p.monthlyTargetInternal) || 0, window), 0)),
-      conversion: contacted > 0 ? Number(((count / contacted) * 100).toFixed(1)) : 0,
+      // A rate needs a denominator worth dividing by. Thirteen meetings against the
+      // fifteen replies that happen to be on record reads as 87% and is an artefact of
+      // how far back the campaign history goes, not a quarter anyone had.
+      conversion: contacted >= 20 ? Number(((count / contacted) * 100).toFixed(1)) : null,
     };
   });
 

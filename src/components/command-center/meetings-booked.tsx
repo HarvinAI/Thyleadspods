@@ -89,14 +89,19 @@ function TrendChart({ data }: { data: MeetingsBookedPayload["trend"] }) {
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
   const maxBar = Math.max(1, ...data.map((d) => Math.max(d.booked, d.target)));
-  const maxRate = Math.max(1, ...data.map((d) => d.conversion));
+  const maxRate = Math.max(1, ...data.map((d) => d.conversion ?? 0));
   const groupW = plotW / Math.max(1, data.length);
   const barW = Math.min(38, groupW * 0.3);
   const yBar = (v: number) => padT + plotH - (v / maxBar) * plotH;
   const yRate = (v: number) => padT + plotH - (v / (maxRate * 1.4)) * plotH;
   const xOf = (i: number) => padL + groupW * i + groupW / 2;
 
-  const line = data.map((d, i) => `${i === 0 ? "M" : "L"}${xOf(i)} ${yRate(d.conversion).toFixed(1)}`).join(" ");
+  // Windows with too few replies carry no rate, so the line skips them rather than
+  // dropping to the floor and inventing a collapse that never happened.
+  const points = data
+    .map((d, i) => ({ i, rate: d.conversion }))
+    .filter((p): p is { i: number; rate: number } => typeof p.rate === "number");
+  const line = points.map((p, n) => `${n === 0 ? "M" : "L"}${xOf(p.i)} ${yRate(p.rate).toFixed(1)}`).join(" ");
 
   return (
     <div className="w-full overflow-x-auto">
@@ -124,10 +129,10 @@ function TrendChart({ data }: { data: MeetingsBookedPayload["trend"] }) {
         })}
 
         <path d={line} fill="none" stroke="#0f172a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        {data.map((d, i) => (
-          <g key={`p-${d.label}`}>
-            <circle cx={xOf(i)} cy={yRate(d.conversion)} r="4" fill="#0f172a" />
-            <text x={xOf(i) + 10} y={yRate(d.conversion) + 4} className="fill-slate-600 font-semibold" fontSize="10">{d.conversion}%</text>
+        {points.map((p) => (
+          <g key={`p-${p.i}`}>
+            <circle cx={xOf(p.i)} cy={yRate(p.rate)} r="4" fill="#0f172a" />
+            <text x={xOf(p.i) + 10} y={yRate(p.rate) + 4} className="fill-slate-600 font-semibold" fontSize="10">{p.rate}%</text>
           </g>
         ))}
       </svg>

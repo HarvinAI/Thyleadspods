@@ -334,7 +334,8 @@ export type MeetingsBookedPayload = {
   company: string;
   range: DateRange & { label: string; preset: RangePreset; comparison: string; prev: DateRange };
   kpis: Kpi[];
-  trend: Array<{ label: string; booked: number; target: number; conversion: number }>;
+  /** `conversion` is null when too few people replied in that window to make a rate. */
+  trend: Array<{ label: string; booked: number; target: number; conversion: number | null }>;
   insights: Array<{ tone: "up" | "down" | "idea"; title: string; detail: string }>;
   bySdr: Array<{
     id: string; name: string; initials: string; region: string;
