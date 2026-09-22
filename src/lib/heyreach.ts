@@ -1,3 +1,5 @@
+import { wrap } from "@/lib/server-cache";
+
 const BASE = "https://api.heyreach.io/api/public";
 const KEY = process.env.HEYREACH_API_KEY || "";
 
@@ -165,16 +167,139 @@ export async function heyreachCampaignLeads(campaignId: number, offset = 0, limi
   }
 }
 
-export async function heyreachConversationsFor(campaignIds: number[], offset = 0, limit = 50): Promise<{ items: Array<Record<string, unknown>>; totalCount: number }> {
-  if (!KEY) return { items: [], totalCount: 0 };
-  try {
-    const filters = campaignIds.length > 0 ? { campaignIds } : {};
+/** Every conversation in the workspace, paged, newest first as HeyReach returns them. */
+async function heyreachAllConversations(max = 400): Promise<Array<Record<string, unknown>>> {
+  if (!KEY) return [];
+  const out: Array<Record<string, unknown>> = [];
+  for (let page = 0; page * 100 < max; page++) {
     const data = await withTimeout(
-      hr<{ items?: Array<Record<string, unknown>>; totalCount?: number }>("/inbox/GetConversationsV2", { method: "POST", body: { filters, offset, limit } }),
+      hr<{ items?: Array<Record<string, unknown>> }>("/inbox/GetConversationsV2", {
+        method: "POST",
+        body: { offset: page * 100, limit: 100 },
+      }),
       12_000,
-      { items: [], totalCount: 0 },
-    );
-    return { items: Array.isArray(data.items) ? data.items : [], totalCount: data.totalCount || 0 };
+      { items: [] },
+    ).catch(() => ({ items: [] as Array<Record<string, unknown>> }));
+    const items = Array.isArray(data.items) ? data.items : [];
+    out.push(...items);
+    if (items.length < 100) break;
+  }
+  return out;
+}
+
+/**
+ * Which campaigns a conversation says it belongs to.
+ *
+ * HeyReach does not put a campaign on the conversation itself. The attribution it does
+ * carry is on the lead: an auto-tag naming the campaign that earned the tag. So that is
+ * where this looks, with the top-level fields checked first in case a future payload
+ * starts carrying them.
+ */
+export function conversationCampaignIds(convo: Record<string, unknown>): number[] {
+  const out = new Set<number>();
+  const push = (v: unknown) => {
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) out.add(n);
+  };
+  push(convo.campaignId);
+  if (Array.isArray(convo.campaignIds)) for (const v of convo.campaignIds) push(v);
+  const profile = (convo.correspondentProfile || {}) as Record<string, unknown>;
+  for (const key of ["autoTags", "tags"]) {
+    const tags = profile[key];
+    if (!Array.isArray(tags)) continue;
+    for (const t of tags) push((t as Record<string, unknown>)?.campaignId);
+  }
+  return Array.from(out);
+}
+
+/** The LinkedIn account the conversation happened on — i.e. which of our senders. */
+export function conversationAccountId(convo: Record<string, unknown>): number | null {
+  const direct = Number(convo.linkedInAccountId ?? convo.linkedinAccountId);
+  if (Number.isFinite(direct) && direct > 0) return direct;
+  const acct = (convo.linkedInAccount || convo.linkedinAccount || {}) as Record<string, unknown>;
+  const nested = Number(acct.id);
+  return Number.isFinite(nested) && nested > 0 ? nested : null;
+}
+
+export type ConversationScope = {
+  /** The campaigns whose conversations are wanted. */
+  campaignIds: number[];
+  /**
+   * Campaigns that belong to somebody else. Their sender accounts are excluded from the
+   * fallback below, so one client's replies can never surface in another's inbox.
+   *
+   * Left out, EVERY other campaign counts as foreign. That is the strict reading, and the
+   * right default for a caller that cannot tell which campaigns share an owner — a caller
+   * that can (the client inbox knows the mappings) should pass the list, or campaigns
+   * nobody has claimed would disqualify their own client's senders.
+   */
+  foreignCampaignIds?: number[];
+  /** Fall back to sender-account attribution for untagged conversations (default true). */
+  senderFallback?: boolean;
+};
+
+/**
+ * A client's LinkedIn conversations.
+ *
+ * HeyReach's own `filters.campaignIds` on GetConversationsV2 returns an empty list for
+ * every campaign we have tried, including ones with replies sitting in the workspace —
+ * so a client with four genuine replies saw "No replies yet." Asking the provider to do
+ * the filtering is therefore not an option; the attribution happens here.
+ *
+ * A conversation is this client's when either:
+ *   - the lead carries an auto-tag naming one of their campaigns (exact, and it wins
+ *     outright — a tag naming somebody else's campaign excludes the conversation), or
+ *   - it happened on a LinkedIn account that only their campaigns send from. Most
+ *     conversations are never auto-tagged (a tag is applied when HeyReach classifies a
+ *     reply), so without this fallback the inbox would still be nearly empty. Senders
+ *     shared with another client's campaigns are excluded from it, because then the
+ *     account no longer identifies whose conversation this is.
+ */
+export async function heyreachConversationsFor(
+  scope: number[] | ConversationScope,
+  offset = 0,
+  limit = 50,
+): Promise<{ items: Array<Record<string, unknown>>; totalCount: number }> {
+  if (!KEY) return { items: [], totalCount: 0 };
+  const { campaignIds, foreignCampaignIds, senderFallback = true } = Array.isArray(scope)
+    ? ({ campaignIds: scope } as ConversationScope)
+    : scope;
+  if (campaignIds.length === 0) return { items: [], totalCount: 0 };
+
+  try {
+    const mineCampaigns = new Set(campaignIds);
+    const foreignCampaigns = foreignCampaignIds
+      ? new Set(foreignCampaignIds.filter((id) => !mineCampaigns.has(id)))
+      : null;
+
+    const [campaigns, convos] = await Promise.all([
+      senderFallback
+        ? wrap("heyreach-all-campaigns", 60_000, () => heyreachAllCampaigns())
+        : Promise.resolve([] as HeyreachCampaign[]),
+      wrap("heyreach-conversations-all", 30_000, () => heyreachAllConversations()),
+    ]);
+
+    const mineSenders = new Set<number>();
+    const foreignSenders = new Set<number>();
+    for (const c of campaigns) {
+      const accounts = Array.isArray(c.campaignAccountIds) ? c.campaignAccountIds : [];
+      const isMine = mineCampaigns.has(c.id);
+      const isForeign = !isMine && (foreignCampaigns ? foreignCampaigns.has(c.id) : true);
+      if (!isMine && !isForeign) continue;
+      const bucket = isMine ? mineSenders : foreignSenders;
+      for (const a of accounts) if (Number.isFinite(a)) bucket.add(Number(a));
+    }
+    for (const a of foreignSenders) mineSenders.delete(a);
+
+    const items = convos.filter((c) => {
+      const tagged = conversationCampaignIds(c);
+      if (tagged.length > 0) return tagged.some((id) => mineCampaigns.has(id));
+      if (!senderFallback) return false;
+      const acct = conversationAccountId(c);
+      return acct !== null && mineSenders.has(acct);
+    });
+
+    return { items: items.slice(offset, offset + limit), totalCount: items.length };
   } catch {
     return { items: [], totalCount: 0 };
   }
