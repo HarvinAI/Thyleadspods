@@ -18,11 +18,27 @@ const normLabel = (s: string): string =>
  * uploaded file happened to carry that exact header. Selecting a column is a statement
  * about the shape of the data, so it has to define the table too.
  */
+/**
+ * Every key the Required Format says is not part of this client's table.
+ *
+ * There are two ways to say it and both mean the same thing here. Unticking a column
+ * leaves it in the format as unwanted (`templateExcluded*Cols`); deleting one removes it
+ * from the format altogether (`templateDeleted*Cols`). Only the first was ever consulted,
+ * so a DELETED column was regenerated from the client preset on every read and arrived at
+ * the table with nothing mapped to it — Akamai deleted eighteen and saw all eighteen come
+ * back, each labelled "unmapped", asking to be fixed by renaming a sheet header for a
+ * column they had thrown away.
+ */
 export async function excludedFormatKeys(projectId: string, kind: "leads" | "accounts"): Promise<Set<string>> {
   const acc = await AccountsSheet.findOne({ projectId })
-    .select("templateExcludedLeadsCols templateExcludedAccountsCols")
-    .lean<{ templateExcludedLeadsCols?: string[]; templateExcludedAccountsCols?: string[] } | null>();
-  const raw = (kind === "leads" ? acc?.templateExcludedLeadsCols : acc?.templateExcludedAccountsCols) || [];
+    .select("templateExcludedLeadsCols templateExcludedAccountsCols templateDeletedLeadsCols templateDeletedAccountsCols")
+    .lean<{
+      templateExcludedLeadsCols?: string[]; templateExcludedAccountsCols?: string[];
+      templateDeletedLeadsCols?: string[]; templateDeletedAccountsCols?: string[];
+    } | null>();
+  const raw = kind === "leads"
+    ? [...(acc?.templateExcludedLeadsCols || []), ...(acc?.templateDeletedLeadsCols || [])]
+    : [...(acc?.templateExcludedAccountsCols || []), ...(acc?.templateDeletedAccountsCols || [])];
   return new Set(raw.map((k) => String(k || "").trim()).filter(Boolean));
 }
 
@@ -43,13 +59,17 @@ export function dropExcludedColumns<T extends { key: string; label?: string }>(c
 
 export async function requiredFormatLeadColumns(projectId: string, clientName: string): Promise<Col[]> {
   const [acc, leadCfg] = await Promise.all([
-    AccountsSheet.findOne({ projectId }).select("templateExcludedLeadsCols")
-      .lean<{ templateExcludedLeadsCols?: string[] } | null>(),
+    AccountsSheet.findOne({ projectId }).select("templateExcludedLeadsCols templateDeletedLeadsCols")
+      .lean<{ templateExcludedLeadsCols?: string[]; templateDeletedLeadsCols?: string[] } | null>(),
     LeadsSheet.findOne({ projectId }).select("templateCustomLeadsCols")
       .lean<{ templateCustomLeadsCols?: Array<{ key?: string; label?: string }> } | null>(),
   ]);
 
-  const excluded = new Set((acc?.templateExcludedLeadsCols || []).map(String));
+  // Unticked and deleted both mean "not part of this table" — see excludedFormatKeys.
+  const excluded = new Set([
+    ...(acc?.templateExcludedLeadsCols || []),
+    ...(acc?.templateDeletedLeadsCols || []),
+  ].map(String));
   const out: Col[] = [];
   for (const p of presetColumns(clientName, "leads").columns) {
     if (excluded.has(p.key)) continue;
@@ -106,15 +126,23 @@ export function mergeFormatIntoColumns(stored: Col[], format: Col[]): Col[] {
 export async function requiredFormatColumns(projectId: string, clientName: string, kind: "leads" | "accounts"): Promise<Col[]> {
   const [acc, leadCfg] = await Promise.all([
     AccountsSheet.findOne({ projectId })
-      .select("templateExcludedLeadsCols templateExcludedAccountsCols templateCustomAccountsCols")
-      .lean<{ templateExcludedLeadsCols?: string[]; templateExcludedAccountsCols?: string[]; templateCustomAccountsCols?: Array<{ key?: string; label?: string }> } | null>(),
+      .select("templateExcludedLeadsCols templateExcludedAccountsCols templateDeletedLeadsCols templateDeletedAccountsCols templateCustomAccountsCols")
+      .lean<{
+        templateExcludedLeadsCols?: string[]; templateExcludedAccountsCols?: string[];
+        templateDeletedLeadsCols?: string[]; templateDeletedAccountsCols?: string[];
+        templateCustomAccountsCols?: Array<{ key?: string; label?: string }>;
+      } | null>(),
     kind === "leads"
       ? LeadsSheet.findOne({ projectId }).select("templateCustomLeadsCols")
           .lean<{ templateCustomLeadsCols?: Array<{ key?: string; label?: string }> } | null>()
       : Promise.resolve(null),
   ]);
 
-  const excluded = new Set(((kind === "leads" ? acc?.templateExcludedLeadsCols : acc?.templateExcludedAccountsCols) || []).map(String));
+  // Unticked and deleted both mean "not part of this table" — see excludedFormatKeys.
+  const excluded = new Set((kind === "leads"
+    ? [...(acc?.templateExcludedLeadsCols || []), ...(acc?.templateDeletedLeadsCols || [])]
+    : [...(acc?.templateExcludedAccountsCols || []), ...(acc?.templateDeletedAccountsCols || [])]
+  ).map(String));
   const custom = (kind === "leads" ? leadCfg?.templateCustomLeadsCols : acc?.templateCustomAccountsCols) || [];
 
   const out: Col[] = [];
