@@ -3724,12 +3724,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                 when Net New does. */}
             <StatCard label="Total Accounts" value={everyAccount} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
             <StatCard label="Net New Accounts" value={stats.netNew} sub={stats.verified > 0 ? `${stats.verified.toLocaleString()} verified` : ""} pct={everyAccount ? Math.round((stats.netNew / everyAccount) * 100) : 0} accent="amber" icon={Sparkles} active={statusFilter === "net_new"} onClick={() => setStatusFilter(statusFilter === "net_new" ? "all" : "net_new")} />
-            {/* The count of DNC ACCOUNTS, like every other bucket here — not the size of the
-                uploaded DNC list, which is a different thing and usually much larger. Most
-                domains on a DNC list were never imported as accounts, so there is no row to
-                show or select for them: this card read 2,172 while the table it opened held
-                558, next to a percentage calculated from the 558. The list size stays, as
-                the subtitle, where it explains the gap instead of hiding it. */}
             {/*
               Counts the whole do-not-contact list, not only the part of it we happen to
               hold accounts for: clicking it now lists every name, and the number and the
