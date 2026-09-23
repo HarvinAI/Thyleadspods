@@ -312,8 +312,15 @@ export default function CampaignDetails({
     // card to it, and so cost the real one both its sequence and its place in the list.
     // The builder is Smartlead-shaped; for anything else, open the campaign itself.
     if (!c.smartleadCampaignId && c.activeProvider && c.providerExternalId) {
-      if (onOpenCampaign) onOpenCampaign(null, c.id);
-      else router.push(`/client/${projectId}/campaigns/${encodeURIComponent(c.id)}`);
+      openConfirm({
+        title: `"${c.name}" is already running`,
+        description: "It was built and launched on a connected sending platform, so the builder here can't edit it — publishing it again would create a duplicate. Open it to see its leads, sequence, mailboxes and schedule; changes made where it runs sync back within ten minutes.",
+        confirmLabel: "Open campaign",
+        onConfirm: () => {
+          if (onOpenCampaign) onOpenCampaign(null, c.id);
+          else router.push(`/client/${projectId}/campaigns/${encodeURIComponent(c.id)}`);
+        },
+      });
       return;
     }
     setCreating(true);

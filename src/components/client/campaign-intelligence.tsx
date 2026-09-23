@@ -245,15 +245,7 @@ export default function CampaignIntelligence({
         const res = await fetch(`/api/smartlead/campaigns/${Number(slCampaignId)}/sequences?actor=${encodeURIComponent(user?.email || "")}`, { cache: "no-store" });
         const data = await res.json();
         if (cancelled || !res.ok) return;
-        const raw: Array<Record<string, unknown>> = Array.isArray(data.sequences) ? data.sequences : [];
-        const mapped: SeqStep[] = raw.map((s, i) => {
-          const variants = (s.sequence_variants || s.seq_variants) as Array<{ subject?: string; email_body?: string }> | undefined;
-          const v = Array.isArray(variants) ? variants[0] : undefined;
-          const dd = s.seq_delay_details as { delay_in_days?: number; delayInDays?: number } | undefined;
-          const delay = dd?.delay_in_days ?? dd?.delayInDays ?? 0;
-          return { step: Number(s.seq_number) || i + 1, delayDays: Number(delay) || 0, subject: String(v?.subject ?? s.subject ?? "").trim(), body: String(v?.email_body ?? s.email_body ?? "").trim() };
-        }).sort((a, b) => a.step - b.step);
-        setLiveSeq(mapped);
+        setLiveSeq(toSeqSteps(Array.isArray(data.sequences) ? data.sequences : []));
       } catch { /* keep snapshot fallback */ }
     })();
     return () => { cancelled = true; };
@@ -397,7 +389,7 @@ export default function CampaignIntelligence({
       ) : tab === "analytics" ? (
         <AnalyticsTab seqData={seqData} seqLoading={seqLoading} trend={detail?.derived.trend} analytics={{ sent, uniqueOpens, uniqueReplies, positive, bounces, total }} />
       ) : tab === "templates" ? (
-        <TemplatesTab sequences={(liveSeq && liveSeq.length ? liveSeq : (detail?.smartleadSequences as SeqStep[] | undefined)) || []} fallback={resolvedCampaign.sequenceSteps || []} syncing={!!detail?.syncing && !liveSeq} />
+        <TemplatesTab sequences={(liveSeq && liveSeq.length ? liveSeq : toSeqSteps((detail?.smartleadSequences as Array<Record<string, unknown>> | undefined) || [])) || []} fallback={resolvedCampaign.sequenceSteps || []} syncing={!!detail?.syncing && !liveSeq} />
       ) : tab === "leads" ? (
         <LeadListTab
           audience={audience}
@@ -907,6 +899,30 @@ function SequencesTab({ campaign }: { campaign: LocalCampaign }) {
       )}
     </div>
   );
+}
+
+/**
+ * A stored sequence, in the shape the Templates tab renders.
+ *
+ * The snapshot keeps a sequence the way the provider hands it over — `seq_number`,
+ * `email_body`, copy nested in variants — not as {step, subject, body}. Casting one to
+ * the other type-checks and then renders "STEP" with no number and "No body.", which is
+ * exactly what an Instantly campaign showed: it has no Smartlead id, so the live fetch
+ * that used to do this mapping never ran and the raw cast was all that was left.
+ */
+function toSeqSteps(raw: Array<Record<string, unknown>>): SeqStep[] {
+  return raw.map((s, i) => {
+    const variants = (s.sequence_variants || s.seq_variants) as Array<{ subject?: string; email_body?: string }> | undefined;
+    const v = Array.isArray(variants) ? variants[0] : undefined;
+    const dd = s.seq_delay_details as { delay_in_days?: number; delayInDays?: number } | undefined;
+    const delay = dd?.delay_in_days ?? dd?.delayInDays ?? 0;
+    return {
+      step: Number(s.seq_number ?? s.step) || i + 1,
+      delayDays: Number(delay) || Number(s.delayDays) || 0,
+      subject: String(v?.subject ?? s.subject ?? "").trim(),
+      body: String(v?.email_body ?? s.email_body ?? s.body ?? "").trim(),
+    };
+  }).sort((a, b) => a.step - b.step);
 }
 
 // ── Templates: the actual email templates running in the campaign ──
