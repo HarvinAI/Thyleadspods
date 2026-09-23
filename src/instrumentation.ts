@@ -12,6 +12,10 @@ export async function register() {
   await import("@/lib/scheduled-send");
   const { startCampaignBackgroundSync } = await import("@/lib/campaign-sync");
   startCampaignBackgroundSync();
+  // The same job for campaigns that run on Instantly rather than Smartlead. Separate
+  // loop, same destination: both write the one CampaignSnapshot every screen reads.
+  const { startInstantlyBackgroundSync } = await import("@/lib/provider-campaign-sync");
+  startInstantlyBackgroundSync();
   // The autodial loop: places a call, waits for it to land, waits the gap, dials on.
   // Worker-only for the same reason as the rest — a dial loop outlives any request.
   const { startAutodialEngine } = await import("@/lib/autodial");

@@ -26,6 +26,7 @@ import {
   KeyRound,
   CalendarClock,
   Phone,
+  Activity,
 } from "lucide-react";
 import { UserAvatar } from "@/components/user-avatar";
 import { usePods } from "@/lib/pod-context";
@@ -103,9 +104,14 @@ export default function Sidebar() {
     { key: "organizations", href: "/organizations", icon: Users, label: "Organizations", exact: false, roles: ["superadmin", "admin"] },
     { key: "members", href: "/members", icon: Shield, label: "Members", exact: false, roles: ["superadmin"] },
     { key: "access", href: "/access", icon: KeyRound, label: "Access Control", exact: false, roles: ["superadmin"] },
+    // Which platform each campaign runs on, and whether that platform is answering.
+    { key: "execution", href: "/execution", icon: Activity, label: "Execution Health", exact: false, roles: ["superadmin"] },
   ];
   const navItems = NAV_CATALOG.filter((it) => {
     if (it.key === "access") return isSuperadmin;
+    // Not a granted tab — it is the operator's view of the sending platforms, and a tab
+    // grant that predates it would otherwise hide it from the person who needs it.
+    if (it.key === "execution") return isSuperadmin;
     if (Array.isArray(accessTabs)) return accessTabs.includes(it.key);
     return it.roles.includes(role);
   });

@@ -47,6 +47,16 @@ const ClientCampaignSchema = new Schema({
   createdBy: { type: String, default: "" },
   archived: { type: Boolean, default: false },
   tags: { type: [String], default: [] },
+  /**
+   * Where this campaign actually runs, when it is not the legacy Smartlead column.
+   *
+   * `activeProvider` + `providerExternalId` are the campaign's own answer; the
+   * ExecutionBinding rows are the engine's. They are kept in step by the engine and read
+   * in that order by activeBindingFor(), so a campaign adopted from a provider dashboard
+   * and one published from here look identical to everything downstream.
+   */
+  activeProvider: { type: String, default: "" },
+  providerExternalId: { type: String, default: "", index: true },
 }, { strict: false, timestamps: true });
 
 ClientCampaignSchema.index({ projectId: 1, archived: 1 });
