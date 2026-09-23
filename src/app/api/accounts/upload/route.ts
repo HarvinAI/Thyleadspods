@@ -152,8 +152,20 @@ export async function POST(req: NextRequest) {
   }
 
   const parsed: { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> }[] = [];
-  const seen = new Set<string>();
   let skippedNoDomain = 0;
+  /**
+   * Two rows for one website are one account, and the second row is not rubbish.
+   *
+   * The file is collapsed by domain BEFORE anything is judged, filling blanks from the
+   * later rows rather than dropping them: a sheet that lists a company twice, once with
+   * the employee count and once with the LinkedIn URL, now yields one complete account
+   * instead of the first row and a silent discard. The count is reported either way —
+   * "66 rows in, 40 accounts out" with nothing said about the other 26 is what made this
+   * look like data loss.
+   */
+  const byDomain = new Map<string, { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> }>();
+  let duplicateInFile = 0;
+  const duplicateSample: Array<{ company: string; domain: string }> = [];
   // Admin-defined mandatory columns: rows missing ANY of them are rejected (not
   // uploaded). A mandatory column's value = the row's domain/company (system) or
   // its extras[key]. rejectedSample surfaces the first few in the UI.
@@ -173,12 +185,28 @@ export async function POST(req: NextRequest) {
     const rawDomain = String(r[domainCol] ?? "").trim();
     const domain = normalizeDomain(rawDomain);
     if (!domain) { skippedNoDomain++; continue; }
-    if (seen.has(domain)) continue;
-    seen.add(domain);
 
     const company = companyCol ? String(r[companyCol] ?? "").trim() : "";
     const extras = extractExtras(r, resolvedCols);
     const rawExtras = buildRawExtras(r, headers);
+
+    const already = byDomain.get(domain);
+    if (already) {
+      duplicateInFile++;
+      if (duplicateSample.length < 20) duplicateSample.push({ company: company || already.company || domain, domain });
+      if (!already.company && company) already.company = company;
+      for (const [k, v] of Object.entries(extras)) if (v && !already.extras[k]) already.extras[k] = v;
+      for (const [k, v] of Object.entries(rawExtras)) if (v && !already.rawExtras[k]) already.rawExtras[k] = v;
+      continue;
+    }
+    byDomain.set(domain, { domain, company, dnc: false, rootKey: rootKeyFor(domain), extras, rawExtras });
+  }
+
+  // Judged once per account, after the file's own duplicates have been folded together —
+  // so two half-filled rows for one company can complete each other instead of both
+  // being rejected for a column the other one had.
+  for (const row of byDomain.values()) {
+    const { domain, company, extras } = row;
 
     if (enforceKeys.length > 0) {
       const valueFor = (k: string): string => k === "domain" ? domain : k === "company" ? company : String(extras[k] ?? "").trim();
@@ -192,7 +220,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    parsed.push({ domain, company, dnc: false, rootKey: rootKeyFor(domain), extras, rawExtras });
+    parsed.push(row);
   }
 
   const uniqueDomains = new Set(parsed.map((r) => r.rootKey)).size;
@@ -210,9 +238,38 @@ export async function POST(req: NextRequest) {
     const key = accountKeyFor(r.domain, r.company);
     if (key) mergedMap.set(key, r);
   }
+  // How many of the uploaded accounts the project already had. This is the number the
+  // import screen was missing: a 66-row sheet that adds 40 accounts has not lost 26 of
+  // them, it has recognised 26 companies it already knew — but saying nothing made the
+  // two indistinguishable.
+  const keysBefore = new Set(mergedMap.keys());
+  let alreadyExisted = 0;
+  let newlyAdded = 0;
   for (const r of parsed) {
     const key = accountKeyFor(r.domain, r.company);
-    if (key) mergedMap.set(key, r);
+    if (!key) continue;
+    const prior = mergedMap.get(key);
+    if (prior && keysBefore.has(key)) {
+      alreadyExisted++;
+      /**
+       * An upload UPDATES the account it matched; it does not replace it.
+       *
+       * Replacing meant re-uploading a narrower sheet — say a list of domains and
+       * employee counts — silently emptied every other column on the accounts it
+       * touched. A blank cell in the new file is the absence of information, not an
+       * instruction to forget what we already had.
+       */
+      mergedMap.set(key, {
+        ...prior,
+        company: r.company || prior.company || "",
+        rootKey: r.rootKey || prior.rootKey,
+        extras: { ...(prior.extras || {}), ...Object.fromEntries(Object.entries(r.extras || {}).filter(([, v]) => String(v ?? "").trim())) },
+        rawExtras: { ...(prior.rawExtras || {}), ...Object.fromEntries(Object.entries(r.rawExtras || {}).filter(([, v]) => String(v ?? "").trim())) },
+      });
+      continue;
+    }
+    newlyAdded++;
+    mergedMap.set(key, r);
   }
   let mergedRows = Array.from(mergedMap.values());
   if (enforceKeys.length > 0) {
@@ -286,6 +343,14 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
+    // Every row in the file lands in exactly one of these, and they add up to rowsInFile:
+    // added + updated + duplicateInFile + skippedNoDomain + rejectedMandatory.
+    rowsInFile: rawRows.length,
+    added: newlyAdded,
+    alreadyExisted,
+    duplicateInFile,
+    duplicateSample,
+    totalAccounts: mergedRows.length,
     uploaded: parsed.length,
     uniqueDomains,
     skippedNoDomain,
