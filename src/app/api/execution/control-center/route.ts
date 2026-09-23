@@ -46,8 +46,13 @@ export async function GET(req: NextRequest) {
     })
       .sort({ updatedAt: -1 }).limit(50)
       .lean<Array<{ harvinId: string; projectId?: string; provider: string; externalId?: string; desiredStatus?: string; providerStatus?: string; syncStatus?: string; lastError?: string; lastVerifiedAt?: Date }>>(),
-    ExecutionAudit.find({}).sort({ at: -1 }).limit(40)
-      .lean<Array<{ harvinId: string; actorEmail?: string; action: string; provider?: string; requestedState?: string; observedState?: string; outcome: string; attempt?: number; error?: string; at: Date }>>(),
+    // Execution audit, not every audit row ever written. More than half of the most
+    // recent entries were workspace and company bookkeeping — `enterWorkspace`,
+    // `deleteCompany` — from a feature that no longer exists, carrying an `ent_` id no
+    // campaign lookup can name. They pushed the actual provider actions off the page.
+    ExecutionAudit.find({ $or: [{ harvinId: /^cmp_/ }, { provider: { $in: listEmailProviders() } }] })
+      .sort({ at: -1 }).limit(40)
+      .lean<Array<{ harvinId: string; actorEmail?: string; action: string; provider?: string; externalId?: string; requestedState?: string; observedState?: string; outcome: string; attempt?: number; error?: string; at: Date }>>(),
   ]);
 
   const providers = await Promise.all(listEmailProviders().map(async (id) => {
@@ -99,7 +104,14 @@ export async function GET(req: NextRequest) {
       harvinId: j.harvinId, name: nameOf(j.harvinId), clientName: clientOf(j.harvinId),
       attempts: j.attempts, error: j.lastError || "", at: j.updatedAt || null,
     })),
-    audit: recentAudit.map((a) => ({ ...a, name: nameOf(a.harvinId), clientName: clientOf(a.harvinId) })),
+    audit: recentAudit.map((a) => ({
+      ...a,
+      name: nameOf(a.harvinId),
+      clientName: clientOf(a.harvinId),
+      // A campaign can be deleted after the fact; the audit row outlives it on purpose.
+      // Saying so beats printing a bare id and leaving the reader to guess.
+      deleted: /^cmp_/.test(a.harvinId) && !byHarvinId.has(a.harvinId),
+    })),
     generatedAt: new Date().toISOString(),
   });
 }

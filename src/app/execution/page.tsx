@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 type Provider = { id: string; ok: boolean; latencyMs: number; error?: string };
 type Drift = { harvinId: string; name?: string; clientName?: string; projectId: string; provider: string; externalId: string; desired: string; actual: string; lastKnown?: string; sync: string; error: string; lastVerifiedAt: string | null };
 type DeadJob = { id: string; operation: string; provider: string; harvinId: string; name?: string; clientName?: string; attempts: number; error: string; at: string | null };
-type Audit = { harvinId: string; name?: string; clientName?: string; actorEmail?: string; action: string; provider?: string; requestedState?: string; observedState?: string; outcome: string; attempt?: number; error?: string; at: string };
+type Audit = { harvinId: string; name?: string; clientName?: string; deleted?: boolean; externalId?: string; actorEmail?: string; action: string; provider?: string; requestedState?: string; observedState?: string; outcome: string; attempt?: number; error?: string; at: string };
 type Data = {
   providers: Provider[];
   queue: { queued: number; running: number; verifying: number; dead: number; succeeded24h: number; failed24h: number };
@@ -354,7 +354,17 @@ export default function ExecutionControlCenter() {
                 <span className="text-[11px] text-slate-400 tabular-nums w-[130px] shrink-0">{new Date(a.at).toLocaleString()}</span>
                 <span className={`font-bold uppercase text-[10.5px] w-[70px] shrink-0 ${OUTCOME_TONE[a.outcome] || "text-slate-500"}`}>{a.outcome}</span>
                 <span className="font-semibold text-slate-800 w-[130px] shrink-0 truncate">{a.action}</span>
-                <span className="text-[11.5px] text-slate-600 w-[190px] shrink-0 truncate" title={a.name ? `${a.name} · ${a.harvinId}` : a.harvinId}>{a.name || a.harvinId}</span>
+                <span className="w-[230px] shrink-0 min-w-0" title={`${a.name || a.harvinId}${a.externalId ? ` · ${a.provider} ${a.externalId}` : ""}`}>
+                  <span className="block text-[11.5px] text-slate-700 truncate">
+                    {a.name || (a.deleted ? "Deleted campaign" : a.harvinId)}
+                  </span>
+                  {/* The id stays visible: it is what you paste into an API call, a
+                      provider dashboard or a support thread — the name is only how you
+                      recognise the row. */}
+                  <span className="block font-mono text-[10px] text-slate-400 truncate">
+                    {a.harvinId}{a.externalId ? ` · ${a.externalId}` : ""}
+                  </span>
+                </span>
                 <span className="text-slate-500 truncate">
                   {a.actorEmail || "system"}
                   {a.requestedState ? ` · wanted ${a.requestedState}` : ""}
@@ -377,7 +387,10 @@ export default function ExecutionControlCenter() {
             {data.deadJobs.map((j) => (
               <li key={j.id} className="px-5 py-2.5 flex items-center gap-3 text-[12.5px]">
                 <span className="font-semibold text-slate-800 w-[140px] shrink-0">{j.operation}</span>
-                <span className="text-[11.5px] text-slate-600 w-[190px] shrink-0 truncate" title={j.name ? `${j.name} · ${j.harvinId}` : j.harvinId}>{j.name || j.harvinId}</span>
+                <span className="w-[230px] shrink-0 min-w-0" title={j.name ? `${j.name} · ${j.harvinId}` : j.harvinId}>
+                  <span className="block text-[11.5px] text-slate-700 truncate">{j.name || j.harvinId}</span>
+                  <span className="block font-mono text-[10px] text-slate-400 truncate">{j.harvinId}</span>
+                </span>
                 <span className="text-slate-400 w-[70px] shrink-0">{j.attempts} tries</span>
                 <span className="text-[#9E4B42] truncate">{j.error}</span>
               </li>
