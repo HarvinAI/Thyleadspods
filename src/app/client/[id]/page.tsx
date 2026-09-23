@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight, GripVertical, ExternalLink } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
-import { groupAccountRows, pickDisplayDomain, normalizeDomain } from "@/lib/accounts-domain";
+import { groupAccountRows, pickDisplayDomain, normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { useCachedFetch, prefetch } from "@/lib/use-cached-fetch";
 import { meetingsKey, tabPrefetchKeys } from "@/lib/tab-endpoints";
 import { ALL_PORTAL_TABS, CONFIGURABLE_PORTAL_TABS, PORTAL_TAB_LABELS, effectivePortalTabs, type PortalTab } from "@/lib/data-types";
@@ -2186,6 +2186,8 @@ type AccountRow = {
   addedOn?: string;
   addedAt?: string;
   createdAt?: string;
+  /** On the do-not-contact list, but no account was ever imported for it. */
+  listOnly?: boolean;
 };
 
 type DetectedKeys = {
@@ -3266,8 +3268,72 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     });
   }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, hasEmailFilter, companyLinkedinFilter, campaignFilter, sourceFilter, leadCoverage, addedFrom, addedTo]);
 
+  /**
+   * The rest of the do-not-contact list.
+   *
+   * DNC has always meant "an account we hold, marked not to contact", so the bucket
+   * showed 575 of a 2,177-entry list and the other 1,412 — companies the client asked us
+   * to stay away from that were never imported — were nowhere on this screen. They are
+   * the half of the list you most need to see: the whole point is knowing a name is
+   * off-limits BEFORE somebody adds it.
+   *
+   * They carry `listOnly` so the table can render them as what they are — a name on the
+   * list, with no account data behind it — rather than as an empty account.
+   */
+  const dncListRows = useMemo<typeof enriched>(() => {
+    const entries = (data?.manualDnc || []).map((e) => normalizeDomain(String(e || ""))).filter(Boolean);
+    if (entries.length === 0) return [];
+    const held = new Set<string>();
+    for (const r of flatRows) {
+      for (const d of (r.memberDomains && r.memberDomains.length > 0 ? r.memberDomains : [r.domain])) {
+        const nd = normalizeDomain(d);
+        if (nd) { held.add(nd); held.add(rootKeyFor(nd)); }
+      }
+    }
+    const seen = new Set<string>();
+    const out: typeof enriched = [];
+    for (const e of entries) {
+      if (seen.has(e)) continue;
+      seen.add(e);
+      if (held.has(e) || held.has(rootKeyFor(e))) continue;
+      out.push({
+        domain: e,
+        company: "",
+        rootKey: rootKeyFor(e),
+        extras: {},
+        leadCount: 0,
+        leadList: [],
+        tags: [],
+        score: null,
+        verified: false,
+        dnc: true,
+        junk: false,
+        leadDerived: false,
+        listOnly: true,
+        // Nothing was ever imported for these, so every derived value is empty rather
+        // than zero-that-looks-like-a-measurement.
+        finalScore: null,
+        fitScore: null,
+        intentScore: null,
+        whyNewScore: null,
+        reachScore: null,
+        band: scoreBand(null).key,
+        inCampaign: false,
+        addedOn: "",
+        addedTs: 0,
+        industry: "",
+        employees: "",
+        location: "",
+        motion: "",
+        technologies: "",
+      });
+    }
+    return out;
+  }, [data?.manualDnc, flatRows]);
+
   const sorted = useMemo(() => {
-    const out = [...filtered];
+    // The list-only names join the table under the DNC filter and nowhere else.
+    const out = statusFilter === "dnc" ? [...filtered, ...dncListRows] : [...filtered];
     const mauKey = demoKeys.mau;
     const mauNum = (v: string | undefined): number | null => {
       if (!v || !String(v).trim()) return null;
@@ -3307,7 +3373,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         break;
     }
     return out;
-  }, [filtered, sort, demoKeys.mau]);
+  }, [filtered, sort, demoKeys.mau, statusFilter, dncListRows]);
 
   const rowVirtualizer = useVirtualizer({
     count: sorted.length,
@@ -3732,7 +3798,21 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                 when Net New does. */}
             <StatCard label="Total Accounts" value={everyAccount} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
             <StatCard label="Net New Accounts" value={stats.netNew} sub={stats.verified > 0 ? `${stats.verified.toLocaleString()} verified` : ""} pct={everyAccount ? Math.round((stats.netNew / everyAccount) * 100) : 0} accent="amber" icon={Sparkles} active={statusFilter === "net_new"} onClick={() => setStatusFilter(statusFilter === "net_new" ? "all" : "net_new")} />
-            <StatCard label="DNC" value={Math.max(stats.dnc, data?.totals?.manualDnc ?? 0)} sub={`${(data?.totals?.manualDnc ?? 0).toLocaleString()} uploaded`} pct={everyAccount ? Math.round((stats.dnc / everyAccount) * 100) : 0} accent="rose" icon={Ban} active={statusFilter === "dnc"} onClick={() => setStatusFilter(statusFilter === "dnc" ? "all" : "dnc")} />
+            {/*
+              Counts the whole do-not-contact list, not only the part of it we happen to
+              hold accounts for: clicking it now lists every name, and the number and the
+              rows beneath it finally agree.
+            */}
+            <StatCard
+              label="DNC"
+              value={stats.dnc + dncListRows.length}
+              sub={dncListRows.length > 0 ? `${stats.dnc.toLocaleString()} imported · ${dncListRows.length.toLocaleString()} on the list only` : `${(data?.totals?.manualDnc ?? 0).toLocaleString()} domains on the DNC list`}
+              pct={everyAccount ? Math.round((stats.dnc / everyAccount) * 100) : 0}
+              accent="rose"
+              icon={Ban}
+              active={statusFilter === "dnc"}
+              onClick={() => setStatusFilter(statusFilter === "dnc" ? "all" : "dnc")}
+            />
             <StatCard label="Junk" value={stats.junk} pct={everyAccount ? Math.round((stats.junk / everyAccount) * 100) : 0} accent="slate" icon={Trash2} active={statusFilter === "junk"} onClick={() => setStatusFilter(statusFilter === "junk" ? "all" : "junk")} />
           </div>
         </FlipStats>
@@ -3900,7 +3980,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                       return (
                         <tr key={r.domain} data-index={vrow.index} ref={rowVirtualizer.measureElement} className={`group transition-colors ${isSelected ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}>
                           <td className={`relative px-3 py-3 text-center border-b border-slate-100 ${isSelected ? "before:absolute before:left-0 before:top-0 before:bottom-0 before:w-0.5 before:bg-[#C94C1E]" : ""}`}>
-                            {!readOnly && <input type="checkbox" checked={isSelected} onChange={() => toggleAccountRow(r.domain)} className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]" />}
+                            {!readOnly && !r.listOnly && <input type="checkbox" checked={isSelected} onChange={() => toggleAccountRow(r.domain)} className="w-3.5 h-3.5 cursor-pointer accent-[#C94C1E]" />}
                           </td>
                           <td className="px-3 py-3 border-b border-slate-100 w-[260px] max-w-[260px]">
                             <div className="flex items-center gap-2.5 min-w-0">
@@ -3914,6 +3994,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                                   {r.verified && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700"><BadgeCheck size={8} /> Verified</span>}
                                   {r.dnc && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-rose-100 text-rose-700"><Ban size={8} /> DNC</span>}
                                   {r.leadDerived && <span title="Created from a lead — no account row was uploaded for this domain, so account columns are empty" className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600"><Users size={8} /> From lead</span>}
+                                  {r.listOnly && <span title="On the do-not-contact list. Nothing has been imported for this name, so there is no account behind it — it is here so you know it is off-limits." className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600">Not imported</span>}
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   <a href={`https://${r.domain}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-[10.5px] text-slate-500 truncate cursor-pointer hover:text-[#C94C1E] hover:underline">{r.domain}</a>
