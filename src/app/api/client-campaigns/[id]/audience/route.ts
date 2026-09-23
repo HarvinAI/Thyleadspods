@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
+import { externalRefOf } from "@/lib/provider-campaign-sync";
 import ProjectAccount from "@/lib/models/project-account";
 import AccountLeadLink from "@/lib/models/account-lead-link";
 import InboxThread from "@/lib/models/inbox-thread";
@@ -89,8 +90,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   if (!snap?.syncedAt) {
     const campaign = await ClientCampaign.findOne({ id }).select("smartleadCampaignId projectId").lean<{ smartleadCampaignId?: number | null; projectId?: string } | null>();
-    if (!campaign?.smartleadCampaignId) return NextResponse.json({ configured: false, totalLeads: 0, leads: [], accounts: [], coverage: { accountsInCampaign: 0, accountsMatched: 0, accountsWithSignals: 0, leadsTotal: 0 } });
-    await CampaignSnapshot.updateOne({ localId: id }, { $set: { requestedAt: new Date(), smartleadCampaignId: campaign.smartleadCampaignId, projectId: campaign.projectId || "" } }, { upsert: true }).catch(() => undefined);
+    if (!externalRefOf(campaign)) return NextResponse.json({ configured: false, totalLeads: 0, leads: [], accounts: [], coverage: { accountsInCampaign: 0, accountsMatched: 0, accountsWithSignals: 0, leadsTotal: 0 } });
+    await CampaignSnapshot.updateOne({ localId: id }, { $set: { requestedAt: new Date(), ...(campaign?.smartleadCampaignId ? { smartleadCampaignId: campaign.smartleadCampaignId } : {}), projectId: campaign?.projectId || "" } }, { upsert: true }).catch(() => undefined);
     return NextResponse.json({ configured: true, syncing: true, totalLeads: 0, leads: [], accounts: [], coverage: { accountsInCampaign: 0, accountsMatched: 0, accountsWithSignals: 0, leadsTotal: 0 } });
   }
 

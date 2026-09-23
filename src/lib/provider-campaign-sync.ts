@@ -3,7 +3,11 @@ import ClientCampaign from "@/lib/models/client-campaign";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import { mergeCampaignAnalytics } from "@/lib/campaign-analytics-store";
 import { syncCampaignSnapshot } from "@/lib/campaign-sync";
-import { instantlyConfigured, getInstantlyAnalytics, getInstantlyCampaign } from "@/lib/instantly";
+import {
+  instantlyConfigured, getInstantlyAnalytics, getInstantlyCampaign,
+  listInstantlyCampaignLeads, getInstantlyDaily, getInstantlySteps,
+  type InstantlyLead,
+} from "@/lib/instantly";
 import type { ProviderId } from "@/lib/execution/types";
 
 /**
@@ -33,6 +37,55 @@ function instantlyStatusLabel(status: number | undefined): string {
   }
 }
 
+
+/**
+ * Instantly's sequence, in the shape every screen here already reads.
+ *
+ * Two differences matter and both corrupt a sequence quietly if missed. Their step nests
+ * its copy in `variants`, and their `delay` is the wait AFTER this email — where this app
+ * and Smartlead both mean the wait BEFORE it. So the delays shift by one on the way in,
+ * and step 1 always waits nothing.
+ */
+function toSnapshotSequences(campaign: { sequences?: unknown[] } | null): Array<Record<string, unknown>> {
+  const seq = Array.isArray(campaign?.sequences) ? (campaign!.sequences[0] as { steps?: unknown[] } | undefined) : undefined;
+  const steps = Array.isArray(seq?.steps) ? (seq!.steps as Array<Record<string, unknown>>) : [];
+  return steps.map((st, i) => {
+    const variants = Array.isArray(st.variants) ? (st.variants as Array<Record<string, unknown>>) : [];
+    const v = variants[0] || {};
+    const leadingDelay = i === 0 ? 0 : Number((steps[i - 1] as Record<string, unknown>)?.delay) || 0;
+    return {
+      id: `step-${i + 1}`,
+      seq_number: i + 1,
+      seq_delay_details: { delay_in_days: leadingDelay },
+      subject: String(v.subject || ""),
+      email_body: String(v.body || ""),
+      sequence_variants: variants.map((x) => ({ subject: String(x.subject || ""), email_body: String(x.body || "") })),
+    };
+  });
+}
+
+/** A lead as the Lead List renders it. */
+function toSnapshotLead(l: InstantlyLead): Record<string, unknown> {
+  const replies = Number(l.email_reply_count) || 0;
+  return {
+    leadId: String(l.id || ""),
+    email: String(l.email || ""),
+    firstName: String(l.first_name || ""),
+    lastName: String(l.last_name || ""),
+    company: String(l.company_name || ""),
+    title: String(l.job_title || ""),
+    domain: String(l.company_domain || l.website || ""),
+    // Instantly reports per-lead opens and replies but no per-lead send count, so the
+    // column stays empty rather than being invented from the campaign total.
+    sentCount: 0,
+    opened: (Number(l.email_open_count) || 0) > 0,
+    replied: replies > 0,
+    repliedCount: replies,
+    lastRepliedAt: null,
+    status: replies > 0 ? "Replied" : "",
+  };
+}
+
 async function syncInstantly(local: Local): Promise<boolean> {
   if (!instantlyConfigured()) return false;
   await connectDB();
@@ -43,9 +96,12 @@ async function syncInstantly(local: Local): Promise<boolean> {
   );
 
   try {
-    const [analytics, campaign] = await Promise.all([
+    const [analytics, campaign, leads, daily, steps] = await Promise.all([
       getInstantlyAnalytics(local.externalId).catch(() => null),
       getInstantlyCampaign(local.externalId).catch(() => null),
+      listInstantlyCampaignLeads(local.externalId, 500).catch(() => [] as InstantlyLead[]),
+      getInstantlyDaily(local.externalId),
+      getInstantlySteps(local.externalId),
     ]);
 
     // Mapped onto the snapshot's vocabulary. `reply_count` takes the UNIQUE count when
@@ -69,6 +125,25 @@ async function syncInstantly(local: Local): Promise<boolean> {
       fromEmail: String(email), fromName: "", smtpOk: true, imapOk: true, blocked: false,
     }));
 
+    const sequences = toSnapshotSequences(campaign);
+    const leadSample = leads.map(toSnapshotLead);
+    const dailyReach = daily
+      .map((d) => ({ date: String(d.date || ""), sent: Number(d.sent) || 0, replied: Number(d.replies) || 0 }))
+      .filter((d) => d.date);
+    // Per-step numbers when Instantly has them; otherwise the steps themselves, at zero,
+    // so the breakdown shows the sequence that exists rather than an empty tab.
+    const sequenceBreakup = steps.length > 0
+      ? steps.map((s2, i) => ({
+          step: Number(s2.step) || i + 1,
+          sent: Number(s2.sent) || 0,
+          opened: Number(s2.opened) || 0,
+          replied: Number(s2.replies) || 0,
+          bounced: Number(s2.bounced) || 0,
+          unsubscribed: Number(s2.unsubscribed) || 0,
+        }))
+      : sequences.map((_, i) => ({ step: i + 1, sent: 0, opened: 0, replied: 0, bounced: 0, unsubscribed: 0 }));
+    const repliedLeads = leadSample.filter((l) => l.replied).length;
+
     await CampaignSnapshot.updateOne(
       { localId: local.id },
       {
@@ -76,15 +151,21 @@ async function syncInstantly(local: Local): Promise<boolean> {
           projectId: local.projectId || "",
           analytics: analyticsSafe,
           emailAccounts,
+          sequenceBreakup,
+          dailyReach,
+          leadSample,
+          coverageDomains: Array.from(new Set(leadSample.map((l) => String(l.domain || "")).filter(Boolean))),
+          positiveReplies: Number(analytics?.total_interested) || 0,
+          leadStatusCounts: { total: leads.length, replied: repliedLeads },
           // The overview carries no lead total — only how many have been contacted. Rather
           // than page the whole lead list on every tick for a number nothing depends on,
           // the contacted count stands in and says what it is.
-          totalLeads: Number(analytics?.leads_count ?? analytics?.contacted_count) || 0,
+          totalLeads: leads.length || Number(analytics?.leads_count ?? analytics?.contacted_count) || 0,
           uniqueReplies: Number(analytics?.reply_count_unique ?? analytics?.reply_count) || 0,
           // Instantly's campaign object carries the schedule and the sequence; the parts
           // this app renders are read from it directly rather than re-derived.
           schedule: campaign?.campaign_schedule ?? null,
-          sequences: Array.isArray(campaign?.sequences) ? campaign.sequences : [],
+          sequences,
           syncedAt: new Date(),
           syncingAt: null,
           requestedAt: null,
@@ -112,6 +193,26 @@ async function syncInstantly(local: Local): Promise<boolean> {
     ).catch(() => undefined);
     return false;
   }
+}
+
+
+/**
+ * Where a campaign runs, if anywhere — the one question the read paths should ask.
+ *
+ * They used to ask "does it have a Smartlead id?", which is the same question only while
+ * Smartlead is the only platform. An Instantly campaign answered no, so its snapshot was
+ * never read and a campaign with leads, a sequence and four mailboxes rendered as an
+ * empty draft.
+ */
+export function externalRefOf(
+  c: { smartleadCampaignId?: number | null; activeProvider?: string; providerExternalId?: string } | null | undefined,
+): { provider: ProviderId; externalId: string } | null {
+  if (!c) return null;
+  const provider = String(c.activeProvider || "").trim();
+  const externalId = String(c.providerExternalId || "").trim();
+  if (provider && externalId) return { provider: provider as ProviderId, externalId };
+  if (c.smartleadCampaignId) return { provider: "smartlead", externalId: String(c.smartleadCampaignId) };
+  return null;
 }
 
 /** One campaign's counters, from whichever platform it runs on. */

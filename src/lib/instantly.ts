@@ -189,3 +189,61 @@ export async function getInstantlyAnalytics(campaignId: string): Promise<Instant
     .catch(() => null);
   return Array.isArray(rows) ? rows[0] || null : null;
 }
+
+export type InstantlyLead = {
+  id?: string;
+  email?: string;
+  first_name?: string;
+  last_name?: string;
+  company_name?: string;
+  company_domain?: string;
+  website?: string;
+  job_title?: string;
+  status?: number;
+  email_open_count?: number;
+  email_reply_count?: number;
+  email_click_count?: number;
+  timestamp_created?: string;
+  timestamp_updated?: string;
+};
+
+/**
+ * The people in a campaign.
+ *
+ * Paged with `starting_after`, not an offset — the list is keyed by the last id seen, so
+ * a page boundary cannot silently skip or repeat a lead while somebody is adding them.
+ */
+export async function listInstantlyCampaignLeads(campaignId: string, max = 500): Promise<InstantlyLead[]> {
+  const out: InstantlyLead[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < 20 && out.length < max; page++) {
+    const body: Record<string, unknown> = { campaign_ids: [campaignId], limit: Math.min(100, max - out.length) };
+    if (after) body.starting_after = after;
+    const res = await instantlyPost<{ items?: InstantlyLead[]; next_starting_after?: string }>("/leads/list", body)
+      .catch(() => null);
+    const items = res?.items;
+    if (!Array.isArray(items) || items.length === 0) break;
+    out.push(...items);
+    after = res?.next_starting_after;
+    if (!after) break;
+  }
+  return out;
+}
+
+export type InstantlyDailyRow = { date?: string; sent?: number; replies?: number; opens?: number; clicks?: number };
+
+/** Sends and replies per day — the campaign trend. Empty until the campaign has sent. */
+export function getInstantlyDaily(campaignId: string): Promise<InstantlyDailyRow[]> {
+  return instantlyGet<InstantlyDailyRow[]>(`/campaigns/analytics/daily?campaign_id=${encodeURIComponent(campaignId)}`)
+    .then((r) => (Array.isArray(r) ? r : []))
+    .catch(() => []);
+}
+
+export type InstantlyStepRow = { step?: number; sent?: number; opened?: number; replies?: number; bounced?: number; unsubscribed?: number };
+
+/** Per-step performance, for the sequence breakdown. */
+export function getInstantlySteps(campaignId: string): Promise<InstantlyStepRow[]> {
+  return instantlyGet<InstantlyStepRow[]>(`/campaigns/analytics/steps?campaign_id=${encodeURIComponent(campaignId)}`)
+    .then((r) => (Array.isArray(r) ? r : []))
+    .catch(() => []);
+}

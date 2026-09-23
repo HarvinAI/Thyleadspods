@@ -30,6 +30,9 @@ export type LocalCampaign = {
   workingNotes: string;
   notWorkingNotes: string;
   smartleadCampaignId: number | null;
+  /** Set when the campaign runs somewhere other than Smartlead (e.g. Instantly). */
+  activeProvider?: string;
+  providerExternalId?: string;
   sequenceSteps: Array<{ step: number; delayDays: number; subject: string; body: string }>;
   tags?: string[];
   createdAt?: string;
@@ -203,7 +206,10 @@ export default function CampaignDetails({
       // use the worker-synced snapshot so the new card design still renders for every
       // linked campaign (this is why some clients, e.g. Nova, showed the old design).
       const snap = c.liveStats;
-      const isLinked = !!c.smartleadCampaignId;
+      // Published, not merely Smartlead-published. A campaign adopted from Instantly has
+      // no Smartlead id and was therefore drawn as an empty draft — "click the pencil to
+      // add your sequence, leads & schedule" — while it was live and had all three.
+      const isLinked = !!c.smartleadCampaignId || (!!c.activeProvider && !!c.providerExternalId);
       rows.push({
         key: `local-${c.id}`,
         origin: "local",

@@ -4,6 +4,7 @@ import ClientCampaign from "@/lib/models/client-campaign";
 import ClientDetail from "@/lib/models/client-detail";
 import Project from "@/lib/models/project";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
+import { externalRefOf } from "@/lib/provider-campaign-sync";
 import Template from "@/lib/models/template";
 import {
   fetchCampaignAnalytics,
@@ -190,7 +191,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   let smartleadSequences: unknown[] = [];
   let trend: TrendBuckets = emptyTrend(rangeDays);
   let syncing = false;
-  if (includeMetrics && campaign.smartleadCampaignId) {
+  if (includeMetrics && externalRefOf(campaign)) {
     const snap = await CampaignSnapshot.findOne({ localId: id })
       .select("analytics sequences dailyReach uniqueReplies positiveReplies syncedAt")
       .lean<{ analytics?: Record<string, unknown>; sequences?: unknown[]; dailyReach?: Array<{ date: string; sent: number; replied: number }>; uniqueReplies?: number; positiveReplies?: number; syncedAt?: Date } | null>();
