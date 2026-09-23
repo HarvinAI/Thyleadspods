@@ -300,7 +300,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   // Push an unlinked campaign to the sending platform so it can open in the
   // single create/edit wizard (no separate legacy form).
   if (body.pushToSmartlead) {
-    const existing = await ClientCampaign.findOne({ id }).select("smartleadCampaignId name").lean<{ smartleadCampaignId?: number | null; name?: string }>();
+    const existing = await ClientCampaign.findOne({ id }).select("smartleadCampaignId name activeProvider providerExternalId").lean<{ smartleadCampaignId?: number | null; name?: string; activeProvider?: string; providerExternalId?: string }>();
+    // Never publish a campaign that is already running elsewhere. "No Smartlead id"
+    // used to be read as "never published", so this created a duplicate empty campaign
+    // on the wrong platform for one that was live on Instantly with 424 leads.
+    const ref = externalRefOf(existing);
+    if (ref && ref.provider !== "smartlead") {
+      return NextResponse.json({
+        error: `This campaign already runs on ${ref.provider}. Publishing it to another platform would create a duplicate.`,
+      }, { status: 409 });
+    }
     if (existing && !existing.smartleadCampaignId) {
       try {
         const created = await createSmartleadCampaign(String(update.name || existing.name || "Untitled Campaign"));

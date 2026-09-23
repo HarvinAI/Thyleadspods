@@ -5,13 +5,13 @@ import { Activity, AlertTriangle, CheckCircle2, Loader2, RefreshCw, Server, Play
 import { useAuth } from "@/lib/auth-context";
 
 type Provider = { id: string; ok: boolean; latencyMs: number; error?: string };
-type Drift = { harvinId: string; projectId: string; provider: string; externalId: string; desired: string; actual: string; sync: string; error: string; lastVerifiedAt: string | null };
-type DeadJob = { id: string; operation: string; provider: string; harvinId: string; attempts: number; error: string; at: string | null };
-type Audit = { harvinId: string; actorEmail?: string; action: string; provider?: string; requestedState?: string; observedState?: string; outcome: string; attempt?: number; error?: string; at: string };
+type Drift = { harvinId: string; name?: string; clientName?: string; projectId: string; provider: string; externalId: string; desired: string; actual: string; lastKnown?: string; sync: string; error: string; lastVerifiedAt: string | null };
+type DeadJob = { id: string; operation: string; provider: string; harvinId: string; name?: string; clientName?: string; attempts: number; error: string; at: string | null };
+type Audit = { harvinId: string; name?: string; clientName?: string; actorEmail?: string; action: string; provider?: string; requestedState?: string; observedState?: string; outcome: string; attempt?: number; error?: string; at: string };
 type Data = {
   providers: Provider[];
   queue: { queued: number; running: number; verifying: number; dead: number; succeeded24h: number; failed24h: number };
-  campaigns: { bound: number; outOfSync: number };
+  campaigns: { bound: number; outOfSync: number; mirrored: number };
   drift: Drift[];
   deadJobs: DeadJob[];
   audit: Audit[];
@@ -297,7 +297,14 @@ export default function ExecutionControlCenter() {
           <span className="text-[11.5px] text-slate-400">Harvin intent vs provider reality</span>
         </div>
         {data.drift.length === 0 ? (
-          <p className="px-5 py-10 text-center text-[13px] text-[#3F7D62]">Every bound campaign matches its desired state.</p>
+          <p className="px-5 py-10 text-center text-[13px] text-[#3F7D62]">
+            Every bound campaign matches its desired state.
+            {data.campaigns.mirrored > 0 && (
+              <span className="block mt-1 text-[11.5px] text-slate-400">
+                {data.campaigns.mirrored} of {data.campaigns.bound} are mirrored from their provider — Harvin reads them, it has not been asked to drive them.
+              </span>
+            )}
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-[12.5px]">
@@ -311,10 +318,15 @@ export default function ExecutionControlCenter() {
               <tbody className="divide-y divide-slate-100">
                 {data.drift.map((d) => (
                   <tr key={`${d.harvinId}-${d.provider}`} className="hover:bg-slate-50/60">
-                    <td className="px-5 py-2.5 font-mono text-[11.5px] text-slate-700">{d.harvinId}</td>
+                    <td className="px-5 py-2.5">
+                      <div className="font-semibold text-slate-900 truncate max-w-[280px]" title={d.name || d.harvinId}>{d.name || "Unnamed campaign"}</div>
+                      <div className="font-mono text-[10.5px] text-slate-400 truncate max-w-[280px]">{d.clientName ? `${d.clientName} · ` : ""}{d.harvinId}</div>
+                    </td>
                     <td className="px-3 py-2.5 text-slate-500">{d.provider}<span className="text-slate-300"> · {d.externalId}</span></td>
                     <td className="px-3 py-2.5 font-semibold text-slate-900">{d.desired}</td>
-                    <td className={`px-3 py-2.5 font-semibold ${d.desired === d.actual ? "text-[#3F7D62]" : "text-[#9E4B42]"}`}>{d.actual}</td>
+                    <td className={`px-3 py-2.5 font-semibold ${d.desired === d.actual ? "text-[#3F7D62]" : d.actual === "unknown" ? "text-slate-400" : "text-[#9E4B42]"}`}>
+                      {d.actual === "unknown" && d.lastKnown ? `${d.lastKnown} (last synced)` : d.actual}
+                    </td>
                     <td className="px-3 py-2.5">
                       <span className={`text-[10.5px] font-bold uppercase px-1.5 py-0.5 rounded ${d.sync === "synced" ? "bg-[#3F7D62]/10 text-[#3F7D62]" : d.sync === "drifted" ? "bg-[#9E4B42]/10 text-[#9E4B42]" : "bg-[#D9A441]/15 text-[#8a6410]"}`}>{d.sync}</span>
                     </td>
@@ -342,7 +354,7 @@ export default function ExecutionControlCenter() {
                 <span className="text-[11px] text-slate-400 tabular-nums w-[130px] shrink-0">{new Date(a.at).toLocaleString()}</span>
                 <span className={`font-bold uppercase text-[10.5px] w-[70px] shrink-0 ${OUTCOME_TONE[a.outcome] || "text-slate-500"}`}>{a.outcome}</span>
                 <span className="font-semibold text-slate-800 w-[130px] shrink-0 truncate">{a.action}</span>
-                <span className="font-mono text-[11px] text-slate-500 w-[150px] shrink-0 truncate">{a.harvinId}</span>
+                <span className="text-[11.5px] text-slate-600 w-[190px] shrink-0 truncate" title={a.name ? `${a.name} · ${a.harvinId}` : a.harvinId}>{a.name || a.harvinId}</span>
                 <span className="text-slate-500 truncate">
                   {a.actorEmail || "system"}
                   {a.requestedState ? ` · wanted ${a.requestedState}` : ""}
@@ -365,7 +377,7 @@ export default function ExecutionControlCenter() {
             {data.deadJobs.map((j) => (
               <li key={j.id} className="px-5 py-2.5 flex items-center gap-3 text-[12.5px]">
                 <span className="font-semibold text-slate-800 w-[140px] shrink-0">{j.operation}</span>
-                <span className="font-mono text-[11px] text-slate-500 w-[160px] shrink-0 truncate">{j.harvinId}</span>
+                <span className="text-[11.5px] text-slate-600 w-[190px] shrink-0 truncate" title={j.name ? `${j.name} · ${j.harvinId}` : j.harvinId}>{j.name || j.harvinId}</span>
                 <span className="text-slate-400 w-[70px] shrink-0">{j.attempts} tries</span>
                 <span className="text-[#9E4B42] truncate">{j.error}</span>
               </li>

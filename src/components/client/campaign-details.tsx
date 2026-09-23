@@ -306,6 +306,16 @@ export default function CampaignDetails({
   }, [campaigns, smartleadCampaigns, surfacedIds, statusOverrides]);
 
   async function editInWizard(c: LocalCampaign) {
+    // A campaign that already runs somewhere is not an unpublished draft. Reading
+    // "no Smartlead id" as "not published yet" pushed a LIVE Instantly campaign to
+    // Smartlead, which created a second, empty campaign of the same name, linked the
+    // card to it, and so cost the real one both its sequence and its place in the list.
+    // The builder is Smartlead-shaped; for anything else, open the campaign itself.
+    if (!c.smartleadCampaignId && c.activeProvider && c.providerExternalId) {
+      if (onOpenCampaign) onOpenCampaign(null, c.id);
+      else router.push(`/client/${projectId}/campaigns/${encodeURIComponent(c.id)}`);
+      return;
+    }
     setCreating(true);
     // Unlinked campaigns get pushed to the sending platform first so everything
     // opens in the single create/edit wizard (no separate legacy form).
