@@ -16,6 +16,7 @@ import {
   type SmartleadLeadRow,
 } from "@/lib/smartlead";
 import { syncPipelineForCategory } from "@/lib/pipeline-leads";
+import { isSurrogateId } from "@/lib/provider-inbox";
 
 const CATEGORY_REFRESH_TTL_MS = 30_000;
 let cachedCategories: { fetchedAt: number; map: Map<number, string> } | null = null;
@@ -34,6 +35,24 @@ async function getCategoryMap(): Promise<Map<number, string>> {
 }
 
 const threadRefreshInFlight = new Map<string, Promise<{ changed: boolean; category: string }>>();
+
+/**
+ * Threads this file has no business touching.
+ *
+ * Every read in here goes to Smartlead, and a thread key carries no platform. A reply
+ * that arrived from Instantly's webhook would therefore be "refreshed" against Smartlead
+ * using ids Smartlead has never issued — answered with an empty history, which is the
+ * signal this module uses to blank a thread. The reply would be erased by the sync meant
+ * to keep it current. Nothing here runs for a thread another platform owns.
+ */
+async function isForeignThread(leadId: number, campaignId: number): Promise<boolean> {
+  if (!isSurrogateId(leadId) && !isSurrogateId(campaignId)) return false;
+  await connectDB();
+  const t = await InboxThread.findOne({ threadKey: `${leadId}:${campaignId}` })
+    .select("provider").lean<{ provider?: string } | null>();
+  const p = String(t?.provider || "").trim();
+  return !!p && p !== "smartlead";
+}
 
 // Pull the current category for a single (lead, campaign) pair from Smartlead
 // and update the InboxThread doc. Concurrent callers for the same thread share
@@ -59,6 +78,7 @@ async function doRefreshThreadCategory(
   opts?: { force?: boolean },
 ): Promise<{ changed: boolean; category: string }> {
   await connectDB();
+  if (await isForeignThread(leadId, campaignId)) return { changed: false, category: "" };
   const threadKey = `${leadId}:${campaignId}`;
   const existing = await InboxThread.findOne({ threadKey })
     .select("category categorySyncedAt")
@@ -643,6 +663,7 @@ function parseFromAddress(raw: string | undefined): { email: string; first: stri
 
 export async function syncThreadMessages(leadId: number, campaignId: number, opts?: { force?: boolean }): Promise<{ messages: number; error?: string }> {
   try {
+    if (await isForeignThread(leadId, campaignId)) return { messages: 0 };
     const threadKey = makeThreadKey(leadId, campaignId);
     if (opts?.force) {
       // Bust both L1 (memory) and L2 (Mongo) caches for this thread's history

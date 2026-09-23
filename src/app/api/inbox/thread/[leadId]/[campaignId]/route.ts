@@ -59,6 +59,20 @@ async function actorRole(email: string): Promise<string> {
 
 const STALE_HISTORY_MS = 2 * 60_000;
 
+/**
+ * Which platform owns this thread's conversation.
+ *
+ * Categories and threaded replies are Smartlead features, addressed by Smartlead's ids.
+ * A thread that arrived from another platform has neither, so asking Smartlead about it
+ * returns an error at best — the category is ours alone to keep, and a reply goes out
+ * over SMTP to the person who actually wrote in.
+ */
+async function threadProvider(threadKey: string): Promise<string> {
+  await connectDB();
+  const t = await InboxThread.findOne({ threadKey }).select("provider").lean<{ provider?: string } | null>();
+  return String(t?.provider || "").trim() || "smartlead";
+}
+
 function textToHtml(text: string): string {
   const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return esc
@@ -145,14 +159,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
           .map((a) => ({ name: String(a.name || "attachment"), type: String(a.type || "application/octet-stream"), content: String(a.dataBase64 || "") }))
       : [];
 
-    let history;
-    try {
-      history = await fetchLeadMessageHistory(String(campaignId), String(leadId), { force: true, interactive: true });
-    } catch (e) {
-      if (e instanceof SmartleadRateLimitedError) {
-        return NextResponse.json({ error: "Smartlead is rate-limited. Try again in a moment." }, { status: 429 });
+    const ownedBySmartlead = (await threadProvider(threadKey)) === "smartlead";
+    let history: Awaited<ReturnType<typeof fetchLeadMessageHistory>> = [];
+    if (ownedBySmartlead) {
+      try {
+        history = await fetchLeadMessageHistory(String(campaignId), String(leadId), { force: true, interactive: true });
+      } catch (e) {
+        if (e instanceof SmartleadRateLimitedError) {
+          return NextResponse.json({ error: "Smartlead is rate-limited. Try again in a moment." }, { status: 429 });
+        }
+        return NextResponse.json({ error: "Couldn't load the conversation to reply to." }, { status: 502 });
       }
-      return NextResponse.json({ error: "Couldn't load the conversation to reply to." }, { status: 502 });
     }
     const wantId = String(body.replyToMessageId || "").trim();
     const target = (wantId && history.find((m) => m.message_id === wantId || m.stats_id === wantId))
@@ -327,9 +344,10 @@ ${t?.campaignName ? `<strong>Campaign:</strong> ${t.campaignName}<br>` : ""}</p>
     let pushed = false;
     let queued = false;
     let pushError = "";
+    const clearOwned = (await threadProvider(threadKey)) === "smartlead";
     try {
-      await updateLeadCategory(String(campaignId), String(leadId), null, { failFast: true });
-      pushed = true;
+      if (clearOwned) await updateLeadCategory(String(campaignId), String(leadId), null, { failFast: true });
+      pushed = clearOwned;
     } catch (e) {
       if (e instanceof SmartleadRateLimitedError) {
         await enqueueCategoryUpdate({ leadId, campaignId, categoryId: null, categoryName: "" });
@@ -363,9 +381,10 @@ ${t?.campaignName ? `<strong>Campaign:</strong> ${t.campaignName}<br>` : ""}</p>
     let pushed = false;
     let queued = false;
     let pushError = "";
+    const setOwned = (await threadProvider(threadKey)) === "smartlead";
     try {
-      await updateLeadCategory(String(campaignId), String(leadId), categoryId, { failFast: true });
-      pushed = true;
+      if (setOwned) await updateLeadCategory(String(campaignId), String(leadId), categoryId, { failFast: true });
+      pushed = setOwned;
     } catch (e) {
       if (e instanceof SmartleadRateLimitedError) {
         await enqueueCategoryUpdate({ leadId, campaignId, categoryId, categoryName });

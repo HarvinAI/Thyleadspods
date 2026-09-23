@@ -30,6 +30,8 @@ type Thread = {
   starred?: boolean;
   archivedAt?: string | null;
   assignedTo?: string;
+  /** Which sending platform the reply came from. Absent on everything Smartlead sent. */
+  provider?: string;
 };
 
 type Member = { name: string; email: string; role: string };
@@ -885,6 +887,14 @@ export default function MasterInboxPage() {
                               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5 truncate max-w-[200px]" title={t.campaignName}>
                                 <Megaphone size={10} className="text-slate-400 shrink-0" />
                                 <span className="truncate">{t.campaignName}</span>
+                              </span>
+                            )}
+                            {/* Only a reply that came from somewhere other than the
+                                original platform is labelled — the estate is almost all
+                                Smartlead, so a chip on every row would say nothing. */}
+                            {t.provider && t.provider !== "smartlead" && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8a6410] bg-[#D9A441]/15 border border-[#D9A441]/40 rounded-md px-2 py-0.5 capitalize" title={`Reply received via ${t.provider}`}>
+                                {t.provider}
                               </span>
                             )}
                           </div>
