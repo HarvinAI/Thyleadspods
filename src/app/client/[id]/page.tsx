@@ -2621,7 +2621,28 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       const res = await fetch("/api/accounts/upload", { method: "POST", body: fd });
       const json = await res.json();
       if (!res.ok) { setUploadError(json.error || "Upload failed"); return; }
-      { const rej = Number(json.rejectedMandatory || 0); setRejectedRows(Array.isArray(json.rejectedSample) ? json.rejectedSample : []); setUploadFlash(`Uploaded ${json.uploaded} rows · ${json.uniqueDomains} unique${rej > 0 ? ` · ${rej} rejected (missing ${(json.mandatoryColumns || []).join(", ")})` : ""}`); }
+      {
+        /**
+         * What happened to every row, not just the ones that survived.
+         *
+         * "Uploaded 64 rows · 64 unique" against a table that grew by 40 reads as 24 lost
+         * accounts. They were not lost — they were companies the project already had. The
+         * summary now names each outcome and the parts add up to the rows in the file, so
+         * a number that looks wrong can be checked rather than guessed at.
+         */
+        const rej = Number(json.rejectedMandatory || 0);
+        const dup = Number(json.duplicateInFile || 0);
+        const seenBefore = Number(json.alreadyExisted || 0);
+        const noDomain = Number(json.skippedNoDomain || 0);
+        const parts = [`${json.rowsInFile ?? json.uploaded} rows read`];
+        parts.push(`${json.added ?? json.uploaded} new account${(json.added ?? json.uploaded) === 1 ? "" : "s"}`);
+        if (seenBefore > 0) parts.push(`${seenBefore} already existed (updated)`);
+        if (dup > 0) parts.push(`${dup} duplicate row${dup === 1 ? "" : "s"} in the file (merged)`);
+        if (noDomain > 0) parts.push(`${noDomain} without a domain`);
+        if (rej > 0) parts.push(`${rej} rejected (missing ${(json.mandatoryColumns || []).join(", ")})`);
+        setRejectedRows(Array.isArray(json.rejectedSample) ? json.rejectedSample : []);
+        setUploadFlash(parts.join(" · "));
+      }
       await fetchData();
     } catch (e) {
       setUploadError(e instanceof Error ? e.message : "Network error");
