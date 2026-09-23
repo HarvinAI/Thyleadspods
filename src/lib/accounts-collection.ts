@@ -100,10 +100,14 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
     const acctKey = accountKeyFor(r.domain, r.company);
     const leadList = leadsFor(acctKey, r.domain);
     const leadCount = leadList.length;
+    // Recomputed, never read from the row: a row stored before the brand label was read
+    // correctly carries the old first-label value, which is exactly the value that
+    // matched the wrong do-not-contact entry.
+    const root = rootKeyFor(r.domain) || (r.rootKey || "");
     const dnc = r.dnc
       || manualDnc.has(r.domain)
       || manualDnc.has(normalizeDomain(r.domain))
-      || manualRoots.has(r.rootKey || rootKeyFor(r.domain));
+      || manualRoots.has(root);
     return {
       updateOne: {
         filter: { projectId, acctKey },
@@ -113,7 +117,7 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
             domain: r.domain,
             acctKey,
             company: r.company || "",
-            rootKey: r.rootKey || rootKeyFor(r.domain) || r.domain,
+            rootKey: root || r.domain,
             dnc,
             extras,
             tags: tagsFor(r.domain),
