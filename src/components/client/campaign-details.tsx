@@ -269,6 +269,11 @@ export default function CampaignDetails({
     // Collapse duplicate cards that share the same name (e.g. "CleverTap Bulk August"
     // vs "Clevertap Bulk August") — keep the most substantive one (active + most leads
     // + linked), drop the empty/stale twin so the same campaign isn't shown twice.
+    //
+    // Twins within ONE platform only. A campaign rebuilt on a second platform keeps its
+    // name, and the two are not the same campaign: Creatium's "Creatium IN" exists on
+    // Smartlead with 427 leads and 194 sends AND on Instantly with its own list, and
+    // collapsing by name alone made one of them vanish entirely.
     const rowRank = (r: MergedRow): number => {
       const leads = Math.max(r.liveTotal || 0, r.local?.snapshotLeads || 0, r.liveSent || 0);
       const st = String(r.status);
@@ -276,18 +281,21 @@ export default function CampaignDetails({
       const linkedBonus = r.smartleadCampaignId ? 500_000 : 0;
       return leads + statusBonus + linkedBonus;
     };
+    const platformOf = (r: MergedRow): string =>
+      r.smartleadCampaignId ? "smartlead" : String(r.local?.activeProvider || "");
+    const dedupeKey = (r: MergedRow): string => {
+      const nameKey = String(r.displayName || "").trim().toLowerCase().replace(/\s+/g, " ");
+      return nameKey ? `${platformOf(r)}::${nameKey}` : "";
+    };
     const bestByName = new Map<string, MergedRow>();
     for (const r of sorted) {
-      const nameKey = String(r.displayName || "").trim().toLowerCase().replace(/\s+/g, " ");
-      if (!nameKey) continue;
-      const cur = bestByName.get(nameKey);
-      if (!cur || rowRank(r) > rowRank(cur)) bestByName.set(nameKey, r);
+      const key = dedupeKey(r);
+      if (!key) continue;
+      const cur = bestByName.get(key);
+      if (!cur || rowRank(r) > rowRank(cur)) bestByName.set(key, r);
     }
     const keepKeys = new Set(Array.from(bestByName.values()).map((r) => r.key));
-    const deduped = sorted.filter((r) => {
-      const nameKey = String(r.displayName || "").trim().toLowerCase().replace(/\s+/g, " ");
-      return !nameKey || keepKeys.has(r.key);
-    });
+    const deduped = sorted.filter((r) => !dedupeKey(r) || keepKeys.has(r.key));
 
     // Only surface the campaigns the admin explicitly picked for this client.
     // When no selection exists yet, show everything (unchanged behaviour).
