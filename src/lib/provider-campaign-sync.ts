@@ -107,6 +107,9 @@ async function syncInstantly(local: Local): Promise<boolean> {
     // Mapped onto the snapshot's vocabulary. `reply_count` takes the UNIQUE count when
     // Instantly reports one: a reader counting replies means people, not messages, and
     // the Smartlead side of this field has always been unique too.
+    const sequences = toSnapshotSequences(campaign);
+    const leadSample = leads.map(toSnapshotLead);
+
     const mapped: Record<string, number> = {
       sent_count: Number(analytics?.emails_sent_count) || 0,
       open_count: Number(analytics?.open_count_unique ?? analytics?.open_count) || 0,
@@ -114,6 +117,14 @@ async function syncInstantly(local: Local): Promise<boolean> {
       bounce_count: Number(analytics?.bounced_count) || 0,
       unsubscribed_count: Number(analytics?.unsubscribed_count) || 0,
       click_count: 0,
+      // Readers that prefer the unique variant (the card, Performance) fall back to the
+      // gross one when it is absent, which for Instantly would read as zero opens on a
+      // campaign that has them. Instantly's counts are already unique, so say so.
+      unique_open_count: Number(analytics?.open_count_unique ?? analytics?.open_count) || 0,
+      unique_reply_count: Number(analytics?.reply_count_unique ?? analytics?.reply_count) || 0,
+      positive_reply_count: Number(analytics?.total_interested) || 0,
+      total_count: leads.length || Number(analytics?.leads_count ?? analytics?.contacted_count) || 0,
+      sequence_count: sequences.length,
     };
 
     const prev = await CampaignSnapshot.findOne({ localId: local.id }).select("analytics").lean<{ analytics?: unknown } | null>();
@@ -125,8 +136,6 @@ async function syncInstantly(local: Local): Promise<boolean> {
       fromEmail: String(email), fromName: "", smtpOk: true, imapOk: true, blocked: false,
     }));
 
-    const sequences = toSnapshotSequences(campaign);
-    const leadSample = leads.map(toSnapshotLead);
     const dailyReach = daily
       .map((d) => ({ date: String(d.date || ""), sent: Number(d.sent) || 0, replied: Number(d.replies) || 0 }))
       .filter((d) => d.date);
