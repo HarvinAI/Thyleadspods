@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
 
   await migrateLegacyGlobalSheet();
   type ParsedAcctRow = { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> };
-  const existingConfig = await AccountsSheet.findOne({ projectId }).select("columns rows mandatoryColumns mandatoryColumnsSet rejectedRows").lean<{ columns?: AccountColumn[]; rows?: ParsedAcctRow[]; mandatoryColumns?: string[]; mandatoryColumnsSet?: boolean; rejectedRows?: Array<{ company?: string; domain: string; missing?: string[]; extras?: Record<string, string> }> }>();
+  const existingConfig = await AccountsSheet.findOne({ projectId }).select("columns rows mandatoryColumns mandatoryColumnsSet rejectedRows manualDnc").lean<{ columns?: AccountColumn[]; rows?: ParsedAcctRow[]; mandatoryColumns?: string[]; mandatoryColumnsSet?: boolean; rejectedRows?: Array<{ company?: string; domain: string; missing?: string[]; extras?: Record<string, string> }>; manualDnc?: string[] }>();
   const slugKey = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
   const normLabel = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\boptional\b/g, "").trim();
 
@@ -187,7 +187,25 @@ export async function POST(req: NextRequest) {
   for (const r of rawRows) {
     const rawDomain = String(r[domainCol] ?? "").trim();
     const domain = normalizeDomain(rawDomain);
-    if (!domain) { skippedNoDomain++; continue; }
+    /**
+     * A company with no website is not nothing.
+     *
+     * An account IS its domain, so a row without one cannot become an account — but it
+     * was being counted and then thrown away, which is how three named companies left a
+     * 66-row sheet without anybody being able to say which three. They are kept with the
+     * rest of the incomplete rows instead, under a missing "Domain", so the Filters pane
+     * lists them by name, they can be exported, and adding the website and re-uploading
+     * is all it takes.
+     */
+    if (!domain) {
+      skippedNoDomain++;
+      const company = companyCol ? String(r[companyCol] ?? "").trim() : "";
+      const label = company || `Row ${skippedNoDomain}`;
+      const key = `nodomain:${(company || String(skippedNoDomain)).toLowerCase()}`;
+      rejectedByDomain.set(key, { company: label, domain: "", missing: [domainCol || "Domain"], extras: extractExtras(r, resolvedCols) });
+      if (rejectedSample.length < 20) rejectedSample.push({ company: label, domain: "", missing: [domainCol || "Domain"] });
+      continue;
+    }
 
     const company = companyCol ? String(r[companyCol] ?? "").trim() : "";
     const extras = extractExtras(r, resolvedCols);
@@ -295,6 +313,19 @@ export async function POST(req: NextRequest) {
     }
     mergedRows = kept;
   }
+  /**
+   * How many of these are on the client's do-not-contact list.
+   *
+   * They import like anything else and are then marked DNC, which takes them out of
+   * every view but the DNC one. Three companies from a 66-row sheet looked like they had
+   * never arrived for exactly this reason, so the import says it now.
+   */
+  const dncSet = new Set((existingConfig?.manualDnc || []).map((d) => normalizeDomain(String(d))).filter(Boolean));
+  const dncRoots = new Set(Array.from(dncSet).map(rootKeyFor).filter(Boolean));
+  const dncMatchedRows = parsed.filter((r) => dncSet.has(r.domain) || dncRoots.has(rootKeyFor(r.domain)));
+  const dncMatched = dncMatchedRows.length;
+  const dncSample = dncMatchedRows.slice(0, 20).map((r) => ({ company: r.company || r.domain, domain: r.domain }));
+
   const mergedDomainsList = Array.from(new Set(mergedRows.map((r) => r.rootKey)));
   const mergedUniqueDomains = mergedDomainsList.length;
 
@@ -302,12 +333,21 @@ export async function POST(req: NextRequest) {
   // shown at any time, not just right after an import. Carry prior rejects forward,
   // drop any domain that now made it into the accounts list (data was completed).
   const keptDomains = new Set(mergedRows.map((r) => r.domain));
+  // A row with no domain has no domain to be keyed by, so it is remembered under its
+  // company name — otherwise every upload would forget the incomplete rows it had just
+  // recorded, which is the behaviour this whole change exists to end.
+  const rejectedKey = (r: { company?: string; domain?: string }) =>
+    (r.domain || "").trim() || (r.company ? `nodomain:${r.company.toLowerCase()}` : "");
   const rejectedMerged = new Map<string, { company: string; domain: string; missing: string[]; extras: Record<string, string> }>();
   for (const r of existingConfig?.rejectedRows || []) {
-    if (r?.domain && !keptDomains.has(r.domain)) rejectedMerged.set(r.domain, { company: r.company || r.domain, domain: r.domain, missing: Array.isArray(r.missing) ? r.missing : [], extras: r.extras || {} });
+    const key = rejectedKey(r || {});
+    if (!key) continue;
+    if (r.domain && keptDomains.has(r.domain)) continue;
+    rejectedMerged.set(key, { company: r.company || r.domain || "", domain: r.domain || "", missing: Array.isArray(r.missing) ? r.missing : [], extras: r.extras || {} });
   }
-  for (const [dom, r] of rejectedByDomain) {
-    if (!keptDomains.has(dom)) rejectedMerged.set(dom, r);
+  for (const [key, r] of rejectedByDomain) {
+    if (r.domain && keptDomains.has(r.domain)) continue;
+    rejectedMerged.set(key, r);
   }
   const rejectedRows = Array.from(rejectedMerged.values());
 
@@ -353,6 +393,8 @@ export async function POST(req: NextRequest) {
     alreadyExisted,
     duplicateInFile,
     duplicateSample,
+    dncMatched,
+    dncSample,
     totalAccounts: mergedRows.length,
     uploaded: parsed.length,
     uniqueDomains,

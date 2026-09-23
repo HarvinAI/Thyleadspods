@@ -2638,7 +2638,9 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         parts.push(`${json.added ?? json.uploaded} new account${(json.added ?? json.uploaded) === 1 ? "" : "s"}`);
         if (seenBefore > 0) parts.push(`${seenBefore} already existed (updated)`);
         if (dup > 0) parts.push(`${dup} duplicate row${dup === 1 ? "" : "s"} in the file (merged)`);
-        if (noDomain > 0) parts.push(`${noDomain} without a domain`);
+        if (noDomain > 0) parts.push(`${noDomain} without a domain (listed under Filters → incomplete)`);
+        const dnc = Number(json.dncMatched || 0);
+        if (dnc > 0) parts.push(`${dnc} on your DNC list (shown under the DNC filter)`);
         if (rej > 0) parts.push(`${rej} rejected (missing ${(json.mandatoryColumns || []).join(", ")})`);
         setRejectedRows(Array.isArray(json.rejectedSample) ? json.rejectedSample : []);
         setUploadFlash(parts.join(" · "));

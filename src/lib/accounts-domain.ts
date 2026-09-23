@@ -10,11 +10,38 @@ export function normalizeDomain(input: string): string {
   return d;
 }
 
+/**
+ * Second-level labels that are part of the suffix, not the brand: the "co" in co.uk,
+ * the "bank" in bank.in. Only consulted under a two-letter country code, so google.com
+ * is never mistaken for one.
+ */
+const SUFFIX_SECOND_LEVEL = new Set([
+  "com", "net", "org", "gov", "edu", "ac", "co", "mil", "res", "gen", "ind", "firm",
+  "nic", "bank", "me", "sch", "ltd", "plc", "asn", "id", "or", "ne",
+]);
+
+/**
+ * The brand label in a domain — the one next to the public suffix.
+ *
+ * This used to take the FIRST label, which is the same thing right up until a domain
+ * has a subdomain, and then it is somebody else's name entirely: `in.puma.com` read as
+ * "in", and because a client's do-not-contact list is matched on this key, Puma was
+ * silently marked Do-Not-Contact by a list entry meaning something else. The same slip
+ * grouped `careers.a.com` and `careers.b.com` into one account.
+ *
+ * The intent is unchanged and still works: adani.com + adani.ae + adani.au are one brand,
+ * while adani.com and adanipower.com stay apart.
+ */
 export function rootKeyFor(domain: string): string {
   const d = normalizeDomain(domain);
   if (!d) return "";
-  const first = d.split(".")[0];
-  return first || d;
+  const parts = d.split(".").filter(Boolean);
+  if (parts.length === 0) return d;
+  if (parts.length <= 2) return parts[0];
+  const last = parts[parts.length - 1];
+  const prev = parts[parts.length - 2];
+  const twoLabelSuffix = last.length === 2 && SUFFIX_SECOND_LEVEL.has(prev);
+  return (twoLabelSuffix ? parts[parts.length - 3] : prev) || parts[0];
 }
 
 const COMPANY_STOPWORDS = new Set([
@@ -42,8 +69,10 @@ export function accountKeyFor(domain: string, _company?: string): string {
 type Groupable = { domain: string; company?: string; rootKey?: string };
 
 function coreToken(item: Groupable): string {
-  const stored = (item.rootKey || "").trim();
-  return stored || rootKeyFor(item.domain) || normalizeDomain(item.domain);
+  // Derived from the domain, not from the stored key: rows written before the brand
+  // label was read correctly still carry the old first-label value, and trusting it
+  // would keep them grouped the wrong way forever.
+  return rootKeyFor(item.domain) || (item.rootKey || "").trim() || normalizeDomain(item.domain);
 }
 
 // Group accounts by their exact second-level domain label so different TLDs of the
