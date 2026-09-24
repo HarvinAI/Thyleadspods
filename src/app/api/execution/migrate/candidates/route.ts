@@ -86,8 +86,11 @@ export async function GET(req: NextRequest) {
     const mailboxesMissing = senderListError ? [] : mailboxes.filter((e) => !connected.has(e));
 
     const gone = !!c.providerMissingAt;
+    const moved = movedAlready.get(c.id) || "";
     const blockers: string[] = [];
-    if (gone) {
+    if (moved) {
+      blockers.push(`already moved to ${capabilitiesOf(to).label} as ${moved}`);
+    } else if (gone) {
       blockers.push("this campaign no longer exists on Smartlead — there is nothing left to rebuild from");
     } else {
       if (seq.length === 0) blockers.push("no sequence stored here — run the spec backfill first");
@@ -111,7 +114,7 @@ export async function GET(req: NextRequest) {
       leadsTerminal: terminal,
       ready: blockers.length === 0,
       blockers,
-      alreadyOn: movedAlready.get(c.id) || undefined,
+      alreadyOn: moved || undefined,
       goneOnProvider: gone || undefined,
     };
   });
