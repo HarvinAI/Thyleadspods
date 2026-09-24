@@ -102,7 +102,7 @@ export async function planMigration(harvinId: string, to: ProviderId): Promise<M
     return {
       harvinId, campaignName: "", from: null, to,
       spec: null as unknown as CampaignSpec, cohorts: [], mailboxesMissing: [], mailboxesReady: [],
-      unsupported: [], blockers: ["campaign not found in Harvin"],
+      unsupported: [], blockers: ["campaign not found in Thyleads"],
       totals: { leads: 0, suppressed: 0, terminalSkipped: 0 },
     };
   }

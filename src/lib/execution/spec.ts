@@ -184,7 +184,7 @@ export async function buildCampaignSpec(
  */
 export function specGaps(spec: CampaignSpec): string[] {
   const gaps: string[] = [];
-  if (!spec.sequence.length) gaps.push("no sequence steps stored in Harvin");
+  if (!spec.sequence.length) gaps.push("no sequence steps stored in Thyleads");
   if (!spec.mailboxes.length) gaps.push("no sender mailboxes recorded — the rebuild would have nothing to send from");
   if (!spec.leads.length) gaps.push("no contactable leads (all terminal or suppressed)");
   if (!spec.name.trim()) gaps.push("campaign has no name");
