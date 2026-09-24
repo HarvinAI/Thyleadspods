@@ -48,12 +48,12 @@ export async function GET(req: NextRequest) {
   const ids = campaigns.map((c) => c.id);
 
   const [counts, bindings, listed] = await Promise.all([
-    CampaignEnrolment.aggregate<{ _id: string; total: number; terminal: number }>([
+    CampaignEnrolment.aggregate<{ _id: { harvinId: string; step: number }; n: number; terminal: number }>([
       { $match: { harvinId: { $in: ids } } },
       {
         $group: {
-          _id: "$harvinId",
-          total: { $sum: 1 },
+          _id: { harvinId: "$harvinId", step: { $ifNull: ["$step", 0] } },
+          n: { $sum: 1 },
           terminal: { $sum: { $cond: [{ $in: ["$status", TERMINAL] }, 1, 0] } },
         },
       },
@@ -63,7 +63,16 @@ export async function GET(req: NextRequest) {
     getEmailProvider(to).listMailboxes().catch(() => ({ ok: false as const })),
   ]);
 
-  const byId = new Map(counts.map((c) => [c._id, c]));
+  const byId = new Map<string, { total: number; terminal: number; byStep: Map<number, number> }>();
+  for (const row of counts) {
+    const key = row._id.harvinId;
+    const entry = byId.get(key) || { total: 0, terminal: 0, byStep: new Map<number, number>() };
+    entry.total += row.n;
+    entry.terminal += row.terminal;
+    const live = Math.max(0, row.n - row.terminal);
+    entry.byStep.set(Number(row._id.step) || 0, (entry.byStep.get(Number(row._id.step) || 0) || 0) + live);
+    byId.set(key, entry);
+  }
   const movedAlready = new Map(bindings.map((b) => [b.harvinId, b.externalId || ""]));
 
   const connected = new Set<string>();
@@ -83,6 +92,8 @@ export async function GET(req: NextRequest) {
     const total = n?.total || 0;
     const terminal = n?.terminal || 0;
     const live = Math.max(0, total - terminal);
+    let movable = 0;
+    for (const [step, count] of n?.byStep || []) if (step < seq.length) movable += count;
     const mailboxesMissing = senderListError ? [] : mailboxes.filter((e) => !connected.has(e));
 
     const gone = !!c.providerMissingAt;
@@ -96,6 +107,7 @@ export async function GET(req: NextRequest) {
       if (seq.length === 0) blockers.push("no sequence stored here — run the spec backfill first");
       if (mailboxes.length === 0) blockers.push("no senders recorded — the rebuild would have nothing to send from");
       if (live === 0) blockers.push(total === 0 ? "no leads enrolled here — run the spec backfill first" : "every enrolled lead is replied, bounced or unsubscribed");
+      else if (seq.length > 0 && movable === 0) blockers.push("every lead has finished the sequence — there is nothing left to send");
     }
     if (senderListError) blockers.push(senderListError);
     else if (mailboxesMissing.length) blockers.push(`connect these senders on ${capabilitiesOf(to).label} first: ${mailboxesMissing.join(", ")}`);
@@ -110,7 +122,7 @@ export async function GET(req: NextRequest) {
       sequenceSteps: seq.length,
       mailboxes,
       mailboxesMissing,
-      leads: live,
+      leads: movable,
       leadsTerminal: terminal,
       ready: blockers.length === 0,
       blockers,

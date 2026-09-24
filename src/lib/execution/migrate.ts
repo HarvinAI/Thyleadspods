@@ -117,6 +117,9 @@ export async function planMigration(harvinId: string, to: ProviderId): Promise<M
 
   const cohorts = planCohorts(spec);
   const moving = cohorts.reduce((n, c) => n + c.leads.length, 0);
+  if (spec.leads.length > 0 && moving === 0) {
+    blockers.push("every lead has finished the sequence — there is nothing left to send");
+  }
 
   return {
     harvinId,
