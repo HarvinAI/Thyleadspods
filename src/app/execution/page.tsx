@@ -31,11 +31,11 @@ type Candidate = {
   smartleadCampaignId: number | null;
   sequenceSteps: number; mailboxes: string[]; mailboxesMissing: string[];
   leads: number; leadsTerminal: number;
-  ready: boolean; blockers: string[]; alreadyOn?: string;
+  ready: boolean; blockers: string[]; alreadyOn?: string; goneOnProvider?: boolean;
 };
 type Candidates = {
   to: string; toLabel: string; total: number; ready: number; blocked: number;
-  alreadyMoved: number; senderListError: string; sendersToConnect: string[]; rows: Candidate[];
+  alreadyMoved: number; goneOnProvider: number; senderListError: string; sendersToConnect: string[]; rows: Candidate[];
 };
 
 type MigrationRun = {
@@ -231,6 +231,7 @@ export default function ExecutionControlCenter() {
           {cand && (
             <span className="text-[11.5px] text-slate-400 ml-1">
               {cand.total} total · <span className="text-[#3F7D62] font-semibold">{cand.ready} ready to move</span> · {cand.blocked} blocked
+              {cand.goneOnProvider > 0 ? ` · ${cand.goneOnProvider} deleted on Smartlead` : ""}
               {cand.alreadyMoved > 0 ? ` · ${cand.alreadyMoved} already on ${cand.toLabel}` : ""}
             </span>
           )}
@@ -335,6 +336,8 @@ export default function ExecutionControlCenter() {
                     <td className="px-3 py-2">
                       {r.alreadyOn ? (
                         <span className="text-[10.5px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">moved</span>
+                      ) : r.goneOnProvider ? (
+                        <span className="text-[10.5px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-400" title={r.blockers[0]}>gone</span>
                       ) : r.ready ? (
                         <span className="text-[10.5px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#3F7D62]/10 text-[#3F7D62]">ready</span>
                       ) : (

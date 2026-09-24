@@ -20,6 +20,7 @@ type Row = {
   leads: number; leadsTerminal: number;
   ready: boolean; blockers: string[];
   alreadyOn?: string;
+  goneOnProvider?: boolean;
 };
 
 export async function GET(req: NextRequest) {
@@ -34,13 +35,14 @@ export async function GET(req: NextRequest) {
   const campaigns = await ClientCampaign.find({
     archived: { $ne: true },
     smartleadCampaignId: { $ne: null },
-  }).select("id projectId clientName name status smartleadCampaignId sequenceSteps mailboxes")
+  }).select("id projectId clientName name status smartleadCampaignId sequenceSteps mailboxes providerMissingAt")
     .sort({ createdAt: -1 })
     .lean<Array<{
       id: string; projectId?: string; clientName?: string; name?: string; status?: string;
       smartleadCampaignId?: number | null;
       sequenceSteps?: Array<{ subject?: string; body?: string }>;
       mailboxes?: string[];
+      providerMissingAt?: Date | null;
     }>>();
 
   const ids = campaigns.map((c) => c.id);
@@ -83,10 +85,15 @@ export async function GET(req: NextRequest) {
     const live = Math.max(0, total - terminal);
     const mailboxesMissing = senderListError ? [] : mailboxes.filter((e) => !connected.has(e));
 
+    const gone = !!c.providerMissingAt;
     const blockers: string[] = [];
-    if (seq.length === 0) blockers.push("no sequence stored here — run the spec backfill first");
-    if (mailboxes.length === 0) blockers.push("no senders recorded — the rebuild would have nothing to send from");
-    if (live === 0) blockers.push(total === 0 ? "no leads enrolled here — run the spec backfill first" : "every enrolled lead is replied, bounced or unsubscribed");
+    if (gone) {
+      blockers.push("this campaign no longer exists on Smartlead — there is nothing left to rebuild from");
+    } else {
+      if (seq.length === 0) blockers.push("no sequence stored here — run the spec backfill first");
+      if (mailboxes.length === 0) blockers.push("no senders recorded — the rebuild would have nothing to send from");
+      if (live === 0) blockers.push(total === 0 ? "no leads enrolled here — run the spec backfill first" : "every enrolled lead is replied, bounced or unsubscribed");
+    }
     if (senderListError) blockers.push(senderListError);
     else if (mailboxesMissing.length) blockers.push(`connect these senders on ${capabilitiesOf(to).label} first: ${mailboxesMissing.join(", ")}`);
 
@@ -105,6 +112,7 @@ export async function GET(req: NextRequest) {
       ready: blockers.length === 0,
       blockers,
       alreadyOn: movedAlready.get(c.id) || undefined,
+      goneOnProvider: gone || undefined,
     };
   });
 
@@ -116,6 +124,7 @@ export async function GET(req: NextRequest) {
     ready,
     blocked: rows.length - ready,
     alreadyMoved: rows.filter((r) => r.alreadyOn).length,
+    goneOnProvider: rows.filter((r) => r.goneOnProvider).length,
     senderListError,
     sendersToConnect: Array.from(new Set(rows.flatMap((r) => r.mailboxesMissing))).sort(),
     rows,

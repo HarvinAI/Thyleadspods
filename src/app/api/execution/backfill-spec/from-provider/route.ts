@@ -36,6 +36,7 @@ export async function POST(req: NextRequest) {
   const campaigns = await ClientCampaign.find({
     archived: { $ne: true },
     smartleadCampaignId: { $ne: null },
+    providerMissingAt: null,
   }).select("id projectId name smartleadCampaignId sequenceSteps mailboxes")
     .lean<Doc[]>();
 
