@@ -1,6 +1,7 @@
 import { connectDB } from "@/lib/mongodb";
 import ClientCampaign from "@/lib/models/client-campaign";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
+import ExecutionBinding from "@/lib/models/execution-binding";
 import { mergeCampaignAnalytics } from "@/lib/campaign-analytics-store";
 import { syncCampaignSnapshot } from "@/lib/campaign-sync";
 import {
@@ -160,9 +161,19 @@ async function syncInstantly(local: Local): Promise<boolean> {
     }
     return true;
   } catch (e) {
+    const msg = e instanceof Error ? e.message : "instantly sync failed";
+    if (/404|campaign not found/i.test(msg)) {
+      await ClientCampaign.updateOne(
+        { id: local.id },
+        { $unset: { activeProvider: "", providerExternalId: "" } },
+      ).catch(() => undefined);
+      await ExecutionBinding.deleteMany({
+        kind: "campaign", provider: local.provider, externalId: local.externalId,
+      }).catch(() => undefined);
+    }
     await CampaignSnapshot.updateOne(
       { localId: local.id },
-      { $set: { syncingAt: null, lastError: e instanceof Error ? e.message : "instantly sync failed" } },
+      { $set: { syncingAt: null, lastError: msg } },
     ).catch(() => undefined);
     return false;
   }
