@@ -1,4 +1,5 @@
 import { normalizeComposedBodyHtml } from "@/lib/sanitize-email-html";
+import { spintaxFromInstantly } from "@/lib/template-dialects";
 
 export type Temperature = "hot" | "mild" | "cold" | "unknown";
 
@@ -48,7 +49,8 @@ const RESTORE_RE = new RegExp(SENT + "(\\d+)" + SENT, "g");
 function resolveSpintaxWith(text: string, pick: (opts: string[]) => string): string {
   if (!text) return text;
   const vars: string[] = [];
-  let s = text.replace(/\{\{[^{}]*\}\}/g, (m) => { vars.push(m); return SENT + (vars.length - 1) + SENT; });
+  let s = spintaxFromInstantly(text)
+    .replace(/\{\{[^{}]*\}\}/g, (m) => { vars.push(m); return SENT + (vars.length - 1) + SENT; });
   let prev = "";
   let guard = 0;
   while (prev !== s && guard < 100) {

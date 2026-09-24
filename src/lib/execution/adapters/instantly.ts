@@ -10,6 +10,7 @@ import type {
   CampaignStatusReport, LeadInput, ProviderMailbox, ProviderResult, ProviderStatus,
   ScheduleInput, SequenceStepInput, SettingsInput,
 } from "../types";
+import { toInstantlyTemplate } from "@/lib/template-dialects";
 
 function mapStatus(raw: number | undefined): ProviderStatus {
   switch (Number(raw)) {
@@ -44,7 +45,11 @@ export function toInstantlySteps(steps: SequenceStepInput[]): Array<Record<strin
     type: "email",
     delay: Number(ordered[i + 1]?.delayDays ?? 0) || 0,
     delay_unit: "days",
-    variants: [{ subject: s.subject || "", body: s.body || "", v_disabled: false }],
+    variants: [{
+      subject: toInstantlyTemplate(s.subject || ""),
+      body: toInstantlyTemplate(s.body || ""),
+      v_disabled: false,
+    }],
   }));
 }
 

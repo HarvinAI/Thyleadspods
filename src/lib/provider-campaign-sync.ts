@@ -9,6 +9,7 @@ import {
   type InstantlyLead,
 } from "@/lib/instantly";
 import type { ProviderId } from "@/lib/execution/types";
+import { fromInstantlyTemplate } from "@/lib/template-dialects";
 
 type Local = { id: string; projectId?: string; provider: ProviderId; externalId: string };
 
@@ -33,9 +34,12 @@ function toSnapshotSequences(campaign: { sequences?: unknown[] } | null): Array<
       id: `step-${i + 1}`,
       seq_number: i + 1,
       seq_delay_details: { delay_in_days: leadingDelay },
-      subject: String(v.subject || ""),
-      email_body: String(v.body || ""),
-      sequence_variants: variants.map((x) => ({ subject: String(x.subject || ""), email_body: String(x.body || "") })),
+      subject: fromInstantlyTemplate(String(v.subject || "")),
+      email_body: fromInstantlyTemplate(String(v.body || "")),
+      sequence_variants: variants.map((x) => ({
+        subject: fromInstantlyTemplate(String(x.subject || "")),
+        email_body: fromInstantlyTemplate(String(x.body || "")),
+      })),
     };
   });
 }
