@@ -26,7 +26,7 @@ export type MigrationPlan = {
   mailboxesReady: string[];
   unsupported: string[];
   blockers: string[];
-  totals: { leads: number; suppressed: number; terminalSkipped: number };
+  totals: { leads: number; moving: number; finished: number; suppressed: number; terminalSkipped: number };
 };
 
 const DAY_MS = 86_400_000;
@@ -79,7 +79,7 @@ export async function planMigration(harvinId: string, to: ProviderId): Promise<M
       harvinId, campaignName: "", from: null, to,
       spec: null as unknown as CampaignSpec, cohorts: [], mailboxesMissing: [], mailboxesReady: [],
       unsupported: [], blockers: ["campaign not found in Thyleads"],
-      totals: { leads: 0, suppressed: 0, terminalSkipped: 0 },
+      totals: { leads: 0, moving: 0, finished: 0, suppressed: 0, terminalSkipped: 0 },
     };
   }
 
@@ -115,18 +115,27 @@ export async function planMigration(harvinId: string, to: ProviderId): Promise<M
     harvinId, status: { $in: ["replied", "bounced", "unsubscribed", "stopped"] },
   });
 
+  const cohorts = planCohorts(spec);
+  const moving = cohorts.reduce((n, c) => n + c.leads.length, 0);
+
   return {
     harvinId,
     campaignName: spec.name,
     from: (current?.provider as ProviderId) || null,
     to,
     spec,
-    cohorts: planCohorts(spec),
+    cohorts,
     mailboxesMissing,
     mailboxesReady,
     unsupported: unsupportedForSpec(to, spec),
     blockers,
-    totals: { leads: spec.leads.length, suppressed: spec.suppressed.length, terminalSkipped },
+    totals: {
+      leads: spec.leads.length,
+      moving,
+      finished: Math.max(0, spec.leads.length - moving),
+      suppressed: spec.suppressed.length,
+      terminalSkipped,
+    },
   };
 }
 
@@ -160,7 +169,7 @@ export async function publishSpec(
     }
   };
 
-  for (const cohort of cohorts) {
+  for (const [index, cohort] of cohorts.entries()) {
     const name = cohorts.length === 1
       ? spec.name
       : `${spec.name} · ${cohort.fromStep === 0 ? "new" : `from step ${cohort.fromStep + 1}`}`;
@@ -201,11 +210,15 @@ export async function publishSpec(
       return { ok: r.ok, detail: r.error };
     });
 
+    await run(`verify "${name}" on ${to}`, async () => {
+      const st = await provider.getCampaignStatus(externalId);
+      if (!st.ok) return { ok: false, detail: st.error || "created but could not be read back" };
+      return { ok: true, detail: `provider reports "${st.data?.status || "unknown"}"` };
+    });
+
     created.push({ externalId, cohort: cohort.label, leads: cohort.leads.length });
 
-    const bindingId = (cohort.fromStep === 0 || cohorts.length === 1)
-      ? spec.harvinId
-      : `${spec.harvinId}#step${cohort.fromStep}`;
+    const bindingId = index === 0 ? spec.harvinId : `${spec.harvinId}#step${cohort.fromStep}`;
     await ExecutionBinding.updateOne(
       { kind: "campaign", harvinId: bindingId, provider: to },
       {
@@ -244,8 +257,18 @@ export async function runMigration(input: {
   to: ProviderId;
   actor?: string;
   acceptUnsupported?: boolean;
+  force?: boolean;
 }): Promise<MigrationResult> {
   const { harvinId, to } = input;
+
+  const already = await ExecutionBinding.findOne({ kind: "campaign", harvinId, provider: to, externalId: { $ne: "" } })
+    .lean<{ externalId?: string } | null>();
+  if (already?.externalId && !input.force) {
+    return {
+      ok: false, harvinId, to, created: [], steps: [], oldPaused: false,
+      error: `already migrated to ${to} as ${already.externalId} — moving it again would create a duplicate campaign`,
+    };
+  }
 
   const plan = await planMigration(harvinId, to);
   if (plan.blockers.length) {
@@ -281,8 +304,12 @@ export async function runMigration(input: {
   }
 
   const allOk = published.ok && steps.every((s) => s.ok);
-  if (allOk) {
-    await ClientCampaign.updateOne({ id: harvinId }, { $set: { activeProvider: to } }).catch(() => undefined);
+  const landedOn = published.created[0]?.externalId || "";
+  if (allOk && landedOn) {
+    await ClientCampaign.updateOne(
+      { id: harvinId },
+      { $set: { activeProvider: to, providerExternalId: landedOn } },
+    ).catch(() => undefined);
     await CampaignEnrolment.updateMany({ harvinId }, { $set: { syncedAt: new Date() } }).catch(() => undefined);
   }
 
@@ -319,8 +346,11 @@ export async function publishCampaign(input: {
     };
   }
   const published = await publishSpec(plan.spec, to, plan.cohorts, plan.mailboxesReady);
-  if (published.ok) {
-    await ClientCampaign.updateOne({ id: harvinId }, { $set: { activeProvider: to } }).catch(() => undefined);
+  if (published.ok && published.created[0]?.externalId) {
+    await ClientCampaign.updateOne(
+      { id: harvinId },
+      { $set: { activeProvider: to, providerExternalId: published.created[0].externalId } },
+    ).catch(() => undefined);
   }
   await ExecutionAudit.create({
     harvinId, projectId: plan.spec.projectId, actorEmail: input.actor || "",

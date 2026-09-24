@@ -61,6 +61,7 @@ export async function POST(req: NextRequest) {
   const result = await runMigration({
     harvinId, to, actor,
     acceptUnsupported: !!body.acceptUnsupported,
+    force: !!body.force,
   });
   return NextResponse.json(result, { status: result.ok ? 200 : 422 });
 }

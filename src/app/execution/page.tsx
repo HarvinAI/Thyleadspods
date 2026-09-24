@@ -22,7 +22,7 @@ type MigrationPreview = {
   ok: boolean; campaignName: string; from: string | null; to: string;
   canProceed: boolean; blockers: string[]; unsupported: string[];
   mailboxes: { ready: string[]; missing: string[] };
-  totals: { leads: number; suppressed: number; terminalSkipped: number };
+  totals: { leads: number; moving: number; finished: number; suppressed: number; terminalSkipped: number };
   sequenceSteps: number;
   cohorts: Array<{ label: string; fromStep: number; leads: number; remainingSteps: number; firstSendInDays: number }>;
 };
@@ -391,9 +391,9 @@ export default function ExecutionControlCenter() {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
-                ["Leads to move", preview.totals.leads],
+                ["Leads to move", preview.totals.moving],
+                ["Finished the sequence", preview.totals.finished],
                 ["Sequence steps", preview.sequenceSteps],
-                ["Suppressed (skipped)", preview.totals.suppressed],
                 ["Replied/bounced (kept out)", preview.totals.terminalSkipped],
               ].map(([label, value]) => (
                 <div key={String(label)} className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2">
