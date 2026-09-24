@@ -114,6 +114,7 @@ export default function ExecutionControlCenter() {
   const [sel, setSel] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [readyOnly, setReadyOnly] = useState(true);
+  const [showSenders, setShowSenders] = useState(false);
   const [bulk, setBulk] = useState<{ done: number; total: number; log: Array<{ name: string; ok: boolean; note: string }> } | null>(null);
 
   const loadCandidates = useCallback(async () => {
@@ -254,10 +255,21 @@ export default function ExecutionControlCenter() {
 
         {cand && cand.sendersToConnect.length > 0 && (
           <div className="mx-5 mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5">
-            <p className="text-[12px] font-bold text-amber-900 flex items-center gap-1.5">
-              <ShieldAlert size={13} /> Connect {cand.sendersToConnect.length} sender{cand.sendersToConnect.length === 1 ? "" : "s"} on {cand.toLabel} first
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="text-[12px] font-bold text-amber-900 flex items-center gap-1.5">
+                <ShieldAlert size={13} /> Connect {cand.sendersToConnect.length} sender{cand.sendersToConnect.length === 1 ? "" : "s"} on {cand.toLabel} first
+              </p>
+              <button onClick={() => setShowSenders((v) => !v)} className="text-[11.5px] font-semibold text-amber-900 hover:underline">
+                {showSenders ? "Hide" : "Show all"}
+              </button>
+              <button onClick={() => void navigator.clipboard?.writeText(cand.sendersToConnect.join("\n"))}
+                className="text-[11.5px] font-semibold text-amber-900 hover:underline">Copy list</button>
+            </div>
+            {/* Collapsed by default: three hundred addresses in one block pushed the
+                campaign list itself off the screen. */}
+            <p className="text-[11.5px] text-amber-800 mt-1 break-words">
+              {showSenders ? cand.sendersToConnect.join(", ") : `${cand.sendersToConnect.slice(0, 6).join(", ")}${cand.sendersToConnect.length > 6 ? ` … and ${cand.sendersToConnect.length - 6} more` : ""}`}
             </p>
-            <p className="text-[11.5px] text-amber-800 mt-1 break-words">{cand.sendersToConnect.join(", ")}</p>
             <p className="text-[11px] text-amber-700/80 mt-1">A mailbox&apos;s authorisation belongs to the provider holding it, so it cannot be transferred. Every campaign sending from these stays blocked until they are connected.</p>
           </div>
         )}
