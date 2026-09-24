@@ -16,7 +16,7 @@ import {
   type SmartleadLeadRow,
 } from "@/lib/smartlead";
 import { syncPipelineForCategory } from "@/lib/pipeline-leads";
-import { isSurrogateId } from "@/lib/provider-inbox";
+import { isSurrogateId } from "@/lib/provider-ids";
 
 const CATEGORY_REFRESH_TTL_MS = 30_000;
 let cachedCategories: { fetchedAt: number; map: Map<number, string> } | null = null;

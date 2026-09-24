@@ -5,6 +5,8 @@ import { fetchAllCampaigns, fetchCampaignAnalytics, getCampaignReplyMetrics } fr
 import { isDemoProject, demoCampaigns } from "@/lib/demo-data";
 import { persistCampaignAnalytics } from "@/lib/campaign-analytics-store";
 import ClientCampaign from "@/lib/models/client-campaign";
+import CampaignSnapshot from "@/lib/models/campaign-snapshot";
+import { portalCampaignId } from "@/lib/provider-ids";
 
 // How long a user-set status outranks the Smartlead list. Long enough to cover the
 // list's 2-minute cache plus their API's own propagation lag; short enough that a
@@ -47,6 +49,65 @@ function aggregateClientTotals(rows: Array<{ sent_count?: number; reply_count?: 
   };
 }
 
+
+type ProviderCampaignRow = {
+  id: string; name?: string; status?: string;
+  activeProvider?: string; providerExternalId?: string; createdAt?: Date;
+};
+
+/**
+ * The campaigns this client runs somewhere other than Smartlead.
+ *
+ * Smartlead's campaigns are workspace-global, which is why the portal shows only the
+ * ones an admin pinned: without a pin a campaign could surface under the wrong client.
+ * A campaign bound to another provider is bound to exactly ONE project by construction —
+ * adopting it required naming the client — so there is nothing to pin and nothing that
+ * could leak. They surface on their own.
+ *
+ * That is also why pinning one appeared to do nothing: the picker stores Smartlead ids,
+ * and an Instantly campaign does not have one.
+ */
+async function providerCampaignsFor(projectId: string) {
+  const campaigns = await ClientCampaign.find({
+    projectId,
+    archived: { $ne: true },
+    activeProvider: { $nin: ["", null, "smartlead"] },
+    providerExternalId: { $nin: ["", null] },
+  }).select("id name status activeProvider providerExternalId createdAt").lean<ProviderCampaignRow[]>();
+  if (campaigns.length === 0) return [];
+
+  const snaps = await CampaignSnapshot.find({ localId: { $in: campaigns.map((c) => c.id) } })
+    .select("localId analytics totalLeads uniqueReplies positiveReplies")
+    .lean<Array<{ localId: string; analytics?: Record<string, unknown> | null; totalLeads?: number; uniqueReplies?: number; positiveReplies?: number }>>();
+  const byLocal = new Map(snaps.map((s) => [s.localId, s]));
+  const n = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
+
+  return campaigns.map((c) => {
+    const snap = byLocal.get(c.id);
+    const a = (snap?.analytics || {}) as Record<string, unknown>;
+    return {
+      // A number, because every portal surface keys a campaign on one. Seeded on the
+      // Harvin id so a bookmarked portal link survives the campaign moving platform.
+      campaign_id: portalCampaignId(c.id),
+      name: c.name || "",
+      status: String(c.status || "").toUpperCase(),
+      created_at: c.createdAt ? new Date(c.createdAt).toISOString() : undefined,
+      start_date: c.createdAt ? new Date(c.createdAt).toISOString() : undefined,
+      sent_count: n(a.sent_count),
+      total_count: n(a.total_count) || (snap?.totalLeads || 0),
+      open_count: n(a.unique_open_count) || n(a.open_count),
+      unique_open_count: n(a.unique_open_count) || n(a.open_count),
+      click_count: n(a.click_count),
+      reply_count: n(a.reply_count),
+      unique_reply_count: n(a.unique_reply_count) || (snap?.uniqueReplies || 0),
+      positive_reply_count: n(a.positive_reply_count) || (snap?.positiveReplies || 0),
+      bounce_count: n(a.bounce_count),
+      unsubscribed_count: n(a.unsubscribed_count),
+      pinned: true,
+    };
+  });
+}
+
 export async function GET(req: NextRequest) {
   const projectId = req.nextUrl.searchParams.get("projectId");
   if (!projectId) {
@@ -80,11 +141,12 @@ export async function GET(req: NextRequest) {
     const unionIds = Array.from(manualSet);
 
     if (unionIds.length === 0) {
+      const providerOnly = await providerCampaignsFor(projectId);
       return NextResponse.json({
-        campaigns: [],
-        totals: EMPTY_TOTALS,
+        campaigns: providerOnly,
+        totals: providerOnly.length ? aggregateClientTotals(providerOnly) : EMPTY_TOTALS,
         configured: true,
-        reason: "no-campaigns",
+        reason: providerOnly.length ? "provider-only" : "no-campaigns",
         clientName,
       });
     }
@@ -127,9 +189,13 @@ export async function GET(req: NextRequest) {
     // These cards are usually the freshest numbers in the app — store them so every other
     // view (Performance, Analytics, reports) renders the SAME figures instead of its own copy.
     await Promise.all(campaigns.map((c) => persistCampaignAnalytics(c.campaign_id, c as unknown as Record<string, unknown>)));
-    const totals = aggregateClientTotals(campaigns);
+    // Appended AFTER the Smartlead work: their numbers already come from the snapshot,
+    // so they must not be sent back through Smartlead's reply-metrics lookup or written
+    // back into it by campaign id.
+    const withProviders = [...campaigns, ...(await providerCampaignsFor(projectId))];
+    const totals = aggregateClientTotals(withProviders);
     return NextResponse.json({
-      campaigns,
+      campaigns: withProviders,
       totals,
       configured: true,
       source: "manual",

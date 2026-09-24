@@ -814,6 +814,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-slate-800">Campaigns</h2>
                 <p className="text-[11px] text-slate-500 mt-0.5">Pick the campaigns this client&apos;s portal should surface. IDs are stored under the hood.</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">A campaign adopted from another sending platform belongs to this client already — it surfaces on its own and is not listed here.</p>
               </div>
               <div className="flex items-center gap-2 flex-1 min-w-[260px] justify-end">
                 <input

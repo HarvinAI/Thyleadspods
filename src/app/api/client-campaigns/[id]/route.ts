@@ -5,6 +5,7 @@ import ClientDetail from "@/lib/models/client-detail";
 import Project from "@/lib/models/project";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import { externalRefOf } from "@/lib/provider-campaign-sync";
+import { patchInstantlyCampaign } from "@/lib/instantly";
 import Template from "@/lib/models/template";
 import {
   fetchCampaignAnalytics,
@@ -329,8 +330,20 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   // Keep the sending-platform campaign name in sync so it isn't stuck as "Untitled".
-  if ("name" in update && updated.smartleadCampaignId && String(updated.name || "").trim()) {
-    void renameSmartleadCampaign(updated.smartleadCampaignId, String(updated.name)).catch(() => undefined);
+  //
+  // For a campaign running elsewhere this is not a nicety, it is the whole rename. The
+  // background sync treats the provider as the authority on its own campaign's name, so
+  // a rename that never reaches the provider does not merely fail to show up there — it
+  // is overwritten back to the provider's name within ten minutes, and the rename looks
+  // like it silently undid itself.
+  const renamed = "name" in update ? String(updated.name || "").trim() : "";
+  if (renamed) {
+    const ref = externalRefOf(updated);
+    if (ref?.provider === "smartlead") {
+      void renameSmartleadCampaign(Number(ref.externalId), renamed).catch(() => undefined);
+    } else if (ref?.provider === "instantly") {
+      void patchInstantlyCampaign(ref.externalId, { name: renamed }).catch(() => undefined);
+    }
   }
 
   const { _id, __v, ...rest } = updated as Record<string, unknown>;
