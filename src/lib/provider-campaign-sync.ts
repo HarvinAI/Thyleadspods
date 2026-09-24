@@ -142,8 +142,12 @@ async function syncInstantly(local: Local): Promise<boolean> {
       { upsert: true },
     );
 
-    const name = String(campaign?.name || "").trim();
+    const providerName = String(campaign?.name || "").trim();
     const status = instantlyStatusLabel(campaign?.status);
+    const row = await ClientCampaign.findOne({ id: local.id }).select("name").lean<{ name?: string } | null>();
+    const localName = String(row?.name || "").trim();
+    const isCohortOf = !!localName && providerName.startsWith(localName) && providerName.length > localName.length;
+    const name = providerName && !isCohortOf ? providerName : "";
     if (name || status) {
       await ClientCampaign.updateOne(
         { id: local.id },
