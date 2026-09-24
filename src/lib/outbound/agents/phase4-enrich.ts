@@ -10,9 +10,6 @@ export interface EnrichInput {
   useFreeSearchFirst?: boolean;
   shouldCancel?: () => Promise<boolean>;
   signal?: AbortSignal;
-  // When the operator explicitly typed these domains into "Run on specific domains",
-  // we keep them in the enriched set even if Apollo can't match them by exact primary_domain.
-  // A stub record is built from the domain root so phase 5 / 6 still process them.
   requiredDomains?: string[];
 }
 
@@ -108,9 +105,6 @@ async function searchCompaniesByDomains(domains: string[], apiKey: string, signa
   if (!res.ok) throw new Error(`apollo search ${res.status}`);
   const data = (await res.json()) as { organizations?: ApolloOrgFull[]; accounts?: ApolloOrgFull[] };
   const orgs = data.organizations || data.accounts || [];
-  // Strict-match guard: Apollo's q_organization_domains_list can return orgs whose
-  // primary_domain doesn't actually equal what we asked for (sometimes matches via secondary
-  // domain or alias). Only accept orgs where primary_domain (normalised) is in the request set.
   const requestedSet = new Set(domains.map(normaliseDomainRoot));
   const rows: EnrichedAccount[] = [];
   for (const o of orgs) {
@@ -118,7 +112,7 @@ async function searchCompaniesByDomains(domains: string[], apiKey: string, signa
     const dom = (o.primary_domain || "").toLowerCase().trim();
     if (!dom) continue;
     const domRoot = normaliseDomainRoot(dom);
-    if (!requestedSet.has(domRoot)) continue; // reject adjacent / similar-name companies
+    if (!requestedSet.has(domRoot)) continue;
     rows.push(parseOrg(o, dom));
   }
   return rows;
@@ -137,9 +131,6 @@ async function bulkEnrichApollo(domains: string[], apiKey: string, signal?: Abor
   if (!res.ok) throw new Error(`apollo bulk_enrich ${res.status}`);
   const data = (await res.json()) as { organizations?: ApolloOrgFull[] };
   const orgs = data.organizations || [];
-  // Apollo's bulk_enrich is positional (response[i] corresponds to domains[i]). Verify
-  // that each returned org's primary_domain still matches the requested domain — otherwise
-  // we'd be storing the wrong company under that key (e.g. "libas.in" → "libaas.com").
   const rows: EnrichedAccount[] = [];
   for (let i = 0; i < orgs.length; i++) {
     const o = orgs[i];
@@ -147,8 +138,6 @@ async function bulkEnrichApollo(domains: string[], apiKey: string, signal?: Abor
     const requestedRoot = normaliseDomainRoot(domains[i] || "");
     const returnedRoot = normaliseDomainRoot(o.primary_domain || "");
     if (requestedRoot && returnedRoot && requestedRoot !== returnedRoot) {
-      // Apollo gave us a different company (likely an alias / acquisition). Reject and let
-      // the orchestrator's stub-builder produce a placeholder for the requested domain.
       continue;
     }
     rows.push(parseOrg(o, domains[i]));
@@ -381,15 +370,6 @@ export async function enrichAgent(input: EnrichInput): Promise<{ output: EnrichO
     }
   }
 
-  // Operator-required domains (explicit "Run on specific domains" override) — if Apollo
-  // can't match them by exact primary_domain, build a minimum-viable stub from the domain
-  // root so phase 5 score / phase 6 stakeholder still process them. Without this, a single
-  // missed Apollo lookup silently drops a user-requested account.
-  //
-  // CRITICAL: stub.name is left EMPTY. Setting it to a capitalized domain root (e.g.
-  // "libas.in" → "Libas") triggers Phase 6's name-based fuzzy-search fallback, which then
-  // returns people from adjacent-name companies ("Libaas", "Libasify"). Empty name = no
-  // fuzzy expansion = strict-stick to the operator-typed domain only.
   const requiredDomains = (input.requiredDomains || []).map((d) => d.toLowerCase().trim()).filter(Boolean);
   let stubsBuilt = 0;
   for (const rd of requiredDomains) {
@@ -397,7 +377,7 @@ export async function enrichAgent(input: EnrichInput): Promise<{ output: EnrichO
       const tld = rd.split(".").pop() || "com";
       const stub: EnrichedAccount = {
         domain: rd,
-        name: "", // intentionally empty — see comment above
+        name: "",
         industry: "",
         secondaryIndustries: [],
         estimatedNumEmployees: 0,

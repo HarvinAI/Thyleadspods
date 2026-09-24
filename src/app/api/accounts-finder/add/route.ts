@@ -17,7 +17,6 @@ async function actorRole(email: string): Promise<string> {
   return u?.role || "";
 }
 
-/** File the account the extension is looking at into a client's Data Building. */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || "").toLowerCase().trim();

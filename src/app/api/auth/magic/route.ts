@@ -4,17 +4,6 @@ import UserModel from "@/lib/models/user";
 import { consumeByToken } from "@/lib/login-challenge";
 import { reconcileRoleFromSeed } from "@/lib/seed-users";
 
-/**
- * Spend a sign-in link.
- *
- * POST rather than GET, and that is the whole reason this route exists separately from the
- * page: mail clients and link scanners fetch every URL in an email to preview it, and a
- * GET that signs you in would be spent by the scanner before the person ever clicked. The
- * page at /auth/magic makes this call once the browser is actually there.
- *
- * Everything after the token check is the same ground the code path covers — an account
- * still awaiting approval, or rejected, does not get in by holding a link.
- */
 export async function POST(req: NextRequest) {
   await connectDB();
   const { token } = await req.json().catch(() => ({ token: "" }));

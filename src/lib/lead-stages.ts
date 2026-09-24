@@ -1,5 +1,3 @@
-// Manual kanban-style pipeline stages a lead moves through in the Lead Building
-// (Leads) tab. Stored per lead on AccountLeadLink.stage.
 export const LEAD_STAGES = [
   { key: "icp_in_progress", label: "ICP Enrichment in progress", tone: "amber" },
   { key: "unverified_icp", label: "Unverified ICP", tone: "slate" },

@@ -2,21 +2,6 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Pod from "@/lib/models/pod";
 
-/**
- * Which team a call belongs to.
- *
- * The calling platform has no concept of teams — it knows users, roles and licenses, and
- * nothing that groups them. So the Team column is answered from our own side: the call
- * carries the email of the person who made it, and that person is already one of ours,
- * sitting in a pod.
- *
- * Resolved here rather than stored on the call, because team membership changes and the
- * column should read as "the team this person is on", not "the team they were on when
- * this call happened" — a call log is not the place to freeze an org chart.
- *
- * Anyone we cannot match reads as "—", which is honest: it means the dialer has a user
- * the dashboard does not.
- */
 export async function teamsByEmail(emails: string[]): Promise<Record<string, string>> {
   const wanted = Array.from(new Set(emails.map((e) => (e || "").toLowerCase().trim()).filter(Boolean)));
   if (wanted.length === 0) return {};
@@ -28,7 +13,6 @@ export async function teamsByEmail(emails: string[]): Promise<Record<string, str
   ]);
 
   const podName = new Map(pods.map((p) => [p.id, p.name || ""]));
-  // A pod records members by first name, which is how the rest of the product joins them.
   const podByMember = new Map<string, string>();
   for (const p of pods) {
     for (const m of p.members || []) {

@@ -1,7 +1,3 @@
-// Translate the client's free-form onboarding-form answers into structured
-// Apollo search filters. With a live LLM key we use the model to extract
-// industry keywords, employee-count band, geos, and search keywords. Without
-// a key we fall back to a regex-based heuristic.
 
 import { llm, extractJson } from "./llm";
 import type { ApolloSearchInput } from "./apollo";
@@ -9,7 +5,7 @@ import type { ApolloSearchInput } from "./apollo";
 export interface IcpFormPayload {
   companyName: string;
   companyOneLine: string;
-  icp: string;                       // free-form ICP description from the form
+  icp: string;
   jobTitles: string[];
   competitors: string[];
   existingCustomers: string[];
@@ -18,7 +14,6 @@ export interface IcpFormPayload {
 }
 
 export interface ResolvedApolloFilters extends ApolloSearchInput {
-  // Echoed back so the UI can show "Searched for: …".
   resolvedFrom: "llm" | "heuristic" | "passthrough";
   rationale: string;
   llmProvider?: string;
@@ -67,7 +62,6 @@ export async function buildApolloFiltersFromForm(form: IcpFormPayload, perPage =
 
   const parsed = extractJson<LlmFilterShape>(result.text, {});
 
-  // If the LLM returned nothing usable, fall back to the heuristic.
   if (!parsed.keyword_tags || parsed.keyword_tags.length === 0) {
     const h = JSON.parse(mockOutput) as LlmFilterShape;
     return {
@@ -96,17 +90,11 @@ export async function buildApolloFiltersFromForm(form: IcpFormPayload, perPage =
   };
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Heuristic fallback — used when no LLM key is set OR when the LLM response
-// can't be parsed. Best-effort regex on the ICP string.
-// ─────────────────────────────────────────────────────────────────────────────
 function heuristicFilters(form: IcpFormPayload): LlmFilterShape {
   const icp = (form.icp || "").toLowerCase();
   const oneLine = (form.companyOneLine || "").toLowerCase();
   const corpus = `${icp} ${oneLine}`;
 
-  // Pull keyword candidates: split on commas/slashes/pipes, drop short words,
-  // dedupe, cap to 8.
   const keywordCandidates = icp
     .split(/[,/|·]/)
     .map((s) => s.trim())
@@ -114,7 +102,6 @@ function heuristicFilters(form: IcpFormPayload): LlmFilterShape {
     .filter((s) => !/^\d+/.test(s));
   const tags = Array.from(new Set(keywordCandidates)).slice(0, 8);
 
-  // Employee count band — try to extract "200–2000", "100-500", "200 to 2000".
   let min = 50;
   let max = 5000;
   const range = corpus.match(/(\d{2,5})\s*[–\-to]+\s*(\d{2,5})/);
@@ -129,7 +116,6 @@ function heuristicFilters(form: IcpFormPayload): LlmFilterShape {
     min = 10; max = 200;
   }
 
-  // Geos: prefer the structured tag list. If empty, scan the ICP text.
   const ISO: Record<string, string> = {
     US: "United States", USA: "United States",
     UK: "United Kingdom", GB: "United Kingdom",

@@ -47,7 +47,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const notifyAdmins = (message: string) => {
     if (!isPod) return;
     addNotification(message, "admin");
-    // Record the member's action in their work log (members only).
     if (user?.email) {
       void fetch("/api/activity", {
         method: "POST",
@@ -61,11 +60,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [projects]);
 
   const fetchAll = useCallback(async () => {
-    // Nothing is loaded until we know WHO is asking. These are client meeting records and
-    // their numbers; which of them come back depends entirely on the actor, so fetching
-    // first and identifying afterwards would race — an anonymous response landing last
-    // would leave the wrong data on screen. The endpoints refuse an unknown caller now,
-    // so asking early would simply fail.
     if (!user?.email) return -1;
     const who = `?actor=${encodeURIComponent(user.email)}`;
     const [pRes, dRes, mRes] = await Promise.all([
@@ -102,8 +96,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!document.hidden) { lastFetchAt = Date.now(); void fetchAll(); }
     }, REFRESH_INTERVAL_MS);
 
-    // Refresh on focus, but throttle so rapid tab-switching can't burst the
-    // dashboard endpoints (these change slowly).
     const onFocus = () => {
       if (document.visibilityState !== "visible") return;
       if (Date.now() - lastFetchAt < 30_000) return;

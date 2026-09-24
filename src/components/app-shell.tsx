@@ -11,9 +11,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, hydrated } = useAuth();
   const pathname = usePathname();
 
-  // /auth/magic has to be public or it can never do its job: the only person who ever
-  // opens a sign-in link is signed out, and the shell would replace the page with the
-  // login form before it could spend the token.
   const isPublic = pathname?.startsWith("/onboarding-form/") || pathname === "/privacy" || pathname === "/terms"
     || pathname === "/auth/magic";
   if (isPublic) {

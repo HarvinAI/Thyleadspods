@@ -29,11 +29,7 @@ export async function GET(req: NextRequest) {
   if (!(await canRead(actor, projectId))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   await connectDB();
-  // The demo client answers before the vendor gate: it has no HeyReach workspace and never
-  // will, so "not configured" is the true answer and the useless one.
   if (isDemoProject(projectId)) return NextResponse.json(demoLinkedInConversations());
-  // Every mapping, not just this client's: the ones belonging to other clients are what
-  // keep the sender-account fallback from letting their replies through.
   const links = await HeyreachLink.find({}).select("projectId campaignIds").lean<Array<{ projectId: string; campaignIds?: number[] }>>();
   const num = (list?: number[]) => (list || []).map(Number).filter((n) => Number.isFinite(n));
   const campaignIds = num(links.find((l) => l.projectId === projectId)?.campaignIds);

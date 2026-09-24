@@ -103,10 +103,8 @@ export async function POST(req: NextRequest) {
   const slugKey = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "col";
   const normLabel = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\boptional\b/g, "").trim();
 
-  // Authoritative ordered column set from the import modal (see leads upload for the
-  // rationale): map by exact label, keep the chosen order, no stale/unmapped columns.
   let presetCols: Array<{ label?: string; type?: string; optional?: boolean }> | null = null;
-  try { const raw = JSON.parse(String(formData.get("columnsJson") || "")); if (Array.isArray(raw) && raw.length) presetCols = raw; } catch { /* none */ }
+  try { const raw = JSON.parse(String(formData.get("columnsJson") || "")); if (Array.isArray(raw) && raw.length) presetCols = raw; } catch {  }
 
   let mandatoryKeys: string[];
   let resolvedCols: Array<AccountColumn & { sourceHeader: string }>;
@@ -126,9 +124,6 @@ export async function POST(req: NextRequest) {
       let key = slugKey(h); while (usedKeys.has(key)) key = `${key}_x`; usedKeys.add(key);
       resolvedCols.push({ key, label: h, type: "text", needles: [normLabel(h)], custom: true, system: false, sourceHeader: h } as AccountColumn & { sourceHeader: string });
     }
-    // Falling back whenever the list is EMPTY would override an admin who deliberately
-    // made every column optional — their import would still reject rows for the preset's
-    // required columns. The flag says whether a choice was actually made.
     mandatoryKeys = existingConfig?.mandatoryColumnsSet === true
       ? (existingConfig.mandatoryColumns || []).map(String).filter(Boolean)
       : presetCols.filter((c) => c.label && c.optional !== true).map((c) => slugKey(String(c.label)));
@@ -156,29 +151,13 @@ export async function POST(req: NextRequest) {
 
   const parsed: { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> }[] = [];
   let skippedNoDomain = 0;
-  /**
-   * Two rows for one website are one account, and the second row is not rubbish.
-   *
-   * The file is collapsed by domain BEFORE anything is judged, filling blanks from the
-   * later rows rather than dropping them: a sheet that lists a company twice, once with
-   * the employee count and once with the LinkedIn URL, now yields one complete account
-   * instead of the first row and a silent discard. The count is reported either way —
-   * "66 rows in, 40 accounts out" with nothing said about the other 26 is what made this
-   * look like data loss.
-   */
   const byDomain = new Map<string, { domain: string; company: string; dnc: boolean; rootKey: string; extras: Record<string, string>; rawExtras: Record<string, string> }>();
   let duplicateInFile = 0;
   const duplicateSample: Array<{ company: string; domain: string }> = [];
-  // Admin-defined mandatory columns: rows missing ANY of them are rejected (not
-  // uploaded). A mandatory column's value = the row's domain/company (system) or
-  // its extras[key]. rejectedSample surfaces the first few in the UI.
   let rejectedMandatory = 0;
   const rejectedSample: Array<{ company: string; domain: string; missing: string[] }> = [];
   const rejectedByDomain = new Map<string, { company: string; domain: string; missing: string[]; extras: Record<string, string> }>();
   const labelByKey = new Map(resolvedCols.map((c) => [c.key, c.label]));
-  // Only enforce mandatory columns that actually mapped to a header (or are the
-  // domain/company system columns), so a config-mismatched required column can't
-  // reject every row despite the sheet clearly having the data.
   const mappedKeys = new Set<string>(resolvedCols.filter((c) => c.sourceHeader).map((c) => c.key));
   if (domainCol) mappedKeys.add("domain");
   if (companyCol) mappedKeys.add("company");
@@ -187,16 +166,6 @@ export async function POST(req: NextRequest) {
   for (const r of rawRows) {
     const rawDomain = String(r[domainCol] ?? "").trim();
     const domain = normalizeDomain(rawDomain);
-    /**
-     * A company with no website is not nothing.
-     *
-     * An account IS its domain, so a row without one cannot become an account — but it
-     * was being counted and then thrown away, which is how three named companies left a
-     * 66-row sheet without anybody being able to say which three. They are kept with the
-     * rest of the incomplete rows instead, under a missing "Domain", so the Filters pane
-     * lists them by name, they can be exported, and adding the website and re-uploading
-     * is all it takes.
-     */
     if (!domain) {
       skippedNoDomain++;
       const company = companyCol ? String(r[companyCol] ?? "").trim() : "";
@@ -223,9 +192,6 @@ export async function POST(req: NextRequest) {
     byDomain.set(domain, { domain, company, dnc: false, rootKey: rootKeyFor(domain), extras, rawExtras });
   }
 
-  // Judged once per account, after the file's own duplicates have been folded together —
-  // so two half-filled rows for one company can complete each other instead of both
-  // being rejected for a column the other one had.
   for (const row of byDomain.values()) {
     const { domain, company, extras } = row;
 
@@ -259,10 +225,6 @@ export async function POST(req: NextRequest) {
     const key = accountKeyFor(r.domain, r.company);
     if (key) mergedMap.set(key, r);
   }
-  // How many of the uploaded accounts the project already had. This is the number the
-  // import screen was missing: a 66-row sheet that adds 40 accounts has not lost 26 of
-  // them, it has recognised 26 companies it already knew — but saying nothing made the
-  // two indistinguishable.
   const keysBefore = new Set(mergedMap.keys());
   let alreadyExisted = 0;
   let newlyAdded = 0;
@@ -272,14 +234,6 @@ export async function POST(req: NextRequest) {
     const prior = mergedMap.get(key);
     if (prior && keysBefore.has(key)) {
       alreadyExisted++;
-      /**
-       * An upload UPDATES the account it matched; it does not replace it.
-       *
-       * Replacing meant re-uploading a narrower sheet — say a list of domains and
-       * employee counts — silently emptied every other column on the accounts it
-       * touched. A blank cell in the new file is the absence of information, not an
-       * instruction to forget what we already had.
-       */
       mergedMap.set(key, {
         ...prior,
         company: r.company || prior.company || "",
@@ -313,13 +267,6 @@ export async function POST(req: NextRequest) {
     }
     mergedRows = kept;
   }
-  /**
-   * How many of these are on the client's do-not-contact list.
-   *
-   * They import like anything else and are then marked DNC, which takes them out of
-   * every view but the DNC one. Three companies from a 66-row sheet looked like they had
-   * never arrived for exactly this reason, so the import says it now.
-   */
   const dncSet = new Set((existingConfig?.manualDnc || []).map((d) => normalizeDomain(String(d))).filter(Boolean));
   const dncRoots = new Set(Array.from(dncSet).map(rootKeyFor).filter(Boolean));
   const dncMatchedRows = parsed.filter((r) => dncSet.has(r.domain) || dncRoots.has(rootKeyFor(r.domain)));
@@ -329,13 +276,7 @@ export async function POST(req: NextRequest) {
   const mergedDomainsList = Array.from(new Set(mergedRows.map((r) => r.rootKey)));
   const mergedUniqueDomains = mergedDomainsList.length;
 
-  // Persist the full list of rejected (mandatory-incomplete) accounts so it can be
-  // shown at any time, not just right after an import. Carry prior rejects forward,
-  // drop any domain that now made it into the accounts list (data was completed).
   const keptDomains = new Set(mergedRows.map((r) => r.domain));
-  // A row with no domain has no domain to be keyed by, so it is remembered under its
-  // company name — otherwise every upload would forget the incomplete rows it had just
-  // recorded, which is the behaviour this whole change exists to end.
   const rejectedKey = (r: { company?: string; domain?: string }) =>
     (r.domain || "").trim() || (r.company ? `nodomain:${r.company.toLowerCase()}` : "");
   const rejectedMerged = new Map<string, { company: string; domain: string; missing: string[]; extras: Record<string, string> }>();
@@ -386,8 +327,6 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    // Every row in the file lands in exactly one of these, and they add up to rowsInFile:
-    // added + updated + duplicateInFile + skippedNoDomain + rejectedMandatory.
     rowsInFile: rawRows.length,
     added: newlyAdded,
     alreadyExisted,

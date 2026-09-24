@@ -1,5 +1,3 @@
-// Match the portal's 22 px "Thyleads" wordmark so the Gmail GIF/WebP reads at the same visual size.
-// Canvas width sized to the text so there's no dead space pushing it away from the divider.
 export const SHINE_W = 108;
 export const SHINE_H = 30;
 export const SHINE_FONT_SIZE = 22;
@@ -18,7 +16,6 @@ export function shineFrameSvg(reveal: number, shine: number): string {
   const x1 = (150 - 300 * shine).toFixed(2);
   const x2 = (250 - 300 * shine).toFixed(2);
   const clipW = Math.max(0, Math.min(SHINE_W, Math.round(SHINE_W * reveal)));
-  // The portal uses font-extrabold (800). Matching that here keeps stroke weights consistent.
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${SHINE_W}" height="${SHINE_H}" viewBox="0 0 ${SHINE_W} ${SHINE_H}">` +
     `<defs>` +
     `<linearGradient id="g" x1="${x1}%" y1="0" x2="${x2}%" y2="0">` +
@@ -52,9 +49,6 @@ function buildSchedule({
   shineMs: number;
   restMs: number;
 }): ShineFrame[] {
-  // Frame 0 is a "safety" frame with text fully revealed. If a Gmail client strips the
-  // animation and freezes on the first frame, the recipient still sees the full wordmark
-  // instead of a blank reveal=0 rectangle. The loop then plays reveal → hold → shine.
   const revealSteps = Array.from({ length: revealCount }, (_, i) =>
     easeInOutCubic((i + 1) / revealCount)
   );
@@ -73,7 +67,6 @@ function buildSchedule({
   ];
 }
 
-// Compact schedule — used for the inline GIF data URI so it fits under Gmail's ~10 KB signature cap.
 export function buildShineFramesCompact(): ShineFrame[] {
   return buildSchedule({
     revealCount: 18,
@@ -85,8 +78,6 @@ export function buildShineFramesCompact(): ShineFrame[] {
   });
 }
 
-// Smooth schedule — used for the server-rendered animated WebP. No inline size limit so we can
-// push to ~60 fps motion for portal-level buttery smoothness in Gmail.
 export function buildShineFramesSmooth(): ShineFrame[] {
   return buildSchedule({
     revealCount: 48,
@@ -98,7 +89,6 @@ export function buildShineFramesSmooth(): ShineFrame[] {
   });
 }
 
-// Default export kept for legacy callers.
 export function buildShineFrames(): ShineFrame[] {
   return buildShineFramesCompact();
 }

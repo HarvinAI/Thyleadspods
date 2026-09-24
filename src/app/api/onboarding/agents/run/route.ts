@@ -5,7 +5,6 @@ import OnboardingAgentRun from "@/lib/models/onboarding/agent-run";
 import OnboardingForm from "@/lib/models/onboarding/form";
 import { runAllAgents, isAnthropicLive, type AgentInput } from "@/lib/onboarding/agents";
 
-// Allow up to 5 minutes; live Claude runs for 4 agents typically take 30-90s.
 export const maxDuration = 300;
 
 interface ClientDoc {
@@ -20,9 +19,6 @@ interface FormDoc {
   answers?: Record<string, unknown>;
 }
 
-// POST { clientId, actorRole, actorEmail }
-// Runs the 4-agent pipeline synchronously inside the function and writes
-// one OnboardingAgentRun doc with all sub-results. Returns the run.
 export async function POST(req: NextRequest) {
   await connectDB();
   const body = await req.json();
@@ -36,7 +32,6 @@ export async function POST(req: NextRequest) {
   const client = await OnboardingClient.findById(clientId).lean<ClientDoc>();
   if (!client) return NextResponse.json({ error: "client not found" }, { status: 404 });
 
-  // Pull the latest form submission for the form_answers payload.
   const form = await OnboardingForm.findOne({ clientId, status: "submitted" })
     .sort({ submittedAt: -1 })
     .lean<FormDoc>();
@@ -49,7 +44,6 @@ export async function POST(req: NextRequest) {
     answers: form?.answers || {},
   };
 
-  // Seed the run doc upfront so the UI can show a "running" state if it polls.
   const seed = await OnboardingAgentRun.create({
     clientId,
     status: "running",

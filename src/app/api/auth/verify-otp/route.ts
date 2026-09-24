@@ -12,9 +12,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing fields" }, { status: 400 });
   }
 
-  // Wrong guesses are counted now. This used to be a bare lookup with nothing tracking how
-  // often it had been tried, so the six digits could simply be enumerated inside the ten
-  // minutes they were alive — the expiry limited the time, and nothing limited the tries.
   const spent = await consumeByCode(String(email), String(otp), type);
   if (!spent.ok) {
     if (spent.reason === "locked") {

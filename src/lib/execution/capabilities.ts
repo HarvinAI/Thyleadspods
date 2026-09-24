@@ -1,16 +1,9 @@
 import type { ProviderId } from "./types";
 
-// What each provider can actually do.
-//
-// Providers are interchangeable in role, not identical in feature set. Without this,
-// swapping one for another silently drops whatever the new one does not support — the
-// campaign looks migrated and quietly behaves differently. Declaring capabilities turns
-// that into something the migration preview can show before anyone commits.
-
 export type Capability =
-  | "schedule"            // send window, days, timezone
-  | "sendGap"             // minimum minutes between sends
-  | "dailyCap"            // max new leads per day
+  | "schedule"
+  | "sendGap"
+  | "dailyCap"
   | "stopOnReply"
   | "stopOnClick"
   | "stopOnOpen"
@@ -28,7 +21,6 @@ export type ProviderCapabilities = {
   id: ProviderId;
   label: string;
   supports: Set<Capability>;
-  /** Hard ceilings worth knowing before a migration, not enforced by us. */
   limits?: { maxLeadsPerCampaign?: number; maxSequenceSteps?: number };
 };
 
@@ -45,15 +37,13 @@ const REGISTRY: Partial<Record<ProviderId, ProviderCapabilities>> = {
   ]),
   instantly: caps("instantly", "Instantly", [
     "schedule", "sendGap", "dailyCap",
-    "stopOnReply",                 // stop_on_reply is boolean — no click/open variant
+    "stopOnReply",
     "trackOpens", "trackClicks", "plainText", "espMatching",
     "customFields", "deleteCampaign", "perLeadRemoval",
   ], { maxLeadsPerCampaign: undefined }),
 };
 
 export function capabilitiesOf(id: ProviderId): ProviderCapabilities {
-  // An unknown provider is assumed to support only the basics rather than everything —
-  // guessing high would hide exactly the gaps this exists to reveal.
   return REGISTRY[id] || caps(id, id, ["schedule", "stopOnReply"]);
 }
 
@@ -61,10 +51,6 @@ export function supports(id: ProviderId, c: Capability): boolean {
   return capabilitiesOf(id).supports.has(c);
 }
 
-/**
- * Which parts of a spec the target provider cannot honour. Each entry is written for an
- * operator deciding whether to go ahead, not for a log.
- */
 export function unsupportedForSpec(
   target: ProviderId,
   spec: { settings: { stopOn: string; trackOpens: boolean; trackClicks: boolean; plainText: boolean; espMatching: boolean; followUpPercentage: number; unsubscribeText: string }; schedule: { minGapMinutes: number; maxNewLeadsPerDay: number }; sequence: unknown[] },

@@ -74,10 +74,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (leads.length === 0) {
     return NextResponse.json({ error: "No valid leads (email is required)" }, { status: 400 });
   }
-  // Push to the sending platform in the BACKGROUND and return immediately, so
-  // importing thousands of leads is instant for the user and never times out
-  // (which previously returned an HTML 502 → "Unexpected token '<'" in the UI).
-  // addLeadsToCampaign batches by 1000 and retries through the rate limiter.
   const settings = body.settings || undefined;
   void addLeadsToCampaign(id, leads, settings)
     .then((r) => console.log(`[import] campaign ${id}: pushed ${leads.length} leads`, JSON.stringify(r).slice(0, 200)))

@@ -7,27 +7,12 @@ import { PageLoader } from "@/components/page-loader";
 import { UserAvatar } from "@/components/user-avatar";
 import { MemberProfile } from "@/components/leaderboard/member-profile";
 
-/**
- * The leaderboard.
- *
- * Two squads with different jobs, so two boards rather than one ranking that would have to
- * pretend a data updater and a closer are doing the same work. Each is counted from records
- * people leave behind doing the job — a meeting marked done, an edit written to the work
- * log — never from a field filled in to be scored.
- *
- * The only dark page in the product, and deliberately so. Everything else here is a tool
- * you work in; this is the one screen meant to be looked at, sent to somebody and enjoyed
- * for a second. The podium carries that and the table underneath stays plain, because the
- * first is for whoever won and the second is for everyone working out what to do about it.
- */
-
 type Row = {
   email: string; name: string; avatarUrl?: string; rank: number; score: number;
   stats: Record<string, number>; clients: number;
 };
 type Board = { key: string; label: string; blurb: string; metric: string; metricLabel: string; rows: Row[] };
 
-/** Columns each board shows, in order. `undated` is a caveat, not an achievement — see the footnote. */
 const COLUMNS: Record<string, Array<{ key: string; label: string; hint?: string }>> = {
   meetings: [
     { key: "assigned", label: "Handed over", hint: "Positive replies passed to them" },
@@ -55,15 +40,6 @@ const RANGES = [
 
 function isoDay(d: Date): string { return d.toISOString().slice(0, 10); }
 
-/**
- * The wreath around a podium rank. Drawn rather than imported so it takes the medal's colour.
- *
- * Laid out as a row — arm, numeral, arm — rather than absolutely positioned around a centre.
- * Positioned absolutely, the leaves reached inward over the digits at every size I tried;
- * as a row the number simply has its own space and nothing can grow into it.
- */
-/** One arm of the wreath. Hoisted out of Laurel so it is not redefined — and so every
- *  card is not remounted — on each render. */
 function LaurelArm({ tone, scale, flip }: { tone: string; scale: number; flip?: boolean }) {
   const leaves = [0, 1, 2, 3, 4, 5];
   return (
@@ -78,13 +54,6 @@ function LaurelArm({ tone, scale, flip }: { tone: string; scale: number; flip?: 
   );
 }
 
-/**
- * The wreath around a podium rank. Drawn rather than imported so it takes the medal's colour.
- *
- * Laid out as a row — arm, numeral, arm — rather than absolutely positioned around a centre.
- * Positioned absolutely, the leaves reached inward over the digits at every size I tried;
- * as a row the number simply has its own space and nothing can grow into it.
- */
 function Laurel({ children, tone, scale = 1 }: { children: React.ReactNode; tone: string; scale?: number }) {
   return (
     <span className="inline-flex items-center justify-center" style={{ gap: 2 * scale }}>
@@ -106,8 +75,6 @@ const MEDALS = [
 const ORDINAL = ["st", "nd", "rd"];
 
 function Podium({ row, place, metricLabel, onOpen }: { row: Row; place: number; metricLabel: string; onOpen: () => void }) {
-  // The medal follows the rank, not the position on screen: two people on the same score
-  // get the same medal and the same numeral, because they did the same work.
   const m = MEDALS[Math.min(row.rank, 3) - 1] || MEDALS[2];
   const first = place === 1;
   return (
@@ -118,7 +85,6 @@ function Podium({ row, place, metricLabel, onOpen }: { row: Row; place: number; 
         className={`relative rounded-t-[26px] rounded-b-[10px] bg-gradient-to-b ${m.grad} ${m.glow} ring-1 ${m.ring} flex flex-col items-center px-3 pt-4 pb-5 cursor-pointer hover:brightness-105 focus:outline-none focus:ring-2 focus:ring-white/60 transition`}
         style={{ height: m.h, width: m.w }}
       >
-        {/* The rank sits inside the card, at the top, the way a medal sits on a ribbon. */}
         <Laurel tone={m.laurel} scale={first ? 1 : 0.86}>
           <span className="font-black leading-none text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]" style={{ fontSize: first ? 30 : 25 }}>
             {row.rank}<sup className="text-[0.5em] font-bold">{ORDINAL[Math.min(row.rank, 3) - 1]}</sup>
@@ -145,9 +111,6 @@ export default function LeaderboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // The window the board is showing. Held so the profile drawer opens on exactly the
-  // same range — a member whose panel disagreed with the row that opened it would be
-  // worse than no panel.
   const window_ = useMemo(() => range === "all"
     ? { from: "", to: "" }
     : { from: isoDay(new Date(Date.now() - Number(range) * 86_400_000)), to: isoDay(new Date(Date.now() + 86_400_000)) },
@@ -169,7 +132,6 @@ export default function LeaderboardPage() {
 
   const board = useMemo(() => boards.find((b) => b.key === active) || boards[0], [boards, active]);
   const columns = board ? COLUMNS[board.key] || [] : [];
-  // Only people who did something stand on a podium — an empty plinth is not an honour.
   const podium = useMemo(() => (board?.rows || []).filter((r) => r.score > 0).slice(0, 3), [board]);
   const undated = useMemo(() => (board?.rows || []).reduce((n, r) => n + (r.stats.undated || 0), 0), [board]);
   const rows = useMemo(() => {
@@ -183,7 +145,6 @@ export default function LeaderboardPage() {
   return (
     <div className="min-h-full bg-[#0A0817] text-white">
       <div className="p-6 space-y-5">
-        {/* ── Header */}
         <div className="flex items-center gap-3 flex-wrap">
           <h1 className="text-[26px] font-bold tracking-tight">Leaderboard</h1>
           <div className="relative ml-auto">
@@ -211,7 +172,6 @@ export default function LeaderboardPage() {
           </div>
         </div>
 
-        {/* ── Squad switcher. Two jobs, two boards — never one ranking across both. */}
         <div className="flex items-center gap-2 flex-wrap">
           {boards.map((b) => (
             <button key={b.key} onClick={() => setActive(b.key)}
@@ -229,9 +189,7 @@ export default function LeaderboardPage() {
 
         {error && <p className="text-[12.5px] text-rose-400">{error}</p>}
 
-        {/* ── The podium, standing on the horizon. */}
         <div className="relative overflow-hidden rounded-[28px] ring-1 ring-white/10 bg-gradient-to-b from-[#171033] via-[#100C24] to-[#0B0918] h-[412px]">
-          {/* Stars, scattered but fixed — a re-render should not rearrange the sky. */}
           <div aria-hidden className="absolute inset-0">
             {[[6,18],[13,52],[21,28],[29,71],[37,12],[44,44],[52,22],[59,63],[67,16],[74,49],[81,30],[88,66],[94,20],[17,80],[35,86],[70,82],[91,86],[3,40],[47,8],[62,36]]
               .map(([l, t], i) => (
@@ -240,8 +198,6 @@ export default function LeaderboardPage() {
                     opacity: i % 3 === 0 ? 0.75 : 0.35 }} />
               ))}
           </div>
-          {/* The planet the cards stand on: a huge circle mostly below the frame, lit along
-              its rim so the podium reads as sitting on a horizon rather than floating. */}
           <div aria-hidden className="absolute left-1/2 -translate-x-1/2 w-[190%] aspect-square rounded-full border-t border-violet-200/40"
             style={{ top: "82%", background: "radial-gradient(circle at 50% 6%, rgba(124,58,237,0.40) 0%, rgba(49,26,110,0.30) 28%, rgba(11,9,24,0.9) 62%)", boxShadow: "0 -22px 90px -20px rgba(139,92,246,0.55)" }} />
           <div aria-hidden className="absolute left-1/2 -translate-x-1/2 w-[130%] h-[2px] blur-[2px] bg-gradient-to-r from-transparent via-violet-200/70 to-transparent" style={{ top: "82%" }} />
@@ -253,7 +209,6 @@ export default function LeaderboardPage() {
           </div>
         </div>
 
-        {/* ── Everyone, with the numbers the podium is standing on. */}
         <div className="rounded-[24px] bg-[#0E0B1E] ring-1 ring-white/10 overflow-hidden">
           <div className="px-5 py-4 flex items-center gap-3">
             <span className="w-9 h-9 rounded-xl grid place-items-center bg-[var(--primary)]/25 text-white ring-1 ring-white/10">

@@ -59,14 +59,6 @@ async function actorRole(email: string): Promise<string> {
 
 const STALE_HISTORY_MS = 2 * 60_000;
 
-/**
- * Which platform owns this thread's conversation.
- *
- * Categories and threaded replies are Smartlead features, addressed by Smartlead's ids.
- * A thread that arrived from another platform has neither, so asking Smartlead about it
- * returns an error at best — the category is ours alone to keep, and a reply goes out
- * over SMTP to the person who actually wrote in.
- */
 async function threadProvider(threadKey: string): Promise<string> {
   await connectDB();
   const t = await InboxThread.findOne({ threadKey }).select("provider").lean<{ provider?: string } | null>();
@@ -101,8 +93,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ lead
 
   const stale = !thread?.messageHistorySyncedAt || Date.now() - new Date(thread.messageHistorySyncedAt).getTime() > STALE_HISTORY_MS;
   if (stale) {
-    // For first-load (no history yet) wait for the fetch so the user sees messages.
-    // For stale-but-present, kick off background refresh and serve current data.
     const hasAny = await InboxMessage.exists({ threadKey });
     if (!hasAny) {
       await syncThreadMessages(leadId, campaignId);
@@ -111,10 +101,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ lead
     }
   }
 
-  // Only block on the Smartlead category refresh when the user explicitly hits
-  // the refresh button (?force=1). On a normal open, fire-and-forget — the
-  // category is kept current by the Smartlead category webhook, so the thread
-  // must never wait on a (possibly rate-limited) Smartlead call.
   const force = req.nextUrl.searchParams.get("force") === "1";
   if (force) {
     await refreshThreadCategory(leadId, campaignId, { force: true }).catch((e) => {
@@ -175,10 +161,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
     const target = (wantId && history.find((m) => m.message_id === wantId || m.stats_id === wantId))
       || [...history].reverse().find((m) => m.stats_id || m.message_id);
     if (!target) {
-      // Smartlead has no repliable message for THIS lead — happens when the reply
-      // came from a colleague on the same account (e.g. milan@ replied on deeps@'s
-      // thread): it's not in the lead's own history. Fall back to a direct SMTP
-      // reply to the actual replier so the user can still respond.
       let recipient = toOverride;
       if (!recipient) {
         const lastReply = await InboxMessage.find({ threadKey, type: { $regex: /reply/i } })

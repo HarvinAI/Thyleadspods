@@ -158,8 +158,6 @@ export default function CampaignsPage() {
 
   useEffect(() => { if (canAccess) void fetchList(); }, [fetchList, canAccess]);
 
-  // If we got stale data, the server kicked off a background refresh.
-  // Poll once after 8s to pick up the fresh result.
   useEffect(() => {
     if (data?.source === "stale" && data?.refreshing) {
       const t = setTimeout(() => { void fetchList(); }, 8_000);

@@ -1,6 +1,4 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-// Typed surface over the ported scan engine (CommonJS, copied verbatim from the
-// standalone scanner so detection behaviour stays identical).
 
 export type ScanTech = { name: string; category?: string; color?: string };
 
@@ -10,7 +8,7 @@ export type ScanCompanyMeta = {
   region?: string;
   state?: string | null;
   city?: string | null;
-  offlineStores?: string;          // banded store count, or "Online"
+  offlineStores?: string;
   storeRawCount?: number;
   storeConfidence?: { score: number; tier: string; source: string; flags: string[] } | null;
   businessModel?: string | null;
@@ -29,15 +27,6 @@ export type ScanResult = {
   techChanges?: { added: string[]; removed: string[]; previousScanAt?: Date };
 };
 
-/**
- * `pageData` lets a caller that has already rendered the page hand it over instead of
- * making the scanner fetch it again.
- *
- * That is the difference between reading the served HTML and reading the DOM: a storefront
- * attaches its platform, payment provider and engagement SDK with JavaScript, so a fetch
- * sees none of them. The extension is already looking at the rendered page, and this is how
- * that evidence reaches the same detection engine the Tech Scanner tab uses.
- */
 export type ScanPageData = {
   html?: string;
   scriptSrcs?: string[];

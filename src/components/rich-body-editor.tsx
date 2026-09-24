@@ -41,11 +41,6 @@ function ToolBtn({ onClick, title, children }: { onClick: () => void; title: str
   );
 }
 
-// Reusable rich-text email body editor: formatting toolbar (bold/italic/underline,
-// text size, bullet + numbered lists) plus a Variables menu that inserts
-// {{first_name}} etc. at the caret. Holds/returns HTML. Uncontrolled — it seeds
-// the DOM on mount and only when syncKey changes (set the body programmatically),
-// never per keystroke, so the caret never jumps.
 export default function RichBody({ valueHtml, syncKey, onChange, placeholder, minHeightClass }: {
   valueHtml: string;
   syncKey: number;

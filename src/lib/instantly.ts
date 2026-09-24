@@ -1,18 +1,9 @@
-// Thin HTTP client for Instantly's v2 API.
-//
-// Shapes here follow their published OpenAPI document (api.instantly.ai/openapi/api_v2.json),
-// not guesswork. Two of their conventions differ from Smartlead's in ways that silently
-// corrupt a campaign if missed, so both are handled explicitly in the adapter:
-//   - `days` is an OBJECT keyed "0".."6", not an array
-//   - a step's `delay` is the wait BEFORE THE NEXT email (trailing), where Harvin and
-//     Smartlead both express it as the wait before THIS one (leading)
 
 const BASE = "https://api.instantly.ai/api/v2";
 
 export type InstantlyCampaign = {
   id: string;
   name: string;
-  /** 0 draft · 1 active · 2 paused · 3 completed · 4 subsequences · -1/-2/-99 unhealthy */
   status: number;
   email_list?: string[];
   campaign_schedule?: unknown;
@@ -22,9 +13,7 @@ export type InstantlyCampaign = {
 export type InstantlyAccount = {
   email: string;
   daily_limit?: number | null;
-  /** 1 active · 2 paused · 3 maintenance · -1 connection error · -2 soft bounce · -3 sending error */
   status?: number;
-  /** 1 active · 0 paused · -1 banned · -2 spam folder · -3 suspended */
   warmup_status?: number;
   status_message?: { e_message?: string; response?: string } | null;
   first_name?: string;
@@ -71,8 +60,6 @@ async function request<T>(
     });
     const text = await res.text();
     if (!res.ok) {
-      // 402 means the workspace has no active plan — a distinct, actionable failure that
-      // reads as a mysterious auth problem if it is folded into a generic message.
       const hint = res.status === 402 ? " (Instantly workspace has no active paid plan)"
         : res.status === 401 ? " (API key rejected — v2 keys are separate from v1)"
         : "";
@@ -122,7 +109,6 @@ export type BulkAddResult = {
   invalid_email_count?: number;
 };
 
-/** Up to 1000 per call; the response is a summary, so partial failures are silent. */
 export function addInstantlyLeads(campaignId: string, leads: Array<Record<string, unknown>>): Promise<BulkAddResult> {
   return instantlyPost<BulkAddResult>("/leads/add", { campaign_id: campaignId, leads, skip_if_in_campaign: true });
 }
@@ -131,7 +117,6 @@ export function deleteInstantlyLead(leadId: string): Promise<unknown> {
   return instantlyDelete(`/leads/${encodeURIComponent(leadId)}`);
 }
 
-/** Walk the cursor-paginated account list. The cursor is opaque — never parse it. */
 export async function listInstantlyAccounts(max = 1000): Promise<InstantlyAccount[]> {
   const out: InstantlyAccount[] = [];
   let cursor = "";
@@ -160,31 +145,18 @@ export type InstantlyAnalytics = {
   leads_count?: number;
   contacted_count?: number;
   completed_count?: number;
-  /** Present on the overview endpoint only. */
   new_leads_contacted_count?: number;
   total_interested?: number;
   total_meeting_booked?: number;
   total_opportunities?: number;
 };
 
-/**
- * A campaign's counters.
- *
- * `/campaigns/analytics` is the endpoint their OpenAPI document names, and it answers
- * with an empty array — for one campaign, for all campaigns, with `id`, with
- * `campaign_id`, and with no parameter at all (verified against a live account,
- * 2026-09-23). `/campaigns/analytics/overview` answers properly, so that is asked first
- * and the documented endpoint is kept as a fallback in case it starts working or behaves
- * differently on another account.
- */
 export async function getInstantlyAnalytics(campaignId: string): Promise<InstantlyAnalytics | null> {
   const overview = await instantlyGet<InstantlyAnalytics | null>(
     `/campaigns/analytics/overview?campaign_id=${encodeURIComponent(campaignId)}`,
   ).catch(() => null);
   if (overview && typeof overview === "object" && !Array.isArray(overview)) return overview;
 
-  // The documented endpoint returns a bare array, not the {items} envelope the list
-  // endpoints use.
   const rows = await instantlyGet<InstantlyAnalytics[]>(`/campaigns/analytics?id=${encodeURIComponent(campaignId)}`)
     .catch(() => null);
   return Array.isArray(rows) ? rows[0] || null : null;
@@ -207,12 +179,6 @@ export type InstantlyLead = {
   timestamp_updated?: string;
 };
 
-/**
- * The people in a campaign.
- *
- * Paged with `starting_after`, not an offset — the list is keyed by the last id seen, so
- * a page boundary cannot silently skip or repeat a lead while somebody is adding them.
- */
 export async function listInstantlyCampaignLeads(campaignId: string, max = 500): Promise<InstantlyLead[]> {
   const out: InstantlyLead[] = [];
   let after: string | undefined;
@@ -232,7 +198,6 @@ export async function listInstantlyCampaignLeads(campaignId: string, max = 500):
 
 export type InstantlyDailyRow = { date?: string; sent?: number; replies?: number; opens?: number; clicks?: number };
 
-/** Sends and replies per day — the campaign trend. Empty until the campaign has sent. */
 export function getInstantlyDaily(campaignId: string): Promise<InstantlyDailyRow[]> {
   return instantlyGet<InstantlyDailyRow[]>(`/campaigns/analytics/daily?campaign_id=${encodeURIComponent(campaignId)}`)
     .then((r) => (Array.isArray(r) ? r : []))
@@ -241,7 +206,6 @@ export function getInstantlyDaily(campaignId: string): Promise<InstantlyDailyRow
 
 export type InstantlyStepRow = { step?: number; sent?: number; opened?: number; replies?: number; bounced?: number; unsubscribed?: number };
 
-/** Per-step performance, for the sequence breakdown. */
 export function getInstantlySteps(campaignId: string): Promise<InstantlyStepRow[]> {
   return instantlyGet<InstantlyStepRow[]>(`/campaigns/analytics/steps?campaign_id=${encodeURIComponent(campaignId)}`)
     .then((r) => (Array.isArray(r) ? r : []))

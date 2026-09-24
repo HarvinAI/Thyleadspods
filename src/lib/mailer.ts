@@ -42,13 +42,6 @@ export async function sendHtmlEmail(args: {
   }
 }
 
-/**
- * The code, and — when there is one — the link that spends it for you.
- *
- * `magicLink` is optional because only a login challenge mints one. The code stays under
- * the button rather than being replaced by it: people read mail on a phone and sign in on
- * a laptop, and for them the link opens the wrong device.
- */
 export async function sendOtpEmail(to: string, otp: string, type: "verify" | "reset" | "login", magicLink = "") {
   const subjects: Record<string, string> = {
     verify: "Thyleads — Verify Your Email",

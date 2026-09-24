@@ -233,8 +233,6 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
     }
   }, [projectId, range, clientFilter, actorEmail]);
 
-  // Show a cached snapshot for this range instantly (no blank screen), then
-  // refresh it in the background. Only the very first, uncached view spins.
   useEffect(() => {
     const cached = cacheRef.current.get(cacheKey);
     if (cached) { setData(cached); setLoading(false); void load({ background: true }); }
@@ -243,8 +241,6 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, range, clientFilter]);
 
-  // The server serves a slightly stale snapshot while it recomputes in the
-  // background; pull the fresh numbers in a moment (bounded retries).
   useEffect(() => {
     if (!stale || retryRef.current >= 4) return;
     const t = setTimeout(() => { retryRef.current += 1; void load({ background: true }); }, 4000);

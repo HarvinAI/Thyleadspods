@@ -68,9 +68,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "At least one notification email is required" }, { status: 400 });
   }
 
-  // Clear any legacy notificationEmails persisted on the project. The send
-  // dialog now collects recipients fresh every time — saved values are
-  // misleading and we want them gone (e.g. infeedo's pavuluri1999@gmail.com).
   if (intake.projectId) {
     await Project.updateOne({ id: intake.projectId }, { $unset: { notificationEmails: "" } });
   }
@@ -82,8 +79,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const portalUser = await UserModel.findOne({ projectId: project.id, role: "client" }).select("email password portalPasswordPlain").lean<{ email?: string; password?: string; portalPasswordPlain?: string }>();
     if (portalUser?.email) {
       portalEmail = portalUser.email;
-      // Reuse the existing shared password if one was already issued, so a re-send
-      // never invalidates credentials already given out; only mint one the first time.
       const existingPlain = (portalUser.portalPasswordPlain || "").trim();
       if (existingPlain) {
         portalPassword = existingPlain;

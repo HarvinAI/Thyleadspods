@@ -25,8 +25,6 @@ function domainOf(email: string): string {
 
 type LocalLite = { id: string; smartleadCampaignId?: number | null; projectId?: string };
 
-// Pull a campaign's Smartlead data into its snapshot. Runs on the WORKER only —
-// never on a page request. Bounded so a huge campaign can't run forever.
 export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boolean } = {}): Promise<boolean> {
   const force = !!opts.force;
   if (!local.smartleadCampaignId) return false;
@@ -47,10 +45,6 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
       fetchAllCampaigns().catch(() => []),
     ]);
 
-    // The campaign card reads its stats from the campaigns-LIST endpoint, while the
-    // per-campaign ANALYTICS endpoint can report different sent/reply counts for the
-    // same campaign. Prefer the LIST numbers for the headline counts so the Campaign
-    // Details view matches the card exactly (fixes the 21% card / 19% detail mismatch).
     const listRow = ((allCampaigns || []).find((c) => Number(c.id) === Number(cid)) as unknown) as (Record<string, unknown> | undefined);
     const n = (v: unknown): number | undefined => (v != null && Number.isFinite(Number(v)) ? Number(v) : undefined);
     const analytics: Record<string, unknown> | null = analyticsRaw ? { ...analyticsRaw } : (listRow ? {} : null);
@@ -60,7 +54,6 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
         if (lv !== undefined) analytics[k] = lv;
       }
     }
-    // Keep the separately-stored reply metrics aligned with the same LIST source.
     const listUniqueReplies = n(listRow?.unique_reply_count) ?? n(listRow?.reply_count);
     const listPositive = n(listRow?.positive_reply_count);
     const uniqueReplyCount = listUniqueReplies ?? replyMetrics.uniqueReplyCount;
@@ -68,9 +61,6 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
 
     const sequences = (sequencesRaw || [])
       .map((s) => {
-        // Smartlead's GET returns the content under `sequence_variants` (the
-        // top-level subject/email_body are empty when variants are used). Read
-        // that first so multi-variant sequences aren't dropped as empty.
         const variant = (Array.isArray(s.sequence_variants) && s.sequence_variants[0])
           || (Array.isArray((s as { seq_variants?: Array<{ subject?: string; email_body?: string }> }).seq_variants) ? (s as { seq_variants?: Array<{ subject?: string; email_body?: string }> }).seq_variants![0] : undefined)
           || undefined;
@@ -81,9 +71,6 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
           body: s.email_body || variant?.email_body || "",
         };
       })
-      // Keep every real Smartlead step (has a seq_number), even if its subject/body
-      // is still empty — a follow-up step is a real step. This keeps the sequence
-      // count consistent with Smartlead (and the Settings/Edit views).
       .filter((s) => s.step > 0 || s.subject || s.body)
       .sort((a, b) => a.step - b.step);
 
@@ -99,7 +86,6 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
       blocked: !!(a.is_blocked || a.is_banned),
     }));
 
-    // ── sequence breakup + daily reach from /statistics (parallel batches, bounded)
     const seq = new Map<number, { step: number; sent: number; opened: number; clicked: number; replied: number; bounced: number; unsubscribed: number }>();
     const days = new Map<string, { date: string; sent: number; opened: number; clicked: number; replied: number; bounced: number }>();
     const perLead = new Map<string, { step: number; subject: string; sentAt: string; opened: boolean; replied: boolean; activities: Array<{ step: number; sentAt: string; subject: string; body: string; opened: boolean; replied: boolean }> }>();
@@ -133,8 +119,6 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
             if (step >= cur.step) { cur.step = step; cur.subject = String(r.email_subject || cur.subject); cur.sentAt = String(r.sent_time || cur.sentAt); }
           }
           const dk = r.sent_time ? new Date(String(r.sent_time)).toISOString().slice(0, 10) : "";
-          // Per-day reach: the Analytics chart plots each of these series, so capture
-          // them all here rather than re-deriving from a coarser trend.
           if (dk) {
             if (!days.has(dk)) days.set(dk, { date: dk, sent: 0, opened: 0, clicked: 0, replied: 0, bounced: 0 });
             const d = days.get(dk)!;
@@ -152,7 +136,6 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
     const sequenceBreakup = Array.from(seq.values()).sort((a, b) => a.step - b.step);
     const dailyReach = Array.from(days.values()).sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
 
-    // ── leads sample + total + status counts + coverage domains (bounded)
     const leadRows: Array<Record<string, unknown>> = [];
     let totalLeads = 0;
     const first = await fetchCampaignLeads(cid, { limit: 100, offset: 0 }).catch(() => null);
@@ -182,8 +165,6 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
       return { leadId: String(lead.id || ""), email, firstName: String(lead.first_name || ""), lastName: String(lead.last_name || ""), company: String(lead.company_name || ""), title, status, lastRepliedAt: (map.last_replied_at as string) || null, repliedCount, replied: repliedCount > 0 || !!pl?.replied, domain: d, sentCount: lastSeqSent, lastSeqSent, opened, lastMessage: pl?.subject || "", activities };
     });
 
-    // Never let a transient Smartlead failure (rate limit, timeout) wipe good
-    // data: if a fetch came back empty, keep whatever the snapshot already has.
     const prev = await CampaignSnapshot.findOne({ localId: local.id })
       .select("emailAccounts sequences analytics")
       .lean<{ emailAccounts?: unknown[]; sequences?: unknown[]; analytics?: unknown } | null>();
@@ -193,8 +174,6 @@ export async function syncCampaignSnapshot(local: LocalLite, opts: { force?: boo
     const safeSequences = sequences.length > 0
       ? sequences
       : (Array.isArray(prev?.sequences) && prev!.sequences.length > 0 ? prev!.sequences : sequences);
-    // Merge rather than overwrite: the cards may have stored fresher counters since this
-    // sync started, and a monotonic counter must never go backwards.
     const safeAnalytics = mergeCampaignAnalytics(prev?.analytics as Record<string, unknown> | null, (analytics || null) as Record<string, unknown> | null);
 
     await CampaignSnapshot.updateOne(
@@ -234,7 +213,6 @@ async function tick(): Promise<void> {
       if (s.requestedAt && (!s.syncedAt || new Date(s.requestedAt) > new Date(s.syncedAt))) return true;
       return now - new Date(s.syncedAt).getTime() > FULL_RESYNC_MS;
     });
-    // Requested-first so a just-opened campaign syncs next.
     due.sort((a, b) => {
       const sa = snapMap.get(a.id)?.requestedAt ? 1 : 0;
       const sb = snapMap.get(b.id)?.requestedAt ? 1 : 0;
@@ -244,7 +222,7 @@ async function tick(): Promise<void> {
       if (isSmartleadRateLimited() || smartleadUsageInWindow() > LIVE_RESERVE) break;
       await syncCampaignSnapshot(c);
     }
-  } catch { /* ignore */ }
+  } catch {  }
 }
 
 export function startCampaignBackgroundSync(): void {

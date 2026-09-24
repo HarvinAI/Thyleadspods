@@ -5,9 +5,6 @@ import Pod from "@/lib/models/pod";
 import ClientDetail from "@/lib/models/client-detail";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
-// One-shot rename for legacy data: "Manshi" → "Manshi Kaverappa".
-// Touches the User doc, every Pod's members array, and every meeting's
-// salesRep field. Idempotent: subsequent runs find no matches and return fast.
 let manshiRenameDone = false;
 async function migrateManshiName(): Promise<void> {
   if (manshiRenameDone) return;
@@ -17,7 +14,6 @@ async function migrateManshiName(): Promise<void> {
     await Pod.updateMany({ members: "Manshi" }, { $set: { "members.$": "Manshi Kaverappa" } });
     await ClientDetail.updateMany({ salesRep: "Manshi" }, { $set: { salesRep: "Manshi Kaverappa" } });
   } catch {
-    // best-effort; safe to retry on next boot
     manshiRenameDone = false;
   }
 }

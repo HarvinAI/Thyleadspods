@@ -5,20 +5,6 @@ import { useAuth } from "@/lib/auth-context";
 import { NoteModal } from "@/components/notes/note-modal";
 import { StarRow } from "@/components/dialer/star-row";
 
-/**
- * The wrap-up prompt, asked the moment a call ends.
- *
- * Timing is the whole design. A rating collected an hour later is a guess; asked while the
- * call is still in the caller's head it is worth something. That also means it has to be
- * quick to dismiss — a prompt people learn to close on reflex collects worse data than no
- * prompt at all, so Skip is a real option and an empty answer is simply not stored.
- *
- * Mounted at the app shell rather than on the Dialer page, because a call can be running
- * anywhere in the product and ends wherever the person happens to be.
- */
-
-/** Both call paths announce the end of a call this way — the floating softphone and the
- *  in-page panel that network calls use. One listener serves both. */
 export const CALL_ENDED_EVENT = "dialer:call-ended";
 
 export type CallEndedDetail = { number: string; name?: string; callId?: string };
@@ -47,8 +33,6 @@ export function CallWrapUp() {
     return () => window.removeEventListener(CALL_ENDED_EVENT, onEnded);
   }, []);
 
-  // Fetched once the panel opens rather than on every page load — this component is
-  // mounted for the whole session and is silent almost all of it.
   useEffect(() => {
     if (!call || !user?.email || clients.length > 0) return;
     let off = false;
@@ -72,16 +56,12 @@ export function CallWrapUp() {
           contactName: call.name || "", rating, notes, client,
         }),
       });
-    } catch { /* a lost note is not worth blocking the next call over */ }
+    } catch {  }
     close();
   }, [call, user?.email, rating, notes, client, close]);
 
-  // A client login has no calls of its own to wrap up.
   if (!call || !user || user.role === "client") return null;
 
-  // The client is the one field that cannot be reconstructed later: the platform does not
-  // know whose contact a number is, and inference only covers numbers somebody imported.
-  // So it is required to save — Skip still closes without recording anything.
   const missingClient = !client;
 
   return (

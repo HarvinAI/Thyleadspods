@@ -33,7 +33,6 @@ function SettingsLogo({ name, logoUrl, websiteUrl }: { name?: string; logoUrl?: 
   }
   return (
     <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={sources[idx]} alt={name || ""} onError={() => { if (idx < sources.length - 1) setIdx(idx + 1); else setFailed(true); }} className="w-full h-full object-contain p-1.5" />
     </div>
   );
@@ -78,7 +77,7 @@ function PlanBadge({ projectId, actorEmail, isStaff }: { projectId: string; acto
         const r = await fetch(`/api/portal/plan?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
         const j = await r.json();
         if (!cancelled && r.ok) { setPlan(j.plan || "custom"); setSeats(j.seats || 0); }
-      } catch { /* ignore */ } finally { if (!cancelled) setLoaded(true); }
+      } catch {  } finally { if (!cancelled) setLoaded(true); }
     })();
     return () => { cancelled = true; };
   }, [projectId, actorEmail]);
@@ -152,7 +151,7 @@ function DncSection({ projectId, actorEmail }: { projectId: string; actorEmail: 
       const r = await fetch(`/api/accounts/dnc?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
       const j = await r.json();
       if (r.ok && Array.isArray(j.manualDnc)) setList(j.manualDnc);
-    } catch { /* ignore */ } finally { setLoading(false); }
+    } catch {  } finally { setLoading(false); }
   }, [projectId, actorEmail]);
 
   useEffect(() => { void load(); }, [load]);
@@ -308,7 +307,7 @@ function InvoicesSection({ projectId, actorEmail, isStaff }: { projectId: string
       if (r.ok && Array.isArray(j.documents)) {
         setDocs(j.documents.filter((d: InvoiceDoc) => d.category === "invoice"));
       }
-    } catch { /* ignore */ } finally { setLoading(false); }
+    } catch {  } finally { setLoading(false); }
   }, [projectId]);
 
   useEffect(() => { void load(); }, [load]);

@@ -32,19 +32,6 @@ const BLOCKED_LIKE_STATUSES = new Set([
   "expired", "token_expired", "token-expired",
 ]);
 
-/**
- * Warmup states that mean somebody switched it off, not that a provider acted.
- *
- * Held apart from BLOCKED_LIKE_STATUSES because the same word means two different things
- * depending on which field it is on: an ACCOUNT that is inactive has a problem, while
- * warmup that is inactive is the ordinary condition of a mailbox that finished warming or
- * was never put on it. Reading both from one list filed 32 working mailboxes under
- * "banned by provider" — a ban nobody issued — on the screen used to decide which
- * mailboxes are safe to send from.
- *
- * They are still worth seeing, so buildIssues raises them as a warning instead. Not a ban,
- * not invisible.
- */
 const WARMUP_OFF_STATUSES = new Set([
   "inactive", "disabled", "deactivated", "paused", "off", "stopped",
 ]);
@@ -127,7 +114,6 @@ export function detectBan(a: SmartleadEmailAccount): BanInfo {
   const wStatusRaw = (w.status || "").toString().trim().toLowerCase();
   const wBlockedReason = summarizeReason(String(w.blocked_reason || ""));
 
-  // Helper: choose the most informative reason available.
   const bestReason = (fallback: string) => wBlockedReason || issueRaw || fallback;
 
   if (truthy(a.is_banned)) return { banned: true, provider: providerHint, reason: bestReason("Smartlead flagged as banned") };
@@ -135,8 +121,6 @@ export function detectBan(a: SmartleadEmailAccount): BanInfo {
   if (statusRaw && BLOCKED_LIKE_STATUSES.has(statusRaw)) {
     return { banned: true, provider: providerHint, reason: bestReason(`Status: ${statusRaw}`) };
   }
-  // Warmup merely being off is not a ban — see WARMUP_OFF_STATUSES. A warmup that is
-  // blocked, failed or suspended still is, and falls through to the branches below.
   if (wStatusRaw && !WARMUP_OFF_STATUSES.has(wStatusRaw) && BLOCKED_LIKE_STATUSES.has(wStatusRaw)) {
     return { banned: true, provider: providerHint, reason: bestReason(`Warmup ${wStatusRaw}`) };
   }
@@ -177,9 +161,6 @@ export function buildIssues(a: SmartleadEmailAccount, w: WarmupInfo, ban: BanInf
   }
 
   const s = w.status.toLowerCase();
-  // "inactive" belongs here too. It used to be read as a ban, and dropping it from that
-  // path without adding it here would have swung those mailboxes to looking perfectly
-  // healthy — the opposite error, and the harder one to notice.
   if (WARMUP_OFF_STATUSES.has(s)) issues.push({ code: "warmup_paused", label: `Warmup ${s}`, severity: "warn" });
   const repNum = Number(w.reputation);
   if (Number.isFinite(repNum) && repNum > 0 && repNum < 80) issues.push({ code: "warmup_reputation", label: `Low warmup reputation (${repNum}%)`, severity: "warn" });

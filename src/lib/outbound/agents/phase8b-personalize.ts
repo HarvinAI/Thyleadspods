@@ -5,18 +5,11 @@ import { coreSignalSnapshot, isCoreSignalLive, fetchMemberForLead, type CoreSign
 import { tavilySearch, isTavilyLive } from "../tavily";
 import { llm } from "@/lib/onboarding/llm";
 
-// Per-lead PRESS / PODCAST / INTERVIEW signal — the realistic version of "lead-level
-// research" that doesn't depend on scraping LinkedIn. Searches public press, podcast,
-// and talk venues for THIS specific person × company. When Haiku gets a real interview
-// quote or talk topic, that becomes the social_angle.
-//
-// This is the move away from chasing "what they liked on LinkedIn" (which no platform
-// can reliably deliver at scale) toward "what they said in public" (which IS deliverable).
 interface PressSignal {
   title: string;
   url: string;
   content: string;
-  source: string; // "interview" | "podcast" | "talk" | "article"
+  source: string;
   score: number;
 }
 
@@ -49,20 +42,16 @@ async function lookupLeadPressMentions(stakeholder: Stakeholder, account: Scored
   if (!fullName) return [];
   const company = account.name || (account.domain || "").split(".")[0];
 
-  // Three queries, each targeted at a different signal type. Each Tavily call ~$0.005.
   const queries: Array<{ q: string; source: PressSignal["source"] }> = [
     {
-      // Press / interviews / quoted in articles — Indian B2B press
       q: `"${fullName}" "${company}" (interview OR quoted OR says OR opinion) site:${INDIA_PRESS_SITES.slice(0, 8).join(" OR site:")}`,
       source: "interview",
     },
     {
-      // Podcasts / talks / keynotes
       q: `"${fullName}" (podcast OR keynote OR speaker OR fireside OR "talks at") site:${PODCAST_VENUES.join(" OR site:")}`,
       source: "podcast",
     },
     {
-      // Author of articles / op-eds
       q: `"${fullName}" "${company}" (wrote OR authored OR opinion OR column) site:yourstory.com OR site:inc42.com OR site:livemint.com OR site:economictimes.indiatimes.com`,
       source: "article",
     },
@@ -87,7 +76,6 @@ async function lookupLeadPressMentions(stakeholder: Stakeholder, account: Scored
         });
       }
     } catch {
-      // best-effort — one query failure shouldn't block the lead
     }
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 5);
@@ -266,22 +254,15 @@ function classifyIcpRole(stakeholder: Stakeholder): string {
   return "Other";
 }
 
-// Pull a clean, citable phrase from a press/interview/podcast snippet.
-// REJECTS Tavily snippets that are just LinkedIn-profile-page boilerplate (headline + title)
-// — those aren't actual interview content, just the public profile page Tavily indexed.
 const LINKEDIN_BOILERPLATE_RE = /(senior|chief|vice|head|director|manager|founder|ceo|cmo|cto)\s.{0,80}\sat\s/i;
 function extractPhraseFromPress(signals: PressSignal[]): { phrase: string; source: string; url: string } | null {
   if (!signals || signals.length === 0) return null;
   for (const s of signals) {
     const content = (s.content || "").trim();
     if (!content) continue;
-    // Skip LinkedIn profile pages — they show up in Tavily but their snippet is just
-    // "Saurabh Sakhuja - Senior Vice President at BikeWale - View profile..." which is
-    // NOT a real post or interview quote. Keep article/podcast/etbrandequity hits only.
     const url = (s.url || "").toLowerCase();
     if (url.includes("linkedin.com/in/") || url.includes("linkedin.com/posts/")) continue;
     const sentences = content.split(/[.!?\n]+/).map((x) => x.trim()).filter((x) => x.length > 25 && x.length < 240);
-    // Skip sentences that look like profile boilerplate (Title at Company)
     const realQuote = sentences.find((x) => !LINKEDIN_BOILERPLATE_RE.test(x));
     const pick = realQuote || sentences[0];
     if (pick && pick.length > 20) {
@@ -291,14 +272,8 @@ function extractPhraseFromPress(signals: PressSignal[]): { phrase: string; sourc
   return null;
 }
 
-// Topical keywords that make a post worth quoting in a B2B email.
-// Posts that mention these are about decisions / ops / growth — the kind of thing the
-// recipient would recognize and want to discuss. Posts about politics, hot takes,
-// motivational content, or random reposts get rejected.
 const MEANINGFUL_TOPIC_RE = /(\b(growth|conversion|cro|funnel|onboard|activation|retention|churn|cac|ltv|aov|cvr|ctr|experiment|a\/?b test|optimi[sz]|landing page|signup|checkout|d2c|saas|product[\s-]market fit|pmf|roadmap|launch|hir(e|ing)|fund(ed|ing)|series [a-d]|ipo|valuation|revenue|arr|mrr|runway|profitable|revenue growth|customer acquisition|paid acquisition|performance marketing|brand|content marketing|pricing|packaging|trial|demo|sales cycle|pipeline|cold email|outbound|abm|account-based)\b)/i;
 
-// Specificity test: a sentence has a number, a verb of decision/action, or a quote-worthy claim.
-// Generic sentences ("excited to be here", "great team", "honored") fail this check.
 function isSpecific(s: string): boolean {
   if (s.length < 30 || s.length > 300) return false;
   const hasNumber = /\d{2,}|\d+\s*[%xk]|\d+\s*(months?|weeks?|days?|crore|lakh|million|billion)/i.test(s);
@@ -307,7 +282,6 @@ function isSpecific(s: string): boolean {
   return hasNumber || hasVerb || isHotTake;
 }
 
-// Recency check: was this posted/published within the meaningful window?
 function isRecent(postedAt: string | undefined, maxDays = 90): boolean {
   if (!postedAt) return false;
   const t = Date.parse(postedAt);
@@ -315,23 +289,12 @@ function isRecent(postedAt: string | undefined, maxDays = 90): boolean {
   return (Date.now() - t) <= maxDays * 24 * 60 * 60 * 1000;
 }
 
-// Deterministic social-angle from CoreSignal/Apify posts + press signals.
-// STRICT MEANINGFULNESS BAR: only returns a non-empty value when the signal is
-//   (a) recent (≤90 days),
-//   (b) specific (has a number, action-verb, or hot-take), AND
-//   (c) topical for B2B sales contexts (growth/CR/product/hiring/funding/etc).
-// When nothing meets the bar, returns "" — DO NOT fake with "13 months in role" /
-// "ex-CarWale" / headline filler. Empty is the honest answer; the operator should
-// either skip this lead or do manual Sales Nav research.
 function deriveDeterministicSocialAngle(profile: ApifyMemberData | null, _account: ScoredAccount, pressSignals: PressSignal[] = []): string {
-  // 1. ACTUAL recent + specific + topical LinkedIn post.
   if (profile?.recentPosts && profile.recentPosts.length > 0) {
     for (const post of profile.recentPosts) {
       const text = (post.text || "").trim();
       if (text.length < 40) continue;
-      // Recency check — if no postedAt, we can't verify; skip rather than guess.
       if (!isRecent(post.postedAt)) continue;
-      // Find the first sentence that is BOTH topical AND specific
       const sentences = text.split(/[.!?\n]+/).map((s) => s.trim()).filter((s) => s.length > 30 && s.length < 240);
       const meaningful = sentences.find((s) => MEANINGFUL_TOPIC_RE.test(s) && isSpecific(s));
       if (meaningful) {
@@ -341,9 +304,6 @@ function deriveDeterministicSocialAngle(profile: ApifyMemberData | null, _accoun
     }
   }
 
-  // 2. Press / podcast / interview / article — must contain a meaningful sentence.
-  // The boilerplate-rejection in extractPhraseFromPress already filters profile pages.
-  // Here we add the topic + specificity bar.
   for (const s of pressSignals) {
     const url = (s.url || "").toLowerCase();
     if (url.includes("linkedin.com/in/") || url.includes("linkedin.com/posts/")) continue;
@@ -356,9 +316,6 @@ function deriveDeterministicSocialAngle(profile: ApifyMemberData | null, _accoun
     }
   }
 
-  // No meaningful signal found. Honest empty — generic title/tenure/employer/education
-  // are NOT "social angles". Returning empty signals to the operator that this lead
-  // needs manual Sales Nav research OR should be skipped.
   return "";
 }
 
@@ -459,9 +416,6 @@ async function personalizeOne(args: {
   let profileHit = false;
   let profileMiss = false;
 
-  // CoreSignal per-lead lookup — searches the multi_source dataset by linkedin_url first
-  // (unambiguous), then by full_name + active_experience_company_id. Returns the EXACT
-  // person Apollo gave us, with their real LinkedIn posts/shares/activities/education/etc.
   if (isCoreSignalLive()) {
     try {
       const companyId = csSnap?.company?.id ?? null;
@@ -478,8 +432,6 @@ async function personalizeOne(args: {
         profile = memberHitToProfile(matched);
         profileHit = true;
       } else if (csSnap) {
-        // Fallback: if the company-wide snapshot already pulled this member, reuse them
-        // (saves a credit) — works when the by-name search misses but the broad search hit.
         const fromSnapshot = findMemberInSnapshot(csSnap, stakeholder);
         if (fromSnapshot) {
           profile = memberHitToProfile(fromSnapshot);
@@ -487,46 +439,31 @@ async function personalizeOne(args: {
         }
       }
     } catch {
-      // CoreSignal failure — keep going; we'll still try Apify below.
     }
   }
 
-  // ALWAYS try Apify on top — it's the only source that reliably returns ACTUAL LinkedIn
-  // posts/shares/activities by URL. CoreSignal multi_source has them sometimes (subscription
-  // tier dependent); Apify scrapes the LinkedIn page directly and returns the post text.
-  // Per the operator's explicit instruction ("with using any api, atmost credits, just get
-  // me that detail"), we're overriding the SKILL doc's "Apify out of policy for VWO" rule.
-  // Cost: ~$0.005-0.015 per profile-scrape, runs only when stakeholder.linkedinUrl exists.
   if (stakeholder.linkedinUrl && isApifyLive()) {
     try {
       const apifyProfile = await apifyScrapeProfile(stakeholder.linkedinUrl, signal);
       if (apifyProfile) {
         if (profile) {
-          // Merge: keep CoreSignal's profile fields, override recentPosts when Apify has more.
-          // Apify is the post-richer source, so its posts beat CoreSignal's (often-empty) ones.
           if (apifyProfile.recentPosts && apifyProfile.recentPosts.length > 0) {
             profile.recentPosts = apifyProfile.recentPosts;
           }
-          // Backfill any missing fields from Apify
           if (!profile.headline) profile.headline = apifyProfile.headline;
           if (!profile.location) profile.location = apifyProfile.location;
           if (!profile.monthsInCurrentRole) profile.monthsInCurrentRole = apifyProfile.monthsInCurrentRole;
         } else {
-          // CoreSignal had nothing — Apify becomes the sole source
           profile = apifyProfile;
         }
         profileHit = true;
       }
     } catch {
-      // Apify failure — non-fatal
     }
   }
 
   if (!profile) profileMiss = true;
 
-  // Per-lead PRESS / PODCAST / INTERVIEW lookup — Tavily, runs for every lead.
-  // Cheap (~$0.005) and ALWAYS available (doesn't depend on CoreSignal subscription tier).
-  // The realistic personalization signal: real interviews, talks, and articles by THIS person.
   let pressSignals: PressSignal[] = [];
   try {
     pressSignals = await lookupLeadPressMentions(stakeholder, account, signal);
@@ -536,8 +473,6 @@ async function personalizeOne(args: {
 
   const fb = fallbackPerLead(account, stakeholder, accountResearch, profile, pressSignals);
 
-  // If the account already has observation/top-pain/value-angle from Phase 8 research,
-  // skip regenerating them and only ask Haiku for the per-person fields.
   const hasAccountFields = !!(
     accountResearch &&
     (accountResearch.observationAngle?.trim() || "").length > 0 &&
@@ -587,13 +522,10 @@ async function personalizeOne(args: {
   const parsedPersonEvidence = safeStrArr(parsed.person_evidence);
   const perLead: PerLeadResearch = hasAccountFields
     ? {
-        // Account-level fields are SHARED — copied verbatim from accountResearch (no LLM cost)
         observationAngle: accountResearch!.observationAngle,
         topPain: accountResearch!.topPain,
         valueAngle: accountResearch!.valueAngle,
         evidenceList: accountResearch!.evidenceList && accountResearch!.evidenceList.length > 0 ? accountResearch!.evidenceList : fb.evidenceList,
-        // Per-person fields — Haiku output preferred; deterministic CoreSignal-derived fallback
-        // (tenure / past employer / education / first post) when Haiku returns empty.
         socialAngle: parsedSocialAngle || fb.socialAngle,
         personEvidence: parsedPersonEvidence.length > 0 ? parsedPersonEvidence : fb.personEvidence,
         icpRole: safeStr(parsed.icp_role) || fb.icpRole,
@@ -637,10 +569,6 @@ export async function personalizeLeadsAgent(input: PersonalizeInput): Promise<{ 
   let cursor = 0;
   const startedAt = Date.now();
 
-  // Pre-fetch a company-level CoreSignal snapshot for EVERY unique domain in this run
-  // (not just coreSignalOnly mode). The snapshot resolves the CoreSignal company_id for the
-  // domain, which the per-lead lookup then uses to filter members by company. Without this,
-  // fetchMemberForLead has to resolve the company_id itself per lead — wasted credits.
   const csByDomain = new Map<string, CoreSignalSnapshot>();
   if (isCoreSignalLive()) {
     const uniqueDomains = Array.from(new Set(input.rows.map((r) => (r.account.domain || "").toLowerCase()).filter(Boolean)));
@@ -697,7 +625,6 @@ export async function personalizeLeadsAgent(input: PersonalizeInput): Promise<{ 
         }
         tokensIn += r.tokensIn;
         tokensOut += r.tokensOut;
-        // Per-lead trace so the dev-server console shows exactly why social_angle did or didn't populate.
         const angleLen = (r.perLead.socialAngle || "").length;
         const tag = angleLen > 0 ? "OK" : "EMPTY";
         log.push(`[${tag}] ${dom} / ${row.stakeholder.fullName} (${row.stakeholder.title || "?"}) — coresignal=${r.profileHit ? "hit" : "miss"} · posts=${r.postCount} · press=${r.pressCount} · tenure=${r.tenureMonths}m · prev-employers=${r.prevEmployerCount} · socialAngle=${angleLen}c · evidence=${r.perLead.personEvidence.length}`);

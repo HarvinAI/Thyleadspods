@@ -4,14 +4,6 @@ import CampaignEnrolment from "@/lib/models/campaign-enrolment";
 import { suppressedAmong } from "./suppression";
 import type { DesiredStatus, LeadInput, SequenceStepInput } from "./types";
 
-// A CampaignSpec is the complete, provider-neutral definition of a campaign: everything
-// needed to build it from nothing, on any provider, without reading from the one that
-// currently runs it.
-//
-// The test this has to pass: if every provider account were deleted tonight, could Harvin
-// recreate the campaign tomorrow — same copy, same timing, same senders, same people at
-// the same point in the sequence? Anything that fails that test belongs in here.
-
 export type CampaignSchedule = {
   timezone: string;
   daysOfWeek: number[];
@@ -33,7 +25,6 @@ export type CampaignSettings = {
 };
 
 export type LeadEnrolment = LeadInput & {
-  /** Highest step already delivered. A rebuild resumes from here, not from zero. */
   step: number;
   lastSentAt: string | null;
   status: string;
@@ -48,10 +39,8 @@ export type CampaignSpec = {
   sequence: SequenceStepInput[];
   schedule: CampaignSchedule;
   settings: CampaignSettings;
-  /** Sender identities as email addresses — portable; provider account ids are not. */
   mailboxes: string[];
   leads: LeadEnrolment[];
-  /** Addresses excluded at build time, carried so a rebuild cannot re-contact them. */
   suppressed: string[];
 };
 
@@ -75,7 +64,6 @@ export const DEFAULT_SETTINGS: CampaignSettings = {
   unsubscribeText: "",
 };
 
-/** Leads in these states must never be re-enrolled by a rebuild. */
 const TERMINAL = new Set(["replied", "bounced", "unsubscribed", "stopped"]);
 
 const localStatusToDesired = (s: string): DesiredStatus => {
@@ -96,12 +84,6 @@ type CampaignDoc = {
   mailboxes?: string[];
 };
 
-/**
- * Assemble the spec for one campaign.
- *
- * `includeTerminal` keeps replied/bounced/unsubscribed leads in the output for reporting;
- * a migration leaves it false so those people are excluded from the rebuild.
- */
 export async function buildCampaignSpec(
   harvinId: string,
   opts: { includeTerminal?: boolean } = {},
@@ -119,8 +101,6 @@ export async function buildCampaignSpec(
     ? enrolments
     : enrolments.filter((e) => !TERMINAL.has(String(e.status || "")));
 
-  // Even a lead that looks fine in our records is re-checked against suppression: the
-  // list may have grown since enrolment, and a rebuild is exactly when that gap shows up.
   const blocked = await suppressedAmong(usable.map((e) => e.email), c.projectId);
 
   const leads: LeadEnrolment[] = usable
@@ -178,10 +158,6 @@ export async function buildCampaignSpec(
   };
 }
 
-/**
- * What is missing before this campaign could be rebuilt elsewhere. Run before a
- * migration so gaps surface as a preview rather than as a half-built campaign.
- */
 export function specGaps(spec: CampaignSpec): string[] {
   const gaps: string[] = [];
   if (!spec.sequence.length) gaps.push("no sequence steps stored in Thyleads");

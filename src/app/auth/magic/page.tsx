@@ -5,21 +5,11 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { Loader2, AlertTriangle } from "lucide-react";
 
-/**
- * Where a sign-in link lands.
- *
- * The page spends the token rather than the email's URL doing it directly: scanners and
- * mail previews fetch links ahead of the person, and a link that signs you in on GET would
- * already be used up by the time they clicked it. Arriving here means a real browser is
- * present, and only then is the token exchanged.
- */
 function MagicLanding() {
   const params = useSearchParams();
   const router = useRouter();
   const { setUser } = useAuth();
   const [error, setError] = useState("");
-  // Effects run twice in development, and this one spends a single-use token — without
-  // this the second pass would consume its own success and report a dead link.
   const startedRef = useRef(false);
 
   useEffect(() => {
@@ -78,7 +68,6 @@ function MagicLanding() {
 }
 
 export default function MagicLinkPage() {
-  // useSearchParams needs a boundary, or the whole route opts out of static rendering.
   return (
     <Suspense fallback={null}>
       <MagicLanding />

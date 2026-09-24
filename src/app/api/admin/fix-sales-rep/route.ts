@@ -17,8 +17,6 @@ async function isSuperadmin(email: string): Promise<boolean> {
   return (u?.role || "") === "superadmin";
 }
 
-// Recompute the sales-rep (account holder) on a project's meeting/pipeline rows
-// using the current client→rep mapping, so existing meetings pick up the fix.
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   if (!(await isSuperadmin(String(body.actor || "")))) {

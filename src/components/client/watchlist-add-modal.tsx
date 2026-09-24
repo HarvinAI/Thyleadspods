@@ -42,7 +42,7 @@ export default function WatchlistAddModal({ domains, label, actor, projectId, on
         body: JSON.stringify({ actor, projectId, watchlistId, domains, action: "add" }),
       });
       if (res.ok) { setDone(`Added ${domains.length} account${domains.length === 1 ? "" : "s"} to "${name}"`); onDone?.(); }
-    } catch { /* ignore */ }
+    } catch {  }
     finally { setBusyId(""); }
   }
 
@@ -59,7 +59,7 @@ export default function WatchlistAddModal({ domains, label, actor, projectId, on
       const json = await res.json();
       const id = json?.id;
       if (res.ok && id) { await addTo(id, name); setNewName(""); await reload(); }
-    } catch { /* ignore */ }
+    } catch {  }
     finally { setCreating(false); }
   }
 

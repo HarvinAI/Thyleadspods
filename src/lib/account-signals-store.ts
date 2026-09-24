@@ -25,8 +25,6 @@ export async function setProjectWeights(projectId: string, weights: Partial<Sign
   return merged;
 }
 
-// CHEAP — re-apply the client's weights to already-extracted signals stored on
-// each account. DB-only, no external API, so changing weights re-ranks instantly.
 export async function rescoreProjectSignals(
   projectId: string,
   weights?: SignalWeights,
@@ -49,8 +47,6 @@ export async function rescoreProjectSignals(
       await ProjectAccount.bulkWrite(ops.slice(i, i + 1000), { ordered: false });
     }
   }
-  // Accounts with no extracted signals score 0 — the account score now depends
-  // ONLY on Account Intelligence signals, never on lead count.
   await ProjectAccount.updateMany(
     { projectId, $or: [{ signals: null }, { signals: { $exists: false } }] },
     { $set: { signalScore: 0, score: 0 } },
@@ -58,8 +54,6 @@ export async function rescoreProjectSignals(
   return { updated: ops.length, withSignals };
 }
 
-// Persist explicit per-account scores from the Account Intelligence re-rank so
-// Data Building + Verified show the exact same number the user sees there.
 export async function applyAccountScores(projectId: string, scores: Array<{ domain: string; score: number }>): Promise<number> {
   await connectDB();
   const ops = scores
@@ -76,9 +70,6 @@ export async function applyAccountScores(projectId: string, scores: Array<{ doma
   return updated;
 }
 
-// EXPENSIVE — extract structured signals from stored news via Claude (falls back
-// to keyword rules), then score. Run after a news refresh. Optionally scope to
-// the just-refreshed domains so it doesn't re-run Claude on the whole project.
 export async function extractProjectSignals(
   projectId: string,
   opts?: { domains?: string[]; concurrency?: number },

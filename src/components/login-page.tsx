@@ -18,7 +18,6 @@ function MicrosoftButton({ label, onClick, disabled }: { label: string; onClick:
   );
 }
 
-
 export default function LoginPage() {
   const { login, loginWithGoogle, loginWithMicrosoft, setUser } = useAuth();
   const [view, setView] = useState<View>("login");
@@ -459,8 +458,6 @@ export default function LoginPage() {
                       : <>We sent a 6-digit code to <span className="font-medium text-slate-700">{email}</span></>
                     }
                   </p>
-                  {/* Say the link exists. Somebody looking at a box for six digits will go
-                      hunting for six digits and never notice the button above them. */}
                   {otpType === "login" && (
                     <p className="text-slate-400 text-[12.5px] font-light mt-1.5">
                       Open it on this device and you&apos;re in — or type the code below instead.

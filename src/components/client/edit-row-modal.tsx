@@ -6,8 +6,6 @@ import { X, Loader2, Check, Pencil } from "lucide-react";
 
 export type EditField = { key: string; label: string; type?: string; readOnly?: boolean };
 
-// Reusable "edit this row" modal for Accounts + Leads. Shows each column as an
-// editable field and saves only the changed values via onSave.
 export default function EditRowModal({ title, subtitle, fields, values, onSave, onClose }: {
   title: string;
   subtitle?: string;

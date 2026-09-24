@@ -29,7 +29,6 @@ export async function GET(req: NextRequest) {
   const mode = sp.get("mode") || "manifest";
   const projectId = (sp.get("projectId") || "p1").trim();
 
-  // ── Cache manifest: every SmartleadCache key + when it was cached + size ──
   if (mode === "manifest") {
     const all = await SmartleadCache.find({}).select("path fetchedAt data").lean<{ path?: string; fetchedAt?: Date; data?: unknown }[]>();
     const rows = all.map((r) => ({ path: r.path || "", fetchedAt: r.fetchedAt, bytes: bytesOf(r.data) }));
@@ -42,7 +41,6 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // ── Dump full cached data for a pattern (or exact key) ──
   if (mode === "dump") {
     const key = sp.get("key");
     if (key) {
@@ -56,7 +54,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: true, mode, count: matched.length, docs: matched });
   }
 
-  // ── Oplog mining: recent full/partial copies of purged project docs ──
   if (mode === "oplog") {
     try {
       const client = mongoose.connection.getClient();
@@ -68,7 +65,6 @@ export async function GET(req: NextRequest) {
         firstTs: first[0]?.ts ? new Date(first[0].ts.getHighBits() * 1000).toISOString() : null,
         lastTs: last[0]?.ts ? new Date(last[0].ts.getHighBits() * 1000).toISOString() : null,
       };
-      // Ops whose written document carries this projectId (inserts + upserts + $set diffs).
       const q = {
         $or: [
           { "o.projectId": projectId },

@@ -3,21 +3,6 @@ import { NextRequest, NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/**
- * Stream a call recording through our own origin.
- *
- * The platform hands out a signed URL that 301s to add a slash, then 302s to S3. A media
- * element following that chain never got a playable response — it sat in NETWORK_LOADING
- * with nothing buffered and no error to explain itself, and a plain fetch of the same URL
- * failed CORS, because a cross-origin redirect drops the permission unless every hop
- * grants it and the S3 leg does not.
- *
- * Proxying sidesteps all of it: same origin, one hop, no preflight. Range headers are
- * passed through in both directions so the player can still seek instead of downloading
- * the whole file to jump to the end.
- */
-
-/** Only the platform's own recordings — this must never become a general fetcher. */
 const ALLOWED_HOSTS = new Set(["api.frejun.com"]);
 
 export async function GET(req: NextRequest) {
@@ -49,7 +34,6 @@ export async function GET(req: NextRequest) {
       if (v) headers.set(h, v);
     }
     if (!headers.has("accept-ranges")) headers.set("Accept-Ranges", "bytes");
-    // A recording never changes once the call is over.
     headers.set("Cache-Control", "private, max-age=3600");
 
     return new NextResponse(upstream.body, { status: upstream.status, headers });

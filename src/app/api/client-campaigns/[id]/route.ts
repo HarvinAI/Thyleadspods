@@ -186,8 +186,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }));
   }
 
-  // DB-ONLY: read the worker-maintained snapshot — never call Smartlead here, so
-  // page traffic can never overload Smartlead or the server.
   let smartleadAnalytics: Record<string, unknown> | null = null;
   let smartleadSequences: unknown[] = [];
   let trend: TrendBuckets = emptyTrend(rangeDays);
@@ -210,9 +208,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         replies: isoDates.map((d) => reach.get(d)?.replied || 0),
         meetings: isoDates.map((d) => meetByDay.get(d) || 0),
       };
-      // Keep Performance in sync with Smartlead: if the snapshot is stale, queue a
-      // background refresh (worker pulls from Smartlead) and tell the UI to re-poll —
-      // we still return the current snapshot immediately, never blocking on Smartlead.
       const STALE_MS = 10 * 60_000;
       if (Date.now() - new Date(snap.syncedAt).getTime() > STALE_MS) {
         syncing = true;
@@ -224,10 +219,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
   }
 
-  // Fallback: if the Smartlead snapshot has no sequences yet (not synced, rate
-  // limited, or all steps filtered out), surface the templates the team linked to
-  // this campaign from the library so "Templates" never shows an empty 0 for a
-  // campaign that is actually running email steps.
   if (smartleadSequences.length === 0 && campaign.smartleadCampaignId) {
     const linkedTemplates = await Template.find({
       projectId: campaign.projectId,
@@ -279,9 +270,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (k in body) update[k] = body[k];
   }
 
-
-  // A rename must keep the client prefix too, otherwise the convention only holds at
-  // creation time and drifts the first time someone edits a name.
   if ("name" in update) {
     const owner = await ClientCampaign.findOne({ id }).select("clientName projectId").lean<{ clientName?: string; projectId?: string } | null>();
     let clientName = owner?.clientName || "";
@@ -298,13 +286,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     update.smartleadCampaignId = update.smartleadCampaignId ? Number(update.smartleadCampaignId) : null;
   }
 
-  // Push an unlinked campaign to the sending platform so it can open in the
-  // single create/edit wizard (no separate legacy form).
   if (body.pushToSmartlead) {
     const existing = await ClientCampaign.findOne({ id }).select("smartleadCampaignId name activeProvider providerExternalId").lean<{ smartleadCampaignId?: number | null; name?: string; activeProvider?: string; providerExternalId?: string }>();
-    // Never publish a campaign that is already running elsewhere. "No Smartlead id"
-    // used to be read as "never published", so this created a duplicate empty campaign
-    // on the wrong platform for one that was live on Instantly with 424 leads.
     const ref = externalRefOf(existing);
     if (ref && ref.provider !== "smartlead") {
       return NextResponse.json({
@@ -329,13 +312,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   ).lean<LeanCampaign | null>();
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  // Keep the sending-platform campaign name in sync so it isn't stuck as "Untitled".
-  //
-  // For a campaign running elsewhere this is not a nicety, it is the whole rename. The
-  // background sync treats the provider as the authority on its own campaign's name, so
-  // a rename that never reaches the provider does not merely fail to show up there — it
-  // is overwritten back to the provider's name within ten minutes, and the rename looks
-  // like it silently undid itself.
   const renamed = "name" in update ? String(updated.name || "").trim() : "";
   if (renamed) {
     const ref = externalRefOf(updated);

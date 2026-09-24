@@ -24,7 +24,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // Backfill: every client login should have an Organization.
   const clients = await UserModel.find({ role: "client" }).select("email projectId name").lean<{ email?: string; projectId?: string; name?: string }[]>();
   const projectIds = Array.from(new Set(clients.map((c) => c.projectId).filter((p): p is string => !!p)));
   const projects = await Project.find({ id: { $in: projectIds } }).select("id clientName clientId archived").lean<{ id: string; clientName?: string; clientId?: string; archived?: boolean }[]>();

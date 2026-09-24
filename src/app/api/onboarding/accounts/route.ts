@@ -82,7 +82,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "clientId and companyName required" }, { status: 400 });
   }
 
-  // First account on a client moves status from form_received → accounts_in_progress.
   const client = await OnboardingClient.findById(body.clientId).lean<{ status?: string }>();
   if (!client) return NextResponse.json({ error: "client not found" }, { status: 404 });
 
@@ -113,8 +112,6 @@ export async function PATCH(req: NextRequest) {
   }
   const action = (body.action || "").toString();
 
-  // Bulk-approve or bulk-reject all accounts for a client (used when a client
-  // approves the whole list at once, e.g. on the approval CTA).
   if (action === "approve-all" || action === "reject-all") {
     const clientId = (body.clientId || "").toString();
     if (!clientId) return NextResponse.json({ error: "clientId required" }, { status: 400 });

@@ -30,7 +30,6 @@ export type LocalCampaign = {
   workingNotes: string;
   notWorkingNotes: string;
   smartleadCampaignId: number | null;
-  /** Set when the campaign runs somewhere other than Smartlead (e.g. Instantly). */
   activeProvider?: string;
   providerExternalId?: string;
   sequenceSteps: Array<{ step: number; delayDays: number; subject: string; body: string }>;
@@ -109,7 +108,6 @@ function inferStatus(s: string): LocalCampaign["status"] | string {
   if (v === "stopped" || v === "stop") return "stopped";
   if (v === "drafted" || v === "draft") return "drafted";
   if (v === "archived") return "archived";
-  // No/unknown status → treat as planning rather than showing "unknown".
   if (!v || v === "unknown") return "planning";
   return v;
 }
@@ -142,11 +140,8 @@ export default function CampaignDetails({
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<LocalCampaign | null>(null);
   const [linkingFor, setLinkingFor] = useState<SmartleadCampaign | null>(null);
-  // Optimistic status per Smartlead campaign id, applied on top of whatever the server
-  // last reported. Cleared once a reload comes back carrying the same value.
   const [statusOverrides, setStatusOverrides] = useState<Record<string, string>>({});
   const [setupWizard, setSetupWizard] = useState<{ smartleadCampaignId: number; campaignName: string; localCampaignId?: string; initialSequences?: Array<{ subject: string; body: string; delayDays: number }>; initialLeads?: Array<{ email: string; first_name: string; last_name: string; company_name: string }>; initialStatus?: string } | null>(null);
-  // Styled in-app modal for card actions (replaces browser prompt/confirm).
   const [actionModal, setActionModal] = useState<null | {
     kind: "input" | "confirm";
     title: string;
@@ -202,13 +197,7 @@ export default function CampaignDetails({
 
     for (const c of campaigns) {
       const linked = c.smartleadCampaignId ? smartleadCampaigns.find((s) => s.campaign_id === c.smartleadCampaignId) : undefined;
-      // Snapshot fallback (DB-first): when the live Smartlead list is empty/rate-limited,
-      // use the worker-synced snapshot so the new card design still renders for every
-      // linked campaign (this is why some clients, e.g. Nova, showed the old design).
       const snap = c.liveStats;
-      // Published, not merely Smartlead-published. A campaign adopted from Instantly has
-      // no Smartlead id and was therefore drawn as an empty draft — "click the pencil to
-      // add your sequence, leads & schedule" — while it was live and had all three.
       const isLinked = !!c.smartleadCampaignId || (!!c.activeProvider && !!c.providerExternalId);
       rows.push({
         key: `local-${c.id}`,
@@ -216,9 +205,6 @@ export default function CampaignDetails({
         local: c,
         smartlead: linked,
         displayName: c.name,
-        // When a campaign is linked to Smartlead, its status is ALWAYS the live
-        // Smartlead status (active/paused/completed/stopped/…) — never the manual
-        // local value. Only unlinked/local campaigns keep their own status.
         status: statusOverrides[String(c.smartleadCampaignId ?? "")] || (linked ? inferStatus(linked.status) : (c.status || "planning")),
         owner: c.owner,
         month: c.month,
@@ -266,14 +252,6 @@ export default function CampaignDetails({
       return bDate.localeCompare(aDate);
     });
 
-    // Collapse duplicate cards that share the same name (e.g. "CleverTap Bulk August"
-    // vs "Clevertap Bulk August") — keep the most substantive one (active + most leads
-    // + linked), drop the empty/stale twin so the same campaign isn't shown twice.
-    //
-    // Twins within ONE platform only. A campaign rebuilt on a second platform keeps its
-    // name, and the two are not the same campaign: Creatium's "Creatium IN" exists on
-    // Smartlead with 427 leads and 194 sends AND on Instantly with its own list, and
-    // collapsing by name alone made one of them vanish entirely.
     const rowRank = (r: MergedRow): number => {
       const leads = Math.max(r.liveTotal || 0, r.local?.snapshotLeads || 0, r.liveSent || 0);
       const st = String(r.status);
@@ -297,20 +275,12 @@ export default function CampaignDetails({
     const keepKeys = new Set(Array.from(bestByName.values()).map((r) => r.key));
     const deduped = sorted.filter((r) => !dedupeKey(r) || keepKeys.has(r.key));
 
-    // Only surface the campaigns the admin explicitly picked for this client.
-    // When no selection exists yet, show everything (unchanged behaviour).
-    // Unlinked drafts (no Smartlead id) always stay so new campaigns are visible.
     const surfaced = new Set((surfacedIds || []).map((v) => String(v).trim()).filter(Boolean));
     if (surfaced.size === 0) return deduped;
     return deduped.filter((r) => r.smartleadCampaignId == null || surfaced.has(String(r.smartleadCampaignId)));
   }, [campaigns, smartleadCampaigns, surfacedIds, statusOverrides]);
 
   async function editInWizard(c: LocalCampaign) {
-    // A campaign that already runs somewhere is not an unpublished draft. Reading
-    // "no Smartlead id" as "not published yet" pushed a LIVE Instantly campaign to
-    // Smartlead, which created a second, empty campaign of the same name, linked the
-    // card to it, and so cost the real one both its sequence and its place in the list.
-    // The builder is Smartlead-shaped; for anything else, open the campaign itself.
     if (!c.smartleadCampaignId && c.activeProvider && c.providerExternalId) {
       openConfirm({
         title: `"${c.name}" is already running`,
@@ -324,8 +294,6 @@ export default function CampaignDetails({
       return;
     }
     setCreating(true);
-    // Unlinked campaigns get pushed to the sending platform first so everything
-    // opens in the single create/edit wizard (no separate legacy form).
     if (!c.smartleadCampaignId) {
       try {
         const res = await fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}`, {
@@ -348,16 +316,12 @@ export default function CampaignDetails({
       let initialSequences: Array<{ subject: string; body: string; delayDays: number }> | undefined;
       let initialLeads: Array<{ email: string; first_name: string; last_name: string; company_name: string }> | undefined;
       try {
-        // Fetch the LIVE Smartlead sequence (same source as the Settings panel) so the
-        // wizard shows every step in sync with Smartlead — not the possibly-stale snapshot.
         const [seqRes, audRes] = await Promise.all([
           fetch(`/api/smartlead/campaigns/${Number(c.smartleadCampaignId)}/sequences?actor=${encodeURIComponent(user?.email || "")}`, { cache: "no-store" }),
           fetch(`/api/client-campaigns/${encodeURIComponent(c.id)}/audience`, { cache: "no-store" }),
         ]);
         if (seqRes.ok) {
           const data = await seqRes.json();
-          // Prefer the RAW editor template we stored (tokens like %sender-name% and
-          // spintax preserved) over Smartlead's expanded/hard-coded copy.
           const editorRaw = Array.isArray(data?.editorSequences) ? data.editorSequences : [];
           if (editorRaw.length) {
             initialSequences = editorRaw
@@ -381,7 +345,6 @@ export default function CampaignDetails({
             })
             .sort((a: { step: number }, b: { step: number }) => a.step - b.step)
             .map((s: { subject: string; body: string; delayDays: number }) => ({ subject: s.subject, body: s.body, delayDays: s.delayDays }));
-          // Only fall back to Smartlead's copy when we have no stored raw template.
           if (!initialSequences && mapped.length) initialSequences = mapped;
         }
         if (audRes.ok) {
@@ -392,7 +355,7 @@ export default function CampaignDetails({
             .filter((l: { email: string }) => l.email);
           if (mappedLeads.length) initialLeads = mappedLeads;
         }
-      } catch { /* fall through with no pre-filled data */ }
+      } catch {  }
       setSetupWizard({
         smartleadCampaignId: Number(c.smartleadCampaignId),
         campaignName: c.name || "Campaign",
@@ -543,7 +506,6 @@ export default function CampaignDetails({
       onOpenCampaign(row.smartleadCampaignId ?? null, row.origin === "local" && row.local ? row.local.id : undefined);
       return;
     }
-    // Full-page route (client sections sidebar hidden, complete width).
     if (row.origin === "local" && row.local) {
       router.push(`/client/${projectId}/campaigns/${encodeURIComponent(row.local.id)}`);
       return;
@@ -569,9 +531,6 @@ export default function CampaignDetails({
     }
   }
 
-  // Smartlead status: START (resume) / PAUSED / STOPPED — the real sending state.
-  // The badge flips immediately and is rolled back if the write fails, so the card never
-  // sits on the old status while the (rate-limited) call to the sending platform lands.
   async function doStatus(row: MergedRow, action: "START" | "PAUSED" | "STOPPED") {
     const id = row.smartleadCampaignId;
     if (!id) { setError("This campaign isn't linked to the sending platform yet."); return; }
@@ -1021,7 +980,6 @@ function MenuItem({ icon, children, onClick, danger }: { icon: React.ReactNode; 
   );
 }
 
-// Small completion donut shown on the card next to the status (like Smartlead's %).
 function CompletionRing({ pct, size = 58 }: { pct: number; size?: number }) {
   const p = Math.max(0, Math.min(100, Math.round(pct)));
   const stroke = 6;
@@ -1053,8 +1011,6 @@ function LiveMini({ label, value, sub }: { label: string; value: number; sub?: s
 }
 
 function LeadBreakdown({ stats, fallbackTotal, liveSent }: { stats?: { total: number; notStarted: number; inProgress: number; completed: number; blocked: number } | null; fallbackTotal: number; liveSent: number }) {
-  // Fall back to a coarse split from analytics when the snapshot hasn't populated
-  // a per-status breakdown yet, so the card is never empty.
   const total = (stats?.total || fallbackTotal || 0);
   const s = stats && stats.total > 0
     ? stats
@@ -1067,13 +1023,11 @@ function LeadBreakdown({ stats, fallbackTotal, liveSent }: { stats?: { total: nu
   ];
   const pctOf = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
   return (
-    // The one focal panel on the card — subtly elevated so the eye lands here.
     <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
       <div className="flex items-center justify-between mb-2.5">
         <span className="text-[12px] font-bold uppercase tracking-wide text-slate-700">Lead status</span>
         <span className="text-[12px] font-extrabold text-slate-900 tabular-nums">{total.toLocaleString()} <span className="text-[10px] font-semibold text-slate-400">leads</span></span>
       </div>
-      {/* Proportional bar carries the color; the tiles stay clean. */}
       <div className="flex h-2.5 w-full rounded-full overflow-hidden bg-slate-200 mb-2.5">
         {items.map((it) => it.value > 0 ? (
           <div key={it.label} className={it.dot} style={{ width: `${Math.max(2, pctOf(it.value))}%` }} title={`${it.label}: ${it.value.toLocaleString()} (${pctOf(it.value)}%)`} />

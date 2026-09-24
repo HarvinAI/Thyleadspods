@@ -58,9 +58,6 @@ export default function Dashboard() {
   if (!user) return null;
   if (dashboardHidden) return null;
 
-  // Every member (pod role) gets the member dashboard — only their assigned
-  // projects, with an empty state if none — never the admin Project Overview.
-  // Members without a pod assignment still land here (not the admin view).
   if (user.role === "pod") {
     return <PodDashboard podId={user.podId || ""} userName={user.name} />;
   }

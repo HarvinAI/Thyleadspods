@@ -1,5 +1,3 @@
-// Shared CSV writer for the client tables (accounts, leads, rejected rows). Quotes any
-// cell containing a comma/quote/newline and writes a BOM so Excel opens UTF-8 correctly.
 export function toCsv(rows: Array<Array<string | number | null | undefined>>): string {
   return rows
     .map((row) =>

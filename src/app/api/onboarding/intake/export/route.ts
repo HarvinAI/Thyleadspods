@@ -4,20 +4,6 @@ import UserModel from "@/lib/models/user";
 import IntakeV13 from "@/lib/models/onboarding/intake-v13";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
-/**
- * Every onboarding form, answers included, as one JSON file.
- *
- * The list endpoint deliberately withholds `answers` — it feeds a table and the answers
- * would be megabytes nobody asked for. But the answers are the whole point of the form
- * once it is submitted: they are what the ingestion engine, a spreadsheet, or another
- * system needs, and until now the only way out was one form at a time through the
- * screen. This is that data, whole, and it downloads as a file rather than rendering in
- * a tab, because a browser asked to display eight megabytes of JSON simply hangs.
- *
- * Admin-only: an intake carries a client's commercial detail — ICP, competitors, pricing
- * and the people to contact.
- */
-
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -57,7 +43,6 @@ export async function GET(req: NextRequest) {
   const id = (req.nextUrl.searchParams.get("id") || "").trim();
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
   const status = (req.nextUrl.searchParams.get("status") || "").trim();
-  // Default off: a file you open in an editor should not be one line half a megabyte wide.
   const minified = req.nextUrl.searchParams.get("pretty") === "0";
 
   await connectDB();

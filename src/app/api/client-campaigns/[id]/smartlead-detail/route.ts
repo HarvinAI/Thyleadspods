@@ -8,8 +8,6 @@ import { isDemoCampaignLocalId, demoCampaignSmartleadDetail } from "@/lib/demo-d
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
 
-// Reads ONLY the DB snapshot — never calls Smartlead. The worker keeps the
-// snapshot fresh (src/lib/campaign-sync.ts), so traffic never touches Smartlead.
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (isDemoCampaignLocalId(id)) return NextResponse.json(demoCampaignSmartleadDetail(id));
@@ -18,7 +16,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (snap?.syncedAt) {
     return NextResponse.json({ configured: true, syncing: false, analytics: snap.analytics ?? null, emailAccounts: snap.emailAccounts || [], schedule: snap.schedule ?? null });
   }
-  // Not synced yet — ask the worker to sync this one next, then report "syncing".
   const campaign = await ClientCampaign.findOne({ id }).select("smartleadCampaignId projectId").lean<{ smartleadCampaignId?: number | null; projectId?: string } | null>();
   const ref = externalRefOf(campaign);
   if (!ref) return NextResponse.json({ configured: false, emailAccounts: [] });

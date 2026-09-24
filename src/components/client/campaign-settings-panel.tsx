@@ -151,7 +151,6 @@ export default function CampaignSettingsPanel({
 
   return (
     <>
-      {/* Full page (not a popup): fills the screen, complete width. */}
       <div className="fixed inset-0 z-50 bg-white flex flex-col">
         <header className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">

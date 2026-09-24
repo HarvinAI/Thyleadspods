@@ -48,8 +48,6 @@ export async function GET(req: NextRequest) {
   if (!(await isStaff(req.nextUrl.searchParams.get("actor") || ""))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  // The demo client answers before the vendor gate: it has no HeyReach workspace and never
-  // will, so "not configured" is the true answer and the useless one.
   if (isDemoProject(req.nextUrl.searchParams.get("projectId"))) {
     return NextResponse.json(demoLinkedInCampaignList());
   }

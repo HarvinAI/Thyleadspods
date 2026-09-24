@@ -1,18 +1,5 @@
 import { isDemoProject } from "@/lib/demo-data";
 
-/**
- * The LinkedIn and dialer halves of the Acme demo.
- *
- * Kept apart from demo-data.ts because these cannot BE seeded the way the rest is: the
- * LinkedIn panels and the call log read straight through to the outreach and calling
- * platforms rather than from our database, so there is no row anybody could write that
- * those screens would ever look at. They are answered here instead.
- *
- * Deterministic, so a demo shows the same conversations and the same numbers every time
- * somebody opens it — a prospect watching two people demo the product should not see two
- * different products.
- */
-
 export { isDemoProject };
 
 const DAY = 86_400_000;
@@ -27,8 +14,6 @@ const SENDERS = [
   { id: "li-acct-2", name: "Priya Raman" },
 ];
 
-/** The same companies the rest of the demo uses, so a prospect clicking across tabs
- *  meets the same people rather than a second, unrelated set. */
 const CONTACTS: Array<[string, string, string, string, string]> = [
   ["Maya", "Chen", "Northwind Analytics", "VP Marketing", "Interested"],
   ["Daniel", "Okoro", "Northwind Analytics", "Head of Growth", "Interested"],
@@ -64,8 +49,6 @@ const REPLIES = [
 export function demoLinkedInConversations() {
   const items = CONTACTS.map(([first, last, company, title, category], i) => {
     const sender = SENDERS[i % SENDERS.length];
-    // Every third conversation is outreach with no reply yet, so the "replied" filter has
-    // something to actually separate.
     const replied = i % 3 !== 2;
     const messages = [
       {
@@ -104,7 +87,6 @@ export const DEMO_LI_CAMPAIGNS = [
   { id: 910003, name: "LinkedIn — RevOps (D2C)", status: "ACTIVE", totalUsers: 520, finished: 198, inProgress: 322, startedAt: iso(12, 9) },
 ];
 
-/** The campaign list, in the shape the platform returns it. */
 export function demoLinkedInCampaignList() {
   return {
     configured: true,
@@ -120,7 +102,6 @@ export function demoLinkedInCampaignList() {
   };
 }
 
-/** The LinkedIn performance panel, in the shape the summary route returns. */
 export function demoLinkedInSummary(days = 30) {
   const series = Array.from({ length: days }, (_, d) => {
     const i = days - 1 - d;
@@ -149,14 +130,6 @@ export function demoLinkedInSummary(days = 30) {
   const replies = totals.totalMessageReplies + totals.totalInmailReplies;
   const share = [0.5, 0.28, 0.22];
 
-  /**
-   * Shaped as the real summary is, not as its raw totals are.
-   *
-   * The LinkedIn tab renders nothing at all unless it can see campaigns — deliberately, so
-   * a client who has never run LinkedIn is told that rather than shown four zeroed cards.
-   * A demo answer that omitted campaignsCount and topCampaigns tripped exactly that guard
-   * and hid the whole tab.
-   */
   return {
     configured: true,
     linked: true,
@@ -200,13 +173,6 @@ export function demoLinkedInSummary(days = 30) {
   };
 }
 
-/**
- * Call history for the demo workspace.
- *
- * Here for the same reason as the LinkedIn answers: the dialer reads straight through to
- * the calling platform, so no row we could write would ever reach that screen. The demo
- * client has no seat there and never will, which is exactly why it needs one.
- */
 const OUTCOMES = ["Connected", "No answer", "Voicemail", "Callback requested", "Wrong number", "Not interested"];
 const REASONS = ["Follow-up", "Discovery", "Meeting confirmation", "Re-engagement"];
 
@@ -248,8 +214,6 @@ export function demoDialerAnalytics() {
     totalCalls: calls.length,
     connectedCalls: connected.length,
     connectRate: Math.round((connected.length / Math.max(calls.length, 1)) * 1000) / 10,
-    // Minutes, not seconds — the card labels it as minutes and a raw second count reads
-    // as an implausibly busy team.
     totalTalkMinutes: Math.round(totalSec / 60),
     avgTalkMinutes: Math.round((totalSec / Math.max(connected.length, 1) / 60) * 10) / 10,
     byOutcome,

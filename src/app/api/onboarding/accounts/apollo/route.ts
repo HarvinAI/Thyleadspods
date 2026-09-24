@@ -6,7 +6,6 @@ import OnboardingForm from "@/lib/models/onboarding/form";
 import { searchAccounts, isApolloLive } from "@/lib/onboarding/apollo";
 import { buildApolloFiltersFromForm, type IcpFormPayload } from "@/lib/onboarding/icp";
 
-// Allow time for the LLM ICP-extraction call (free-tier providers can be slow on cold start).
 export const maxDuration = 60;
 
 interface ClientDoc {
@@ -22,13 +21,6 @@ interface FormDoc {
   answers?: Record<string, unknown>;
 }
 
-// Search Apollo + (optionally) auto-create accounts on the client.
-// Body: { clientId, perPage?, autoImport?, useIcp?: boolean (default true) }
-//
-// When useIcp is true (default) we look up the latest submitted form for the
-// client, hand it to the LLM-backed buildApolloFiltersFromForm() to translate
-// the free-form ICP into structured filters, then pass those into searchAccounts().
-// Caller-supplied industry/geos/etc still win when explicitly provided.
 export async function POST(req: NextRequest) {
   await connectDB();
   const body = await req.json();
@@ -43,7 +35,6 @@ export async function POST(req: NextRequest) {
 
   const useIcp = body.useIcp !== false;
 
-  // Resolve filters: start from the form (if useIcp), then apply explicit overrides from the request body.
   let resolvedFilter: Awaited<ReturnType<typeof buildApolloFiltersFromForm>> | null = null;
   if (useIcp) {
     const form = await OnboardingForm.findOne({ clientId, status: "submitted" })

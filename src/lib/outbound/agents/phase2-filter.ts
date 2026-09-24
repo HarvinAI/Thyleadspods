@@ -14,16 +14,12 @@ export interface FilterOutput {
   excluded: { domain: string; reason: string }[];
 }
 
-// VWO_CLIENT_SKILL.md anti-ICP auto-exclude rules — domain-pattern based.
-// Catches services agencies, government/PSU, and "domain-shaped" giveaways.
 const VWO_ANTI_ICP_PATTERNS: Array<{ re: RegExp; reason: string }> = [
-  // Government / PSU
   { re: /\.gov(\.|$)/i, reason: "anti_icp_government" },
   { re: /\.gov\.in$/i, reason: "anti_icp_government" },
   { re: /\.nic\.in$/i, reason: "anti_icp_government" },
   { re: /\.ac\.in$/i, reason: "anti_icp_education_institution" },
   { re: /\.edu(\.|$)/i, reason: "anti_icp_education_institution" },
-  // Services agencies / consultancies (digital agencies sell CRO themselves — they're competitors, not buyers)
   { re: /(agency|consulting|consultancy|consultants)\.(com|in|co\.in)$/i, reason: "anti_icp_services_agency" },
   { re: /^(www\.)?[a-z0-9-]*(digital|growth|seo|sem|adwords|performance|martech|cro)agency/i, reason: "anti_icp_services_agency" },
 ];
@@ -35,15 +31,11 @@ function matchesAntiIcp(domain: string): { hit: boolean; reason: string } {
   return { hit: false, reason: "" };
 }
 
-// VWO_CLIENT_SKILL.md — holding-company / sister-brand expansion.
-// When ANY company in a group is a VWO customer, exclude ALL group members.
-// Tokens here are matched against the domain's root token (e.g. "hdfc" → matches "hdfc.com", "hdfclife.com", "hdfcsec.com").
 const VWO_GROUP_EXCLUSION_ROOTS: Record<string, string[]> = {
   hdfc: ["hdfc", "hdfcbank", "hdfclife", "hdfcsec", "hdfcamc", "hdfcergo"],
   icici: ["icici", "icicibank", "icicipruamc", "icicidirect", "iciciprulife", "icicilombard", "icicisecurities"],
   andaaz: ["andaaz", "andaazfashion"],
   posist: ["posist", "restroworks"],
-  // Holding-company conglomerates per the doc — flag for review (sister-brand expansion).
   arvind: ["arvind", "arvindfashions", "arvindlifestyle"],
   abfrl: ["abfrl", "abfrlbrands", "pantaloons", "louisphilippe", "vanheusen", "allensolly"],
   reliance: ["reliance", "reliancedigital", "reliancejewels", "reliancejio", "ajio"],
@@ -58,7 +50,6 @@ const VWO_GROUP_EXCLUSION_ROOTS: Record<string, string[]> = {
 };
 
 function expandGroupExclusions(seedDomains: string[]): Set<string> {
-  // Build the union: any seed token in a group → exclude all roots in that group.
   const seedTokens = new Set<string>();
   for (const d of seedDomains) {
     const root = nameToToken((d || "").split(".")[0]);
@@ -79,7 +70,6 @@ export function filterAgent(input: FilterInput): { output: FilterOutput; state: 
   const sellerSet = new Set(input.sellerDomains);
   const pastSet = new Set(input.pastMeetingTokens);
 
-  // V-VWO holding-company expansion: from active customers + DNC, expand to all sister-brand roots.
   const expandedExclusionTokens = expandGroupExclusions([
     ...input.activeCustomers,
     ...input.dnc,

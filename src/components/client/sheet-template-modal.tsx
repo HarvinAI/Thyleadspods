@@ -6,7 +6,6 @@ import { X, Download, Loader2, FileSpreadsheet, Check, ShieldAlert, Plus, Info, 
 
 type Col = { key: string; label: string; system?: boolean; mandatory: boolean; optional?: boolean; custom?: boolean };
 
-// Two example values per column so the preview reads like a real spreadsheet.
 function sampleFor(label: string): [string, string] {
   const s = label.toLowerCase();
   const p = (a: string, b: string): [string, string] => [a, b];
@@ -52,11 +51,6 @@ function sampleFor(label: string): [string, string] {
   return p("Sample", "Example");
 }
 
-// Reusable "import" modal for Accounts + Leads. Shows the required format (the
-// client's own columns from their first linked sheet), a download-template button,
-// an admin-only mandatory-column picker, AND a Choose-File area so importing and
-// seeing the format live in one place. Rows missing mandatory fields are rejected
-// server-side on upload.
 export default function SheetTemplateModal({ kind, projectId, actorEmail, clientName, onClose, onUpload, uploading, uploadFlash, uploadError, toVerified, rejectedCount, onViewRejected }: {
   kind: "accounts" | "leads";
   projectId: string;
@@ -75,8 +69,6 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
   const base = kind === "accounts" ? "/api/accounts/template" : "/api/leads/template";
   const [cols, setCols] = useState<Array<Col & { included: boolean }>>([]);
   const [presetLabel, setPresetLabel] = useState("");
-  // Columns removed from the format. Held so the screen can offer them back — a removal
-  // you cannot undo, on a control this easy to click, would be a trap.
   const [deletedCols, setDeletedCols] = useState<string[]>([]);
   const [canEditMandatory, setCanEditMandatory] = useState(false);
   const [newCol, setNewCol] = useState("");
@@ -89,9 +81,6 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
       const r = await fetch(`${base}?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
       const j = await r.json();
       if (!r.ok) { setErr(j.error || "Failed to load"); return; }
-      // Columns unselected in a previous session are persisted per project (global
-      // for all users), so they stay unselected after a refresh. Mandatory columns
-      // are ALWAYS included and can never be unselected. Order is user-editable.
       const excludedSet = new Set<string>(Array.isArray(j.excludedCols) ? j.excludedCols.map(String) : []);
       setCols(((j.columns || []) as Col[]).map((c) => ({ ...c, included: c.mandatory ? true : !excludedSet.has(c.key) })));
       setPresetLabel(String(j.presetLabel || ""));
@@ -103,23 +92,12 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
 
   useEffect(() => { void load(); }, [load]);
 
-  // The columns the user actually chose, in their chosen order — drives the preview,
-  // the downloaded template, AND the upload's authoritative mapping (columnsJson).
   const chosen = cols.filter((c) => c.included);
   const requiredCount = chosen.filter((c) => !c.optional).length;
   const colsParam = encodeURIComponent(chosen.map((c) => c.label).join("|"));
   const columnsJson = JSON.stringify(chosen.map((c) => ({ label: c.label, optional: !!c.optional })));
   const title = kind === "accounts" ? "Accounts" : "Leads";
 
-  /**
-   * Save one change, and say so when it fails.
-   *
-   * Every write here used to end in `.catch(() => {})` with no check on the response, so a
-   * refused save looked exactly like a successful one — the row moved, the tick flipped,
-   * and the modal only admitted otherwise when it was reopened and everything was back as
-   * before. A silent revert is the hardest kind of bug to report, so failures are surfaced
-   * where the change was made.
-   */
   async function persist(patch: Record<string, unknown>) {
     setErr("");
     try {
@@ -146,16 +124,13 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
     const next = [...cols];
     [next[idx], next[j]] = [next[j], next[idx]];
     setCols(next);
-    // Order is part of the format, not a view preference: it sets the template's header
-    // order and the mapping the upload is read against.
     void persist({ colOrder: next.map((c) => c.key) });
   }
   function toggleInclude(key: string) {
     const target = cols.find((c) => c.key === key);
-    if (!target || target.mandatory) return; // mandatory columns can't be unselected
+    if (!target || target.mandatory) return;
     const next = cols.map((c) => (c.key === key ? { ...c, included: !c.included } : c));
     setCols(next);
-    // Persist the unselected columns per project so they stay unselected for everyone.
     const excluded = next.filter((c) => !c.included).map((c) => c.key);
     void persist({ excludedCols: excluded });
   }
@@ -165,18 +140,8 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
     setNewCol("");
     try {
       if (await persist({ customCols: [{ label }] })) await load();
-    } catch { /* ignore */ }
+    } catch {  }
   }
-  /**
-   * Remove a column from the format, or put one back.
-   *
-   * Any column, not only one somebody added: the client's preset is a starting point, not
-   * a contract, and a column nobody fills in is noise on every import screen.
-   *
-   * Confirmed first — it is the only control here that discards a decision rather than
-   * changing one — and reloaded after, since the server also clears the key from the
-   * exclusion, order and mandatory lists.
-   */
   async function removeCol(key: string, label: string) {
     if (!window.confirm(`Remove the "${label}" column from this format?\n\nUploaded data keeps the field — it just stops being part of the required format. You can put it back from "removed" below.`)) return;
     setCols((prev) => prev.filter((c) => c.key !== key));
@@ -214,7 +179,6 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
         </div>
 
         <div className="px-6 py-5 flex-1 overflow-y-auto space-y-5">
-          {/* Required format — table view */}
           <div className="rounded-xl border border-violet-100 bg-violet-50/30 overflow-hidden">
             <div className="px-4 py-2.5 border-b border-violet-100/70 flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-[13px] font-bold text-[#6800FF]"><Info size={14} /> Required Format</span>
@@ -231,7 +195,6 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                 <p className="text-[12.5px] text-rose-600 py-4">{err}</p>
               ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-4">
-                  {/* Column manager: include + reorder */}
                   <div className="rounded-lg border border-slate-200 bg-white overflow-hidden flex flex-col max-h-[46vh]">
                     <div className="px-3 py-2 border-b border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center justify-between">
                       <span>Columns</span><span>{chosen.length} selected</span>
@@ -279,12 +242,6 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                         className="flex-1 min-w-0 px-2 py-1.5 text-[12px] bg-white border border-slate-200 rounded-md focus:outline-none focus:border-[#6800FF]"
                       />
                       <button type="button" onClick={() => void addCustomCol()} disabled={!newCol.trim()} className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#6800FF] bg-[#f0e6ff] hover:bg-[#e6d5ff] rounded-md disabled:opacity-50 shrink-0"><Plus size={12} /> Add</button>
-                      {/*
-                        The way back. Without this a removal is permanent, and the preset
-                        columns somebody removes here are the ones they are most likely to
-                        want again — a client who starts filling in a field they had
-                        dismissed.
-                      */}
                       {deletedCols.length > 0 && (
                         <button
                           type="button"
@@ -298,7 +255,6 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                     </div>
                   </div>
 
-                  {/* Live spreadsheet preview of the chosen columns/order */}
                   <div className="rounded-lg border border-slate-200 bg-white overflow-auto max-h-[46vh]">
                     <table className="text-left border-collapse min-w-max">
                       <thead className="sticky top-0 z-20">
@@ -347,7 +303,6 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
             </div>
           </div>
 
-          {/* Choose file */}
           {onUpload && (
             <div>
               <div className="rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 px-6 py-7 flex flex-col items-center text-center">

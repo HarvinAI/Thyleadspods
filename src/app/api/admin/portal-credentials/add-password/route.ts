@@ -17,9 +17,6 @@ async function actorRole(email: string): Promise<string> {
   return u?.role || "";
 }
 
-// Re-enable a specific portal password for a client without changing the current one.
-// Used to restore an earlier-shared credential that was overwritten before we started
-// keeping prior passwords valid. Accepts projectId OR the portal email.
 export async function POST(req: NextRequest) {
   let body: { actor?: string; projectId?: string; email?: string; password?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
@@ -44,7 +41,6 @@ export async function POST(req: NextRequest) {
     portalUser = await UserModel.findOne({ email, role: "client" });
   }
   if (!portalUser) {
-    // Fall back to the project's stored portalEmail.
     if (projectId) {
       const p = await Project.findOne({ id: projectId }).select("portalEmail").lean<{ portalEmail?: string }>();
       if (p?.portalEmail) portalUser = await UserModel.findOne({ email: p.portalEmail.toLowerCase(), role: "client" });
@@ -52,7 +48,6 @@ export async function POST(req: NextRequest) {
   }
   if (!portalUser) return NextResponse.json({ error: "portal user not found for this client" }, { status: 404 });
 
-  // Idempotent: if this password already works, do nothing.
   const already = await bcrypt.compare(password, portalUser.password || "").catch(() => false);
   const extras: string[] = Array.isArray(portalUser.extraPasswordHashes) ? portalUser.extraPasswordHashes : [];
   if (!already) {

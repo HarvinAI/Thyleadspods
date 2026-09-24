@@ -1186,7 +1186,6 @@ export default function AttendancePage() {
               const rows: Row[] = [];
               const seenNames = new Set<string>();
 
-              // 1. Pod members — DEDUPED by user (same person in 2 pods = 1 row).
               const memberToPods = new Map<string, { name: string; pods: { id: string; name: string; color: string }[] }>();
               for (const pod of pods) {
                 for (const member of pod.members) {
@@ -1227,7 +1226,6 @@ export default function AttendancePage() {
                 seenNames.add(key);
               }
 
-              // 2. Admins + superadmin from the seed roster (so they show as cards too).
               for (const u of SEED_USERS) {
                 if (u.role !== "admin" && u.role !== "superadmin") continue;
                 if (removedSet.has(firstToken(u.name))) continue;
@@ -1255,8 +1253,6 @@ export default function AttendancePage() {
                 seenNames.add(firstToken(u.name));
               }
 
-              // 2b. Every added member (any staff user) from their join date onward,
-              // even if they aren't assigned to any pod yet.
               const viewedDate = podAttendanceDate || todayDate;
               for (const m of rosterMembers) {
                 if (m.role !== "pod" && m.role !== "admin" && m.role !== "superadmin") continue;
@@ -1292,7 +1288,6 @@ export default function AttendancePage() {
                 seenNames.add(key);
               }
 
-              // 3. Any attendance records for people we still haven't listed.
               for (const rec of podAttendanceRecords) {
                 if (removedSet.has(firstToken(rec.userName))) continue;
                 if (seenNames.has(firstToken(rec.userName))) continue;

@@ -42,9 +42,6 @@ export async function GET(req: NextRequest) {
   });
 }
 
-// Ensure an intake exists so the client can open and fill the form even when an
-// admin hasn't explicitly "sent" it. Returns the existing fillable intake if one
-// exists; otherwise promotes a draft or creates a fresh in-progress intake.
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const projectId = String(body?.projectId || "").trim();
@@ -58,7 +55,6 @@ export async function POST(req: NextRequest) {
   }).sort({ updatedAt: -1 });
 
   if (!intake) {
-    // Reuse an admin-created draft for this project, if any, before making a new one.
     intake = await IntakeV13.findOne({ projectId, status: "draft" }).sort({ updatedAt: -1 });
   }
 

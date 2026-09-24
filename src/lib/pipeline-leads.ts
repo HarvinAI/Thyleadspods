@@ -35,8 +35,6 @@ const SALES_REP_BY_CLIENT_TOKEN: Array<{ token: string; rep: string }> = [
   { token: "venwiz", rep: "Kunal" },
   { token: "wise", rep: "Kunal" },
   { token: "vwo", rep: "Kunal" },
-  // CT C4S / Clevertap C4S is handled by Kunal — must be matched BEFORE the generic
-  // "clevertap" token so it doesn't fall through to Manshi.
   { token: "clevertapc4s", rep: "Kunal" },
   { token: "ctc4s", rep: "Kunal" },
   { token: "clevertap", rep: "Manshi Kaverappa" },
@@ -152,17 +150,6 @@ async function buildProjectCache(): Promise<void> {
       if (Number.isFinite(n)) projectCacheById.set(n, { projectId: p.id, clientName: p.clientName || p.id });
     }
   }
-  // Name-match EVERY campaign (any status, incl. completed) to a project by client
-  // name, so a finished/unpinned campaign still resolves. Explicit pins win.
-  //
-  // Where several clients' names appear in one campaign name, the most specific wins.
-  // Taking the first match meant an arbitrary one won — whichever project happened to be
-  // listed first — and short, generic client names swallowed campaigns belonging to
-  // longer-named ones. Longest token first makes that deterministic and sensible.
-  //
-  // It cannot rescue a name that simply does not contain its client: "CleverTap C4S Bulk
-  // August" belongs to CT C4S and reads as a Clevertap campaign, which is what pinning
-  // the campaign to a project is for. Pins are checked above and are never overridden.
   const byLength = [...projectTokenList].sort((a, b) => b.token.length - a.token.length);
   const all = await fetchAllCampaigns().catch(() => []);
   for (const c of all) {
@@ -180,14 +167,10 @@ export async function resolveProjectForCampaign(campaignId: number): Promise<{ p
   return projectCacheById.get(campaignId) || null;
 }
 
-// Fallback when the campaign isn't resolvable by id (e.g. archived/deleted from
-// Smartlead so fetchAllCampaigns no longer returns it): match the campaign NAME
-// (from the inbox thread) against a project's client name.
 export async function resolveProjectByName(campaignName: string): Promise<{ projectId: string; clientName: string } | null> {
   await buildProjectCache();
   const cname = tokenize(campaignName || "");
   if (!cname) return null;
-  // Most specific client name wins, for the same reason as above.
   const m = [...projectTokenList]
     .sort((a, b) => b.token.length - a.token.length)
     .find((p) => p.token && cname.includes(p.token));
@@ -318,13 +301,8 @@ export function invalidatePipelineProjectCache() {
   projectCacheById.clear();
 }
 
-// Statuses that still represent an "in-flight" account. A completed signup is a
-// real conversion and is never converted to a drop-off by an inbox reply.
 const CLEVERTAP_ACTIVE_STATUSES = ["pipeline", "demoLinkShared", "signupInitiated"];
 
-// Clevertap C4S only: a "Not Interested" reply drops off the WHOLE account —
-// every in-flight pipeline row for that account (same accountId / email domain)
-// is switched to notInterested so the account moves from the funnel to Drop-offs.
 export async function dropoffPipelineAccount(args: {
   leadId: number;
   campaignId: number;

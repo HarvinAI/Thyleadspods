@@ -38,9 +38,6 @@ export async function POST() {
     }
     const exists = await UserModel.findOne({ email: u.email });
     if (exists) {
-      // Backfill: a pod-role user with an empty podId is stuck on the admin
-      // dashboard (home page falls through). Restore the seed's pod assignment
-      // and clear the podIdOverridden flag so subsequent reconciles work.
       if (exists.role === "pod" && !exists.podId && u.podId) {
         exists.podId = u.podId;
         (exists as unknown as { podIdOverridden?: boolean }).podIdOverridden = false;

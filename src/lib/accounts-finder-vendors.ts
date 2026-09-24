@@ -1,14 +1,3 @@
-/**
- * Marketing and engagement vendors, and how to tell one is running.
- *
- * Lifted from the tech scanner catalogue rather than written again, so the two agree about
- * what MoEngage looks like. Only hostname-shaped patterns survive the copy: the catalogue
- * also carries loose ones like /sdk/ and /js/ that match most of the web, which are
- * harmless when a person is reading a scan report and ruinous when a verdict depends on
- * them.
- *
- * Generated from src/lib/techscan/detect.js — regenerate rather than hand-edit.
- */
 export const VENDORS: Record<string, { label: string; url: RegExp }> = {
   activecampaign: { label: "ActiveCampaign", url: /trackcmp\.net/i },
   adobeexperiencecloud: { label: "Adobe Experience Cloud", url: /demdex\.net|omtrdc\.net|adobedtm\.com|assets\.adobedtm\.com|launch-.*\.adobedtm\.com/i },
@@ -138,7 +127,6 @@ export const VENDORS: Record<string, { label: string; url: RegExp }> = {
   zoko: { label: "Zoko", url: /zoko\.io|chat\.zoko/i },
 };
 
-/** Matches a client to their own product, so their existing customers are not sold to. */
 export function vendorKeyForName(name: string): string {
   const key = (name || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
   return key in VENDORS ? key : "";

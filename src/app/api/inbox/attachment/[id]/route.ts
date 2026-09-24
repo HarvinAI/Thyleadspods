@@ -4,8 +4,6 @@ import InboxAttachment from "@/lib/models/inbox-attachment";
 
 export const dynamic = "force-dynamic";
 
-// Public (no auth) so Smartlead's servers can fetch the file via file_url. The id
-// is an unguessable random token and the record auto-expires after 7 days.
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await connectDB();

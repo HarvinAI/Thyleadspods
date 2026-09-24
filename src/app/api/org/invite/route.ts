@@ -62,7 +62,6 @@ export async function POST(req: NextRequest) {
 
   const existing = await UserModel.findOne({ email }).lean<{ _id: { toString(): string }; verified?: boolean; orgId?: string; orgRole?: string; role?: string }>();
 
-  // A verified account that belongs elsewhere can't be pulled into this org.
   if (existing && existing.verified && !(existing.orgRole === "member" && existing.orgId === ctx.orgId)) {
     return NextResponse.json({ error: "That email already has an account elsewhere." }, { status: 400 });
   }

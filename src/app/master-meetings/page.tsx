@@ -63,13 +63,6 @@ function shiftDay(key: string, delta: number): string {
   return `${dt.getFullYear()}-${mo}-${da}`;
 }
 
-/**
- * The month a day belongs to, and how to move between months.
- *
- * Kept alongside the day helpers because the two views share one source of truth: the
- * month is always derived from a real date rather than from the meeting's own "month"
- * text field, which is free-form and disagrees with the date often enough to matter.
- */
 function monthKey(dayOrMonth: string): string {
   return String(dayOrMonth || "").slice(0, 7);
 }
@@ -110,13 +103,6 @@ export default function MasterMeetingsPage() {
   const { projects, details } = useData();
   const router = useRouter();
   const [day, setDay] = useState<string>(todayKey());
-  /**
-   * Whether the page is showing one day or a whole month.
-   *
-   * A day is the right default — this screen is used to run today — but a month is what
-   * anyone reviewing performance actually wants, and until now the only way to see one was
-   * to click through thirty days.
-   */
   const [scope, setScope] = useState<"day" | "month">("day");
   const [month, setMonth] = useState<string>(thisMonthKey());
   const [importOpen, setImportOpen] = useState(false);
@@ -156,11 +142,6 @@ export default function MasterMeetingsPage() {
       const clientLabel = clientNameById.get(projectId) || (list[0]?.clientName ?? projectId);
       for (const d of list) out.push({ ...(d as ClientDetail), projectId, clientLabel });
     }
-    // Imported sheet rows only belong here if they belong to a client we still run.
-    // 1,048 of them name a client that no longer exists, and they were shown as rows you
-    // could not open — "past client, not linked" — cluttering a screen whose job is
-    // today's meetings. One that does name a live client is linked to it instead, so it
-    // behaves like every other row rather than being a dead end.
     const projectIdByName = new Map<string, string>();
     for (const [pid, name] of clientNameById) {
       const key = String(name || "").trim().toLowerCase();
@@ -171,39 +152,9 @@ export default function MasterMeetingsPage() {
       if (!pid) continue;
       out.push({ ...(im as unknown as ClientDetail), projectId: pid, clientLabel: clientNameById.get(pid) || im.clientName || "—", imported: true });
     }
-    /**
-     * Pipeline rows are not meetings.
-     *
-     * "Pipeline" means an account still being qualified — nothing has been booked, so it
-     * has no date, no time and nobody to be in a room with. On a screen whose whole job is
-     * "what is happening on this day", they were the overwhelming majority of the rows and
-     * pushed the actual meetings out of sight.
-     *
-     * Dropped at the source rather than filtered in the view, so the counts, the status
-     * dropdown and the export all agree that they were never part of this list.
-     */
     return out.filter((m) => m.meetingStatus !== "pipeline");
   }, [details, clientNameById, importedMeetings]);
 
-  /**
-   * A meeting belongs in view only if its own record agrees that it does.
-   *
-   * Imported rows carry a month name beside their date, and for many of them the two
-   * disagree — the sheets are day-first and the importer read them month-first, so 9 March
-   * ("9/3/2026") was stored as 2026-09-03 and lands on the 3rd of September. A row that
-   * says March is not a September meeting under any reading of it, whatever its stored
-   * date claims, so it is not shown here.
-   *
-   * This deliberately does not try to work out when those meetings actually were. Both
-   * fields that could answer that are unreliable: the date has day and month transposed,
-   * and the year column disagrees with the date in both directions — 80 rows label
-   * themselves December 2026 while their dates say 2025, and others do the reverse. Until
-   * that is settled, placing them on a specific day would be a guess, and a guess put on
-   * today's screen is worse than an absence.
-   *
-   * The guard applies to the month view for the same reason it applies to the day view: a
-   * row whose own month contradicts its date cannot be filed under either of them.
-   */
   const forDay = useMemo(() => allMeetings.filter((m) => {
     const k = dayKey(m.meetingDate);
     if (scope === "month" ? monthKey(k) !== month : k !== day) return false;
@@ -230,8 +181,6 @@ export default function MasterMeetingsPage() {
       }
       return true;
     }).sort((a, b) =>
-      // Within one day the time is the whole order; across a month the date has to lead,
-      // or the 3rd at 9am sorts above the 1st at 10am.
       (scope === "month" ? dayKey(a.meetingDate).localeCompare(dayKey(b.meetingDate)) : 0)
       || (a.meetingTime || "").localeCompare(b.meetingTime || "")
       || a.clientLabel.localeCompare(b.clientLabel));
@@ -311,12 +260,6 @@ export default function MasterMeetingsPage() {
             ><ChevronRight size={15} /></button>
           </div>
 
-          {/*
-            Day or month, switched here rather than by a separate screen.
-            Moving between them carries the position across — switching to Month lands on
-            the month you were already looking at, and back to Day on a date inside it —
-            so the toggle never throws away where you were.
-          */}
           <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
             {(["day", "month"] as const).map((s) => (
               <button
@@ -399,13 +342,6 @@ export default function MasterMeetingsPage() {
                     >
                       <td><span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11.5px] font-bold text-[#6800FF] bg-[#f0e6ff]">{m.clientLabel}</span></td>
                       <td className="font-medium text-slate-900 max-w-[200px] truncate" title={m.companyName}>{m.companyName || "—"}</td>
-                      {/* Which field to believe depends on where the row came from. A
-                          meeting booked in the product has a reliable date and a label
-                          that drifted from it. An imported one is the other way round:
-                          the sheet's D/M/Y dates were read as M/D/Y, so 1,565 of them
-                          carry a date whose month is simply wrong, while the month column
-                          they were imported alongside is right. Believing the date for
-                          those would print the mis-parse back at you with confidence. */}
                       <td className="text-slate-600">{(m.imported ? (m.month || meetingMonthYear(m.meetingDate, m.month, m.year).month) : meetingMonthYear(m.meetingDate, m.month, m.year).month) || "—"}</td>
                       <td className="text-slate-600 tabular-nums">{m.meetingDate || "—"}</td>
                       <td className="text-slate-700 tabular-nums">{m.meetingTime || "—"}</td>

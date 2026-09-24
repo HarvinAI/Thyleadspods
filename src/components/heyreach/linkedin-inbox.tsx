@@ -45,14 +45,12 @@ function fmtTime(iso: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-/** The clock time a message carries, which is what sits under each bubble. */
 function fmtClock(iso: string): string {
   const d = new Date(iso);
   if (!iso || isNaN(d.getTime())) return "";
   return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
-/** Which day a message belongs to, as the label that divides the thread. */
 function dayLabel(iso: string): string {
   const d = new Date(iso);
   if (!iso || isNaN(d.getTime())) return "";
@@ -84,14 +82,6 @@ function accountIdOf(c: Raw): string {
   return str(c, ["linkedInAccountId", "linkedinAccountId", "accountId", "senderId"]);
 }
 
-/**
- * Which of our LinkedIn accounts this conversation went out on.
- *
- * Field names vary across payloads, so it is read the way everything else here is —
- * defensively, falling back to the id when only that is present. This is what the
- * "Received by" line on each card names: with a dozen sender accounts in one list, whose
- * inbox a reply landed in is the first thing you need to know.
- */
 function senderAccountOf(c: Raw): { id: string; name: string; avatar: string } {
   const acct = (c.linkedInAccount || c.linkedinAccount || c.account || c.sender || {}) as Raw;
   const name =
@@ -102,22 +92,17 @@ function senderAccountOf(c: Raw): { id: string; name: string; avatar: string } {
   return { id, name: name || (id ? `Account ${id}` : ""), avatar: avatarUrlOf(acct) };
 }
 
-/** A profile photo when the payload carries one; the monogram covers the rest. */
 function avatarUrlOf(o: Raw | undefined | null): string {
   return str(o, ["profilePicture", "profilePictureUrl", "photoUrl", "imageUrl", "avatarUrl", "picture", "avatar"]);
 }
 
-/** Whatever the conversation has been labelled with, if anything. */
 function categoryOf(c: Raw): string {
   return str(c, ["category", "status", "label", "tag", "leadStatus", "conversationStatus"]);
 }
 
-// HeyReach V2 conversations carry the full message list. Field names vary, so
-// pull them defensively and decide direction from whatever the payload exposes.
 function messagesOf(c: Raw): Msg[] {
   const raw = firstArray(c, ["messages", "conversationMessages", "chatMessages", "messageList"]);
   if (raw.length === 0) {
-    // Fallback for payloads that only carry the latest message on the summary.
     const last = str(c, ["lastMessageText", "lastMessage", "message", "snippet"]);
     if (!last) return [];
     return [{ id: "last", body: last, mine: false, at: str(c, ["lastMessageAt", "lastMessageDate", "updatedAt"]) }];
@@ -144,8 +129,6 @@ function messagesOf(c: Raw): Msg[] {
   }).filter((m) => m.body);
 }
 
-// A conversation counts as a REPLY when the correspondent (the lead) has actually
-// messaged us back — not just our own outreach.
 function hasReply(c: Raw): boolean {
   return messagesOf(c).some((m) => !m.mine && m.body.trim());
 }
@@ -153,8 +136,6 @@ function hasReply(c: Raw): boolean {
 function Avatar({ name, size = 40, src = "" }: { name: string; size?: number; src?: string; blue?: boolean }) {
   if (src) {
     return (
-      // A remote avatar from LinkedIn, not an asset we ship: next/image would want the
-      // host allow-listed for a picture that is decorative and already sized.
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={src}
@@ -185,7 +166,6 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
   const [sending, setSending] = useState(false);
   const [sendErr, setSendErr] = useState("");
   const [localMsgs, setLocalMsgs] = useState<Record<string, Msg[]>>({});
-  // Which sender accounts the list is narrowed to. Empty means all of them.
   const [accountFilter, setAccountFilter] = useState<Set<string>>(new Set());
   const [allAccountsOpen, setAllAccountsOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(true);
@@ -194,7 +174,6 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      // Project-scoped for the client views; global when no project is given.
       const url = projectId
         ? `/api/heyreach/client/inbox?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`
         : `/api/heyreach/inbox?actor=${encodeURIComponent(actorEmail)}&limit=100`;
@@ -213,11 +192,8 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
 
   useEffect(() => { void load(); }, [load]);
 
-  // Every conversation the lead actually replied to — the pool the counter reports against.
   const replied = useMemo(() => convos.filter(hasReply), [convos]);
 
-  // The sender accounts in play, most-used first, so the chips lead with the ones that
-  // actually carry the conversation.
   const accounts = useMemo(() => {
     const m = new Map<string, { id: string; name: string; avatar: string; n: number }>();
     for (const c of replied) {
@@ -244,9 +220,6 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
 
   const selected = useMemo(() => convos.find((c) => convoId(c) === selectedId) || null, [convos, selectedId]);
 
-  // Keep the open conversation inside the filter. Narrowing to one sender used to leave
-  // the previous thread on the right — nothing in the list highlighted, and "Sending from"
-  // naming an account you had just filtered away.
   useEffect(() => {
     if (filtered.length === 0) {
       if (selectedId) setSelectedId("");
@@ -264,25 +237,12 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
     return [...base, ...extra];
   }, [selected, localMsgs, selectedId]);
 
-  /**
-   * Open a conversation at its newest message.
-   *
-   * A smooth scroll on mount does not arrive: the container has only just been laid out,
-   * and the animation is dropped — which left every conversation opening at the oldest
-   * message with the recent ones below the fold, looking like the composer had covered
-   * them. Jumping is also the right behaviour on selection: you asked for this thread, not
-   * for a scroll animation through it. Smooth is kept for a message arriving in the thread
-   * you are already reading, where the movement is the point.
-   */
   const lastConvoRef = useRef<string>("");
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     const switched = lastConvoRef.current !== selectedId;
     lastConvoRef.current = selectedId;
-    // scrollTo on the container, never scrollIntoView: the latter walks up the ancestors
-    // and scrolls whichever of them can move, and here that was the root element — the
-    // whole app chrome slid off the top of the window every time a thread was opened.
     el.scrollTo({ top: el.scrollHeight, behavior: switched ? "auto" : "smooth" });
   }, [messages.length, selectedId]);
 
@@ -341,15 +301,11 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
 
   return (
     <div className="h-full flex min-h-0 w-full overflow-hidden bg-[#F7F7FB]">
-      {/* ── The list ─────────────────────────────────────────────────────────── */}
       <aside className="w-[352px] shrink-0 border-r border-slate-200 bg-white flex flex-col min-h-0">
         <div className="px-5 pt-5 pb-4 shrink-0">
           <h2 className="text-[26px] font-bold text-slate-900 tracking-tight leading-none">Unibox</h2>
           <p className="text-[12px] text-slate-500 mt-1.5">The central Inbox for all LinkedIn accounts</p>
 
-          {/* The accounts these conversations arrived on. Clicking one narrows the list —
-              with a dozen senders in one inbox, "just this one" is the filter you reach for
-              first, so the chips do that rather than only naming them. */}
           {accounts.length > 0 && (
             <div className="flex items-center gap-2 flex-wrap mt-4">
               {shownAccounts.map((a) => {
@@ -499,7 +455,6 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
         </div>
       </aside>
 
-      {/* ── The conversation ─────────────────────────────────────────────────── */}
       <section className="flex-1 min-w-0 flex flex-col min-h-0 bg-white">
         {!selected ? (
           <div className="flex-1 flex flex-col items-center justify-center text-slate-400 gap-2">
@@ -549,8 +504,6 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
                       <div className="text-center py-10 text-[13px] text-slate-400">No messages in this conversation yet.</div>
                     ) : (
                       messages.map((m, i) => {
-                        // A divider whenever the day changes, so a thread spanning weeks
-                        // reads as the conversation it was rather than one block of text.
                         const prev = i > 0 ? messages[i - 1] : null;
                         const day = dayLabel(m.at);
                         const showDay = !!day && (!prev || dayLabel(prev.at) !== day);
@@ -620,8 +573,6 @@ export function LinkedInInbox({ actorEmail, projectId, clientName }: { actorEmai
                 </div>
               </div>
 
-              {/* What is known about this conversation, beside it rather than crammed into
-                  the header. Toggled from the header's panel button. */}
               {detailOpen && (
                 <aside className="w-[248px] shrink-0 border-l border-slate-200 bg-[#F7F7FB] overflow-y-auto p-4 space-y-4 hidden xl:block">
                   <div>

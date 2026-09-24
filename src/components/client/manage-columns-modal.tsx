@@ -13,10 +13,6 @@ export type ManageColumn = {
   sourceHeader?: string;
 };
 
-// Shared "Manage Columns" modal used by both the Accounts and Leads tabs so the
-// two behave identically: it shows the ACTUAL columns mapped from the uploaded
-// sheet/file (not a hardcoded catalog), lets you hide/show each, add custom
-// fields, and persists hidden columns via the given API path.
 export default function ManageColumnsModal({ apiPath, scopeLabel, allowNumber = false, persistAllColumns = false, actor, projectId, current, initialHidden, initialMandatory, onClose, onSaved }: {
   apiPath: string;
   scopeLabel: string;

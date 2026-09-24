@@ -29,8 +29,6 @@ function isoDaysAgo(days: number): string {
 
 type SeqStep = { type: string; message: string; subject: string; delayDays: number };
 
-// HeyReach's GetById returns a branching sequence tree whose exact shape varies.
-// Pull a flat, best-effort list of steps out of whatever shape is present.
 function extractSteps(detail: Record<string, unknown>): SeqStep[] {
   const seq = (detail.sequence || detail.campaignSequence || detail.emailSequence) as Record<string, unknown> | undefined;
   const raw = Array.isArray(seq?.steps) ? (seq!.steps as unknown[])

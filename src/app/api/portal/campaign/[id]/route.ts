@@ -18,10 +18,6 @@ function normalize(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-// Client portal — full detail for a single campaign. Verifies the campaign
-// belongs to the requesting client's project either via explicit
-// smartleadCampaignIds or by client-name-match (same rule used by
-// /api/portal/smartlead). Returns 403 if the project doesn't own the campaign.
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const projectId = req.nextUrl.searchParams.get("projectId") || "";
@@ -37,10 +33,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const idStr = String(id);
 
-  // A campaign running somewhere other than Smartlead has no Smartlead id, so the portal
-  // addresses it by the surrogate number its card was listed under. Everything the detail
-  // view needs is already in the snapshot — the same row Campaign Details reads — so this
-  // answers from the database and never asks Smartlead about an id it has never issued.
   if (isSurrogateId(Number(idStr))) {
     const owned = await ClientCampaign.find({
       projectId, archived: { $ne: true },
@@ -49,7 +41,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }).select("id name status createdAt")
       .lean<Array<{ id: string; name?: string; status?: string; createdAt?: Date }>>();
     const match = owned.find((c) => portalCampaignId(c.id) === Number(idStr));
-    // Not this client's campaign — the same answer a Smartlead id from another client gets.
     if (!match) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const snap = await CampaignSnapshot.findOne({ localId: match.id })
@@ -72,16 +63,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         positive_reply_count: n(a.positive_reply_count) || (snap?.positiveReplies || 0),
       },
       sequences: snap?.sequences || [],
-      // The snapshot stores a sender as {fromEmail, fromName}; the portal reads the
-      // provider's spelling. One rename here beats a special case in the component.
       accounts: (snap?.emailAccounts || []).map((m, i) => ({
         id: i + 1, from_email: m.fromEmail || "", from_name: m.fromName || "",
       })),
     });
   }
 
-  // Authorization: campaignId must be in this project's configured list, or
-  // match by client-name normalization.
   let allowed = (project.smartleadCampaignIds || []).map((s) => String(s).trim()).includes(idStr);
 
   if (!allowed) {

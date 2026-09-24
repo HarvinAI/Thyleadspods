@@ -42,9 +42,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "email_account_ids required" }, { status: 400 });
   }
   try {
-    // Replace the campaign's senders with EXACTLY this set (adds newly selected,
-    // removes deselected) so changing the sender actually takes effect instead of
-    // keeping the previous account.
     const result = await setCampaignEmailAccounts(id, ids);
     return NextResponse.json({ ok: true, assigned: ids, added: result.added, removed: result.removed });
   } catch (e) {

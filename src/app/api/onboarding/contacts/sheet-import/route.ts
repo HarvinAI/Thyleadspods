@@ -5,11 +5,6 @@ import OnboardingAccount from "@/lib/models/onboarding/account";
 import OnboardingContact from "@/lib/models/onboarding/contact";
 import { parseSheetSource, fetchSheetCsv, parseCsv } from "@/lib/onboarding/sheets";
 
-// Body: { clientId, sheetUrl }
-// Pulls CSV from a public Google Sheet, parses rows, links each contact to the
-// matching account by company name, and bulk-inserts into OnboardingContact.
-// Already-imported rows (matched by clientId + linkedinUrl OR email + name)
-// are skipped so re-running is safe.
 export async function POST(req: NextRequest) {
   await connectDB();
   const body = await req.json();
@@ -44,7 +39,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Sheet had a header row but no data rows.", warnings: parsed.warnings, headers: parsed.headers }, { status: 400 });
   }
 
-  // Map account companyName → accountId so contacts get linked.
   const accountRows = await OnboardingAccount.find({ clientId }).lean<{ _id: { toString(): string }; companyName: string }[]>();
   const accountByName = new Map<string, string>();
   for (const a of accountRows) {
@@ -54,10 +48,9 @@ export async function POST(req: NextRequest) {
   const createdBy = (body.createdBy || "").toString().toLowerCase();
   let inserted = 0;
   let skipped = 0;
-  let unmatched = 0; // contacts whose company doesn't match an account row
+  let unmatched = 0;
 
   for (const r of parsed.rows) {
-    // Dedupe: skip if same client + LinkedIn URL OR same client + email + name already exists.
     const dupQuery: Record<string, unknown>[] = [];
     if (r.linkedinUrl) dupQuery.push({ clientId, linkedinUrl: r.linkedinUrl });
     if (r.email) dupQuery.push({ clientId, email: r.email.toLowerCase() });

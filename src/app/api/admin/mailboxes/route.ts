@@ -32,8 +32,6 @@ function serverOf(host: string | undefined): string {
   return h || "—";
 }
 
-// Mailbox health helpers (classifyProvider / detectBan / buildIssues / WarmupInfo) are imported from "@/lib/mailbox-health"
-
 type ProjectRef = { projectId: string; clientName: string };
 
 type MailboxRow = {
@@ -117,8 +115,6 @@ function buildWarmup(a: SmartleadEmailAccount): WarmupInfo {
     isComplete,
   };
 }
-
-// buildIssues is imported from "@/lib/mailbox-health"
 
 type AdminMailboxesPayload = {
   configured: boolean;

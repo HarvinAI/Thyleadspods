@@ -45,19 +45,6 @@ const MONTH_IDX: Record<string, number> = {
   jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
 };
 
-/**
- * Read a numeric d/m/y date the way the sheet wrote it.
- *
- * "2/1/2024" is ambiguous on its own, and `new Date` resolves it American-style as
- * 1 February. These sheets are written day-first, so that turned 2 January into
- * 1 February — 1,565 imported meetings landed in the wrong month, which is how February
- * and August meetings appeared under September.
- *
- * The row carries its own month in a separate column, so the ambiguity does not have to
- * be guessed: of the two readings, take the one whose month matches what the sheet says.
- * Only when there is no usable month column does it fall back to day-first, which is the
- * convention these sheets actually use.
- */
 function numericIso(s: string, yearRaw: unknown, monthRaw: unknown): string {
   const m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
   if (!m) return "";
@@ -70,8 +57,8 @@ function numericIso(s: string, yearRaw: unknown, monthRaw: unknown): string {
     if (alt >= 1990 && alt <= 2100) y = alt; else return "";
   }
 
-  const dayFirst = { day: a, month: b };   // 2/1/2024 -> 2 January
-  const monthFirst = { day: b, month: a }; // 2/1/2024 -> 1 February
+  const dayFirst = { day: a, month: b };
+  const monthFirst = { day: b, month: a };
   const hint = MONTH_IDX[String(monthRaw ?? "").trim().toLowerCase().slice(0, 3)];
 
   const valid = (c: { day: number; month: number }) =>
@@ -94,8 +81,6 @@ function toIsoDay(dateRaw: unknown, yearRaw: unknown, monthRaw?: unknown): strin
     if (Number.isFinite(d.getTime()) && d.getFullYear() > 1990 && d.getFullYear() < 2100) return fmt(d);
     return "";
   };
-  // Before anything else: a bare d/m/y is ambiguous and `new Date` resolves it the wrong
-  // way round for these sheets, so it never gets to see one.
   const numeric = numericIso(s, yearRaw, monthRaw);
   if (numeric) return numeric;
 

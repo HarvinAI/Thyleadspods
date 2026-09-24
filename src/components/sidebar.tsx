@@ -34,12 +34,9 @@ import { useData } from "@/lib/data-context";
 import { useAuth } from "@/lib/auth-context";
 import { useSidebar } from "@/lib/sidebar-context";
 
-
-
 export default function Sidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
-  // Pods still colour and label a member row; nothing here edits them any more.
   const { pods } = usePods();
   const { projects } = useData();
 
@@ -84,7 +81,6 @@ export default function Sidebar() {
     return () => { cancelled = true; clearInterval(t); };
   }, [isSuperadmin, user?.email]);
 
-
   const accessTabs = user?.accessTabs;
   const role = user?.role || "";
   const NAV_CATALOG: Array<{ key: string; href: string; icon: typeof Inbox; label: string; exact: boolean; roles: string[] }> = [
@@ -104,13 +100,10 @@ export default function Sidebar() {
     { key: "organizations", href: "/organizations", icon: Users, label: "Organizations", exact: false, roles: ["superadmin", "admin"] },
     { key: "members", href: "/members", icon: Shield, label: "Members", exact: false, roles: ["superadmin"] },
     { key: "access", href: "/access", icon: KeyRound, label: "Access Control", exact: false, roles: ["superadmin"] },
-    // Which platform each campaign runs on, and whether that platform is answering.
     { key: "execution", href: "/execution", icon: Activity, label: "Execution Health", exact: false, roles: ["superadmin"] },
   ];
   const navItems = NAV_CATALOG.filter((it) => {
     if (it.key === "access") return isSuperadmin;
-    // Not a granted tab — it is the operator's view of the sending platforms, and a tab
-    // grant that predates it would otherwise hide it from the person who needs it.
     if (it.key === "execution") return isSuperadmin;
     if (Array.isArray(accessTabs)) return accessTabs.includes(it.key);
     return it.roles.includes(role);
@@ -219,12 +212,6 @@ export default function Sidebar() {
                   );
                 })}
 
-
-                {/* The pod editor that used to live here is gone. The agency is organised
-                    as people, not teams: every screen that reads a pod already falls back
-                    to the member, and the only thing this panel still did was let you
-                    build groupings nothing consumed. Members are managed on the Members
-                    page, which is where the accounts actually are. */}
               </div>
             )}
           </div>

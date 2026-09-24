@@ -201,11 +201,6 @@ export default function IntakeV13Page() {
               <p className="text-xs text-slate-500 mt-0.5">Comprehensive intake form for the ingestion engine</p>
             </div>
           </div>
-          {/*
-            Every form with its answers, as one file. A normal link rather than a fetch:
-            the route answers with an attachment, so the browser saves it without the
-            page having to hold megabytes of JSON in memory first.
-          */}
           <a
             href={`/api/onboarding/intake/export?actor=${encodeURIComponent(user?.email || "")}`}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg shrink-0"

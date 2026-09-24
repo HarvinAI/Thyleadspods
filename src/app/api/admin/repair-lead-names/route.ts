@@ -19,8 +19,6 @@ async function actorRole(email: string): Promise<string> {
   return u?.role || "";
 }
 
-// Same derivation the sync uses, so a repaired thread matches what a fresh sync
-// would have written.
 function humanizeLocalPart(email: string): { first: string; last: string } {
   const local = (email || "").split("@")[0] || "";
   const parts = local.split(/[._\-+]+/).filter((p) => p && /[a-zA-Z]/.test(p) && !/^\d+$/.test(p));
@@ -40,11 +38,6 @@ type ThreadRow = {
 
 type Repair = { threadKey: string; leadEmail: string; from: string; to: string };
 
-// Repairs inbox threads that were labelled with the SENDING MAILBOX's owner instead of
-// the lead — e.g. a thread for kushagra.kaushik@sentinelone.com showing "Prachi Dev".
-// The name is only replaced when it exactly matches one of our own mailbox from-names
-// AND the lead is not on one of our sending domains, so a genuine contact who happens
-// to share a name is never touched. Dry run unless `apply: true`.
 export async function POST(req: NextRequest) {
   let body: { actor?: string; apply?: boolean };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
@@ -58,10 +51,6 @@ export async function POST(req: NextRequest) {
 
   await connectDB();
 
-  // The mailbox list is behind a deadline-raced cache and can come back partial (prod
-  // returned 14 of ~70), so it is only a hint. The reliable evidence is per-thread: a
-  // message we SENT names the mailbox that sent it, and the buggy code copied exactly
-  // that mailbox's display name onto the lead.
   const accounts = await fetchAllEmailAccounts({ force: true }).catch(() => []);
   const senderNames = new Set(accounts.map((a) => norm(a.from_name || "")).filter(Boolean));
   const senderDomains = new Set(
@@ -91,9 +80,6 @@ export async function POST(req: NextRequest) {
     if (!stored) continue;
     const storedFirst = norm(t.leadFirstName || "");
 
-    // Wrong if the stored name is one of our mailbox display names, OR if its first name
-    // is the local part of an address THIS thread was sent from (e.g. "Prachi Dev" on a
-    // thread sent from prachi@…). The second test needs no Smartlead data at all.
     const ourSends = sentByThread.get(t.threadKey) || new Set<string>();
     const matchesOwnSender = [...ourSends].some((addr) => {
       const h = humanizeLocalPart(addr);
@@ -103,7 +89,6 @@ export async function POST(req: NextRequest) {
 
     const email = (t.leadEmail || "").toLowerCase();
     const domain = email.split("@")[1] || "";
-    // The lead genuinely being one of our own addresses is not a mislabel.
     if (!email || senderDomains.has(domain)) continue;
 
     const derived = humanizeLocalPart(email);
@@ -112,9 +97,6 @@ export async function POST(req: NextRequest) {
       unfixable.push({ threadKey: t.threadKey, leadEmail: email, name: stored, reason: "address has no usable name" });
       continue;
     }
-    // Only overwrite when the address yields a name that actually reads as one. Addresses
-    // like fa1@, nakulb4@ or akash21052000singh@ derive to junk — writing that would be
-    // worse than the wrong-but-human name already stored, so leave those for a human.
     if (/\d/.test(to)) {
       unfixable.push({ threadKey: t.threadKey, leadEmail: email, name: stored, reason: "address derives to a name containing digits" });
       continue;
@@ -123,10 +105,7 @@ export async function POST(req: NextRequest) {
       unfixable.push({ threadKey: t.threadKey, leadEmail: email, name: stored, reason: "address derives to initials, not a name" });
       continue;
     }
-    if (norm(to) === stored) continue; // already correct
-    // If the stored name already contains everything the address yields, it is richer
-    // than what we would write — e.g. a real "Sandeep Malu" at sandeep@voltas.com whose
-    // first name merely coincides with one of our mailboxes. Keep the fuller name.
+    if (norm(to) === stored) continue;
     const storedTokens = new Set(stored.split(" ").filter(Boolean));
     const derivedTokens = to.toLowerCase().split(" ").filter(Boolean);
     if (derivedTokens.every((t) => storedTokens.has(t))) {
@@ -154,8 +133,6 @@ export async function POST(req: NextRequest) {
       { $set: { leadFirstName: derived.first, leadLastName: derived.last } },
     ).catch(() => undefined);
     threadsFixed++;
-    // The pipeline row (Meeting Details) was built from the thread, so it carries the
-    // same wrong name. Matched on the contact email, which was always correct.
     const res = await ClientDetail.updateMany(
       { contactEmail: r.leadEmail, contactName: r.from },
       { $set: { contactName: r.to } },

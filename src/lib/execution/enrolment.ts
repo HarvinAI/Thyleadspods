@@ -2,25 +2,17 @@ import { connectDB } from "@/lib/mongodb";
 import CampaignEnrolment from "@/lib/models/campaign-enrolment";
 import { suppress } from "./suppression";
 
-// Keeping Harvin's own record of where every lead stands.
-//
-// This is written from the same sync that already reads per-lead activity, so it costs no
-// extra provider calls — it just stops that knowledge from being thrown away once the
-// charts have been drawn.
-
 export type EnrolmentObservation = {
   email: string;
   firstName?: string;
   lastName?: string;
   companyName?: string;
   customFields?: Record<string, string>;
-  /** Highest step observed as delivered. */
   step?: number;
   lastSentAt?: string | Date | null;
   replied?: boolean;
   bounced?: boolean;
   unsubscribed?: boolean;
-  /** Provider's own id for this lead, for reconciliation only. */
   providerLeadId?: string;
 };
 
@@ -35,13 +27,6 @@ function statusFor(o: EnrolmentObservation, sequenceLength: number): string {
   return step > 0 ? "in_sequence" : "pending";
 }
 
-/**
- * Persist what the provider currently shows for these leads.
- *
- * Step is merged upward, never downward: a bounded sample can miss activity it already
- * reported, and letting a partial page walk a lead back to step 1 would make a later
- * migration re-send emails that person has already had.
- */
 export async function recordEnrolments(input: {
   harvinId: string;
   projectId: string;
@@ -60,8 +45,6 @@ export async function recordEnrolments(input: {
     const step = Math.max(0, Number(o.step) || 0);
     const status = statusFor(o, input.sequenceLength);
 
-    // An unsubscribe or hard bounce is a standing instruction, not a campaign detail —
-    // promote it to the suppression list so it outlives both the campaign and the vendor.
     if (o.unsubscribed || o.bounced) toSuppress.push(email);
 
     const set: Record<string, unknown> = { status, projectId: input.projectId };
@@ -103,7 +86,6 @@ export async function recordEnrolments(input: {
   };
 }
 
-/** Enrol leads Harvin is adding itself, before any provider has seen them. */
 export async function seedEnrolments(input: {
   harvinId: string;
   projectId: string;
@@ -116,8 +98,6 @@ export async function seedEnrolments(input: {
     updateOne: {
       filter: { harvinId: input.harvinId, email: norm(l.email) },
       update: {
-        // Only $setOnInsert for progress: re-adding a lead must never reset someone who
-        // is already three emails into the sequence.
         $set: {
           projectId: input.projectId,
           firstName: l.firstName || "", lastName: l.lastName || "",

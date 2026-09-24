@@ -63,8 +63,6 @@ const MONTH_OPTIONS = [
 
 const DEFERRED_PANEL_TABS = ["campaigns", "linkedin", "lead-building", "verified-accounts", "watchlist", "look-a-like", "intelligence", "inbox", "templates", "reports", "mailboxes", "dialer", "meetings"] as const;
 
-// Compact client logo for the collapsed sub-sidebar, so the user still knows which
-// client they're in. Falls back through logoUrl → Clearbit → favicon → initial avatar.
 function MiniClientLogo({ name, size, websiteUrl, logoUrl }: { name: string; size: number; websiteUrl?: string; logoUrl?: string }) {
   const domain = (websiteUrl || "").replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0].trim();
   const sources = [
@@ -182,7 +180,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const isPod = user?.role === "pod" || user?.role === "admin" || user?.role === "superadmin";
   const [campaignChannel, setCampaignChannel] = useState<Channel>("email");
   const [inboxChannel, setInboxChannel] = useState<Channel>("email");
-  // Stable node so MemoClientInbox stays memoized while the channel toggle lives in its header.
   const inboxHeaderLeft = useMemo(() => (isPod ? <ChannelToggle value={inboxChannel} onChange={setInboxChannel} size="sm" /> : undefined), [isPod, inboxChannel]);
   const isAdmin = user?.role === "admin" || user?.role === "superadmin";
   const canEdit = isPod && canWriteThis;
@@ -204,9 +201,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     if (isThyLeadsClient(clientName)) {
       cols.push({ label: "Amount", short: "Amt", bp: 90, w: 130 });
     }
-    // Every client gets follow-up notes. Unlike the columns above it, this is not a
-    // per-client data shape — recording what was agreed and what happens next is the
-    // same job on every account.
     cols.push({ label: "Followup", short: "Followup", bp: 130, w: 200 });
     return cols;
   }, [isPazo, isClevertap, clientName]);
@@ -285,12 +279,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     const clearT = setTimeout(() => setHighlightMeetingId(null), 4500);
     return () => { clearTimeout(scrollT); clearTimeout(clearT); };
   }, [focusMeetingId, records]);
-  // Opening an accounts-scored tab soft-refreshes it so it reflects the latest
-  // signal scores (e.g. after a re-rank), instead of stale in-memory data.
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (["accounts", "verified-accounts", "watchlist"].includes(activeTab) && project?.id) {
-      try { window.dispatchEvent(new CustomEvent("accounts-scores-updated", { detail: { projectId: project.id } })); } catch { /* noop */ }
+      try { window.dispatchEvent(new CustomEvent("accounts-scores-updated", { detail: { projectId: project.id } })); } catch {  }
     }
   }, [activeTab, project?.id]);
   useEffect(() => {
@@ -302,8 +294,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       window.history.replaceState(window.history.state, "", url.toString());
     }
   }, [activeTab, leadBuildingView]);
-  // Which account each meeting opens. Resolved server-side, because the contact's email
-  // domain on its own is not a reliable answer — see lib/meeting-account-link.
   const [acctByMeeting, setAcctByMeeting] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!id || records.length === 0) return;
@@ -1073,11 +1063,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
           {(() => {
             const target = project?.monthlyTargetInternal || 0;
-            // Progress counts what the client is paid for, not meetings held. Wise and
-            // CT C4S are paid for completed signups — the meeting is a step on the way —
-            // so pinning "% of target" to Meeting Happened told Wise it was at 0% of 30
-            // in a month it had completed eleven signups. Same definition the projects
-            // table and the pod dashboard use, so the three cannot disagree again.
             const achievedStatus = achievedStatusFor(clientName, id);
             const achievedCount = achievedStatus === "signupCompleted" ? monthCounts.signupCompleted : monthCounts.done;
             const remaining = Math.max(0, target - achievedCount);
@@ -1087,8 +1072,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               : remaining === 0
                 ? "Target hit"
                 : `${targetPct}% of ${target}`;
-            // The target rides on the stage it measures; every other stage keeps its
-            // plain description.
             const doneSub = achievedStatus === "done" ? targetSub : "Meeting done";
             if (isLocate365) {
               return (
@@ -1379,9 +1362,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <td className="px-4 py-3 font-medium text-slate-900 overflow-hidden truncate">{r.contactName}</td>
                     <td className="px-4 py-3 text-slate-500 overflow-hidden truncate">{r.contactTitle}</td>
                     <td className="px-4 py-3 overflow-hidden truncate"><a href={`mailto:${r.contactEmail}`} className="text-[#6800FF] hover:text-indigo-800">{r.contactEmail}</a></td>
-                    {/* Dial straight from here — this is the one table in the product that
-                        reliably carries a phone number, and copying it into the Dialer to
-                        make the call was the long way round. */}
                     <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden">
                       <span className="inline-flex items-center gap-1.5 group/dial">
                         <span className="truncate">{r.contactNumber || "—"}</span>
@@ -1613,7 +1593,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           </div>
         )}
 
-
         {project && mountedTabs.has("templates") && (
           <div style={{ display: activeTab === "templates" ? undefined : "none" }}>
             <MemoClientTemplates projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} />
@@ -1628,8 +1607,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {project && mountedTabs.has("dialer") && (
           <div style={{ display: activeTab === "dialer" ? undefined : "none" }}>
-            {/* Narrowed to this client. Staff keep the calling controls — the seat is
-                theirs — unlike the client's own portal view, where it is not. */}
             <DialerWorkspace
               actorEmail={user?.email || ""}
               client={project?.clientName || ""}
@@ -1713,8 +1690,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             setFollowupFor(null);
           } : undefined}
           meta={
-            /* Which conversation this came out of. The column carries both kinds now,
-               and without saying which they read as one undifferentiated stream. */
             <span className="inline-flex items-center gap-1.5">
               <span className="text-[11px] text-slate-400">This follow-up is from a</span>
               <select
@@ -1741,22 +1716,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   );
 }
 
-/**
- * A follow-up note in the table.
- *
- * Notes are usually a couple of sentences, which would either blow the row height out or
- * be cut mid-word. So the cell shows a readable two-line preview with the full text on
- * hover, and the author and date underneath — a note nobody can attribute is a note
- * nobody trusts.
- */
-/**
- * Ring the contact on this row.
- *
- * Meeting Details is the only table in the product that reliably carries phone numbers —
- * 874 of them, against none on the imported leads — so it is the natural place to call
- * from. The call goes out exactly as it would from the Dialer: same line, same
- * attribution, same wrap-up prompt when it ends.
- */
 function MeetingCallButton({ number, name, actorEmail }: { number: string; name?: string; actorEmail: string }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -1792,7 +1751,6 @@ function MeetingCallButton({ number, name, actorEmail }: { number: string; name?
     </span>
   );
 }
-
 
 function PortalVisibilityModal({ project, onClose, onSave }: {
   project: { id: string; clientName: string; clientPortalTabs?: string[] };
@@ -2033,7 +1991,6 @@ type LeadListResponse = {
   syncError?: string;
   updatedAt: string | null;
   dncCount?: number;
-  /** Headers in the file that the Required Format does not ask for. */
   columnsOutsideFormat?: string[];
   hiddenDefaultKeys?: string[];
   rejectedRows?: Array<{ company: string; domain: string; missing: string[]; extras?: Record<string, string> }>;
@@ -2064,7 +2021,6 @@ type AccountRow = {
   addedOn?: string;
   addedAt?: string;
   createdAt?: string;
-  /** On the do-not-contact list, but no account was ever imported for it. */
   listOnly?: boolean;
 };
 
@@ -2246,7 +2202,6 @@ function CompanyAvatar({ domain, company, size = 32 }: { domain: string; company
       className="shrink-0 rounded-md bg-white border border-slate-200 inline-flex items-center justify-center overflow-hidden"
       style={{ width: size, height: size }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
         alt={company || cleanDomain}
@@ -2409,8 +2364,6 @@ function buildAccountsData(items: PagedAccount[], meta: Record<string, unknown> 
 }
 
 const ACCOUNTS_CACHE = new Map<string, LeadListResponse>();
-// When each cached view last finished a COMPLETE load, so returning to the tab does not
-// re-page a list that was read moments ago.
 const ACCOUNTS_LOADED_AT = new Map<string, number>();
 const ACCOUNTS_REFRESH_WINDOW_MS = 30_000;
 
@@ -2465,10 +2418,6 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
     }
   }, [projectId, actorEmail, cacheKey, verifiedOnly, watchlistId]);
   useEffect(() => { void load(); }, [load]);
-  // Coming back to the tab refreshes the table, but not on a hair trigger. Every focus
-  // used to re-page the whole account list, and because landing on cursor=0 also arms the
-  // server-side rebuild, alt-tabbing twice was enough to set the counts moving again. A
-  // recent load is still a good load; anything older than the window is worth re-reading.
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
@@ -2483,8 +2432,6 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
       window.removeEventListener("focus", onVisible);
     };
   }, [load, cacheKey]);
-  // Re-rank in Account Intelligence changes account scores — refetch so the
-  // Accounts / Verified tables show the new score without a full reload.
   useEffect(() => {
     const onScores = (e: Event) => {
       const detail = (e as CustomEvent).detail || {};
@@ -2495,27 +2442,12 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
     window.addEventListener("accounts-scores-updated", onScores as EventListener);
     return () => window.removeEventListener("accounts-scores-updated", onScores as EventListener);
   }, [load, cacheKey, projectId]);
-  // While a sheet sync / lead-mapping is running on the server, wait for it — do not
-  // re-read the table underneath the person looking at it.
-  //
-  // This used to drop the cache and re-pull every account every 4 seconds for as long as
-  // the rebuild took. But the rebuild is actively rewriting the very fields these counts
-  // are derived from — leadCount, leadDerived, inSheet — so each re-pull painted a
-  // different, half-finished set of numbers. That is what made the stat bar and the
-  // filter chips visibly count up and down: not a rendering bug, but a partial state
-  // being asked for over and over and faithfully displayed each time.
-  //
-  // So: poll a one-row probe for the processing flag alone, leave what is on screen
-  // completely alone while it is set, and do ONE full reload once the rebuild has
-  // finished and the numbers have settled. The cache is deliberately NOT dropped — with
-  // it in place `load` repaints once, at the end, instead of streaming partial pages in.
   useEffect(() => {
     if (!data?.processing) return;
     let cancelled = false;
     let tries = 0;
     const probeParam = watchlistId ? `&watchlist=${encodeURIComponent(watchlistId)}&withDnc=1` : verifiedOnly ? "&verified=true" : "&withDnc=1";
     const t = setInterval(async () => {
-      // Give up after ~10 minutes rather than probing a wedged sync forever.
       if (cancelled || ++tries > 150) { clearInterval(t); return; }
       try {
         const res = await fetch(`/api/accounts/page?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}&limit=1&cursor=0${probeParam}`, { cache: "no-store" });
@@ -2524,7 +2456,7 @@ function useAccountsPaged(projectId: string, actorEmail: string, verifiedOnly = 
         if (cancelled || json.processing) return;
         clearInterval(t);
         void load();
-      } catch { /* transient — the next probe tries again */ }
+      } catch {  }
     }, 4000);
     return () => { cancelled = true; clearInterval(t); };
   }, [data?.processing, load, projectId, actorEmail, verifiedOnly, watchlistId]);
@@ -2538,7 +2470,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const isSuperadmin = authUser?.role === "superadmin";
   const canVerify = ["pod", "admin", "superadmin"].includes(authUser?.role || "") && !readOnly;
   const canRemoveVerified = isSuperadmin;
-  // Pod members (not just admins) may link Google Sheets and manage the DNC list.
   const canManage = ["pod", "admin", "superadmin"].includes(authUser?.role || "") && !readOnly;
   const accountsRouter = useRouter();
   const accountsScrollRef = useRef<HTMLDivElement | null>(null);
@@ -2580,26 +2511,14 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [sort, setSort] = useState<string>("final_score_desc");
   const [filtersModalOpen, setFiltersModalOpen] = useState(false);
   const [colSearch, setColSearch] = useState("");
-  // "net_new" is the working bucket of Data Building: everything imported that has not
-  // been pushed to the Verified Database yet, and is not DNC or junk. Verifying a row is
-  // what takes it out of this bucket — it stays in Total Accounts, it leaves Net New.
   const [statusFilter, setStatusFilter] = useState<"all" | "net_new" | "verified" | "high" | "in_campaign" | "dnc" | "junk">("all");
   const [jobRoleFilter, setJobRoleFilter] = useState<string[]>([]);
   const [leadStatusFilter, setLeadStatusFilter] = useState<string[]>([]);
   const [hasEmailFilter, setHasEmailFilter] = useState<string[]>([]);
   const [companyLinkedinFilter, setCompanyLinkedinFilter] = useState<string[]>([]);
   const [campaignFilter, setCampaignFilter] = useState<string[]>([]);
-  // Where the account came from: "uploaded" = an account row the user uploaded /
-  // synced (has account columns); "leads" = created only because a lead pointed at
-  // that domain (no account row, so every account column is blank). The main tab
-  // opens on the uploaded list; scoped views (verified / watchlist) show everything
-  // so a shortlisted or verified account is never silently hidden.
   const defaultSourceFilter: "all" | "uploaded" | "leads" = scoped ? "all" : "uploaded";
   const [sourceFilter, setSourceFilter] = useState<"all" | "uploaded" | "leads">(defaultSourceFilter);
-  // Whether the account has any contacts against it. Verifying an account with no leads
-  // puts it in the Verified Database with nobody to email, so the useful bulk action is
-  // "everything that has leads" — this makes that one filter plus select-all instead of
-  // picking rows out of the table by eye.
   const [leadCoverage, setLeadCoverage] = useState<"all" | "with" | "without">("all");
   const [addAccountsMenuOpen, setAddAccountsMenuOpen] = useState(false);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set());
@@ -2619,7 +2538,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [addedFrom, setAddedFrom] = useState("");
   const [addedTo, setAddedTo] = useState("");
 
-
   const handleUpload = useCallback(async (file: File, columnsJson?: string) => {
     if (!actorEmail) return;
     setUploading(true);
@@ -2635,14 +2553,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       const json = await res.json();
       if (!res.ok) { setUploadError(json.error || "Upload failed"); return; }
       {
-        /**
-         * What happened to every row, not just the ones that survived.
-         *
-         * "Uploaded 64 rows · 64 unique" against a table that grew by 40 reads as 24 lost
-         * accounts. They were not lost — they were companies the project already had. The
-         * summary now names each outcome and the parts add up to the rows in the file, so
-         * a number that looks wrong can be checked rather than guessed at.
-         */
         const rej = Number(json.rejectedMandatory || 0);
         const dup = Number(json.duplicateInFile || 0);
         const seenBefore = Number(json.alreadyExisted || 0);
@@ -2711,7 +2621,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       if (!res.ok) { alert(json.error || "Failed to update verification"); return; }
       const targetSet = new Set(targets);
       if (verifiedOnly && !verified) {
-        // In the Verified-only view, un-verified accounts drop out of the list.
         setData((prev) => prev ? { ...prev, groups: prev.groups.map((g) => ({ ...g, domains: g.domains.filter((d) => !targetSet.has(d.domain)) })).filter((g) => g.domains.length > 0) } : prev);
       } else {
         setData((prev) => {
@@ -2833,7 +2742,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor: actorEmail, projectId, hiddenDefaultKeys: Array.from(next) }),
       });
-    } catch { /* best-effort persist of the quick column toggle */ }
+    } catch {  }
   }, [actorEmail, projectId]);
 
   const openTagModal = useCallback((domains: string[]) => {
@@ -2884,8 +2793,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       let verified = false;
       let dnc = false;
       let junk = false;
-      // A grouped row counts as uploaded as soon as ONE of its domains came from the
-      // upload/sheet — it is lead-derived only when every member came from a lead.
       let leadDerived = true;
       let score: number | null = null;
       let addedOnDb = "";
@@ -3003,14 +2910,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   }, [columns, flatRows, data?.columns]);
 
   const enriched = useMemo(() => flatRows.map((r) => {
-    // Account score = the Account Intelligence signal score (unified across Data
-    // Building, Verified & account details); never the sheet column or lead count.
     const finalScore = typeof r.score === "number" ? r.score : null;
-    // "Added" date resolves sheet column → DB addedOn → DB createdAt so sorting and
-    // the card date always have a real, parseable value.
     const sheetAdded = detected.addedOn ? (r.extras[detected.addedOn] || "") : "";
-    // Prefer the reliable first-import timestamp (importedAt→addedAt) so newly
-    // uploaded accounts are always distinguishable from older ones.
     const resolvedAdded = r.addedAt || sheetAdded || r.addedOn || r.createdAt || "";
     let addedTs = Date.parse(resolvedAdded);
     if (!Number.isFinite(addedTs)) { const f = formatAddedOn(resolvedAdded); addedTs = f ? Date.parse(f.iso) : NaN; }
@@ -3055,8 +2956,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const toggleBand = (setter: React.Dispatch<React.SetStateAction<ScoreBand[]>>, v: ScoreBand) =>
     setter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v]));
 
-  // Verified state of the CURRENT selection, so the action bar shows Verify only when
-  // some selected accounts are unverified, and Unverify only when some are verified.
   const selVerify = useMemo(() => {
     let anyVerified = false, anyUnverified = false, anyDnc = false, anyNonDnc = false;
     for (const r of flatRows) {
@@ -3125,7 +3024,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       if (!inBands(r.intentScore, intentBand)) return false;
       if (!inBands(r.whyNewScore, whyNewBand)) return false;
       if (!inBands(r.reachScore, reachBand)) return false;
-      // DNC and Junk accounts only appear under their own filter; every other view hides them.
       if (statusFilter === "dnc") {
         if (!r.dnc) return false;
       } else if (statusFilter === "junk") {
@@ -3146,18 +3044,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     });
   }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, hasEmailFilter, companyLinkedinFilter, campaignFilter, sourceFilter, leadCoverage, addedFrom, addedTo]);
 
-  /**
-   * The rest of the do-not-contact list.
-   *
-   * DNC has always meant "an account we hold, marked not to contact", so the bucket
-   * showed 575 of a 2,177-entry list and the other 1,412 — companies the client asked us
-   * to stay away from that were never imported — were nowhere on this screen. They are
-   * the half of the list you most need to see: the whole point is knowing a name is
-   * off-limits BEFORE somebody adds it.
-   *
-   * They carry `listOnly` so the table can render them as what they are — a name on the
-   * list, with no account data behind it — rather than as an empty account.
-   */
   const dncListRows = useMemo<typeof enriched>(() => {
     const entries = (data?.manualDnc || []).map((e) => normalizeDomain(String(e || ""))).filter(Boolean);
     if (entries.length === 0) return [];
@@ -3188,8 +3074,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         junk: false,
         leadDerived: false,
         listOnly: true,
-        // Nothing was ever imported for these, so every derived value is empty rather
-        // than zero-that-looks-like-a-measurement.
         finalScore: null,
         fitScore: null,
         intentScore: null,
@@ -3210,7 +3094,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   }, [data?.manualDnc, flatRows]);
 
   const sorted = useMemo(() => {
-    // The list-only names join the table under the DNC filter and nowhere else.
     const out = statusFilter === "dnc" ? [...filtered, ...dncListRows] : [...filtered];
     const mauKey = demoKeys.mau;
     const mauNum = (v: string | undefined): number | null => {
@@ -3291,8 +3174,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
 
   const stats = useMemo(() => {
     let total = 0, high = 0, good = 0, needs = 0, low = 0, inCampaign = 0, verified = 0, dnc = 0, junk = 0, leadDerived = 0;
-    // Counted inside whichever source is showing, so the number on the button is the
-    // number of rows you actually get when you press it.
     let withLeads = 0, withoutLeads = 0;
     for (const r of enriched) {
       if (r.dnc) { dnc++; continue; }
@@ -3308,15 +3189,10 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       const inSource = sourceFilter === "all" || (sourceFilter === "uploaded" ? !r.leadDerived : !!r.leadDerived);
       if (inSource) { if ((r.leadCount || 0) > 0) withLeads++; else withoutLeads++; }
     }
-    // Net new = imported but not yet in the Verified Database. `total` already excludes
-    // DNC and junk (both `continue` above), so the subtraction is the whole definition:
-    // on a first import nothing is verified yet, so net new == total.
     const netNew = Math.max(0, total - verified);
     return { total, high, good, needs, low, inCampaign, verified, netNew, dnc, junk, leadDerived, uploaded: Math.max(0, total - leadDerived), withLeads, withoutLeads };
   }, [enriched, sourceFilter]);
 
-  // Every account that has ever been imported, whatever bucket it sits in — the number
-  // the "Total Accounts" card shows. `stats.total` is the non-DNC, non-junk part of it.
   const everyAccount = stats.total + stats.dnc + stats.junk;
 
   const filteredKeys = useMemo(() => sorted.map((r) => r.domain), [sorted]);
@@ -3362,14 +3238,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   function exportAccounts(scope: "selected" | "all") {
     const source = scope === "selected" ? sorted.filter((r) => selected.has(r.domain)) : sorted;
     if (source.length === 0) return;
-    /**
-     * Everything the table is showing, not only the format columns.
-     *
-     * Status and Date Imported are rendered on every row — the badges beside the account
-     * name and the last column — but neither reached the file, so an exported selection
-     * could not tell you which of those accounts was verified, on DNC, or already in a
-     * campaign. Those are the facts a selection is usually exported to act on.
-     */
     const statusOf = (r: typeof source[number]) => [
       r.verified ? "Verified" : "",
       r.dnc ? "DNC" : "",
@@ -3379,20 +3247,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       r.replyStatus?.label || "",
     ].filter(Boolean).join(" · ");
 
-    /**
-     * The table's own columns, not the saved ones.
-     *
-     * `columns` is what the client's sheet was configured with. The table renders
-     * `visibleDynamicCols`, which is that list PLUS every column actually observed in the
-     * rows, in the order the columns were dragged into, minus the ones hidden. For an
-     * upload-only client — no saved configuration at all — the two barely overlap, so a
-     * screen full of data exported as four columns. Reading the same list the table reads
-     * is the only way the file can keep agreeing with it.
-     */
     const exportCols = visibleDynamicCols;
-    // Fit/Intent/Why New/Reach are rendered as their own columns, from keys the sheet may
-    // not expose as ordinary columns. Added only when the underlying key is not already
-    // being exported above, so a sheet that does carry them is not exported twice.
     const scoreCols: Array<{ label: string; value: (r: typeof source[number]) => string }> = [];
     if (hasSubScores) {
       const shown = new Set(exportCols.map((c) => c.key));
@@ -3488,10 +3343,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   }, [allDynamicCols, accountColOrder]);
   const visibleDynamicCols = useMemo(() => orderedDynamicCols.filter((c) => !hiddenCols.has(c.key)), [orderedDynamicCols, hiddenCols]);
 
-  // Rejected accounts are shown INSIDE the Filters modal with every column, so the user
-  // can see exactly which mandatory field is blank and export the list to fix it.
-  // Union the accepted rows' columns with any key present only on rejected rows — when
-  // EVERY row is rejected there are no accepted rows to derive columns from.
   const rejectedColumns = useMemo(() => {
     const out = [{ key: "company", label: "Company" }, { key: "domain", label: "Domain" }, ...allDynamicCols.map((c) => ({ key: c.key, label: c.label }))];
     const seen = new Set(out.map((c) => c.key));
@@ -3518,7 +3369,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     downloadCsvRows([headerRow, ...dataRows], `${(clientName || "accounts").replace(/\s+/g, "_")}_rejected_accounts_${rows.length}_${new Date().toISOString().slice(0, 10)}.csv`);
   }, [rejectedColumns, clientName]);
 
-
   const reorderAccountCols = useCallback((from: number, to: number) => {
     if (from === to) return;
     const visible = orderedDynamicCols.filter((c) => !hiddenCols.has(c.key)).map((c) => c.key);
@@ -3528,12 +3378,9 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     const hidden = orderedDynamicCols.filter((c) => hiddenCols.has(c.key)).map((c) => c.key);
     const next = [...visible, ...hidden];
     setAccountColOrder(next);
-    try { window.localStorage.setItem(`acctcolorder:${projectId}`, JSON.stringify(next)); } catch { /* ignore */ }
+    try { window.localStorage.setItem(`acctcolorder:${projectId}`, JSON.stringify(next)); } catch {  }
   }, [orderedDynamicCols, hiddenCols, projectId]);
 
-  // Decide each column's filter style by NAME (not just stored type) so place /
-  // category style columns always get a value picker and count / size style
-  // columns always get a numeric range — regardless of how the sheet typed them.
   const CATEGORICAL_NAME = /country|state|province|city|region|geo|location|market|category|industry|sector|vertical|platform|segment|tier|model|stage|status|\btype\b|currency|language|owner|source/i;
   const NUMERIC_NAME = /employee|headcount|head ?count|\bcount\b|\bsize\b|\bmau\b|users|revenue|funding|amount|store|outlet|\bage\b|score|salary|budget|\bcr\b|\barr\b|\bmrr\b/i;
   const colFilterKind = (c: { key: string; label: string; type: string }): "cat" | "num" | "skip" => {
@@ -3553,9 +3400,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const hasFinal = true;
   const isDemoScore = false;
   const hasLeadCounts = true;
-  // Always show the upload/added date — every account carries a first-import
-  // timestamp (importedAt→addedAt), so users can see and filter by upload time
-  // even when the source sheet had no explicit "added on" column.
   const hasAdded = true;
 
   const { widths: acctColWidths, startResize: startAcctColResize, isResizing: isAcctColResizing } = useColumnWidths(`acct-col-w:${projectId}`);
@@ -3601,9 +3445,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   return (
     <div className="space-y-4">
       <section>
-        {/* Says why a header in somebody's file is not on screen. The Required Format is
-            the contract; a column outside it is not imported, and being told beats
-            hunting for a column that silently never arrived. */}
         {(data?.columnsOutsideFormat?.length || 0) > 0 && (
           <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[12px] text-amber-900">
             <b>{data!.columnsOutsideFormat!.length}</b> column{data!.columnsOutsideFormat!.length === 1 ? "" : "s"} in the uploaded file {data!.columnsOutsideFormat!.length === 1 ? "was" : "were"} not imported — not part of the required format:{" "}
@@ -3619,8 +3460,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
               <h2 className="text-[18px] font-bold text-slate-900">{verifiedOnly ? "Verified Accounts" : "Accounts"}</h2>
               <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 rounded">{stats.total.toLocaleString()}</span>
             </div>
-            {/* The count and the verified badge already sit beside the heading; repeating
-                them as a sentence underneath said nothing the numbers had not. */}
             <p className="text-[11.5px] text-slate-500 mt-0.5">
               {!importOnly && data?.googleSheet && (
                 <span className="ml-2 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#6800FF]">
@@ -3652,11 +3491,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
             <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-9 h-9 shrink-0 text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Refresh">
               <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
             </button>
-            {/*
-              Exports the selection when there is one, as the Leads toolbar already did.
-              Having the same control mean "all" on one tab and "the rows I picked" on the
-              other is the kind of difference nobody reads a tooltip to discover.
-            */}
             <button
               onClick={() => exportAccounts(selected.size > 0 ? "selected" : "all")}
               disabled={stats.total === 0}
@@ -3728,18 +3562,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         {!hideStats && (
         <FlipStats kind="accounts" projectId={projectId} actor={actorEmail}>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-            {/* Data Building is four buckets, and every imported account is in exactly one
-                of them: it is net new until somebody verifies it, or it is DNC, or junk.
-                Total is all of them added up — verified accounts stay counted here even
-                after they move to the Verified Database, which is why Total never drops
-                when Net New does. */}
             <StatCard label="Total Accounts" value={everyAccount} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
             <StatCard label="Net New Accounts" value={stats.netNew} sub={stats.verified > 0 ? `${stats.verified.toLocaleString()} verified` : ""} pct={everyAccount ? Math.round((stats.netNew / everyAccount) * 100) : 0} accent="amber" icon={Sparkles} active={statusFilter === "net_new"} onClick={() => setStatusFilter(statusFilter === "net_new" ? "all" : "net_new")} />
-            {/*
-              Counts the whole do-not-contact list, not only the part of it we happen to
-              hold accounts for: clicking it now lists every name, and the number and the
-              rows beneath it finally agree.
-            */}
             <StatCard
               label="DNC"
               value={stats.dnc + dncListRows.length}
@@ -3756,10 +3580,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         )}
 
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          {/* One row, always. This used to wrap, so a client with enough chips to fill the
-              width pushed "Showing N of M / Sort by" onto a second line while a client with
-              fewer kept it on the first — the same bar, a different shape per client. The
-              chips keep their size and the strip scrolls sideways instead. */}
           <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-3 flex-nowrap">
             <div className="flex items-center gap-2 min-w-0 overflow-x-auto no-scrollbar">
               <button onClick={() => setFiltersModalOpen(true)} className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
@@ -3784,10 +3604,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                   ))}
                 </div>
               )}
-              {/* Verifying an account with no contacts against it puts it in the Verified
-                  Database with nobody to email. Splitting the list on that lets you take
-                  every account that does have leads in one pass — filter, select all,
-                  mark verified — instead of reading the Leads column row by row. */}
               {(stats.withLeads > 0 || stats.withoutLeads > 0) && (
                 <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-white p-0.5" title="Split the list by whether the account has any leads against it">
                   {([
@@ -4152,7 +3968,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
 
       <p className="hidden">{bandLabel(scoreBandFilter[0] || "all")}</p>
 
-
       {tagModalOpen && (
         <AccountTagModal
           targetCount={tagTargets.length}
@@ -4215,9 +4030,6 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         <EditRowModal
           title="Edit account"
           subtitle={editAccount.company || editAccount.domain}
-          // allDynamicCols, not `columns` — upload-only clients have no saved column
-          // config, so their fields exist only as keys observed in the row data. Using
-          // `columns` there left the modal with just Domain + Company.
           fields={[
             { key: "domain", label: "Domain", readOnly: true },
             { key: "company", label: "Company" },
@@ -4579,7 +4391,7 @@ function NewEntriesList({ series }: { series: DailyGrowthSeries[] }) {
                       <li key={item} className="text-[11.5px] font-mono text-slate-700 truncate flex items-center gap-1.5">
                         <span className="w-1 h-1 rounded-full bg-[#6800FF]/60 shrink-0" />
                         {item}
-                      </li>/**/
+                      </li>
                     ))}
                   </ul>
                 </div>
@@ -4616,8 +4428,6 @@ type AccountsPreviewColumn = {
   custom?: boolean;
 };
 
-// One entry per column in the user's sheet — the user decides whether to import
-// it, its label/type, and (for accounts) which one is the required Domain.
 type SheetField = { header: string; include: boolean; label: string; type: "text" | "number" | "url"; role: "domain" | "company" | "none" };
 
 function guessFieldType(h: string): "text" | "number" | "url" {
@@ -4710,7 +4520,6 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
   function patchField(header: string, patch: Partial<SheetField>) {
     setFields((prev) => prev.map((f) => (f.header === header ? { ...f, ...patch } : f)));
   }
-  // Domain/Company are single-assignment roles — picking a new one clears the old.
   function setFieldRole(header: string, role: SheetField["role"]) {
     setFields((prev) => prev.map((f) => {
       if (f.header === header) return { ...f, role, include: true };
@@ -5321,7 +5130,7 @@ function WatchlistPickerModal({ actor, projectId, targetDomains, onClose, onAdde
       const res = await fetch(`/api/watchlists?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actor)}`);
       const j = await res.json();
       setLists(Array.isArray(j.watchlists) ? j.watchlists : []);
-    } catch { /* noop */ } finally { setLoading(false); }
+    } catch {  } finally { setLoading(false); }
   }, [projectId, actor]);
   useEffect(() => { void load(); }, [load]);
 
@@ -5399,9 +5208,6 @@ const WIZARD_STEPS = [
 type WLContact = { leadId: string; name: string; firstName: string; lastName: string; title: string; email: string; linkedin: string; accountDomain: string; company: string };
 const wlLeadKey = (c: WLContact) => c.email || (c.linkedin ? `li:${c.linkedin}` : c.leadId || "");
 
-// Predefined decision-maker ICP personas, so the ICP step always has roles to pick even
-// when the imported leads have no job-title data. Each maps to keywords matched against a
-// contact's title when titles ARE present.
 const ICP_CATALOG: { label: string; keywords: string[] }[] = [
   { label: "Founder / CEO / MD", keywords: ["ceo", "founder", "co-founder", "chief executive", "managing director", "proprietor", "md", "chairman"] },
   { label: "CTO / Engineering", keywords: ["cto", "chief technology", "vp engineering", "head of engineering", "engineering", "r&d", "r & d"] },
@@ -5458,7 +5264,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
       const ws: WatchlistMeta[] = Array.isArray(j.watchlists) ? j.watchlists : [];
       setLists(ws);
       setSelectedId((cur) => cur && ws.some((w) => w.id === cur) ? cur : cur);
-    } catch { /* noop */ } finally { setLoading(false); }
+    } catch {  } finally { setLoading(false); }
   }, [projectId, actorEmail]);
   useEffect(() => { void load(); }, [load]);
 
@@ -5507,9 +5313,6 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
     } catch { setContacts([]); } finally { setContactsLoadedFor(wid); setContactsLoading(false); }
   }, [actorEmail]);
 
-  // The stepper lets you jump straight to step 2/3 without going through goToIcp(), which
-  // used to leave `contacts` null — and a null list reads as "no job titles", showing the
-  // "these leads have no titles" warning over data that actually has them. Load on entry.
   useEffect(() => {
     if (step < 2 || !selectedId || contactsLoading) return;
     if (contactsLoadedFor === selectedId && contacts !== null) return;
@@ -5536,7 +5339,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
   const matched = useMemo(() => {
     const cs = contacts || [];
     if (!anyIcp) return [];
-    if (!hasAnyTitle) return cs; // no job-title data on these contacts -> can't filter, surface all of them
+    if (!hasAnyTitle) return cs;
     const kws = [...icpRoles].flatMap((r) => ICP_CATALOG.find((x) => x.label === r)?.keywords || []);
     const re = roleRegex(kws);
     return cs.filter((c) => {
@@ -5871,7 +5674,7 @@ function WatchlistLinkedInPushModal({ projectId, actorEmail, leads, onClose, onS
         if (cancelled) return;
         const items = Array.isArray(data?.topCampaigns) ? data.topCampaigns : [];
         setCampaigns(items.map((c: { id: number; name: string; status?: string }) => ({ id: c.id, name: c.name, status: c.status || "" })));
-      } catch { /* noop */ }
+      } catch {  }
       finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
@@ -5951,7 +5754,6 @@ function ComingSoonSection({ icon: Icon, title, description }: { icon: React.Com
     </section>
   );
 }
-
 
 function PushToMasterButton({ projectId, actorEmail, kind }: { projectId: string; actorEmail: string; kind: "accounts" | "leads" }) {
   const [busy, setBusy] = useState(false);

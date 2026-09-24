@@ -1,17 +1,3 @@
-/**
- * The signal taxonomy, transcribed from the crawler.
- *
- * Two disjoint families of evidence, and they are never mixed (the crawler's scoring doc
- * is emphatic about this): S* answers "is this a consumer company", C* answers "would this
- * company want what our client sells". A meditation app scores low on the first and high
- * on the second, which is exactly right and is a distinction commerce signals alone cannot
- * make.
- *
- * Negative weights are negative here, as they are in the source: B2B-only positioning
- * subtracts from a D2C score rather than vetoing it.
- *
- * Generated from taxonomy/*.yaml — regenerate rather than hand-edit.
- */
 export type TaxonomySignal = {
   id: string;
   family: string;
@@ -75,7 +61,6 @@ export const SIGNALS: TaxonomySignal[] = [
   { id: "S08:subscription_technology", family: "S08", canonical: "subscription_technology", polarity: "supporting", strength: "medium", weight: 5.0, group: "technology_stack", terms: ["recharge", "appstle", "skio", "bold subscriptions"] },
 ];
 
-/** docs/scoring.md §8 — the label shown as confidence. */
 export const SCORE_BANDS: Array<{ min: number; max: number; label: string }> = [
   { min: 90, max: 100, label: "Extremely High" },
   { min: 75, max: 89, label: "Very High" },
@@ -85,11 +70,6 @@ export const SCORE_BANDS: Array<{ min: number; max: number; label: string }> = [
   { min: 0, max: 19, label: "Very Low" },
 ];
 
-/** Correlated evidence in one group: the Nth by weight counts at 1/(1 + decay*(N-1)). */
 export const INDEPENDENCE_DECAY = 1.0;
 
-/**
- * A wall of weak signals must not manufacture a high score: 75+ needs at least one strong
- * signal AND two independent groups, or it is capped just below.
- */
 export const EVIDENCE_FLOOR = { minBandScore: 75, requiresStrength: ["strong", "very_strong"], minIndependentGroups: 2 };

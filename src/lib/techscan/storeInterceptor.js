@@ -1,8 +1,3 @@
-/**
- * XHR Interception Engine + Widget Parser Registry
- * Intercepts network requests on store locator pages to capture store API responses.
- * Falls back to DOM parsing (JSON-LD, repeating patterns) when interception captures nothing.
- */
 
 const STORE_API_PATTERNS = [
   /\/stores/i,
@@ -48,9 +43,6 @@ const EXCLUDE_PATTERNS = [
   /sentry\.io/i,
 ];
 
-/**
- * Score a JSON response to determine if it contains store/location data.
- */
 function scoreStoreResponse(data) {
   let score = 0;
   const payload = unwrapEnvelope(data);
@@ -141,14 +133,9 @@ function findArraysInObject(obj, path = '', depth = 0) {
   return results;
 }
 
-/**
- * Extract store count from a scored API response.
- * Returns the count from the best array found.
- */
 function extractCountFromScoredResponse(data) {
   const payload = unwrapEnvelope(data);
 
-  // Check for explicit total/count fields first
   if (typeof data === 'object' && data !== null) {
     if (typeof data.total === 'number' && data.total > 0) return data.total;
     if (typeof data.count === 'number' && data.count > 0) return data.count;
@@ -159,7 +146,6 @@ function extractCountFromScoredResponse(data) {
     if (data.meta?.total > 0) return data.meta.total;
   }
 
-  // Find the best array
   const arrays = findArraysInObject(payload);
   let bestCount = 0;
   let bestScore = 0;
@@ -180,10 +166,6 @@ function extractCountFromScoredResponse(data) {
   return bestCount;
 }
 
-/**
- * Intercept store API calls on a page using Puppeteer's response listener.
- * Returns an array of captured responses with scores.
- */
 async function interceptStoreAPIs(page, storeLocatorUrl) {
   const capturedResponses = [];
 
@@ -220,7 +202,6 @@ async function interceptStoreAPIs(page, storeLocatorUrl) {
         }
       }
     } catch {
-      // Response body already consumed or network error
     }
   });
 
@@ -229,10 +210,8 @@ async function interceptStoreAPIs(page, storeLocatorUrl) {
     timeout: 30000,
   });
 
-  // Wait for lazy-loaded API calls
   await new Promise(r => setTimeout(r, 2000));
 
-  // If nothing captured, try trigger strategies
   if (capturedResponses.length === 0) {
     await tryTriggerStrategies(page);
     await new Promise(r => setTimeout(r, 3000));
@@ -241,11 +220,7 @@ async function interceptStoreAPIs(page, storeLocatorUrl) {
   return capturedResponses;
 }
 
-/**
- * Try various UI interactions to trigger store data loading.
- */
 async function tryTriggerStrategies(page) {
-  // Strategy 1: Click "View All" / "Show All" buttons
   const viewAllTexts = ['View All', 'Show All', 'All Stores', 'See All', 'All Locations'];
   for (const text of viewAllTexts) {
     try {
@@ -258,7 +233,6 @@ async function tryTriggerStrategies(page) {
     } catch {}
   }
 
-  // Strategy 2: CSS class-based selectors for view all
   const viewAllSelectors = ['[class*="view-all"]', '[class*="show-all"]', '[data-action="show-all"]'];
   for (const selector of viewAllSelectors) {
     try {
@@ -271,7 +245,6 @@ async function tryTriggerStrategies(page) {
     } catch {}
   }
 
-  // Strategy 3: Search for a broad term
   const searchSelectors = [
     'input[placeholder*="search" i]',
     'input[placeholder*="city" i]',
@@ -296,7 +269,6 @@ async function tryTriggerStrategies(page) {
     } catch {}
   }
 
-  // Strategy 4: Zoom out on Google Map
   try {
     const mapContainer = await page.$('[class*="map"], #map, .gm-style');
     if (mapContainer) {
@@ -313,7 +285,6 @@ async function tryTriggerStrategies(page) {
     }
   } catch {}
 
-  // Strategy 5: Load More / pagination
   const loadMoreTexts = ['Load More', 'Show More'];
   for (const text of loadMoreTexts) {
     try {
@@ -329,7 +300,6 @@ async function tryTriggerStrategies(page) {
     } catch {}
   }
 
-  // CSS selectors for load more
   const loadMoreSelectors = ['[class*="load-more"]', '[class*="pagination"] a:last-child'];
   for (const selector of loadMoreSelectors) {
     try {
@@ -348,14 +318,10 @@ async function tryTriggerStrategies(page) {
   return 'no_trigger_worked';
 }
 
-/**
- * DOM fallback parser: JSON-LD structured data + repeating DOM patterns.
- */
 async function fallbackDOMParsing(page) {
   return await page.evaluate(() => {
     const stores = [];
 
-    // Strategy 0: __NEXT_DATA__ (Next.js hydration)
     const nextDataEl = document.getElementById('__NEXT_DATA__');
     if (nextDataEl) {
       try {
@@ -390,7 +356,6 @@ async function fallbackDOMParsing(page) {
 
     if (stores.length > 0) return stores;
 
-    // Strategy A: JSON-LD structured data
     const jsonLdScripts = document.querySelectorAll('script[type="application/ld+json"]');
     for (const script of jsonLdScripts) {
       try {
@@ -405,7 +370,6 @@ async function fallbackDOMParsing(page) {
               source: 'json_ld',
             });
           }
-          // Also check for list of sub-locations
           if (item.department && Array.isArray(item.department)) {
             for (const dept of item.department) {
               if (dept['@type']?.match(/Store|LocalBusiness|Place/i)) {
@@ -419,7 +383,6 @@ async function fallbackDOMParsing(page) {
 
     if (stores.length > 0) return stores;
 
-    // Strategy B: Repeating DOM patterns with address-like content
     const candidates = document.querySelectorAll(
       '[class*="store"], [class*="location"], [class*="branch"], ' +
       '[class*="outlet"], [data-store], [data-location]'
@@ -443,11 +406,6 @@ async function fallbackDOMParsing(page) {
   });
 }
 
-/**
- * Use Puppeteer to intercept store APIs on the store locator page
- * and return the store count.
- * Uses the shared browser instance from fetch.js.
- */
 async function detectStoresViaInterception(storeLocatorUrl) {
   const { getBrowser } = require('./fetch');
 
@@ -464,7 +422,6 @@ async function detectStoresViaInterception(storeLocatorUrl) {
   );
 
   try {
-    // Step 1: Intercept store API responses
     const captured = await interceptStoreAPIs(page, storeLocatorUrl);
 
     if (captured.length > 0) {
@@ -473,12 +430,10 @@ async function detectStoresViaInterception(storeLocatorUrl) {
       if (count > 0) return count;
     }
 
-    // Step 2: DOM fallback
     const domStores = await fallbackDOMParsing(page);
     if (domStores && domStores.length > 0) return domStores.length;
 
   } catch {
-    // Navigation or interception failure
   } finally {
     await page.close().catch(() => {});
   }
@@ -486,16 +441,11 @@ async function detectStoresViaInterception(storeLocatorUrl) {
   return 0;
 }
 
-/**
- * Try widget-specific API parsers based on detected HTML patterns.
- * These are more reliable than generic interception for known widgets.
- */
 async function tryWidgetParsers(html, fetchPage) {
   if (!fetchPage) return 0;
 
   const checks = [];
 
-  // Storemapper — data attribute or script src
   const storemapperIdAttr = /data-storemapper-id=["']([^"']+)["']/i.exec(html);
   const storemapperScript = /storemapper\.co\/js\/(\d+)/i.exec(html);
   const storemapperId = storemapperIdAttr?.[1] || storemapperScript?.[1];
@@ -509,7 +459,6 @@ async function tryWidgetParsers(html, fetchPage) {
     });
   }
 
-  // Storepoint — data attribute or API URL in script
   const storepointAttr = /data-storepoint-id=["']([^"']+)["']/i.exec(html);
   const storepointScript = /storepoint\.co\/api\/v1\/(?:tag\/)?(\w+)/i.exec(html);
   const storepointId = storepointAttr?.[1] || storepointScript?.[1];
@@ -524,7 +473,6 @@ async function tryWidgetParsers(html, fetchPage) {
     });
   }
 
-  // Stockist — widget tag or embed URL
   const stockistTag = /data-stockist-widget-tag=["']([^"']+)["']/i.exec(html);
   const stockistEmbed = /stockist\.co\/embed\/v1\/widget\/(\w+)/i.exec(html);
   const stockistId = stockistTag?.[1] || stockistEmbed?.[1];
@@ -538,7 +486,6 @@ async function tryWidgetParsers(html, fetchPage) {
     });
   }
 
-  // Bullseye Locations
   const bullseyeMatch = /bullseyelocations\.com\/[^"']*?(\d+)/i.exec(html);
   if (bullseyeMatch) {
     checks.push(async () => {
@@ -552,7 +499,6 @@ async function tryWidgetParsers(html, fetchPage) {
     });
   }
 
-  // Locally.io — company ID in script or data attribute
   const locallyMatch = /locally\.com\/stores\/conversion_data\?.*?(?:company_)?id=(\d+)/i.exec(html)
     || /locally-sdk[^"']*\?.*?company=(\d+)/i.exec(html);
   if (locallyMatch) {
@@ -565,17 +511,14 @@ async function tryWidgetParsers(html, fetchPage) {
     });
   }
 
-  // Amasty Store Locator (Magento 2)
   const amastyMatch = /Amasty_Storelocator|amlocator/i.test(html);
   if (amastyMatch) {
     checks.push(async () => {
       try {
-        // Extract base URL from the page
         const baseUrlMatch = /BASE_URL\s*=\s*'([^']+)'/i.exec(html)
           || /["']baseUrl["']\s*:\s*["']([^"']+)["']/i.exec(html);
         let baseUrl = baseUrlMatch ? baseUrlMatch[1].replace(/\\u003A/g, ':').replace(/\\u002F/g, '/') : '';
         if (!baseUrl) {
-          // Try canonical or og:url
           const canonical = /href="(https?:\/\/[^"]+)"\s+rel="canonical"/i.exec(html)
             || /content="(https?:\/\/[^"]+)"[^>]*property="og:url"/i.exec(html);
           if (canonical) {
@@ -584,7 +527,6 @@ async function tryWidgetParsers(html, fetchPage) {
           }
         }
         if (!baseUrl) return 0;
-        // Amasty AJAX endpoint — needs X-Requested-With header
         const ajaxUrl = baseUrl.replace(/\/$/, '') + '/amlocator/index/ajax/';
         const axios = require('axios');
         const resp = await axios.get(ajaxUrl, {
@@ -597,7 +539,6 @@ async function tryWidgetParsers(html, fetchPage) {
         });
         const data = typeof resp.data === 'string' ? JSON.parse(resp.data) : resp.data;
         if (data?.items && Array.isArray(data.items)) {
-          // Check store description for total count (Amasty often shows "170+ stores")
           const descText = data.items.map(i => i.popup_html || '').join(' ');
           const countMatch = /(\d+)\+?\s*stores?\s+(?:present\s+)?(?:in|across)/i.exec(descText);
           if (countMatch) {
@@ -611,18 +552,12 @@ async function tryWidgetParsers(html, fetchPage) {
     });
   }
 
-  // Store Locator Plus (WordPress)
   const slpMatch = /slp_core|store-locator-plus/i.test(html);
   if (slpMatch) {
-    // SLP uses AJAX, the count is usually in the rendered page
-    // Fall through to XHR interception
   }
 
-  // Shopify Store Locator (Secomapp)
   const secomappMatch = /secomapp.*store.*locator|storelocator\.secomapp/i.exec(html);
   if (secomappMatch) {
-    // Secomapp embeds store data inline or via their API
-    // Try to extract from inline JSON
     const inlineData = /var\s+storelocator_locations\s*=\s*(\[[\s\S]*?\]);/i.exec(html);
     if (inlineData) {
       try {

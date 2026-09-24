@@ -7,7 +7,7 @@ import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 
 export const maxDuration = 30;
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 async function actorRole(email: string): Promise<string> {
   if ((email || "").toLowerCase() === SUPERADMIN_EMAIL) return "superadmin";

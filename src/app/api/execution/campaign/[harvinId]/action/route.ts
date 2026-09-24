@@ -10,8 +10,6 @@ export const dynamic = "force-dynamic";
 const ACTIONS = { start: "startCampaign", pause: "pauseCampaign", stop: "stopCampaign" } as const;
 type ActionKey = keyof typeof ACTIONS;
 
-// Records intent and returns immediately. The browser is no longer part of the critical
-// path — if the provider is slow or down the job survives and the reconciler finishes it.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ harvinId: string }> }) {
   const { harvinId } = await params;
   const body = await req.json().catch(() => ({}));
@@ -25,8 +23,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ har
   const campaign = await ClientCampaign.findOne({ id: harvinId })
     .select("id projectId smartleadCampaignId").lean<{ id: string; projectId?: string; smartleadCampaignId?: number } | null>();
 
-  // Bind lazily: existing campaigns were created before the engine existed, so the first
-  // action through the engine adopts their provider id as an external reference.
   if (campaign?.smartleadCampaignId) {
     const bound = await ExecutionBinding.exists({ kind: "campaign", harvinId, provider: "smartlead" });
     if (!bound) {
@@ -42,7 +38,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ har
   return NextResponse.json({ ...res, harvinId, accepted: true });
 }
 
-// Current desired vs actual for one campaign — what the UI should render.
 export async function GET(req: NextRequest, { params }: { params: Promise<{ harvinId: string }> }) {
   const { harvinId } = await params;
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();

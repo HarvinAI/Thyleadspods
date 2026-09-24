@@ -1,6 +1,3 @@
-// Normalizes a Smartlead reply category into a compact status used on the Lead
-// Building rows, plus a rank so an account can surface the "best" status across
-// its leads (Meeting > Interested > Info > Follow-up > Replied > negative).
 
 export type LeadReplyStatus = { key: string; label: string; tone: "emerald" | "violet" | "sky" | "amber" | "slate" | "rose"; repliedAt?: string | null };
 
@@ -28,7 +25,6 @@ export function statusRank(key: string): number {
   return RANK[key] ?? 2;
 }
 
-// Picks the highest-ranked status from a set of categories (for account rollup).
 export function bestStatus(categories: string[]): LeadReplyStatus | null {
   let best: LeadReplyStatus | null = null;
   let bestRank = -1;

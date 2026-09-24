@@ -37,9 +37,6 @@ export async function GET(req: NextRequest) {
     ? await CampaignSnapshot.find({ localId: { $in: localIds } }).select("localId totalLeads leadStatusCounts analytics uniqueReplies positiveReplies syncedAt").lean<Array<{ localId: string; totalLeads?: number; leadStatusCounts?: Record<string, number>; analytics?: Record<string, unknown> | null; uniqueReplies?: number; positiveReplies?: number; syncedAt?: Date }>>()
     : [];
   const leadsByLocal = new Map(snaps.map((s) => [s.localId, s.totalLeads || 0]));
-  // Derive the live metrics the campaign card shows from the DB snapshot, so the new
-  // card design renders for EVERY linked campaign even when the live Smartlead list
-  // fetch is empty/rate-limited (which is why some clients showed the old design).
   const num = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   const liveStatsByLocal = new Map<string, Record<string, number>>();
   for (const s of snaps) {
@@ -54,13 +51,12 @@ export async function GET(req: NextRequest) {
       unsub: num(a.unsubscribed_count),
     });
   }
-  // Bucket Smartlead's per-lead statuses into the 4 buckets shown on the card.
   const bucketOf = (raw: string): "completed" | "blocked" | "inProgress" | "notStarted" => {
     const s = String(raw || "").toLowerCase();
     if (/complet/.test(s)) return "completed";
     if (/block|bounce|stopped|revenue/.test(s)) return "blocked";
     if (/not.?start|pending|paused|^$/.test(s)) return "notStarted";
-    return "inProgress"; // started / inprogress / in_sequence / etc.
+    return "inProgress";
   };
   const statsByLocal = new Map<string, { total: number; notStarted: number; inProgress: number; completed: number; blocked: number }>();
   for (const s of snaps) {
@@ -74,8 +70,6 @@ export async function GET(req: NextRequest) {
       else if (b === "blocked") blocked += n;
       else if (b === "inProgress") inProgress += n;
     }
-    // Anything not surveyed / not started falls into "not started" so the buckets
-    // always sum to the real total (leadStatusCounts is a bounded sample).
     const notStarted = Math.max(0, total - completed - blocked - inProgress);
     statsByLocal.set(s.localId, { total, notStarted, inProgress, completed, blocked });
   }
@@ -99,8 +93,6 @@ export async function POST(req: NextRequest) {
   }
   const id = body.id || (typeof crypto !== "undefined" && "randomUUID" in crypto ? `cmp_${crypto.randomUUID()}` : `cmp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
-  // Campaign names always carry their client. Resolved from the project rather than the
-  // request body so a caller cannot skip it by omitting clientName.
   const owningProject = await Project.findOne({ id: String(body.projectId) }).select("clientName").lean<{ clientName?: string } | null>();
   const resolvedClientName = owningProject?.clientName || String(body.clientName || "");
   const campaignName = enforceCampaignName(resolvedClientName, String(body.name || ""));

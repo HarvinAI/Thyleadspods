@@ -2,10 +2,6 @@ import UserModel from "@/lib/models/user";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { hasTabAccess } from "@/lib/admin-tabs";
 
-// Server-side authorization for an admin/master tab. Honors BOTH the role default
-// AND an explicit per-user `accessTabs` grant — so if a superadmin grants a tab to
-// anyone (regardless of their role), they can access it. Mirrors hasTabAccess() used
-// on the client so the page and its API agree.
 export async function actorTabAccess(email: string, tabKey: string): Promise<boolean> {
   const e = (email || "").toLowerCase().trim();
   if (!e) return false;

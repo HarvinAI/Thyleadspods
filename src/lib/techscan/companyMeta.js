@@ -4,11 +4,6 @@ const { seedOverrides } = require('./storeOverrides');
 const { calculateStoreConfidence } = require('./storeConfidence');
 const { deduplicateStores } = require('./storeDedup');
 
-// ── Classifier version ────────────────────────────────────────────────────
-// Bump this whenever category/sub-category logic changes. Cached company_meta
-// docs tagged with an older version are treated as stale and re-classified on
-// the next scan — so improvements roll out to old data automatically instead of
-// leaving stale/wrong categories behind.
 const CLASSIFIER_VERSION = 7;
 
 let _overridesSeeded = false;
@@ -18,22 +13,15 @@ async function ensureOverrides() {
   try { await seedOverrides(); } catch {}
 }
 
-// ── Known brand lookup with country-TLD fallback ──────────────────────
-// Given "nike.in", tries exact match first, then looks up "nike.com"
 function lookupKnownBrand(domain) {
   if (KNOWN_BRANDS[domain]) return KNOWN_BRANDS[domain];
-  // Extract brand name (everything before the first dot)
   const brandName = domain.split('.')[0];
-  // Try .com fallback
   const comDomain = brandName + '.com';
   if (KNOWN_BRANDS[comDomain]) return KNOWN_BRANDS[comDomain];
   return null;
 }
 
-// ── Known brand database for instant, accurate classification ─────────
-// domain → { category, subCategory, stores?, region?, onlineOnly? }
 const KNOWN_BRANDS = {
-  // Fashion & Apparel — Global
   'nike.com':        { category: 'Fashion & Apparel', subCategory: 'Shoes & Sneakers', stores: '100+', region: 'Global' },
   'adidas.com':      { category: 'Fashion & Apparel', subCategory: 'Shoes & Sneakers', stores: '100+', region: 'Global' },
   'adidas.co.in':    { category: 'Fashion & Apparel', subCategory: 'Shoes & Sneakers', stores: '100+', region: 'India' },
@@ -71,7 +59,6 @@ const KNOWN_BRANDS = {
   'shein.com':       { category: 'Fashion & Apparel', subCategory: 'Fast Fashion', onlineOnly: true },
   'nordstrom.com':   { category: 'Fashion & Apparel', subCategory: 'Department Store', stores: '100+', region: 'US' },
   'macys.com':       { category: 'Fashion & Apparel', subCategory: 'Department Store', stores: '100+', region: 'US' },
-  // US D2C brands
   'everlane.com':    { category: 'Fashion & Apparel', subCategory: 'Sustainable Fashion', stores: '11-20', region: 'US' },
   'allbirds.com':    { category: 'Fashion & Apparel', subCategory: 'Sustainable Footwear', stores: '21-50', region: 'US' },
   'warbyparker.com': { category: 'Fashion & Apparel', subCategory: 'Eyewear', stores: '100+', region: 'US' },
@@ -117,9 +104,7 @@ const KNOWN_BRANDS = {
   'timberland.com':  { category: 'Fashion & Apparel', subCategory: 'Footwear', stores: '100+', region: 'Global' },
   'bata.com':        { category: 'Fashion & Apparel', subCategory: 'Footwear', stores: '100+', region: 'Global' },
   'bata.in':         { category: 'Fashion & Apparel', subCategory: 'Footwear', stores: '100+', region: 'India' },
-  // Custom Tailoring
   'bombayshirts.com':{ category: 'Fashion & Apparel', subCategory: 'Custom Shirts', stores: '21-50', region: 'Global' },
-  // Fashion & Apparel — India
   'manyavar.com':    { category: 'Fashion & Apparel', subCategory: 'Ethnic Wear', stores: '100+', region: 'India' },
   'fabindia.com':    { category: 'Fashion & Apparel', subCategory: 'Ethnic Wear', stores: '100+', region: 'India' },
   'biba.in':         { category: 'Fashion & Apparel', subCategory: 'Ethnic Wear', stores: '100+', region: 'India' },
@@ -155,7 +140,6 @@ const KNOWN_BRANDS = {
   'metrobrands.com': { category: 'Fashion & Apparel', subCategory: 'Footwear', stores: '100+', region: 'India' },
   'mochi.in':        { category: 'Fashion & Apparel', subCategory: 'Footwear', stores: '100+', region: 'India' },
   'mochishoes.com':  { category: 'Fashion & Apparel', subCategory: 'Footwear', stores: '100+', region: 'India' },
-  // Jewelry
   'tanishq.co.in':   { category: 'Jewelry', subCategory: 'Fine Jewelry', stores: '100+', region: 'India' },
   'caratlane.com':    { category: 'Jewelry', subCategory: 'Fine Jewelry', stores: '100+', region: 'India' },
   'bluestone.com':    { category: 'Jewelry', subCategory: 'Fine Jewelry', stores: '51-100', region: 'India' },
@@ -168,7 +152,6 @@ const KNOWN_BRANDS = {
   'cartier.com':      { category: 'Jewelry', subCategory: 'Luxury Jewelry', stores: '100+', region: 'Global' },
   'swarovski.com':    { category: 'Jewelry', subCategory: 'Crystal & Fashion Jewelry', stores: '100+', region: 'Global' },
   'pandora.net':      { category: 'Jewelry', subCategory: 'Fashion Jewelry', stores: '100+', region: 'Global' },
-  // Beauty & Personal Care
   'foxtale.in':       { category: 'Beauty & Personal Care', subCategory: 'Skincare', stores: '100+', region: 'India' },
   'nykaa.com':        { category: 'Beauty & Personal Care', subCategory: 'Beauty Marketplace', stores: '100+', region: 'India' },
   'mamaearth.in':     { category: 'Beauty & Personal Care', subCategory: 'Natural & Organic', stores: '100+', region: 'India' },
@@ -186,7 +169,6 @@ const KNOWN_BRANDS = {
   'beardo.in':        { category: 'Beauty & Personal Care', subCategory: 'Men\'s Grooming', onlineOnly: true },
   'manmatters.com':   { category: 'Beauty & Personal Care', subCategory: 'Men\'s Grooming', onlineOnly: true },
   'bombayshavingcompany.com':{ category: 'Beauty & Personal Care', subCategory: 'Men\'s Grooming', onlineOnly: true },
-  // Electronics & Tech
   'apple.com':        { category: 'Electronics & Tech', subCategory: 'Consumer Electronics', stores: '100+', region: 'Global' },
   'samsung.com':      { category: 'Electronics & Tech', subCategory: 'Consumer Electronics', stores: '100+', region: 'Global' },
   'oneplus.in':       { category: 'Electronics & Tech', subCategory: 'Smartphones', stores: '51-100', region: 'India' },
@@ -203,8 +185,6 @@ const KNOWN_BRANDS = {
   'bose.com':         { category: 'Electronics & Tech', subCategory: 'Premium Audio', stores: '100+', region: 'Global' },
   'jbl.com':          { category: 'Electronics & Tech', subCategory: 'Audio', stores: '100+', region: 'Global' },
   'dyson.com':        { category: 'Electronics & Tech', subCategory: 'Home Appliances', stores: '51-100', region: 'Global' },
-  // Cameras & Imaging (camera / lens / imaging brands — often misread as News/Media
-  // because their sites are press- and content-heavy)
   'canon.com':        { category: 'Electronics & Tech', subCategory: 'Cameras & Imaging', stores: '100+', region: 'Global', parentBrand: 'Canon' },
   'in.canon':         { category: 'Electronics & Tech', subCategory: 'Cameras & Imaging', stores: '51-100', region: 'India', parentBrand: 'Canon' },
   'usa.canon.com':    { category: 'Electronics & Tech', subCategory: 'Cameras & Imaging', stores: '100+', region: 'US', parentBrand: 'Canon' },
@@ -223,7 +203,6 @@ const KNOWN_BRANDS = {
   'sigma-global.com': { category: 'Electronics & Tech', subCategory: 'Camera Lenses', onlineOnly: true, region: 'Global', parentBrand: 'Sigma' },
   'tamron.com':       { category: 'Electronics & Tech', subCategory: 'Camera Lenses', onlineOnly: true, region: 'Global', parentBrand: 'Tamron' },
   'hasselblad.com':   { category: 'Electronics & Tech', subCategory: 'Cameras & Imaging', onlineOnly: true, region: 'Global', parentBrand: 'Hasselblad' },
-  // Home & Living
   'ikea.com':         { category: 'Home & Living', subCategory: 'Furniture & Home', stores: '100+', region: 'Global' },
   'woodenstreet.com': { category: 'Home & Living', subCategory: 'Furniture', stores: '51-100', region: 'India' },
   'pepperfry.com':    { category: 'Home & Living', subCategory: 'Furniture Marketplace', stores: '51-100', region: 'India' },
@@ -234,7 +213,6 @@ const KNOWN_BRANDS = {
   'godrejinterio.com':{ category: 'Home & Living', subCategory: 'Furniture', stores: '100+', region: 'India' },
   'hometown.in':      { category: 'Home & Living', subCategory: 'Home Decor', stores: '51-100', region: 'India' },
   'nestasia.in':      { category: 'Home & Living', subCategory: 'Home Decor', onlineOnly: true },
-  // Food & Beverage
   'eighthbyanurita.in': { category: 'Food & Beverage', subCategory: 'Bakery & Baked Goods', stores: '1', region: 'India' },
   'leeva.in':          { category: 'Electronics & Tech', subCategory: 'Home Appliances', stores: '1-10', region: 'India' },
   'casime.in':         { category: 'Electronics & Tech', subCategory: 'Mobile Covers & Cases', onlineOnly: true, region: 'India' },
@@ -282,12 +260,10 @@ const KNOWN_BRANDS = {
   'nestle.com':       { category: 'Food & Beverage', subCategory: 'FMCG Food & Beverage', stores: '100+', region: 'Global' },
   'unilever.com':     { category: 'FMCG', subCategory: 'Consumer Goods', stores: '100+', region: 'Global' },
   'pg.com':           { category: 'FMCG', subCategory: 'Consumer Goods', stores: '100+', region: 'Global' },
-  // Outdoor & Sports
   'decathlon.in':     { category: 'Sports & Outdoor', subCategory: 'Sports Retail', stores: '100+', region: 'India' },
   'decathlon.com':    { category: 'Sports & Outdoor', subCategory: 'Sports Retail', stores: '100+', region: 'Global' },
   'thenorthface.com': { category: 'Fashion & Apparel', subCategory: 'Outdoor & Adventure', stores: '100+', region: 'Global' },
   'columbia.com':     { category: 'Fashion & Apparel', subCategory: 'Outdoor & Adventure', stores: '100+', region: 'Global' },
-  // Ecommerce Marketplaces
   'amazon.com':       { category: 'Ecommerce/Retail', subCategory: 'Marketplace', onlineOnly: true },
   'amazon.in':        { category: 'Ecommerce/Retail', subCategory: 'Marketplace', onlineOnly: true },
   'flipkart.com':     { category: 'Ecommerce/Retail', subCategory: 'Marketplace', onlineOnly: true },
@@ -296,28 +272,23 @@ const KNOWN_BRANDS = {
   'snapdeal.com':     { category: 'Ecommerce/Retail', subCategory: 'Marketplace', onlineOnly: true },
   'jiomart.com':      { category: 'Ecommerce/Retail', subCategory: 'Online Grocery', onlineOnly: true },
   'tatacliq.com':     { category: 'Ecommerce/Retail', subCategory: 'Multi-Brand Retail', onlineOnly: true },
-  // Books & Stationery
   'crossword.in':     { category: 'Office & Stationery', subCategory: 'Bookstore' },
   'amazon.com':       { category: 'Ecommerce/Retail', subCategory: 'Marketplace' },
-  // Eyewear
   'lenskart.com':     { category: 'Fashion & Apparel', subCategory: 'Eyewear', stores: '100+', region: 'India' },
   'johnjacobs.com':   { category: 'Fashion & Apparel', subCategory: 'Eyewear', stores: '51-100', region: 'India' },
   'titaneyeplus.com': { category: 'Fashion & Apparel', subCategory: 'Eyewear', stores: '100+', region: 'India' },
   'vincesmallworld.com':{ category: 'Fashion & Apparel', subCategory: 'Eyewear' },
-  // Watches
   'titan.co.in':      { category: 'Fashion & Apparel', subCategory: 'Watches', stores: '100+', region: 'India' },
   'fastrack.in':      { category: 'Fashion & Apparel', subCategory: 'Watches & Accessories', stores: '100+', region: 'India' },
   'fossil.com':       { category: 'Fashion & Apparel', subCategory: 'Watches', stores: '100+', region: 'Global' },
   'casio.com':        { category: 'Fashion & Apparel', subCategory: 'Watches', stores: '100+', region: 'Global' },
   'rolex.com':        { category: 'Fashion & Apparel', subCategory: 'Luxury Watches', stores: '100+', region: 'Global' },
-  // Bags & Luggage
   'samsonite.com':    { category: 'Fashion & Apparel', subCategory: 'Luggage & Travel', stores: '100+', region: 'Global' },
   'americantourister.com':{ category: 'Fashion & Apparel', subCategory: 'Luggage & Travel', stores: '100+', region: 'Global' },
   'wildcraft.com':    { category: 'Fashion & Apparel', subCategory: 'Backpacks & Outdoor', stores: '100+', region: 'India' },
   'skybags.co.in':    { category: 'Fashion & Apparel', subCategory: 'Bags & Luggage', stores: '100+', region: 'India' },
   'mokobara.com':     { category: 'Fashion & Apparel', subCategory: 'Luggage & Travel', onlineOnly: true },
   'myescplan.com':    { category: 'Fashion & Apparel', subCategory: 'Luggage & Travel', region: 'India' },
-  // Health & Wellness
   'cultfit.com':      { category: 'Fitness & Gym', subCategory: 'Gym & Fitness Center', stores: '100+', region: 'India' },
   'curefit.com':      { category: 'Fitness & Gym', subCategory: 'Gym & Fitness Center', stores: '100+', region: 'India' },
   'healthifyme.com':  { category: 'Health & Wellness', subCategory: 'Fitness App', onlineOnly: true },
@@ -325,7 +296,6 @@ const KNOWN_BRANDS = {
   'netmeds.com':      { category: 'Health & Wellness Services', subCategory: 'Online Pharmacy', onlineOnly: true },
   '1mg.com':          { category: 'Health & Wellness Services', subCategory: 'Online Pharmacy', onlineOnly: true },
   'practo.com':       { category: 'Health & Wellness Services', subCategory: 'Telemedicine', onlineOnly: true },
-  // FinTech India
   'paytm.com':        { category: 'FinTech', subCategory: 'Digital Payments', onlineOnly: true },
   'phonepe.com':      { category: 'FinTech', subCategory: 'Digital Payments', onlineOnly: true },
   'razorpay.com':     { category: 'FinTech', subCategory: 'Payment Gateway', onlineOnly: true },
@@ -334,7 +304,6 @@ const KNOWN_BRANDS = {
   'zerodha.com':      { category: 'FinTech', subCategory: 'Stock Trading', onlineOnly: true },
   'upstox.com':       { category: 'FinTech', subCategory: 'Stock Trading', onlineOnly: true },
   'policybazaar.com': { category: 'Insurance', subCategory: 'Insurance Marketplace', onlineOnly: true },
-  // EdTech India
   'byjus.com':        { category: 'EdTech', subCategory: 'K-12 Learning', onlineOnly: true },
   'unacademy.com':    { category: 'EdTech', subCategory: 'Test Prep', onlineOnly: true },
   'vedantu.com':      { category: 'EdTech', subCategory: 'Online Tutoring', onlineOnly: true },
@@ -355,7 +324,6 @@ const KNOWN_BRANDS = {
   'shiksha.com':      { category: 'EdTech', subCategory: 'Higher Education', onlineOnly: true },
   'embibe.com':       { category: 'EdTech', subCategory: 'Test Prep', onlineOnly: true },
   'cuemath.com':      { category: 'EdTech', subCategory: 'K-12 Learning', onlineOnly: true },
-  // Travel
   'makemytrip.com':   { category: 'Travel & Ticketing', subCategory: 'Travel Booking', onlineOnly: true },
   'goibibo.com':      { category: 'Travel & Ticketing', subCategory: 'Travel Booking', onlineOnly: true },
   'cleartrip.com':    { category: 'Travel & Ticketing', subCategory: 'Travel Booking', onlineOnly: true },
@@ -363,19 +331,16 @@ const KNOWN_BRANDS = {
   'oyo.com':          { category: 'Travel & Ticketing', subCategory: 'Hotel Booking', stores: '100+', region: 'Global' },
   'booking.com':      { category: 'Travel & Ticketing', subCategory: 'Hotel Booking', onlineOnly: true },
   'airbnb.com':       { category: 'Travel & Ticketing', subCategory: 'Vacation Rentals', onlineOnly: true },
-  // Automotive
   'cars24.com':       { category: 'Automotive', subCategory: 'Used Cars', stores: '100+', region: 'India' },
   'cardekho.com':     { category: 'Automotive', subCategory: 'Car Research', onlineOnly: true },
   'spinny.com':       { category: 'Automotive', subCategory: 'Used Cars', stores: '51-100', region: 'India' },
   'ola.com':          { category: 'Transportation & Mobility', subCategory: 'Ride-Hailing', onlineOnly: true },
   'uber.com':         { category: 'Transportation & Mobility', subCategory: 'Ride-Hailing', onlineOnly: true },
   'rapido.bike':      { category: 'Transportation & Mobility', subCategory: 'Ride-Hailing', onlineOnly: true },
-  // Real Estate
   '99acres.com':      { category: 'Real Estate', subCategory: 'Property Listing', onlineOnly: true },
   'magicbricks.com':  { category: 'Real Estate', subCategory: 'Property Listing', onlineOnly: true },
   'housing.com':      { category: 'Real Estate', subCategory: 'Property Listing', onlineOnly: true },
   'nobroker.in':      { category: 'Real Estate', subCategory: 'Rental Platform', onlineOnly: true },
-  // Home Improvement & Hardware
   'bunnings.com.au':  { category: 'Home & Living', subCategory: 'Hardware Store', stores: '100+', region: 'Australia' },
   'homedepot.com':    { category: 'Home & Living', subCategory: 'Hardware Store', stores: '100+', region: 'US' },
   'lowes.com':        { category: 'Home & Living', subCategory: 'Hardware Store', stores: '100+', region: 'US' },
@@ -388,7 +353,6 @@ const KNOWN_BRANDS = {
   'mitre10.com.au':   { category: 'Home & Living', subCategory: 'Hardware Store', stores: '100+', region: 'Australia' },
   'totaltools.com.au':{ category: 'Home & Living', subCategory: 'Hardware Store', stores: '100+', region: 'Australia' },
   'sydneytools.com.au':{ category: 'Home & Living', subCategory: 'Hardware Store', stores: '51-100', region: 'Australia' },
-  // Grocery
   'dmart.in':         { category: 'Grocery & Supermarket', subCategory: 'Supermarket Chain', stores: '100+', region: 'India' },
   'spencers.in':      { category: 'Grocery & Supermarket', subCategory: 'Supermarket Chain', stores: '100+', region: 'India' },
   'naturesbasket.co.in':{ category: 'Grocery & Supermarket', subCategory: 'Premium Grocery', stores: '21-50', region: 'India' },
@@ -398,7 +362,6 @@ const KNOWN_BRANDS = {
   'woolworths.com.au':{ category: 'Grocery & Supermarket', subCategory: 'Supermarket Chain', stores: '100+', region: 'Australia' },
   'coles.com.au':     { category: 'Grocery & Supermarket', subCategory: 'Supermarket Chain', stores: '100+', region: 'Australia' },
   'tesco.com':        { category: 'Grocery & Supermarket', subCategory: 'Supermarket Chain', stores: '100+', region: 'UK' },
-  // Alcohol & Tobacco — Retail
   'danmurphys.com.au':{ category: 'Alcohol & Tobacco', subCategory: 'Liquor Retail', stores: '100+', region: 'Australia' },
   'bws.com.au':       { category: 'Alcohol & Tobacco', subCategory: 'Liquor Retail', stores: '100+', region: 'Australia' },
   'totalwine.com':    { category: 'Alcohol & Tobacco', subCategory: 'Liquor Retail', stores: '100+', region: 'US' },
@@ -407,7 +370,6 @@ const KNOWN_BRANDS = {
   'wine.com':         { category: 'Alcohol & Tobacco', subCategory: 'Wine', onlineOnly: true },
   'lcbo.com':         { category: 'Alcohol & Tobacco', subCategory: 'Liquor Retail', stores: '100+', region: 'Canada' },
   'thewhiskyexchange.com': { category: 'Alcohol & Tobacco', subCategory: 'Spirits', onlineOnly: true },
-  // Media & Entertainment
   'netflix.com':      { category: 'Media & Entertainment', subCategory: 'Video Streaming', onlineOnly: true },
   'hotstar.com':      { category: 'Media & Entertainment', subCategory: 'Video Streaming', onlineOnly: true },
   'primevideo.com':   { category: 'Media & Entertainment', subCategory: 'Video Streaming', onlineOnly: true },
@@ -415,25 +377,20 @@ const KNOWN_BRANDS = {
   'jiocinema.com':    { category: 'Media & Entertainment', subCategory: 'Video Streaming', onlineOnly: true },
   'sonyliv.com':      { category: 'Media & Entertainment', subCategory: 'Video Streaming', onlineOnly: true },
   'zee5.com':         { category: 'Media & Entertainment', subCategory: 'Video Streaming', onlineOnly: true },
-  // More Fashion & Apparel
   'abof.com':         { category: 'Fashion & Apparel', subCategory: 'Multi-Brand Retail', onlineOnly: true },
   'koovs.com':        { category: 'Fashion & Apparel', subCategory: 'Fast Fashion', onlineOnly: true },
   'tatacliq.com':     { category: 'Ecommerce/Retail', subCategory: 'Marketplace', onlineOnly: true },
   'firstcry.com':     { category: 'Baby & Kids', subCategory: 'Baby & Kids Marketplace', onlineOnly: true },
   'hopscotch.in':     { category: 'Baby & Kids', subCategory: 'Kids Fashion', onlineOnly: true },
-  // More Electronics
   'lg.com':           { category: 'Electronics & Tech', subCategory: 'Consumer Electronics', stores: '100+', region: 'Global' },
   'realme.com':       { category: 'Electronics & Tech', subCategory: 'Smartphones', onlineOnly: true },
   'nothing.tech':     { category: 'Electronics & Tech', subCategory: 'Smartphones', onlineOnly: true },
   'asus.com':         { category: 'Electronics & Tech', subCategory: 'Computers & Laptops', stores: '100+', region: 'Global' },
-  // More Beauty
   'purplle.com':      { category: 'Beauty & Personal Care', subCategory: 'Beauty Marketplace', onlineOnly: true },
   'minimalist.co':    { category: 'Beauty & Personal Care', subCategory: 'Skincare', onlineOnly: true },
   'dotandkey.com':    { category: 'Beauty & Personal Care', subCategory: 'Skincare', onlineOnly: true },
-  // More Home
   'duroflex.com':     { category: 'Home & Living', subCategory: 'Mattresses & Sleep', stores: '51-100', region: 'India' },
   'centrepiece.in':   { category: 'Home & Living', subCategory: 'Home Decor', onlineOnly: true },
-  // Restaurant & Hospitality
   'marriott.com':     { category: 'Restaurant & Hospitality', subCategory: 'Hotel & Resort', stores: '100+', region: 'Global' },
   'hilton.com':       { category: 'Restaurant & Hospitality', subCategory: 'Hotel & Resort', stores: '100+', region: 'Global' },
   'ihg.com':          { category: 'Restaurant & Hospitality', subCategory: 'Hotel & Resort', stores: '100+', region: 'Global' },
@@ -443,10 +400,8 @@ const KNOWN_BRANDS = {
   'hyatt.com':        { category: 'Restaurant & Hospitality', subCategory: 'Hotel & Resort', stores: '100+', region: 'Global' },
   'radissonhotels.com':{ category: 'Restaurant & Hospitality', subCategory: 'Hotel & Resort', stores: '100+', region: 'Global' },
   'houseofbiryan.com': { category: 'Food & Beverage', subCategory: 'Biryani', onlineOnly: true, region: 'India' },
-  // Fitness & Gym
   'goldsgym.com':     { category: 'Fitness & Gym', subCategory: 'Gym & Fitness Center', stores: '100+', region: 'Global' },
   'anytimefitness.com':{ category: 'Fitness & Gym', subCategory: 'Gym & Fitness Center', stores: '100+', region: 'Global' },
-  // Professional Services
   'deloitte.com':     { category: 'Professional Services', subCategory: 'Consulting', stores: '100+', region: 'Global' },
   'mckinsey.com':     { category: 'Professional Services', subCategory: 'Consulting', stores: '100+', region: 'Global' },
   'accenture.com':    { category: 'Professional Services', subCategory: 'Consulting', stores: '100+', region: 'Global' },
@@ -457,7 +412,6 @@ const KNOWN_BRANDS = {
   'infosys.com':      { category: 'Professional Services', subCategory: 'IT Services', stores: '100+', region: 'Global' },
   'wipro.com':        { category: 'Professional Services', subCategory: 'IT Services', stores: '100+', region: 'Global' },
   'hcltech.com':      { category: 'Professional Services', subCategory: 'IT Services', stores: '100+', region: 'Global' },
-  // Banking & Financial Services
   'hdfcbank.com':     { category: 'Banking & Financial Services', subCategory: 'Retail Banking', stores: '100+', region: 'India' },
   'icicibank.com':    { category: 'Banking & Financial Services', subCategory: 'Retail Banking', stores: '100+', region: 'India' },
   'sbi.co.in':        { category: 'Banking & Financial Services', subCategory: 'Retail Banking', stores: '100+', region: 'India' },
@@ -470,24 +424,19 @@ const KNOWN_BRANDS = {
   'wellsfargo.com':   { category: 'Banking & Financial Services', subCategory: 'Retail Banking', stores: '100+', region: 'US' },
   'hsbc.com':         { category: 'Banking & Financial Services', subCategory: 'Retail Banking', stores: '100+', region: 'Global' },
   'standardchartered.com':{ category: 'Banking & Financial Services', subCategory: 'Retail Banking', stores: '100+', region: 'Global' },
-  // Social Media
   'linkedin.com':     { category: 'Social Media & Platforms', subCategory: 'Social Network', onlineOnly: true },
   'reddit.com':       { category: 'Social Media & Platforms', subCategory: 'Forum & Community', onlineOnly: true },
   'quora.com':        { category: 'Social Media & Platforms', subCategory: 'Forum & Community', onlineOnly: true },
   'discord.com':      { category: 'Social Media & Platforms', subCategory: 'Forum & Community', onlineOnly: true },
-  // Gaming
   'epicgames.com':    { category: 'Gaming & Esports', subCategory: 'Game Platform', onlineOnly: true },
   'riotgames.com':    { category: 'Gaming & Esports', subCategory: 'Game Studio', onlineOnly: true },
   'supercell.com':    { category: 'Gaming & Esports', subCategory: 'Mobile Gaming', onlineOnly: true },
-  // Betting & Fantasy
   'dream11.com':      { category: 'Betting & Fantasy Sports', subCategory: 'Fantasy Sports', onlineOnly: true },
   'mpl.live':         { category: 'Betting & Fantasy Sports', subCategory: 'Fantasy Sports', onlineOnly: true },
   'my11circle.com':   { category: 'Betting & Fantasy Sports', subCategory: 'Fantasy Sports', onlineOnly: true },
-  // Dating & Matchmaking
   'shaadi.com':       { category: 'Dating & Matchmaking', subCategory: 'Matrimony', onlineOnly: true },
   'bharatmatrimony.com':{ category: 'Dating & Matchmaking', subCategory: 'Matrimony', onlineOnly: true },
   'jeevansathi.com':  { category: 'Dating & Matchmaking', subCategory: 'Matrimony', onlineOnly: true },
-  // Astrology & Spiritual Services
   'astrotalk.com':    { category: 'Astrology & Spiritual Services', subCategory: 'Astrology Consultation', onlineOnly: true, region: 'India' },
   'astrosage.com':    { category: 'Astrology & Spiritual Services', subCategory: 'Horoscope & Kundli', onlineOnly: true, region: 'India' },
   'ganeshaspeaks.com':{ category: 'Astrology & Spiritual Services', subCategory: 'Astrology Consultation', onlineOnly: true, region: 'India' },
@@ -498,36 +447,27 @@ const KNOWN_BRANDS = {
   'prokerala.com':    { category: 'Astrology & Spiritual Services', subCategory: 'Horoscope & Kundli', onlineOnly: true, region: 'India' },
   'vedicastrozone.com':{ category: 'Astrology & Spiritual Services', subCategory: 'Vedic Astrology', onlineOnly: true, region: 'India' },
   'indianastrology.com':{ category: 'Astrology & Spiritual Services', subCategory: 'Vedic Astrology', onlineOnly: true, region: 'India' },
-  // Web Hosting
   'godaddy.com':      { category: 'Web Hosting & Domains', subCategory: 'Domain Services', onlineOnly: true },
   'hostinger.com':    { category: 'Web Hosting & Domains', subCategory: 'Shared Hosting', onlineOnly: true },
   'bluehost.com':     { category: 'Web Hosting & Domains', subCategory: 'Shared Hosting', onlineOnly: true },
   'cloudflare.com':   { category: 'Web Hosting & Domains', subCategory: 'CDN & Performance', onlineOnly: true },
-  // Home Services
   'urbancompany.com': { category: 'Home Services', subCategory: 'Repairs & Maintenance', onlineOnly: true },
   'withpronto.com':   { category: 'Home Services', subCategory: 'Repairs & Maintenance', onlineOnly: true },
   'housejoy.in':      { category: 'Home Services', subCategory: 'Cleaning', onlineOnly: true },
-  // Construction
   'ultratechcement.com':{ category: 'Construction & Building Materials', subCategory: 'Cement & Concrete', stores: '100+', region: 'India' },
   'jswsteel.in':      { category: 'Construction & Building Materials', subCategory: 'Steel & Metals', stores: '100+', region: 'India' },
   'tatasteel.com':    { category: 'Construction & Building Materials', subCategory: 'Steel & Metals', stores: '100+', region: 'India' },
   'kajaria.com':      { category: 'Construction & Building Materials', subCategory: 'Tiles & Flooring', stores: '100+', region: 'India' },
   'somany.com':       { category: 'Construction & Building Materials', subCategory: 'Tiles & Flooring', stores: '100+', region: 'India' },
-  // Classifieds
   'olx.in':           { category: 'Classifieds & Listings', subCategory: 'General Classifieds', onlineOnly: true },
   'quikr.com':        { category: 'Classifieds & Listings', subCategory: 'General Classifieds', onlineOnly: true },
-  // Salon
   'lakme.com':        { category: 'Salon & Spa', subCategory: 'Beauty Salon', stores: '100+', region: 'India' },
   'vlccpersonalcare.com':{ category: 'Salon & Spa', subCategory: 'Beauty Salon', stores: '100+', region: 'India' },
-  // Coworking
   'wework.com':       { category: 'Coworking & Office Space', subCategory: 'Coworking Space', stores: '100+', region: 'Global' },
   'awfis.com':        { category: 'Coworking & Office Space', subCategory: 'Coworking Space', stores: '100+', region: 'India' },
   '91springboard.com':{ category: 'Coworking & Office Space', subCategory: 'Coworking Space', stores: '51-100', region: 'India' },
-  // Rental
   'furlenco.com':     { category: 'Home & Living', subCategory: 'Furniture', stores: '21-50', region: 'India' },
   'rentomojo.com':    { category: 'Rental & Subscription Services', subCategory: 'Furniture Rental', onlineOnly: true },
-  // ── Bulk known brands (auto-classify without scan) ──────────────────
-  // Tech Platforms
   'google.com':       { category: 'SaaS & B2B', subCategory: 'Developer Tools', onlineOnly: true },
   'facebook.com':     { category: 'Social Media & Platforms', subCategory: 'Social Network', onlineOnly: true },
   'soundcloud.com':   { category: 'Media & Entertainment', subCategory: 'Music Streaming', onlineOnly: true },
@@ -540,7 +480,6 @@ const KNOWN_BRANDS = {
   'invideo.io':       { category: 'SaaS & B2B', subCategory: 'Developer Tools', onlineOnly: true },
   'codechef.com':     { category: 'EdTech', subCategory: 'Coding', onlineOnly: true },
   'splashlearn.com':  { category: 'EdTech', subCategory: 'K-12 & Test Prep', onlineOnly: true },
-  // News & Media — India
   'ndtv.com':         { category: 'News & Media', subCategory: 'General', onlineOnly: true },
   'ndtv.in':          { category: 'News & Media', subCategory: 'General', onlineOnly: true },
   'indiatimes.com':   { category: 'News & Media', subCategory: 'General', onlineOnly: true },
@@ -556,7 +495,6 @@ const KNOWN_BRANDS = {
   'business-standard.com':{ category: 'News & Media', subCategory: 'General', onlineOnly: true },
   'financialexpress.com':{ category: 'News & Media', subCategory: 'General', onlineOnly: true },
   'oneindia.com':     { category: 'News & Media', subCategory: 'General', onlineOnly: true },
-  // FinTech / financial trade publications — these COVER fintech, they are not fintechs
   'fintech.global':    { category: 'News & Media', subCategory: 'Business & Financial News', onlineOnly: true },
   'fintechfeatures.com':{ category: 'News & Media', subCategory: 'Business & Financial News', onlineOnly: true },
   'fintechzoom.com':   { category: 'News & Media', subCategory: 'Business & Financial News', onlineOnly: true },
@@ -573,7 +511,6 @@ const KNOWN_BRANDS = {
   'zeenews.com':      { category: 'News & Media', subCategory: 'General', onlineOnly: true },
   'dailyhunt.in':     { category: 'News & Media', subCategory: 'General', onlineOnly: true },
   'indiatvnews.com':  { category: 'News & Media', subCategory: 'General', onlineOnly: true },
-  // Government — India
   'gst.gov.in':       { category: 'Government & Public Sector', subCategory: 'Central Government', onlineOnly: true },
   'uidai.gov.in':     { category: 'Government & Public Sector', subCategory: 'Central Government', onlineOnly: true },
   'eci.gov.in':       { category: 'Government & Public Sector', subCategory: 'Central Government', onlineOnly: true },
@@ -588,7 +525,6 @@ const KNOWN_BRANDS = {
   'indiapost.gov.in': { category: 'Government & Public Sector', subCategory: 'Public Services', onlineOnly: true },
   'nta.nic.in':       { category: 'Government & Public Sector', subCategory: 'Central Government', onlineOnly: true },
   'upsc.gov.in':      { category: 'Government & Public Sector', subCategory: 'Central Government', onlineOnly: true },
-  // Government — States
   'rajasthan.gov.in': { category: 'Government & Public Sector', subCategory: 'State Government', onlineOnly: true },
   'mp.gov.in':        { category: 'Government & Public Sector', subCategory: 'State Government', onlineOnly: true },
   'karnataka.gov.in': { category: 'Government & Public Sector', subCategory: 'State Government', onlineOnly: true },
@@ -598,7 +534,6 @@ const KNOWN_BRANDS = {
   'wb.gov.in':        { category: 'Government & Public Sector', subCategory: 'State Government', onlineOnly: true },
   'assam.gov.in':     { category: 'Government & Public Sector', subCategory: 'State Government', onlineOnly: true },
   'telangana.gov.in': { category: 'Government & Public Sector', subCategory: 'State Government', onlineOnly: true },
-  // Banking — more
   'dbs.com':          { category: 'Banking & Financial Services', subCategory: 'Retail Banking', stores: '100+', region: 'Global' },
   'npci.org.in':      { category: 'FinTech', subCategory: 'Payments', onlineOnly: true },
   'nseindia.com':     { category: 'FinTech', subCategory: 'Investment', onlineOnly: true },
@@ -617,7 +552,6 @@ const KNOWN_BRANDS = {
   'centralbankofindia.co.in':{ category: 'Banking & Financial Services', subCategory: 'Retail Banking', stores: '100+', region: 'India' },
   'ucobank.com':      { category: 'Banking & Financial Services', subCategory: 'Retail Banking', stores: '100+', region: 'India' },
   'southindianbank.com':{ category: 'Banking & Financial Services', subCategory: 'Retail Banking', stores: '100+', region: 'India' },
-  // Travel
   'tripadvisor.in':   { category: 'Travel & Ticketing', subCategory: 'Experiences', onlineOnly: true },
   'redbus.in':        { category: 'Travel & Ticketing', subCategory: 'Travel Booking', onlineOnly: true },
   'redbus.com':       { category: 'Travel & Ticketing', subCategory: 'Travel Booking', onlineOnly: true },
@@ -627,7 +561,6 @@ const KNOWN_BRANDS = {
   'akasaair.com':     { category: 'Travel & Ticketing', subCategory: 'Travel Booking', onlineOnly: true },
   'finnair.com':      { category: 'Travel & Ticketing', subCategory: 'Travel Booking', stores: '100+', region: 'Global' },
   'bookmyshow.com':   { category: 'Media & Entertainment', subCategory: 'Event Ticketing', onlineOnly: true },
-  // Automotive
   'carwale.com':      { category: 'Automotive', subCategory: 'Car Dealership', onlineOnly: true },
   'marutisuzuki.com': { category: 'Automotive', subCategory: 'Car Dealership', stores: '100+', region: 'India' },
   'tatamotors.com':   { category: 'Automotive', subCategory: 'Car Dealership', stores: '100+', region: 'India' },
@@ -645,33 +578,26 @@ const KNOWN_BRANDS = {
   'olaelectric.com':  { category: 'Automotive', subCategory: 'Electric Vehicle', stores: '100+', region: 'India' },
   'atherenergy.com':  { category: 'Automotive', subCategory: 'Electric Vehicle', stores: '51-100', region: 'India' },
   'ashokleyland.com': { category: 'Automotive', subCategory: 'Car Dealership', stores: '100+', region: 'India' },
-  // Telecom
   'airtel.in':        { category: 'Telecom', subCategory: 'Mobile', stores: '100+', region: 'India' },
   'airtel.com':       { category: 'Telecom', subCategory: 'Mobile', stores: '100+', region: 'Global' },
   'bsnl.in':          { category: 'Telecom', subCategory: 'Internet', stores: '100+', region: 'India' },
   'bsnl.co.in':       { category: 'Telecom', subCategory: 'Internet', stores: '100+', region: 'India' },
   'dish.com':         { category: 'Telecom', subCategory: 'Internet', stores: '100+', region: 'US' },
   'jio.com':          { category: 'Telecom', subCategory: 'Mobile', stores: '100+', region: 'India' },
-  // Ecommerce
   'indiamart.com':    { category: 'Ecommerce/Retail', subCategory: 'Marketplace', onlineOnly: true },
   'shopclues.com':    { category: 'Ecommerce/Retail', subCategory: 'Marketplace', onlineOnly: true },
-  // HR & Jobs
   'naukri.com':       { category: 'HR & Recruitment', subCategory: 'Job Portal', onlineOnly: true },
   'freejobalert.com': { category: 'HR & Recruitment', subCategory: 'Job Portal', onlineOnly: true },
-  // Media & Entertainment
   'jiosaavn.com':     { category: 'Media & Entertainment', subCategory: 'Music Streaming', onlineOnly: true },
   'wynk.in':          { category: 'Media & Entertainment', subCategory: 'Music Streaming', onlineOnly: true },
   'discoveryplus.in': { category: 'Media & Entertainment', subCategory: 'Video Streaming', onlineOnly: true },
   'hoichoi.tv':       { category: 'Media & Entertainment', subCategory: 'Video Streaming', onlineOnly: true },
-  // Sports & Cricket
   'espncricinfo.com': { category: 'News & Media', subCategory: 'General', onlineOnly: true },
   '91mobiles.com':    { category: 'News & Media', subCategory: 'General', onlineOnly: true },
-  // Logistics
   'bluedart.com':     { category: 'Logistics', subCategory: 'Courier & Express', stores: '100+', region: 'India' },
   'dtdc.com':         { category: 'Logistics', subCategory: 'Courier & Express', stores: '100+', region: 'India' },
   'dtdc.in':          { category: 'Logistics', subCategory: 'Courier & Express', stores: '100+', region: 'India' },
   'xpressbees.com':   { category: 'Logistics', subCategory: 'Courier & Express', onlineOnly: true },
-  // Energy & PSU
   'indianoil.in':     { category: 'Energy & Utilities', subCategory: 'Oil & Gas', stores: '100+', region: 'India' },
   'iocl.com':         { category: 'Energy & Utilities', subCategory: 'Oil & Gas', stores: '100+', region: 'India' },
   'ongc.co.in':       { category: 'Energy & Utilities', subCategory: 'Oil & Gas', stores: '100+', region: 'India' },
@@ -679,21 +605,17 @@ const KNOWN_BRANDS = {
   'adanione.com':     { category: 'Travel & Ticketing', subCategory: 'Airport Services', onlineOnly: true, region: 'India' },
   'nishkarshsharma.com': { category: 'EdTech', subCategory: 'Online Education', onlineOnly: true, region: 'India' },
   'poketcg.in':       { category: 'Art & Collectibles', subCategory: 'Trading Cards', onlineOnly: true, region: 'India' },
-  // Manufacturing & Infra
   'larsentoubro.com': { category: 'Construction & Building Materials', subCategory: 'Infrastructure', stores: '100+', region: 'India' },
   'tatasteel.com':    { category: 'Construction & Building Materials', subCategory: 'Steel & Metals', stores: '100+', region: 'India' },
   'jswsteel.in':      { category: 'Construction & Building Materials', subCategory: 'Steel & Metals', stores: '100+', region: 'India' },
   'bergerpaints.com': { category: 'Home & Living', subCategory: 'Hardware Store', stores: '100+', region: 'India' },
-  // Education — Universities
   'ignou.ac.in':      { category: 'Schools & Universities', subCategory: 'University', onlineOnly: true },
   'du.ac.in':         { category: 'Schools & Universities', subCategory: 'University', onlineOnly: true },
   'iitm.ac.in':       { category: 'Schools & Universities', subCategory: 'Professional Institute', onlineOnly: true },
   'iitkgp.ac.in':     { category: 'Schools & Universities', subCategory: 'Professional Institute', onlineOnly: true },
   'iimb.ac.in':       { category: 'Schools & Universities', subCategory: 'Professional Institute', onlineOnly: true },
-  // FinTech
   'coindcx.com':      { category: 'Crypto & Web3', subCategory: 'Exchange', onlineOnly: true },
   'coinswitch.co':    { category: 'Crypto & Web3', subCategory: 'Exchange', onlineOnly: true },
-  // Fashion & Apparel (missing ones)
   'victoriassecret.com':{ category: 'Fashion & Apparel', subCategory: 'Lingerie & Innerwear', stores: '100+', region: 'Global' },
   'beyoung.in':       { category: 'Fashion & Apparel', subCategory: 'Streetwear', onlineOnly: true },
   'celio.com':        { category: 'Fashion & Apparel', subCategory: 'Men\'s Fashion', stores: '100+', region: 'Global' },
@@ -704,14 +626,12 @@ const KNOWN_BRANDS = {
   'speedo.com':       { category: 'Fashion & Apparel', subCategory: 'Sportswear', stores: '100+', region: 'Global' },
   'brooksrunning.com':{ category: 'Fashion & Apparel', subCategory: 'Shoes & Sneakers', stores: '100+', region: 'Global' },
   'gorillawear.com':  { category: 'Fashion & Apparel', subCategory: 'Sportswear', onlineOnly: true },
-  // Food & Beverage
   'amul.in':          { category: 'Food & Beverage', subCategory: 'Specialty Foods', stores: '100+', region: 'India' },
   'iherb.com':        { category: 'Health & Wellness', subCategory: 'General', onlineOnly: true },
   'muscleblaze.com':  { category: 'Health & Wellness', subCategory: 'Fitness Equipment', onlineOnly: true },
   'loverollers.com':  { category: 'Health & Wellness', subCategory: 'Sexual Wellness', onlineOnly: true },
   'durexindia.com':   { category: 'Health & Wellness', subCategory: 'Sexual Wellness', stores: '100+', region: 'India' },
   'durex.com':        { category: 'Health & Wellness', subCategory: 'Sexual Wellness', stores: '100+', region: 'Global' },
-  // Gifting
   'fnp.com':          { category: 'Gifting', subCategory: 'Flowers & Bouquets', stores: '100+', region: 'India' },
   'fernsandpetals.com': { category: 'Gifting', subCategory: 'Flowers & Bouquets', stores: '100+', region: 'India' },
   'happyribbon.in':   { category: 'Gifting', subCategory: 'Personalized Gifts', onlineOnly: true, region: 'India' },
@@ -727,47 +647,32 @@ const KNOWN_BRANDS = {
   '1800flowers.com':  { category: 'Gifting', subCategory: 'Flowers & Bouquets', stores: '100+', region: 'US' },
   'proflowers.com':   { category: 'Gifting', subCategory: 'Flowers & Bouquets', onlineOnly: true, region: 'US' },
   'ediblearrangements.com': { category: 'Gifting', subCategory: 'Edible Gifts', stores: '100+', region: 'US' },
-  // Home Services
   'sulekha.com':      { category: 'Home Services', subCategory: 'General', onlineOnly: true },
-  // Beauty
   'innisfree.com':    { category: 'Beauty & Personal Care', subCategory: 'Skincare', stores: '100+', region: 'Global' },
-  // Real Estate
   'makaan.com':       { category: 'Real Estate', subCategory: 'Property Listing', onlineOnly: true },
-  // Jewelry
   'malabargoldanddiamonds.com':{ category: 'Jewelry', subCategory: 'Fine Jewelry', stores: '100+', region: 'Global' },
   'miabytanishq.com': { category: 'Jewelry', subCategory: 'Fine Jewelry', stores: '100+', region: 'India' },
-  // Wedding
   'weddingwire.in':   { category: 'Wedding & Events', subCategory: 'Wedding Planning', onlineOnly: true },
-  // Religious
   'tirumala.org':     { category: 'Religious & Spiritual', subCategory: 'Temple & Shrine', onlineOnly: true },
   'srimandir.com':    { category: 'Religious & Spiritual', subCategory: 'Temple & Shrine', onlineOnly: true },
   'somnath.org':      { category: 'Religious & Spiritual', subCategory: 'Temple & Shrine', onlineOnly: true },
   'brahmakumaris.com':{ category: 'Religious & Spiritual', subCategory: 'Spiritual Center', onlineOnly: true },
-  // Betting
   'rummycircle.com':  { category: 'Betting & Fantasy Sports', subCategory: 'Online Casino', onlineOnly: true },
   'a23.com':          { category: 'Betting & Fantasy Sports', subCategory: 'Online Casino', onlineOnly: true },
-  // Hotel chains
   'lemontreehotels.com':{ category: 'Restaurant & Hospitality', subCategory: 'Hotel & Resort', stores: '100+', region: 'India' },
   'clubmahindra.com': { category: 'Restaurant & Hospitality', subCategory: 'Hotel & Resort', stores: '100+', region: 'India' },
-  // Salon
   'greatclips.com':   { category: 'Salon & Spa', subCategory: 'Hair Salon', stores: '100+', region: 'US' },
-  // Professional Services
   'ltimindtree.com':  { category: 'Professional Services', subCategory: 'IT Services', stores: '100+', region: 'Global' },
-  // Watches
   'ethoswatches.com': { category: 'Fashion & Apparel', subCategory: 'Watches', stores: '51-100', region: 'India' },
   'timexindia.com':   { category: 'Fashion & Apparel', subCategory: 'Watches', stores: '100+', region: 'India' },
   'sonatawatches.in': { category: 'Fashion & Apparel', subCategory: 'Watches', stores: '100+', region: 'India' },
   'helioswatchstore.com':{ category: 'Fashion & Apparel', subCategory: 'Watches', stores: '51-100', region: 'India' },
-  // Coworking
   'stanzaliving.com': { category: 'Coworking & Office Space', subCategory: 'Managed Office', stores: '100+', region: 'India' },
-  // Water & Purifier
   'pureitwater.com':  { category: 'Home & Living', subCategory: 'Smart Home', stores: '100+', region: 'India' },
-  // Electronics
   'samsungmobile.com':{ category: 'Electronics & Tech', subCategory: 'Consumer Electronics', stores: '100+', region: 'Global' },
   'poco.in':          { category: 'Electronics & Tech', subCategory: 'Smartphones', onlineOnly: true },
   'haier.com':        { category: 'Electronics & Tech', subCategory: 'Consumer Electronics', stores: '100+', region: 'Global' },
   'harmankardon.com': { category: 'Electronics & Tech', subCategory: 'Audio', stores: '100+', region: 'Global' },
-  // Paint
   'indigopaints.com': { category: 'Home & Living', subCategory: 'Hardware Store', stores: '100+', region: 'India' },
 };
 
@@ -853,7 +758,6 @@ const JSONLD_TYPE_TO_INDUSTRY = {
   distillery:        'Alcohol & Tobacco',
 };
 
-// Generic JSON-LD types that should NOT override keyword-based category detection
 const GENERIC_JSONLD_TYPES = new Set(['store', 'onlinestore', 'product', 'webpage', 'website']);
 
 function extractJsonLd(html) {
@@ -929,19 +833,16 @@ function extractFromMeta(html, metaMap) {
   const ogType = extractOgContent(html, 'og:type') || '';
   if (ogType.toLowerCase() === 'product') results.category = 'Ecommerce/Retail';
 
-  // Extract og:title, og:description, og:site_name for keyword analysis
   results.ogTitle = extractOgContent(html, 'og:title') || metaMap['og:title'] || '';
   results.ogDescription = extractOgContent(html, 'og:description') || metaMap['og:description'] || '';
   results.ogSiteName = extractOgContent(html, 'og:site_name') || metaMap['og:site_name'] || '';
 
-  // Direct category/classification meta tags (some sites explicitly declare)
   results.metaCategory = (
     metaMap['category'] || metaMap['classification'] || metaMap['industry'] ||
     metaMap['business:type'] || metaMap['business.type'] ||
     metaMap['subject'] || metaMap['topic'] || ''
   );
 
-  // Twitter card description as fallback
   if (!results.ogDescription) {
     results.ogDescription = metaMap['twitter:description'] || '';
   }
@@ -964,7 +865,6 @@ function extractOgContent(html, property) {
 }
 
 const INDUSTRY_KEYWORDS = {
-  // Level 2: Product Categories
   'Fashion & Apparel': ['fashion', 'clothing', 'apparel', 'outfit', 'garment', 'kurta', 'ethnic wear', 'wardrobe', 't-shirt', 'tshirt', 'jeans', 'trouser', 'hoodie', 'jacket', 'designer t-shirt', 'jogger', 'sweatshirt', 'blazer', 'menswear', 'womenswear', 'blouse', 'sweater', 'cardigan', 'skirt', 'legging', 'activewear', 'loungewear', 'sleepwear', 'pajama', 'swimwear', 'bikini', 'underwear', 'lingerie', 'shapewear', 'sports bra', 'bralette', 'saree', 'sarees', 'sari', 'lehenga', 'salwar', 'dupatta', 'anarkali', 'kurti', 'sherwani', 'dhoti', 'palazzo', 'churidar', 'bandhani', 'patola', 'georgette', 'chiffon', 'designer saree', 'shoes', 'footwear', 'sneaker', 'sneakers', 'sandals', 'slippers', 'heels', 'boots', 'loafers', 'moccasin', 'flip flop', 'flip flops', 'stiletto', 'platform shoe', 'oxford shoe', 'brogue', 'espadrille', 'running shoes', 'athletic shoes', 'dress shoes', 'handbag', 'backpack', 'tote bag', 'crossbody', 'clutch bag', 'duffel bag', 'luggage', 'fashion watch', 'analog watch', 'dress watch', 'wristwatch', 'sunglasses', 'eyewear', 'eyeglasses', 'spectacles', 'contact lens', 'blue light glasses', 'fashion belt', 'beanie', 'fedora', 'bucket hat', 'scarf', 'bandana', 'hair accessories', 'scrunchie', 'headband', 'phone case', 'wallet', 'cardholder', 'socks', 'hosiery', 'modest fashion', 'hijab', 'abaya', 'adaptive clothing', 'plus size', 'plus-size', 'maternity wear', 'sustainable fashion', 'eco fashion', 'upcycled fashion', 'kapda', 'chappal', 'jutti', 'mojari', 'kolhapuri', 'phulkari', 'zardozi', 'chikankari', 'kalamkari', 'block print', 'ajrakh', 'banarasi', 'kanjivaram', 'chanderi', 'maheshwari', 'pochampally', 'tant saree', 'jamdani', 'tussar', 'muga silk', 'pashmina', 'nehru jacket', 'pathani suit', 'lungi', 'mundu', 'veshti', 'anime merch', 'anime merchandise', 'anime store', 'anime tee', 'anime hoodie', 'manga merch', 'merchandise store', 'merch store', 'fandom store', 'pop culture store', 'geek store', 'graphic tees', 'printed tees', 'oversized tee', 'oversized t-shirt', 'drop shoulder', 'watch', 'watches', 'timepiece', 'timepieces', 'chronograph', 'wristwatch', 'luxury watch', 'automatic watch'],
   'Jewelry':           ['jewellery', 'jewelry', 'diamond ring', 'gold jewel', 'necklace', 'bracelet', 'silver jewel', 'pendant', 'earring', 'gold chain', 'mangalsutra', 'karat', 'gold ring', 'silver ring', 'anklet', 'bangle', 'cuff link', 'stud earring', 'hoop earring', 'fine jewelry', 'costume jewelry', 'engagement ring', 'wedding band', 'birthstone', 'charm bracelet', 'sterling silver', 'solitaire', 'jeweller', 'jewelers'],
   'Beauty & Personal Care': ['beauty', 'skincare', 'skin care', 'cosmetic', 'makeup', 'hair care', 'fragrance', 'perfume', 'face wash', 'shampoo', 'conditioner', 'moisturizer', 'sunscreen', 'foundation makeup', 'mascara', 'lipstick', 'body lotion', 'face serum', 'face cream', 'cleanser', 'toner', 'exfoliant', 'eyeshadow', 'blush', 'bronzer', 'concealer', 'cologne', 'body spray', 'beard oil', 'shaving cream', 'aftershave', 'body wash', 'soap', 'bath bomb', 'deodorant', 'nail polish', 'cruelty-free', 'clean beauty', 'vegan beauty', 'hair extensions', 'hair topper', 'clip-in extensions', 'wig', 'wigs', 'human hair', 'hair piece', 'hair solution', 'hair system', 'lace wig', 'tape-in extensions', 'beauty products', 'beauty brand', 'beauty routine', 'skin treatment', 'anti-aging cream', 'hyaluronic acid', 'retinol serum', 'vitamin c serum', 'beauty box', 'cosmetics brand', 'beauty store', 'makeup kit', 'beauty regimen', 'skin glow', 'complexion', 'beauty tips', 'k-beauty', 'korean beauty', 'korean skincare', 'j-beauty', 'japanese beauty', 'ayurvedic beauty', 'dermaceutical', 'cosmeceutical', 'derma', 'dermatologist tested', 'ubtan', 'haldi', 'multani mitti', 'kumkumadi', 'rose water', 'gulab jal', 'kohl', 'kajal', 'sindoor', 'alta', 'mehndi', 'mehendi', 'henna'],
@@ -976,7 +876,6 @@ const INDUSTRY_KEYWORDS = {
   'Electronics & Tech': ['electronics', 'gadget', 'smartphone', 'laptop', 'tech accessories', 'earbuds', 'headphone', 'smartwatch', 'charger', 'power bank', 'tablet', 'monitor', 'camera', 'drone', 'fitness tracker', 'smart ring', 'speaker', 'soundbar', 'microphone', 'gaming console', 'gaming keyboard', 'gaming mouse', 'controller', 'gaming chair', 'webcam', 'bluetooth', 'usb-c', 'wireless', 'smart home', 'home automation', 'smart bulb', 'smart plug', 'robot vacuum', 'ev charger', 'ev accessories', 'dash cam', 'action camera', 'refurbished electronics', 'renewed', 'open box', 'wearable tech', 'smart glasses', 'gpu', 'graphics card', 'motherboard', 'processor', 'ssd', 'nvme', 'ram', 'pc build', 'custom pc', 'mechanical keyboard', 'curved monitor', 'projector', 'home theater', 'streaming device', 'set top box', 'wifi router', 'mesh wifi', 'network switch', 'nas', 'external hard drive', 'portable ssd', 'air cooler', 'desert cooler', 'tower cooler', 'personal cooler', 'evaporative cooler', 'room cooler', 'tower fan', 'table fan', 'ceiling fan', 'pedestal fan', 'exhaust fan', 'wall fan', 'air purifier', 'dehumidifier', 'humidifier', 'heater', 'room heater', 'geyser', 'water heater', 'iron', 'steam iron', 'vacuum cleaner', 'air fryer', 'induction cooktop', 'mixer grinder', 'juicer', 'food processor', 'toaster', 'electric kettle', 'water purifier', 'ro purifier', 'chimney', 'kitchen chimney', 'oven', 'microwave oven', 'washing machine', 'refrigerator', 'air conditioner', 'split ac', 'window ac', 'inverter ac', 'dishwasher', 'led tv', 'smart tv', 'television', 'mobile cover', 'phone cover', 'back cover', 'mobile case', 'phone case', 'bumper case', 'flip cover', 'tempered glass', 'screen protector', 'screen guard', 'mobile accessories', 'phone accessories', 'phone skin', 'popsocket'],
   'Sports & Outdoor': ['camping gear', 'hiking gear', 'tent', 'sleeping bag', 'camp stove', 'cooler', 'bicycle', 'skateboard', 'surfboard', 'paddleboard', 'fishing gear', 'golf club', 'grill', 'outdoor lighting', 'hammock', 'sports equipment', 'sporting goods', 'sportswear', 'sports wear', 'cricket bat', 'badminton', 'fitness gear', 'sports gear', 'cycling', 'outdoor sports', 'team sports', 'sports store', 'sports shop', 'weather-resistant gear', 'winter sports', 'skiing', 'snowboard', 'ice skating', 'rock climbing', 'bouldering', 'parkour', 'running gear', 'marathon', 'triathlon', 'combat sports', 'boxing', 'mma', 'wrestling gear', 'archery', 'shooting', 'equestrian', 'horse riding', 'yoga equipment', 'pilates equipment', 'table tennis', 'pool table', 'billiards', 'dart board', 'carrom', 'kabaddi', 'kho kho', 'volleyball', 'handball'],
   'Office & Stationery': ['stationery', 'notebook', 'ballpoint pen', 'fountain pen', 'diary', 'planner', 'art supplies', 'craft supplies', 'school supplies', 'journal', 'calendar', 'marker', 'highlighter', 'desk organizer', 'file storage', 'desk accessories', 'ergonomic chair', 'business card', 'stationery set'],
-  // Level 3: Service Categories
   'EdTech':            ['education', 'online learning', 'online course', 'tuition', 'coaching class', 'edtech', 'classroom', 'curriculum', 'student portal', 'language learning', 'skill development', 'coding bootcamp', 'programming course', 'test prep', 'tutoring', 'learn at your own pace', 'ncert', 'cbse', 'icse', 'jee', 'neet', 'study material', 'question bank', 'sample paper', 'mock test', 'syllabus', 'exam preparation', 'board exam', 'competitive exam', 'entrance exam', 'physics wallah', 'lecture', 'textbook', 'workbook', 'practice question', 'solved example', 'chapter wise', 'subject wise', 'class 10', 'class 12', 'school book', 'oswaal', 'revision', 'previous year'],
   'FinTech':           ['fintech', 'digital wallet', 'p2p payment', 'buy now pay later', 'robo-advisor', 'credit monitoring', 'budgeting app', 'expense tracking', 'fdic insured', 'apy', 'insurtech', 'regtech', 'bnpl', 'open banking', 'credit scoring', 'neobank', 'digital payment', 'payment gateway', 'upi payment', 'contactless payment', 'financial app', 'money management app', 'stock trading app', 'demat account', 'investment app'],
   'Health & Wellness Services': ['healthcare', 'medical', 'ayurved', 'diagnostic', 'medicine', 'doctor', 'patient', 'telemedicine', 'virtual doctor', 'online prescription', 'therapy app', 'counseling', 'mental health app', 'fitness app', 'workout app', 'yoga app', 'meditation app', 'meal planning', 'calorie tracking', 'hipaa', 'health consultation', 'online doctor', 'health checkup', 'medical consultation'],
@@ -987,7 +886,6 @@ const INDUSTRY_KEYWORDS = {
   'Travel & Ticketing': ['travel agency', 'travel booking', 'flight booking', 'hotel booking', 'tour package', 'vacation package', 'resort booking', 'itinerary', 'holiday package', 'bus booking', 'train booking', 'cab booking', 'event ticketing', 'concert ticket', 'experience booking', 'vacation rental', 'best price guarantee', 'instant confirmation', 'hostel', 'hostels', 'backpacker', 'dormitory', 'homestay', 'homestays', 'book a stay', 'check-in', 'check-out', 'accommodation', 'guest house', 'bed and breakfast'],
   'Transportation & Mobility': ['ride-sharing', 'car-sharing', 'bike-sharing', 'scooter-sharing', 'parking subscription', 'ride credits', 'unlimited rides', 'rideshare app', 'taxi app', 'electric scooter rental', 'micro-mobility', 'public transit app', 'commuter pass', 'ride hailing', 'transportation app', 'car rental', 'car rentals', 'rent a car', 'self drive', 'self-drive', 'car hire', 'bike rental', 'bike rentals', 'rent a bike', 'scooter rental', 'vehicle rental', 'hourly rental', 'outstation cab', 'outstation car', 'chauffeur', 'intercity', 'ride booking', 'cab service', 'taxi service', 'car subscription', 'sedan', 'hatchback'],
   'Ecommerce/Retail':  ['ecommerce', 'e-commerce', 'online store', 'shop online', 'add to cart', 'marketplace', 'online shopping', 'buy online', 'online marketplace', 'multi-brand', 'cash on delivery', 'free delivery', 'social commerce', 'live shopping', 'cross-border ecommerce', 'd2c', 'direct to consumer', 'discount store', 'convenience store', 'vending machine', 'duty-free'],
-  // Level 4: Extended Categories
   'Automotive':       ['car dealership', 'used cars', 'new cars', 'auto parts', 'car accessories', 'automobile', 'automotive', 'motorcycle', 'electric vehicle', 'car service', 'car wash', 'tire', 'tyre', 'engine oil', 'car insurance', 'test drive', 'showroom', 'auto repair', 'spare parts', 'car dealer', 'bike dealer', 'two wheeler', 'four wheeler', 'e-cycle', 'e-cycles', 'electric cycle', 'electric cycles', 'electric bicycle', 'electric bike', 'e-bike', 'e-bikes', 'electric scooter', 'e-scooter', 'bicycle', 'bicycles', 'cycling', 'pedal assist', 'ebike', 'battery cycle'],
   'Real Estate':      ['real estate', 'apartment', 'villa', 'flat for sale', 'plot for sale', 'housing', 'builder', 'real estate developer', 'residential property', 'commercial property', 'rent apartment', 'buy apartment', 'real estate agent', 'mortgage', 'home loan', 'property listing', 'bhk', 'penthouse', 'township', 'gated community', 'ready to move', 'under construction', 'rera', 'proptech'],
   'SaaS & B2B':       ['saas', 'software as a service', 'b2b software', 'enterprise software', 'cloud software', 'crm software', 'erp software', 'project management tool', 'workflow automation', 'business intelligence', 'data analytics platform', 'api platform', 'developer tools', 'devops', 'collaboration tool', 'team management', 'hr software', 'payroll software', 'accounting software', 'invoicing software', 'helpdesk software', 'ticketing system', 'no-code', 'low-code', 'customer support software', 'marketing automation', 'esignature', 'document management', 'vertical saas'],
@@ -2555,17 +2453,12 @@ function analyzeKeywords(html, url, extraMeta) {
   let metaKeywords = (/<meta[^>]+name=["']keywords["'][^>]+content=["']([^"']+)["']/i.exec(html) || [])[1]
     || (/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']keywords["']/i.exec(html) || [])[1] || '';
 
-  // ── Detect and discard bogus/template meta keywords ──
-  // Many Shopify/WordPress/Bootstrap themes ship with default keywords unrelated to the store.
-  // Common patterns: "Best Shopify Theme", "Fashion theme, Electronics", "Starter theme", etc.
   const TEMPLATE_KEYWORD_PATTERNS = /\b(?:shopify\s+theme|wordpress\s+theme|bootstrap|html5|css3|theme\s+template|demo\s+store|starter\s+theme|theme\s+store|theme\s+design|theme\s+developer|theme\s+layout|theme\s+customization|website\s+template|landing\s+page\s+template|themeforest|envato|theme\s+preview|theme\s+demo|theme\s+documentation|theme\s+option|theme\s+setting|theme\s+feature|theme\s+support|theme\s+update|theme\s+installation|theme\s+license|theme\s+download|fashion\s+theme|electronics\s+theme|multipurpose\s+theme|responsive\s+theme|premium\s+theme|best\s+shopify|best\s+theme|theme\s+kit|theme\s+json)\b/i;
   if (TEMPLATE_KEYWORD_PATTERNS.test(metaKeywords)) {
-    metaKeywords = ''; // Discard entirely — these are template defaults
+    metaKeywords = '';
   }
 
-  // Extract domain name as a signal (e.g. "mochishoes" from mochishoes.com)
   const domainRaw = (url || '').replace(/^https?:\/\//i, '').replace(/^www\d*\./i, '').replace(/\..*$/, '').toLowerCase();
-  // Decompose compound domain names: "sydneytools" → "sydney tools", "mochishoes" → "mochi shoes"
   const DOMAIN_WORDS = ['shop','store','tools','shoes','fashion','beauty','tech','home','food','baby','pet','wear','mart','hub','gear','zone','world','box','club','fit','health','sport','sports','auto','cars','bike','book','books','watch','watches','jewel','decor','craft','art','game','games','music','base','depot','warehouse'];
   let domainDecomposed = domainRaw;
   for (const w of DOMAIN_WORDS) {
@@ -2573,16 +2466,13 @@ function analyzeKeywords(html, url, extraMeta) {
       domainDecomposed = domainDecomposed.replace(new RegExp(w, 'g'), ` ${w} `).replace(/\s+/g, ' ').trim();
     }
   }
-  // Include both raw and decomposed so "homebase" matches as substring AND "home base" matches words
   const domainName = domainDecomposed !== domainRaw ? `${domainRaw} ${domainDecomposed}` : domainRaw;
 
-  // Extract og:title, og:description, og:site_name, direct meta category from extraMeta
   const ogTitle = (extraMeta?.ogTitle || '').toLowerCase();
   const ogDesc = (extraMeta?.ogDescription || '').toLowerCase();
   const ogSiteName = (extraMeta?.ogSiteName || '').toLowerCase();
   const metaCategory = (extraMeta?.metaCategory || '').toLowerCase();
 
-  // Extract <h2> tags for deeper content signals
   const h2s = [];
   const h2Rx = /<h2[^>]*>([\s\S]*?)<\/h2>/gi;
   let h2m;
@@ -2598,29 +2488,22 @@ function analyzeKeywords(html, url, extraMeta) {
       .slice(0, 5000);
   }
 
-  // Extract nav/menu link text — often contains category clues like "Shop Shoes", "Men", "Women"
   const navText = (html.match(/<nav[\s\S]*?<\/nav>/gi) || [])
     .join(' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 2000);
 
   const altTexts = (html.match(/alt=["']([^"']+)["']/gi) || [])
     .map(a => a.replace(/alt=["']/i, '').replace(/["']$/, '')).join(' ');
 
-  // ── Cross-validate meta keywords against actual page content ──
-  // If meta keywords claim a category (e.g. "fashion") but the actual content (nav, body,
-  // title, headings) has zero corroboration, the keywords are likely template defaults.
-  // Downgrade their weight to 0 in that case.
   let metaKeywordsWeight = 2;
   if (metaKeywords) {
     const mkLower = metaKeywords.toLowerCase();
     const contentText = [title, metaDesc, navText, bodyText, h1s.join(' '), h2s.join(' ')].join(' ').toLowerCase();
-    // Check if meta keywords contain category-indicating words NOT found in actual content
     const MK_CATEGORY_WORDS = ['fashion', 'electronics', 'beauty', 'food', 'furniture', 'jewelry', 'health', 'sports', 'automotive', 'real estate', 'education', 'gaming'];
     const mkCategories = MK_CATEGORY_WORDS.filter(w => mkLower.includes(w));
     const contentCategories = MK_CATEGORY_WORDS.filter(w => contentText.includes(w));
-    // If meta keywords claim categories that content doesn't support, discard them
     const unsupported = mkCategories.filter(c => !contentCategories.includes(c));
     if (unsupported.length > 0 && unsupported.length >= mkCategories.length * 0.5) {
-      metaKeywordsWeight = 0; // Meta keywords are unreliable — ignore them
+      metaKeywordsWeight = 0;
     }
   }
 
@@ -2630,26 +2513,22 @@ function analyzeKeywords(html, url, extraMeta) {
     { text: ogTitle && ogTitle !== title.toLowerCase() ? ogTitle : '', weight: 4 },
     { text: ogDesc && ogDesc !== metaDesc.toLowerCase() ? ogDesc : '', weight: 3 },
     { text: ogSiteName, weight: 2 },
-    { text: metaCategory, weight: 6 },  // Direct category declaration — highest signal
+    { text: metaCategory, weight: 6 },
     { text: h1s.join(' ').toLowerCase(), weight: 2 },
     { text: h2s.join(' ').toLowerCase().slice(0, 1000), weight: 1.5 },
     { text: metaDesc.toLowerCase(), weight: 3 },
     { text: metaKeywords.toLowerCase(), weight: metaKeywordsWeight },
-    { text: navText.toLowerCase(), weight: 2 },    // Boosted from 1.5 — nav is highly reliable
+    { text: navText.toLowerCase(), weight: 2 },
     { text: bodyText.toLowerCase(), weight: 1 },
     { text: altTexts.toLowerCase(), weight: 1 },
   ];
 
-  // Word-boundary match for short keywords to avoid substring false positives
-  // e.g. "ring" shouldn't match "during", "stud" shouldn't match "student"
-  // IMPORTANT: Use word boundaries for ALL single-word keywords <=6 chars
   const kwMatchCache = {};
   function kwMatches(text, kw) {
     const key = text + '||' + kw;
     if (kwMatchCache[key] !== undefined) return kwMatchCache[key];
     let result;
     if (kw.length <= 6 && !/\s/.test(kw)) {
-      // Short single-word keyword: require word boundary
       const rx = new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
       result = rx.test(text);
     } else {
@@ -2659,8 +2538,6 @@ function analyzeKeywords(html, url, extraMeta) {
     return result;
   }
 
-  // Track per-industry scores AND whether the score has content corroboration
-  // (i.e., matched in title, nav, body, headings — not just meta keywords)
   const contentCorroborated = {};
   for (const [industry, keywords] of Object.entries(INDUSTRY_KEYWORDS)) {
     let score = 0;
@@ -2670,13 +2547,11 @@ function analyzeKeywords(html, url, extraMeta) {
       for (const kw of keywords) {
         if (kwMatches(part.text, kw)) {
           partScore += part.weight;
-          // Content sources: title, nav, body, headings, domain, alt text — NOT meta keywords
           if (part.text !== metaKeywords.toLowerCase() && part.text !== metaCategory) {
             hasContentMatch = true;
           }
         }
       }
-      // Cap low-weight sources (body text, alt text) to avoid product listing spam
       if (part.weight <= 1) partScore = Math.min(partScore, 3);
       score += partScore;
     }
@@ -2686,15 +2561,12 @@ function analyzeKeywords(html, url, extraMeta) {
     }
   }
 
-  // ── Remove categories that are ONLY supported by meta keywords (no content corroboration) ──
-  // This prevents template/default meta keywords from driving classification
   for (const [industry, score] of Object.entries(results.scores)) {
     if (!contentCorroborated[industry] && score <= 4) {
       delete results.scores[industry];
     }
   }
 
-  // For tiebreaking: find first mention position in title + description
   const identityText = (title + ' ' + metaDesc).toLowerCase();
   function firstMentionPos(industry) {
     const kws = INDUSTRY_KEYWORDS[industry] || [];
@@ -2706,22 +2578,15 @@ function analyzeKeywords(html, url, extraMeta) {
     return earliest;
   }
 
-  // ── Context-aware keyword disambiguation ──
-  // Words like "laptop" can appear in luggage contexts ("laptop trolley", "laptop bag",
-  // "laptop sleeve", "laptop backpack"). When the page's primary content is about bags/luggage,
-  // suppress the false Electronics signal that "laptop" triggers.
   const allText = textParts.map(p => p.text).join(' ');
   const LUGGAGE_CONTEXT_WORDS = /\b(trolley|trolleys|luggage|suitcase|cabin\s*bag|travel\s*bag|duffel|carry[- ]on|check[- ]in\s*bag|backpack|strolley)\b/i;
   if (results.scores['Electronics & Tech'] && results.scores['Fashion & Apparel']
     && LUGGAGE_CONTEXT_WORDS.test(allText)
     && /laptop\s+(trolley|bag|sleeve|backpack|case|pouch)/i.test(allText)) {
-    // "laptop" here means laptop-bag, not laptop-computer — suppress Electronics boost
     results.scores['Electronics & Tech'] = Math.max(0, (results.scores['Electronics & Tech'] || 0) - 8);
     results.scores['Fashion & Apparel'] = (results.scores['Fashion & Apparel'] || 0) + 4;
   }
 
-  // ── Disambiguation: "watch" as in movies vs fashion watches ──
-  // "watch movies", "watch online", "watch free" = entertainment, NOT wristwatches
   const MOVIE_CONTEXT = /\b(watch\s+(movie|film|online|free|now|episode|series|video|trailer|full)|movie|bollywood|hollywood|telugu\s+movie|tamil\s+movie|hindi\s+movie|dubbed|streaming|ott)\b/i;
   if (results.scores['Fashion & Apparel'] && results.scores['Media & Entertainment']
     && MOVIE_CONTEXT.test(allText)
@@ -2729,26 +2594,18 @@ function analyzeKeywords(html, url, extraMeta) {
     results.scores['Fashion & Apparel'] = Math.max(0, (results.scores['Fashion & Apparel'] || 0) - 10);
     results.scores['Media & Entertainment'] = (results.scores['Media & Entertainment'] || 0) + 6;
   }
-  // If only Fashion matched (no Media score yet) but page is clearly about movies
   if (results.scores['Fashion & Apparel'] && !results.scores['Media & Entertainment'] && MOVIE_CONTEXT.test(allText)
     && !/\b(wristwatch|luxury\s*watch|watch\s*brand|chronograph|timepiece)\b/i.test(allText)) {
     results.scores['Media & Entertainment'] = (results.scores['Fashion & Apparel'] || 0) + 4;
     results.scores['Fashion & Apparel'] = 0;
   }
 
-  // ── Disambiguation: retail meat/seafood shops vs Aquaculture ──
-  // Words like "seafood", "fish", "shrimp" in a retail context (meat shop, store, delivery)
-  // should map to Grocery, not Aquaculture (which is B2B fish farming).
   const RETAIL_FOOD_CONTEXT = /\b(meat\s*shop|meat\s*store|meat\s*delivery|fresh\s*meat|premium\s*meat|butcher|chicken\s*shop|mutton|order\s*(meat|chicken|fish)|buy\s*(meat|chicken|fish)|meat\s*online|seafood\s*(store|shop|delivery|online))\b/i;
   if (results.scores['Aquaculture & Fisheries'] && RETAIL_FOOD_CONTEXT.test(allText)) {
     results.scores['Aquaculture & Fisheries'] = 0;
     results.scores['Grocery & Supermarket'] = (results.scores['Grocery & Supermarket'] || 0) + 6;
   }
 
-  // ── Disambiguation: suppress non-product categories when strong product signals exist ──
-  // E-commerce/fashion sites often have words like "bestseller", "book", "publishing" in
-  // marketing copy or JS/tracking code. If we see strong product-category signals (Fashion,
-  // Beauty, Electronics, etc.), suppress weaker non-product category scores.
   const PRODUCT_CATEGORIES = new Set([
     'Fashion & Apparel', 'Jewelry', 'Beauty & Personal Care', 'Food & Beverage',
     'Home & Living', 'Health & Wellness', 'Electronics & Tech', 'Baby & Kids',
@@ -2771,28 +2628,16 @@ function analyzeKeywords(html, url, extraMeta) {
     }
   }
 
-  // ── Cross-category suppression: prevent false positives from shared keywords ──
-  // When a specific category has strong signals, suppress weaker generic categories
-  // that match only due to ambiguous short keywords (e.g. "bra" in "brand", "heel" in page footer)
   const identityLower = (title + ' ' + metaDesc).toLowerCase();
   const SUPPRESS_RULES = [
-    // If Automotive is strong (e-cycle, bicycle, EV, car), suppress Fashion
     { ifStrong: 'Automotive', suppress: ['Fashion & Apparel'], minScore: 4 },
-    // If EdTech is strong, suppress News & Media (education sites often have "news" sections)
     { ifStrong: 'EdTech', suppress: ['News & Media'], minScore: 4 },
-    // If Social Media is strong, suppress Dating and Fashion
     { ifStrong: 'Social Media & Platforms', suppress: ['Dating & Matchmaking', 'Fashion & Apparel'], minScore: 4 },
-    // If Health & Wellness Services (telemedicine), suppress Health & Wellness (products)
     { ifStrong: 'Health & Wellness Services', suppress: ['Health & Wellness'], minScore: 4 },
-    // If FinTech is strong, suppress Banking & Financial Services and Insurance
     { ifStrong: 'FinTech', suppress: ['Banking & Financial Services', 'Insurance'], minScore: 4 },
-    // If Travel is strong, suppress Transportation and Fashion
     { ifStrong: 'Travel & Ticketing', suppress: ['Transportation & Mobility', 'Fashion & Apparel'], minScore: 4 },
-    // If Automotive is strong, suppress Sports & Outdoor (cycling confusion)
     { ifStrong: 'Automotive', suppress: ['Sports & Outdoor'], minScore: 6 },
-    // If Transportation is strong (car rental, cab), suppress Airlines and Travel
     { ifStrong: 'Transportation & Mobility', suppress: ['Airlines & Aviation', 'Travel & Ticketing'], minScore: 4 },
-    // If Automotive is strong, suppress Airlines
     { ifStrong: 'Automotive', suppress: ['Airlines & Aviation'], minScore: 4 },
   ];
   for (const rule of SUPPRESS_RULES) {
@@ -2806,9 +2651,6 @@ function analyzeKeywords(html, url, extraMeta) {
     }
   }
 
-  // ── Title/description signal boost ──
-  // If the title+description clearly indicates a specific industry, boost it
-  // This prevents body-text noise from overriding clear title signals
   for (const [industry, keywords] of Object.entries(INDUSTRY_KEYWORDS)) {
     if (!results.scores[industry]) continue;
     let titleHits = 0;
@@ -2816,22 +2658,10 @@ function analyzeKeywords(html, url, extraMeta) {
       if (kwMatches(identityLower, kw)) titleHits++;
     }
     if (titleHits >= 2) {
-      // Multiple keyword hits in title+desc = strong signal, boost score
       results.scores[industry] += 3;
     }
   }
 
-  // ── Publisher / news-media disambiguation ──
-  // A site that COVERS a vertical (fintech, crypto, banking…) as a news outlet,
-  // magazine or blog is a News & Media business — NOT a company in that vertical.
-  // e.g. fintech.global ("Latest FinTech News, Insights & Analysis") and
-  // fintechzoom.com ("market news, stock analysis, banking insights, coverage")
-  // score high on FinTech from keyword density, but they are publications.
-  // Genuine publishers announce themselves in the title/description with several
-  // editorial terms. Require 2+ such signals in the identity text (title+desc,
-  // NOT the noisy body) so a real fintech company with a single "news" section
-  // is not misclassified. These verticals are "topics you can report on"; a
-  // publication about them still belongs in News & Media.
   const PUBLISHER_TERMS = [
     'news', 'magazine', 'media', 'insights', 'insight', 'analysis', 'coverage',
     'editorial', 'journalism', 'journal', 'publication', 'headlines', 'reporting',
@@ -2847,9 +2677,6 @@ function analyzeKeywords(html, url, extraMeta) {
     'EdTech', 'Health & Wellness Services', 'Automotive', 'Real Estate',
     'Gaming & Esports', 'Telecom',
   ];
-  // Gate on a signal in the TITLE (or a publisher-shaped domain): a real company
-  // may mention "news"/"insights" as a secondary feature in its description, but
-  // a publication names itself as one in the title ("… News, Insights & Analysis").
   const looksLikePublisher =
     titlePublisherHits >= 2 ||
     (titlePublisherHits >= 1 && publisherHits >= 2) ||
@@ -2858,14 +2685,11 @@ function analyzeKeywords(html, url, extraMeta) {
     const topVerticalScore = TOPICAL_VERTICALS.reduce(
       (m, v) => Math.max(m, results.scores[v] || 0), 0);
     if (topVerticalScore > 0) {
-      // News & Media must outrank the topical vertical it merely reports on.
       results.scores['News & Media'] = Math.max(
         results.scores['News & Media'] || 0, topVerticalScore + 2);
       const newsScore = results.scores['News & Media'];
       for (const v of TOPICAL_VERTICALS) {
         if (!results.scores[v]) continue;
-        // Keep the vertical only as a weak secondary hint (used for subcategory),
-        // never at or above the News score.
         results.scores[v] = Math.min(results.scores[v], newsScore - 2);
         if (results.scores[v] <= 0) delete results.scores[v];
       }
@@ -2874,17 +2698,13 @@ function analyzeKeywords(html, url, extraMeta) {
 
   const sorted = Object.entries(results.scores).sort((a, b) => {
     if (b[1] !== a[1]) return b[1] - a[1];
-    // Tiebreaker: whichever industry's keywords appear first in title+desc
     return firstMentionPos(a[0]) - firstMentionPos(b[0]);
   });
   if (sorted.length > 0 && sorted[0][1] >= 2) {
     results.category = sorted[0][0];
-    // Confidence: how much the top category leads over the runner-up
     const topScore = sorted[0][1];
     const runnerUp = sorted.length > 1 ? sorted[1][1] : 0;
     const gap = runnerUp > 0 ? topScore / runnerUp : topScore;
-    // High confidence: top score >= 8 AND at least 2x the runner-up
-    // Low confidence: top score < 4 OR less than 1.3x the runner-up
     results.categoryConfidence = gap >= 2 && topScore >= 8 ? 'high' : gap >= 1.3 && topScore >= 4 ? 'medium' : 'low';
   }
 
@@ -2902,13 +2722,11 @@ function analyzeKeywords(html, url, extraMeta) {
       if (sc > 0) subScores[sub] = sc;
       if (sc > bestScore) { bestScore = sc; bestSub = sub; }
     }
-    // If multiple subcategories score similarly, the brand is a general store
     const scoredSubs = Object.values(subScores).filter(s => s > 0);
     const secondBest = scoredSubs.sort((a, b) => b - a)[1] || 0;
     if (bestSub && bestScore >= secondBest * 1.5) {
       results.subCategory = bestSub;
     }
-    // else leave subCategory as null (will default to 'General')
   }
 
   return results;
@@ -2934,14 +2752,11 @@ function inferFromTech(technologies) {
 
   if (ecomMatches.length > 0 || techCategories.has('ecommerce')) {
     results.category = 'Ecommerce/Retail';
-    // Don't set subCategory here — let keyword/content analysis determine the actual product niche
   }
 
-  // Region inference from payment tech — require stronger signals
   if (indianPaymentCount >= 2 && globalPaymentCount === 0) {
     results.region = 'India';
   } else if (indianPaymentCount > 0 && globalPaymentCount === 0) {
-    // Single Indian payment gateway: suggest India but don't override stronger signals
     results.region = 'India';
   }
 
@@ -2952,7 +2767,6 @@ function inferFromTech(technologies) {
     if (!results.category) results.category = 'Ecommerce/Retail';
   }
 
-  // US detection: Stripe alone OR global payments dominating
   if (globalPaymentCount > 0 && indianPaymentCount === 0) {
     results.region = 'US';
   } else if (techNames.has('stripe') && !results.region && globalPaymentCount >= indianPaymentCount) {
@@ -3056,7 +2870,6 @@ function detectRegion(url, html, metaMap, techRegion, jsonLdRegion, metaRegion, 
     if (uniqueCurrencies[0] === 'INR') return 'India';
   }
 
-  // For .com domains with mixed currencies, use majority vote
   if (isComDomain && uniqueCurrencies.length > 1) {
     const usdCount = currencySignals.filter(c => c === 'USD').length;
     const inrCount = currencySignals.filter(c => c === 'INR').length;
@@ -3069,7 +2882,6 @@ function detectRegion(url, html, metaMap, techRegion, jsonLdRegion, metaRegion, 
       if (gbpCount === maxCount) return 'UK';
       if (eurCount === maxCount) return 'EU';
     }
-    // If tech hints strongly point to India, use that
     if (techHints._indianPaymentCount > 0 && techHints._globalPaymentCount === 0 && inrCount > 0) return 'India';
   }
 
@@ -3092,7 +2904,6 @@ function detectRegion(url, html, metaMap, techRegion, jsonLdRegion, metaRegion, 
   if (techRegion && !isComDomain) return techRegion;
 
   if (techRegion && isComDomain) {
-    // For .com domains, require stronger corroboration for India classification
     const inrPresent = currencySignals.includes('INR');
     const usdPresent = currencySignals.includes('USD');
     const indianPhone = phoneSignals.includes('India');
@@ -3175,7 +2986,6 @@ async function scrapeStoreLocatorWithBrowser(storeLocatorUrl) {
   await page.setViewport({ width: 1920, height: 1080 });
 
   try {
-    // --- Step 1: XHR Interception (best approach — captures structured JSON) ---
     let captured;
     try {
       captured = await Promise.race([
@@ -3192,13 +3002,11 @@ async function scrapeStoreLocatorWithBrowser(storeLocatorUrl) {
       if (count > 0) return { count, source: 'xhr_intercept' };
     }
 
-    // --- Step 2: DOM Fallback (JSON-LD, __NEXT_DATA__, repeating patterns) ---
     try {
       const domStores = await fallbackDOMParsing(page);
       if (domStores && domStores.length > 0) return { count: domStores.length, source: 'dom_parsing' };
     } catch {}
 
-    // --- Step 3: Get rendered HTML and try text/element extraction ---
     let storeHtml = '';
     try {
       storeHtml = await page.content();
@@ -3206,19 +3014,15 @@ async function scrapeStoreLocatorWithBrowser(storeLocatorUrl) {
 
     if (!storeHtml || storeHtml.length < 500) return { count: 0, source: 'none', html: storeHtml };
 
-    // Text-based count from stealth-rendered page
     const textCount = extractStoreCount(storeHtml);
     if (textCount > 0) return { count: textCount, source: 'text_extraction', html: storeHtml };
 
-    // JSON arrays in rendered page
     const jsonCount = countJsonArrayItems(storeHtml);
     if (jsonCount > 0) return { count: jsonCount, source: 'json_array', html: storeHtml };
 
-    // DOM element counting
     const elemCount = countStoreElements(storeHtml);
     if (elemCount > 0) return { count: elemCount, source: 'store_elements', html: storeHtml };
 
-    // Rendered items / direction links
     const renderedCount = countRenderedStoreItems(storeHtml);
     if (renderedCount > 0) return { count: renderedCount, source: 'rendered_items', html: storeHtml };
 
@@ -3231,10 +3035,7 @@ async function scrapeStoreLocatorWithBrowser(storeLocatorUrl) {
 function countRenderedStoreItems(html) {
   let best = 0;
 
-  // Count items with address/phone/city patterns inside repeated containers
-  // Look for repeated elements with address-like content
   const addressPatterns = [
-    // Cards/divs/lis with addresses (pincode, phone, city references)
     /(?:<(?:div|li|article|section|tr)[^>]*>[\s\S]*?(?:\b\d{5,6}\b|\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b|(?:phone|tel|call|address|city|state|pincode|zip)\s*[:]\s*[^<]+)[\s\S]*?<\/(?:div|li|article|section|tr)>)/gi,
   ];
 
@@ -3245,24 +3046,19 @@ function countRenderedStoreItems(html) {
     }
   }
 
-  // Count "Get Directions" / map links — deduplicate by unique href URLs
-  // First strip script blocks to avoid counting translation keys like "GET_DIRECTIONS"
   const htmlNoScript = html.replace(/<script[\s\S]*?<\/script>/gi, '');
   const uniqueMapHrefs = new Set();
   const hrefMapRx = /href=["']((?:https?:\/\/)?(?:www\.)?(?:google\.com\/maps|maps\.google|maps\.app\.goo\.gl|goo\.gl\/maps)[^"']*)/gi;
   let _hm;
   while ((_hm = hrefMapRx.exec(htmlNoScript)) !== null) {
-    // Normalize by stripping query params for dedup
     uniqueMapHrefs.add(_hm[1].split('?')[0].split('&')[0]);
   }
-  // Fall back to text-based count if no href URLs found, but only from visible HTML
   let directionLinks = uniqueMapHrefs.size;
   if (directionLinks === 0) {
     directionLinks = (htmlNoScript.match(/(?:get\s*directions?|directions?\s*(?:to|link))/gi) || []).length;
   }
   if (directionLinks > 1) best = Math.max(best, directionLinks);
 
-  // Count map markers/pins from common JS patterns in rendered source
   const markerPatterns = [
     /new\s+google\.maps\.Marker/gi,
     /L\.marker\s*\(/gi,
@@ -3275,7 +3071,6 @@ function countRenderedStoreItems(html) {
     if (markers > 1) best = Math.max(best, markers);
   }
 
-  // Count unique store names from BEM-style __name elements (deduped by text — most accurate)
   const storeNameRx = /class=["'][^"']*(?:store|location|outlet|branch|shop)s?(?:[-_]{1,2})name[^"']*["'][^>]*>([^<]+)</gi;
   const uniqueStoreNames = new Set();
   let snm;
@@ -3284,10 +3079,8 @@ function countRenderedStoreItems(html) {
     if (name && name.length > 2 && name.length < 60) uniqueStoreNames.add(name);
   }
   if (uniqueStoreNames.size > 1) {
-    // Deduped names are the most reliable — use directly
     best = Math.max(best, uniqueStoreNames.size);
   } else {
-    // Fall back to raw card/item element counting (may have mobile/desktop duplicates)
     const cardClassPatterns = [
       /class=["'][^"']*(?:store|location|outlet|branch|shop|dealer|showroom)(?:[-_]{1,2})(?:card|item|entry|listing|block|tile|row|detail)[^"']*["']/gi,
       /class=["'][^"']*(?:card|item|entry|listing|block|tile|row|detail)(?:[-_]{1,2})(?:store|location|outlet|branch|shop|dealer|showroom)[^"']*["']/gi,
@@ -3299,11 +3092,8 @@ function countRenderedStoreItems(html) {
     }
   }
 
-  // Count <h3>/<h4>/<h5> headers that look like city/store names inside store sections
   const storeHeaders = (html.match(/<h[3-5][^>]*>[^<]{2,60}<\/h[3-5]>/gi) || []);
-  // Only count if many of them are inside store-related containers
   if (storeHeaders.length > 3) {
-    // Check if the page seems to be a store listing (has store-related keywords)
     const lowerHtml = html.toLowerCase();
     const isStoreListPage = /store.?locat|our.?store|find.?(?:a\s+)?store|store.?finder|outlet|showroom|branch|locations?/i.test(lowerHtml);
     if (isStoreListPage && storeHeaders.length > 5) {
@@ -3315,11 +3105,8 @@ function countRenderedStoreItems(html) {
 }
 
 async function detectOfflineStores(html, url, technologies, fetchPage, storeLocatorUrl, jsonLdStoreHint, browserFetch) {
-  // --- Step 1: Check ONLY header/footer/nav for store/location links ---
   let headerFooterLink = findStoreLocatorInHeaderFooter(html, url);
 
-  // If main page is blocked by Cloudflare/bot protection, we can't check header/footer.
-  // Try common store locator URLs directly before concluding "Online".
   const pageIsBlocked = !html || html.length < 2000 ||
     /just a moment|checking your browser|cloudflare.*challenge/i.test((html || '').slice(0, 3000));
 
@@ -3331,7 +3118,6 @@ async function detectOfflineStores(html, url, technologies, fetchPage, storeLoca
       '/apps/s/storelocators', '/apps/store-locator', '/pages/store-locator',
       '/pages/stores', '/pages/our-stores', '/pages/find-a-store',
     ];
-    // Try axios first (fast)
     for (const path of commonStorePaths) {
       try {
         const resp = await fetchPage(baseUrl + path);
@@ -3342,7 +3128,6 @@ async function detectOfflineStores(html, url, technologies, fetchPage, storeLoca
         }
       } catch {}
     }
-    // If axios failed (all CF-blocked), try browser for the most common paths
     if (!headerFooterLink && browserFetch) {
       for (const path of ['/stores', '/store-finder', '/store-locator', '/find-a-store', '/apps/s/storelocators', '/pages/store-locator']) {
         try {
@@ -3360,16 +3145,13 @@ async function detectOfflineStores(html, url, technologies, fetchPage, storeLoca
     }
   }
 
-  // Fallback: search full page body for store locator links (not just header/footer)
   if (!headerFooterLink && html) {
     const fullPageLink = findStoreLocatorLink(html, url);
     if (fullPageLink) {
-      // Verify it's not an app store link (Google Play, Apple App Store)
       if (!/play\.google\.com|apps\.apple\.com|itunes\.apple\.com/i.test(fullPageLink)) {
         headerFooterLink = fullPageLink;
       }
     }
-    // Also check anchor text in full body
     if (!headerFooterLink) {
       const STORE_BODY_TEXT = /\b(?:store\s+locator|find\s+(?:a\s+)?store|our\s+stores?|locate\s+us|visit\s+(?:our\s+)?stores?)\b/i;
       const bodyAnchorRx = /<a\s[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
@@ -3390,15 +3172,11 @@ async function detectOfflineStores(html, url, technologies, fetchPage, storeLoca
     }
   }
 
-  // If no store/location link anywhere, check for inline store addresses in footer/body
-  // Many small brands list stores directly in the footer without a dedicated page
   if (!headerFooterLink) {
-    // Double-check: if JSON-LD has multiple addresses, there might be stores
     if (jsonLdStoreHint && jsonLdStoreHint > 1) {
       return { band: countToBand(jsonLdStoreHint), rawCount: jsonLdStoreHint, source: 'json_ld', locatorPageExists: false };
     }
 
-    // Try to detect inline store listings in footer/body
     const inlineCount = countInlineStoreAddresses(html);
     if (inlineCount > 0) {
       return { band: countToBand(inlineCount), rawCount: inlineCount, source: 'inline_footer', locatorPageExists: false };
@@ -3407,7 +3185,6 @@ async function detectOfflineStores(html, url, technologies, fetchPage, storeLoca
     return { band: 'Online', rawCount: 0, source: 'header_footer_check', locatorPageExists: false };
   }
 
-  // --- Step 2: Store link found in header/footer — follow it and count locations ---
   const storePageUrl = headerFooterLink;
 
   const result = (count, source) => ({
@@ -3417,16 +3194,13 @@ async function detectOfflineStores(html, url, technologies, fetchPage, storeLoca
     locatorPageExists: true,
   });
 
-  // Try fetching store locator page with axios (longer timeout for large pages like Shopify)
   let storeLocatorHtml = '';
   let axiosBlocked = false;
   if (fetchPage) {
     try {
-      // Use fetchPage first with its default timeout
       const resp = await fetchPage(storePageUrl);
       storeLocatorHtml = typeof resp.data === 'string' ? resp.data : '';
     } catch {
-      // If quickFetch timed out, try direct axios with longer timeout for large store pages
       try {
         const axios = require('axios');
         const resp = await axios.get(storePageUrl, {
@@ -3440,7 +3214,6 @@ async function detectOfflineStores(html, url, technologies, fetchPage, storeLoca
     }
   }
 
-  // Detect bot-protection challenge or SPA empty shell
   if (storeLocatorHtml) {
     const isChallengeOrEmpty = storeLocatorHtml.length < 1000 ||
       /vercel security checkpoint|cloudflare|just a moment|checking your browser|captcha/i.test(storeLocatorHtml.slice(0, 2000));
@@ -3455,9 +3228,6 @@ async function detectOfflineStores(html, url, technologies, fetchPage, storeLoca
     }
   }
 
-  // --- Step 3: Count locations from the store locator page ---
-
-  // 3a: Widget-specific API parsers (highest accuracy)
   const combinedHtml = (storeLocatorHtml || '') + '\n' + html;
   const [widgetCount, locatorApiCount] = await Promise.all([
     tryWidgetParsers(combinedHtml, fetchPage).catch(() => 0),
@@ -3466,35 +3236,27 @@ async function detectOfflineStores(html, url, technologies, fetchPage, storeLoca
   if (widgetCount > 0) return result(widgetCount, 'widget_api');
   if (locatorApiCount > 0) return result(locatorApiCount, 'widget_api');
 
-  // 3b: If axios was blocked or SPA, use stealth browser to render the page
   if (axiosBlocked || !storeLocatorHtml) {
     try {
       const stealthResult = await scrapeStoreLocatorWithBrowser(storePageUrl);
       if (stealthResult.count > 0) return result(stealthResult.count, stealthResult.source);
-      // If browser got HTML but no count, use it for further analysis
       if (!storeLocatorHtml && stealthResult.html) storeLocatorHtml = stealthResult.html;
     } catch {}
   }
 
-  // 3c: Analyze fetched store locator page content
   if (storeLocatorHtml) {
-    // JSON arrays with lat/lng/address data
     const jsonArrayCount = countJsonArrayItems(storeLocatorHtml);
     if (jsonArrayCount > 0) return result(jsonArrayCount, 'json_array');
 
-    // DOM elements: address blocks, map pins, direction links, store cards
     const elementCount = countStoreElements(storeLocatorHtml);
     if (elementCount > 0) return result(elementCount, 'store_elements');
 
-    // Rendered store items: map markers, card patterns, direction links
     const renderedCount = countRenderedStoreItems(storeLocatorHtml);
     if (renderedCount > 0) return result(renderedCount, 'rendered_items');
 
-    // Text extraction: "150+ stores", "stores in 30 cities"
     const textCount = extractStoreCount(storeLocatorHtml);
     if (textCount > 0) return result(textCount, 'text_extraction');
 
-    // Inline APIs and JS chunks
     const [locatorInlineCount, jsChunkCount] = await Promise.all([
       tryInlineStoreApis(storeLocatorHtml, storePageUrl, fetchPage).catch(() => 0),
       tryStoreApiFromJsChunks(storeLocatorHtml, storePageUrl, fetchPage).catch(() => 0),
@@ -3503,29 +3265,23 @@ async function detectOfflineStores(html, url, technologies, fetchPage, storeLoca
     if (jsChunkCount > 0) return result(jsChunkCount, 'api_detection');
   }
 
-  // 3d: Try text count from main homepage (e.g. "100+ stores across India")
   const mainTextCount = extractStoreCount(html);
   if (mainTextCount > 0) return result(mainTextCount, 'text_extraction');
 
-  // 3d2: Count distinct city names on main page — restaurants/QSR chains list cities as outlet selectors
   if (html) {
     const bodyOnly = html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ');
     const INDIAN_CITIES_RE = /\b(Mumbai|Delhi|Bangalore|Bengaluru|Hyderabad|Chennai|Kolkata|Pune|Ahmedabad|Jaipur|Lucknow|Surat|Kanpur|Nagpur|Indore|Bhopal|Patna|Vadodara|Ghaziabad|Ludhiana|Agra|Nashik|Ranchi|Faridabad|Meerut|Rajkot|Varanasi|Srinagar|Aurangabad|Dhanbad|Amritsar|Allahabad|Visakhapatnam|Jodhpur|Coimbatore|Madurai|Kochi|Chandigarh|Guwahati|Mysore|Thiruvananthapuram|Bhubaneswar|Dehradun|Raipur|Udaipur|Noida|Gurgaon|Gurugram|Kota|Jalandhar|Bikaner|Ajmer|Sikar|Bhilwara|Alwar|Pali|Tonk|Vijayawada|Vizag|Guntur|Warangal|Tirupati|Nellore|Rajahmundry|Kakinada|Kurnool|Kadapa|Khammam|Karimnagar|Nizamabad|Secunderabad|Thane|Navi Mumbai|Goa|Panaji|Shimla|Manali|Rishikesh|Haridwar|Jamshedpur|Bokaro|Cuttack|Rourkela|Siliguri|Durgapur|Asansol|Tiruchirappalli|Salem|Tirunelveli|Erode|Vellore|Hubli|Belgaum|Mangalore|Gwalior|Jabalpur|Ujjain|Bhuj|Anand|Bharuch|Gandhidham)\b/gi;
     const foundCities = [...new Set((bodyOnly.match(INDIAN_CITIES_RE) || []).map(c => c.toLowerCase()))];
     if (foundCities.length >= 3) {
-      // Multiple cities listed = multi-city presence. Estimate at least 1 outlet per city.
       return result(foundCities.length, 'city_count');
     }
   }
 
-  // 3e: Wikipedia fallback
   const wikiCount = await tryWikipediaStoreCount(url, html).catch(() => 0);
   if (wikiCount > 0) return result(wikiCount, 'wikipedia');
 
-  // Store link exists in header/footer but couldn't count → assume at least 1-10
   return { band: '1-10', rawCount: 0, source: 'header_footer_link', locatorPageExists: true };
 }
-
 
 async function tryWikipediaStoreCount(url, html) {
   try {
@@ -3584,12 +3340,9 @@ async function tryWikipediaStoreCount(url, html) {
       const mentionsBrand = titleLower.includes(brandLower) || (pageTitleLower && titleLower.includes(pageTitleLower.split(' ')[0].toLowerCase()));
       if (!mentionsDomain && !mentionsBrand) continue;
 
-      // Check if the scanned URL targets a specific country (e.g. .in, /in/)
       const isIndiaUrl = /\.in(?:\/|$)|\/in(?:\/|$)/i.test(url);
       const isCountrySpecific = isIndiaUrl || /\/[a-z]{2}(?:\/|$)/.test(url);
 
-      // For country-specific URLs, prefer India/country-specific patterns over global num_locations
-      // because num_locations on Wikipedia is typically global (e.g. IKEA: 504 worldwide, but only 6 in India)
       let indiaSpecificCount = 0;
       if (isIndiaUrl) {
         const indiaPatterns = [
@@ -3606,18 +3359,15 @@ async function tryWikipediaStoreCount(url, html) {
           }
         }
         if (indiaSpecificCount > 0) return indiaSpecificCount;
-        // For India URLs, skip global counts — they'd be misleading
         continue;
       }
 
-      // For non-country-specific URLs, use num_locations from infobox
       const locationMatch = /(?:num_locations|number_of_locations|locations)\s*=\s*[^\n]*?(\d[\d,]+)/i.exec(wikitext);
       if (locationMatch) {
         const num = parseInt(locationMatch[1].replace(/,/g, ''), 10);
         if (num > 0 && num < 100000) return num;
       }
 
-      // For other country-specific URLs (/fr/, /de/), also skip global patterns
       if (isCountrySpecific) {
         continue;
       }
@@ -3674,18 +3424,15 @@ async function tryCommonStorePages(url, fetchPage) {
   try { baseUrl = new URL(url.startsWith('http') ? url : 'https://' + url); } catch { return 0; }
   const origin = baseUrl.origin;
 
-  // Build brand-specific store paths (e.g. /mamaearth-store, /mamaearth-stores)
   const brand = getBrandName(baseUrl.hostname);
   const brandStorePaths = brand ? [`/${brand}-store`, `/${brand}-stores`] : [];
 
-  // Extract locale prefix from URL path (e.g. /in/, /in/en/, /fr/, /de/en/)
   const localePrefixPaths = [];
   const localeMatch = baseUrl.pathname.match(/^(\/[a-z]{2}(?:\/[a-z]{2,3})?)\//i);
   if (localeMatch) {
     const prefix = localeMatch[1];
     const storeSuffixes = ['/stores', '/stores/', '/store-locator', '/locations'];
     for (const suffix of storeSuffixes) localePrefixPaths.push(`${prefix}${suffix}`);
-    // Also try with /en/ language prefix if not already included (e.g. /in/ → /in/en/stores)
     if (!/\/[a-z]{2}\/[a-z]{2,3}$/i.test(prefix)) {
       for (const suffix of storeSuffixes) localePrefixPaths.push(`${prefix}/en${suffix}`);
     }
@@ -3702,7 +3449,6 @@ async function tryCommonStorePages(url, fetchPage) {
   ];
   const aboutPaths = ['/about', '/about-us', '/about-us.html'];
 
-  // First try with axios (fast, parallel)
   const results = await Promise.allSettled(
     [...storePaths, ...aboutPaths].map(async (path) => {
       try {
@@ -3715,7 +3461,6 @@ async function tryCommonStorePages(url, fetchPage) {
         if (countFromPage > 0) return countFromPage;
 
         if (!isAboutPage) {
-          // Lightweight extraction only — no JS chunk downloads or extra API calls
           const jsonCount = countJsonArrayItems(pageHtml);
           if (jsonCount > 0) return jsonCount;
 
@@ -3725,7 +3470,6 @@ async function tryCommonStorePages(url, fetchPage) {
           const renderedCount = countRenderedStoreItems(pageHtml);
           if (renderedCount > 0) return renderedCount;
 
-          // Only try third-party widgets if detected (cheap regex check first)
           if (/storerocket|storepoint|storemapper|stockist|boldapps|proguscommerce/i.test(pageHtml)) {
             const widgetCount = await tryThirdPartyStoreLocators(pageHtml, fetchPage);
             if (widgetCount > 0) return widgetCount;
@@ -3749,7 +3493,6 @@ async function tryThirdPartyStoreLocators(html, fetchPage) {
 
   const checks = [];
 
-  // StoreRocket (Shopify app) — e.g. storerocket-id="dQ8dMjjpr1"
   const storeRocketMatch = /storerocket-id=["']([^"']+)["']/i.exec(html);
   if (storeRocketMatch) {
     checks.push(async () => {
@@ -3760,7 +3503,6 @@ async function tryThirdPartyStoreLocators(html, fetchPage) {
     });
   }
 
-  // Storepoint — e.g. data-storepoint-id="xxx" or storepoint.co
   const storepointMatch = /data-storepoint-id=["']([^"']+)["']/i.exec(html)
     || /storepoint\.co\/api\/v1\/(?:tag\/)?(\w+)/i.exec(html);
   if (storepointMatch) {
@@ -3772,7 +3514,6 @@ async function tryThirdPartyStoreLocators(html, fetchPage) {
     });
   }
 
-  // Storemapper — storemapper.com or data-storemapper-id
   const storemapperMatch = /data-storemapper-id=["']([^"']+)["']/i.exec(html)
     || /storemapper\.co[^"']*\/api[^"']*?(\d+)/i.exec(html);
   if (storemapperMatch) {
@@ -3783,19 +3524,16 @@ async function tryThirdPartyStoreLocators(html, fetchPage) {
     });
   }
 
-  // Stockist — stockist.co
   const stockistMatch = /data-stockist-widget-tag=["']([^"']+)["']/i.exec(html)
     || /stockist\.co\/api\/v1\/(u\w+)/i.exec(html);
   if (stockistMatch) {
     checks.push(async () => {
-      // Try /locations/all first (no coordinates needed)
       try {
         const resp = await fetchPage(`https://stockist.co/api/v1/${stockistMatch[1]}/locations/all`);
         const data = typeof resp.data === 'string' ? JSON.parse(resp.data) : resp.data;
         if (Array.isArray(data) && data.length > 0) return data.length;
         if (data?.locations?.length > 0) return data.locations.length;
       } catch {}
-      // Fallback: search with wide radius from center of India
       try {
         const resp = await fetchPage(`https://stockist.co/api/v1/${stockistMatch[1]}/locations/search?latitude=20.5937&longitude=78.9629&distance=50000`);
         const data = typeof resp.data === 'string' ? JSON.parse(resp.data) : resp.data;
@@ -3806,7 +3544,6 @@ async function tryThirdPartyStoreLocators(html, fetchPage) {
     });
   }
 
-  // Bold Store Locator (Shopify) — bold-store-locator
   const boldMatch = /bold-store-locator[^"']*shop=["']?([^"'\s&]+)/i.exec(html);
   if (boldMatch) {
     checks.push(async () => {
@@ -3816,14 +3553,10 @@ async function tryThirdPartyStoreLocators(html, fetchPage) {
     });
   }
 
-  // Yext — yext.com or pages.entity
   const yextMatch = /yextpages\.net|yext\.com\/[^"']*apiKey=([^"'&]+)/i.exec(html);
   if (yextMatch) {
-    // Can't easily query Yext API without full details, but detect its presence
-    // and try to count from the rendered page instead
   }
 
-  // Locally — locally.com
   const locallyMatch = /locally\.com\/stores\/conversion_data\?.*?id=(\d+)/i.exec(html);
   if (locallyMatch) {
     checks.push(async () => {
@@ -3833,7 +3566,6 @@ async function tryThirdPartyStoreLocators(html, fetchPage) {
     });
   }
 
-  // Progus Commerce Store Locator (Shopify app) — proguscommerce.com
   const progusShopMatch = /shop=([a-z0-9-]+\.myshopify\.com)/i.exec(html);
   const hasProgus = /proguscommerce/i.test(html);
   if (hasProgus && progusShopMatch) {
@@ -3861,14 +3593,12 @@ async function tryThirdPartyStoreLocators(html, fetchPage) {
 async function tryStoreApiFromJsChunks(html, pageUrl, fetchPage) {
   if (!fetchPage) return 0;
 
-  // Find JS chunk URLs — prioritize store-related, but also include shared chunks
   const storeChunks = [];
   const sharedChunks = [];
   const srcRx = /<script[^>]+src=["']([^"']+)["']/gi;
   let m;
   while ((m = srcRx.exec(html)) !== null) {
     const src = m[1];
-    // Skip polyfills, webpack runtime, and non-JS
     if (/polyfill|webpack|framework|runtime/i.test(src)) continue;
     try {
       const fullUrl = new URL(src, pageUrl).href;
@@ -3880,11 +3610,9 @@ async function tryStoreApiFromJsChunks(html, pageUrl, fetchPage) {
     } catch {}
   }
 
-  // Prioritize store-related chunks, then shared chunks (which often contain API config)
   const allChunks = [...storeChunks, ...sharedChunks];
   if (allChunks.length === 0) return 0;
 
-  // Fetch store chunks + up to 3 shared chunks in parallel
   const chunksToCheck = allChunks.slice(0, storeChunks.length + 3);
   let combinedJs = '';
 
@@ -3903,7 +3631,6 @@ async function tryStoreApiFromJsChunks(html, pageUrl, fetchPage) {
 
   if (!combinedJs) return 0;
 
-  // Now try to find API URLs and store endpoints in the combined JS
   return tryInlineStoreApis(combinedJs, pageUrl, fetchPage);
 }
 
@@ -3918,10 +3645,8 @@ async function tryInlineStoreApis(html, url, fetchPage) {
     siteRootDomain = getRootDomain(siteHost);
   } catch {}
 
-  // Find API base URLs from JS (e.g. AWS AppRunner, Heroku, custom backends)
   const apiBaseUrls = new Set();
 
-  // Match backend URLs in JS: cloud hosting platforms
   const backendPatterns = [
     /["'](https?:\/\/[a-z0-9-]+\.(?:ap-south-1|us-east-1|eu-west-1|ap-southeast-1)\.awsapprunner\.com)["']/gi,
     /["'](https?:\/\/[a-z0-9-]+\.herokuapp\.com)["']/gi,
@@ -3936,7 +3661,6 @@ async function tryInlineStoreApis(html, url, fetchPage) {
     }
   }
 
-  // Detect site-specific API subdomains (e.g. apisap.fabindia.com, api.brand.com)
   if (siteRootDomain) {
     const apiSubdomainRx = new RegExp('["\'](https?://(?:api[a-z0-9-]*|backend|services?|gateway)\\.' + siteRootDomain.replace('.', '\\.') + '[^"\']*)["\']', 'gi');
     let m;
@@ -3948,7 +3672,6 @@ async function tryInlineStoreApis(html, url, fetchPage) {
     }
   }
 
-  // Detect SAP Commerce / Hybris OCC API pattern (occ/v2/<baseSite>/stores)
   const sapOccMatch = /["']?(https?:\/\/[^"'\s]+)\/occ\/v\d+\/([a-zA-Z0-9_-]+)/i.exec(html);
   const sapBaseSiteMatch = /baseSite[:\s]*["'\[]+"?([a-zA-Z0-9_-]+)/i.exec(html);
   if (sapOccMatch || sapBaseSiteMatch) {
@@ -3965,7 +3688,6 @@ async function tryInlineStoreApis(html, url, fetchPage) {
         }
       } catch {}
     }
-    // If we found baseSite but not the API host, try API subdomains + known SAP patterns
     if (!sapBase && sapSite) {
       const hostsToTry = [...apiBaseUrls];
       if (siteRootDomain) {
@@ -3985,7 +3707,6 @@ async function tryInlineStoreApis(html, url, fetchPage) {
     }
   }
 
-  // Detect Demandware / Salesforce Commerce Cloud (SFCC) store API
   const demandwareMatch = /\/on\/demandware\.store\/Sites-([a-zA-Z0-9_-]+)-Site\/([a-zA-Z_]+)\//i.exec(html);
   if (demandwareMatch) {
     const sfccSite = demandwareMatch[1];
@@ -4015,7 +3736,6 @@ async function tryInlineStoreApis(html, url, fetchPage) {
       );
       await Promise.allSettled(fetchPromises);
       if (storeIds.size > 0) {
-        // Demandware results are geo-filtered (lower bound). Also check about page for text count.
         let textCount = 0;
         const aboutPaths = ['/about-us.html', '/about-us', '/about', '/en-in/about-us.html', '/en/about-us'];
         try {
@@ -4031,7 +3751,6 @@ async function tryInlineStoreApis(html, url, fetchPage) {
     }
   }
 
-  // Detect external API subdomains (e.g., external.mamaearth.in/v1/external/storelocator/stores)
   if (siteRootDomain) {
     const externalApiRx = new RegExp('["\'](https?://external\\.' + siteRootDomain.replace('.', '\\.') + '[^"\']*(?:store|location)[^"\']*)["\']', 'gi');
     let m;
@@ -4046,13 +3765,11 @@ async function tryInlineStoreApis(html, url, fetchPage) {
     }
   }
 
-  // Also look for API paths referencing stores
   const storePathMatch = /["'](\/v\d\/stores?\/[^"']+)["']/i.exec(html);
   const storeApiPath = storePathMatch ? storePathMatch[1] : null;
 
   if (apiBaseUrls.size === 0 && !storeApiPath) return 0;
 
-  // Common store API paths to try
   const storePaths = storeApiPath
     ? [storeApiPath]
     : ['/v1/stores/public', '/v1/stores', '/api/stores', '/api/v1/stores', '/stores', '/api/store-locator'];
@@ -4072,7 +3789,6 @@ async function tryInlineStoreApis(html, url, fetchPage) {
     }
   }
 
-  // Also try store paths on the site's own origin
   if (storeApiPath) {
     let origin;
     try { origin = new URL(url.startsWith('http') ? url : 'https://' + url).origin; } catch {}
@@ -4102,11 +3818,9 @@ async function tryInlineStoreApis(html, url, fetchPage) {
 async function tryStoreLocatorApis(html, url, fetchPage) {
   if (!fetchPage) return 0;
 
-  // First try known third-party store locator widget APIs
   const thirdPartyCount = await tryThirdPartyStoreLocators(html, fetchPage);
   if (thirdPartyCount > 0) return thirdPartyCount;
 
-  // Try extracting API base URLs from JS and hitting store endpoints
   const inlineApiCount = await tryInlineStoreApis(html, url, fetchPage);
   if (inlineApiCount > 0) return inlineApiCount;
 
@@ -4153,13 +3867,11 @@ function normalizeApiData(respData) {
 }
 
 function extractCountFromApiResponse(data) {
-  // Handle XML responses (e.g., SAP Commerce OCC API with Accept: text/html)
   if (typeof data === 'string' && data.trimStart().startsWith('<?xml')) {
     const totalMatch = /<totalResults>(\d+)<\/totalResults>/i.exec(data);
     if (totalMatch) return parseInt(totalMatch[1], 10);
     const countMatch = /<total>(\d+)<\/total>/i.exec(data);
     if (countMatch) return parseInt(countMatch[1], 10);
-    // Count repeated store/location elements
     const storeElements = (data.match(/<stores>/gi) || data.match(/<location>/gi) || []).length;
     if (storeElements > 1) return storeElements;
     return 0;
@@ -4214,13 +3926,11 @@ function hasNegativeContext(text, matchIndex, matchLength) {
   const after = text.slice(matchIndex + matchLength, matchIndex + matchLength + 40).toLowerCase();
   const negBefore = /(?:since|established|founded|copyright|©|serving)\s*$/.test(before);
   const negAfter = /^\s*(?:products?|customers?|employees?|team members?|orders?|skus?|brands?|years?|crores?|lakhs?|users?|downloads?|reviews?|ratings?|pins?|styles?)/.test(after);
-  // Phone number context: digits or +/- immediately before the match (e.g. "+91 8452 887740 Store")
   const phoneBefore = /(?:\+?\d[\d\s\-().]{4,})\s*$/.test(before);
   return negBefore || negAfter || phoneBefore;
 }
 
 function extractStoreCount(html) {
-  // Also extract text from JSON-encoded HTML inside scripts (SSR/CMS content)
   const scriptTexts = [];
   html.replace(/<script[^>]*>([\s\S]*?)<\/script>/gi, (_, s) => {
     if (/\\u003[cCeE]/.test(s)) {
@@ -4252,9 +3962,7 @@ function extractStoreCount(html) {
     while ((m = rx.exec(text)) !== null) {
       const raw = m[1];
       let num = parseInt(raw.replace(/,/g, ''), 10);
-      // Reject phone-number-like sequences: 5+ raw digits without commas (e.g. 887740)
       if (raw.length >= 5 && !/,/.test(raw)) continue;
-      // "100+ stores" means > 100, bump by 1 to cross band boundary
       if (/\d\+/.test(m[0])) num = num + 1;
       if (num >= 2 && num < 100000 && !isLikelyYear(num) && !hasNegativeContext(text, m.index, m[0].length) && num > best) {
         best = num;
@@ -4262,8 +3970,6 @@ function extractStoreCount(html) {
     }
   }
 
-  // If no large headline count found, check for per-city "N stores" pattern and sum them.
-  // Pages like "Delhi - 4 stores, Mumbai - 8 stores, ..." list per-city counts.
   if (best <= 20) {
     const perCityRx = /(\d{1,2})\s+stores?\b/gi;
     let cm;
@@ -4299,7 +4005,6 @@ function getRootDomain(hostname) {
 }
 
 function getBrandName(hostname) {
-  // Extract brand name from hostname: "www.snitch.co.in" -> "snitch", "boat-lifestyle.com" -> "boat-lifestyle"
   const parts = hostname.replace(/^www\d*\./, '').split('.');
   return parts[0] || '';
 }
@@ -4313,15 +4018,12 @@ function findStoreLocatorLink(html, baseUrl) {
     baseBrand = getBrandName(parsed.hostname);
   } catch {}
 
-  // Check both HTML href attributes and JSON "url" values
-  // Collect all candidates and pick the best (shortest path = most direct)
   const candidates = [];
   const urlPatterns = [/href=["']([^"']+)["']/gi, /"url"\s*:\s*"([^"]+)"/gi];
   for (const urlRx of urlPatterns) {
     let m;
     while ((m = urlRx.exec(html)) !== null) {
       const href = m[1];
-      // Skip static assets (JS, CSS, images, fonts)
       if (/\.(js|css|png|jpg|jpeg|gif|svg|woff2?|ttf|eot|ico)(\?|$)/i.test(href)) continue;
       try {
         const resolved = new URL(href, baseUrl);
@@ -4340,32 +4042,23 @@ function findStoreLocatorLink(html, baseUrl) {
     }
   }
   if (candidates.length === 0) return null;
-  // Prefer shortest URL (most direct store page, avoids /stores/restaurant/ over /stores/)
   candidates.sort((a, b) => a.length - b.length);
   return candidates[0];
 }
 
-/**
- * Extract header, footer, and nav sections from HTML.
- * Falls back to first/last 15% of HTML if semantic tags not found.
- */
 function extractHeaderFooter(html) {
   const sections = [];
 
-  // Extract <header>...</header>
   const headerRx = /<header[\s>][\s\S]*?<\/header>/gi;
   let m;
   while ((m = headerRx.exec(html)) !== null) sections.push(m[0]);
 
-  // Extract <footer>...</footer>
   const footerRx = /<footer[\s>][\s\S]*?<\/footer>/gi;
   while ((m = footerRx.exec(html)) !== null) sections.push(m[0]);
 
-  // Extract <nav>...</nav>
   const navRx = /<nav[\s>][\s\S]*?<\/nav>/gi;
   while ((m = navRx.exec(html)) !== null) sections.push(m[0]);
 
-  // If no semantic tags found, use first 15% + last 15% of HTML as approximation
   if (sections.length === 0) {
     const len = html.length;
     const chunk = Math.max(5000, Math.floor(len * 0.15));
@@ -4376,18 +4069,12 @@ function extractHeaderFooter(html) {
   return sections.join('\n');
 }
 
-/**
- * Find store/location link only in header, footer, and nav sections.
- * Also matches anchor text like "Stores", "Find a Store", "Our Locations", etc.
- */
 function findStoreLocatorInHeaderFooter(html, baseUrl) {
   const headerFooterHtml = extractHeaderFooter(html);
 
-  // First try: look for store links via URL patterns (existing approach but header/footer only)
   const urlResult = findStoreLocatorLink(headerFooterHtml, baseUrl);
   if (urlResult) return urlResult;
 
-  // Second try: look for anchor text that mentions stores/locations
   let baseRoot = '';
   let baseBrand = '';
   try {
@@ -4432,7 +4119,6 @@ function countStoreElements(html) {
   const mapPins = (html.match(/(?:marker|pin|LatLng|latitude|lat)\s*[:"]\s*[\d.-]+/gi) || []).length;
   if (mapPins > 2) count = Math.max(count, Math.floor(mapPins / 2));
 
-  // Count directions links via unique URLs (deduped — most reliable: 1 unique URL = 1 store)
   const dirHrefSet = new Set();
   const dirHrefRx = /href=["']([^"']*(?:google\.com\/maps|maps\.google\.com|maps\.app\.goo\.gl|goo\.gl\/maps)[^"']*)["']/gi;
   let _dh;
@@ -4443,7 +4129,6 @@ function countStoreElements(html) {
     : (html.match(/(?:get\s*directions?|google\.com\/maps\?|maps\.google\.com|maps\.app\.goo\.gl|goo\.gl\/maps)/gi) || []).length;
   if (directionsLinks > 1) count = Math.max(count, directionsLinks);
 
-  // Count unique store names from BEM __name elements (deduped by text — most reliable)
   const storeNameElRx = /class=["'][^"']*(?:store|location|outlet|branch|shop)s?(?:[-_]{1,2})name[^"']*["'][^>]*>([^<]+)</gi;
   const uniqueNames = new Set();
   let _snm;
@@ -4452,37 +4137,29 @@ function countStoreElements(html) {
     if (n && n.length > 2 && n.length < 60) uniqueNames.add(n);
   }
   if (uniqueNames.size > 1) {
-    // Deduped names are most accurate — prefer over raw card counts
     count = Math.max(count, uniqueNames.size);
   } else if (directionsLinks <= 1) {
-    // Fall back to raw card element counting
     const storeCards = (html.match(/class=["'][^"']*(?:store|location|outlet|branch|dealer|showroom|shop)(?:[-_]{1,2})(?:card|item|listing|detail|box|tile|entry|block|row)[^"']*["']/gi) || []).length;
     if (storeCards > 1) count = Math.max(count, storeCards);
   }
 
-  // Only count pincode/zip patterns when they appear alongside address context (not standalone delivery pincodes)
   const addressKeywords = (html.match(/(?:address|street|road|lane|nagar|colony|sector|block)[\s\S]{0,200}?(?:pincode|pin\s*code|zip\s*code|postal\s*code)\s*[:\s]*\d{5,6}/gi) || []).length;
   if (addressKeywords > 1) count = Math.max(count, addressKeywords);
 
-  // Count phone number patterns only when they appear near store/address context
   const phoneWithContext = (html.match(/(?:store|outlet|branch|showroom|address|location)[\s\S]{0,300}?(?:\+91[\s-]?\d{10}|\+\d{1,3}[\s-]\d{3,4}[\s-]\d{3,4}[\s-]?\d{0,4})/gi) || []).length;
   if (phoneWithContext > 2) count = Math.max(count, phoneWithContext);
 
-  // Count data attributes that indicate store entries
   const dataAttrs = (html.match(/data-(?:store|location|outlet|branch|shop|dealer|showroom)[-_]?(?:id|index|name|slug)\s*=/gi) || []).length;
   if (dataAttrs > 1) count = Math.max(count, dataAttrs);
 
-  // Count Google Maps embed iframes (each iframe = likely 1 store)
   const mapEmbeds = (html.match(/(?:<iframe[^>]*google\.com\/maps[^>]*>|<iframe[^>]*maps\.google[^>]*>)/gi) || []).length;
   if (mapEmbeds > 1) count = Math.max(count, mapEmbeds);
 
-  // Count individual store page links (e.g. /pages/location-beverly-hills, /stores/nyc)
   const storePageLinks = new Set();
   const storePageRx = /href=["']([^"']*(?:\/(?:pages\/)?location[-/][^"']+|\/stores?\/[a-z][-a-z0-9]+))["']/gi;
   let spm;
   while ((spm = storePageRx.exec(html)) !== null) {
     const href = spm[1].split('?')[0].split('#')[0];
-    // Skip generic pages like /pages/locations (the listing page itself)
     if (!/locations?\/?$/.test(href)) storePageLinks.add(href);
   }
   if (storePageLinks.size > 1) count = Math.max(count, storePageLinks.size);
@@ -4490,21 +4167,10 @@ function countStoreElements(html) {
   return count;
 }
 
-/**
- * Count inline store/branch addresses listed directly on the page (typically in footer).
- * Many small brands list stores as address blocks without a dedicated store locator page.
- * Detects patterns like:
- *   - Headings: "Flagship Store", "Branch – Mumbai", "Our Store", "Showroom – Delhi"
- *   - Address blocks with Indian pincodes (6 digits) or international zip codes
- *   - Multiple phone numbers with store context
- *   - Google Maps embeds
- */
 function countInlineStoreAddresses(html) {
   if (!html) return 0;
 
-  // Focus on footer + last 30% of page (where store addresses typically appear)
   const footerHtml = extractHeaderFooter(html);
-  // Also grab the last 30% of the HTML as fallback for non-semantic markup
   const lastChunk = html.slice(-Math.max(10000, Math.floor(html.length * 0.3)));
   const searchHtml = footerHtml + '\n' + lastChunk;
   const searchText = searchHtml.replace(/<script[\s\S]*?<\/script>/gi, '')
@@ -4512,14 +4178,11 @@ function countInlineStoreAddresses(html) {
 
   let count = 0;
 
-  // Strategy 1: Count headings that indicate individual stores/branches
-  // Decode HTML entities first so "Branch &#8211; City" becomes "Branch – City"
   const decodedText = searchText.replace(/&#8211;/g, '–').replace(/&#8212;/g, '—')
     .replace(/&#x2013;/g, '–').replace(/&#x2014;/g, '—')
     .replace(/&ndash;/g, '–').replace(/&mdash;/g, '—')
     .replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ');
 
-  // Patterns: "Flagship Store", "Branch – City", "Showroom – Location", "Store – Name"
   const storeHeadingRx = /<(?:h[1-6]|strong|b|p|div|span)[^>]*>\s*(?:<[^>]+>\s*)*\s*((?:flagship|branch|showroom|outlet|store|head\s*office|corporate\s*office|registered\s*office|factory\s*outlet|experience\s*(?:center|centre)|retail\s*store|concept\s*store)(?:\s*[-–—:]\s*|\s+(?:in|at)\s+|\s*[-–—]\s*)[^<]{2,60})\s*(?:<\/[^>]+>\s*)*<\/(?:h[1-6]|strong|b|p|div|span)>/gi;
   const storeHeadings = new Set();
   let shm;
@@ -4530,7 +4193,6 @@ function countInlineStoreAddresses(html) {
     }
   }
 
-  // Also match standalone headings like just "Flagship Store", "Our Showroom", "Head Office"
   const standaloneHeadingRx = /<(?:h[1-6]|strong|b)[^>]*>\s*(?:<[^>]+>\s*)*((?:flagship\s+store|our\s+(?:store|showroom|outlet|branch)|head\s*office|corporate\s*office|registered\s*office|main\s+(?:store|branch|showroom)))\s*(?:<\/[^>]+>\s*)*<\/(?:h[1-6]|strong|b)>/gi;
   let stm;
   while ((stm = standaloneHeadingRx.exec(decodedText)) !== null) {
@@ -4540,18 +4202,14 @@ function countInlineStoreAddresses(html) {
 
   if (storeHeadings.size > 0) count = Math.max(count, storeHeadings.size);
 
-  // Strategy 2: Count distinct Indian pincodes (6-digit numbers) near address context
-  // Indian pincodes: 6 digits starting with 1-9, found near address words
   const addressContextRx = /(?:shop\s*(?:no\.?|number)?|floor|road|street|nagar|colony|sector|block|lane|chowk|marg|phase|plot|building|tower|mall|complex|house|gali|mohalla|bazar|bazaar|market|cross|layout|extension|enclave|vihar|puram|pur|gunj|ganj|wadi|peth|tola|para|basti)\s*[\s\S]{0,200}?\b(\d{6})\b/gi;
   const pincodes = new Set();
   let pcm;
   while ((pcm = addressContextRx.exec(searchText)) !== null) {
     const pin = pcm[1];
-    // Valid Indian pincodes: 1xxxxx to 8xxxxx
     if (/^[1-8]\d{5}$/.test(pin)) pincodes.add(pin);
   }
 
-  // Also try reverse: pincode followed by address context (less common but valid)
   const reversePincodeRx = /\b(\d{6})\b[\s\S]{0,100}?(?:mobile|phone|tel|email|contact)/gi;
   let rpcm;
   while ((rpcm = reversePincodeRx.exec(searchText)) !== null) {
@@ -4559,14 +4217,11 @@ function countInlineStoreAddresses(html) {
     if (/^[1-8]\d{5}$/.test(pin)) pincodes.add(pin);
   }
 
-  // Only count if we have multiple distinct pincodes (1 pincode = could be just HQ)
   if (pincodes.size > 1) count = Math.max(count, pincodes.size);
 
-  // Strategy 3: Count Google Maps embeds (each iframe = likely 1 store)
   const mapEmbeds = (searchText.match(/<iframe[^>]*(?:google\.com\/maps|maps\.google)[^>]*>/gi) || []).length;
   if (mapEmbeds > 1) count = Math.max(count, mapEmbeds);
 
-  // Strategy 4: Count unique Google Maps direction links
   const mapsLinkSet = new Set();
   const mapsLinkRx = /href=["']([^"']*(?:google\.com\/maps|maps\.google\.com|maps\.app\.goo\.gl|goo\.gl\/maps)[^"']*)["']/gi;
   let mlm;
@@ -4575,22 +4230,16 @@ function countInlineStoreAddresses(html) {
   }
   if (mapsLinkSet.size > 1) count = Math.max(count, mapsLinkSet.size);
 
-  // Strategy 5: Count <address> tags
   const addressTags = (searchText.match(/<address[\s\S]*?<\/address>/gi) || []).length;
   if (addressTags > 1) count = Math.max(count, addressTags);
 
-  // Strategy 6: Count phone numbers that appear near store/branch/address context
-  // Only count if multiple distinct phone numbers exist alongside address indicators
   const phoneNearStoreRx = /(?:store|branch|outlet|showroom|flagship|office|location)[\s\S]{0,500}?(?:mobile|phone|tel|call)[\s:]*\+?\d[\d\s-]{8,}/gi;
   const storePhones = (searchText.match(phoneNearStoreRx) || []).length;
-  // Also count reverse: phone after address-like text (with pincode)
   const phoneAfterAddressRx = /\b[1-8]\d{5}\b[\s\S]{0,200}?(?:mobile|phone|tel|call)[\s:]*\+?\d[\d\s-]{8,}/gi;
   const addrPhones = (searchText.match(phoneAfterAddressRx) || []).length;
   const totalStorePhones = Math.max(storePhones, addrPhones);
   if (totalStorePhones > 1) count = Math.max(count, totalStorePhones);
 
-  // Guard: if we only found 1, it's likely just the HQ/contact address — don't count as stores
-  // Exception: if we found exactly 1 store heading AND 1 pincode, it's a single physical store
   if (count === 0 && storeHeadings.size === 1 && pincodes.size >= 1) {
     count = 1;
   }
@@ -4608,7 +4257,6 @@ function countJsonArrayItems(html) {
       if (Array.isArray(arr) && arr.length > 1) {
         const sample = arr[0];
         const keys = Object.keys(sample).map(k => k.toLowerCase());
-        // Require exact key names that indicate store/location data — not substring matches
         const hasLocationKey = keys.some(k =>
           k === 'lat' || k === 'lng' || k === 'latitude' || k === 'longitude' ||
           k === 'address' || k === 'city' || k === 'store' || k === 'location' ||
@@ -4698,7 +4346,6 @@ const COUNTRY_MAP = {
   'VNM': 'Vietnam',
 };
 
-// ── ISO 3166-2 state/region maps ──────────────────────────────────────
 const INDIA_STATE_MAP = {
   'IN-AP': 'Andhra Pradesh', 'IN-AR': 'Arunachal Pradesh', 'IN-AS': 'Assam',
   'IN-BR': 'Bihar', 'IN-CT': 'Chhattisgarh', 'IN-GA': 'Goa',
@@ -4744,89 +4391,56 @@ const AU_STATE_MAP = {
 
 const ALL_STATE_MAPS = [INDIA_STATE_MAP, US_STATE_MAP, UK_REGION_MAP, AU_STATE_MAP];
 
-// All Indian states/UTs as a sorted list for filter options
 const INDIA_STATES = Object.values(INDIA_STATE_MAP).sort();
 
-// Major Indian cities → state mapping for automatic state derivation
 const INDIA_CITY_STATE = {
-  // Maharashtra
   'mumbai': 'Maharashtra', 'pune': 'Maharashtra', 'nagpur': 'Maharashtra', 'thane': 'Maharashtra',
   'nashik': 'Maharashtra', 'aurangabad': 'Maharashtra', 'solapur': 'Maharashtra', 'kolhapur': 'Maharashtra',
   'navi mumbai': 'Maharashtra', 'vasai-virar': 'Maharashtra', 'amravati': 'Maharashtra',
-  // Delhi
   'delhi': 'Delhi', 'new delhi': 'Delhi', 'noida': 'Uttar Pradesh', 'greater noida': 'Uttar Pradesh',
   'gurgaon': 'Haryana', 'gurugram': 'Haryana', 'faridabad': 'Haryana', 'ghaziabad': 'Uttar Pradesh',
-  // Karnataka
   'bangalore': 'Karnataka', 'bengaluru': 'Karnataka', 'mysore': 'Karnataka', 'mysuru': 'Karnataka',
   'hubli': 'Karnataka', 'mangalore': 'Karnataka', 'mangaluru': 'Karnataka', 'belgaum': 'Karnataka',
-  // Tamil Nadu
   'chennai': 'Tamil Nadu', 'coimbatore': 'Tamil Nadu', 'madurai': 'Tamil Nadu', 'tiruchirappalli': 'Tamil Nadu',
   'salem': 'Tamil Nadu', 'tirunelveli': 'Tamil Nadu', 'erode': 'Tamil Nadu', 'vellore': 'Tamil Nadu',
-  // Telangana
   'hyderabad': 'Telangana', 'secunderabad': 'Telangana', 'warangal': 'Telangana', 'karimnagar': 'Telangana',
-  // West Bengal
   'kolkata': 'West Bengal', 'howrah': 'West Bengal', 'durgapur': 'West Bengal', 'siliguri': 'West Bengal',
   'asansol': 'West Bengal',
-  // Gujarat
   'ahmedabad': 'Gujarat', 'surat': 'Gujarat', 'vadodara': 'Gujarat', 'rajkot': 'Gujarat',
   'gandhinagar': 'Gujarat', 'bhavnagar': 'Gujarat', 'jamnagar': 'Gujarat', 'junagadh': 'Gujarat',
-  // Rajasthan
   'jaipur': 'Rajasthan', 'jodhpur': 'Rajasthan', 'udaipur': 'Rajasthan', 'kota': 'Rajasthan',
   'ajmer': 'Rajasthan', 'bikaner': 'Rajasthan', 'bhilwara': 'Rajasthan',
-  // Uttar Pradesh
   'lucknow': 'Uttar Pradesh', 'kanpur': 'Uttar Pradesh', 'agra': 'Uttar Pradesh', 'varanasi': 'Uttar Pradesh',
   'prayagraj': 'Uttar Pradesh', 'allahabad': 'Uttar Pradesh', 'meerut': 'Uttar Pradesh', 'bareilly': 'Uttar Pradesh',
   'aligarh': 'Uttar Pradesh', 'moradabad': 'Uttar Pradesh', 'gorakhpur': 'Uttar Pradesh',
-  // Madhya Pradesh
   'bhopal': 'Madhya Pradesh', 'indore': 'Madhya Pradesh', 'jabalpur': 'Madhya Pradesh', 'gwalior': 'Madhya Pradesh',
   'ujjain': 'Madhya Pradesh', 'rewa': 'Madhya Pradesh',
-  // Bihar
   'patna': 'Bihar', 'gaya': 'Bihar', 'muzaffarpur': 'Bihar', 'bhagalpur': 'Bihar',
-  // Punjab
   'chandigarh': 'Chandigarh', 'ludhiana': 'Punjab', 'amritsar': 'Punjab', 'jalandhar': 'Punjab',
   'patiala': 'Punjab', 'bathinda': 'Punjab', 'mohali': 'Punjab',
-  // Haryana
   'ambala': 'Haryana', 'karnal': 'Haryana', 'panipat': 'Haryana', 'hisar': 'Haryana',
   'rohtak': 'Haryana', 'sonipat': 'Haryana',
-  // Kerala
   'kochi': 'Kerala', 'cochin': 'Kerala', 'thiruvananthapuram': 'Kerala', 'trivandrum': 'Kerala',
   'kozhikode': 'Kerala', 'calicut': 'Kerala', 'thrissur': 'Kerala', 'kollam': 'Kerala',
-  // Andhra Pradesh
   'visakhapatnam': 'Andhra Pradesh', 'vizag': 'Andhra Pradesh', 'vijayawada': 'Andhra Pradesh',
   'guntur': 'Andhra Pradesh', 'nellore': 'Andhra Pradesh', 'tirupati': 'Andhra Pradesh',
   'amaravati': 'Andhra Pradesh',
-  // Odisha
   'bhubaneswar': 'Odisha', 'cuttack': 'Odisha', 'rourkela': 'Odisha',
-  // Assam
   'guwahati': 'Assam', 'dibrugarh': 'Assam', 'silchar': 'Assam',
-  // Jharkhand
   'ranchi': 'Jharkhand', 'jamshedpur': 'Jharkhand', 'dhanbad': 'Jharkhand', 'bokaro': 'Jharkhand',
-  // Chhattisgarh
   'raipur': 'Chhattisgarh', 'bhilai': 'Chhattisgarh', 'bilaspur': 'Chhattisgarh',
-  // Uttarakhand
   'dehradun': 'Uttarakhand', 'haridwar': 'Uttarakhand', 'rishikesh': 'Uttarakhand',
   'nainital': 'Uttarakhand', 'haldwani': 'Uttarakhand',
-  // Goa
   'panaji': 'Goa', 'margao': 'Goa', 'vasco da gama': 'Goa',
-  // Himachal Pradesh
   'shimla': 'Himachal Pradesh', 'manali': 'Himachal Pradesh', 'dharamshala': 'Himachal Pradesh',
-  // Jammu & Kashmir
   'srinagar': 'Jammu & Kashmir', 'jammu': 'Jammu & Kashmir',
-  // Tripura
   'agartala': 'Tripura',
-  // Meghalaya
   'shillong': 'Meghalaya',
-  // Manipur
   'imphal': 'Manipur',
-  // Mizoram
   'aizawl': 'Mizoram',
-  // Nagaland
   'kohima': 'Nagaland', 'dimapur': 'Nagaland',
-  // Arunachal Pradesh
   'itanagar': 'Arunachal Pradesh',
-  // Sikkim
   'gangtok': 'Sikkim',
-  // Puducherry
   'pondicherry': 'Puducherry', 'puducherry': 'Puducherry',
 };
 
@@ -4838,23 +4452,13 @@ function normalizeStateCode(code) {
   return null;
 }
 
-// ── extractLocation: derive country, state, city from meta + JSON-LD ──
-
-/**
- * Validate that a value looks like a real city/state name, not a brand or junk.
- * Rejects: brand names ("Lifestyle Stores"), URLs, long strings, all-caps codes, etc.
- */
 function isValidLocationName(value) {
   if (!value || typeof value !== 'string') return false;
   const v = value.trim();
   if (v.length < 2 || v.length > 50) return false;
-  // Reject URLs
   if (/^https?:\/\//i.test(v)) return false;
-  // Reject if contains "store", "shop", "brand", "mart", "depot", "outlet", "online", "mall"
   if (/\b(?:stores?|shops?|brands?|marts?|depots?|outlets?|online|malls?|ltd|pvt|inc|llc|corp|limited|private|enterprises?|solutions?|services?|technologies?|industries?|group|locator|finder|shopping|centre|center)\b/i.test(v)) return false;
-  // Reject if it looks like a domain name
   if (/\.(com|in|org|net|io|co)\b/i.test(v)) return false;
-  // Reject if all uppercase and > 5 chars (likely a code or acronym, not a city)
   if (v.length > 5 && v === v.toUpperCase()) return false;
   return true;
 }
@@ -4864,7 +4468,6 @@ function extractLocation(metaMap, jsonLdAddressItems) {
   let state = null;
   let city = null;
 
-  // 1. geo.region meta tag — e.g. "IN-MH"
   const geoRegion = metaMap['geo.region'] || '';
   if (geoRegion) {
     const parts = geoRegion.split('-');
@@ -4876,24 +4479,19 @@ function extractLocation(metaMap, jsonLdAddressItems) {
     }
   }
 
-  // 2. geo.placename → city
   const geoPlace = metaMap['geo.placename'] || '';
   if (geoPlace && !city && isValidLocationName(geoPlace)) city = geoPlace.trim();
 
-  // 3. Direct meta tags
   if (metaMap['city'] && !city && isValidLocationName(metaMap['city'])) city = metaMap['city'].trim();
   if (metaMap['state'] && !state && isValidLocationName(metaMap['state'])) state = metaMap['state'].trim();
   if (metaMap['country'] && !country) country = normalizeCountry(metaMap['country']);
 
-  // 4. OG business tags
   if (metaMap['business:contact_data:locality'] && !city && isValidLocationName(metaMap['business:contact_data:locality'])) city = metaMap['business:contact_data:locality'].trim();
   if (metaMap['business:contact_data:region'] && !state && isValidLocationName(metaMap['business:contact_data:region'])) state = metaMap['business:contact_data:region'].trim();
   if (metaMap['business:contact_data:country_name'] && !country) country = normalizeCountry(metaMap['business:contact_data:country_name']);
 
-  // 5. og:country-name
   if (metaMap['og:country-name'] && !country) country = normalizeCountry(metaMap['og:country-name']);
 
-  // 6. location meta tag — "City, State, Country"
   const locMeta = metaMap['location'] || '';
   if (locMeta) {
     const locParts = locMeta.split(',').map(s => s.trim()).filter(Boolean);
@@ -4907,7 +4505,6 @@ function extractLocation(metaMap, jsonLdAddressItems) {
     }
   }
 
-  // 7. JSON-LD addresses
   if (Array.isArray(jsonLdAddressItems)) {
     for (const addr of jsonLdAddressItems) {
       if (addr.addressLocality && !city && isValidLocationName(addr.addressLocality)) city = addr.addressLocality.trim();
@@ -4916,14 +4513,12 @@ function extractLocation(metaMap, jsonLdAddressItems) {
     }
   }
 
-  // 8. Extract city from title/description by matching known Indian city names
   if (!city) {
     const textToSearch = [
       metaMap['og:title'] || '', metaMap['title'] || '',
       metaMap['description'] || '', metaMap['og:description'] || '',
     ].join(' ').toLowerCase();
     if (textToSearch.length > 5) {
-      // Check for "in <city>" pattern first, then standalone city names
       for (const [cityName] of Object.entries(INDIA_CITY_STATE)) {
         const rx = new RegExp(`\\bin\\s+${cityName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
         if (rx.test(textToSearch)) {
@@ -4934,7 +4529,6 @@ function extractLocation(metaMap, jsonLdAddressItems) {
     }
   }
 
-  // Auto-derive state from city for Indian brands using city→state mapping
   if (city && !state) {
     const cityLower = city.toLowerCase().trim();
     if (INDIA_CITY_STATE[cityLower]) {
@@ -4945,9 +4539,6 @@ function extractLocation(metaMap, jsonLdAddressItems) {
 
   return { country: country || null, state: state || null, city: city || null };
 }
-
-// ── Business Model Detection ──────────────────────────────────────────────
-// Classifies brands as: Pure D2C, Omnichannel, D2C + Marketplace, D2C + B2B
 
 const MARKETPLACE_DOMAINS = [
   'amazon.com', 'amazon.in', 'amazon.co.uk', 'amazon.de', 'amazon.fr', 'amazon.ca', 'amazon.com.au',
@@ -4994,7 +4585,6 @@ const MARKETPLACE_LINK_RE = new RegExp(MARKETPLACE_LINK_TEXTS.join('|'), 'i');
 function detectBusinessModel(html, url, offlineStores, technologies) {
   const hasOfflineStores = offlineStores && offlineStores !== 'Online' && offlineStores !== 'Unknown';
 
-  // Check for ecommerce platform (must have a shop to be D2C)
   const techNames = (technologies || []).map(t => t.name?.toLowerCase() || '');
   const techCats = (technologies || []).map(t => t.category?.toLowerCase() || '');
   const hasEcommerce = techCats.some(c => c.includes('ecommerce') || c.includes('e-commerce')) ||
@@ -5002,29 +4592,23 @@ function detectBusinessModel(html, url, offlineStores, technologies) {
       'shopware', 'saleor', 'medusa', 'commercetools', 'vtex', 'nuvemshop',
       'razorpay', 'stripe', 'paypal', 'payu', 'cashfree', 'instamojo'].includes(n));
 
-  // Parse HTML for signals
   const bodyText = (html || '').replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<style[\s\S]*?<\/style>/gi, '')
     .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 15000).toLowerCase();
 
-  // Extract all href values from HTML
   const hrefMatches = (html || '').match(/href=["']([^"']+)["']/gi) || [];
   const allHrefs = hrefMatches.map(h => h.replace(/href=["']/i, '').replace(/["']$/, '')).join(' ');
 
-  // Marketplace signals
   const hasMarketplaceLinks = MARKETPLACE_RE.test(allHrefs);
   const hasMarketplaceText = MARKETPLACE_LINK_RE.test(bodyText);
   const hasMarketplace = hasMarketplaceLinks || hasMarketplaceText;
 
-  // B2B signals
   const hasB2B = B2B_RE.test(bodyText);
 
-  // Footer/nav links often have "Available on Amazon" etc.
   const navFooter = ((html || '').match(/<(?:nav|footer)[\s\S]*?<\/(?:nav|footer)>/gi) || [])
     .join(' ').toLowerCase();
   const hasMarketplaceInNav = MARKETPLACE_RE.test(navFooter) || MARKETPLACE_LINK_RE.test(navFooter);
 
-  // Determine business model
   if (hasOfflineStores && hasMarketplace) return 'Omnichannel';
   if (hasOfflineStores && hasB2B) return 'Omnichannel';
   if (hasOfflineStores) return 'Omnichannel';
@@ -5036,39 +4620,31 @@ function detectBusinessModel(html, url, offlineStores, technologies) {
   return null;
 }
 
-/* ── D2C-eligible categories (consumer-facing brands that belong in the dashboard) ──
- * Includes: physical product D2C, consumer subscriptions, consumer marketplaces,
- * consumer fintech, consumer services — anything that sells directly to individuals.
- * Excludes: pure B2B (enterprise SaaS, consulting), government, NGOs, pure infra.
- */
 const D2C_ELIGIBLE_CATEGORIES = new Set([
-  // Physical product D2C
   'Fashion & Apparel', 'Beauty & Personal Care', 'Jewelry', 'Electronics & Tech',
   'Food & Beverage', 'Health & Wellness', 'Home & Living', 'Baby & Kids',
   'Pet Products', 'Sports & Outdoor', 'Grocery & Supermarket', 'FMCG',
   'Office & Stationery', 'Ecommerce/Retail', 'Alcohol & Tobacco', 'Art & Collectibles', 'Gifting',
   'Automotive', 'Pharmacy & Optical', 'Luxury & Premium Goods',
   'Handicrafts & Artisanal Goods', 'Leather & Hide Products',
-  // Consumer services & subscriptions
   'Fitness & Gym', 'Salon & Spa', 'Restaurant & Hospitality', 'Food Delivery',
   'Rental & Subscription Services', 'Wedding & Events', 'Dental & Oral Care',
   'Cleaning & Sanitation Services', 'Personal & Domestic Services',
   'Photography & Videography', 'Music & Audio', 'Wellness Tourism & Retreats',
   'Amusement & Entertainment Venues',
-  // Consumer digital & subscriptions (D2C to individuals)
-  'Betting & Fantasy Sports',     // Dream11, FanDuel, Bet365
-  'Dating & Matchmaking',         // Tinder, Bumble, Shaadi
-  'EdTech',                       // Byju's, Coursera, Duolingo
-  'FinTech',                      // Robinhood, PhonePe, Cash App
-  'Health & Wellness Services',   // Headspace, Calm, Cult.fit
-  'Media & Entertainment',        // Netflix, Spotify, Disney+
-  'Social Media & Platforms',     // YouTube Premium, X Premium
-  'Travel & Ticketing',           // MakeMyTrip, Booking.com
-  'News & Media',                 // NYT, The Athletic
-  'Home Services',                // Urban Company, Thumbtack
-  'Classifieds & Listings',       // OLX, Craigslist
-  'Transportation & Mobility',    // Uber, Ola
-  'Insurance',                    // Acko, Lemonade — D2C insurance
+  'Betting & Fantasy Sports',
+  'Dating & Matchmaking',
+  'EdTech',
+  'FinTech',
+  'Health & Wellness Services',
+  'Media & Entertainment',
+  'Social Media & Platforms',
+  'Travel & Ticketing',
+  'News & Media',
+  'Home Services',
+  'Classifieds & Listings',
+  'Transportation & Mobility',
+  'Insurance',
 ]);
 
 async function extractCompanyMeta({ url, html, headers, metaMap, technologies, fetchPage, browserFetch, forceRefresh, metaOnly = false }) {
@@ -5082,7 +4658,6 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
   const quickFetch = fetchPage ? (fetchUrl) => {
     return Promise.race([
       fetchPage(fetchUrl).catch(err => {
-        // On 403/503 (bot protection), fall back to browser fetch
         if (browserFetch && [403, 503].includes(err.response?.status)) {
           return browserFetch(fetchUrl).then(r => ({ data: r.html || '', headers: r.headers || {} }));
         }
@@ -5092,14 +4667,12 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
     ]);
   } : null;
 
-  // Check known brand database (highest priority)
   const knownBrand = lookupKnownBrand(normalizedDomain);
 
   try {
     const db = await getDb();
     const cached = await db.collection('company_meta').findOne({ normalizedDomain });
 
-    // If known brand exists and DB has wrong/missing data, fix DB immediately
     if (knownBrand && cached) {
       const needsCategoryFix = !cached.category || cached.category === 'Unknown' || cached.category !== knownBrand.category;
       const needsStoreFix = knownBrand.stores && cached.offlineStores !== knownBrand.stores
@@ -5117,22 +4690,17 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
           { normalizedDomain },
           { $set: fixFields }
         ).catch(() => {});
-        // Merge fix into cached object so the return below is correct
         Object.assign(cached, fixFields);
       }
     }
 
-    // Only trust cache entries written after classification improvements
     const CACHE_CUTOFF = new Date('2026-03-16T00:00:00Z');
     const cacheIsFresh = cached?.updatedAt && new Date(cached.updatedAt) > CACHE_CUTOFF;
 
     if (!forceRefresh && cached && cached.expiresAt && new Date(cached.expiresAt) > new Date() && cacheIsFresh) {
-      // If category is still Unknown after known-brand fix, skip cache — force re-analysis
       const cachedCategory = knownBrand?.category || cached.overrides?.category || cached.category;
       if (cachedCategory === 'Unknown' || !cachedCategory) {
-        // Don't use cache — fall through to re-analyze with keywords
       } else {
-        // Skip cache if store data or category is unreliable — force re-analysis
         const storeSource = cached.storeConfidence?.source;
         const isStoreDataWeak = storeSource === 'header_footer_link' || storeSource === 'timeout'
           || storeSource === 'known_brand' || storeSource === 'text_extraction'
@@ -5171,7 +4739,6 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
     techHints
   );
 
-  // Extract granular location (country, state, city)
   const location = extractLocation(metaMap || {}, jsonLd.addressItems || []);
   if (location.country && (!region || region === 'Global' || region === 'Unknown')) {
     region = location.country;
@@ -5179,8 +4746,6 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
   let state = location.state || jsonLd.state || null;
   let city = location.city || jsonLd.city || null;
 
-  // ── Refine region granularity: city-level vs country-level vs Global ──
-  // Only use title, description, and header/footer for scope signals (not full body which has marketing copy)
   const titleDesc = [
     metaMap?.['og:title'] || '', metaMap?.['title'] || '',
     metaMap?.['description'] || '', metaMap?.['og:description'] || '',
@@ -5190,12 +4755,9 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
     .replace(/<[^>]+>/g, ' ').toLowerCase().slice(0, 20000);
   const scopeText = titleDesc + ' ' + headerFooterText;
 
-  // Signals that the brand is national-level (pan-country)
   const NATIONAL_SIGNALS = /\b(?:pan[\s-]?india|across\s+india|all\s+over\s+india|india[\s-]?wide|across\s+the\s+country|stores?\s+(?:in|across)\s+\d{2,}\s+cit(?:y|ies)|(?:100|200|300|500|1000)\+?\s+(?:stores?|outlets?|locations?|cities?)|deliver(?:y|ing)?\s+(?:across|all\s+over)\s+india)\b/i;
-  // Signals that the brand is global (multi-country)
   const GLOBAL_SIGNALS = /\b(?:(?:across|in)\s+\d{2,}\s+countr(?:y|ies)|global\s+(?:presence|reach|operations?))\b/i;
 
-  // Count how many distinct Indian cities/states are mentioned in title/description
   let citiesMentioned = 0;
   if (city && region && /india/i.test(region)) {
     const cityNames = Object.keys(INDIA_CITY_STATE);
@@ -5209,14 +4771,10 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
     citiesMentioned = mentionedStates.size;
   }
 
-  // Refine region based on scope
   if (GLOBAL_SIGNALS.test(scopeText)) {
     region = 'Global';
   }
-  // Otherwise region stays as country name (India, US, etc.)
-  // City-level granularity is stored in the city field, not region
 
-  // Try to resolve category from direct meta tag declaration (e.g. <meta name="category" content="Fashion">)
   let metaDirectCategory = null;
   if (metaResults.metaCategory) {
     const mc = metaResults.metaCategory.toLowerCase();
@@ -5276,7 +4834,6 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
       if (sc > 0) subScores[sub] = sc;
       if (sc > bestScore) { bestScore = sc; bestSub = sub; }
     }
-    // Only assign a subcategory if one clearly dominates
     const scoredSubs = Object.values(subScores).filter(s => s > 0);
     const secondBest = scoredSubs.sort((a, b) => b - a)[1] || 0;
     if (bestSub && bestScore >= secondBest * 1.5) {
@@ -5284,8 +4841,6 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
     }
   }
 
-  // If category is Ecommerce but subcategory is still General, try to determine
-  // the actual product niche from page content across all known product categories
   if (subCategory === 'General' && (category === 'Ecommerce/Retail' || techHints.category === 'Ecommerce/Retail')) {
     const titleText = ((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || [])[1] || '').toLowerCase();
     const descText = ((/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i.exec(html) || [])[1] || '').toLowerCase();
@@ -5298,11 +4853,9 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
         .replace(/<style[\s\S]*?<\/style>/gi, '')
         .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 8000).toLowerCase();
     }
-    // Extract nav text for product category hints
     const navText2 = (html.match(/<nav[\s\S]*?<\/nav>/gi) || [])
       .join(' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 2000).toLowerCase();
 
-    // Map product keywords to specific subcategories
     const PRODUCT_SUBCATEGORIES = [
       { sub: 'Fashion & Apparel',    kws: ['clothing', 'apparel', 'fashion', 'dress', 'kurta', 'tshirt', 't-shirt', 'shirt', 'hoodie', 'jacket', 'menswear', 'womenswear', 'outfit', 'garment', 'trouser', 'jeans'] },
       { sub: 'Shoes & Sneakers',     kws: ['shoe', 'shoes', 'sneaker', 'sneakers', 'footwear', 'sandal', 'boot', 'loafer', 'slipper'] },
@@ -5346,10 +4899,6 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
     }
   }
 
-  // ── AI classification (Gemini) — correct weak/vague keyword results ──
-  // Runs whenever the keyword classifier is unsure: category missing/Unknown,
-  // low confidence, or a vague subcategory. Confident keyword results are left
-  // untouched, so this only fixes the cases that were previously wrong/vague.
   let aiBusinessModel = null;
   let aiRegion = null;
   let aiBrandName = null;
@@ -5360,54 +4909,30 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
 
     try {
       const { classifyWithAI } = require('./aiClassifier');
-      // Always consult AI (Gemini) for non-known brands. It reads real page
-      // context + brand knowledge and is the most reliable category signal, so it
-      // corrects keyword false positives — e.g. a luxury-fashion store that the
-      // keyword scorer confidently mis-scores as "Media & Entertainment".
-      // We deliberately do NOT lock the keyword category: the whole point is to
-      // let AI override a confidently-wrong one. Keyword confidence being 'high'
-      // is not trustworthy on its own (that is exactly how the bug happened).
-      // NOTE: we deliberately do NOT pass the keyword guess as a hint. Doing so
-      // anchors Gemini to a confidently-wrong keyword category (e.g. a food
-      // *packaging* supplier that the keyword scorer calls "Food & Beverage").
-      // Gemini classifies more accurately from the page content on its own.
       const aiResult = await classifyWithAI(normalizedDomain, html || '', {
         categories: Object.keys(INDUSTRY_KEYWORDS),
       });
       if (aiResult && aiResult.category) {
         const aiCat = aiResult.category;
         const categoryChanged = aiCat !== category;
-        // Only guard against AI *downgrading* a specific keyword category to the
-        // generic "Ecommerce/Retail" bucket; otherwise AI wins.
         const wouldDowngrade = aiCat === 'Ecommerce/Retail' && !catMissing && category !== 'Ecommerce/Retail';
         const adoptedNewCategory = categoryChanged && !wouldDowngrade;
         if (!wouldDowngrade) {
           category = aiCat;
           if (categoryChanged || kwConfidence === 'low') keywords.categoryConfidence = 'medium';
         }
-        // Take AI's subcategory when the old one was vague OR the category just
-        // changed (a sub from the old/wrong category is now stale).
         if ((subVague || adoptedNewCategory) && aiResult.subCategory && aiResult.subCategory !== 'General') {
           subCategory = aiResult.subCategory;
         }
-        // Gemini's business-model read is the best signal we have — use it.
         if (aiResult.businessModel) aiBusinessModel = aiResult.businessModel;
-        // Gemini reasoned over the page's currency/address/phone signals — treat
-        // its region as authoritative (falls back to the heuristic below if null).
         if (aiResult.region) aiRegion = aiResult.region;
-        // Proper display name (already cleaned of domains/URLs in the classifier).
         if (aiResult.brandName) aiBrandName = aiResult.brandName;
       }
     } catch {}
   }
 
-  // Gemini's region wins over the heuristic detector (it read the same currency/
-  // address/phone signals, but with better precedence + brand knowledge). Keep
-  // the finer state/city granularity from extractLocation.
   if (aiRegion) region = aiRegion;
 
-  // ── Kick off app-presence detection NOW so it runs in parallel with the
-  // (slow) offline-store scrape below, instead of sequentially after it. ──
   const { detectAppPresenceFromHTML, detectAppPresence } = require('./appPresence');
   let appDetection = detectAppPresenceFromHTML(html);
   const needFullAppScan = ['No App', 'iOS Only', 'Android Only'].includes(appDetection.appPresence);
@@ -5422,13 +4947,11 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
   let storeRawCount = 0;
   let storeConfidence = null;
 
-  /** Estimate a midpoint count from a store band string */
   function estimateCountFromBand(band) {
     const BAND_MIDPOINTS = { '1-10': 5, '11-20': 15, '21-50': 35, '10-50': 30, '50-100': 75, '51-100': 75, '100-500': 250, '100+': 150, '500+': 750 };
     return BAND_MIDPOINTS[band] || 0;
   }
 
-  // Priority 1: Known brand — always trust over scraping
   if (knownBrand?.onlineOnly) {
     offlineStores = 'Online';
     storeConfidence = { score: 100, tier: 'high', source: 'known_brand', flags: [] };
@@ -5437,7 +4960,6 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
     storeRawCount = knownBrand.storeCount || 0;
     storeConfidence = { score: knownBrand.storeCount ? 95 : 90, tier: 'high', source: 'known_brand', flags: [] };
   }
-  // Priority 2: Category-based online-only detection
   else {
     const noStoreBizTypes = ['FinTech', 'EdTech', 'Insurance', 'Telecom', 'Media & Entertainment', 'News & Media', 'Health & Wellness Services', 'Food Delivery', 'Transportation & Mobility', 'Transportation', 'Real Estate', 'SaaS', 'Cloud Services', 'NGO & Non-Profit', 'Professional Services', 'Social Media & Platforms', 'Gaming & Esports', 'Betting & Fantasy Sports', 'Dating & Matchmaking', 'Web Hosting & Domains', 'Classifieds & Listings', 'Government & Public Sector'];
     const onlineOnlySubCategories = ['Marketplace', 'Social Commerce', 'Fashion Marketplace', 'Online Grocery', 'Quick Commerce', 'Food Delivery', 'Ride-Hailing', 'Online Pharmacy', 'Telemedicine', 'Property Listing', 'Rental Platform', 'Travel Booking', 'Vacation Rentals', 'Digital Payments', 'Payment Gateway', 'Investment Platform', 'Stock Trading', 'Insurance Marketplace', 'Fitness App', 'Online Tutoring', 'Test Prep', 'K-12 Learning', 'Higher Education', 'Professional Courses', 'Coding for Kids', 'Credit & Rewards', 'Car Research', 'Farm Fresh Dairy', 'Fresh Meat & Seafood'];
@@ -5445,11 +4967,9 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
       offlineStores = 'Online';
       storeConfidence = { score: 100, tier: 'high', source: 'category_rule', flags: [] };
     }
-    // metaOnly (Category Finder): skip the slow store-locator scrape entirely.
     else if (metaOnly) {
       offlineStores = 'Unknown';
     }
-    // Priority 3: Active scraping — check header/footer for store link, follow it, count locations
     else {
       try {
         const timeoutFallback = { band: 'Online', rawCount: 0, source: 'timeout', locatorPageExists: false };
@@ -5458,15 +4978,11 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
           new Promise(resolve => setTimeout(() => resolve(timeoutFallback), 5000)),
         ]);
 
-        // Handle both old string returns and new object returns
         if (typeof storeResult === 'string') {
           offlineStores = storeResult;
         } else {
           storeRawCount = storeResult.rawCount || 0;
 
-          // text_extraction is the weakest source — regex on page text.
-          // If it returns a very low count (1-4), it might be a false positive (phone number, address).
-          // Trust counts of 5+ from text extraction.
           const source = storeResult.source;
           if (source === 'text_extraction' && storeRawCount < 5) {
             offlineStores = storeRawCount > 0 ? 'Unknown' : 'Online';
@@ -5475,7 +4991,6 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
             offlineStores = storeResult.band;
           }
 
-          // Calculate confidence score
           storeConfidence = calculateStoreConfidence({
             source,
             storeCount: storeRawCount,
@@ -5494,7 +5009,6 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
     }
   }
 
-  // Fallback: if scraping found no stores but known brand has store data, use it as fallback
   if (knownBrand?.stores && (!offlineStores || offlineStores === 'Online' || offlineStores === 'Unknown')) {
     offlineStores = knownBrand.stores;
     if (!storeRawCount) storeRawCount = knownBrand.storeCount || 0;
@@ -5503,52 +5017,34 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
     }
   }
 
-  // storeRawCount stays 0 if no real count was found — don't estimate
-
-  // Apply known brand region if available and not already set
   if (knownBrand?.region && (!region || region === 'Unknown')) {
     region = knownBrand.region;
   }
 
-  // ── Business Model Detection ──
-  // Ground truth first: if we actually detected the brand's own physical retail
-  // stores, it is Omnichannel — that outranks any model read (a brand with
-  // stores is omnichannel even if Gemini/keywords only saw the online shop).
   const hasPhysicalStores = offlineStores && offlineStores !== 'Online' && offlineStores !== 'Unknown';
   let businessModel;
   if (hasPhysicalStores) {
     businessModel = 'Omnichannel';
   } else {
-    // No confirmed stores → trust Gemini's read (it reasoned over marketplace /
-    // B2B / store signals), then the deterministic detector, then Pure D2C.
     businessModel = aiBusinessModel || detectBusinessModel(html, url, offlineStores, technologies) || 'Pure D2C';
   }
 
-  // Classification confidence — 'high' for known brands, otherwise from keyword analysis
   const categoryConfidence = knownBrand ? 'high' : (keywords.categoryConfidence || 'low');
 
-  // Resolve app presence — the full domain scan (if needed) was kicked off in
-  // parallel with the store scrape above, so this await usually returns instantly.
   const fullScan = await appScanPromise;
   if (fullScan && (fullScan.appPresence === 'Both iOS & Android' ||
       (fullScan.appPresence !== 'No App' && appDetection.appPresence === 'No App'))) {
     appDetection = fullScan;
   }
 
-  // Brand display name: prefer a CLEAN og:site_name (the brand's own declared
-  // name), but reject values that just leaked the domain (e.g. "zoak.co.in").
-  // Fall back to Gemini's proper name (e.g. "AVT Naturals"), else null so the UI
-  // prettifies the domain.
   const ogSiteName = (metaResults.ogSiteName || '').trim();
   const ogIsDomainLike = ogSiteName && !/\s/.test(ogSiteName) && /\.[a-z]{2,4}(\.[a-z]{2,4})?$/i.test(ogSiteName);
   const cleanOgSiteName = (ogSiteName && !ogIsDomainLike) ? ogSiteName : '';
-  // Strip trailing/leading separator junk (e.g. "3i Infotech |") from whichever name we use.
   const brandName = (cleanOgSiteName || aiBrandName || '')
     .replace(/^[\s|\-–—·:»«/]+/, '').replace(/[\s|\-–—·:»«/]+$/, '').trim() || null;
   const result = { category, subCategory, region, state, city, offlineStores, storeRawCount, businessModel, categoryConfidence, appPresence: appDetection.appPresence, iosAppUrl: appDetection.iosUrl, androidAppUrl: appDetection.androidUrl, brandName };
   if (storeConfidence) result.storeConfidence = storeConfidence;
 
-  // Check Non-D2C status BEFORE the try block so it's accessible everywhere
   let isNonD2C = false;
   let nonD2CReason = '';
 
@@ -5557,10 +5053,8 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
-    // Check for existing overrides and apply them — but KNOWN_BRANDS always wins
     const existing = await db.collection('company_meta').findOne({ normalizedDomain });
     if (existing?.overrides) {
-      // Only apply DB overrides for fields NOT already set by knownBrand
       if (existing.overrides.region && !knownBrand?.region) result.region = existing.overrides.region;
       if (existing.overrides.offlineStores && !knownBrand?.stores && !knownBrand?.onlineOnly) {
         result.offlineStores = existing.overrides.offlineStores;
@@ -5570,7 +5064,6 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
       if (existing.overrides.subCategory && !knownBrand?.subCategory) result.subCategory = existing.overrides.subCategory;
     }
 
-    // Enrich confidence with previous scan data for temporal consistency
     if (existing && storeConfidence && !existing.overrides?.offlineStores) {
       const prevConfidence = calculateStoreConfidence({
         source: storeConfidence.source,
@@ -5586,11 +5079,8 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
       result.storeConfidence = prevConfidence;
     }
 
-    // Non-D2C flagging removed — every site gets a real category + sub-category
-    // (never "Not Required" / "Non D2C Brand"). Keep isNonD2C false always.
     isNonD2C = false;
 
-    // Build the $set fields — Non-D2C keeps category, D2C writes scan result
     const setFields = {
       normalizedDomain,
       region: result.region,
@@ -5612,37 +5102,24 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
     };
 
     if (isNonD2C) {
-      // Non-D2C: preserve category, clear business model, keep stores as Online
       setFields.category = 'Not Required';
       setFields.subCategory = 'Non D2C Brand';
       setFields.categoryConfidence = 'high';
       setFields.businessModel = null;
       setFields.offlineStores = 'Online';
     } else {
-      // Normal D2C: write everything from scan result
       setFields.category = result.category;
       setFields.subCategory = result.subCategory;
       setFields.categoryConfidence = result.categoryConfidence || 'low';
       setFields.businessModel = result.businessModel || null;
       setFields.offlineStores = result.offlineStores;
 
-      // Auto-compute Harvin Score v1 (signal-based scoring)
       try {
-        /**
-         * Scoring that lives in the scanner's original home, not here.
-         *
-         * Already inside a try/catch — the scan is meant to carry on without it — but the
-         * bundler resolves the path while compiling, long before that catch exists, and a
-         * file that does not exist in this repo failed the whole build. The escape hatch
-         * emits a plain require that runs when the line does, so an absent module becomes
-         * a skipped optional step rather than a broken build.
-         */
         const req = typeof __non_webpack_require__ === 'function' ? __non_webpack_require__ : require;
         const { computeHarvinScore } = req('../scoring/harvinScore');
         const sixMonthsAgo = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000);
         const techNames = Array.isArray(technologies) ? technologies.map(t => t.name || t) : [];
 
-        // Fetch signals + tech changes for this domain in parallel
         const [domainSignals, techCacheDoc, marketNews] = await Promise.all([
           db.collection('signals').find({
             domain: normalizedDomain,
@@ -5664,7 +5141,6 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
           }).toArray(),
         ]);
 
-        // Convert market_news to signal format
         const allSignals = [
           ...domainSignals,
           ...marketNews.map(n => ({
@@ -5697,7 +5173,6 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
         setFields.harvinMaturity = hsResult.maturity;
         setFields.harvinScoreUpdatedAt = new Date();
       } catch (scoreErr) {
-        // Fallback: keep existing score if v1 scoring fails
         if (existing?.harvinScore) setFields.harvinScore = existing.harvinScore;
       }
     }
@@ -5712,7 +5187,6 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
     );
   } catch {}
 
-  // Override result for Non-D2C brands so the API response is correct
   if (isNonD2C) {
     result.category = 'Not Required';
     result.subCategory = 'Non D2C Brand';
@@ -5725,8 +5199,6 @@ async function extractCompanyMeta({ url, html, headers, metaMap, technologies, f
   return result;
 }
 
-/* ── City alias normalization ──────────────────────────────────────────── */
-// Maps alternate / legacy / misspelled city names to canonical form.
 const CITY_ALIASES = {
   'bengaluru': 'Bangalore',
   'bangalore': 'Bangalore',
@@ -5792,36 +5264,17 @@ const CITY_ALIASES = {
   'vadodara': 'Vadodara',
 };
 
-/**
- * Normalize a city name to its canonical form.
- * Handles case, aliases, and trims whitespace.
- */
 function normalizeCity(city) {
   if (!city || typeof city !== 'string') return null;
   const trimmed = city.trim();
   if (!trimmed) return null;
   const lower = trimmed.toLowerCase();
-  // Check alias map
   if (CITY_ALIASES[lower]) return CITY_ALIASES[lower];
-  // Check if it's a known Indian city (use proper casing)
   if (INDIA_CITY_STATE[lower]) return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
-  // Return as-is with title case if short enough to be a real city
   if (trimmed.length > 50) return null;
   return trimmed;
 }
 
-/**
- * Determine smart display location based on brand scope.
- * Rules:
- *   - If brand is global (region != specific country) → "Global"
- *   - If brand has wide store presence (21+ stores) → country only (e.g. "India")
- *   - If brand is online-only with no city/state → country only
- *   - If city is actually a state/country name → ignore it
- *   - If brand has state but no city, small store count → "State, Country"
- *   - If brand has city, small store count → "City, State"
- *
- * @returns {{ displayLocation: string, locationLevel: string }}
- */
 const VALID_COUNTRIES = new Set([
   'India', 'US', 'UK', 'Australia', 'Germany', 'France', 'Canada', 'Japan',
   'South Korea', 'Brazil', 'Mexico', 'Italy', 'Spain', 'Netherlands', 'Sweden',
@@ -5836,27 +5289,21 @@ const VALID_COUNTRIES = new Set([
 function formatDisplayLocation({ region, state, city, offlineStores }) {
   let r = (typeof region === 'string' && region) ? region : 'Global';
 
-  // Normalize city
   let c = normalizeCity(city);
   let s = (typeof state === 'string' && state) ? state.trim() : null;
 
-  // If region is not a valid country, try to fix it
   if (!VALID_COUNTRIES.has(r)) {
     const rLower = r.toLowerCase().trim();
-    // Region is actually a known Indian city
     if (INDIA_CITY_STATE[rLower]) {
       if (!c) c = normalizeCity(r);
       s = s || INDIA_CITY_STATE[rLower];
       r = 'India';
     }
-    // Region is an Indian state
     else if (INDIA_STATES.includes(r)) {
       s = s || r;
       r = 'India';
     }
-    // Unknown region — likely Indian (most of our data)
     else {
-      // If state hints at India, set region to India
       if (s && (INDIA_STATES.includes(s) || INDIA_CITY_STATE[s.toLowerCase()])) {
         r = 'India';
       } else {
@@ -5865,19 +5312,14 @@ function formatDisplayLocation({ region, state, city, offlineStores }) {
     }
   }
 
-  // If "city" is actually a country/state name, discard it
   if (c) {
     const cLower = c.toLowerCase();
     if (cLower === 'india' || cLower === r.toLowerCase()) c = null;
-    // If city equals the state, discard it (redundant)
     if (s && cLower === s.toLowerCase()) c = null;
-    // If city looks like an address (contains commas or is very long), discard
     if (c && (c.includes(',') || c.length > 40)) c = null;
-    // If city is a state name (not a city), discard
     if (c && INDIA_STATES.includes(c)) { s = s || c; c = null; }
   }
 
-  // If state is actually a known city, fix it
   if (s) {
     const sLower = s.toLowerCase();
     if (INDIA_CITY_STATE[sLower] && !INDIA_STATES.includes(s)) {
@@ -5886,33 +5328,25 @@ function formatDisplayLocation({ region, state, city, offlineStores }) {
     }
   }
 
-  // Determine brand scope from store presence
   const stores = (typeof offlineStores === 'string') ? offlineStores : 'Unknown';
   const isWidePresence = ['21-50', '51-100', '100+', '500+', '100-500', '50-100', '10-50'].includes(stores);
   const isOnline = stores === 'Online' || stores === 'Online only';
 
-  // Global brands
   if (r === 'Global') return { displayLocation: 'Global', locationLevel: 'global' };
 
-  // Wide physical presence → country level only
   if (isWidePresence) return { displayLocation: r, locationLevel: 'country' };
 
-  // Online-only without specific city/state → country level
   if (isOnline && !c && !s) return { displayLocation: r, locationLevel: 'country' };
 
-  // City-specific brand
   if (c && s) return { displayLocation: `${c}, ${s}`, locationLevel: 'city' };
   if (c) {
-    // Try to derive state from city
     const derivedState = INDIA_CITY_STATE[c.toLowerCase()];
     if (derivedState) return { displayLocation: `${c}, ${derivedState}`, locationLevel: 'city' };
     return { displayLocation: `${c}, ${r}`, locationLevel: 'city' };
   }
 
-  // State-specific brand
   if (s) return { displayLocation: `${s}, ${r}`, locationLevel: 'state' };
 
-  // Fallback → country
   return { displayLocation: r, locationLevel: 'country' };
 }
 

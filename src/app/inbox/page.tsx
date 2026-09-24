@@ -30,7 +30,6 @@ type Thread = {
   starred?: boolean;
   archivedAt?: string | null;
   assignedTo?: string;
-  /** Which sending platform the reply came from. Absent on everything Smartlead sent. */
   provider?: string;
 };
 
@@ -223,9 +222,6 @@ export default function MasterInboxPage() {
       const json = await res.json();
       if (!res.ok) { if (!cached) setError(json.error || "Failed to load inbox"); return; }
       lastFetchRef.current = Date.now();
-      // The list polls every 30 seconds. Replacing state with an identical payload
-      // re-rendered every thread row for nothing — and briefly undid a category the
-      // operator had just set, until the platform caught up. Unchanged means untouched.
       const prevCached = INBOX_CACHE.get(key);
       if (prevCached && JSON.stringify(prevCached) === JSON.stringify(json)) return;
       INBOX_CACHE.set(key, json);
@@ -348,8 +344,6 @@ export default function MasterInboxPage() {
         threads: prev.threads.map((t) => t.threadKey === key
           ? {
               ...t,
-              // Merge the freshly-fetched thread fields (notably category, which
-              // may have been changed in Smartlead since the list was last polled).
               ...(json?.thread ? {
                 category: json.thread.category ?? t.category,
                 leadFirstName: json.thread.leadFirstName ?? t.leadFirstName,
@@ -440,8 +434,6 @@ export default function MasterInboxPage() {
   }, [user?.email]);
 
   const filteredThreads = data?.threads ?? [];
-  // Master inbox mixes every client's replies — map each thread's campaign to its
-  // client so we can show a client badge to tell them apart.
   const clientByCampaign = useMemo(() => {
     const m = new Map<string, string>();
     for (const c of (data?.facets.campaigns ?? [])) { if (c.name && c.client) m.set(c.name, c.client); }
@@ -452,8 +444,6 @@ export default function MasterInboxPage() {
     if (!selectedKey || !data) return null;
     const fromList = data.threads.find((t) => t.threadKey === selectedKey);
     const fromFetch = threadData?.thread;
-    // Prefer the freshly-fetched thread (has the latest category from Smartlead)
-    // but fall back to list data while the fetch is in-flight.
     if (fromFetch) return fromList ? { ...fromList, ...fromFetch } : fromFetch;
     return fromList || null;
   }, [selectedKey, data, threadData]);
@@ -889,9 +879,6 @@ export default function MasterInboxPage() {
                                 <span className="truncate">{t.campaignName}</span>
                               </span>
                             )}
-                            {/* Only a reply that came from somewhere other than the
-                                original platform is labelled — the estate is almost all
-                                Smartlead, so a chip on every row would say nothing. */}
                             {t.provider && t.provider !== "smartlead" && (
                               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8a6410] bg-[#D9A441]/15 border border-[#D9A441]/40 rounded-md px-2 py-0.5 capitalize" title={`Reply received via ${t.provider}`}>
                                 {t.provider}

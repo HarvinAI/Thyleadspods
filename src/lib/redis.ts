@@ -1,18 +1,5 @@
 import Redis, { Cluster } from "ioredis";
 
-// Shared cache client. Optional: if neither REDIS_CLUSTER_ENDPOINT nor REDIS_URL
-// is set, or Redis is unreachable, getRedis() returns null and all callers fall
-// back to in-memory / DB. The app must never hang or crash because Redis is
-// down — every use is best-effort.
-//
-// Two connection modes:
-//   - REDIS_CLUSTER_ENDPOINT="host:port"  → Memorystore for Redis Cluster
-//     (ioredis Cluster client; discovers shards from the endpoint). Scales
-//     horizontally as shards are added, so the cache layer grows with traffic.
-//   - REDIS_URL="redis://[:pass@]host:port" → single-node Redis (legacy).
-// Cluster mode wins when both are set. Flip back to single-node by unsetting
-// REDIS_CLUSTER_ENDPOINT — no code change needed.
-
 type Client = Redis | Cluster;
 
 let client: Client | null = null;
@@ -45,7 +32,7 @@ export function getRedis(): Client | null {
           },
         }
       );
-      c.on("error", () => { /* swallowed — fall back to memory/DB */ });
+      c.on("error", () => {  });
       client = c;
       clustered = true;
     } else if (url) {
@@ -56,7 +43,7 @@ export function getRedis(): Client | null {
         retryStrategy: (times) => (times > 10 ? null : Math.min(times * 300, 3000)),
         ...(useTls ? { tls: {} } : {}),
       });
-      r.on("error", () => { /* swallowed — fall back to memory/DB */ });
+      r.on("error", () => {  });
       client = r;
     } else {
       return null;
@@ -67,9 +54,6 @@ export function getRedis(): Client | null {
   return client;
 }
 
-// Delete every key matching a glob pattern. In cluster mode KEYS/SCAN only hit
-// one node, so we fan out across every master shard. Best-effort — errors are
-// swallowed so cache invalidation never throws into a request path.
 export async function deleteByPattern(pattern: string): Promise<void> {
   const r = getRedis();
   if (!r) return;
@@ -87,6 +71,5 @@ export async function deleteByPattern(pattern: string): Promise<void> {
       if (ks.length) await (r as Redis).del(...ks);
     }
   } catch {
-    /* ignore */
   }
 }

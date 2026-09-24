@@ -98,9 +98,6 @@ export async function POST(req: NextRequest) {
 
   const notificationEmails = parseEmails(body.notificationEmails);
 
-  // Clear any legacy notificationEmails stored on the project. The new flow
-  // never auto-prefills from this field — recipients are entered fresh each
-  // time the admin sends, so the persisted list is misleading.
   if (projectId) {
     await Project.updateOne({ id: projectId }, { $unset: { notificationEmails: "" } });
   }

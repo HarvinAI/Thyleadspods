@@ -17,8 +17,6 @@ async function actorRole(email: string): Promise<string> {
   return u?.role || "";
 }
 
-// Edit one lead's fields (e.g. contact number). Staff-only. Writes to the LeadsSheet
-// row's extras — the source of truth the list reads from.
 export async function POST(req: NextRequest) {
   let body: { actor?: string; projectId?: string; rowId?: string; updates?: Record<string, string> };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
@@ -43,18 +41,12 @@ export async function POST(req: NextRequest) {
   for (const [k, v] of Object.entries(updates)) nextExtras[String(k)] = String(v ?? "").trim();
   await LeadsSheet.updateOne({ projectId }, { $set: { [`rows.${idx}.extras`]: nextExtras, updatedAt: new Date() } });
 
-  // Only an edit that can move a lead to a DIFFERENT ACCOUNT justifies re-linking.
-  //
-  // Rebuilding ran on every edit, including a name or phone number, and it tears down and
-  // rewrites the account collection — so any list read landing mid-rebuild saw a partial
-  // set and rendered an empty table. Editing a phone number cannot change which company
-  // someone belongs to, so it no longer triggers one.
   const LINKAGE_KEYS = ["email", "website", "domain", "companywebsite", "company", "companyname", "accountdomain"];
   const norm = (k: string): string => k.toLowerCase().replace(/[^a-z0-9]/g, "");
   const relinked = Object.keys(updates).some((k) => LINKAGE_KEYS.includes(norm(k)));
 
   if (relinked) {
-    void (async () => { try { await buildAccountLeadLinks(projectId); await rebuildProjectAccounts(projectId); } catch { /* ignore */ } })();
+    void (async () => { try { await buildAccountLeadLinks(projectId); await rebuildProjectAccounts(projectId); } catch {  } })();
   }
 
   return NextResponse.json({ ok: true, rowId, extras: nextExtras, relinked });

@@ -20,8 +20,6 @@ async function actorRole(email: string): Promise<string> {
 
 type AcctRow = { domain: string; company?: string; extras?: Record<string, string>; [k: string]: unknown };
 
-// Edit one account's fields (e.g. its Category). Staff-only. Writes to the AccountsSheet
-// row's extras/company — the source of truth — then rebuilds the materialized account.
 export async function POST(req: NextRequest) {
   let body: { actor?: string; projectId?: string; domain?: string; updates?: Record<string, string> };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
@@ -47,13 +45,12 @@ export async function POST(req: NextRequest) {
   for (const [k, raw] of Object.entries(updates)) {
     const v = String(raw ?? "").trim();
     if (k === "company") set[`rows.${idx}.company`] = v;
-    else if (k === "domain") continue; // identity — never editable
+    else if (k === "domain") continue;
     else nextExtras[String(k)] = v;
   }
   set[`rows.${idx}.extras`] = nextExtras;
   await AccountsSheet.updateOne({ projectId }, { $set: set });
 
-  // Immediate reflect on the materialized account, then a full rebuild in the background.
   const immediate: Record<string, unknown> = { extras: nextExtras };
   if (typeof set[`rows.${idx}.company`] === "string") immediate.company = set[`rows.${idx}.company`];
   await ProjectAccount.updateMany({ projectId, domain }, { $set: immediate }).catch(() => undefined);

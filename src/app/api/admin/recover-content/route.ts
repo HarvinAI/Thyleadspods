@@ -41,7 +41,6 @@ export async function POST(req: NextRequest) {
   const only = String(body.part || "all");
   const out: Record<string, unknown> = {};
 
-  // Campaign ids + per-email job title from the recovered master-leads cache.
   const master = await SmartleadCache.findOne({ path: `master-leads:${PROJECT_ID}` }).lean<{ data?: { campaigns?: Array<{ id?: number }>; leads?: Array<{ email?: string; jobTitle?: string }> } }>();
   const campaignIds = (master?.data?.campaigns || []).map((c) => Number(c.id)).filter(Boolean);
   const titleByEmail = new Map<string, string>();
@@ -50,7 +49,6 @@ export async function POST(req: NextRequest) {
     if (e && l.jobTitle) titleByEmail.set(e, String(l.jobTitle));
   }
 
-  // ── Pipeline / meetings: replay tracked-category leads through recordPipelineLead ──
   if (only === "all" || only === "pipeline") {
     const catDoc = await SmartleadCache.findOne({ path: "/leads/fetch-categories" }).lean<{ data?: Array<{ id?: number; name?: string }> }>();
     const catMap = new Map<number, string>();
@@ -95,9 +93,6 @@ export async function POST(req: NextRequest) {
     out.pipeline = { campaignsScanned: campaignIds.length, categorizedLeads: tracked, meetingsRecorded: recorded, skipped: reasons };
   }
 
-  // ── Pipeline LIVE: page a single campaign's leads from Smartlead for full
-  //     category coverage (the cache only holds partial pages). Loop the 38
-  //     campaign ids from the caller, one per request, to avoid timeouts. ──
   if (only === "pipeline-live") {
     const cid = Number(body.campaign || 0);
     if (!cid) return NextResponse.json({ error: "campaign id required" }, { status: 400 });
@@ -146,7 +141,6 @@ export async function POST(req: NextRequest) {
     out.pipelineLive = { campaign: cid, totalLeads: total, scanned, categorized: tracked, meetingsRecorded: recorded, skipped: reasons };
   }
 
-  // ── Templates: restore p1's template library from the cached snapshot ──
   if (only === "all" || only === "templates") {
     const tl = await SmartleadCache.findOne({ path: "route:template-library" }).lean<{ data?: { templates?: Array<Record<string, unknown>> } }>();
     const all = tl?.data?.templates || [];

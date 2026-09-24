@@ -74,7 +74,6 @@ export default function ExecutionControlCenter() {
     return () => clearInterval(t);
   }, [load]);
 
-  // --- provider migration -----------------------------------------------------------
   const [migId, setMigId] = useState("");
   const [migTo, setMigTo] = useState("instantly");
   const [preview, setPreview] = useState<MigrationPreview | null>(null);
@@ -108,7 +107,6 @@ export default function ExecutionControlCenter() {
     finally { setBusy(""); }
   }
 
-  // --- what is still on the old platform ------------------------------------------
   const [cand, setCand] = useState<Candidates | null>(null);
   const [candErr, setCandErr] = useState("");
   const [sel, setSel] = useState<string[]>([]);
@@ -137,14 +135,6 @@ export default function ExecutionControlCenter() {
     return `${r.name} ${r.clientName} ${r.id} ${r.smartleadCampaignId ?? ""}`.toLowerCase().includes(needle);
   });
 
-  /**
-   * One campaign at a time, on purpose.
-   *
-   * Each migration creates campaigns, uploads leads and pushes a sequence on the target;
-   * firing 200 of those at once would hit the provider's rate limit and leave the estate
-   * half-moved with no record of where it stopped. Sequential is slower and always says
-   * exactly how far it got.
-   */
   async function migrateSelected() {
     const queue = visible.filter((r) => sel.includes(r.id) && r.ready);
     if (queue.length === 0) return;
@@ -205,7 +195,6 @@ export default function ExecutionControlCenter() {
         </div>
       </div>
 
-      {/* Provider health */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {data.providers.map((p) => (
           <div key={p.id} className={`rounded-xl border p-4 ${p.ok ? "bg-white border-slate-200" : "bg-rose-50 border-rose-200"}`}>
@@ -235,7 +224,6 @@ export default function ExecutionControlCenter() {
         </div>
       </div>
 
-      {/* What is still on the old platform */}
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-2 flex-wrap">
           <Server size={14} className="text-[#C94C1E]" />
@@ -265,8 +253,6 @@ export default function ExecutionControlCenter() {
               <button onClick={() => void navigator.clipboard?.writeText(cand.sendersToConnect.join("\n"))}
                 className="text-[11.5px] font-semibold text-amber-900 hover:underline">Copy list</button>
             </div>
-            {/* Collapsed by default: three hundred addresses in one block pushed the
-                campaign list itself off the screen. */}
             <p className="text-[11.5px] text-amber-800 mt-1 break-words">
               {showSenders ? cand.sendersToConnect.join(", ") : `${cand.sendersToConnect.slice(0, 6).join(", ")}${cand.sendersToConnect.length > 6 ? ` … and ${cand.sendersToConnect.length - 6} more` : ""}`}
             </p>
@@ -363,7 +349,6 @@ export default function ExecutionControlCenter() {
         </div>
       </div>
 
-      {/* Provider migration */}
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-2">
           <ArrowRightLeft size={14} className="text-[#C94C1E]" />
@@ -492,7 +477,6 @@ export default function ExecutionControlCenter() {
         )}
       </div>
 
-      {/* Desired vs actual */}
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
           <span className="text-[13.5px] font-bold text-slate-900">Sync issues</span>
@@ -541,7 +525,6 @@ export default function ExecutionControlCenter() {
         )}
       </div>
 
-      {/* Audit trail */}
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-100">
           <span className="text-[13.5px] font-bold text-slate-900">Recent execution audit</span>
@@ -560,9 +543,6 @@ export default function ExecutionControlCenter() {
                   <span className="block text-[11.5px] text-slate-700 truncate">
                     {a.name || (a.deleted ? "Deleted campaign" : a.harvinId)}
                   </span>
-                  {/* The id stays visible: it is what you paste into an API call, a
-                      provider dashboard or a support thread — the name is only how you
-                      recognise the row. */}
                   <span className="block font-mono text-[10px] text-slate-400 truncate">
                     {a.harvinId}{a.externalId ? ` · ${a.externalId}` : ""}
                   </span>

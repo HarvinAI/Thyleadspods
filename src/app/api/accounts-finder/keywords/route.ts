@@ -4,7 +4,6 @@ import { suggestQueries } from "@/lib/accounts-finder";
 
 export const dynamic = "force-dynamic";
 
-/** Opening suggestions for the search box, derived from the client's own accounts. */
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
   const actor = (q.get("actor") || "").toLowerCase().trim();

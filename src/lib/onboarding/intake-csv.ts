@@ -1,21 +1,8 @@
 import type { IntakeAnswers } from "@/components/onboarding/intake-form";
 
-/**
- * The onboarding form as a spreadsheet.
- *
- * Written to be read by a person deciding what to search for, not to be parsed back in —
- * so it carries the question a client was actually asked rather than the field name, keeps
- * the form's own section order, and flattens the repeating blocks (customers, deals,
- * competitors) into one row each instead of a column per index.
- *
- * Unanswered questions are kept, not dropped. On a half-filled form the gaps are the most
- * useful thing on the page: they are what to go back and ask for.
- */
-
 type Field = { key: keyof IntakeAnswers; label: string };
 type Section = { title: string; fields: Field[] };
 
-/** The form's own order, so the CSV reads like the thing the client filled in. */
 export const INTAKE_SECTIONS: Section[] = [
   {
     title: "A · Company & product",
@@ -133,13 +120,6 @@ export const INTAKE_SECTIONS: Section[] = [
   },
 ];
 
-/**
- * One answer, as a person would write it.
- *
- * The repeating blocks are objects — a customer has a name and a website, a "never"
- * industry has a name and a reason — and joining those raw prints [object Object], which
- * has reached a user twice in this codebase already.
- */
 function renderAnswer(value: unknown): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "boolean") return value ? "Yes" : "No";
@@ -154,7 +134,6 @@ function renderAnswer(value: unknown): string {
   }
 
   if (typeof value === "object") {
-    // Label the parts so a row stays readable once several are joined together.
     const parts = Object.entries(value as Record<string, unknown>)
       .map(([k, v]) => {
         const text = renderAnswer(v);
@@ -173,24 +152,18 @@ function csvCell(value: string): string {
   return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
-/** The whole form as CSV: section, question, answer, and whether it was answered. */
 export function intakeToCsv(answers: Partial<IntakeAnswers>, clientName: string): string {
   const rows: string[][] = [["Section", "Question", "Answer", "Answered"]];
   for (const section of INTAKE_SECTIONS) {
     for (const field of section.fields) {
       const raw = (answers as Record<string, unknown>)[field.key as string];
       const text = renderAnswer(raw);
-      // An unticked checkbox reads as "No", which is an answer to look at but not one
-      // anybody gave — counting it as answered makes an untouched form look two-thirds
-      // complete, which is the opposite of what this column is for.
       const answered = typeof raw === "boolean" ? raw : Boolean(text);
       rows.push([section.title, field.label, text, answered ? "yes" : "no"]);
     }
   }
   const answered = rows.slice(1).filter((r) => r[3] === "yes").length;
   const total = rows.length - 1;
-  // A header line the researcher sees first: a form that is a third filled is a different
-  // document from one that is complete, and the difference should not need counting.
   const preamble = [
     ["Onboarding form", clientName, `${answered} of ${total} answered`, ""],
     ["", "", "", ""],

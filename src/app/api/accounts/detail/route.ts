@@ -231,10 +231,6 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // The account's leads ARE the leads mapped from the sheet (account.leadList) —
-  // each enriched with campaign status by matching its email (preferred) or name.
-  // We do NOT add every Smartlead lead that merely shares the domain (that's what
-  // made the count balloon to 13 when the sheet only has 3).
   const campaignByEmail = new Map(campaignLeads.filter((c) => c.email).map((c) => [c.email.toLowerCase(), c]));
   const campaignByName = new Map(campaignLeads.map((c) => [c.name.toLowerCase(), c]));
   let accountLeads: AccountLead[];

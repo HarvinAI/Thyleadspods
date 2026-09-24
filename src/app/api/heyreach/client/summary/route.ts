@@ -36,8 +36,6 @@ export async function GET(req: NextRequest) {
   if (!(await canRead(actor, projectId))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   await connectDB();
-  // The demo client answers before the vendor gate: it has no HeyReach workspace and never
-  // will, so "not configured" is the true answer and the useless one.
   if (isDemoProject(projectId)) {
     const days = Math.min(90, Math.max(7, Number(req.nextUrl.searchParams.get("days") || 30)));
     return NextResponse.json(demoLinkedInSummary(days));

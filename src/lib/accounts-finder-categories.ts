@@ -1,19 +1,3 @@
-/**
- * The consumer-category taxonomy (family S04), transcribed from the crawler.
- *
- * The crawler resolves a typed category against this list rather than against a category
- * list written in code, and the finder now does the same — so both agree that "skincare",
- * "cosmetics" and "Beauty & Personal Care" are one thing, and a search built from any of
- * them is the same search.
- *
- * That resolution is the whole value here. A client's segments arrive as whatever their
- * sheet happened to call them, and asking a search engine for "top Beauty & Personal Care
- * brands" returns worse results than asking for skincare brands, because nobody writes
- * articles using a taxonomy label.
- *
- * Transcribed from taxonomy/consumer_category_signals.yaml — regenerate rather than
- * hand-edit.
- */
 export type ConsumerCategory = { key: string; label: string; terms: string[] };
 
 export const CONSUMER_CATEGORIES: ConsumerCategory[] = [
@@ -38,28 +22,16 @@ export const CONSUMER_CATEGORIES: ConsumerCategory[] = [
 const norm = (text: string): string =>
   text.toLowerCase().replace(/&/g, " ").split(/\s+/).filter((w) => w && w !== "and").join(" ");
 
-/**
- * Resolve whatever a client calls a segment to a taxonomy category.
- *
- * Matches the canonical name or any of its terms, and also accepts a term appearing inside
- * a longer segment string — client sheets say "Beauty & Personal Care (D2C)" far more often
- * than they say "beauty_personal_care".
- */
 export function resolveCategory(segment: string): ConsumerCategory | null {
   const s = norm(segment);
   if (!s) return null;
   for (const c of CONSUMER_CATEGORIES) {
     const label = norm(c.label);
     if (label === s || norm(c.key) === s) return c;
-    // A label is two words joined by the taxonomy ("fashion apparel", "food beverage") and
-    // a client writes one of them. Anchored at the start so "care" does not match
-    // "beauty personal care".
     if (s.length >= 4 && (label.startsWith(`${s} `) || label.endsWith(` ${s}`))) return c;
     for (const t of c.terms) {
       const nt = norm(t);
       if (nt === s) return c;
-      // Whole-word containment, so "skincare" matches "premium skincare brands" but
-      // "tea" does not match "steam cleaners".
       if (nt.length >= 4 && new RegExp(`(^|\\s)${nt.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\s|$)`).test(s)) return c;
     }
   }

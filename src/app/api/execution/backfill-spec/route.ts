@@ -9,23 +9,12 @@ import { canViewControlCenter } from "@/lib/execution/access";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-// One-time lift for campaigns that predate the spec.
-//
-// Their schedule and senders were only ever mirrored into CampaignSnapshot by the sync,
-// so they exist in Harvin but as a description of the provider rather than as Harvin's
-// own decision. This promotes that mirror into the authored spec, and binds the campaign
-// so provider identity stops living in the smartleadCampaignId column.
-//
-// Reads only from what has already been synced — it makes no provider calls, so it is
-// safe to run at any time. Dry-run by default.
-
 type Snap = {
   localId: string;
   schedule?: {
     timezone?: string; days_of_the_week?: number[]; start_hour?: string; end_hour?: string;
     min_time_btw_emails?: number; max_new_leads_per_day?: number; schedule_start_time?: string | null;
   } | null;
-  // The sync stores senders camelCased (fromEmail), not in the vendor's snake_case.
   emailAccounts?: Array<{ fromEmail?: string; from_email?: string; email?: string }>;
   sequences?: Array<{ step?: number; delayDays?: number; subject?: string; body?: string }>;
   editorSequences?: Array<{ step?: number; delayDays?: number; subject?: string; body?: string }>;
@@ -69,7 +58,6 @@ export async function POST(req: NextRequest) {
     let didSchedule = false;
 
     const sch = snap?.schedule;
-    // Only fill a gap — never overwrite a schedule somebody has since authored in Harvin.
     if (sch && !c.schedule?.timezone) {
       if (sch.timezone) set["schedule.timezone"] = sch.timezone;
       if (Array.isArray(sch.days_of_the_week)) set["schedule.daysOfWeek"] = sch.days_of_the_week.map(Number);
@@ -86,9 +74,6 @@ export async function POST(req: NextRequest) {
       .filter((e) => e.includes("@")))];
     if (emails.length && !(c.mailboxes || []).length) set.mailboxes = emails;
 
-    // The wizard used to save the copy only into the snapshot, so campaigns can have a
-    // sequence that is readable but not portable. Prefer editorSequences — that is the
-    // template as written, with %sender-name% and spintax still intact.
     const snapSeq = (snap?.editorSequences?.length ? snap.editorSequences : snap?.sequences) || [];
     const usableSeq = snapSeq
       .map((x, i) => ({
@@ -101,8 +86,6 @@ export async function POST(req: NextRequest) {
     const hasSpecSeq = (c.sequenceSteps || []).some((x) => (x.subject || "").trim() || (x.body || "").trim());
     if (usableSeq.length && !hasSpecSeq) set.sequenceSteps = usableSeq;
 
-    // Seed per-lead position from the sampled leads so an existing campaign can be
-    // migrated without everyone restarting at step 1.
     const sample = (snap?.leadSample || []).filter((l) => String(l.email || "").includes("@"));
     let leadsSeeded = 0;
     if (sample.length) {

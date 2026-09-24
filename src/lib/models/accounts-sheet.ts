@@ -20,9 +20,6 @@ const ColumnConfigSchema = new Schema({
   sourceHeader: { type: String, default: "" },
 }, { _id: false });
 
-// A row kept OUT of the accounts tab for missing a mandatory column. `extras` holds the
-// row exactly as uploaded so the rejected view can show every field (and export them),
-// which is what tells the user what to fill in before re-uploading.
 const RejectedRowSchema = new Schema({
   company: { type: String, default: "" },
   domain: { type: String, required: true },
@@ -42,14 +39,6 @@ const SheetSchema = new Schema({
   },
   columns: { type: [ColumnConfigSchema], default: [] },
   mandatoryColumns: { type: [String], default: [] },
-  /**
-   * Whether an admin has actually chosen which columns are mandatory.
-   *
-   * Without this, "nothing is mandatory" and "nobody has decided yet" are the same stored
-   * value — an empty array — so an admin who made every column optional had the preset's
-   * own required columns handed straight back on the next read. Saying "none" is a
-   * decision, and it has to be distinguishable from never having been asked.
-   */
   mandatoryColumnsSet: { type: Boolean, default: false },
 
   mandatoryUpdatedBy: { type: String, default: "" },
@@ -87,39 +76,11 @@ const SheetSchema = new Schema({
     companyColumn: { type: String, default: "" },
   },
   updatedAt: { type: Date, default: null },
-  // Columns the user excluded in the "Required Format" import modal — persisted
-  // per project (global for all users), so unselected columns stay unselected.
   templateExcludedAccountsCols: { type: [String], default: [] },
   templateExcludedLeadsCols: { type: [String], default: [] },
   templateCustomAccountsCols: { type: Array, default: undefined },
-  /**
-   * The order the user arranged those columns into.
-   *
-   * Reordering was the one thing in that modal that only ever moved a row on screen — it
-   * was never sent anywhere, so it was gone the moment the modal closed. Order is not
-   * decoration here: it sets the header order of the downloaded template and the mapping
-   * the upload is read against, so losing it quietly means the next import is read in an
-   * order the person did not choose.
-   *
-   * Stored as keys, and applied as a ranking rather than a replacement — a column added to
-   * the preset later is simply unranked and falls to the end, instead of disappearing
-   * because an older saved order did not mention it.
-   */
   templateAccountsColOrder: { type: [String], default: [] },
   templateLeadsColOrder: { type: [String], default: [] },
-  /**
-   * Columns removed from the format outright.
-   *
-   * Distinct from the excluded list, which is the tick box: an unticked column is still
-   * offered, because "not in the format right now" is a thing you flip back. A removed one
-   * is gone from the list entirely.
-   *
-   * It needs storing because most columns come from the client's PRESET, which is code —
-   * deleting one without recording it would simply regenerate it on the next read. Kept as
-   * a list of keys rather than by editing the preset, so the preset stays the shared
-   * definition and this stays one client's decision about it. Restorable for the same
-   * reason: nothing has been destroyed, only hidden.
-   */
   templateDeletedAccountsCols: { type: [String], default: [] },
   templateDeletedLeadsCols: { type: [String], default: [] },
 }, { strict: false, timestamps: true });

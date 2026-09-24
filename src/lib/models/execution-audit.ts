@@ -2,8 +2,6 @@ import mongoose, { Schema } from "mongoose";
 
 const modelName = "ExecutionAudit";
 
-// "Who stopped this campaign?" has to be answerable months later, including what the
-// provider actually replied and whether verification agreed.
 const ExecutionAuditSchema = new Schema({
   harvinId: { type: String, default: "", index: true },
   projectId: { type: String, default: "", index: true },

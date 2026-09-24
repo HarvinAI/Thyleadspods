@@ -16,8 +16,6 @@ async function actorRole(email: string): Promise<string> {
   return u?.role || "";
 }
 
-// Force-pull the latest messages (incl. missed replies) from Smartlead for every
-// thread of a given lead email. Recovers a reply the webhook never delivered.
 export async function GET(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   const role = await actorRole(actor);

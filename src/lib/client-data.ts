@@ -108,8 +108,6 @@ export function isLocate365Client(clientName?: string | null): boolean {
   return !!clientName && clientName.trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "locate365";
 }
 
-// Import-only clients: Google Sheet linking is disabled — accounts & leads come
-// from file upload (XLSX/CSV) only. Matched by client name or project id.
 const IMPORT_ONLY_CLIENTS = ["venwiz", "pazo"];
 const IMPORT_ONLY_PROJECT_IDS = ["p11", "p10"];
 export function isImportOnlyClient(clientName?: string | null, projectId?: string | null): boolean {
@@ -119,24 +117,11 @@ export function isImportOnlyClient(clientName?: string | null, projectId?: strin
 }
 
 export const CLEVERTAP_C4S_PROJECT_ID = "p1783678680746";
-/**
- * The status that counts as "achieved" for a client.
- *
- * Most clients are paid for meetings held. CT C4S and Wise are paid for completed signups
- * — the meeting is a step on the way, not the outcome — so counting meetings credits them
- * for work they have not finished.
- *
- * This lives here rather than in whichever screen needed it first because three separate
- * surfaces had each hardcoded their own answer, and they drifted: the projects table, its
- * completion percentage, and the pod dashboard's client cards all disagreed about the same
- * client on the same day. One definition is the only way that stops happening.
- */
 export function achievedStatusFor(clientName?: string | null, projectId?: string | null): MeetingStatus {
   if (isClevertapC4sClient(clientName, projectId) || isWiseClient(clientName)) return "signupCompleted";
   return "done";
 }
 
-/** Whether one meeting row counts toward that client's target. */
 export function countsAsAchieved(
   status: MeetingStatus | string | undefined,
   clientName?: string | null,
@@ -230,11 +215,9 @@ export interface ClientDetail {
   remarks: string;
   additionalInfo: string;
   meetingSummary: string;
-  /** Follow-up notes on the meeting — who owes what, and by when. */
   meetingFollowup?: string;
   meetingFollowupAt?: string;
   meetingFollowupBy?: string;
-  /** "meeting" or "call" — which kind of conversation produced this follow-up. */
   meetingFollowupKind?: string;
 }
 

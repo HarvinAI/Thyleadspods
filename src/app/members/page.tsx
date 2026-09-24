@@ -28,14 +28,6 @@ interface MemberRow {
   createdAt: string;
 }
 
-/**
- * Set a member's photo by clicking their face.
- *
- * Downscaled to a 256px square in the browser before it is sent: the original off a phone
- * is several megabytes and none of that survives being drawn at 30 pixels. What goes to
- * the server is a few tens of KB, which is what makes it reasonable to keep on the account
- * rather than in a file store.
- */
 const AVATAR_PX = 256;
 
 async function squareDataUrl(file: File): Promise<string> {
@@ -46,7 +38,6 @@ async function squareDataUrl(file: File): Promise<string> {
   canvas.height = AVATAR_PX;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no canvas");
-  // Centre crop, so a portrait is not squashed into a square.
   ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, AVATAR_PX, AVATAR_PX);
   bitmap.close?.();
   return canvas.toDataURL("image/jpeg", 0.82);
@@ -111,8 +102,6 @@ export default function MembersPage() {
   const [q, setQ] = useState("");
   const [busyId, setBusyId] = useState<string>("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string>("");
-  // Set when the account being removed is a client rather than a teammate, so the second
-  // confirmation can name what is actually about to be destroyed.
   const [confirmPurge, setConfirmPurge] = useState<{ member: MemberRow; clientName: string } | null>(null);
   const [showInvite, setShowInvite] = useState(false);
   const [inviteName, setInviteName] = useState("");
@@ -262,8 +251,6 @@ export default function MembersPage() {
       const res = await fetch(url, { method: "DELETE" });
       const data = await res.json();
 
-      // The account IS the client, not one of its team members — removing it removes the
-      // client. Say so and ask again rather than doing it quietly, or doing half of it.
       if (res.status === 409 && data.needsClientPurge) {
         setBusyId("");
         setConfirmPurge({ member, clientName: data.clientName || member.name || member.email });

@@ -11,21 +11,14 @@ import type {
   ScheduleInput, SequenceStepInput, SettingsInput,
 } from "../types";
 
-// Second implementation of the same contract. Its value is not only that Instantly can
-// run campaigns — it is that writing it proves the seam is real: nothing outside this
-// file had to change to gain a provider.
-
-/** Instantly reports campaign state as a number. Negative values are stalls, not pauses. */
 function mapStatus(raw: number | undefined): ProviderStatus {
   switch (Number(raw)) {
     case 0: return "draft";
     case 1: return "running";
     case 2: return "paused";
     case 3: return "completed";
-    case 4: return "running";      // running subsequences
+    case 4: return "running";
     case -1: case -2: case -99:
-      // Not sending, but the operator did not ask for that — reporting it as "paused"
-      // would let reconciliation call a stalled campaign healthy.
       return "stopped";
     default: return "unknown";
   }
@@ -45,13 +38,6 @@ async function call<T>(fn: () => Promise<T>): Promise<ProviderResult<T>> {
   }
 }
 
-/**
- * Harvin (like Smartlead) states a delay as "wait this long BEFORE this email".
- * Instantly states it as "wait this long before the NEXT email". Passing our numbers
- * through unchanged would shift every follow-up by one gap — the opener would inherit
- * step 2's wait and the final email would go out immediately. So the delays are shifted
- * one step forward, and the last step carries none.
- */
 export function toInstantlySteps(steps: SequenceStepInput[]): Array<Record<string, unknown>> {
   const ordered = [...steps].sort((a, b) => a.step - b.step);
   return ordered.map((s, i) => ({
@@ -62,7 +48,6 @@ export function toInstantlySteps(steps: SequenceStepInput[]): Array<Record<strin
   }));
 }
 
-/** Instantly wants days as {"0":true,…}; Harvin holds an array of day numbers. */
 export function toInstantlyDays(daysOfWeek: number[]): Record<string, boolean> {
   const set = new Set((daysOfWeek || []).map(Number));
   const out: Record<string, boolean> = {};
@@ -84,8 +69,6 @@ export function toInstantlySchedule(s: ScheduleInput): InstantlySchedule {
 
 function settingsPayload(s: SettingsInput): Record<string, unknown> {
   return {
-    // Instantly only stops on reply. The capability descriptor already warns that a
-    // click/open rule cannot be carried over, so this falls back rather than pretending.
     stop_on_reply: true,
     open_tracking: !!s.trackOpens,
     link_tracking: !!s.trackClicks,
@@ -109,8 +92,6 @@ export const instantlyAdapter: EmailExecutionProvider = {
   },
 
   async createCampaign({ name }) {
-    // campaign_schedule is required at creation, so a default window goes up front and
-    // the real one is applied by setSchedule a moment later.
     const r = await call(() => createInstantlyCampaign({
       name,
       campaign_schedule: toInstantlySchedule({
@@ -130,11 +111,9 @@ export const instantlyAdapter: EmailExecutionProvider = {
 
   startCampaign(externalId) { return call(() => activateInstantlyCampaign(externalId)); },
   pauseCampaign(externalId) { return call(() => pauseInstantlyCampaign(externalId)); },
-  // Instantly has no distinct "stopped" state; pausing is the closest honest equivalent.
   stopCampaign(externalId) { return call(() => pauseInstantlyCampaign(externalId)); },
 
   async addLeads(externalId, leads: LeadInput[]) {
-    // Their bulk endpoint takes at most 1000 per call.
     const CHUNK = 1000;
     let accepted = 0;
     for (let i = 0; i < leads.length; i += CHUNK) {
@@ -147,8 +126,6 @@ export const instantlyAdapter: EmailExecutionProvider = {
       }));
       const r = await call(() => addInstantlyLeads(externalId, batch));
       if (!r.ok) return { ok: false, error: r.error, permanent: r.permanent };
-      // The response is a summary; trust its count over the batch size so silently
-      // skipped or invalid rows are not reported as accepted.
       accepted += Number(r.data?.leads_uploaded ?? batch.length) || 0;
     }
     return { ok: true, data: { accepted } };
@@ -159,8 +136,6 @@ export const instantlyAdapter: EmailExecutionProvider = {
   },
 
   async connectMailbox(externalId, ids) {
-    // Senders are attached as an array of ADDRESSES on the campaign itself, so the ids
-    // handed down here are already emails — which is exactly how Harvin stores them.
     const current = await call(() => getInstantlyCampaign(externalId));
     const existing = (current.data?.email_list || []).map((e) => String(e).toLowerCase());
     const merged = [...new Set([...existing, ...ids.map((i) => String(i).toLowerCase())])].filter(Boolean);
@@ -177,7 +152,6 @@ export const instantlyAdapter: EmailExecutionProvider = {
   },
 
   pushSequence(externalId, steps: SequenceStepInput[]) {
-    // Only sequences[0] is read, per their own documentation.
     return call(() => patchInstantlyCampaign(externalId, {
       sequences: [{ steps: toInstantlySteps(steps) }],
     }));
@@ -200,11 +174,9 @@ export const instantlyAdapter: EmailExecutionProvider = {
     if (!r.ok) return { ok: false, error: r.error, permanent: r.permanent };
     const rows = (r.data || []).map((a) => {
       const st = Number(a.status);
-      // 1 active and 3 (temporary maintenance pause, auto-resumes) can still send;
-      // anything negative is a connection or sending failure.
       const healthy = st === 1 || st === 3;
       return {
-        externalId: String(a.email || "").toLowerCase(),   // addresses are the key here
+        externalId: String(a.email || "").toLowerCase(),
         email: String(a.email || "").toLowerCase(),
         name: [a.first_name, a.last_name].filter(Boolean).join(" "),
         healthy,
@@ -225,8 +197,6 @@ export const instantlyAdapter: EmailExecutionProvider = {
     const r = await call(() => getInstantlyAnalytics(externalId));
     if (!r.ok) return { ok: false, error: r.error, permanent: r.permanent };
     const a = r.data || {};
-    // Normalised into the counter names the rest of Harvin already reads, so the cards
-    // and reports work against either provider without knowing which one answered.
     return {
       ok: true,
       data: {

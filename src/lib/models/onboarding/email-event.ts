@@ -2,7 +2,6 @@ import mongoose, { Schema } from "mongoose";
 
 const modelName = "OnboardingEmailEvent";
 
-// Audit log of every email this flow fires (real or mock).
 const OnboardingEmailEventSchema = new Schema({
   to: { type: [String], required: true },
   from: { type: String, default: "" },
@@ -10,9 +9,9 @@ const OnboardingEmailEventSchema = new Schema({
   template: { type: String, default: "" },
   payload: { type: Schema.Types.Mixed, default: {} },
   bodyHtml: { type: String, default: "" },
-  provider: { type: String, default: "mock" }, // mock | resend
+  provider: { type: String, default: "mock" },
   providerId: { type: String, default: "" },
-  status: { type: String, default: "queued", index: true }, // queued | sent | failed
+  status: { type: String, default: "queued", index: true },
   error: { type: String, default: "" },
   clientId: { type: String, default: "", index: true },
   triggeredBy: { type: String, default: "" },

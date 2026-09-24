@@ -18,14 +18,6 @@ import {
   PhoneIncoming, Play as PlayIcon, Eye, Pencil, Star, ClipboardPaste,
 } from "lucide-react";
 
-/**
- * The Dialer.
- *
- * Calling is presented as part of the product, never as somebody else's tool — the same
- * stance the email engine takes. No vendor name appears in this file, in a route path or
- * in anything a user can see.
- */
-
 type Tag = { id: number; name: string };
 type Call = {
   id: number; call_id: string | null; candidate_name: string; candidate_number: string | null;
@@ -42,13 +34,6 @@ type Num = { name: string; number: string; country_code: string; virtual_number_
 type ContactList = { id: number; list_id: string; title: string; total_contacts: number; assigned_contacts: number; created_at: string };
 type Analytics = { user: string; total_calls: number; answered_calls: number; total_minutes: string | null; team: string };
 
-/**
- * The rail down the left, in two groups.
- *
- * The split is not decorative: "Set up" is exactly the set gated behind `canCall`, so
- * somebody who only reads a colleague's calls sees the first group and nothing else. The
- * grouping states the rule the permission check was already applying.
- */
 const SUBTAB_GROUPS = [
   {
     label: "Calling",
@@ -69,17 +54,7 @@ const SUBTAB_GROUPS = [
 ] as const;
 type SubTab = (typeof SUBTAB_GROUPS)[number]["items"][number]["key"];
 
-/**
- * Call duration arrives in MINUTES, not seconds.
- *
- * Worth stating plainly because it is not what the field name suggests and the mistake is
- * invisible: read as seconds, a four-minute call renders as "0:04" and looks plausible.
- * Confirmed against the account — the durations of all 60 calls sum to 40.716, which is
- * exactly the 40.720 total minutes the analytics endpoint reports for the same period.
- */
 function duration(minutes: number): string {
-  // Truncated, not rounded — the platform's own screens floor, and a dashboard that
-  // disagrees with the vendor's by a second invites a hunt for a bug that is not there.
   const total = Math.floor((Number(minutes) || 0) * 60);
   if (total <= 0) return "—";
   const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60;
@@ -87,16 +62,6 @@ function duration(minutes: number): string {
   return h > 0 ? `${h}:${p(m)}:${p(sec)}` : `${m}:${p(sec)}`;
 }
 
-/**
- * A timestamp with no zone on it is UTC.
- *
- * The platform's documentation says otherwise — that naive timestamps are Asia/Kolkata —
- * and following that put every call 5½ hours early: an 11:50 PM call read as 6:20 PM.
- * Checked against a call visible in both interfaces at once: the API returns
- * 2026-08-21T11:20:36 and the vendor's own screen shows 4:50 PM for it, which is the same
- * instant only if the stored value is UTC. Rendering is then left to the browser, so it
- * reads in whatever zone the person is sitting in.
- */
 function parseTs(iso: string | null): Date | null {
   if (!iso) return null;
   const raw = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso.replace(" ", "T")}Z`;
@@ -110,7 +75,6 @@ function ordinal(n: number): string {
   return `${n}${["th", "st", "nd", "rd"][n % 10] || "th"}`;
 }
 
-/** "21st Aug 2026" over "04:50 PM" — the date is what you scan, the time is detail. */
 function stamp(iso: string | null): { date: string; time: string } {
   const d = parseTs(iso);
   if (!d) return { date: "—", time: "" };
@@ -136,46 +100,21 @@ export default function DialerPage() {
   return <DialerWorkspace actorEmail={user.email} />;
 }
 
-/**
- * The Dialer, for whoever is looking at it.
- *
- * One component serves both sides of the product: our staff see every client's calls,
- * and a client sees only their own. The scope is a prop here and a server-side decision
- * there — the API resolves it from the caller's identity rather than trusting `client`,
- * so a client cannot widen their view by editing a request.
- *
- * Clients also have no seat on the calling platform, so the parts that place calls are
- * not rendered for them. They would not be dead buttons, they would be somebody else's
- * phone line.
- */
 export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { actorEmail: string; client?: string; canCall?: boolean }) {
 
   const [tab, setTab] = useState<SubTab>("dashboard");
   const [configured, setConfigured] = useState<boolean | null>(null);
-  // Set when this person has been given a view of a colleague's seat. Everything on the
-  // page is then that colleague's, which the page has to say out loud — a call log with
-  // somebody else's calls in it and no explanation is worse than an empty one.
   const [viewing, setViewing] = useState<{ seat: string; name: string; canCall?: boolean } | null>(null);
-  // What came back from authorising browser calling.
-  //
-  // The callback has always redirected here with a status and, when it failed, a reason —
-  // and nothing read either. Accepting the consent screen and landing on an unchanged
-  // badge was the entire feedback, whether it had worked, been declined, or been refused.
   const [callingResult, setCallingResult] = useState<{ status: string; why: string } | null>(null);
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const status = p.get("calling");
     if (!status) return;
     setCallingResult({ status, why: p.get("why") || "" });
-    // Cleared from the address bar so a refresh does not replay it.
     p.delete("calling"); p.delete("why");
     const rest = p.toString();
     window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
   }, []);
-  // Appended to every read so the server knows which client is being asked about; it
-  // still decides whether that is allowed.
-  // Looking at a colleague, when an admin has allowed it. Appended to every read, so the
-  // whole page answers for that person rather than each tab deciding separately.
   const [viewMember, setViewMember] = useState("");
   const [canSee, setCanSee] = useState<Array<{ email: string; name: string }>>([]);
   useEffect(() => {
@@ -187,13 +126,7 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
     return () => { off = true; };
   }, [actorEmail]);
   const scopeQs = `${client ? `&client=${encodeURIComponent(client)}` : ""}${viewMember ? `&view=${encodeURIComponent(viewMember)}` : ""}`;
-  // Lifted to the page so the call panel survives moving between sub-tabs, and stored so
-  // it survives a reload too — refreshing mid-call is exactly when you still need to see
-  // who you are talking to. Dropped after an hour so a forgotten call cannot haunt the
-  // tab forever.
   const [active, setActive] = useState<ActiveCall | null>(null);
-  // Shared with the rest of the app rather than owned here, so leaving this page does not
-  // take the call with it. The provider also owns the audio elements and the call panel.
   const softphone = useSharedSoftphone();
   useEffect(() => {
     try {
@@ -202,20 +135,17 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
       const saved = JSON.parse(raw) as ActiveCall;
       if (saved?.number && Date.now() - (saved.startedAt || 0) < 3_600_000) setActive(saved);
       else sessionStorage.removeItem(ACTIVE_CALL_KEY);
-    } catch { /* a corrupt entry is simply no call */ }
+    } catch {  }
   }, []);
   useEffect(() => {
     try {
       if (active) sessionStorage.setItem(ACTIVE_CALL_KEY, JSON.stringify(active));
       else sessionStorage.removeItem(ACTIVE_CALL_KEY);
-    } catch { /* private mode — the panel just will not survive a reload */ }
+    } catch {  }
   }, [active]);
 
   useEffect(() => {
     let off = false;
-    // The client goes along, as it does on every other call here. Without it this one
-    // question is asked unscoped, and a workspace whose answer depends on which client is
-    // open — the demo one — gets told calling is not set up and renders nothing else.
     const clientQs = client ? `&client=${encodeURIComponent(client)}` : "";
     fetch(`/api/dialer/status?actor=${encodeURIComponent(actorEmail)}${clientQs}`, { cache: "no-store" })
       .then((r) => r.json())
@@ -224,8 +154,6 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
     return () => { off = true; };
   }, [actorEmail, client]);
 
-  // A viewer reads; they do not dial — unless the seat was shared with them for calling
-  // too, which is a separate thing to be given.
   const mayCall = canCall && (!viewing || !!viewing.canCall);
 
   return (
@@ -262,8 +190,6 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
       </header>
 
       <div className="flex-1 flex min-h-0">
-        {/* The rail. Same shape as the Inbox's, so moving between the two screens does not
-            mean learning a second way to get around. */}
         <aside className="w-60 shrink-0 border-r border-slate-200 bg-white overflow-y-auto">
           <div className="p-3 space-y-5">
             {SUBTAB_GROUPS.map((group) => {
@@ -358,8 +284,6 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
         </>
       )}
 
-      {/* The softphone's own panel is rendered by the app shell so it survives leaving this
-          page. This one is for calls placed the network way, which only happen from here. */}
       {!softphone?.busy && active && (
         <ActiveCallPanel
           call={active}
@@ -373,7 +297,6 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true }: { a
   );
 }
 
-/** Shown when no calling credential is present — a setup state, not an error. */
 function NotConnected() {
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 flex items-start gap-2.5">
@@ -398,14 +321,11 @@ function Empty({ text }: { text: string }) {
   return <p className="text-center text-[12.5px] text-slate-400 py-12">{text}</p>;
 }
 
-// ── Dashboard ────────────────────────────────────────────────────────────────
-
 type DashTotals = { users: number; totalCalls: number; uniqueCalls: number; answered: number; unanswered: number; durationMinutes: number };
 type DashCall = { id: number; number: string; name: string; at: string | null; minutes: number; answered: boolean; recording: boolean; user: string; line: string; type: string };
 type DashSeries = { date: string; total: number; answered: number; unanswered: number };
 type DashUser = { user: string; name?: string; team: string; totalCalls: number; minutes: number; answered: number; unanswered: number };
 
-/** "40m 42s" — the shape the totals are read in, not raw minutes. */
 function hms(minutes: number): string {
   const total = Math.floor((Number(minutes) || 0) * 60);
   const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
@@ -421,8 +341,6 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
   const [from, setFrom] = useState(() => isoDay(new Date()));
   const [to, setTo] = useState(() => isoDay(new Date()));
 
-  // A preset drives the dates; picking Custom leaves whatever was last shown, so the
-  // pickers open on something sensible rather than an empty range.
   useEffect(() => {
     if (range === "custom") return;
     const day = isoDay(new Date(Date.now() - (range === "yesterday" ? 86_400_000 : 0)));
@@ -472,12 +390,7 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
 
   return (
     <div className="space-y-4">
-      {/* Filters over the range, mirroring how the numbers are actually interrogated:
-          narrow to a person or a team first, then look at the period. */}
       <div className="flex items-center gap-2 flex-wrap">
-        {/* The roster is everyone in the range, never just whoever is selected — picking
-            one person used to leave only that person in the list, so moving to a
-            colleague meant going back through "all users" first. */}
         <Dropdown label="Users" value={userFilter} onChange={(v) => { setUserFilter(v); setPage(1); }}
           options={(data?.users || []).map((u) => {
             const row = (data?.byUser || []).find((b) => b.user === u);
@@ -492,8 +405,6 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
             Clear all
           </button>
         )}
-        {/* Today, yesterday, or pick the dates — the three questions actually asked of a
-            call log, rather than two date boxes to fill in every time. */}
         <div className="ml-auto inline-flex items-center gap-1.5">
           {([["today", "Today"], ["yesterday", "Yesterday"], ["custom", "Custom"]] as const).map(([key, label]) => (
             <button key={key} onClick={() => setRange(key)}
@@ -523,8 +434,6 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
 
       {loading ? <PageLoader /> : (
         <>
-          {/* One person's page is their three numbers and nothing else; the whole team's
-              keeps the total, because that is the figure the rest are read against. */}
           <div className={`grid grid-cols-2 gap-3 ${userFilter ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
             {!userFilter && <Metric label="Total calls" value={(data?.totals?.totalCalls ?? 0).toLocaleString()} />}
             <Metric label="Answered" value={(data?.totals?.answered ?? 0).toLocaleString()} tone="emerald"
@@ -534,8 +443,6 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
             <Metric label="Total duration" value={hms(data?.totals?.durationMinutes || 0)} />
           </div>
 
-          {/* Volume over time is a shape, and one person over one day has no shape worth
-              drawing — it is dropped rather than shown as a flat line. */}
           {!userFilter && <CallVolumeChart series={data?.series || []} />}
 
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -601,14 +508,6 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
   );
 }
 
-/**
- * The wrap-up on a call — read at a glance, and writable here too.
- *
- * The prompt at hang-up catches most of them, but not the call you took on your mobile, or
- * the one you meant to write up and did not. The cell is kept to one line — a rating and
- * the opening of the note, the rest on hover — because a call log is read by scanning it
- * and a paragraph in a cell stops that.
- */
 function NoteCell({ call, actorEmail, editable, onSaved }: {
   call: Call; actorEmail: string; editable: boolean; onSaved: () => void;
 }) {
@@ -634,7 +533,6 @@ function NoteCell({ call, actorEmail, editable, onSaved }: {
           number: call.candidate_number || "",
           callId: String(call.call_id || call.id || ""),
           contactName: call.candidate_name || "",
-          // Stamped to the call, so it comes back on this row and not another.
           at: call.call_start_time || undefined,
           replace: true,
           rating: clear ? 0 : rating,
@@ -643,7 +541,7 @@ function NoteCell({ call, actorEmail, editable, onSaved }: {
       });
       setOpen(false);
       onSaved();
-    } catch { /* the row keeps what it had */ } finally { setSaving(false); }
+    } catch {  } finally { setSaving(false); }
   }
 
   const has = !!note && (!!note.rating || !!note.notes);
@@ -685,14 +583,6 @@ function NoteCell({ call, actorEmail, editable, onSaved }: {
   );
 }
 
-
-/**
- * A headline figure, and — where it means something — the way into the calls behind it.
- *
- * Not every figure is a filter. "Call duration" has no set of calls that *are* forty
- * minutes, so it stays a plain card rather than pretending to be clickable and doing
- * nothing when pressed.
- */
 function Metric({ label, value, hint, tone, active, onClick }: {
   label: string; value: string; hint?: string;
   tone?: "emerald" | "rose"; active?: boolean; onClick?: () => void;
@@ -760,17 +650,6 @@ function Dropdown({ label, value, options, onChange, disabled, hint }: {
   );
 }
 
-/**
- * Call volume over the period.
- *
- * Drawn by hand rather than pulled in as a chart library: three series over at most a few
- * hundred points does not justify a dependency, and the lines carry the product's own
- * colours instead of a library's defaults.
- *
- * Sized from the container it is actually in, measured rather than assumed. A viewBox
- * stretched to fit distorts stroke widths along one axis, which is the kind of thing that
- * looks subtly wrong without anyone being able to say why.
- */
 function CallVolumeChart({ series }: { series: DashSeries[] }) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(960);
@@ -795,8 +674,6 @@ function CallVolumeChart({ series }: { series: DashSeries[] }) {
   const plotW = Math.max(1, width - padL - padR);
   const plotH = H - padT - padB;
 
-  // Round the top of the axis up to something a person would choose, so the labels read
-  // 0/10/20/30 rather than 0/8/16/23/31.
   const peak = Math.max(1, ...series.map((s) => s.total));
   const step = niceStep(peak / 4);
   const max = Math.max(step, Math.ceil(peak / step) * step);
@@ -809,15 +686,12 @@ function CallVolumeChart({ series }: { series: DashSeries[] }) {
   const area = (key: keyof DashSeries) =>
     series.length === 0 ? "" : `${line(key)} L${x(series.length - 1).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z`;
 
-  // Enough date labels to orient by, never so many that they collide.
   const maxLabels = Math.max(2, Math.min(series.length, Math.floor(plotW / 110)));
   const labelIdx = series.length <= maxLabels
     ? series.map((_, i) => i)
     : Array.from({ length: maxLabels }, (_, i) => Math.round((i * (series.length - 1)) / (maxLabels - 1)));
 
   const hovered = hover !== null ? series[hover] : null;
-  // The tooltip flips to the other side of the cursor near the right edge, so it is never
-  // clipped by the card.
   const tipLeft = hover !== null && x(hover) > width - 190;
 
   function onMove(e: React.MouseEvent<SVGSVGElement>) {
@@ -869,7 +743,6 @@ function CallVolumeChart({ series }: { series: DashSeries[] }) {
               </g>
             ))}
 
-            {/* A guideline under the cursor makes it obvious which day is being read. */}
             {hover !== null && (
               <line x1={x(hover)} x2={x(hover)} y1={padT} y2={padT + plotH} stroke="#cbd5e1" strokeWidth={1} strokeDasharray="3 3" />
             )}
@@ -929,7 +802,6 @@ function CallVolumeChart({ series }: { series: DashSeries[] }) {
   );
 }
 
-/** 1, 2, 5, 10, 20, 50… — the steps people actually count in. */
 function niceStep(raw: number): number {
   const n = Math.max(1, raw);
   const mag = Math.pow(10, Math.floor(Math.log10(n)));
@@ -938,7 +810,6 @@ function niceStep(raw: number): number {
   return nice * mag;
 }
 
-/** "20 Aug" on the axis; the tooltip gets the year too. */
 function shortDay(iso: string, withYear = false): string {
   const d = new Date(`${iso}T00:00:00Z`);
   if (!Number.isFinite(d.getTime())) return iso;
@@ -965,8 +836,6 @@ function Th({ children, right }: { children?: React.ReactNode; right?: boolean }
   return <th className={`px-3 py-2 text-[10.5px] font-bold uppercase tracking-wider ${right ? "text-right" : "text-left"}`}>{children}</th>;
 }
 
-// ── Call logs ────────────────────────────────────────────────────────────────
-
 function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { actorEmail: string; scopeQs: string; canCall: boolean; onCall: (c: ActiveCall) => void; softphone?: Phone }) {
   const [calls, setCalls] = useState<Call[]>([]);
   const [flash, setFlash] = useState("");
@@ -976,16 +845,10 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [dispositions, setDispositions] = useState<{ call_reason: string[]; call_outcome: string[]; call_tag: Tag[] }>({ call_reason: [], call_outcome: [], call_tag: [] });
-  // Our own team, for saying who made a call. The platform cannot tell us — it has one
-  // seat and every call comes back under it.
   const [members, setMembers] = useState<Array<{ email: string; name: string }>>([]);
-  // Clients, so the column can be corrected by hand. Inference only covers numbers that
-  // came from somewhere we know; most did not.
   const [clients, setClients] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [memberFilter, setMemberFilter] = useState("");
-  // Everyone with a call in this range, from the server — the browser only ever had the
-  // page it was looking at, so anyone quieter than fifty calls ago was missing entirely.
   const [callerCounts, setCallerCounts] = useState<Array<{ email: string; name: string; calls: number }>>([]);
   const [range, setRange] = useState<"all" | "today" | "yesterday" | "custom">("all");
   const [from, setFrom] = useState(() => isoDay(new Date()));
@@ -1000,11 +863,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
     setLoading(true); setError("");
     try {
       const qs = new URLSearchParams({ page: String(page), pageSize: "50", actor: actorEmail });
-      // "All time" sends no dates at all, so the log still opens on everything.
       if (range !== "all") { qs.set("from", `${from}T00:00:00`); qs.set("to", `${to}T23:59:59`); }
-      // Narrowing to one person happens on the server, over every page in the range.
-      // Doing it here only ever filtered the fifty rows already fetched, which is a
-      // different question and a much smaller answer.
       if (memberFilter) qs.set("user", memberFilter);
       const r = await fetch(`/api/dialer/calls?${qs}${scopeQs}`, { cache: "no-store" });
       const j = await r.json();
@@ -1030,11 +889,6 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
       .catch(() => undefined);
   }, [actorEmail]);
 
-  /** Say which client a call belongs to. Separate from the member edit so one control
-   *  never clears the other. */
-  // Naming is keyed on the number, so one edit renames every call with that number —
-  // including the ones already on screen, which is why the whole list is walked and not
-  // just the row that was edited.
   async function renameContact(c: Call, name: string) {
     const num = c.candidate_number || "";
     if (!num) return;
@@ -1061,8 +915,6 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
     const before = calls;
     setCalls((prev) => prev.map((x) => x.id === c.id ? { ...x, client } : x));
     try {
-      // The actor is what authorises this. Without it the route answers 401 and the pick
-      // was never stored — which looked like it had worked until the page was reloaded.
       const r = await fetch("/api/dialer/attribute", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor: actorEmail, callId: c.call_id || c.id, number: c.candidate_number, client }),
@@ -1075,8 +927,6 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
     } catch { setError("Couldn't save the client for that call"); setCalls(before); }
   }
 
-  /** Say who made this call. Kept apart from the disposition writes: it is our record,
-   *  not the platform's, and goes to our own store. */
   async function setMember(c: Call, memberEmail: string) {
     const m = members.find((x) => x.email === memberEmail);
     const before = calls;
@@ -1084,8 +934,6 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
       ? { ...x, memberEmail, memberName: m?.name || "" }
       : x));
     try {
-      // Same as the client above: no actor meant a silent 401 and a pick that vanished on
-      // the next load.
       const r = await fetch("/api/dialer/attribute", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actor: actorEmail, callId: c.call_id || c.id, number: c.candidate_number, memberEmail }),
@@ -1098,7 +946,6 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
     } catch { setError("Couldn't save who made that call"); setCalls(before); }
   }
 
-  /** Write a field back, and keep the row showing what was chosen even while it saves. */
   async function patch(c: Call, body: Record<string, unknown>, optimistic: Partial<Call>) {
     setBusyId(c.id);
     const before = calls;
@@ -1119,27 +966,12 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    // The member filter is the server's job now — it is the only side that can see every
-    // page in the range. Narrowing here as well would silently re-introduce the bug the
-    // moment the two rules drifted apart, so this is search and nothing else.
     if (!q) return calls;
     return calls.filter((c) =>
       [c.candidate_name, c.candidate_number, c.creator, c.memberName, c.virtual_number, c.campaign_name]
         .some((v) => String(v || "").toLowerCase().includes(q)));
   }, [calls, search]);
 
-  /**
-   * Everyone with a call in this range, with how many.
-   *
-   * The count is not decoration. It comes from the same pass that filters the rows, so
-   * the number beside a name and the number of rows after picking that name are the same
-   * number — if they ever disagree the filter is lying, and it is visible immediately
-   * instead of a year later.
-   *
-   * Held steady while a filter is applied: once narrowed, the server only returns that
-   * person's calls, and rebuilding the list from those would leave the dropdown showing
-   * one name and no way back to the others.
-   */
   const [allCallers, setAllCallers] = useState<Array<{ email: string; name: string; calls: number }>>([]);
   useEffect(() => { if (!memberFilter && callerCounts.length) setAllCallers(callerCounts); }, [callerCounts, memberFilter]);
   const callers = useMemo(
@@ -1170,12 +1002,8 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
             memberFilter ? "text-[#6800FF] border-[#6800FF]/40 bg-[#F0E6FF]" : "text-slate-700 border-slate-200 bg-white"
           }`}>
           <option value="">All members</option>
-          {/* The count is the check: pick a name and the rows that come back should be
-              exactly this many. If they are not, the filter is reading a short list. */}
           {callers.map((c) => <option key={c.email} value={c.email}>{c.name} ({c.calls.toLocaleString()})</option>)}
         </select>
-        {/* The date buttons sit where the dashboard's do — right-hand side, same order —
-            so moving between the two tabs does not move the controls under the cursor. */}
         <span className="ml-auto inline-flex items-center gap-1">
           {([["all", "All time"], ["today", "Today"], ["yesterday", "Yesterday"], ["custom", "Custom"]] as const).map(([key, label]) => (
             <button key={key} onClick={() => { setRange(key); setPage(1); }}
@@ -1219,8 +1047,6 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
                   const inbound = /in(coming|bound)/i.test(c.call_type || "");
                   return (
                   <tr key={c.id} className={`group hover:bg-slate-50 ${busyId === c.id ? "opacity-60" : ""}`}>
-                    {/* Name over number, with the call button appearing on hover — the row
-                        is a person, and the most likely thing to want is to ring them. */}
                     <td className="px-3 py-2.5 border-r border-slate-100">
                       <div className="flex items-center gap-2">
                         <div className="min-w-0">
@@ -1232,8 +1058,6 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
                         )}
                       </div>
                     </td>
-                    {/* Which of our clients this contact belongs to — the platform has no
-                        idea, so it is resolved from where the number was imported. */}
                     <td className="px-3 py-2.5">
                       {canCall ? (
                         <select
@@ -1245,8 +1069,6 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
                           title={c.client ? `Belongs to ${c.client}` : "Not matched to a client — pick one"}
                         >
                           <option value="">Unassigned</option>
-                          {/* A value set before the client list loaded, or a client no
-                              longer in it, still shows rather than silently blanking. */}
                           {c.client && !clients.includes(c.client) && <option value={c.client}>{c.client}</option>}
                           {clients.map((cl) => <option key={cl} value={cl}>{cl}</option>)}
                         </select>
@@ -1265,9 +1087,6 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
                         </div>
                       </div>
                     </td>
-                    {/* Who of ours made the call. Editable because the platform has a
-                        single seat and cannot distinguish us, so anything placed outside
-                        this dashboard arrives with nobody against it. */}
                     <td className="px-3 py-2.5">
                       <select
                         value={c.memberEmail || ""}
@@ -1331,20 +1150,12 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
   );
 }
 
-/** A calling user is identified by email; the name above it is the readable half. */
 function userLabel(email: string): string {
   const local = String(email || "").split("@")[0];
   if (!local) return "—";
   return local.split(/[._-]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 }
 
-/**
- * Ring this number.
- *
- * The call is two-legged: the platform rings the person pressing the button first, then
- * bridges to the contact. Saying so in the confirmation matters — otherwise the phone
- * ringing in your own hand looks like a bug.
- */
 function CallButton({ number, name, actorEmail, onCall, onFlash, big, softphone }: { number: string; name?: string; actorEmail: string; onCall: (c: ActiveCall) => void; onFlash: (s: string) => void; big?: boolean; softphone?: Phone }) {
   const [busy, setBusy] = useState(false);
   async function ring() {
@@ -1381,7 +1192,6 @@ function CallButton({ number, name, actorEmail, onCall, onFlash, big, softphone 
   );
 }
 
-/** Per-row actions that would clutter the table if they were always visible. */
 function RowMenu({ call, actorEmail, onCall, onFlash }: { call: Call; actorEmail: string; onCall: (c: ActiveCall) => void; onFlash: (s: string) => void }) {
   const [open, setOpen] = useState(false);
   const num = call.candidate_number || "";
@@ -1439,7 +1249,6 @@ function RowMenu({ call, actorEmail, onCall, onFlash }: { call: Call; actorEmail
   );
 }
 
-/** A disposition dropdown that still shows a value the org has since retired. */
 function Picker({ value, options, onChange, disabled }: { value: string; options: string[]; onChange: (v: string) => void; disabled?: boolean }) {
   const opts = value && !options.includes(value) ? [value, ...options] : options;
   return (
@@ -1459,27 +1268,13 @@ const ACTIVE_CALL_KEY = "dialer.activeCall";
 
 export type ActiveCall = { number: string; name?: string; from: string; startedAt: number; answeredAt?: number; actor?: string };
 
-/**
- * A call recording, in the space a table cell can spare.
- *
- * The browser's own <audio controls> is a media-page widget — volume slider, overflow
- * menu, its own download item — and none of that earns its width repeated down forty
- * rows. This keeps the part a call log is actually for: press play, see how far in you
- * are, scrub, take a copy.
- *
- * Nothing is fetched until play is pressed. A table where every row pulled its recording
- * on render would cost megabytes to look at a list.
- */
 function Recording({ url, minutes }: { url: string; minutes: number }) {
-  // Played through our own origin — see the recording route for why the platform's signed
-  // URL cannot be handed to a media element directly.
   const src = url ? `/api/dialer/recording?u=${encodeURIComponent(url)}` : "";
   const [playing, setPlaying] = useState(false);
   const [at, setAt] = useState(0);
   const [total, setTotal] = useState(0);
   const ref = useRef<HTMLAudioElement | null>(null);
 
-  // The log's own duration stands in until the file reports its real length.
   const length = total || Math.max(0, Math.floor((Number(minutes) || 0) * 60));
   const pct = length ? Math.min(100, (at / length) * 100) : 0;
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -1488,7 +1283,6 @@ function Recording({ url, minutes }: { url: string; minutes: number }) {
     const el = ref.current;
     if (!el) return;
     if (playing) { el.pause(); return; }
-    // One recording at a time — two calls talking over each other helps nobody.
     document.querySelectorAll<HTMLAudioElement>("audio[data-recording]").forEach((a) => { if (a !== el) a.pause(); });
     void el.play().catch(() => setPlaying(false));
   }
@@ -1544,9 +1338,6 @@ function Recording({ url, minutes }: { url: string; minutes: number }) {
 function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onClose: () => void; onAnswered: (at: number) => void }) {
   const [state, setState] = useState<{ status: string; duration: number } | null>(null);
   const [now, setNow] = useState(Date.now());
-  // A number typed into the keypad arrives with nothing attached, so the panel used to
-  // read the digits back to whoever had just typed them. Looked up after the panel is
-  // already showing: the call should appear at once and gain the name a moment later.
   const [found, setFound] = useState<{ name: string; company: string; role: string } | null>(null);
   useEffect(() => {
     if (call.name || !call.number) return;
@@ -1569,8 +1360,6 @@ function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onCl
     let off = false;
     const poll = async () => {
       try {
-        // The live state first: it comes from the platform's own call.status events, so
-        // it knows the exact moment of answer. The call log only knows a call is over.
         const live = await fetch(`/api/dialer/call-state?number=${encodeURIComponent(call.number)}&since=${call.startedAt}`, { cache: "no-store" })
           .then((r) => r.json()).catch(() => null);
         if (off) return;
@@ -1581,8 +1370,6 @@ function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onCl
           if (st.completed) return;
           return;
         }
-        // No event yet — fall back to the log, which at least reports a finished call for
-        // anyone who has not set the webhook up.
         const r = await fetch(`/api/dialer/calls?number=${encodeURIComponent(call.number)}&pageSize=3`, { cache: "no-store" });
         const j = await r.json();
         const c = (j.calls || []).find((x: Call) => {
@@ -1594,7 +1381,7 @@ function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onCl
         if (!call.answeredAt && (/^answer/i.test(c.status || "") || (Number(c.call_duration) || 0) > 0)) {
           onAnswered(Date.now());
         }
-      } catch { /* the panel keeps saying calling */ }
+      } catch {  }
     };
     void poll();
     const t = setInterval(poll, 3000);
@@ -1604,8 +1391,6 @@ function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onCl
   const status = (state?.status || "").toLowerCase();
   const ended = !!status && !/progress|ringing|initiat|queue|dial/.test(status);
 
-  // Announced once per call. The poll keeps running after the call finishes, so without
-  // the guard the wrap-up would be re-raised every three seconds.
   const toldRef = useRef(false);
   useEffect(() => {
     if (!ended || toldRef.current) return;
@@ -1641,8 +1426,6 @@ function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onCl
         </div>
 
         <div className="mt-3 flex items-center justify-between text-[12px] text-slate-400">
-          {/* Nothing is shown as a duration before the call connects — a running clock
-              during ringing is the thing that made every call look longer than it was. */}
           <span className="tabular-nums">
             {phase === "ended" && state
               ? `Talk time ${duration(state.duration)}`
@@ -1668,7 +1451,6 @@ function ActiveCallPanel({ call, onClose, onAnswered }: { call: ActiveCall; onCl
   );
 }
 
-
 const KEYPAD = [
   { d: "1", l: "" }, { d: "2", l: "ABC" }, { d: "3", l: "DEF" },
   { d: "4", l: "GHI" }, { d: "5", l: "JKL" }, { d: "6", l: "MNO" },
@@ -1678,13 +1460,6 @@ const KEYPAD = [
 
 type Phone = ReturnType<typeof useSoftphone>;
 
-/**
- * Whether this browser can carry a call.
- *
- * Worth showing rather than hiding: the difference between a call you can hear and one
- * that rings your handset is the single most confusing thing about this product, and the
- * user should be able to see which one they are about to get.
- */
 function SoftphoneBadge({ phone, actorEmail }: { phone: Phone; actorEmail: string }) {
   if (phone.state === "idle") {
     return (
@@ -1697,8 +1472,6 @@ function SoftphoneBadge({ phone, actorEmail }: { phone: Phone; actorEmail: strin
       </a>
     );
   }
-  // Linked, but the authorisation has lapsed. Retrying re-sends the same dead token, so
-  // the only useful thing to offer is reconnecting.
   if (phone.needsReconnect) {
     return (
       <a href={`/api/dialer/oauth/start?actor=${encodeURIComponent(actorEmail)}`}
@@ -1719,8 +1492,6 @@ function SoftphoneBadge({ phone, actorEmail }: { phone: Phone; actorEmail: strin
         }`}
         title={phone.error}>
         <AlertTriangle size={12} />
-        {/* A shared line held by a colleague is not a fault — saying "unavailable" sends
-            people off to check a microphone that was never the problem. */}
         {phone.sharedSeat ? "Line in use by a colleague — retry" : "Audio unavailable — retry"}
       </button>
     );
@@ -1732,14 +1503,6 @@ function SoftphoneBadge({ phone, actorEmail }: { phone: Phone; actorEmail: strin
   );
 }
 
-/**
- * The keypad.
- *
- * Modelled on a phone rather than a form — circular keys with their letters, a big green
- * call button, backspace only once there is something to delete. It opens over the page
- * instead of pushing the tab content down, because it is a thing you summon, use once and
- * dismiss.
- */
 function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall: (c: ActiveCall) => void; softphone?: Phone }) {
   const [open, setOpen] = useState(false);
   const [number, setNumber] = useState("");
@@ -1747,8 +1510,6 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
   const [error, setError] = useState("");
   const [flash, setFlash] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);
-  // What will actually be dialled, which is not always what was typed — ten digits become
-  // a full international number, and the user should see that before pressing call.
   const dialled = toE164(number);
   const ready = looksDialable(number);
 
@@ -1757,7 +1518,6 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
     window.setTimeout(() => setFlash(""), 1600);
   }
 
-  /** Take whatever is on the clipboard and keep the number out of it. */
   const acceptPasted = useCallback((text: string) => {
     const found = pastedNumber(text);
     if (!found) { setError("No phone number in what you pasted."); return; }
@@ -1770,15 +1530,11 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") { setOpen(false); return; }
-      // Let the field do its own typing, and let the clipboard shortcuts through — this
-      // handler exists for tapping digits with the keypad open, not for fighting an input.
       if (e.target === inputRef.current) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (/^[0-9*#+]$/.test(e.key)) setNumber((n) => n + e.key);
       else if (e.key === "Backspace") setNumber((n) => n.slice(0, -1));
     };
-    // ⌘V anywhere on the open keypad, not only inside the field — people paste at the
-    // keypad, not at a particular pixel of it.
     const onPaste = (e: ClipboardEvent) => {
       const text = e.clipboardData?.getData("text") || "";
       if (!text.trim()) return;
@@ -1790,14 +1546,11 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("paste", onPaste); };
   }, [open, acceptPasted]);
 
-  /** The explicit button, for when the clipboard shortcut is not the reflex. */
   async function pasteFromClipboard() {
     try {
       const text = await navigator.clipboard.readText();
       acceptPasted(text);
     } catch {
-      // Reading the clipboard needs permission the browser may refuse. Put the cursor
-      // where a paste will land instead of failing silently.
       inputRef.current?.focus();
       setError("Press ⌘V to paste.");
     }
@@ -1813,8 +1566,6 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
   async function ring() {
     setBusy(true); setError("");
     try {
-      // Prefer the softphone whenever it is registered: that is the only path where the
-      // call is audible here and can be hung up from here.
       if (softphone?.state === "ready") {
         const res = await softphone.dial(dialled);
         if (!res.ok) { setError(res.error || "Couldn't place the call"); return; }
@@ -1851,9 +1602,6 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
               <button onClick={() => setOpen(false)} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button>
             </div>
 
-            {/* A real input, not a label: that is what makes the number pasteable with ⌘V,
-                selectable, copyable and editable in the middle, all of which people expect
-                of something that looks like a text field and none of which a <p> can do. */}
             <div className="h-14 mt-2 flex flex-col items-center justify-center">
               <input
                 ref={inputRef}
@@ -1872,14 +1620,11 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
                 placeholder="Enter a number"
                 className="w-full bg-transparent text-center text-[26px] font-light tracking-wide text-slate-900 tabular-nums leading-none outline-none placeholder:text-slate-300 placeholder:font-light"
               />
-              {/* Only worth saying when it differs from what was typed. */}
               {dialled && dialled !== number && (
                 <p className="text-[11px] text-slate-400 mt-1 tabular-nums">will dial {dialled}</p>
               )}
             </div>
 
-            {/* Paste is the point of this row; copy is here because a number you just
-                keyed in is often one you want to send to somebody else. */}
             <div className="flex items-center justify-center gap-1.5 -mt-1">
               <button
                 onClick={() => void pasteFromClipboard()}
@@ -1913,7 +1658,6 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
                 <button
                   key={k.d}
                   onClick={() => setNumber((n) => n + k.d)}
-                  // Long-press 0 for +, the way a phone does it — the label already says so.
                   onContextMenu={k.d === "0" ? (e) => { e.preventDefault(); setNumber((n) => (n ? n : "") + "+"); } : undefined}
                   title={k.d === "0" ? "Right-click or long-press for +" : undefined}
                   className="w-[64px] h-[64px] rounded-full bg-slate-100 hover:bg-slate-200 active:bg-slate-300 transition-colors flex flex-col items-center justify-center leading-none"
@@ -1959,17 +1703,6 @@ function DialPad({ actorEmail, onCall, softphone }: { actorEmail: string; onCall
 }
 
 type ImportRow = { name: string; number: string; role: string; company: string; source: string };
-/**
- * Why there is nothing here, and what to do about it.
- *
- * "Nothing here with a phone number against it" is true of the name asked for and often
- * false of the data: meeting records are labelled by hand, so Xflow TP's contacts sit
- * under "XFlow" and CT C4S's under "Clevertap". Left at that, the answer is a dead end.
- *
- * So when a client comes back empty, the labels that do have contacts are offered
- * instead — and when there genuinely are none anywhere, it says that plainly rather than
- * implying something is hidden.
- */
 function EmptyImport({ active, client, onPickLabel }: {
   active?: ImportSource; client: string; onPickLabel: (name: string) => void;
 }) {
@@ -2004,25 +1737,6 @@ function EmptyImport({ active, client, onPickLabel }: {
 
 type ImportSource = { key: string; label: string; available: boolean; clients: string[]; note: string; labels?: Array<{ name: string; count: number }> };
 
-/**
- * Pull callable contacts out of our own data.
- *
- * Four fields, deliberately: name, number, role and company. That is what somebody reads
- * off the screen while a phone rings; the rest of a lead record is for building campaigns.
- *
- * Only Meeting Details can supply them today — Data Building and the Verified Database
- * carry email, title and company but no phone number at all, across every client. Rather
- * than offer three sources and let two open onto nothing, the unusable ones are shown
- * disabled with the reason, because a missing option reads as a bug and a stated one does
- * not.
- */
-/**
- * Pull contacts out of the client data we already hold.
- *
- * On a client's own page the client is not a choice — it is the whole context — so it
- * arrives fixed and the picker is not offered. Choosing "Creatium" again from a list of
- * twenty-eight, while sitting on Creatium's page, is a question with one answer.
- */
 function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorEmail: string; onImport: (rows: ImportRow[]) => void; onClose: () => void; fixedClient?: string }) {
   const [sources, setSources] = useState<ImportSource[]>([]);
   const [source, setSource] = useState("meetings");
@@ -2087,8 +1801,6 @@ function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorE
               {sc.label}
             </button>
           ))}
-          {/* Not offered when the client is already the context — see ImportContacts.
-              Once they have stepped to another label it comes back, so they can step back. */}
           {(!fixedClient || client !== fixedClient) && active && active.clients.length > 0 && (
             <select
               value={client}
@@ -2096,8 +1808,6 @@ function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorE
               className="ml-1 px-2.5 py-1.5 text-[12.5px] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20"
             >
               <option value="">All clients</option>
-              {/* A label stepped to from the empty state may not be a project name, so it
-                  is added rather than silently reverting the picker to "All clients". */}
               {client && !active.clients.includes(client) && <option value={client}>{client}</option>}
               {active.clients.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
@@ -2179,8 +1889,6 @@ function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorE
   );
 }
 
-// ── Autodial ─────────────────────────────────────────────────────────────────
-
 type Session = {
   sessionId: string; title: string; userEmail: string; virtualNumber: string; status: string;
   gapSeconds: number; total: number; dialled: number; answered: number; failed: number;
@@ -2194,14 +1902,6 @@ const SESSION_TONE: Record<string, string> = {
   stopped: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
-/**
- * Autodial sessions.
- *
- * The calling platform has no autodial API — it places single calls and keeps a log, and
- * expects the loop to live with whoever is driving it. So a session here is our own: the
- * list, the pacing, and where the engine got to. It runs on the worker, so closing this
- * page does not stop the calls.
- */
 function AutodialTab({ actorEmail, scopeQs, canCall, client }: { actorEmail: string; scopeQs: string; canCall: boolean; client?: string }) {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
@@ -2219,7 +1919,6 @@ function AutodialTab({ actorEmail, scopeQs, canCall, client }: { actorEmail: str
   }, []);
 
   useEffect(() => { void load(); }, [load]);
-  // A running session moves on its own, so the page has to keep up with it.
   useEffect(() => {
     if (!sessions.some((s) => s.status === "running")) return;
     const t = setInterval(() => { void load(); }, 5000);
@@ -2319,8 +2018,6 @@ function NewAutodialModal({ actorEmail, onClose, onDone, client }: { actorEmail:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [importing, setImporting] = useState(false);
-  // Imported contacts stay separate from pasted ones: they arrive carrying a role, a
-  // company and a client, and flattening them into text would throw all of that away.
   const [imported, setImported] = useState<ImportRow[]>([]);
 
   const pasted = useMemo(() => raw.split(/\r?\n/).map((line) => {
@@ -2332,8 +2029,6 @@ function NewAutodialModal({ actorEmail, onClose, onDone, client }: { actorEmail:
 
   const contacts = useMemo(() => {
     const seen = new Set<string>();
-    // The same person can arrive from both routes; dialling them twice in one session is
-    // how a number gets itself blocked.
     return [
       ...imported.map((r) => ({ name: r.name, number: r.number, role: r.role, company: r.company, client: r.source })),
       ...pasted,
@@ -2428,8 +2123,6 @@ function NewAutodialModal({ actorEmail, onClose, onDone, client }: { actorEmail:
   );
 }
 
-// ── Contact lists ────────────────────────────────────────────────────────────
-
 function ContactListsTab({ actorEmail, client }: { actorEmail: string; client?: string }) {
   const [lists, setLists] = useState<ContactList[]>([]);
   const [loading, setLoading] = useState(true);
@@ -2512,10 +2205,6 @@ function DeleteList({ listId, title, actorEmail, onDone }: { listId: string; tit
   );
 }
 
-/**
- * Contacts are pasted rather than typed one by one — a calling list comes out of a sheet,
- * and re-keying a hundred numbers into a form is not a thing anyone would do twice.
- */
 function NewListModal({ actorEmail, onClose, onDone, client }: { actorEmail: string; onClose: () => void; onDone: () => void; client?: string }) {
   const [title, setTitle] = useState("");
   const [owner, setOwner] = useState(actorEmail);
@@ -2523,8 +2212,6 @@ function NewListModal({ actorEmail, onClose, onDone, client }: { actorEmail: str
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [importing, setImporting] = useState(false);
-  // Same as autodial: imported rows carry a role and a company, and flattening them into
-  // text would lose both — the platform has somewhere to put them.
   const [imported, setImported] = useState<ImportRow[]>([]);
 
   const pasted = useMemo(() => raw.split(/\r?\n/).map((line) => {
@@ -2626,20 +2313,10 @@ function NewListModal({ actorEmail, onClose, onDone, client }: { actorEmail: str
   );
 }
 
-// ── Users ────────────────────────────────────────────────────────────────────
-
 type DialerUserRow = DialerUser & { name: string; team: string; user_id: string; licenses?: unknown[]; roles?: unknown[] };
 type NumberRow = { name: string; number: string; country_code: string; virtual_number_id: string };
 
-/**
- * Who can make calls, and what they call from.
- *
- * Assignment writes straight through to the calling platform. A number that existed only
- * in our database would be a promise the phone network never heard about, so there is
- * nothing stored here — this screen is a view of their account with controls on it.
- */
 const SEAT_COLORS = ["#C94C1E", "#0ea5e9", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#14b8a6"];
-/** Stable colour per person, so a face-less list is still scannable. */
 function avatarColor(seed: string): string {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
@@ -2776,16 +2453,6 @@ function UsersTab({ actorEmail }: { actorEmail: string }) {
 
 type ViewMember = { email: string; name: string; role: string; accountWide: boolean };
 
-/**
- * Who may look at whose calling.
- *
- * Deliberately separate from Seat access above. That decides which line somebody works —
- * it replaces what they had. This only lets one person read another's calls and figures,
- * it stacks on top of their own line, and it never lets them dial from it.
- *
- * Admins are listed but not adjustable: they see the whole account already, so a grant
- * would change nothing.
- */
 function ViewAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDone: (m: string) => void; onError: (e: string) => void }) {
   const [members, setMembers] = useState<ViewMember[]>([]);
   const [grants, setGrants] = useState<Array<{ viewer: string; subject: string }>>([]);
@@ -2800,7 +2467,7 @@ function ViewAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
       const j = await r.json();
       if (!r.ok) return;
       setManageable(!!j.manageable); setMembers(j.members || []); setGrants(j.grants || []);
-    } catch { /* additive panel; a failure here should not break the tab */ } finally { setLoading(false); }
+    } catch {  } finally { setLoading(false); }
   }, [actorEmail]);
   useEffect(() => { void load(); }, [load]);
 
@@ -2888,16 +2555,6 @@ type SeatOption = { email: string; name: string; numbers: string[] };
 type LineOption = { numberId: string; number: string; label: string; seatEmail: string; seatName: string };
 type SeatMember = { email: string; name: string; role: string; accountWide: boolean; hasSeat: boolean; viewsSeat: string; canCall: boolean; numberId: string; number: string };
 
-/**
- * Who looks at whose seat.
- *
- * The account has three calling seats and the portal has far more members than that, so
- * most of them open the Dialer to nothing — correctly, and uselessly. Pointing somebody at
- * a seat gives them that seat's calls, number and dashboard and nothing besides.
- *
- * Superadmins and admins are listed but not adjustable: they already see the whole
- * account, so a grant would change nothing and a control that does nothing is a lie.
- */
 function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDone: (m: string) => void; onError: (e: string) => void }) {
   const [seats, setSeats] = useState<SeatOption[]>([]);
   const [lines, setLines] = useState<LineOption[]>([]);
@@ -2913,15 +2570,13 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
       const j = await r.json();
       if (!r.ok) return;
       setManageable(!!j.manageable); setSeats(j.seats || []); setLines(j.lines || []); setMembers(j.members || []);
-    } catch { /* the panel is additive; a failure here shouldn't break the tab */ } finally { setLoading(false); }
+    } catch {  } finally { setLoading(false); }
   }, [actorEmail]);
   useEffect(() => { void load(); }, [load]);
 
   async function set(member: SeatMember, numberId: string) {
     const line = lines.find((l) => l.numberId === numberId);
     setSaving(member.email);
-    // Move it in the table first: the select has already changed under the cursor, and
-    // snapping back for the length of a round trip reads as the click not registering.
     setMembers((prev) => prev.map((m) => (
       m.email === member.email
         ? { ...m, viewsSeat: line?.seatEmail || "", numberId, number: line?.number || "", canCall: false }
@@ -2939,7 +2594,6 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
     } catch { onError("Network error"); void load(); } finally { setSaving(""); }
   }
 
-  /** Reading a colleague's seat and sharing it to call from are separate permissions. */
   async function setCanCall(member: SeatMember, canCall: boolean) {
     setSaving(member.email);
     setMembers((prev) => prev.map((m) => (m.email === member.email ? { ...m, canCall } : m)));
@@ -2962,7 +2616,6 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
     return members.filter((m) => `${m.name} ${m.email}`.toLowerCase().includes(q));
   }, [members, search]);
 
-  /** The other people on the same line — who this person shares calls with. */
   function sharers(m: SeatMember): string[] {
     if (!m.numberId) return [];
     return members.filter((o) => o.email !== m.email && o.numberId === m.numberId).map((o) => o.name);
@@ -3033,8 +2686,6 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
                             <option key={l.numberId} value={l.numberId}>{l.number}{l.label ? ` · ${l.label}` : ""}</option>
                           ))}
                         </select>
-                        {/* Sharing is the normal case here, so who else is on the line is
-                            part of the answer rather than something to go looking for. */}
                         {sharers(m).length > 0 && (
                           <span className="text-[11px] text-slate-400 truncate" title={sharers(m).join(", ")}>with {sharers(m).join(", ")}</span>
                         )}
@@ -3070,7 +2721,6 @@ function SeatAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
   );
 }
 
-/** Browser calling is a per-user licence on the platform, so it toggles through to them. */
 function BrowserCallingToggle({ user, actorEmail, onDone, onError }: { user: DialerUserRow; actorEmail: string; onDone: (m: string) => void; onError: (e: string) => void }) {
   const [busy, setBusy] = useState(false);
   const on = (user.licenses || []).some((l) => /browser/i.test(String((l as { name?: string })?.name ?? l)));
@@ -3098,17 +2748,6 @@ function BrowserCallingToggle({ user, actorEmail, onDone, onError }: { user: Dia
   );
 }
 
-/**
- * The contact's name, as we know it — and as it can be corrected.
- *
- * The platform only reports a name if one was supplied when the call was placed, so
- * anything keyed into the dialpad or rung in arrives nameless and the column reads "—".
- * The pencil fixes that, and because the name is stored against the number it fixes every
- * other call from the same person at the same time.
- *
- * Enter saves, Escape abandons; emptying the box puts the platform's own name back rather
- * than leaving a blank behind.
- */
 function ContactName({ call, editable, onSave }: { call: Call; editable: boolean; onSave: (name: string) => void }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(call.candidate_name || "");
@@ -3151,8 +2790,6 @@ function ContactName({ call, editable, onSave }: { call: Call; editable: boolean
       {editable && (
         <button
           onClick={open}
-          // Kept out of the way until the row is under the cursor: thirteen of these down
-          // a column is noise, and the name is what you are usually reading, not editing.
           className="p-0.5 rounded text-slate-300 opacity-0 group-hover:opacity-100 hover:text-[#6800FF] hover:bg-[#6800FF]/10 transition-opacity shrink-0 focus:opacity-100"
           title="Rename this contact"
           aria-label="Rename this contact"
@@ -3164,29 +2801,14 @@ function ContactName({ call, editable, onSave }: { call: Call; editable: boolean
   );
 }
 
-/**
- * Give a user numbers to call from.
- *
- * The boxes show what they have now, not an empty form. The first version always opened
- * blank with an Assign/Remove switch, so assigning a number and reopening looked as though
- * nothing had happened — the dialog knew the state and simply never showed it.
- *
- * Tick and untick to say how it should be, then save: the difference against what was
- * already there becomes the adds and the removes. Outbound and inbound stay separate
- * because they mean different things on the platform — what your calls show as, versus
- * which line rings you.
- */
 function AssignNumbers({ user, numbers, actorEmail, onClose, onDone }: {
   user: DialerUserRow; numbers: NumberRow[]; actorEmail: string; onClose: () => void; onDone: (m: string) => void;
 }) {
-  // What the platform says they have. The user record does not distinguish direction, so
-  // an existing assignment is shown on both sides and the diff sorts out the rest.
   const held = useMemo(() => {
     const ids = new Set<string>();
     for (const n of user.virtual_numbers || []) {
       const id = String((n as { virtual_number_id?: string }).virtual_number_id || "");
       if (id) ids.add(id);
-      // Older records carry only the number, so fall back to matching on that.
       const num = String((n as { number?: string | number }).number || "");
       const match = numbers.find((x) => x.number === num || `${x.country_code}${x.number}` === num);
       if (match) ids.add(match.virtual_number_id);
@@ -3286,8 +2908,6 @@ function NumberPicker({ title, hint, numbers, held, chosen, onToggle }: {
     </div>
   );
 }
-
-// ── Virtual numbers ──────────────────────────────────────────────────────────
 
 function NumbersTab({ actorEmail }: { actorEmail: string }) {
   const [numbers, setNumbers] = useState<Num[]>([]);
@@ -3400,8 +3020,6 @@ function NumbersTab({ actorEmail }: { actorEmail: string }) {
                         n.status === "Active" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-50 text-slate-500 border-slate-200"
                       }`}>{n.status || "—"}</span>
                     </td>
-                    {/* The people put on this line. The platform counts seats here; a seat
-                        is not a person, and two people can share one. */}
                     <td className="px-3 py-2.5">
                       {people.length === 0 ? <span className="text-slate-400">Nobody</span> : (
                         <span className="inline-flex flex-wrap gap-1">

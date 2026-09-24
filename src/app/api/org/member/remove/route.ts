@@ -20,7 +20,6 @@ export async function POST(req: NextRequest) {
   const member = await UserModel.findOne({ email, orgId: ctx.orgId, orgRole: "member" }).select("_id").lean<{ _id: unknown }>();
   if (!member) return NextResponse.json({ error: "Member not found in this organization" }, { status: 404 });
 
-  // Removing a member frees a seat and lets them be re-invited later — so no tombstone.
   await UserModel.deleteOne({ email, orgId: ctx.orgId, orgRole: "member" });
   await writeAudit({ orgId: ctx.orgId, projectId: ctx.projectId, actorEmail: actor, action: "member.removed", targetEmail: email });
 

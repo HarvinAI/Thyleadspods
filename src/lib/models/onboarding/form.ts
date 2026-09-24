@@ -5,7 +5,7 @@ const modelName = "OnboardingFormSubmission";
 const OnboardingFormSchema = new Schema({
   clientId: { type: String, required: true, index: true },
   token: { type: String, required: true, unique: true, index: true },
-  status: { type: String, default: "pending", index: true }, // pending | submitted | expired
+  status: { type: String, default: "pending", index: true },
   answers: { type: Schema.Types.Mixed, default: {} },
   submittedAt: { type: Date, default: null },
   expiresAt: { type: Date, default: null },

@@ -148,18 +148,9 @@ export default function ClientOnboarding({ projectId, clientName, actorEmail, ca
     }
   }
 
-  /**
-   * The form as a spreadsheet, for the person who has to turn it into search terms.
-   *
-   * Built from what is already on screen rather than fetched again: the answers here are
-   * the ones being looked at, including any admin edits not yet saved, and downloading a
-   * different version of the form than the one in front of you is its own small betrayal.
-   */
   function downloadCsv() {
     const name = draftClientName || clientName || "client";
     const csv = intakeToCsv(answers, name);
-    // A BOM, or Excel opens a UTF-8 CSV as mojibake — client names and quotes are exactly
-    // where that shows up.
     const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -253,8 +244,6 @@ export default function ClientOnboarding({ projectId, clientName, actorEmail, ca
           <button onClick={fetchData} disabled={loading} title="Refresh — see latest client edits" className="inline-flex items-center justify-center w-8 h-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg disabled:opacity-60">
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
           </button>
-          {/* Outside the canEdit block on purpose: reading the form back is what everybody
-              researching this client needs, and none of them are editing it. */}
           <button
             onClick={downloadCsv}
             title="Download every question and answer as a CSV"

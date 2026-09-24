@@ -1,14 +1,4 @@
-/**
- * Store deduplication module.
- * Removes duplicate store entries based on coordinates, addresses, and names.
- */
 
-/**
- * Deduplicate an array of store objects.
- * Uses multi-pass deduplication: coordinates → normalized address → fuzzy name.
- * @param {Array} stores - Array of store objects with optional lat, lng, address, city, name fields
- * @returns {Array} Deduplicated store array
- */
 function deduplicateStores(stores) {
   if (!Array.isArray(stores) || stores.length <= 1) return stores;
 
@@ -37,21 +27,15 @@ function deduplicateStores(stores) {
   return unique;
 }
 
-/**
- * Generate deduplication keys for a store object.
- * Returns an array of keys — if any key matches, it's a duplicate.
- */
 function getDeduplicationKeys(store) {
   const keys = [];
 
-  // Key 1: Coordinate-based (rounded to ~10m precision)
   const lat = parseFloat(store.lat || store.latitude);
   const lng = parseFloat(store.lng || store.longitude || store.lon || store.long);
   if (!isNaN(lat) && !isNaN(lng)) {
     keys.push(`coord:${lat.toFixed(4)},${lng.toFixed(4)}`);
   }
 
-  // Key 2: Normalized address
   const address = normalizeAddress(
     [store.address, store.street, store.address_line_1].filter(Boolean).join(' '),
     store.city,
@@ -59,12 +43,10 @@ function getDeduplicationKeys(store) {
   );
   if (address) keys.push(`addr:${address}`);
 
-  // Key 3: Store name + city (fuzzy)
   const name = normalizeName(store.name || store.store_name || store.storeName || store.location_name);
   const city = normalizeName(store.city);
   if (name && city) keys.push(`name:${name}@${city}`);
 
-  // Key 4: Store ID (if available)
   const id = store.store_id || store.storeId || store.id || store.store_code;
   if (id) keys.push(`id:${id}`);
 

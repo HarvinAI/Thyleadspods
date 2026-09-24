@@ -14,19 +14,6 @@ import {
 import { TemplatePickerModal, type TemplateRow, type TemplateFolder } from "@/components/client/campaign-setup-wizard";
 import { htmlToReadableText } from "@/lib/templates-helpers";
 
-/**
- * Building a LinkedIn campaign, in the same four steps and the same frame as building an
- * email one.
- *
- * The old LinkedIn wizard was a different product: five steps down a sidebar, a raw
- * <select> of HeyReach lead lists, no route to a watchlist, no template library, and a
- * review that was a bare list of strings. Everything an operator had learned building an
- * email campaign was worth nothing here. The steps, the lead sources, the pickers, the
- * template library and the review sheet are now literally the same components — only
- * what sits between them differs, because LinkedIn sends connection requests and InMail
- * rather than email.
- */
-
 const CHANNEL = "linkedin" as const;
 
 type LiStepKey = "leads" | "sequences" | "setup" | "review";
@@ -76,8 +63,6 @@ function scheduleSummary(s: Schedule): string {
   return `${s.dailyStartTime.slice(0, 5)}–${s.dailyEndTime.slice(0, 5)} ${s.timeZoneId} · ${days.length ? days.join(", ") : "no days selected"}`;
 }
 
-// ── Step 1: leads ───────────────────────────────────────────────────────────
-
 function ImportLeadsStep({ projectId, actorEmail, staged, setStaged, sourceByKey, setSourceByKey, importedCount, listName, pushing, pushError, onNext }: {
   projectId: string; actorEmail: string;
   staged: LeadInput[]; setStaged: (rows: LeadInput[]) => void;
@@ -91,8 +76,6 @@ function ImportLeadsStep({ projectId, actorEmail, staged, setStaged, sourceByKey
 
   const stagedKeys = useMemo(() => staged.map((l) => leadKey(l, CHANNEL)), [staged]);
   const stagedKeySet = useMemo(() => new Set(stagedKeys), [stagedKeys]);
-  // A verified lead with no LinkedIn profile cannot be reached here, so it is counted
-  // out rather than silently dropped by HeyReach after the fact.
   const reachable = useMemo(() => staged.filter((l) => reachableOn(l, CHANNEL)), [staged]);
   const unreachable = staged.length - reachable.length;
 
@@ -194,8 +177,6 @@ function ImportLeadsStep({ projectId, actorEmail, staged, setStaged, sourceByKey
   );
 }
 
-// ── Step 2: sequence ────────────────────────────────────────────────────────
-
 function SequencesStep({ projectId, actorEmail, steps, setSteps, onBack, onNext }: {
   projectId: string; actorEmail: string;
   steps: LiStep[]; setSteps: (fn: (prev: LiStep[]) => LiStep[]) => void;
@@ -210,8 +191,6 @@ function SequencesStep({ projectId, actorEmail, steps, setSteps, onBack, onNext 
 
   const cur = steps[Math.min(active, steps.length - 1)];
 
-  // The same library the email wizard writes from — a message that works is worth
-  // reusing whichever channel it goes out on.
   async function loadTemplates() {
     if (tplLoaded) return;
     setTplLoading(true);
@@ -246,7 +225,7 @@ function SequencesStep({ projectId, actorEmail, steps, setSteps, onBack, onNext 
         }
       }
       setTplLoaded(true);
-    } catch { /* picker opens empty rather than blocking the step */ } finally { setTplLoading(false); }
+    } catch {  } finally { setTplLoading(false); }
   }
 
   const patch = (i: number, p: Partial<LiStep>) => setSteps((prev) => prev.map((x, j) => (j === i ? { ...x, ...p } : x)));
@@ -366,8 +345,6 @@ function SequencesStep({ projectId, actorEmail, steps, setSteps, onBack, onNext 
           folders={tplFolders}
           loading={tplLoading}
           onPick={(t) => {
-            // LinkedIn messages are plain text; the library stores HTML bodies, so the
-            // template is flattened to what someone would actually type in the box.
             patch(active, { message: htmlToReadableText(t.body || ""), subject: t.subject || "" });
             setTplOpen(false);
           }}
@@ -382,8 +359,6 @@ function SequencesStep({ projectId, actorEmail, steps, setSteps, onBack, onNext 
     </div>
   );
 }
-
-// ── Step 3: setup ───────────────────────────────────────────────────────────
 
 function SetupRow({ done, title, subtitle, action, onClick }: { done: boolean; title: string; subtitle: string; action: string; onClick: () => void }) {
   return (
@@ -524,8 +499,6 @@ function SetupStep({ name, setName, clientName, senders, accountIds, setAccountI
   );
 }
 
-// ── Step 4: review ──────────────────────────────────────────────────────────
-
 function FinalReviewStep({ name, senders, accountIds, listName, listCount, steps, schedule, launch, setLaunch, saving, error, onBack, onSubmit }: {
   name: string; senders: Sender[]; accountIds: Set<number>;
   listName: string; listCount: number; steps: LiStep[]; schedule: Schedule;
@@ -616,8 +589,6 @@ function FinalReviewStep({ name, senders, accountIds, listName, listCount, steps
   );
 }
 
-// ── The wizard ──────────────────────────────────────────────────────────────
-
 export default function LinkedInCampaignWizard({ projectId, clientName, actorEmail, senders, lists, resourcesLoading, onReloadResources, onClose, onCreated }: {
   projectId: string;
   clientName: string;
@@ -663,8 +634,6 @@ export default function LinkedInCampaignWizard({ projectId, clientName, actorEma
   }, [stepIndex, goTo]);
   const goBack = useCallback(() => setStep(LI_STEPS[Math.max(0, stepIndex - 1)].key), [stepIndex]);
 
-  // The lead list is an implementation detail of the sending platform, not a decision
-  // the operator should have to make — it is created on demand, named after the campaign.
   const ensureList = useCallback(async (): Promise<number | null> => {
     if (listId) return listId;
     const r = await fetch("/api/heyreach/campaigns", {

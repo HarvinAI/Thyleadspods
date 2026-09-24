@@ -4,13 +4,6 @@ import UserModel from "@/lib/models/user";
 
 export const dynamic = "force-dynamic";
 
-/**
- * The people a call can be attributed to.
- *
- * Our own staff, not the calling platform's users — the platform has one seat and no idea
- * who is sitting at it. Clients are excluded: a client login is somebody the agency works
- * for, never somebody who made an outbound call on its behalf.
- */
 export async function GET() {
   await connectDB();
   const users = await UserModel.find({ role: { $in: ["superadmin", "admin", "pod"] } })

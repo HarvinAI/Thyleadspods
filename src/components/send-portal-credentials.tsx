@@ -29,7 +29,6 @@ function fmtDate(d: string | null): string {
   return date.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-// Every distinct address that has ever been sent this client's portal access.
 function allRecipientsOf(s: SentEntry): string[] {
   const set = new Set<string>();
   (s.history || []).forEach((h) => (h.recipients || []).forEach((r) => r && set.add(r.toLowerCase())));
@@ -69,7 +68,7 @@ export default function SendPortalCredentials() {
         setSent(json.sent || []);
         setPending(json.pending || []);
       }
-    } catch { /* ignore */ }
+    } catch {  }
     finally {
       setRefreshing(false);
       setLoading(false);
@@ -154,7 +153,7 @@ export default function SendPortalCredentials() {
       await navigator.clipboard.writeText(text);
       setCopied(which);
       setTimeout(() => setCopied(null), 1500);
-    } catch { /* ignore */ }
+    } catch {  }
   }
 
   const filteredSent = sent.filter((s) => !search || s.clientName.toLowerCase().includes(search.toLowerCase()) || s.portalEmail.toLowerCase().includes(search.toLowerCase()));

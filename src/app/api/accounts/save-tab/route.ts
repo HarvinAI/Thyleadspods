@@ -74,8 +74,6 @@ export async function POST(req: NextRequest) {
       columnOverrides,
       userColumns: Array.isArray(body.userColumns) ? body.userColumns : undefined,
     });
-    // Map leads↔accounts immediately in the background so lead counts are ready by
-    // the time the user views the list (dedupes with the list-load trigger).
     runOnce(`acct-links:${projectId}`, 60_000, () =>
       buildAccountLeadLinks(projectId).then(() => { void rebuildProjectAccounts(projectId).catch(() => undefined); }).catch(() => undefined),
     );

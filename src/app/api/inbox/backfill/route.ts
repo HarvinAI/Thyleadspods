@@ -18,10 +18,6 @@ async function actorRole(email: string): Promise<string> {
   return u?.role || "";
 }
 
-// Recover a reply whose inbox thread was never created (webhook missed it AND the
-// lead sat beyond the master-sync page cap). Looks up the lead globally by email,
-// then force-syncs its thread in each candidate campaign so the reply is ingested.
-// Body/query: { actor, email, projectId? , campaignIds? }
 async function run(actor: string, email: string, projectId: string, explicitCampaignIds: number[]) {
   const role = await actorRole(actor);
   if (!["superadmin", "admin", "pod"].includes(role)) {
@@ -34,7 +30,6 @@ async function run(actor: string, email: string, projectId: string, explicitCamp
     return NextResponse.json({ email, found: false, note: "Smartlead has no lead with this email (check spelling / that it's in a Smartlead campaign)." });
   }
 
-  // Candidate campaigns: explicit list → project's campaigns → all campaigns.
   await connectDB();
   let campaignIds = explicitCampaignIds;
   if (campaignIds.length === 0 && projectId) {

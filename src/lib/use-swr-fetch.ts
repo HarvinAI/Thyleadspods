@@ -52,15 +52,6 @@ async function fetchAndCache<T>(key: string, fetcher: () => Promise<T>): Promise
   return p;
 }
 
-/**
- * Tiny SWR-style fetch hook.
- *
- * - Cached data renders immediately on remount (no flash of loading).
- * - When `staleMs` has elapsed since the last fetch, re-validates in the background.
- * - Multiple components subscribing to the same `key` share one in-flight fetch.
- *
- * Pass `null` as the key to disable.
- */
 export function useSwrFetch<T>(
   key: string | null,
   fetcher: () => Promise<T>,
@@ -94,7 +85,6 @@ export function useSwrFetch<T>(
       setLoading(true);
       void fetchAndCache(key, fetcherRef.current).catch(() => {}).finally(() => setLoading(false));
     } else if (!fresh) {
-      // Stale-while-revalidate: render existing data, refetch in background.
       void fetchAndCache(key, fetcherRef.current).catch(() => {});
     }
   }, [key, staleMs]);
@@ -124,7 +114,6 @@ export function useSwrFetch<T>(
   };
 }
 
-/** Clear a cached entry (and any in-flight request) so the next subscriber refetches. */
 export function invalidateSwr(key: string): void {
   cache.delete(key);
   inflight.delete(key);

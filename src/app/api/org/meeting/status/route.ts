@@ -18,7 +18,6 @@ export async function POST(req: NextRequest) {
   if (!meetingId) return NextResponse.json({ error: "meetingId required" }, { status: 400 });
   if (!MEETING_STATUS_VALUES.includes(status)) return NextResponse.json({ error: "Invalid status" }, { status: 400 });
 
-  // Org Admin / staff can change any meeting in the org.
   let projectId = "";
   let orgId = "";
   let asMember = false;
@@ -27,7 +26,6 @@ export async function POST(req: NextRequest) {
     projectId = ctx.projectId;
     orgId = ctx.orgId;
   } else {
-    // A team member can change only meetings assigned to them.
     const u = await UserModel.findOne({ email: actor, orgRole: "member" }).select("orgId projectId").lean<{ orgId?: string; projectId?: string }>();
     if (!u?.projectId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     const owns = await ClientDetail.findOne({ projectId: u.projectId, id: meetingId, orgAssignee: actor }).select("_id").lean<{ _id: unknown }>();

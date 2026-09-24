@@ -9,8 +9,6 @@ export const dynamic = "force-dynamic";
 
 interface MsProfile { id: string; email: string; name: string; }
 
-// Verify the Microsoft token by using it against Microsoft Graph — if Graph
-// returns the profile, the access token is valid and issued for this user.
 async function fetchMsProfile(accessToken: string): Promise<MsProfile> {
   const res = await fetch("https://graph.microsoft.com/v1.0/me", { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
   if (!res.ok) throw new Error("Invalid Microsoft token");
@@ -36,8 +34,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "This account has been removed. Contact an administrator to be re-invited." }, { status: 403 });
   }
 
-  // Existing accounts (including invited external users) can sign in with Microsoft
-  // regardless of domain. Brand-new self-signup stays restricted to @thyleads.com.
   if (!user) {
     const allowed = email.endsWith("@thyleads.com") || email === "akash21052000singh@gmail.com";
     if (!allowed) {

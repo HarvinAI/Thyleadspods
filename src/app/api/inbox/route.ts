@@ -46,8 +46,6 @@ async function runSharedSweep(threads: ThreadLike[]): Promise<SweepResult | null
   const now = Date.now();
   if (inflightSweep) return inflightSweep;
   if (now - lastSweepFinishedAt < SWEEP_MIN_INTERVAL_MS) return null;
-  // Never add Smartlead load while a cooldown is active — categories arrive via
-  // the webhook anyway. This keeps a rate-limit from snowballing.
   if (isSmartleadRateLimited()) return null;
 
   const stale = threads
@@ -103,8 +101,6 @@ export async function GET(req: NextRequest) {
     void syncMasterInbox();
   }
 
-  // Client + campaign facets need a full-collection aggregation that rarely changes.
-  // Cache it (in-memory, single-flight) so polling requests don't recompute it every time.
   const { campaignsWithClient, clientsFacet } = await wrap("inbox-facets", 60_000, async () => {
     const projects = await Project.find(AGENCY_PROJECTS).select("id clientName").lean<Array<{ id: string; clientName?: string }>>();
     const visibleProjects = new Set(projects.map((p) => p.id));
@@ -114,23 +110,10 @@ export async function GET(req: NextRequest) {
         .filter(Boolean)
         .map((name) => [name, { name, key: normalize(name) }])
     ).values()).filter((c) => c.key);
-    // Longest first: where several client names appear in one campaign name, the most
-    // specific one is the answer, not whichever happened to be listed first.
     clientKeywords.sort((a, b) => b.key.length - a.key.length);
 
-    /**
-     * Which client a campaign's replies belong to.
-     *
-     * This used to read the campaign NAME and nothing else, which is a guess — and it
-     * disagreed with the rest of the app. "Clevertap C4S Bulk New" is pinned to CT C4S and
-     * still showed as Clevertap here, because the name contains "clevertap" and the pin was
-     * never consulted. The pipeline resolver has always checked pins first; the inbox now
-     * asks the same question, so a reply's client and the Meeting Details row it creates
-     * cannot disagree about who the reply is from.
-     */
     const clientFor = async (campaignId: number, campaignName: string): Promise<string> => {
       const pinned = await resolveProjectForCampaign(campaignId).catch(() => null);
-      // Resolution is global; visibility is not. A tenant never sees another's client name.
       if (pinned && visibleProjects.has(pinned.projectId)) return pinned.clientName;
       const cn = normalize(campaignName || "");
       for (const c of clientKeywords) {
@@ -164,9 +147,6 @@ export async function GET(req: NextRequest) {
     return { campaignsWithClient, clientsFacet };
   });
 
-  // Rebuild the client→campaigns Map locally from the cache-safe facet arrays.
-  // (A Map can't survive JSON serialization into the shared Redis cache, so it
-  // must NOT live inside the wrapped value — rebuilding it here is cheap.)
   const clientGroups = new Map<string, { name: string; count: number; campaigns: Array<{ id: number; name: string; count: number }> }>();
   for (const c of campaignsWithClient) {
     if (!clientGroups.has(c.client)) clientGroups.set(c.client, { name: c.client, count: 0, campaigns: [] });
@@ -175,25 +155,19 @@ export async function GET(req: NextRequest) {
     g.campaigns.push({ id: c.id, name: c.name, count: c.count });
   }
 
-  // Compose the thread filter.
   const filter: Record<string, unknown> = {};
   if (campaignParam !== "all") {
     const id = Number(campaignParam);
     if (Number.isFinite(id)) filter.campaignId = id;
   } else if (clientParam !== "all") {
     const ids = (clientGroups.get(clientParam)?.campaigns || []).map((c) => c.id);
-    filter.campaignId = ids.length > 0 ? { $in: ids } : -1; // no match if client has no campaigns
+    filter.campaignId = ids.length > 0 ? { $in: ids } : -1;
   }
   if (categoryList.length > 0) filter.category = { $in: categoryList };
   if (unread) filter.locallyReadAt = null;
 
-  // "Untracked Replies" = replies from automated/system/support senders (not the real
-  // lead) — auto-responders, mailer-daemons, ticket bots, no-reply/support mailboxes.
   const untrackedRx = { $regex: UNTRACKED_SENDER_PATTERN, $options: "i" };
   const untrackedOr = [{ leadEmail: untrackedRx }, { replyParticipants: untrackedRx }];
-  // Sender-originated bounces, do-not-contacts and flat rejections are outcomes, not
-  // conversations. They stay in their own categories — picking one from the views filter
-  // still shows them — but the Inbox opens on the replies that need answering.
   const hideNoise = shouldHideCategories(categoryList);
   const quiet = hideNoise ? [...untrackedOr, HIDDEN_CATEGORY_CLAUSE] : untrackedOr;
   const now = new Date();
@@ -274,9 +248,6 @@ export async function GET(req: NextRequest) {
     }),
   ]);
 
-  // The per-request Smartlead sweep runs only off the worker role. On web
-  // instances it is skipped so N replicas never multiply Smartlead load —
-  // category freshness comes from the worker's webhook + background sync.
   const sweepDisabled = req.nextUrl.searchParams.get("sweep") === "0"
     || (process.env.APP_ROLE || "worker").toLowerCase() === "web";
   if (!sweepDisabled) {

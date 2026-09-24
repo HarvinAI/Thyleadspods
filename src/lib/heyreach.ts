@@ -23,7 +23,6 @@ async function hr<T>(path: string, init: { method?: string; body?: unknown } = {
   return (await res.json()) as T;
 }
 
-// Write helper that surfaces HeyReach's validation/error message (not just the status).
 async function hrWrite<T>(path: string, body: unknown): Promise<T> {
   if (!KEY) throw new Error("HeyReach API key not configured");
   const res = await fetch(`${BASE}${path}`, {
@@ -34,7 +33,7 @@ async function hrWrite<T>(path: string, body: unknown): Promise<T> {
   });
   const text = await res.text();
   let json: unknown = null;
-  try { json = text ? JSON.parse(text) : null; } catch { /* non-json body */ }
+  try { json = text ? JSON.parse(text) : null; } catch {  }
   if (!res.ok) {
     const j = json as { errorMessage?: string; errors?: Record<string, string[]>; title?: string } | null;
     let msg = j?.errorMessage || j?.title || "";
@@ -46,7 +45,6 @@ async function hrWrite<T>(path: string, body: unknown): Promise<T> {
   return json as T;
 }
 
-// Lightweight key/connection check — the only safe-to-call verify endpoint.
 export async function checkHeyreachKey(): Promise<boolean> {
   if (!KEY) return false;
   try {
@@ -79,9 +77,6 @@ export async function heyreachOverallStats(body: Record<string, unknown> = {}): 
   return withTimeout(hr("/stats/GetOverallStats", { method: "POST", body }), 12_000, null);
 }
 
-// Send a reply into an existing LinkedIn conversation. HeyReach identifies the
-// thread by its conversationId; we also pass the sender account + correspondent
-// profile so the call still resolves if only those are available.
 export async function heyreachSendMessage(input: {
   conversationId?: string | number;
   accountId?: number | string;
@@ -114,7 +109,6 @@ export type HeyreachCampaign = {
   progressStats?: Record<string, number>;
 };
 
-// Page through every campaign once (capped) — used for per-client mapping + scoping.
 export async function heyreachAllCampaigns(): Promise<HeyreachCampaign[]> {
   if (!KEY) return [];
   const out: HeyreachCampaign[] = [];
@@ -152,7 +146,6 @@ export async function heyreachStatsFor(campaignIds: number[], accountIds: number
   }
 }
 
-// Per-campaign lead progress ("Lead Analytics") — each lead's status, last action, and why it stalled.
 export async function heyreachCampaignLeads(campaignId: number, offset = 0, limit = 25): Promise<{ items: Array<Record<string, unknown>>; totalCount: number }> {
   if (!KEY) return { items: [], totalCount: 0 };
   try {
@@ -167,7 +160,6 @@ export async function heyreachCampaignLeads(campaignId: number, offset = 0, limi
   }
 }
 
-/** Every conversation in the workspace, paged, newest first as HeyReach returns them. */
 async function heyreachAllConversations(max = 400): Promise<Array<Record<string, unknown>>> {
   if (!KEY) return [];
   const out: Array<Record<string, unknown>> = [];
@@ -187,14 +179,6 @@ async function heyreachAllConversations(max = 400): Promise<Array<Record<string,
   return out;
 }
 
-/**
- * Which campaigns a conversation says it belongs to.
- *
- * HeyReach does not put a campaign on the conversation itself. The attribution it does
- * carry is on the lead: an auto-tag naming the campaign that earned the tag. So that is
- * where this looks, with the top-level fields checked first in case a future payload
- * starts carrying them.
- */
 export function conversationCampaignIds(convo: Record<string, unknown>): number[] {
   const out = new Set<number>();
   const push = (v: unknown) => {
@@ -212,7 +196,6 @@ export function conversationCampaignIds(convo: Record<string, unknown>): number[
   return Array.from(out);
 }
 
-/** The LinkedIn account the conversation happened on — i.e. which of our senders. */
 export function conversationAccountId(convo: Record<string, unknown>): number | null {
   const direct = Number(convo.linkedInAccountId ?? convo.linkedinAccountId);
   if (Number.isFinite(direct) && direct > 0) return direct;
@@ -222,39 +205,11 @@ export function conversationAccountId(convo: Record<string, unknown>): number | 
 }
 
 export type ConversationScope = {
-  /** The campaigns whose conversations are wanted. */
   campaignIds: number[];
-  /**
-   * Campaigns that belong to somebody else. Their sender accounts are excluded from the
-   * fallback below, so one client's replies can never surface in another's inbox.
-   *
-   * Left out, EVERY other campaign counts as foreign. That is the strict reading, and the
-   * right default for a caller that cannot tell which campaigns share an owner — a caller
-   * that can (the client inbox knows the mappings) should pass the list, or campaigns
-   * nobody has claimed would disqualify their own client's senders.
-   */
   foreignCampaignIds?: number[];
-  /** Fall back to sender-account attribution for untagged conversations (default true). */
   senderFallback?: boolean;
 };
 
-/**
- * A client's LinkedIn conversations.
- *
- * HeyReach's own `filters.campaignIds` on GetConversationsV2 returns an empty list for
- * every campaign we have tried, including ones with replies sitting in the workspace —
- * so a client with four genuine replies saw "No replies yet." Asking the provider to do
- * the filtering is therefore not an option; the attribution happens here.
- *
- * A conversation is this client's when either:
- *   - the lead carries an auto-tag naming one of their campaigns (exact, and it wins
- *     outright — a tag naming somebody else's campaign excludes the conversation), or
- *   - it happened on a LinkedIn account that only their campaigns send from. Most
- *     conversations are never auto-tagged (a tag is applied when HeyReach classifies a
- *     reply), so without this fallback the inbox would still be nearly empty. Senders
- *     shared with another client's campaigns are excluded from it, because then the
- *     account no longer identifies whose conversation this is.
- */
 export async function heyreachConversationsFor(
   scope: number[] | ConversationScope,
   offset = 0,
@@ -305,7 +260,6 @@ export async function heyreachConversationsFor(
   }
 }
 
-// ── Sender (LinkedIn) accounts ──────────────────────────────────────────────
 export type HeyreachSender = {
   id: number;
   emailAddress?: string;
@@ -333,7 +287,6 @@ export async function heyreachAllSenders(): Promise<HeyreachSender[]> {
   return out;
 }
 
-// ── Lead lists ──────────────────────────────────────────────────────────────
 export type HeyreachList = {
   id: number;
   name: string;
@@ -363,7 +316,6 @@ export async function heyreachCreateList(name: string): Promise<{ id?: number } 
   return hrWrite("/list/CreateEmptyList", { name });
 }
 
-// ── Campaign create + lifecycle ─────────────────────────────────────────────
 export type HeyreachSeqStep = {
   type: "CONNECTION_REQUEST" | "MESSAGE" | "INMAIL" | "VIEW_PROFILE" | "FOLLOW";
   message?: string;
@@ -408,14 +360,12 @@ export const HEYREACH_DEFAULT_SCHEDULE: HeyreachSchedule = {
   enabledSunday: false,
 };
 
-// HeyReach rejects delay 00:00:00 — minimum is 3 HOURS; whole-day waits use DAY.
 function delayFields(delayDays?: number): { actionDelay: number; actionDelayUnit: "DAY" | "HOUR" } {
   const d = Math.round(delayDays ?? 0);
   return d > 0 ? { actionDelay: d, actionDelayUnit: "DAY" } : { actionDelay: 3, actionDelayUnit: "HOUR" };
 }
 const endNode = (): Record<string, unknown> => ({ nodeType: "END", actionDelay: 3, actionDelayUnit: "HOUR" });
 
-// Fallback is shown when {{variables}} can't be resolved — strip tokens.
 function fallbackOf(msg: string): string {
   const s = (msg || "").replace(/\{\{[^}]*\}\}/g, "").replace(/\s+/g, " ").trim();
   return s || "Hi";
@@ -434,9 +384,6 @@ function stepPayload(s: HeyreachSeqStep): Record<string, unknown> | undefined {
   }
 }
 
-// Flat step list → HeyReach's branching PublicSequenceNodeDto tree.
-// CONNECTION_REQUEST: accepted path = conditionalNode (continue), not-accepted = END.
-// Other nodes: unconditionalNode = continue, conditionalNode = END. Leaves = END.
 function buildSequence(steps: HeyreachSeqStep[], idx = 0): Record<string, unknown> {
   if (idx >= steps.length) return endNode();
   const s = steps[idx];
@@ -468,15 +415,12 @@ export async function heyreachCreateCampaign(input: HeyreachCreateCampaignInput)
   return hrWrite("/campaign/Create", body);
 }
 
-// Activate a DRAFT campaign (DRAFT → IN_PROGRESS). Resume does NOT work on DRAFT.
 export async function heyreachStartCampaign(campaignId: number): Promise<unknown> {
   return hrWrite(`/campaign/StartCampaign?campaignId=${encodeURIComponent(String(campaignId))}`, {});
 }
 
 export type HeyreachLeadInput = { profileUrl: string; firstName?: string; lastName?: string };
 
-// HeyReach silently drops leads whose profileUrl isn't a canonical
-// https://www.linkedin.com/in/<slug> — normalize scheme, host, query, slash.
 export function normalizeLinkedInProfileUrl(raw: string): string | null {
   let u = (raw || "").trim();
   if (!u) return null;
@@ -491,9 +435,6 @@ function capWord(s: string): string {
   return s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : s;
 }
 
-// HeyReach requires BOTH firstName and lastName to add a lead by URL (URL-only
-// or first-only silently add nothing). Parse "First Last, <url>" lines, falling
-// back to deriving the name from the profile slug when possible.
 export function parseLeadLine(raw: string): HeyreachLeadInput | { error: "nourl" | "noname" } | null {
   const line = (raw || "").trim();
   if (!line) return null;
@@ -527,8 +468,6 @@ export function parseLeadLine(raw: string): HeyreachLeadInput | { error: "nourl"
   return { profileUrl, firstName: first, lastName: last };
 }
 
-// HeyReach's AddLeadsToListV2 accepts at most 100 leads per call, so send in
-// batches of 100 and sum the counts. One failing batch doesn't lose the rest.
 export async function heyreachAddLeadsToList(listId: number, leads: HeyreachLeadInput[]): Promise<{ addedLeadsCount: number; updatedLeadsCount: number; failedLeadsCount: number }> {
   const norm = leads
     .map((l) => ({ ...l, profileUrl: normalizeLinkedInProfileUrl(l.profileUrl) }))

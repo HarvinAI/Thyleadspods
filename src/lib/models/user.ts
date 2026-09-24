@@ -6,9 +6,6 @@ const UserSchema = new Schema({
   name: { type: String, required: true },
   email: { type: String, required: true, unique: true },
   password: { type: String, default: "" },
-  // Previously-issued portal passwords (bcrypt hashes) that still authenticate.
-  // Every time an admin shares a NEW portal password, the old hash is kept here so
-  // earlier credentials keep working. Login checks `password` then these.
   extraPasswordHashes: { type: [String], default: [] },
   role: { type: String, enum: ["superadmin", "admin", "pod", "client"], default: "pod" },
   podId: { type: String, default: "" },

@@ -48,10 +48,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   await connectDB();
 
-  // Discover matching clients:
-  //  1. Any project the caller explicitly named (mailbox-on-campaign attachment).
-  //  2. Any project whose clientName matches a token derived from the email domain
-  //     (e.g. benny@actyvaitools.com → tokens [actyvaitools, actyv] → matches client "Actyv").
   const domain = fromEmail.split("@")[1] || "";
   const tokens = baseTokens(domain);
   const candidateProjects = await Project.find({}).select("id clientName assignedMembers assignedPod").lean<Array<{ id: string; clientName?: string; assignedMembers?: string[]; assignedPod?: string }>>();
@@ -81,7 +77,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (m.assignedPod) podIds.add(m.assignedPod);
   }
 
-  // Always notify the actor too so they see the action confirmed in the bell.
   recipients.add(actor);
 
   const clientLabel = matchedClientNames.length ? ` for ${matchedClientNames.slice(0, 3).join(", ")}${matchedClientNames.length > 3 ? ` +${matchedClientNames.length - 3} more` : ""}` : "";

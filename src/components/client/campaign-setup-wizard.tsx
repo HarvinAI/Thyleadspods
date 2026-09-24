@@ -14,10 +14,6 @@ import { sanitizeEmailHtml, normalizeComposedBodyHtml } from "@/lib/sanitize-ema
 import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeTokens, templateBodyToHtml } from "@/lib/templates-helpers";
 import RichBody from "@/components/rich-body-editor";
 
-// Canonicalize to the <div> dialect the send path produces: pasted <p> paragraphs pick
-// up a margin in the preview and in real email clients that the editor never shows, and
-// stacked blank-line separators read as double spacing. Editor, preview and delivered
-// mail all have to agree with what was typed.
 const toBodyHtml = (b: string): string => normalizeComposedBodyHtml(b && !/<[a-z][\s\S]*>/i.test(b) ? readableTextToHtml(b) : (b || ""));
 
 type EmailAccount = {
@@ -30,7 +26,6 @@ type EmailAccount = {
   min_time_btwn_emails?: number;
   type?: string;
 };
-
 
 type LocalCampaignSummary = {
   id: string;
@@ -75,7 +70,6 @@ function isEmail(s: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
 }
 
-
 type SeqStep = { subject: string; body: string; delayDays: number };
 type ReviewLead = { email: string; first_name: string; last_name: string; company_name: string };
 type SetupState = { sender: boolean; schedule: boolean; settings: boolean; infra?: boolean };
@@ -109,19 +103,14 @@ function fillMergeTags(text: string, lead: ReviewLead | null): string {
 
 function renderPreview(text: string, lead: ReviewLead | null, senderName = "Your Name"): string {
   if (!text) return "";
-  let out = expandSpintax(text);                 // robustly collapse spintax { a | b | c }
-  out = fillMergeTags(out, lead);                // {{first_name}} etc. from the lead
-  out = resolveTimeTokens(out, new Date());      // {{sl_time_of_day}} / {{sl_day_of_week}}
+  let out = expandSpintax(text);
+  out = fillMergeTags(out, lead);
+  out = resolveTimeTokens(out, new Date());
   out = out.replace(/%sender[-_ ]?name%/gi, senderName);
-  // NOTE: do NOT strip arbitrary %…% — that ate the text between two percent signs
-  // (e.g. "26%, while … 10%"). %sender-name% is the only real %token%; it's resolved
-  // above, so everything else (real percentages) is left intact.
-  out = out.replace(/\{\{[^{}]+\}\}/g, "");       // drop any remaining unknown merge tags
+  out = out.replace(/\{\{[^{}]+\}\}/g, "");
   return out;
 }
 
-// Resolve %sender-name% in previews/tests to the campaign's actual sender account
-// name (the person the email sends from), falling back to "Your Name".
 function useSenderName(smartleadCampaignId: number, actorEmail: string): string {
   const [name, setName] = useState("Your Name");
   useEffect(() => {
@@ -133,15 +122,13 @@ function useSenderName(smartleadCampaignId: number, actorEmail: string): string 
         if (!r.ok) return;
         const d = await r.json();
         const accts = (Array.isArray(d.accounts) ? d.accounts : []) as Array<Record<string, unknown>>;
-        // Use the first mailbox that actually has a name (not just index 0, which can
-        // have a blank from_name), so the signature preview shows a real sender.
         let nm = "";
         for (const a of accts) {
           const cand = String(a.from_name || [a.first_name, a.last_name].filter(Boolean).join(" ") || "").trim();
           if (cand) { nm = cand; break; }
         }
         if (!cancel && nm) setName(nm);
-      } catch { /* keep fallback */ }
+      } catch {  }
     })();
     return () => { cancel = true; };
   }, [smartleadCampaignId, actorEmail]);
@@ -178,7 +165,7 @@ function spamCheck(subject: string, bodyHtml: string): { score: number; issues: 
   if (!text || text.length < 25) { penalty += 10; issues.push("Body is very short / empty."); }
   const wordCount = text ? text.split(" ").length : 0;
   if (wordCount > 220) { penalty += 8; issues.push(`Body is long (${wordCount} words) — short cold emails perform better.`); }
-  if (/unsubscribe/i.test(text)) { /* good, no penalty */ }
+  if (/unsubscribe/i.test(text)) {  }
   const score = Math.max(0, 100 - penalty);
   return { score, issues };
 }
@@ -199,7 +186,6 @@ export default function CampaignSetupWizard({
 }: {
   smartleadCampaignId: number;
   campaignName: string;
-  /** Only used to name an unnamed campaign; the server enforces the real name. */
   clientName?: string;
   localCampaignId?: string;
   projectId: string;
@@ -215,17 +201,12 @@ export default function CampaignSetupWizard({
   const isEdit = !!((initialSequences && initialSequences.length) || (initialLeads && initialLeads.length));
   const draftKey = isEdit ? `campaign-draft:v1:edit:${smartleadCampaignId}` : `campaign-draft:v1:new:${projectId}`;
   const draft = useMemo<DraftShape | null>(() => {
-    // Drafts are ONLY for new-campaign creation. When editing an existing campaign we
-    // must always reflect the LIVE Smartlead state — never a stale localStorage draft
-    // (which is what made a just-saved edit reappear as the old template on reopen).
     if (typeof window === "undefined" || isEdit) return null;
     try { const raw = window.localStorage.getItem(draftKey); return raw ? (JSON.parse(raw) as DraftShape) : null; } catch { return null; }
   }, [draftKey, isEdit]);
   const [step, setStep] = useState<StepKey>(() => draft?.step || "leads");
   const [name, setName] = useState(() => draft?.name ?? (campaignName || defaultCampaignName(clientName)));
   const [done, setDone] = useState<Set<StepKey>>(() => draft?.done ? new Set(draft.done) : (isEdit ? new Set(STEPS.map((s) => s.key)) : new Set()));
-  // For edit mode, always seed from the fresh LIVE Smartlead sequence — never a stale
-  // localStorage draft (which could hold an old, fewer-step version).
   const [seqSteps, setSeqSteps] = useState<SeqStep[] | null>(() => {
     if (isEdit && initialSequences && initialSequences.length) return initialSequences;
     return draft?.seqSteps !== undefined ? draft.seqSteps : (initialSequences && initialSequences.length ? initialSequences : null);
@@ -249,7 +230,6 @@ export default function CampaignSetupWizard({
     setSetupDone(isEdit ? { sender: true, schedule: true, settings: true } : { sender: false, schedule: false, settings: false });
   }, [clearDraft, campaignName, isEdit, initialSequences, initialLeads]);
   useEffect(() => {
-    // Never persist a draft while editing an existing campaign (see the draft memo).
     if (typeof window === "undefined" || isEdit) return;
     try {
       const payload: DraftShape = { step, name, done: Array.from(done), seqSteps, importedLeads, setupDone };
@@ -287,12 +267,8 @@ export default function CampaignSetupWizard({
           value={name}
           onChange={(e) => { setName(e.target.value); markDirty(); }}
           onBlur={() => {
-            // Persist the name so it survives reload / Start (it was only kept in
-            // local state before, so it reverted to "Untitled").
             const nm = name.trim();
             if (localCampaignId && nm) {
-              // Read the stored name back: the server prefixes it with the client, and the
-              // field should show what was actually saved rather than what was typed.
               void fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
@@ -337,13 +313,6 @@ export default function CampaignSetupWizard({
   );
 }
 
-
-
-
-
-
-
-
 function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedLeads, initialStagedLeads, onImported, onNext }: { smartleadCampaignId: number; projectId: string; actorEmail: string; importedLeads: ReviewLead[]; initialStagedLeads?: LeadInput[]; onImported: (rows: ReviewLead[]) => void; onNext: () => void }) {
   const [stagedLeads, setStagedLeads] = useState<LeadInput[]>(() => dedupeLeads(initialStagedLeads || []));
   const [pushing, setPushing] = useState(false);
@@ -351,8 +320,6 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
   const [source, setSource] = useState<"none" | "verified" | "watchlist">("none");
   const [pendingVerified, setPendingVerified] = useState<LeadInput[]>([]);
   const [q, setQ] = useState("");
-  // Which picker each staged lead came from, so re-opening a picker and unticking a lead
-  // removes it instead of the union silently re-adding it.
   const [sourceByEmail, setSourceByEmail] = useState<Record<string, "verified" | "watchlist">>({});
   const stagedCount = stagedLeads.length;
 
@@ -395,7 +362,6 @@ function ImportLeadsStep({ smartleadCampaignId, projectId, actorEmail, importedL
   const stagedEmailSet = useMemo(() => new Set(stagedEmails), [stagedEmails]);
   const importedEmailSet = useMemo(() => new Set(importedLeads.map((l) => l.email)), [importedLeads]);
 
-  // Commit a picker's selection: replace everything previously taken from THAT source.
   const commitFrom = useCallback((src: "verified" | "watchlist", picked: LeadInput[]) => {
     setStagedLeads((prev) => {
       const kept = prev.filter((l) => sourceByEmail[l.email] !== src);
@@ -582,9 +548,6 @@ export type TemplateRow = {
 export type TemplateFolder = { id: string; name: string; color?: string; templateIds: string[] };
 type TplGroupBy = "persona" | "segment" | "campaign" | "folder";
 
-// Auto-imported templates carry vendor-named titles ("Smartlead Step 3"). The client
-// must never see the vendor name, so scrub it for DISPLAY — what gets applied to the
-// campaign is untouched.
 function scrubVendorName(s: string): string {
   return (s || "").replace(/smart\s*lead/gi, "Campaign").replace(/\s{2,}/g, " ").trim();
 }
@@ -607,9 +570,6 @@ function relativeDay(iso?: string): string {
   return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-// A searchable, previewable template browser. The old picker was a 320px dropdown of
-// names — unusable for a client with 100+ templates, many of which share a name and
-// differ only in subject or body.
 function TemplateRail({ groupBy, setGroupBy, shelves, activeShelf, setActiveShelf, overviewCount, folders, folderFilter, setFolderFilter, unfiledCount, totalCount }: {
   groupBy: TplGroupBy;
   setGroupBy: (g: TplGroupBy) => void;
@@ -702,7 +662,6 @@ export function TemplatePickerModal({ templates, folders, loading, onPick, onClo
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // templateId → folders containing it, for the folder grouping and filter.
   const folderOf = useMemo(() => {
     const m = new Map<string, TemplateFolder[]>();
     for (const f of folders) for (const tid of f.templateIds) {
@@ -903,8 +862,6 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
   const [tplLoaded, setTplLoaded] = useState(false);
   const [tplFolders, setTplFolders] = useState<TemplateFolder[]>([]);
 
-  // Personal folders power the "My folders" rail; a failure here just means the
-  // rail shows no folders — it must never block the picker from opening.
   async function loadFolders() {
     try {
       const res = await fetch(`/api/templates/folders?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}`, { cache: "no-store" });
@@ -917,7 +874,7 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
           templateIds: Array.isArray(f.templateIds) ? f.templateIds.map(String) : [],
         })));
       }
-    } catch { /* rail degrades to no folders */ }
+    } catch {  }
   }
 
   useEffect(() => { onChange(steps); }, [steps, onChange]);
@@ -945,12 +902,10 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
         linkedCampaigns: t.linkedCampaigns || [],
       })));
       setTplLoaded(true);
-    } catch { /* ignore */ } finally { setTplLoading(false); }
+    } catch {  } finally { setTplLoading(false); }
   }
 
   function applyTemplate(t: TemplateRow) {
-    // Templates are stored as HTML; the body keeps its formatting in the rich
-    // editor, the subject is a plain input so we flatten it to readable text.
     update(active, { subject: htmlToReadableText(t.subject), body: toBodyHtml(t.body) });
     setBodySync((v) => v + 1);
     setTplOpen(false);
@@ -1139,8 +1094,6 @@ function SequencePreview({ smartleadCampaignId, actorEmail, subject, body, stepL
   const lead = useMemo(() => leads.find((l) => l.email === selectedEmail) || leads[0] || null, [leads, selectedEmail]);
   const senderName = useSenderName(smartleadCampaignId, actorEmail);
   const renderedSubject = renderPreview(subject, lead, senderName);
-  // Body is edited as readable text (newlines) — render it to HTML so line breaks
-  // show as separate lines in the preview instead of collapsing into one block.
   const renderedBody = sanitizeEmailHtml(renderPreview(toBodyHtml(body), lead, senderName));
 
   async function sendTest() {
@@ -1230,15 +1183,6 @@ export function privateInfraLabel(v: string | undefined): string {
   return PRIVATE_INFRA_OPTIONS.find((o) => o.key === (v || "none"))?.label || "None";
 }
 
-/**
- * Which infrastructure this campaign should run on.
- *
- * The panel records the decision; it does not throw the switch. Smartlead's public API has
- * no infrastructure field on a campaign or a mailbox and no endpoint that accepts one —
- * the control in their dashboard talks to a session-authenticated API our key cannot use.
- * A selector here that silently changed nothing would be worse than no selector at all, so
- * it says plainly where the change actually happens and links straight there.
- */
 function PrivateInfraPicker({ value, onChange, smartleadCampaignId, appliedAt, onApplied }: {
   value: PrivateInfra;
   onChange: (v: PrivateInfra) => void;
@@ -1246,9 +1190,6 @@ function PrivateInfraPicker({ value, onChange, smartleadCampaignId, appliedAt, o
   appliedAt: string | null;
   onApplied: (v: boolean) => void;
 }) {
-  // /analytics, not a guessed /settings path: this is the campaign URL the rest of the app
-  // already links to and is known to resolve. An invented deep link that opens nothing is
-  // worse than one extra click once you are on the campaign.
   const campaignUrl = `https://app.smartlead.ai/app/email-campaign/${encodeURIComponent(String(smartleadCampaignId))}/analytics`;
   return (
     <div className="space-y-4">
@@ -1331,7 +1272,6 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, client
   onNext: () => void;
 }) {
   const [modal, setModal] = useState<null | "sender" | "schedule" | "settings" | "infra">(null);
-  // Matches the model's default so a brand-new campaign shows what it will be saved as.
   const [infra, setInfra] = useState<PrivateInfra>("single");
   const [infraAppliedAt, setInfraAppliedAt] = useState<string | null>(null);
   const [senders, setSenders] = useState<Array<{ fromEmail?: string; from_email?: string; fromName?: string; from_name?: string }>>([]);
@@ -1350,20 +1290,16 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, client
         setSenders(accts);
         setSchedule(d.schedule || null);
         setSetupDone((p) => ({ ...p, sender: p.sender || accts.length > 0, schedule: p.schedule || !!d.schedule }));
-      } catch { /* DB-first read; ignore */ }
+      } catch {  }
     })();
     return () => { cancelled = true; };
   }, [localCampaignId, setSetupDone]);
 
-  // The recorded choice lives on our own campaign record, so it survives a reload and is
-  // there for Final Review.
   useEffect(() => {
     if (!localCampaignId) return;
     let cancelled = false;
     (async () => {
       try {
-        // metrics=0: this endpoint otherwise pulls Smartlead analytics and sequences, which is a
-        // lot of work — and a Smartlead call — to read one recorded string.
         const res = await fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}?metrics=0`, { cache: "no-store" });
         if (!res.ok) return;
         const d = await res.json();
@@ -1372,7 +1308,7 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, client
         if (c.privateInfra) setInfra(c.privateInfra as PrivateInfra);
         setInfraAppliedAt(c.privateInfraAppliedAt || null);
         setSetupDone((p) => ({ ...p, infra: p.infra || !!c.privateInfra }));
-      } catch { /* the picker just starts at None */ }
+      } catch {  }
     })();
     return () => { cancelled = true; };
   }, [localCampaignId, setSetupDone]);
@@ -1385,7 +1321,7 @@ function SetupStep({ smartleadCampaignId, localCampaignId, name, setName, client
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ privateInfra: next, privateInfraAppliedAt: applied }),
       });
-    } catch { /* a failed save leaves the previous choice standing */ }
+    } catch {  }
   }, [localCampaignId]);
 
   const senderSummary = senders.length
@@ -1552,8 +1488,6 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
     const base = q
       ? accounts.filter((a) => (a.from_email || "").toLowerCase().includes(q) || (a.from_name || "").toLowerCase().includes(q))
       : accounts.slice();
-    // Selected mailboxes float to the top (stable within each group) so the chosen
-    // senders are always visible without scrolling.
     return base
       .map((a, i) => ({ a, i }))
       .sort((x, y) => {
@@ -1579,8 +1513,6 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
   }
 
   async function save() {
-    // Send the EXACT desired set so the server can add the newly-selected AND
-    // remove the deselected accounts — otherwise a deselected sender would stay.
     const desired = Array.from(selected);
     const toAdd = desired.filter((id) => !assignedIds.has(id));
     const toRemove = Array.from(assignedIds).filter((id) => !selected.has(id));
@@ -1677,8 +1609,6 @@ function ScheduleSettings({ smartleadCampaignId, actorEmail, initial, onSaved }:
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    // Always re-fetch the LIVE schedule (the `initial` prop is only an instant seed
-    // from a possibly-stale snapshot) so reopening after a save never shows old values.
     let cancelled = false;
     (async () => {
       try {
@@ -1843,7 +1773,7 @@ function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, set
         setFollowUpPct(typeof s.follow_up_percentage === "number" ? s.follow_up_percentage : 100);
         setAddUnsub(!!s.add_unsubscribe_tag || !!(s.unsubscribe_text || "").trim());
         setUnsubText(s.unsubscribe_text || "");
-      } catch { /* ignore */ }
+      } catch {  }
     })();
     return () => { ignore = true; };
   }, [smartleadCampaignId, actorEmail]);
@@ -2030,21 +1960,17 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
     return () => { cancelled = true; };
   }, [smartleadCampaignId, actorEmail, importedLeads.length]);
 
-  // The infrastructure decision, so the launch confirm can point out that it was chosen
-  // but never switched on — the one moment where that gap actually costs something.
   useEffect(() => {
     if (!localCampaignId) return;
     let cancelled = false;
     (async () => {
       try {
-        // metrics=0: this endpoint otherwise pulls Smartlead analytics and sequences, which is a
-        // lot of work — and a Smartlead call — to read one recorded string.
         const res = await fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}?metrics=0`, { cache: "no-store" });
         if (!res.ok) return;
         const d = await res.json();
         const c = d.campaign || d;
         if (!cancelled && c) setInfra({ choice: (c.privateInfra as PrivateInfra) || "none", appliedAt: c.privateInfraAppliedAt || null });
-      } catch { /* the reminder simply does not appear */ }
+      } catch {  }
     })();
     return () => { cancelled = true; };
   }, [localCampaignId]);
@@ -2093,16 +2019,12 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
     setConfirmOpen(false);
     setStarting(true);
     try {
-      // Make sure the chosen name is saved before starting (so it doesn't revert to Untitled).
       if (localCampaignId && name.trim()) {
         await fetch(`/api/client-campaigns/${encodeURIComponent(localCampaignId)}`, {
           method: "PATCH", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: name.trim() }),
         }).catch(() => undefined);
       }
-      // Persist the latest sequence template even if the user edited it and jumped
-      // straight here via the top nav (without clicking "Save & Next"). This is why
-      // wait-times / edits could appear to "not save".
       if (seqSteps && seqSteps.length) {
         const cleanedSteps = seqSteps.map((s, i) => ({ step: i + 1, delayDays: i === 0 ? 0 : Math.max(0, s.delayDays || 0), subject: (s.subject || "").trim(), body: (s.body || "").trim() }));
         if (cleanedSteps.some((s) => s.subject || s.body)) {

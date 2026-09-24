@@ -16,8 +16,6 @@ async function actorRole(email: string): Promise<string> {
   return u?.role || "";
 }
 
-// Update a mailbox's daily sending limit and push the change to Smartlead (2-way
-// sync — the Mailboxes tab reads the limit back from Smartlead on the next load).
 export async function POST(req: NextRequest) {
   let body: { actor?: string; accountId?: number | string; dailyLimit?: number };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }

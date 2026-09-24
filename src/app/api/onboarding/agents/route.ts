@@ -30,8 +30,6 @@ function serialize(d: RunDoc) {
   };
 }
 
-// GET ?clientId=... → returns the latest run for the client (or null).
-// GET ?clientId=...&history=1 → returns up to 10 runs newest-first.
 export async function GET(req: NextRequest) {
   await connectDB();
   const clientId = req.nextUrl.searchParams.get("clientId") || "";
@@ -53,7 +51,6 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ run: doc ? serialize(doc) : null });
 }
 
-// DELETE ?id=... → remove a run (admin/superadmin only).
 export async function DELETE(req: NextRequest) {
   await connectDB();
   const actorRole = (req.nextUrl.searchParams.get("actorRole") || "").toLowerCase();

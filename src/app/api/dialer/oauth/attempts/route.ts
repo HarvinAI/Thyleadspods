@@ -5,13 +5,6 @@ import DialerOauthAttempt from "@/lib/models/dialer-oauth-attempt";
 
 export const dynamic = "force-dynamic";
 
-/**
- * The recent trips through the consent screen.
- *
- * If this is empty after somebody has just authorised, the calling platform never sent
- * them back to us — which points at the redirect URI registered on their side, not at
- * anything here.
- */
 export async function GET(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   await connectDB();

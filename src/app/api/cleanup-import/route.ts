@@ -14,21 +14,6 @@ async function actorRole(email: string): Promise<string> {
   return u?.role || "";
 }
 
-// One-shot cleanup for the XLSX import side-effects. Two phases:
-//
-//   Phase A — Imported meetings:
-//     Every meeting created by /api/meetings/import has its `id` prefixed
-//     with "imp_" (see detailIdFor in that route). We delete those.
-//
-//   Phase B — Auto-created projects:
-//     Same import created Project docs with assignedPod === "Unassigned"
-//     for client names that didn't already exist in the DB. Once their
-//     imported details are gone, any project that's still on
-//     "Unassigned" AND has no remaining details is an orphan from the
-//     import — those get deleted too.
-//
-// Pre-existing data (static seeds, pod-added meetings, real projects)
-// is left strictly untouched.
 export async function POST(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
   const role = await actorRole(actor);
@@ -40,11 +25,8 @@ export async function POST(req: NextRequest) {
 
   await connectDB();
 
-  // Phase A — count imported details.
   const importedCount = await ClientDetail.countDocuments({ id: { $regex: /^imp_/ } });
 
-  // Phase B — find auto-created Projects (assignedPod === "Unassigned") and,
-  // for each, count how many NON-imported details still reference them.
   const unassignedProjects = await Project.find({ assignedPod: "Unassigned" })
     .select("id clientName createdAt")
     .lean<{ id: string; clientName: string; createdAt?: Date }[]>();
@@ -69,7 +51,6 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // Execute. Phase A first so Phase B's empty check stays accurate.
   const delDetails = await ClientDetail.deleteMany({ id: { $regex: /^imp_/ } });
 
   const orphanIds = orphanProjects.map((p) => p.id);

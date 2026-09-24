@@ -43,7 +43,6 @@ export async function GET(req: NextRequest) {
     ["clientDetails", ClientDetail as unknown as Model],
   ];
 
-  // Landscape: every projectId that still has data in each collection.
   const byCollection: Record<string, unknown[]> = {};
   const allProjectIds = new Set<string>();
   for (const [label, model] of COLLS) {
@@ -59,7 +58,6 @@ export async function GET(req: NextRequest) {
   const projects = await Project.find({}).select("id clientName").lean<{ id?: string; clientName?: string }[]>();
   const clientUsers = await UserModel.find({ role: "client" }).select("email projectId orgRole status").lean<{ email?: string; projectId?: string; orgRole?: string; status?: string }[]>();
 
-  // Anything that looks like Thyleads.
   const hint = /thyleads|p1/i;
   const suspects = [...allProjectIds].filter((p) => hint.test(p));
   const perSuspect: Record<string, Record<string, number>> = {};

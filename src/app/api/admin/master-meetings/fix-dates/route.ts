@@ -20,18 +20,6 @@ const MONTH_IDX: Record<string, number> = {
   jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
 };
 
-/**
- * Put day-first dates back the way the sheet wrote them.
- *
- * The importer read "2/1/2024" as 1 February when the sheet meant 2 January, so a large
- * number of imported meetings carry a date whose day and month are transposed. The row's
- * own month column says which reading was intended, so the repair is not a guess: swap
- * only where the swap makes the date agree with the month already stored beside it, and
- * leave anything that does not reconcile alone rather than tidying it into a new wrong
- * answer.
- *
- * Dry by default. Pass dryRun=0 to write.
- */
 async function repairDayMonth(dry: boolean) {
   const rows = await MasterMeeting.find({})
     .select("id month year meetingDate clientName companyName")
@@ -52,7 +40,6 @@ async function repairDayMonth(dry: boolean) {
     const dd = Number(iso[3]);
     if (mm - 1 === hint) { alreadyRight++; continue; }
 
-    // The swap only makes sense if the day could BE a month, and the month a valid day.
     const canSwap = dd >= 1 && dd <= 12 && dd - 1 === hint && mm >= 1 && mm <= new Date(y, dd, 0).getDate();
     if (!canSwap) { unresolved++; continue; }
 
@@ -84,26 +71,6 @@ async function repairDayMonth(dry: boolean) {
   };
 }
 
-/**
- * Rebuild an imported meeting's date from the three columns that describe it.
- *
- * The sheets are day-first and the importer read them month-first, so "9/3/2026" — 9
- * March — was stored as 2026-09-03 and turns up on the 3rd of September. The row carries
- * its own month name and year beside that date, and between them the true date is
- * determined rather than guessed:
- *
- *   the stored DAY is really the month  (that is the misparse signature, and the check)
- *   the stored MONTH is really the day
- *   the year comes from the year column, not from the date
- *
- * Taking the year from the column is what the previous attempt missed. It swapped day and
- * month only, which left rows whose year was also wrong — and by correcting their month it
- * moved them off dates nobody looks at and onto dates people do. A record broken in two
- * places is either fixed in both or left alone.
- *
- * Rows that do not show the signature are not touched: if the stored day is not the month
- * the row claims, this is not the fault being repaired and guessing would make it worse.
- */
 async function repairFromColumns(dry: boolean) {
   const rows = await MasterMeeting.find({})
     .select("id month year meetingDate clientName companyName")
@@ -124,10 +91,8 @@ async function repairFromColumns(dry: boolean) {
     const storedM = Number(iso[2]);
     const storedD = Number(iso[3]);
 
-    // Already describing the same date its own columns describe: nothing to do.
     if (storedY === yr && storedM - 1 === mIdx) { consistent++; continue; }
 
-    // The signature of the misparse: the stored DAY is the month the row claims.
     if (storedD - 1 !== mIdx) { noSignature++; continue; }
 
     const trueMonth = mIdx + 1;
@@ -139,9 +104,6 @@ async function repairFromColumns(dry: boolean) {
     planned.push({ id: r.id, from: String(r.meetingDate), to, client: r.clientName, company: r.companyName });
   }
 
-  // Where the rows LAND, not just how many move. Skipping this is what made the last
-  // attempt worse than doing nothing: it reported 1,637 changes and never said that some
-  // of them would arrive on today's screen.
   const landing: Record<string, number> = {};
   for (const c of planned) landing[c.to.slice(0, 7)] = (landing[c.to.slice(0, 7)] || 0) + 1;
   const todayIsoStr = todayIso();
@@ -182,9 +144,6 @@ export async function POST(req: NextRequest) {
   }
   await connectDB();
 
-  // Undo a previous daymonth run, identified by when it wrote. The swap is its own
-  // inverse, so this is the same operation applied to exactly the rows that run touched —
-  // no guessing about which ones they were.
   if ((req.nextUrl.searchParams.get("mode") || "") === "columns") {
     return NextResponse.json(await repairFromColumns(req.nextUrl.searchParams.get("dryRun") !== "0"));
   }
@@ -220,7 +179,6 @@ export async function POST(req: NextRequest) {
   }
 
   if ((req.nextUrl.searchParams.get("mode") || "") === "daymonth") {
-    // Writing is the deliberate choice, not the default: this rewrites production rows.
     return NextResponse.json(await repairDayMonth(req.nextUrl.searchParams.get("dryRun") !== "0"));
   }
 

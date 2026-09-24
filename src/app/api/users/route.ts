@@ -78,16 +78,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Cannot delete the primary superadmin account" }, { status: 403 });
   }
 
-  // Removing a PERSON is not the same as removing a CLIENT.
-  //
-  // A client portal can have several users — the owner plus invited viewers — and taking
-  // one away (someone who left) must never wipe the client. But deleting the account that
-  // IS the client only removed its login: the project, its accounts, leads, campaigns and
-  // meetings all stayed, so the client went on appearing everywhere and the delete looked
-  // like it had silently failed.
-  //
-  // So: an invited viewer is just deleted. The client's own login takes the client with
-  // it — and only when the caller asked for that explicitly, because it is not reversible.
   const isClientOwner =
     target.role === "client" &&
     !!target.projectId &&
@@ -100,7 +90,6 @@ export async function DELETE(req: NextRequest) {
     });
     if (others === 0) {
       if (!purgeClient) {
-        // Tell the caller what deleting this would really mean, and change nothing.
         return NextResponse.json({
           error: "This account is the client itself, not a team member.",
           needsClientPurge: true,
@@ -112,8 +101,6 @@ export async function DELETE(req: NextRequest) {
     }
   }
 
-  // Past every guard: from here the account really is being removed, so the email is
-  // blacklisted to stop the auto-provisioner putting it straight back.
   if (targetEmail) {
     await DeletedSeedEmail.updateOne(
       { email: targetEmail },
@@ -162,15 +149,6 @@ export async function PATCH(req: NextRequest) {
       }
     }
   }
-  /**
-   * A member's photo.
-   *
-   * Held on the account rather than in a file store because it is one small square that
-   * every screen wants and nothing else ever reads — a downscaled data URI costs a few
-   * tens of KB on a document we already fetch, against a new collection and a serving
-   * route for the same picture. Bounded so it stays that trade and never becomes a way to
-   * put a megabyte into a user record.
-   */
   if (typeof body.avatarUrl === "string") {
     const url = body.avatarUrl.trim();
     const ok = url === ""

@@ -38,9 +38,6 @@ export async function ensureClientPortalUser(project: {
 }, opts: { reviveTombstoned?: boolean } = {}): Promise<{ created: boolean; email: string } | null> {
   if (!project?.id || !project.clientName) return null;
 
-  // Only the Org Admin (or a legacy client without an orgRole) is the portal
-  // login. Invited team members are also role:"client" on this project — they
-  // must be excluded from the de-dupe or they'd be deleted as "duplicates".
   const linked = await UserModel.find({ projectId: project.id, role: "client", orgRole: { $ne: "member" } })
     .select("_id email role orgRole projectId")
     .lean<PortalUserRow[]>();
@@ -57,9 +54,6 @@ export async function ensureClientPortalUser(project: {
 
   const desired = desiredEmail(project);
 
-  // A superadmin-deleted client must stay deleted: never auto-reprovision a
-  // login whose email was tombstoned. Deliberate re-creation (project POST/PATCH)
-  // passes reviveTombstoned to clear the tombstone first so re-adding works.
   if (opts.reviveTombstoned) {
     await DeletedSeedEmail.deleteOne({ email: desired.toLowerCase() });
   } else if (await isTombstoned(desired)) {
@@ -92,18 +86,12 @@ async function createPortalUser(project: { id: string; clientName?: string; clie
   return { created: true, email };
 }
 
-/**
- * Try to free up `email` so the caller can claim it.
- * Returns `true` if the email is already free, or if a stale record can be
- * safely deleted. Returns `false` only when a real conflict remains.
- */
 async function tryClearCollision(email: string, projectId: string, selfId: Types.ObjectId | null): Promise<boolean> {
   const filter: Record<string, unknown> = { email };
   if (selfId) filter._id = { $ne: selfId };
   const conflict = await UserModel.findOne(filter).select("_id role orgRole projectId").lean<PortalUserRow>();
   if (!conflict) return true;
 
-  // Never delete an invited team member — they legitimately share the project.
   if (conflict.orgRole === "member") return false;
 
   const isClient = conflict.role === "client";

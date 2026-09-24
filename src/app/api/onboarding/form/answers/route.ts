@@ -11,7 +11,6 @@ interface FormDoc {
   createdAt?: Date;
 }
 
-// GET ?clientId=... → returns the latest submitted form's answers, or { answers: {} } if none.
 export async function GET(req: NextRequest) {
   await connectDB();
   const clientId = req.nextUrl.searchParams.get("clientId") || "";

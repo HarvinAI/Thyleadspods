@@ -9,9 +9,7 @@ import { toE164 } from "@/lib/dialer-number";
 export const dynamic = "force-dynamic";
 export const maxDuration = 25;
 
-/** The upstream caps a session at 500 contacts; there is no reason to accept more. */
 const MAX_CONTACTS = 500;
-/** Below this, an autodial stops being a paced campaign and becomes a robocall. */
 const MIN_GAP_SECONDS = 5;
 
 type Lean = { sessionId: string; title?: string; userEmail: string; status: string; cursor: number; gapSeconds: number; contacts?: Array<{ status?: string; callStatus?: string; durationMinutes?: number; client?: string }>; startedAt?: Date; finishedAt?: Date | null; lastError?: string; virtualNumber?: string };
@@ -32,8 +30,6 @@ function summarise(s: Lean) {
     dialled: done + failed,
     answered,
     failed,
-    // A session can draw from more than one client; naming them is how you tell two
-    // sessions apart in a list.
     clients: Array.from(new Set(contacts.map((c) => c.client || "").filter(Boolean))),
     startedAt: s.startedAt ? new Date(s.startedAt).toISOString() : null,
     finishedAt: s.finishedAt ? new Date(s.finishedAt).toISOString() : null,
@@ -50,8 +46,6 @@ export async function GET(req: NextRequest) {
   if (sessionId) {
     const s = await AutodialSession.findOne({ sessionId }).lean<Lean & { contacts?: Array<{ client?: string }> } | null>();
     if (!s) return NextResponse.json({ error: "Session not found" }, { status: 404 });
-    // A session belongs to a client if any of its contacts do; one that touches another
-    // client's contacts is not this client's to read.
     if (scope.client) {
       const clients = new Set((s.contacts || []).map((c) => (c.client || "").toLowerCase()).filter(Boolean));
       if (!clients.has(scope.client.toLowerCase())) {
@@ -73,8 +67,6 @@ export async function POST(req: NextRequest) {
   const raw = Array.isArray(body.contacts) ? body.contacts : [];
 
   const contacts = raw
-    // Normalised on the way in, so a pasted list of bare ten-digit numbers dials rather
-    // than failing one contact at a time.
     .map((c: { name?: string; number?: string; role?: string; company?: string; client?: string }) => ({
       name: String(c?.name || "").trim(),
       number: toE164(String(c?.number || "")),
@@ -99,8 +91,6 @@ export async function POST(req: NextRequest) {
     createdBy: String(body.actor || "").trim().toLowerCase(),
     contacts,
     gapSeconds,
-    // Paused on creation: dialling real people should begin because somebody pressed
-    // start, never as a side effect of filling in a form.
     status: "paused",
     cursor: 0,
     inFlightIndex: -1,
@@ -108,7 +98,6 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ ok: true, sessionId, total: contacts.length });
 }
 
-/** Start, pause or stop a session. */
 export async function PATCH(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const sessionId = String(body.sessionId || "").trim();
@@ -123,8 +112,6 @@ export async function PATCH(req: NextRequest) {
   if (action === "start") {
     await AutodialSession.updateOne({ sessionId }, { $set: { status: "running", lastError: "", nextDialAt: null } });
   } else if (action === "pause") {
-    // Pausing does not abandon a call already ringing — the engine still records how it
-    // ended, it simply does not dial the next one.
     await AutodialSession.updateOne({ sessionId }, { $set: { status: "paused" } });
   } else if (action === "stop") {
     await AutodialSession.updateOne({ sessionId }, { $set: { status: "stopped", finishedAt: new Date() } });

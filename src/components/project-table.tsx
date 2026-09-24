@@ -458,10 +458,6 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
     return counts;
   }, [details, selectedMonths, selectedYear]);
 
-  // Which clients to show for the selected month(s):
-  //  - past months → clients that had Meeting Details activity that month
-  //  - current/future month → every currently-active (non-archived) client, since an
-  //    active client may not have booked a meeting this month yet.
   const monthScope = useMemo(() => {
     if (selectedMonths.length === 0) return null;
     const hasData = new Set<string>();
@@ -493,17 +489,6 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
   function getFilteredSignupDone(project: ClientProject): number {
     return projectSignupDoneCounts[project.id] || 0;
   }
-  /**
-   * What "achieved" means depends on what the client is paying for.
-   *
-   * For most, a held meeting is the deliverable. For CT C4S and Wise it is a completed
-   * signup — the meeting is a step on the way, not the outcome, so counting meetings
-   * credited them for work they had not finished and their Achieved column never matched
-   * the number either side was actually tracking.
-   *
-   * Both read the same underlying status; "Signup Done" and "Signup Completed" are two
-   * names for it rather than two things.
-   */
   function measuresSignups(project: ClientProject): boolean {
     return achievedStatusFor(project.clientName, project.id) === "signupCompleted";
   }
@@ -612,7 +597,6 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
 
   const filteredProjects = projects
     .filter((p) => (showArchived ? p.archived : !p.archived))
-    // Month scope applies only to the active list — the archive shows every archived project.
     .filter((p) => showArchived || !monthScope || monthScope.hasData.has(p.id) || (monthScope.includesCurrentOrFuture && !p.archived))
     .filter((p) => p.clientName.toLowerCase().includes(searchTerm.toLowerCase()))
     .slice()
@@ -861,10 +845,6 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredProjects.map((project) => {
-                  // Completion and health measure progress toward the SAME monthly target
-                  // the Achieved column reports against, so they have to count the same
-                  // thing. Reading meetings here while Achieved read signups made a Wise or
-                  // CT C4S row disagree with itself.
                   const achievedNow = achievedFor(project).value;
                   const booked = getFilteredBooked(project);
                   const percent = project.monthlyTargetInternal === 0 ? 0 : Math.round((achievedNow / project.monthlyTargetInternal) * 100);

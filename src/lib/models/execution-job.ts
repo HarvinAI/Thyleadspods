@@ -2,11 +2,7 @@ import mongoose, { Schema } from "mongoose";
 
 const modelName = "ExecutionJob";
 
-// A durable record of an intent. The user's click survives a provider outage, a deploy,
-// or a browser close — the worker keeps retrying until it verifies, or gives up loudly.
 const ExecutionJobSchema = new Schema({
-  // Same key => same job. This is what makes retries safe: a duplicate enqueue is a
-  // no-op rather than a second "add these leads".
   idempotencyKey: { type: String, required: true, unique: true },
 
   operation: { type: String, required: true },
@@ -27,7 +23,6 @@ const ExecutionJobSchema = new Schema({
   attempts: { type: Number, default: 0 },
   maxAttempts: { type: Number, default: 6 },
   nextRunAt: { type: Date, default: Date.now, index: true },
-  // Set while a worker holds the job so a second worker cannot pick it up.
   leaseUntil: { type: Date, default: null },
 
   lastError: { type: String, default: "" },

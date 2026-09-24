@@ -8,22 +8,6 @@ import { capabilitiesOf } from "@/lib/execution/capabilities";
 import { canViewControlCenter } from "@/lib/execution/access";
 import type { ProviderId } from "@/lib/execution/types";
 
-/**
- * Every campaign that could move to another platform, and what stands in the way.
- *
- * Moving one campaign was always possible — you typed its id into a box. Moving an
- * estate was not, because nothing would tell you what the estate contained: 258
- * campaigns exist, and which of them can actually be rebuilt depends on whether their
- * sequence, senders and enrolled leads were ever written down here rather than only
- * lived in the provider.
- *
- * Readiness is computed from what is already in the database, plus ONE read of the
- * target's sender list. Per-campaign provider calls would make this page a rate-limit
- * incident the first time somebody opened it. The full plan — cohorts, elapsed delays,
- * suppression — is still computed by planMigration when a campaign is actually moved;
- * this answers the cheaper question of which ones are worth planning.
- */
-
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
@@ -61,8 +45,6 @@ export async function GET(req: NextRequest) {
 
   const ids = campaigns.map((c) => c.id);
 
-  // Counted, not loaded. Some of these campaigns hold thousands of enrolments and the
-  // list only needs to know whether there is anybody left to send to.
   const [counts, bindings, listed] = await Promise.all([
     CampaignEnrolment.aggregate<{ _id: string; total: number; terminal: number }>([
       { $match: { harvinId: { $in: ids } } },
@@ -135,8 +117,6 @@ export async function GET(req: NextRequest) {
     blocked: rows.length - ready,
     alreadyMoved: rows.filter((r) => r.alreadyOn).length,
     senderListError,
-    // Senders the estate needs that the target does not have. The one genuinely manual
-    // step in a migration, and the thing worth doing before anything else.
     sendersToConnect: Array.from(new Set(rows.flatMap((r) => r.mailboxesMissing))).sort(),
     rows,
   });

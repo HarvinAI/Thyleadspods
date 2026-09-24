@@ -51,7 +51,6 @@ function CompanyAvatar({ domain, company, size = 32 }: { domain: string; company
   }
   return (
     <span className="shrink-0 rounded-md bg-white border border-slate-200 inline-flex items-center justify-center overflow-hidden" style={{ width: size, height: size }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(clean)}&sz=64`} alt={company || clean} width={Math.round(size * 0.66)} height={Math.round(size * 0.66)} onError={() => setErrored(true)} className="object-contain" />
     </span>
   );

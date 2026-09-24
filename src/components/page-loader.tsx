@@ -1,7 +1,5 @@
 "use client";
 
-// A skeleton "list/table" placeholder — a header block plus shimmering rows. Used
-// as the default loading state so pages assemble content in place of a spinner.
 export function SkeletonList({ rows = 7, className = "" }: { rows?: number; className?: string }) {
   return (
     <div className={className} role="status" aria-live="polite">
@@ -36,8 +34,6 @@ export function SkeletonList({ rows = 7, className = "" }: { rows?: number; clas
   );
 }
 
-// Backwards-compatible: PageLoader now renders a skeleton (no circular spinner).
-// `variant` picks the shape — "list" (default, for tables/lists) or "cards" (grids).
 export function PageLoader({
   label,
   sublabel,

@@ -20,7 +20,6 @@ async function actorInfo(email: string): Promise<{ role: string; projectId: stri
   return { role: u?.role || "", projectId: u?.projectId || "" };
 }
 
-// The client may manage the DNC list for their own project; staff for any project.
 function canManageDnc(info: { role: string; projectId: string }, projectId: string): boolean {
   if (info.role === "superadmin" || info.role === "admin" || info.role === "pod") return true;
   return info.role === "client" && !!projectId && info.projectId === projectId;
@@ -65,7 +64,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, count: total, added: added.length, manualDnc });
   }
 
-  // Remove domains from the DNC list (un-DNC). They stay unverified until re-verified.
   if (Array.isArray(body.remove)) {
     const removals = parseRawList(body.remove.join("\n"));
     if (removals.length === 0) {

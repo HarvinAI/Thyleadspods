@@ -8,18 +8,8 @@ import { buildCampaignSpec, specGaps, type CampaignSpec, type LeadEnrolment } fr
 import { capabilitiesOf, unsupportedForSpec } from "./capabilities";
 import type { ProviderId, SequenceStepInput } from "./types";
 
-// Rebuilding a campaign on a different provider from Harvin's stored spec.
-//
-// The hard part is not creating a campaign — it is not restarting people. A lead three
-// emails deep must not receive the opener again, and a lead whose next touch was due
-// tomorrow should still go out tomorrow. Providers enrol everyone at step 1, so the plan
-// groups leads by how much sequence they have left and builds one campaign per cohort,
-// with the first delay shortened by the time already elapsed.
-
 export type Cohort = {
-  /** Steps already delivered to everyone in this cohort. */
   fromStep: number;
-  /** The sequence this cohort still has coming, with the first delay already adjusted. */
   steps: SequenceStepInput[];
   leads: LeadEnrolment[];
   label: string;
@@ -32,23 +22,15 @@ export type MigrationPlan = {
   to: ProviderId;
   spec: CampaignSpec;
   cohorts: Cohort[];
-  /** Senders that are not connected on the target — the one manual step. */
   mailboxesMissing: string[];
   mailboxesReady: string[];
-  /** Spec fields the target provider cannot honour. */
   unsupported: string[];
-  /** Reasons this cannot proceed at all. */
   blockers: string[];
   totals: { leads: number; suppressed: number; terminalSkipped: number };
 };
 
 const DAY_MS = 86_400_000;
 
-/**
- * Everything still owed to a lead that has had `fromStep` emails, with the first gap
- * reduced by however long it has already been waiting. Without that reduction every
- * migrated lead silently gets an extra full delay added to their next touch.
- */
 export function remainingSteps(all: SequenceStepInput[], fromStep: number, elapsedDays: number): SequenceStepInput[] {
   const rest = all.filter((s) => s.step > fromStep).sort((a, b) => a.step - b.step);
   return rest.map((s, i) => ({
@@ -61,7 +43,6 @@ export function remainingSteps(all: SequenceStepInput[], fromStep: number, elaps
 const daysSince = (iso: string | null): number =>
   iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / DAY_MS)) : 0;
 
-/** Group leads by how far through the sequence they are. */
 export function planCohorts(spec: CampaignSpec): Cohort[] {
   const byStep = new Map<number, LeadEnrolment[]>();
   for (const l of spec.leads) {
@@ -72,13 +53,9 @@ export function planCohorts(spec: CampaignSpec): Cohort[] {
 
   const out: Cohort[] = [];
   for (const [fromStep, leads] of [...byStep.entries()].sort((a, b) => a[0] - b[0])) {
-    // Use the cohort's median elapsed time rather than each lead's own: one campaign
-    // carries one schedule, and the median keeps a single stale lead from dragging the
-    // whole cohort's next send forward.
     const elapsed = leads.map((l) => daysSince(l.lastSentAt)).sort((a, b) => a - b);
     const median = elapsed.length ? elapsed[Math.floor(elapsed.length / 2)] : 0;
     const steps = remainingSteps(spec.sequence, fromStep, median);
-    // Nothing left to send: these people finished the sequence, so they are not rebuilt.
     if (!steps.length) continue;
     out.push({
       fromStep,
@@ -92,7 +69,6 @@ export function planCohorts(spec: CampaignSpec): Cohort[] {
   return out;
 }
 
-/** Inspect a migration without performing it. */
 export async function planMigration(harvinId: string, to: ProviderId): Promise<MigrationPlan> {
   await connectDB();
   const spec = await buildCampaignSpec(harvinId);
@@ -110,7 +86,6 @@ export async function planMigration(harvinId: string, to: ProviderId): Promise<M
   if (!hasEmailProvider(to)) blockers.push(`no adapter is registered for "${to}"`);
   blockers.push(...specGaps(spec));
 
-  // Where it runs today, so the old campaign can be paused rather than orphaned.
   const current = await ExecutionBinding.findOne({ kind: "campaign", harvinId, externalId: { $ne: "" } })
     .sort({ updatedAt: -1 })
     .lean<{ provider?: string } | null>();
@@ -163,14 +138,6 @@ export type PublishResult = {
   steps: MigrationStep[];
 };
 
-/**
- * Build this spec on a provider, cohort by cohort.
- *
- * This is the ONLY place a campaign is constructed at a provider — first publish and
- * provider migration both come through here, so the two can never drift apart. It takes
- * a spec and a provider id and nothing else: it has no idea whether the campaign has run
- * somewhere before.
- */
 export async function publishSpec(
   spec: CampaignSpec,
   to: ProviderId,
@@ -262,7 +229,6 @@ export async function publishSpec(
   return { ok: steps.every((s) => s.ok) && created.length > 0, created, steps };
 }
 
-
 export type MigrationResult = {
   ok: boolean;
   harvinId: string;
@@ -273,18 +239,10 @@ export type MigrationResult = {
   error?: string;
 };
 
-/**
- * Execute the plan.
- *
- * Order matters: the old campaign is paused only after the new one is fully built, and it
- * is never deleted — replies to mail already sent keep arriving through the old provider's
- * webhook, and deleting the campaign would throw away the thread they belong to.
- */
 export async function runMigration(input: {
   harvinId: string;
   to: ProviderId;
   actor?: string;
-  /** Proceed even though the target cannot honour part of the spec. */
   acceptUnsupported?: boolean;
 }): Promise<MigrationResult> {
   const { harvinId, to } = input;
@@ -303,8 +261,6 @@ export async function runMigration(input: {
   const published = await publishSpec(plan.spec, to, plan.cohorts, plan.mailboxesReady);
   const steps = [...published.steps];
 
-  // Pause — never delete — the old campaign. Deleting it would take the sent history and
-  // the threads those replies belong to with it.
   let oldPaused = false;
   if (published.ok && plan.from && plan.from !== to) {
     const old = await ExecutionBinding.findOne({ kind: "campaign", harvinId, provider: plan.from })
@@ -345,11 +301,6 @@ export async function runMigration(input: {
   };
 }
 
-/**
- * First publish: take a campaign that exists only in Harvin and stand it up on a
- * provider. Same machinery as a migration, minus an old campaign to retire — which is
- * the point. A campaign is authored in Harvin and the platform is chosen last.
- */
 export async function publishCampaign(input: {
   harvinId: string;
   to: ProviderId;

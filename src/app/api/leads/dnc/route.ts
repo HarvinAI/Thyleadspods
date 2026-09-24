@@ -37,7 +37,6 @@ export async function POST(req: NextRequest) {
     { projectId, leadRowId: { $in: rowIds } },
     { $set: { dnc, dncAt: dnc ? new Date() : null, dncBy: dnc ? actor.toLowerCase() : "", ...(dnc ? { verified: false } : {}) } },
   );
-  // A DNC lead leaves the Verified DB — drop it from the source-of-truth list.
   if (dnc) {
     const sheet = await AccountsSheet.findOne({ projectId }).select("verifiedLeadRowIds").lean<{ verifiedLeadRowIds?: string[] }>();
     const rem = new Set(rowIds);

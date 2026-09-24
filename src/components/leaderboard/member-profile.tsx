@@ -4,17 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { X, Phone, CalendarCheck, Building2, Activity, Loader2, Snowflake } from "lucide-react";
 import { UserAvatar } from "@/components/user-avatar";
 
-/**
- * Everything we hold on one member, opened from their row.
- *
- * The board answers "who is ahead". This answers "at what, for whom, and how" — the same
- * records the ranking was built from, opened up, so a number somebody disputes can be
- * traced to the meetings behind it rather than argued about.
- *
- * A drawer rather than a page: you are comparing people, and losing the board to look at
- * one of them means losing your place in the thing you were reading.
- */
-
 type Profile = {
   member: { email: string; name: string; avatarUrl?: string; role: string; pod: string; status: string;
     verified: boolean; joinedAt: string | null; squad: string; squadLabel: string };
@@ -37,7 +26,6 @@ const STATUS_TONE: Record<string, string> = {
   dealLost: "bg-rose-400/15 text-rose-300 ring-rose-400/25",
 };
 
-/** "demoLinkShared" reads as a field name; people say "Demo link shared". */
 function label(status: string): string {
   return status.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()).trim();
 }
@@ -71,8 +59,6 @@ export function MemberProfile({ email, actor, from, to, onClose }: {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // Fetched from a callback rather than straight in the effect body, so the loading flag
-  // is not set during render.
   const load = useCallback(async () => {
     setLoading(true); setError("");
     const qs = new URLSearchParams({ email, actor });
@@ -94,7 +80,6 @@ export function MemberProfile({ email, actor, from, to, onClose }: {
     <>
       <div className="fixed inset-0 z-[95] bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <aside className="fixed inset-y-0 right-0 z-[96] w-[min(560px,100vw)] bg-[#0C0A1C] ring-1 ring-white/10 shadow-2xl overflow-y-auto text-white">
-        {/* Header */}
         <div className="sticky top-0 z-10 bg-[#0C0A1C]/95 backdrop-blur px-5 py-4 border-b border-white/[0.07] flex items-start gap-3.5">
           <UserAvatar src={m?.avatarUrl} name={m?.name} email={email} size={52} ring />
           <div className="min-w-0 flex-1">
@@ -115,7 +100,6 @@ export function MemberProfile({ email, actor, from, to, onClose }: {
 
         {data && !loading && (
           <div className="px-5 py-5 space-y-6">
-            {/* ── The numbers behind their rank */}
             <section>
               <p className="text-[11px] font-bold uppercase tracking-wider text-white/40 mb-2.5">
                 {isPipeline ? "Pipeline & data" : "Meetings"}
@@ -154,7 +138,6 @@ export function MemberProfile({ email, actor, from, to, onClose }: {
               )}
             </section>
 
-            {/* ── Calling. Absent rather than zeroed when the platform did not answer. */}
             {data.calls && (
               <section>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-white/40 mb-2.5 inline-flex items-center gap-1.5">
@@ -169,7 +152,6 @@ export function MemberProfile({ email, actor, from, to, onClose }: {
               </section>
             )}
 
-            {/* ── Which clients they actually work */}
             {(isPipeline ? data.logClients.length > 0 : data.byClient.length > 0) && (
               <section>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-white/40 mb-2.5 inline-flex items-center gap-1.5">
@@ -197,7 +179,6 @@ export function MemberProfile({ email, actor, from, to, onClose }: {
               </section>
             )}
 
-            {/* ── The meetings themselves, so a disputed number can be traced */}
             {data.meetings.length > 0 && (
               <section>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-white/40 mb-2.5 inline-flex items-center gap-1.5">
@@ -229,7 +210,6 @@ export function MemberProfile({ email, actor, from, to, onClose }: {
               </section>
             )}
 
-            {/* ── What they logged */}
             {data.activity.length > 0 && (
               <section>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-white/40 mb-2.5 inline-flex items-center gap-1.5">

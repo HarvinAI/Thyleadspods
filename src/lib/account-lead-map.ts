@@ -10,8 +10,6 @@ function pad(n: number): string {
   return String(n).padStart(3, "0");
 }
 
-// Short uppercase token derived from the client name, used in account codes:
-// "Blackboard" -> "BL", "CleverTap" -> "CT", "Acme Corp" -> "AC".
 export function clientToken(name: string): string {
   const words = (name || "").trim().split(/[^A-Za-z0-9]+/).filter(Boolean);
   if (words.length === 0) return "CL";
@@ -45,13 +43,6 @@ export type BuildResult = {
   leadLinksByDomain: Record<string, LeadRef[]>;
 };
 
-// Assigns stable, human-readable IDs:
-//   account -> AC-<CLIENT>-NNN   (sequential per project, persisted)
-//   lead    -> LD-NNN            (globally unique per project, numbered
-//                                 account-by-account so an account owns a
-//                                 contiguous range, e.g. Blackboard = LD-001..003)
-// Codes are persisted in AccountsSheet (accountIds / leadCodes + counters) and
-// REUSED on every rebuild, so adding/removing rows never renumbers existing IDs.
 async function buildAccountLeadLinksInner(projectId: string): Promise<BuildResult> {
   const [acc, ls, project] = await Promise.all([
     AccountsSheet.findOne({ projectId }).select("rows accountIds leadCodes accountSeq leadSeq verifiedLeadRowIds leadStages rejectedRows").lean<{
@@ -69,8 +60,6 @@ async function buildAccountLeadLinksInner(projectId: string): Promise<BuildResul
   ]);
 
   const token = clientToken(project?.clientName || "");
-  // Domains rejected for missing mandatory columns must never be resurrected as an
-  // account off the back of their leads — they stay out of Data Building entirely.
   const rejectedDomains = new Set((acc?.rejectedRows || []).map((r) => normalizeDomain(r.domain)).filter(Boolean));
   const prevAccountIds = (acc?.accountIds || {}) as Record<string, string>;
   const prevLeadCodes = (acc?.leadCodes || {}) as Record<string, string>;
@@ -80,8 +69,7 @@ async function buildAccountLeadLinksInner(projectId: string): Promise<BuildResul
   let accountSeq = Number(acc?.accountSeq || 0) || Object.values(prevAccountIds).reduce((mx, c) => Math.max(mx, seqOf(c)), 0);
   let leadSeq = Number(acc?.leadSeq || 0) || Object.values(prevLeadCodes).reduce((mx, c) => Math.max(mx, seqOf(c)), 0);
 
-  // Number accounts by their identity (domain + company) in sheet order.
-  const accountIds: Record<string, string> = {};                       // acctKey -> code
+  const accountIds: Record<string, string> = {};
   const accountByKey = new Map<string, { code: string; domain: string; companyKey: string }>();
   const accountsByDomain = new Map<string, Array<{ acctKey: string; companyKey: string }>>();
   for (const r of acc?.rows || []) {
@@ -100,15 +88,11 @@ async function buildAccountLeadLinksInner(projectId: string): Promise<BuildResul
     accountsByDomain.set(domain, arr);
   }
 
-  // Group leads under their account, matched by domain and disambiguated by company
-  // only when a domain has more than one account (e.g. abb.com ABB vs ABB India).
   const leadsByAcctKey = new Map<string, Array<{ rowId: string; key: string; name: string; title: string; email: string }>>();
-  const leadDerived = new Map<string, { domain: string; company: string }>();   // acctKey -> account created from a lead
+  const leadDerived = new Map<string, { domain: string; company: string }>();
   const seenKey = new Set<string>();
   for (const lr of ls?.rows || []) {
     const extras = lr.extras || {};
-    // Prefer an explicit website/domain column; fall back to the email's domain so
-    // a lead with only an email still maps to its account.
     let domain = normalizeDomain(pick(extras, ["website", "domain", "company_website", "company_domain", "url", "site"]));
     if (!domain) {
       const em = pick(extras, ["email", "email_address", "work_email", "business_email"]);
@@ -122,8 +106,6 @@ async function buildAccountLeadLinksInner(projectId: string): Promise<BuildResul
     let acctKey: string | undefined;
     if (candidates.length === 1) acctKey = candidates[0].acctKey;
     else if (candidates.length > 1) acctKey = candidates.find((c) => c.companyKey && c.companyKey === leadCompanyKey)?.acctKey;
-    // No account matches this lead's (domain + company) — create one from the lead,
-    // unless the domain was rejected (missing mandatory columns): skip it entirely.
     if (!acctKey) {
       if (rejectedDomains.has(domain)) continue;
       acctKey = accountKeyFor(domain, leadCompany);
@@ -146,16 +128,12 @@ async function buildAccountLeadLinksInner(projectId: string): Promise<BuildResul
     leadsByAcctKey.set(acctKey, arr);
   }
 
-  // Preserve campaign tracking across the delete+reinsert below, keyed by the
-  // stable lead code (LD-NNN) so launching a campaign survives every re-sync.
   const prevLinks = await AccountLeadLink.find({ projectId }).select("leadId campaignIds campaignNames inCampaignAt stage addedAt verified dnc").lean<{ leadId: string; campaignIds?: string[]; campaignNames?: Record<string, string>; inCampaignAt?: Date | null; stage?: string; addedAt?: Date | null; verified?: boolean; dnc?: boolean }[]>();
   const prevCampaignByCode = new Map(prevLinks.map((l) => [l.leadId, { campaignIds: l.campaignIds || [], campaignNames: l.campaignNames || {}, inCampaignAt: l.inCampaignAt || null, stage: l.stage || "icp_in_progress", addedAt: l.addedAt || null, verified: !!l.verified, dnc: !!l.dnc }]));
   const buildNow = new Date();
 
-  // Number leads account-by-account (account order = numbering order above).
   const leadCodes: Record<string, string> = {};
   const docs: Array<{ projectId: string; accountId: string; accountDomain: string; leadId: string; leadRowId: string; name: string; title: string; email: string; campaignIds: string[]; campaignNames: Record<string, string>; inCampaignAt: Date | null; stage: string; addedAt: Date; verified: boolean; dnc: boolean }> = [];
-  // leadLinks is keyed by acctKey (rebuildProjectAccounts reads it by acctKey).
   const leadLinksByDomain: Record<string, LeadRef[]> = {};
   for (const [acctKey, acct] of accountByKey) {
     for (const ld of leadsByAcctKey.get(acctKey) || []) {
@@ -163,13 +141,7 @@ async function buildAccountLeadLinksInner(projectId: string): Promise<BuildResul
       if (!code || !/^LD-/.test(code)) { leadSeq += 1; code = `LD-${pad(leadSeq)}`; }
       leadCodes[ld.key] = code;
       const carry = prevCampaignByCode.get(code) || { campaignIds: [], campaignNames: {}, inCampaignAt: null, stage: "icp_in_progress", addedAt: null, verified: false, dnc: false };
-      // stage from the persistent source-of-truth map (immune to this remap); fall back
-      // to the carried stage for leads moved before the map existed.
       const stage = leadStages[ld.rowId] || carry.stage || "icp_in_progress";
-      // The Verified DB IS the Final Lead List: a lead pushed to it (in the list) only
-      // counts while it's still at the "final" stage — if it leaves the Final Lead List
-      // it drops out of the Verified DB. Legacy verified leads (verified before the list
-      // existed, so not in it) are kept as-is for backward compatibility. DNC never verified.
       const inList = verifiedRowIds.has(ld.rowId);
       const verified = ((inList && stage === "final") || (carry.verified && !inList)) && !carry.dnc;
       docs.push({ projectId, accountId: acct.code, accountDomain: acct.domain, leadId: code, leadRowId: ld.rowId, name: ld.name, title: ld.title, email: ld.email, ...carry, verified, stage, addedAt: carry.addedAt || buildNow });
@@ -177,18 +149,6 @@ async function buildAccountLeadLinksInner(projectId: string): Promise<BuildResul
     }
   }
 
-  // Never empty the collection to refill it.
-  //
-  // This used to be deleteMany + insertMany, which leaves a project with NO links for the
-  // length of the insert. Anything reading the leads tab in that window — a client hitting
-  // refresh, another tab polling — saw zero leads, or a half-written count, and the number
-  // appeared to flicker between 0, something wrong, and something right. The data was
-  // never lost; the window was just observable.
-  //
-  // So: upsert every lead by its stable key, then delete only the keys that are genuinely
-  // no longer present. The set is always complete from a reader's point of view, and the
-  // delete is by explicit key rather than "anything I did not just touch", which cannot
-  // mistake a concurrent write for a stale row.
   if (docs.length > 0) {
     await AccountLeadLink.bulkWrite(
       docs.map((d) => ({
@@ -207,9 +167,6 @@ async function buildAccountLeadLinksInner(projectId: string): Promise<BuildResul
   if (staleIds.length > 0) {
     await AccountLeadLink.deleteMany({ projectId, leadId: { $in: staleIds } });
   }
-  // Accounts created from leads (no matching account row) — persisted separately so
-  // rebuildProjectAccounts can materialize them and an accounts-sheet re-sync (which
-  // overwrites `rows`) doesn't wipe them.
   const leadDerivedRows = [...leadDerived.values()].map((d) => ({ domain: d.domain, company: d.company, rootKey: rootKeyFor(d.domain), dnc: false }));
   await AccountsSheet.updateOne(
     { projectId },
@@ -220,20 +177,6 @@ async function buildAccountLeadLinksInner(projectId: string): Promise<BuildResul
   return { accounts: accountByKey.size, leads: docs.length, links: docs.length, accountIds, leadLinksByDomain };
 }
 
-
-/**
- * One rebuild per project at a time.
- *
- * Six places kick this off — a sheet sync, an upload, an edit, a stage change, a verify,
- * and the leads tab itself — and most do it fire-and-forget, so two runs overlapping is
- * ordinary rather than exceptional. Interleaved, one run's "these leads are gone" is
- * computed from a snapshot the other has already moved past, and it deletes rows that are
- * currently correct.
- *
- * Chaining rather than dropping the second call: a rebuild triggered by somebody saving
- * an edit has to actually happen, so it waits its turn instead of being discarded. Mirrors
- * how account rebuilds are serialised, for the same reason and after the same bug.
- */
 const linkRebuildLocks = new Map<string, Promise<BuildResult>>();
 
 export function buildAccountLeadLinks(projectId: string): Promise<BuildResult> {

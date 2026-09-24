@@ -50,13 +50,9 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
     return 0;
   }
 
-  // Accounts come from the sheet PLUS any created from leads that had no matching
-  // account (de-duped by acctKey so a sheet row always wins over a lead-derived one).
   const sheetRows = snapshot.rows || [];
   const sheetKeys = new Set(sheetRows.map((r) => accountKeyFor(r.domain, r.company)));
   const derived = (snapshot.leadDerivedRows || []).filter((r) => !sheetKeys.has(accountKeyFor(r.domain, r.company)));
-  // Accounts that exist ONLY because a lead pointed at them — they carry no uploaded
-  // columns. Flagged so the tab can show/hide them separately from uploaded accounts.
   const derivedKeys = new Set(derived.map((r) => accountKeyFor(r.domain, r.company)));
 
   const valueForRow = (r: StoredRow, k: string): string =>
@@ -66,23 +62,9 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
   const hasMandatory = enforceKeys.length > 0;
   const meetsMandatory = (r: StoredRow): boolean => enforceKeys.every((k) => valueForRow(r, k));
 
-  // rejectedRows is the authoritative "never build these" list. A rejected domain
-  // must never re-enter the accounts tab — not as a sheet row, not as a lead-derived
-  // account — regardless of whether mandatory-key detection fires this pass.
   const rejectedSet = new Set((snapshot.rejectedRows || []).map((r) => normalizeDomain(r.domain)).filter(Boolean));
   const notRejected = (r: StoredRow): boolean => !rejectedSet.has(normalizeDomain(r.domain));
 
-  /**
-   * Mandatory columns judge uploaded rows, never lead-derived ones.
-   *
-   * An uploaded row missing a required column is an incomplete upload, which is what the
-   * rule is for. A lead-derived account has no uploaded columns at all — that is its
-   * definition — so it can never satisfy the rule, and putting it on the same branch meant
-   * that any client who set a mandatory column silently lost every account their leads
-   * would have created. Clevertap had 334 waiting in the snapshot and none on the tab.
-   *
-   * rejectedRows still applies to both: that is the authoritative never-build list.
-   */
   const rows = [
     ...(hasMandatory ? sheetRows.filter(meetsMandatory) : sheetRows),
     ...derived,
@@ -112,9 +94,6 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
     const acctKey = accountKeyFor(r.domain, r.company);
     const leadList = leadsFor(acctKey, r.domain);
     const leadCount = leadList.length;
-    // Recomputed, never read from the row: a row stored before the brand label was read
-    // correctly carries the old first-label value, which is exactly the value that
-    // matched the wrong do-not-contact entry.
     const root = rootKeyFor(r.domain) || (r.rootKey || "");
     const dnc = r.dnc
       || manualDnc.has(r.domain)
@@ -165,15 +144,10 @@ async function rebuildProjectAccountsInner(projectId: string): Promise<number> {
       await ProjectAccount.updateMany({ projectId, acctKey: { $in: stale } }, { $set: { inSheet: false } });
     }
   }
-  // Rejected domains are always purged from the collection, even when the DNC/verify
-  // path rebuilds without re-detecting mandatory columns.
   if (rejectedSet.size > 0) {
     await ProjectAccount.deleteMany({ projectId, domain: { $in: Array.from(rejectedSet) } });
   }
 
-  // Reconcile pre-fix data: any accounts already stored in the sheet that miss a
-  // mandatory column are moved out of `rows` into the persisted rejected list so
-  // they stop showing in the tab yet stay viewable under "Rejected accounts".
   if (hasMandatory) {
     const incomplete = sheetRows.filter((r) => !meetsMandatory(r));
     const keptDomains = new Set(rows.map((r) => r.domain));

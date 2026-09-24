@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
   const ctx = await resolveOrgForActor(actor, orgIdParam);
   if (!ctx) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const monthParam = (req.nextUrl.searchParams.get("month") || "").trim(); // "", "all" or comma-separated month names
+  const monthParam = (req.nextUrl.searchParams.get("month") || "").trim();
   const months = monthParam && monthParam !== "all" ? monthParam.split(",").map((s) => s.trim()).filter(Boolean) : [];
   const yearRaw = Number(req.nextUrl.searchParams.get("year") || 0);
   const year = Number.isFinite(yearRaw) && yearRaw > 0 ? yearRaw : 0;
@@ -38,8 +38,6 @@ export async function GET(req: NextRequest) {
   ]);
 
   const memberSet = new Set(memberDocs.map((m) => (m.email || "").toLowerCase()));
-  // A member's numbers come from the OUTCOME they set (client onboarded / lost),
-  // not Thyleads' meeting status. "Closed" = onboarded; pipeline = still pending.
   type Agg = { assigned: number; onboarded: number; lost: number; pending: number };
   const blank = (): Agg => ({ assigned: 0, onboarded: 0, lost: 0, pending: 0 });
   const byMember = new Map<string, Agg>();

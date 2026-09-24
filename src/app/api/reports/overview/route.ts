@@ -172,8 +172,6 @@ export async function GET(req: NextRequest) {
 
   if (isDemoProject(projectId)) return NextResponse.json(demoReport(range));
 
-  // A client may only pull their OWN project's report (never the master report
-  // or another client's). Admin/pod callers are unaffected.
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   if (actor && actor !== SUPERADMIN_EMAIL) {
     await connectDB();
@@ -212,7 +210,6 @@ export async function GET(req: NextRequest) {
   const rangeFromIso = isoDates[0];
   const rangeToIso = isoDates[isoDates.length - 1];
   const totals = emptyTotals();
-  // Lifetime pipeline figures for the "At a Glance" panel (never range-scoped).
   const life = { sent: 0, leads: 0 };
   const perCampaignTotals = new Map<string, TotalsAcc & { name: string; projectId: string; localId: string | null; angles: string[]; status: string }>();
   const localCampByPair = new Map<string, { id: string; name: string; angles: string[]; projectId: string }>();
@@ -226,9 +223,6 @@ export async function GET(req: NextRequest) {
 
   if (apiKeyConfigured && allSmartleadIds.length > 0) {
     await Promise.all(allSmartleadIds.map(async (id) => {
-      // Range-scoped numbers (sent/opens/replies/bounces/unsubs) come from the
-      // analytics-by-date window; lifetime analytics is used only for status,
-      // name, and pipeline (total leads / lifetime sent).
       const [ranged, a, reply] = await Promise.all([
         withTimeout(fetchCampaignAnalyticsRange(id, rangeFromIso, rangeToIso), 12_000, null).catch(() => null),
         withTimeout(fetchCampaignAnalytics(id), 6_000, null).catch(() => null),
@@ -244,8 +238,6 @@ export async function GET(req: NextRequest) {
       const uniqueOpens = num(ranged?.unique_open_count) || opens;
       const replies = num(ranged?.reply_count);
       const uniqueReplies = num(ranged?.unique_reply_count) || replies;
-      // Positive replies aren't available per-date, so scale the lifetime
-      // positive count into this window by the range's share of replies.
       const lifeReplies = num(a?.reply_count);
       const positive = lifeReplies > 0
         ? Math.min(uniqueReplies, Math.round(reply.positiveReplyCount * (uniqueReplies / lifeReplies)))
@@ -684,8 +676,6 @@ export async function GET(req: NextRequest) {
   const timingByIndustry = bucketArray(industryTiming);
   const timingByPersona = bucketArray(personaTiming);
 
-  // Build per-project "best subject" from each project's local campaigns,
-  // weighted by Smartlead reply-rate so we recommend a winning hook per client.
   type BestSubject = { subject: string; campaignName: string; replyRate: number };
   const projectBestSubject = new Map<string, BestSubject>();
   for (const s of scope) {
@@ -703,7 +693,6 @@ export async function GET(req: NextRequest) {
     if (best) projectBestSubject.set(s.id, best);
   }
 
-  // Winning plays: per (client × persona) — best day/hour to hit + best-performing subject for that client.
   const winningPlays = Array.from(projectPersonaTiming.values())
     .filter((b) => b.total >= 1)
     .map((b) => {

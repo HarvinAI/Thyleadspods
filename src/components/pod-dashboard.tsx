@@ -69,9 +69,6 @@ export default function PodDashboard({ podId, userName, impersonateMember }: { p
     return Array.from(years).sort((a, b) => b - a);
   }, [details]);
 
-  // What counts as achieved depends on the client — meetings for most, completed signups
-  // for CT C4S and Wise. The rule lives in client-data so this card, the projects table
-  // and its completion percentage cannot drift apart again.
   const completedByProject: Record<string, number> = {};
   for (const p of podProjects) {
     completedByProject[p.id] = (details[p.id] ?? []).filter(

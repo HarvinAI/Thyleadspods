@@ -238,8 +238,6 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
       if (campaignFilter !== "all") qs.set("campaign", String(campaignFilter));
       if (q) qs.set("q", q);
       qs.set("folder", folder);
-      // Sender-originated bounces, do-not-contacts and rejections are left out of the
-      // list by default; naming one here is how they are reached.
       if (cats.length > 0) qs.set("category", cats.join(","));
       qs.set("limit", "150");
       const res = await fetch(`/api/portal/inbox?${qs.toString()}`, { cache: "no-store" });
@@ -387,7 +385,6 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
         body: JSON.stringify({ projectId }),
       });
       if (!res.ok) { setSyncing(false); return; }
-      // Poll the global sync state; refetch threads as emails land, stop when done.
       const started = Date.now();
       const poll = async () => {
         let stillSyncing = false;
@@ -395,7 +392,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
           const s = await fetch(`/api/portal/inbox/sync`, { cache: "no-store" });
           const j = await s.json().catch(() => ({}));
           stillSyncing = !!j?.sync?.syncingAt;
-        } catch { /* ignore */ }
+        } catch {  }
         setRefreshTick((t) => t + 1);
         if (stillSyncing && Date.now() - started < 5 * 60_000) {
           setTimeout(poll, 6000);
@@ -459,16 +456,11 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
     return m;
   }, [threadsCampaignFacet]);
 
-  // Counted across the whole mailbox by the server rather than over the page in hand:
-  // the hidden categories are not in the default page at all, so a facet built from it
-  // could never offer the very views that reach them.
   const categoryFacet = useMemo(
     () => (serverCategories.length > 0 ? serverCategories : []),
     [serverCategories],
   );
 
-  // The server already returned exactly the categories asked for, so there is nothing
-  // left to filter here — narrowing again would only hide threads on later pages.
   const visibleThreads = threads;
 
   const selectedThread = useMemo(

@@ -2,9 +2,6 @@
 
 import { useEffect } from "react";
 
-// After a deploy, an already-open tab holds HTML that references old, now-deleted
-// chunk hashes. Loading a lazy chunk (e.g. a tab's content) then fails and the
-// subtree renders blank with no visible error. Detect that and reload once.
 const CHUNK_ERR = /ChunkLoadError|Loading chunk [\w./-]+ failed|Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i;
 
 export default function ChunkReloadGuard() {
@@ -14,9 +11,9 @@ export default function ChunkReloadGuard() {
       try {
         const key = "chunkReloadAt";
         const last = Number(sessionStorage.getItem(key) || 0);
-        if (Date.now() - last < 20000) return; // already reloaded recently — avoid a loop
+        if (Date.now() - last < 20000) return;
         sessionStorage.setItem(key, String(Date.now()));
-      } catch { /* sessionStorage unavailable — reload anyway */ }
+      } catch {  }
       window.location.reload();
     }
     const onError = (e: ErrorEvent) => maybeReload(e?.message || (e?.error && (e.error as { message?: string }).message) || "");

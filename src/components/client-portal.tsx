@@ -50,9 +50,6 @@ function fmtDate(d: string) {
   return new Date(d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 }
 
-// Known client → domain map. Clearbit's logo API needs an exact domain;
-// well-known companies below resolve reliably. Anything missing falls through
-// to a lowercased-name guess, and if that fails, the initial-letter avatar.
 const CLIENT_LOGO_DOMAINS: Record<string, string> = {
   thyleads: "thyleads.com",
   clevertap: "clevertap.com",
@@ -82,9 +79,6 @@ function clientLogoDomain(name: string, websiteUrl?: string): string | null {
 
 function ClientLogo({ name, size = 56, websiteUrl, logoUrl }: { name: string; size?: number; websiteUrl?: string; logoUrl?: string }) {
   const domain = clientLogoDomain(name, websiteUrl);
-  // Prefer an admin-set logoUrl, then Clearbit (best quality), then Google's
-  // high-res favicon. If every source fails we render a gradient initial avatar
-  // (never a generic globe).
   const sources = [
     ...(logoUrl ? [logoUrl] : []),
     ...(domain
@@ -114,7 +108,6 @@ function ClientLogo({ name, size = 56, websiteUrl, logoUrl }: { name: string; si
       className="rounded-2xl bg-white border border-slate-200 flex items-center justify-center shrink-0 shadow-sm overflow-hidden"
       style={{ width: size, height: size }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={sources[srcIdx]}
         alt={name}
@@ -155,9 +148,6 @@ const statusStyle: Record<string, { bg: string; text: string; label: string }> =
   demoLinkShared: { bg: "bg-cyan-50", text: "text-cyan-700", label: MEETING_STATUS_LABELS.demoLinkShared },
   firstTransactionDone: { bg: "bg-fuchsia-50", text: "text-fuchsia-700", label: MEETING_STATUS_LABELS.firstTransactionDone },
 };
-
-
-
 
 export default function ClientPortal() {
   const { user, logout } = useAuth();
@@ -210,8 +200,8 @@ export default function ClientPortal() {
   const [mountedTabs, setMountedTabs] = useState<Set<PortalTab>>(() => new Set<PortalTab>(["meetings"]));
   const markMounted = useCallback((t: PortalTab) => setMountedTabs((prev) => (prev.has(t) ? prev : new Set(prev).add(t))), []);
   const [navCollapsed, setNavCollapsed] = useState(false);
-  useEffect(() => { try { setNavCollapsed(localStorage.getItem("portal_sidebar_collapsed") === "1"); } catch { /* ignore */ } }, []);
-  const toggleNav = useCallback(() => setNavCollapsed((v) => { const n = !v; try { localStorage.setItem("portal_sidebar_collapsed", n ? "1" : "0"); } catch { /* ignore */ } return n; }), []);
+  useEffect(() => { try { setNavCollapsed(localStorage.getItem("portal_sidebar_collapsed") === "1"); } catch {  } }, []);
+  const toggleNav = useCallback(() => setNavCollapsed((v) => { const n = !v; try { localStorage.setItem("portal_sidebar_collapsed", n ? "1" : "0"); } catch {  } return n; }), []);
   useEffect(() => { markMounted(activeTab); }, [activeTab, markMounted]);
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
@@ -257,7 +247,6 @@ export default function ClientPortal() {
   const projectLoaded = projects.length > 0;
   const canWrite = canWriteFor("client", user?.clientAccess, user?.projectId || "");
 
-  // Org Admin: assign meetings to team members from the Meeting Details tab.
   const [orgMembersList, setOrgMembersList] = useState<{ email: string; name: string }[]>([]);
   const [assignOverride, setAssignOverride] = useState<Record<string, string>>({});
   const [memberDetail, setMemberDetail] = useState<{ email: string; name: string } | null>(null);
@@ -269,7 +258,7 @@ export default function ClientPortal() {
         const r = await fetch(`/api/org/members?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
         const j = await r.json();
         if (!off && r.ok) setOrgMembersList((j.members || []).map((m: { email: string; name?: string }) => ({ email: m.email, name: m.name || m.email.split("@")[0] })));
-      } catch { /* ignore */ }
+      } catch {  }
     })();
     return () => { off = true; };
   }, [user?.orgRole, user?.email]);
@@ -283,12 +272,7 @@ export default function ClientPortal() {
     const isOrgAdmin = user?.orgRole === "org_admin";
     const isMember = user?.orgRole === "member";
     const teamEnabled = base.includes("team");
-    // Rest of the client's tabs (Dashboard/Members handled separately below). The
-    // LinkedIn Campaign tab only shows when the client has a LinkedIn engine linked.
     const rest = base.filter((t) => t !== "team" && t !== "orgmembers" && t !== "settings" && (t !== "linkedin-campaigns" || hasLinkedIn));
-    // Superadmin enables "Dashboard" (team) per client; it + the Members tab are for
-    // org users only. Dashboard shows to Org Admin (full) and members (their meetings);
-    // the Members tab is Org-Admin-only. Both sit first.
     const front: PortalTab[] = [];
     if (teamEnabled && (isOrgAdmin || isMember)) front.push("team");
     if (teamEnabled && isOrgAdmin) front.push("orgmembers");
@@ -300,12 +284,7 @@ export default function ClientPortal() {
     const ORDER: PortalTab[] = ["team", "orgmembers", "meetings", "campaigns", "linkedin-campaigns", "inbox", "leads", "accounts", "watchlist", "lookalike", "intelligence", "templates", "reports", "mailboxes", "dialer", "onboarding", "settings"];
     return ORDER.filter((t) => set.has(t));
   }, [project, user?.orgRole, hasLinkedIn]);
-  // The "Assign to member" control in Meeting Details is only meaningful for an
-  // Org Admin who can actually see BOTH the Dashboard and Members tabs — a client
-  // without those tabs can't manage members, so they must not see Assign either.
   const canAssignMembers = user?.orgRole === "org_admin" && visibleTabs.includes("team") && visibleTabs.includes("orgmembers");
-  // Derive the active tab synchronously so a tab the client can't see (e.g. the
-  // default "meetings") never flashes on hard refresh before the effect runs.
   const safeTab = useMemo<PortalTab>(() => (visibleTabs.includes(activeTab) ? activeTab : (visibleTabs[0] || activeTab)), [visibleTabs, activeTab]);
   useEffect(() => {
     const id = setTimeout(() => {
@@ -475,7 +454,7 @@ export default function ClientPortal() {
           answers: { ...emptyAnswers(), ...(json.intake.answers || {}) },
         });
       }
-    } catch { /* surfaced via the loading→empty state */ }
+    } catch {  }
     finally {
       setIntakeLoading(false);
     }
@@ -909,9 +888,6 @@ export default function ClientPortal() {
         )}
 
         {safeTab === "dialer" && projectId && (
-          /* Scoped to this client. The prop narrows the view; the server independently
-             refuses anything wider, so a client cannot widen it by editing a request.
-             Calling is off: the calling seat is the agency's, not theirs. */
           <DialerWorkspace
             actorEmail={user.email}
             client={project?.clientName || ""}
@@ -1318,7 +1294,6 @@ type CampaignsSectionProps = {
   loading: boolean;
   error: string;
 };
-
 
 type CampaignDetail = {
   campaign: { id: number; name: string; status: string; created_at?: string; start_date?: string | null };
@@ -1852,8 +1827,6 @@ function DashboardView({
 
   const { user } = useAuth();
   const dashProjectId = user?.projectId || "";
-  // Same resolution the internal Meeting Details uses, so a client is not told a company
-  // is unknown on the very screen where we told ourselves it is known.
   const [acctByMeeting, setAcctByMeeting] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!dashProjectId || meetings.length === 0) return;
@@ -1955,14 +1928,6 @@ function DashboardView({
 
   const filtersAreActive = statusFilter !== "all" || monthFilter !== "all" || search.trim() !== "";
 
-  /**
-   * Take the table away as a spreadsheet.
-   *
-   * The columns are read off the table the client is looking at rather than declared
-   * separately, so a filtered view exports what it shows and the two can never drift into
-   * disagreeing about what "Source" or the rep column means. Whichever table is on screen
-   * is the one that leaves — drop-offs included, since those rows are only reachable there.
-   */
   function exportMeetings() {
     const rows = tableFlipped ? dropoffFiltered : allFiltered;
     const headers = [
@@ -1991,7 +1956,6 @@ function DashboardView({
     downloadCsv([headers, ...body], `${(clientName || "client").replace(/\s+/g, "_")}_${what}_${stamp}.csv`);
   }
 
-  // ── Redesigned dashboard metrics (month-over-month) ──
   const dateMs = (m: ClientDetail) => Date.parse(m.meetingDate || "");
   const thisMonthStart = new Date(currentYear, now.getMonth(), 1).getTime();
   const nextMonthStart = new Date(currentYear, now.getMonth() + 1, 1).getTime();
@@ -2010,16 +1974,6 @@ function DashboardView({
   const trendDone = trendPct((m) => m.meetingStatus === "done");
 
   const totalAll = meetings.length || 1;
-  /**
-   * The outcome this client is actually paid for.
-   *
-   * Most clients are paid for meetings held; Wise and CT C4S are paid for completed
-   * signups, where a meeting is a step on the way and not the result. Leading their
-   * summary with "Happened Meeting" reports on the wrong thing. The definition is the
-   * shared one, so this cannot drift from the projects table or the pod dashboard —
-   * but it is only used where the portal actually surfaces that status, since a
-   * headline nobody can click through to is worse than none.
-   */
   const portalStatuses: MeetingStatus[] = isWise ? WISE_PIPELINE_STATUSES : (["pipeline", "scheduled", "done"] as MeetingStatus[]);
   const clientAchieved = achievedStatusFor(clientName);
   const achievedStatus: MeetingStatus = portalStatuses.includes(clientAchieved) ? clientAchieved : "done";

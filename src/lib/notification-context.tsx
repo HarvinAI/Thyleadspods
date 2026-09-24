@@ -166,7 +166,6 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       const mine = (filterRole === "admin" && (n.forRole === "admin" || n.forRole === "superadmin"))
         || (filterRole === "pod" && n.forRole === "pod" && (!n.forPodId || n.forPodId === filterPodId));
       if (!mine) return true;
-      // Unresolved important notifications must persist until "Solve the Problem".
       if (n.important && !n.resolved) return true;
       return false;
     }));

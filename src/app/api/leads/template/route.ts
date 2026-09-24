@@ -30,8 +30,6 @@ export async function GET(req: NextRequest) {
   const project = await Project.findOne({ id: projectId }).select("clientName").lean<{ clientName?: string }>();
   const preset = presetColumns(project?.clientName || "", "leads");
   const { presetKey, presetLabel } = preset;
-  // Optional: caller-selected columns in a specific order (from the import modal), so
-  // the downloaded template exactly matches what the user chose to import.
   const selRaw = req.nextUrl.searchParams.get("cols");
   const cols = selRaw
     ? selRaw.split("|").map((s) => s.trim()).filter(Boolean).map((label) => {
@@ -66,40 +64,18 @@ export async function GET(req: NextRequest) {
     const key = (cc?.key || slugCol(String(cc?.label || ""))).trim();
     if (key && cc?.label && !present.has(key)) { merged.push({ key, label: String(cc.label), optional: true, custom: true }); present.add(key); }
   }
-  /**
-   * Columns the client has removed never reach the list.
-   *
-   * Applied before the mandatory and order passes so nothing downstream has to remember
-   * that a key might refer to a column that is no longer part of the format.
-   */
   const deleted = new Set((sheet?.templateDeletedLeadsCols || []).map(String).filter(Boolean));
   const kept = merged.filter((c) => !deleted.has(c.key));
   merged.length = 0;
   merged.push(...kept);
 
   const adminMandatory = new Set((leadCfg?.mandatoryColumns || []).map(String).filter(Boolean));
-  /**
-   * An empty list means "nothing is mandatory" ONLY once somebody has said so.
-   *
-   * Inferring it from the list being empty made "every column optional" impossible to
-   * save: it read back as "never configured" and the preset's own required columns came
-   * straight back. The flag is what separates a decision from an absence.
-   */
   const useAdmin = leadCfg?.mandatoryColumnsSet === true;
   const columns = merged.map((c) => {
     const mandatory = useAdmin ? adminMandatory.has(c.key) : !c.optional;
-    // `custom` travels with the column because only a column somebody ADDED can be
-    // removed; a preset one would simply be regenerated on the next read.
     return { key: c.key, label: c.label, optional: !mandatory, mandatory, custom: !!c.custom };
   });
 
-  /**
-   * Put the columns back in the order the user arranged them.
-   *
-   * A ranking, not a replacement: anything the saved order does not name keeps its preset
-   * position after the ranked ones, so a column added to a preset later appears at the end
-   * rather than vanishing because an older saved order predates it.
-   */
   const savedOrder = (sheet?.templateLeadsColOrder || []).map(String).filter(Boolean);
   if (savedOrder.length > 0) {
     const rank = new Map(savedOrder.map((k, i) => [k, i]));
@@ -118,8 +94,6 @@ export async function GET(req: NextRequest) {
   });
 }
 
-// Mandatory columns are now fixed by the client's preset format (non-optional
-// columns), so there is nothing to save — this endpoint just echoes them back.
 export async function POST(req: NextRequest) {
   let body: { actor?: string; projectId?: string; excludedCols?: string[]; colOrder?: string[]; customCols?: Array<{ label?: string }>; removeCustomCols?: string[]; deleteCols?: string[]; restoreCols?: string[]; mandatoryCols?: string[] };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "invalid JSON" }, { status: 400 }); }
@@ -140,9 +114,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // The order the columns were arranged into — saved for the same reason the ticks are:
-  // it is a decision the user made, and it survives nowhere else. Kept alongside the
-  // leads exclusions on AccountsSheet, which is already where that pair lives.
   if (Array.isArray(body.colOrder)) {
     const colOrder = Array.from(new Set(body.colOrder.map((c) => String(c || "").trim()).filter(Boolean)));
     await AccountsSheet.updateOne(
@@ -166,14 +137,6 @@ export async function POST(req: NextRequest) {
     leadSet.templateCustomLeadsCols = Array.from(byKey.values());
   }
 
-  /**
-   * Remove a column from the format, or put one back. See the accounts route for why a
-   * removal is recorded rather than applied to the preset.
-   *
-   * The leads format is split across two collections — its custom columns and mandatory
-   * list sit on LeadsSheet while its removals, exclusions and order sit on AccountsSheet
-   * beside the accounts ones — so the write has to touch both.
-   */
   if (Array.isArray(body.deleteCols) || Array.isArray(body.restoreCols)) {
     const drop = new Set((body.deleteCols || []).map((c) => String(c || "").trim()).filter(Boolean));
     const back = new Set((body.restoreCols || []).map((c) => String(c || "").trim()).filter(Boolean));

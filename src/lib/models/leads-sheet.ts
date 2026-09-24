@@ -7,9 +7,6 @@ const LeadRowSchema = new Schema({
   extras: { type: Schema.Types.Mixed, default: {} },
 }, { _id: false });
 
-// A lead kept OUT of the leads tab for missing a mandatory column. `extras` holds the
-// row exactly as uploaded so the rejected view can show every field (and export them),
-// which is what tells the user what to fill in before re-uploading.
 const RejectedLeadRowSchema = new Schema({
   name: { type: String, default: "" },
   missing: { type: [String], default: [] },
@@ -35,14 +32,6 @@ const LeadsSheetSchema = new Schema({
   },
   columns: { type: [ColumnConfigSchema], default: [] },
   mandatoryColumns: { type: [String], default: [] },
-  /**
-   * Whether an admin has actually chosen which columns are mandatory.
-   *
-   * Without this, "nothing is mandatory" and "nobody has decided yet" are the same stored
-   * value — an empty array — so an admin who made every column optional had the preset's
-   * own required columns handed straight back on the next read. Saying "none" is a
-   * decision, and it has to be distinguishable from never having been asked.
-   */
   mandatoryColumnsSet: { type: Boolean, default: false },
 
   mandatoryUpdatedBy: { type: String, default: "" },

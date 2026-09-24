@@ -19,12 +19,6 @@ async function actorRole(email: string): Promise<string> {
   return u?.role || "";
 }
 
-/**
- * Judge the page the extension is looking at.
- *
- * Read-only on purpose: the extension calls this on every page somebody browses, so it
- * must never write. Adding an account is a separate, deliberate request.
- */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || "").toLowerCase().trim();
@@ -52,14 +46,12 @@ export async function POST(req: NextRequest) {
   }
 }
 
-/** The clients the extension can file an account against. */
 export async function GET(req: NextRequest) {
   const actor = (req.nextUrl.searchParams.get("actor") || "").toLowerCase().trim();
   if (!isStaff(await actorRole(actor))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   await connectDB();
-  // Agency clients only — an enterprise workspace is somebody else's book of accounts.
   const projects = await Project.find({
     $or: [{ companyId: "" }, { companyId: { $exists: false } }, { companyId: null }],
     archived: { $ne: true },

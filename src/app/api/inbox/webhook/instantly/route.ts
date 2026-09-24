@@ -7,26 +7,12 @@ import InboxSyncState from "@/lib/models/inbox-sync-state";
 import InboxThread from "@/lib/models/inbox-thread";
 import { instantlyThreadIds } from "@/lib/provider-inbox";
 
-/**
- * Replies to campaigns running on Instantly.
- *
- * The Smartlead webhook next door can lean on Smartlead's API: it takes the ids out of
- * the payload and then re-reads the whole thread. There is no equivalent read here, so
- * this endpoint has to be self-sufficient — everything the Inbox shows has to come out
- * of the payload itself, topped up from the campaign snapshot we already hold.
- *
- * The thread it writes is an ordinary InboxThread. That is the point: the Inbox, the
- * category flow and the pipeline all keep working on one kind of row, and `provider`
- * is the only thing that says where the reply came from.
- */
-
 export const dynamic = "force-dynamic";
 
 type Payload = Record<string, unknown>;
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : v == null ? "" : String(v).trim());
 
-/** First non-empty value among these keys, looked for at the top level and one level in. */
 function pick(p: Payload, keys: string[]): string {
   const nested = (p.data && typeof p.data === "object" ? p.data : {}) as Payload;
   const lead = (p.lead && typeof p.lead === "object" ? p.lead : {}) as Payload;
@@ -45,14 +31,6 @@ const TIME_KEYS = ["timestamp", "event_timestamp", "reply_time", "time", "date"]
 const MESSAGE_KEYS = ["message_id", "reply_message_id", "email_id", "id"];
 const SENDER_KEYS = ["email_account", "from_email_account", "sender_email", "eaccount"];
 
-/**
- * Accept anything that looks like a reply.
- *
- * Instantly names this event "Reply Received"; what arrives on the wire may be
- * `reply_received`, `email_reply`, or nothing at all. Guessing wrong loses a customer's
- * reply, so the only events rejected are the ones that clearly say they are something
- * else — a send, an open, a bounce.
- */
 const NOT_A_REPLY = /(sent|open|click|bounce|unsubscrib|complet|unsubscribe|lead_added|campaign_)/i;
 function isReplyEvent(p: Payload): boolean {
   const t = (pick(p, ["event_type", "eventType", "event", "type"]) || "").toLowerCase();
@@ -64,7 +42,6 @@ function isReplyEvent(p: Payload): boolean {
 function parseDate(s: string): Date | null {
   if (!s) return null;
   const n = Number(s);
-  // Instantly sends ISO strings; epoch seconds/millis show up in some integrations.
   const d = Number.isFinite(n) && s.length >= 10 && /^\d+$/.test(s)
     ? new Date(n < 1e12 ? n * 1000 : n)
     : new Date(s);
@@ -77,13 +54,6 @@ function previewText(html: string, max = 240): string {
 
 type SnapshotLead = { email?: string; firstName?: string; lastName?: string; company?: string; title?: string };
 
-/**
- * Names, company and title for the person who replied.
- *
- * Instantly's payload carries some of this some of the time. The campaign snapshot holds
- * the whole enrolled list with all of it, so the thread does not have to show a bare
- * email address just because the webhook was terse.
- */
 async function enrichFromSnapshot(localId: string, email: string): Promise<SnapshotLead | null> {
   if (!localId || !email) return null;
   const snap = await CampaignSnapshot.findOne({ localId }).select("leadSample")
@@ -112,10 +82,6 @@ export async function POST(req: NextRequest) {
     || req.headers.get("authorization")?.replace(/^Bearer\s+/i, "")
     || req.nextUrl.searchParams.get("secret")
     || "";
-  // The shared secret if one is offered, otherwise the campaign itself has to be one we
-  // have bound to Instantly. Instantly's webhook form does not require a header, so a
-  // bare URL has to work — but it must still not be a way for anyone to post a reply
-  // into a customer's inbox. Send the secret and the campaign check is skipped.
   const secretOk = !!expected && provided === expected;
   if (expected && provided && !secretOk) {
     console.warn("[instantly-webhook] rejected: secret mismatch");
@@ -141,7 +107,6 @@ export async function POST(req: NextRequest) {
       .lean<{ id: string; name?: string; projectId?: string; clientName?: string; status?: string } | null>();
 
     if (!campaign && !secretOk) {
-      // Unsigned and for a campaign nobody here runs — nothing legitimate looks like this.
       results.push({ skipped: `unknown campaign ${campaignExternalId}` });
       continue;
     }
@@ -205,9 +170,6 @@ export async function POST(req: NextRequest) {
     if (campaign?.status) setFields.campaignStatus = campaign.status;
     if (campaign?.projectId) setFields.projectId = campaign.projectId;
 
-    // Counted, not incremented. Instantly retries a webhook it thinks failed, and the
-    // message above is upserted on its id — so recounting keeps a redelivery from
-    // inflating the thread, where a $inc would have counted the same reply twice.
     const replyCount = await InboxMessage.countDocuments({ threadKey, type: { $regex: /reply/i } });
     await InboxThread.updateOne(
       { threadKey },
@@ -225,6 +187,5 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET() {
-  // Instantly pings the URL when the webhook is saved.
   return NextResponse.json({ ok: true, hint: "POST reply events here." });
 }

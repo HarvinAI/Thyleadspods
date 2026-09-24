@@ -14,8 +14,6 @@ import {
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-// Rendering 60 animated frames on a cold Vercel function can take 10-20s.
-// The Hobby cap is 60s; Pro is higher. Set explicit budget so we don't get killed.
 export const maxDuration = 60;
 
 type Variant = "webp" | "gif" | "gif-inline";
@@ -31,11 +29,6 @@ interface AssetDoc {
   contentType?: string;
 }
 
-/**
- * Mongoose's .lean() on a Buffer field can come back in several shapes depending on the
- * bson/mongoose version: a real Node Buffer, a Uint8Array, a BSON Binary (with .buffer),
- * or a plain `{ type: "Buffer", data: number[] }` JSON form. Normalize into a Uint8Array.
- */
 function toBytes(raw: unknown): Uint8Array {
   if (raw instanceof Uint8Array) return raw;
   if (Buffer.isBuffer(raw)) return new Uint8Array(raw);
@@ -52,9 +45,7 @@ function toBytes(raw: unknown): Uint8Array {
 }
 
 const FONT_CANDIDATE_DIRS = [
-  // Local dev / Vercel's repo root preserved via output file tracing.
   path.join(process.cwd(), "fonts"),
-  // Some Vercel build layouts place traced assets under the function bundle.
   path.join(process.cwd(), ".next", "server", "fonts"),
   path.join(process.cwd(), ".next", "standalone", "fonts"),
   path.join("/var/task", "fonts"),
@@ -83,8 +74,6 @@ async function renderRawFrames(smooth: boolean) {
   const rawFrames: Buffer[] = [];
   for (const f of frames) {
     const svg = shineFrameSvg(f.reveal, f.shine);
-    // When Inter TTFs are bundled use them; otherwise fall back to whatever sans-serif
-    // the host OS ships (DejaVu Sans on Vercel Linux) so text still rasterizes.
     const fontOptions = fontFiles.length > 0
       ? {
           fontFiles,
@@ -98,8 +87,6 @@ async function renderRawFrames(smooth: boolean) {
           sansSerifFamily: "DejaVu Sans",
         };
     const resvg = new Resvg(svg, {
-      // No explicit background — alpha 0 outside the text glyphs so the animation
-      // composites cleanly onto whatever background the signature sits on.
       fitTo: { mode: "width", value: SHINE_W },
       font: fontOptions,
       shapeRendering: 2,
@@ -218,16 +205,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ...diag, mongoStatus, renderPreview });
   }
 
-  // --- 1. Try Mongo cache (best-effort; don't fail render if DB is unreachable) ----
   let doc: AssetDoc | null = null;
   try {
     await connectDB();
     doc = (await SignatureAsset.findOne({ key }).lean()) as unknown as AssetDoc | null;
   } catch {
-    // Continue — we'll render fresh below.
   }
 
-  // --- 2. Render if nothing cached --------------------------------------------------
   if (!doc || !doc.data) {
     try {
       const bytes = variant === "webp"
@@ -236,7 +220,6 @@ export async function GET(req: NextRequest) {
       const contentType = variant === "webp" ? "image/webp" : "image/gif";
       doc = { data: bytes, contentType };
 
-      // Best-effort cache write — if it fails we still have `bytes` ready to serve.
       try {
         await connectDB();
         await SignatureAsset.findOneAndUpdate(
@@ -259,7 +242,6 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // --- 3. Serve bytes ---------------------------------------------------------------
   return new NextResponse(Buffer.from(toBytes(doc.data)), {
     status: 200,
     headers: {

@@ -14,18 +14,6 @@ import { ownersForCalls } from "@/lib/dialer-owners";
 export const dynamic = "force-dynamic";
 export const maxDuration = 40;
 
-/**
- * One member, in full.
- *
- * The board answers "who is ahead"; this answers "at what, for whom, and how". Same
- * records, same rules — it is the board's own numbers opened up rather than a second
- * calculation that could disagree with the row somebody clicked.
- *
- * Calling is best-effort on purpose. It comes from the telephony platform rather than our
- * database, and a profile that fails to open because a third party is slow would be worse
- * than one that opens without a calls panel.
- */
-
 const RECENT = 40;
 
 type MeetingRow = {
@@ -34,7 +22,6 @@ type MeetingRow = {
   meetingTime?: string; meetingFollowup?: string;
 };
 
-/** Every stage past the meeting itself still counts as having happened. */
 const HAPPENED = new Set(["done", "signupInitiated", "signupCompleted", "demoLinkShared",
   "firstTransactionDone", "postMeetingFollowups", "opportunity", "contractSent", "dealWon"]);
 
@@ -44,7 +31,6 @@ function inRange(date: string, from: string, to: string): boolean {
   return (!from || date >= from) && (!to || date <= to);
 }
 
-/** Their calls, attributed the way the dialer attributes them — by who actually called. */
 async function calling(email: string, from: string, to: string) {
   if (!dialerConfigured()) return null;
   const all: DialerCall[] = [];
@@ -61,13 +47,9 @@ async function calling(email: string, from: string, to: string) {
     return (owner?.email || (c.creator || "").toLowerCase()) === email;
   });
   let answered = 0;
-  // `call_duration` is already minutes, fractional — the dashboard sums it straight into
-  // its `durationMinutes`. Treating it as seconds turned 47 answered calls into 1 minute
-  // of talk time.
   let minutes = 0;
   let last = "";
   for (const c of mine) {
-    // A recording is the honest signal that somebody picked up — see the dashboard route.
     if (String(c.recording_url || "").trim() || /^answer/i.test(c.status || "") || (Number(c.call_duration) || 0) > 0) answered += 1;
     minutes += Number(c.call_duration) || 0;
     const d = parseDialerTs(c.call_start_time);
@@ -111,8 +93,6 @@ export async function GET(req: NextRequest) {
   const projects = await Project.find(AGENCY_PROJECTS).select("id clientName").lean<Array<{ id: string; clientName?: string }>>();
   const projectName = new Map(projects.map((p) => [p.id, p.clientName || p.id]));
 
-  // ── The meetings they own, whichever squad they are on: a data updater still has a
-  //    history worth seeing, and hiding it would make half the profiles look empty.
   const index = aliasIndex(squad);
   const rows = await ClientDetail.find({ projectId: { $in: projects.map((p) => p.id) } })
     .select("salesRep meetingStatus outreachStatus meetingDate projectId companyName contactName contactTitle meetingTime meetingFollowup")
@@ -140,7 +120,6 @@ export async function GET(req: NextRequest) {
     byClient.set(name, hit);
   }
 
-  // ── What they logged: the pipeline squad's whole score, and useful context for anyone.
   const start = from ? new Date(`${from}T00:00:00.000+05:30`) : new Date(0);
   const end = to ? new Date(`${to}T23:59:59.999+05:30`) : new Date();
   const logs = await ActivityLog.find({ actorEmail: email, ts: { $gte: start, $lte: end } })

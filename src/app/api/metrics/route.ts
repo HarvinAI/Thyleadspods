@@ -5,7 +5,6 @@ import ClientMetric from "@/lib/models/client-metric";
 
 export async function GET(req: NextRequest) {
   await connectDB();
-  // Same shape as /api/details: no actor, no filter, everyone's numbers to anyone.
   const tenant = await resolveTenant(req.nextUrl.searchParams.get("actor"));
   if (tenant.kind === "none") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const docs = await ClientMetric.find(await projectScopedFilter(tenant)).lean();

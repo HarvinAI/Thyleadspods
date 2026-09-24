@@ -2,13 +2,10 @@ import mongoose, { Schema } from "mongoose";
 
 const modelName = "OnboardingAgentRun";
 
-// One run = one full pass of the 4-agent pipeline for a client.
-// We store the four sub-results inline so the UI can render the whole
-// run with a single read.
 const AgentResultSchema = new Schema({
-  kind: { type: String, required: true },          // "research" | "demand" | "icp" | "synthesis"
-  status: { type: String, default: "running" },    // running | complete | failed
-  output: { type: String, default: "" },           // markdown body
+  kind: { type: String, required: true },
+  status: { type: String, default: "running" },
+  output: { type: String, default: "" },
   data: { type: Schema.Types.Mixed, default: null },
   model: { type: String, default: "" },
   isLive: { type: Boolean, default: false },
@@ -21,14 +18,14 @@ const AgentResultSchema = new Schema({
 
 const OnboardingAgentRunSchema = new Schema({
   clientId: { type: String, required: true, index: true },
-  status: { type: String, default: "running" },     // running | complete | failed
+  status: { type: String, default: "running" },
   agents: { type: [AgentResultSchema], default: [] },
   triggeredBy: { type: String, default: "" },
   startedAt: { type: Date, default: Date.now },
   completedAt: { type: Date, default: null },
   totalInputTokens: { type: Number, default: 0 },
   totalOutputTokens: { type: Number, default: 0 },
-  isLive: { type: Boolean, default: false },         // true if any sub-call hit real Anthropic
+  isLive: { type: Boolean, default: false },
 }, { strict: false });
 
 OnboardingAgentRunSchema.index({ clientId: 1, startedAt: -1 });

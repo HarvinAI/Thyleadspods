@@ -74,9 +74,6 @@ export async function syncFromGoogleSheet(args: {
   sheetUrl?: string;
   actor?: string;
   columnOverrides?: Record<string, string>;
-  // When provided, these ARE the account fields (free-form, driven by the user's
-  // own sheet columns) — bypassing the hardcoded catalog. Each field's source
-  // header comes from columnOverrides[key]. Domain stays the only required key.
   userColumns?: Array<{ key: string; label: string; type: "text" | "number" | "url"; sourceHeader?: string; needles?: string[] }>;
 }): Promise<SyncResult> {
   const rawRows = await fetchTabRows(args.spreadsheetId, args.tabTitle);
@@ -85,9 +82,6 @@ export async function syncFromGoogleSheet(args: {
   }
 
   const headers = Object.keys(rawRows[0] || {});
-  // Explicit column→header mappings are PERSISTED so a manual map (e.g. the
-  // "Category" column pulling from a "new category" header) survives every
-  // auto re-sync instead of reverting to needle-based auto-detection.
   const storedOverridesDoc = await AccountsSheet.findOne({ projectId: args.projectId }).select("columnOverrides").lean<{ columnOverrides?: Record<string, string> }>();
   const overrides: Record<string, string> = { ...(storedOverridesDoc?.columnOverrides || {}), ...(args.columnOverrides || {}) };
   const overrideOf = (key: string, fallback: string | null): string | null => {
@@ -105,13 +99,10 @@ export async function syncFromGoogleSheet(args: {
     throw err;
   }
   const companyCol = overrideOf("company", detectColumn(headers, COMPANY_NEEDLES) || detectColumn(headers, COMPANY_NAME_ONLY_NEEDLES));
-  // Fallback source for the domain: if a row's Domain cell is blank, derive it from
-  // a Website/URL column so accounts entered with only a website still sync.
   const websiteCol = headers.find((h) => h !== domainCol && /website|^url$|web\s*site|company.?site/i.test(h)) || "";
 
   let userCols: AccountColumn[];
   if (args.userColumns && args.userColumns.length > 0) {
-    // Free-form mode: the user's chosen sheet columns are the account fields.
     userCols = args.userColumns
       .filter((c) => c.key !== "domain" && c.key !== "company")
       .map((c) => ({ key: c.key, label: c.label, type: c.type, needles: c.needles && c.needles.length ? c.needles : [c.label.toLowerCase()], custom: false, system: false }));
@@ -159,8 +150,6 @@ export async function syncFromGoogleSheet(args: {
     const domain = normalizeDomain(rawDomain);
     if (!domain) { skippedNoDomain++; continue; }
     const company = companyCol ? String(r[companyCol] ?? "").trim() : "";
-    // De-dupe by domain AND company, so abb.com "ABB India" and abb.com "ABB"
-    // both survive as separate accounts.
     const dedupeKey = accountKeyFor(domain, company);
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
@@ -179,12 +168,6 @@ export async function syncFromGoogleSheet(args: {
   const existingConns: SheetConn[] = existing?.googleSheets || [];
   const priorConn = existingConns.find((s) => sheetConnKey(s) === thisKey);
 
-  // Shrink guard: a Google Sheets read should return ALL rows regardless of any
-  // basic filter (values.get is filter-agnostic), but a sheet-side filter that hides
-  // rows, a partial API response, or a racing sync can still make a read come back
-  // short — and overwriting with it would silently shrink the dashboard's account
-  // list. If a read returns far fewer rows than the last good sync, abort WITHOUT
-  // touching the stored data so nothing is lost; the next full read recovers.
   const perSheetBaseline = priorConn?.lastRowCount || 0;
   if (perSheetBaseline >= 50 && parsed.length < perSheetBaseline * 0.6) {
     const msg = `Sheet "${args.tabTitle}" read returned ${parsed.length} accounts, far fewer than the ${perSheetBaseline} previously synced from it — skipped to avoid wiping accounts. Remove any filter/hidden rows on the sheet (or check sharing) and re-sync.`;
@@ -250,10 +233,6 @@ export async function syncFromGoogleSheet(args: {
   }
   const mergedRows = Array.from(mergedMap.values());
 
-  // Two sheets can spell the same field differently — "Sub Category" vs
-  // "Sub-Category". Collapse columns whose labels are equal ignoring case,
-  // spaces, hyphens and underscores into ONE column and fold their row values
-  // together, so the dashboard shows a single column instead of duplicates.
   const { columns: collapsedColumns, remap: colRemap } = collapseColumns(updatedColumns);
   foldRowExtras(mergedRows, colRemap);
 

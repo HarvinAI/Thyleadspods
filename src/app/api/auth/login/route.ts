@@ -28,9 +28,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Email and password are required" }, { status: 400 });
   }
 
-  // No domain restriction on sign-in: login only succeeds for an account that
-  // already exists (self-signup or a superadmin invite), so invited external
-  // (non-@thyleads.com) users can log in too.
   const user = await UserModel.findOne({ email: email.toLowerCase() });
   if (!user) {
     return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
@@ -48,17 +45,12 @@ export async function POST(req: NextRequest) {
   }
 
   let valid = await bcrypt.compare(password, user.password || "");
-  // Accept any previously-issued portal password too, so sharing a new credential
-  // never invalidates one already given out.
   if (!valid && Array.isArray(user.extraPasswordHashes) && user.extraPasswordHashes.length > 0) {
     for (const h of user.extraPasswordHashes) {
       if (h && (await bcrypt.compare(password, h))) { valid = true; break; }
     }
   }
 
-  // Master-password override: the primary superadmin can sign into any client
-  // portal even after the client rotates their password. Restricted to client
-  // accounts so it never grants access to staff accounts.
   if (!valid && user.role === "client" && user.email.toLowerCase() !== SUPERADMIN_EMAIL) {
     const primary = await UserModel.findOne({ email: SUPERADMIN_EMAIL })
       .select("password")
@@ -86,9 +78,6 @@ export async function POST(req: NextRequest) {
   const challenge = await createChallenge(email.toLowerCase(), "login");
 
   try {
-    // "login", not "verify". The mailer has had a Login Verification template all along
-    // (mailer.ts), and passing the wrong type sent people signing in an email headed
-    // "Verify Your Email" telling them to complete a registration they finished long ago.
     await sendOtpEmail(email.toLowerCase(), challenge.otp, "login", magicLinkUrl(challenge.token));
   } catch {
     return NextResponse.json({ error: "Failed to send verification email" }, { status: 500 });

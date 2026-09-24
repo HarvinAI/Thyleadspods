@@ -3,9 +3,6 @@
 import { useMemo, useState } from "react";
 import { X, ChevronRight, Search, ListX, Filter, Tag, Building2, Gauge, Hash, Check, Ban, Download } from "lucide-react";
 
-// The rejected rows (kept out for missing a mandatory column) live inside this modal
-// rather than as their own toolbar button: they are a VIEW of the data, and the user
-// needs every field plus an export to know what to fill in before re-uploading.
 export type RejectedRow = { values: Record<string, string>; missing: string[] };
 
 export type RejectedPane = {
@@ -13,8 +10,6 @@ export type RejectedPane = {
   emptyHint: string;
   columns: Array<{ key: string; label: string }>;
   rows: RejectedRow[];
-  // Receives exactly the rows to write out — the ticked ones, or every row when the
-  // user has not ticked any.
   onExport: (rows: RejectedRow[]) => void;
 };
 
@@ -73,7 +68,6 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
   const active = showRejected ? undefined : (groups.find((g) => g.key === activeKey) || groups[0]);
   const appliedCount = useMemo(() => groups.filter(isAccountGroupApplied).length, [groups]);
 
-  // Keep the row's original index alongside it so selection survives searching.
   const rejectedRows = useMemo(() => {
     if (!rejected) return [];
     const all = rejected.rows.map((r, i) => ({ r, i }));
@@ -104,7 +98,6 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
   return (
     <>
       <div className="fixed inset-0 z-[70] bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
-      {/* The rejected pane is a wide data table — give it the full viewport width. */}
       <div className={`fixed z-[70] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[94vw] ${showRejected ? "max-w-[1600px]" : "max-w-5xl"} bg-white rounded-2xl shadow-2xl border border-slate-200 h-[86vh] max-h-[860px] flex flex-col overflow-hidden`}>
         <header className="px-7 pt-6 pb-5 border-b border-slate-100 flex items-start justify-between bg-gradient-to-b from-slate-50/80 to-white">
           <div className="flex items-center gap-3">
@@ -171,8 +164,6 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
             </div>
           </div>
 
-          {/* min-w-0: without it this 1fr grid child sizes to the table's intrinsic
-              width and the extra columns are clipped by the modal instead of scrolling. */}
           <div className="flex flex-col min-h-0 min-w-0">
             {showRejected && rejected ? (
               <>

@@ -23,13 +23,7 @@ async function actorRole(email: string): Promise<string> {
 
 export async function GET() {
   await connectDB();
-  // Only the agency's own clients. A project carrying a companyId belongs to an enterprise
-  // workspace, and stage shares this database with production — so a company seeded there
-  // (ABC Technologies' SDRs) surfaced here as if they were our clients. Agency rows predate
-  // the field entirely, hence matching on absent/empty rather than on a value.
   const projects = await Project.find(AGENCY_PROJECTS).sort({ id: 1 }).lean<ProjectDoc[]>();
-  // Backfill: any project that's missing a portal user gets one provisioned now.
-  // Cheap when everything's already provisioned (single indexed lookup per project).
   await Promise.all(
     projects.map((p) => ensureClientPortalUser({ id: p.id, clientName: p.clientName, clientId: p.clientId }).catch(() => null)),
   );
@@ -57,9 +51,6 @@ export async function PATCH(req: NextRequest) {
   await connectDB();
   const { id, data } = await req.json();
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
-  // A rename leaves the old name behind on everything imported under it — the master
-  // meeting sheet is labelled by hand and keys on the name alone, so renaming a client
-  // used to cut it off from its own contacts. Keep the trail so lookups can follow it.
   const rename: Record<string, unknown> = {};
   if (data && typeof data.clientName === "string" && data.clientName.trim()) {
     const before = await Project.findOne({ id }).select("clientName formerNames")

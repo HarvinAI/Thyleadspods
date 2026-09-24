@@ -1,19 +1,6 @@
 import { connectDB } from "@/lib/mongodb";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 
-// ONE store for a campaign's headline counters.
-//
-// These numbers used to be read from two places on two refresh cadences — the campaign
-// cards fetched per-campaign analytics directly, while every detail view read
-// CampaignSnapshot.analytics written by the worker. Same metric, two copies, so "%
-// contacted" drifted between the card and the Performance tab (52% vs 41%).
-//
-// Now every path that OBTAINS analytics writes them here, and every path that DISPLAYS
-// them reads the snapshot. One stored value, so the views cannot disagree.
-//
-// Counters that only ever grow are merged with max(), so a writer holding an older
-// cached copy can never drag the stored value backwards — whichever caller sees the
-// newest data wins, regardless of which one runs last.
 const MONOTONIC_KEYS = [
   "sent_count",
   "unique_sent_count",
@@ -29,8 +16,6 @@ const MONOTONIC_KEYS = [
   "block_count",
 ] as const;
 
-// Values that legitimately move in both directions (leads get added or removed), so the
-// most recently fetched copy wins rather than the largest.
 const REPLACE_KEYS = [
   "total_count",
   "drafted_count",
@@ -65,8 +50,6 @@ export function mergeCampaignAnalytics(
   return out;
 }
 
-// Persist analytics for a campaign, merged with whatever is already stored. Safe to call
-// from any path that has fresher numbers (the cards, the worker, a manual refresh).
 export async function persistCampaignAnalytics(smartleadCampaignId: number | string, incoming: Record<string, unknown> | null | undefined): Promise<void> {
   const cid = Number(smartleadCampaignId);
   if (!Number.isFinite(cid) || !incoming) return;
@@ -84,6 +67,5 @@ export async function persistCampaignAnalytics(smartleadCampaignId: number | str
       ).catch(() => undefined),
     ));
   } catch {
-    // Best-effort: never let a stats write break the request that produced it.
   }
 }

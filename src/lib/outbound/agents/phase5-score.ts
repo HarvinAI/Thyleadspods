@@ -71,9 +71,6 @@ export interface ScoreInput {
   projectData: ProjectData;
   topN: number;
   maxPerIndustry: number;
-  // When the operator typed these domains explicitly, soft-style hard filters
-  // (geo / Alexa / offline-retail anti-ICP) are bypassed. DNC, active customer,
-  // self, sister-brand, and direct-competitor still apply — those are correctness rules.
   explicitDomains?: string[];
 }
 
@@ -142,7 +139,6 @@ export function hardFilter(account: EnrichedAccount, config: ScoringConfig, proj
   const domain = (account.domain || "").toLowerCase().trim();
   if (!domain) return { passes: false, reason: "no_domain" };
 
-  // Correctness rules — apply unconditionally (operator override does NOT bypass these).
   if (projectData.sellerDomains.has(domain)) return { passes: false, reason: "self" };
   if (projectData.dncDomains.has(domain)) return { passes: false, reason: "DNC" };
   if (projectData.activeClientDomains.has(domain)) return { passes: false, reason: "active_customer" };
@@ -153,8 +149,6 @@ export function hardFilter(account: EnrichedAccount, config: ScoringConfig, proj
   if (config.directCompetitors.includes(domain)) return { passes: false, reason: "direct_competitor" };
   if (config.partnerAgencies.includes(domain)) return { passes: false, reason: "partner_agency" };
 
-  // Soft-style filters — bypassed when operator explicitly typed the domain.
-  // These reject on data Apollo *might* be missing (country, Alexa, retail keywords on a stub).
   if (opts?.isExplicit) {
     return { passes: true, reason: "" };
   }
@@ -183,9 +177,6 @@ export function hardFilter(account: EnrichedAccount, config: ScoringConfig, proj
     return { passes: false, reason: `low_traffic_alexa_${alexa}` };
   }
 
-  // VWO_CLIENT_SKILL.md anti-ICP: pure offline retail without active digital surface.
-  // Heuristic: industry keyword "retail" / "store" / "showroom", >100 emp, AND no Alexa rank (no measurable web presence)
-  // AND keywords don't include digital/ecommerce/online indicators.
   const industryLower = (account.industry || "").toLowerCase();
   const looksRetail = /retail|store|showroom|departmental/i.test(industryLower);
   const kwBlob = (account.keywords || []).map((k) => k.toLowerCase()).join(" ");
@@ -310,50 +301,34 @@ export function competitorLookalikeScore(account: EnrichedAccount, db: Record<st
   return { score: 0, detail: { directHit: "", softHit: "" } };
 }
 
-// VWO_CLIENT_SKILL.md Layer 5 Timing multiplier — Indian fiscal calendar.
-// Diwali blackout (0.6×) hard — buyers heads-down on festive campaigns.
-// FY transition (1.3×) strongest — Indian budgets land in Mar/Apr.
 function fiscalCalendarMultiplier(now: Date = new Date()): { multiplier: number; window: string } {
-  const month = now.getMonth(); // 0=Jan
+  const month = now.getMonth();
   const day = now.getDate();
-  // Diwali blackout: late Oct → mid Nov (approximate fixed window — exact dates shift annually)
   if (month === 9 && day >= 20) return { multiplier: 0.6, window: "diwali_blackout" };
   if (month === 10 && day <= 15) return { multiplier: 0.6, window: "diwali_blackout" };
-  // FY transition window: mid-Mar → mid-Apr (peak budget unlock)
   if (month === 2 && day >= 15) return { multiplier: 1.3, window: "fy_transition" };
   if (month === 3 && day <= 15) return { multiplier: 1.3, window: "fy_transition" };
-  // IPL: late Mar → late May (B2C distraction, slight discount)
   if (month === 3 && day > 15) return { multiplier: 0.9, window: "ipl_active" };
   if (month === 4) return { multiplier: 0.9, window: "ipl_active" };
-  // Festive prep: Aug → mid-Sep (D2C teams locked into campaign builds)
   if (month === 7) return { multiplier: 0.85, window: "festive_prep" };
   if (month === 8 && day <= 15) return { multiplier: 0.85, window: "festive_prep" };
-  // Year-end pause: mid-Dec → first week Jan (Western buyers OOO; Indian still active but slower)
   if (month === 11 && day >= 20) return { multiplier: 0.85, window: "year_end_pause" };
   if (month === 0 && day <= 7) return { multiplier: 0.85, window: "year_end_pause" };
   return { multiplier: 1.0, window: "regular" };
 }
 
-// VWO_CLIENT_SKILL.md scoring overrides (vs MarTech base):
-//   L2a hiring     = 15 (unchanged)
-//   L2b leadership = 18 (+3)  ← bumped: new CMO 0-90d is the highest-converting signal
-//   L2c funding    =  4 (-1)  ← downweighted: "saw your Series B" saturation
-//   L2d growth     =  6 (+1)  ← marketing-function headcount growth specifically
-//   L2e news       =  0 (unchanged)
-//   L2f tech stack = 12 (+2)  ← legacy-tool displacement (GA4+Hotjar only) is strong
 const VWO_INTENT_CAPS = {
-  leadership: 18,    // championJoinedRecently
-  hiring: 15,        // championRoleOpen + generalHiring
-  funding: 4,        // recentFunding
-  growth: 6,         // headcountGrowth
-  techStack: 12,     // L2f — new
-  news: 0,           // recentLaunch + pressMention + expansion zeroed (saturation)
+  leadership: 18,
+  hiring: 15,
+  funding: 4,
+  growth: 6,
+  techStack: 12,
+  news: 0,
 };
 
 function isVwoTechStackDisplacement(account: EnrichedAccount): boolean {
   const stack = (account.keywords || []).map((k) => k.toLowerCase()).join(" ");
   if (!stack) return false;
-  // Strong VWO buying signal per doc: "uses only Hotjar + GA4" (no A/B tool)
   const hasHotjar = stack.includes("hotjar");
   const hasGa = stack.includes("google analytics") || stack.includes("ga4");
   const hasAb = stack.includes("optimizely") || stack.includes("ab tasty") || stack.includes("convert.com")
@@ -380,34 +355,28 @@ export function intentSignalScore(account: EnrichedAccount): { score: number; de
   else if (h6 >= 0.15 || h12 >= 0.30) signals.headcountGrowth = Math.round(VWO_INTENT_CAPS.growth * 0.66);
   else if (h6 >= 0.10 || h12 >= 0.20) signals.headcountGrowth = Math.round(VWO_INTENT_CAPS.growth * 0.33);
 
-  // L2f tech-stack displacement bonus (VWO-specific addition)
   if (isVwoTechStackDisplacement(account)) {
     signals.techStackDisplacement = VWO_INTENT_CAPS.techStack;
   }
 
-  // Apply per-signal caps so no single signal overweights vs the doc's L2 distribution.
   signals.championJoinedRecently = Math.min(signals.championJoinedRecently, VWO_INTENT_CAPS.leadership);
   signals.championRoleOpen = Math.min(signals.championRoleOpen, VWO_INTENT_CAPS.hiring);
   signals.generalHiring = Math.min(signals.generalHiring, VWO_INTENT_CAPS.hiring);
   signals.recentFunding = Math.min(signals.recentFunding, VWO_INTENT_CAPS.funding);
-  // Zero out news-only signals (L2e = 0)
   signals.recentLaunch = 0;
   signals.pressMention = 0;
   signals.expansion = 0;
 
-  // VWO_CLIENT_SKILL.md Stage 2 business_impact weighting per signal type.
-  // High (0.9-1.0) for signals that tie to the lead's funnel/conversion/experimentation/growth function.
-  // Low (0.3-0.5) for revenue/product/engineering signals without a conversion implication.
   const BUSINESS_IMPACT = {
-    championJoinedRecently: 1.0,    // new CMO/VP Marketing is the highest-converting signal for VWO
-    championRoleOpen: 0.95,         // hiring CRO/Growth/Marketing roles → funnel about to be scrutinised
-    generalHiring: 0.5,             // generic hiring is partial signal
-    headcountGrowth: 0.9,           // marketing-function growth specifically
-    techStackDisplacement: 1.0,     // GA4+Hotjar only → strong VWO displacement angle
-    recentFunding: 0.6,             // funding implies budget but signal is saturated for D2C founders
-    recentLaunch: 0.3,              // news-only signal, low predictive power for VWO
-    pressMention: 0.3,              // same — news-only
-    expansion: 0.4,                 // expansion-only without function-specific signal
+    championJoinedRecently: 1.0,
+    championRoleOpen: 0.95,
+    generalHiring: 0.5,
+    headcountGrowth: 0.9,
+    techStackDisplacement: 1.0,
+    recentFunding: 0.6,
+    recentLaunch: 0.3,
+    pressMention: 0.3,
+    expansion: 0.4,
   };
 
   const weighted =
@@ -425,12 +394,6 @@ export function intentSignalScore(account: EnrichedAccount): { score: number; de
   return { score, detail: signals };
 }
 
-// VWO_CLIENT_SKILL.md bucket thresholds (after multipliers):
-//   95+    Top Priority (Tier A custom research with Coresignal)
-//   75-94  Priority (Tier B archetype defaults)
-//   55-74  Active (Tier C defaults)
-//   35-54  Nurture (hold; re-score monthly)
-//   <35    Excluded (drop)
 export function bucketFor(score: number): Bucket {
   if (score >= 95) return "hot";
   if (score >= 75) return "priority";
@@ -469,24 +432,15 @@ export function scoreOneV2(account: EnrichedAccount, config: ScoringConfig, proj
 
   const base = s1.score + s2.score + s3.score + s4.score;
 
-  // VWO_CLIENT_SKILL.md Layer 6 Penalty: prospect on a competitor case-study page = 0.2× multiplier.
-  // We approximate the case-study check via tech-stack keywords (BuiltWith proxy via Apollo).
   const stackLower = (account.keywords || []).map((k) => k.toLowerCase()).join(" ");
   const hasDirectCompetitor = ["optimizely", "ab tasty", "convert.com", "statsig", "posthog"].some((c) => stackLower.includes(c));
-  // Adjacent competitors = lighter 0.5× (different category, displacement angle still possible).
-  // Per VWO_CLIENT_SKILL.md: Adobe Target, LaunchDarkly, Mida.so, Hotjar (point-tool), FullStory, Mixpanel, Amplitude.
   const hasAdjacentCompetitor = ["adobe target", "launchdarkly", "mida.so", "mida ", "hotjar", "fullstory", "mixpanel", "amplitude"].some((c) => stackLower.includes(c));
   const competitorPenaltyMultiplier = hasDirectCompetitor ? 0.2 : (hasAdjacentCompetitor ? 0.5 : 1.0);
 
-  // VWO_CLIENT_SKILL.md "canonical Top Priority composite" — 1.20× when ALL three stack fresh:
-  //   1. championJoinedRecently (proxy for "new CMO/VP Marketing 0-90 days")
-  //   2. headcountGrowth (proxy for "marketing/growth function headcount up 10%+")
-  //   3. techStackDisplacement (proxy for "uses only Hotjar + GA4")
   const det = s4.detail as { championJoinedRecently?: number; headcountGrowth?: number; techStackDisplacement?: number };
   const compositeStack = (det.championJoinedRecently || 0) > 0 && (det.headcountGrowth || 0) > 0 && (det.techStackDisplacement || 0) > 0;
   const compositeMultiplier = compositeStack ? 1.20 : 1.0;
 
-  // VWO_CLIENT_SKILL.md Layer 5 Timing multiplier — Indian fiscal calendar.
   const timing = fiscalCalendarMultiplier();
 
   const penalty = 0;
@@ -518,9 +472,6 @@ export function scoreAgent(input: ScoreInput): { output: ScoreOutput; state: Pic
   const all: ScoredAccount[] = input.enriched.map((row) => {
     const isExplicit = explicitSet.has((row.domain || "").toLowerCase().trim());
     const r = scoreOneV2(row, cfg, input.projectData, { isExplicit });
-    // Operator-explicit accounts with no Apollo enrichment data get a baseline floor score
-    // so they make it past the topN cut. Without this, a stub (score 0) is dropped at the
-    // `if (r.score === 0) break;` line below.
     const finalScore = isExplicit && r.score < 50 ? 50 : r.score;
     const finalSegment = isExplicit && r.score < 50 ? ("active" as Bucket) : r.segment;
     return {

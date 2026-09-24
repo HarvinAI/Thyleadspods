@@ -22,7 +22,6 @@ function fmtTime(iso: string): string {
 }
 
 function todayISO(): string {
-  // "Today" in IST so the date matches what members see.
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   return parts;
 }
@@ -46,7 +45,7 @@ export default function WorkLogModal({ open, onClose, viewerEmail, viewerRole }:
           setMembers(pods);
           setSelected((prev) => prev || (pods[0]?.email ?? ""));
         }
-      } catch { /* ignore */ }
+      } catch {  }
     })();
   }, [open, isAdmin, viewerEmail]);
 

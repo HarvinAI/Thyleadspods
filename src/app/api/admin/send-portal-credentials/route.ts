@@ -85,11 +85,6 @@ export async function POST(req: NextRequest) {
   }
 
   const portalEmail = portalUser.email;
-  // Seamless credentials: the client portal login is shared by everyone granted
-  // access. Generate the password ONCE and reuse it on every later send, so
-  // granting access to a second person never invalidates the first person's
-  // password. Only a first-ever send (or a client that never had one) mints a new one —
-  // and even then the previous hash is kept so any earlier credential still works.
   let portalPassword = (portalUser.portalPasswordPlain || "").trim();
   if (!portalPassword) {
     portalPassword = generatePassword();
@@ -104,7 +99,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Turn this client into an Organization with the portal login as its Org Admin.
   await ensureOrganization({ id: project.id, clientName: project.clientName, clientId: project.clientId, adminEmail: portalEmail }, actor).catch(() => null);
 
   const portalUrl = `${originFromReq(req)}/`;
@@ -149,8 +143,6 @@ export async function POST(req: NextRequest) {
     portalCredentialsSentBy: actor,
     portalEmail,
   };
-  // First-time invite: show ONLY the onboarding form until the client fills it.
-  // Admins reveal the other tabs afterwards from the portal-visibility settings.
   if (!Array.isArray(project.clientPortalTabs) || project.clientPortalTabs.length === 0) {
     portalUpdate.clientPortalTabs = ["onboarding"];
   }

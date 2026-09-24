@@ -106,8 +106,6 @@ export async function PATCH(req: NextRequest) {
   const action = (body.action || "").toString();
   const actorEmail = (body.actorEmail || "").toString().toLowerCase();
 
-  // Action: client approves the account list. Stamps timestamp, advances
-  // stage to data_team_extracting, fires email to the Data Team.
   if (action === "client-approve-accounts") {
     const { id } = body;
     if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
@@ -145,7 +143,6 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  // Action: Data Team marks done → status: ready.
   if (action === "mark-ready") {
     const { id } = body;
     if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
@@ -157,7 +154,6 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  // Default field patch
   const { id, data } = body;
   if (!id || !data) return NextResponse.json({ error: "id and data required" }, { status: 400 });
   const patch = buildPayload(data);

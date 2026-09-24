@@ -61,8 +61,6 @@ type LeadStatusView = { key: string; label: string; cls: string; dot: string };
 
 const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-// First-import time of a lead, rendered the same way the Accounts tab renders its own
-// "Date Imported" column: month + day, with the year only when it is not this one.
 function formatImported(raw: string | undefined | null): { primary: string; secondary: string; iso: string } | null {
   const str = String(raw || "").trim();
   if (!str) return null;
@@ -76,18 +74,12 @@ function formatImported(raw: string | undefined | null): { primary: string; seco
   };
 }
 
-// The Data Building working bucket for leads: imported, but not yet pushed to the
-// Verified Database, and not written off as junk or DNC. On a first import nothing is
-// verified and nothing is marked, so net new == total leads.
 function isNetNewLead(r: LeadRow): boolean {
   if (r.leadVerified) return false;
   if (r.leadDnc || r.accountDnc || r.inboxDnc) return false;
   return (r.stage || "icp_in_progress") !== "junk";
 }
 
-// The lead's tracked status, linked to the inbox. Priority: the lead's own inbox
-// reply wins; account-level "Inbox DNC" (a burned account) and manual account DNC are
-// shown distinctly so they're differentiable from a personal reply.
 function effectiveLeadStatus(r: LeadRow): LeadStatusView {
   if (r.leadDnc) return { key: "lead_dnc", label: "DNC", cls: "bg-rose-100 text-rose-700", dot: "bg-rose-500" };
   if (r.replyStatus?.key === "dnc") return { key: "inbox_dnc", label: "Inbox DNC", cls: "bg-rose-600 text-white", dot: "bg-white" };
@@ -119,22 +111,12 @@ const CARD_TONE: Record<string, { chip: string; bar: string }> = {
   rose: { chip: "bg-rose-100 text-rose-700", bar: "bg-rose-500" },
 };
 
-// Data Building splits every imported lead into three buckets beside the total: net new
-// (imported, not yet pushed to the Verified Database), junk, and DNC. The enrichment
-// stages behind them (ICP Enrichment, Final Lead List, ...) are still on the lead and
-// still settable from "Move to" — they are pipeline detail, not the shape a person reads
-// the tab in, and mixing them with the buckets made the cards stop adding up.
 const LEAD_CARDS: Array<{ key: string; label: string; tone: string; icon: ComponentType<{ size?: number; className?: string }>; clickable: boolean }> = [
   { key: "net_new", label: "Net New Leads", tone: "amber", icon: Sparkles, clickable: true },
   { key: "junk", label: "Junk Leads", tone: "slate", icon: Trash2, clickable: true },
   { key: "dnc", label: "DNC Leads", tone: "rose", icon: Ban, clickable: true },
 ];
 
-// Where a bulk "Move to" can send a lead. Kept to the stages an operator works in —
-// moving leads to Unverified ICP, Email Enrichment or Email Verified filed them under a
-// heading nothing counts and no filter lists, which is a place you cannot find them
-// again. DNC stays out on purpose: it is a flag on a lead, not a stage, and has its own
-// button.
 const MOVE_TO_STAGE_KEYS = new Set(["icp_in_progress", "final", "junk"]);
 const MOVE_TO_STAGES = LEAD_STAGES.filter((s) => MOVE_TO_STAGE_KEYS.has(s.key));
 
@@ -157,7 +139,6 @@ type LeadListResponse = {
   columns: LeadColumn[];
   accountColumns?: Array<{ key: string; label: string; type: string }>;
   hiddenDefaultKeys?: string[];
-  /** Headers in the file the Required Format does not ask for. */
   columnsOutsideFormat?: string[];
   columnOrder?: string[];
   syncedNow?: boolean;
@@ -174,8 +155,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const isSuperadmin = authUser?.role === "superadmin";
   const canManageSheets = ["pod", "admin", "superadmin"].includes(authUser?.role || "");
   const { data, loading, refreshing, error, refresh: fetchData, mutate } = useCachedFetch<LeadListResponse>(actorEmail ? `/api/leads/list?actor=${encodeURIComponent(actorEmail)}&projectId=${encodeURIComponent(projectId)}` : null);
-  // All campaigns for this project (so the Campaign filter lists every campaign
-  // associated with the client's accounts/leads — not only those on loaded rows).
   const [projectCampaignNames, setProjectCampaignNames] = useState<string[]>([]);
   useEffect(() => {
     if (!projectId) return;
@@ -188,7 +167,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         if (cancelled) return;
         const names = Array.isArray(json?.campaigns) ? json.campaigns.map((c: { name?: string }) => String(c?.name || "").trim()).filter(Boolean) : [];
         setProjectCampaignNames(Array.from(new Set(names)));
-      } catch { /* filter still works off loaded rows */ }
+      } catch {  }
     })();
     return () => { cancelled = true; };
   }, [projectId]);
@@ -232,7 +211,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const dragColIdx = useRef<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
-
   useEffect(() => {
     if (!focusLeadId || loading) return;
     const exists = (data?.rows || []).some((r) => r.id === focusLeadId);
@@ -250,8 +228,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusLeadId, loading]);
 
-  // Refresh when accounts change in the Accounts tab (verify/junk/DNC) so the lead
-  // statuses and the verification-gated "ICP Enrichment in progress" count stay in sync.
   useEffect(() => {
     const onAccountsChanged = (e: Event) => {
       const detail = (e as CustomEvent<{ projectId?: string }>).detail;
@@ -289,16 +265,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   }, [actorEmail, projectId, fetchData, verifiedOnly]);
 
   const rows = useMemo(() => data?.rows || [], [data?.rows]);
-  // The three Data Building buckets, counted over every loaded lead. Junk is the stage;
-  // DNC is a flag reachable from the lead, its account or its replies — both are counted
-  // the same way their filters match, so a card and its list never disagree.
   const bucketCounts = useMemo(() => {
     let net_new = 0, junk = 0, dnc = 0;
     for (const r of rows) {
-      // Precedence, so the buckets partition rather than overlap: a lead that is both
-      // junked and DNC is one lead, and counting it under each made the cards add up to
-      // more than the total. DNC wins — it is the stronger statement about a person, and
-      // it is the order the Accounts tab already uses.
       if (r.leadDnc || r.accountDnc || r.inboxDnc) { dnc++; continue; }
       if ((r.stage || "icp_in_progress") === "junk") { junk++; continue; }
       if (isNetNewLead(r)) net_new++;
@@ -349,9 +318,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     const q = search.trim().toLowerCase();
     const matchesStatus = (r: LeadRow): boolean => {
       if (statusFilter.size === 0) return true;
-      // Match the lead's single EFFECTIVE (displayed) status. "In Campaign" is exclusive
-      // (a lead that replied shows "Replied", not "In Campaign"), so selecting No reply +
-      // In Campaign never brings in Replied/Follow-up/Bounced rows.
       return statusFilter.has(effectiveLeadStatus(r).key);
     };
     const rowHasEmail = (r: LeadRow): boolean => {
@@ -369,15 +335,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     };
     const matchesStage = (r: LeadRow): boolean => {
       if (stageFilter === "all") return true;
-      // DNC is not an enrichment stage — it is a state reached from the lead, its
-      // account, or its replies, so it is matched the same way the badge decides it.
       if (stageFilter === "dnc") return !!(r.leadDnc || r.accountDnc || r.inboxDnc);
-      // Net new = imported and still waiting: not in the Verified Database, not junk,
-      // not DNC. Verifying a lead is what takes it out of this bucket.
       if (stageFilter === "net_new") return isNetNewLead(r);
       const s = r.stage || "icp_in_progress";
-      // Same precedence as the cards: a DNC lead is listed under DNC, not under Junk, so
-      // the Junk card's number and the Junk list are the same set.
       if (stageFilter === "junk") return s === "junk" && !(r.leadDnc || r.accountDnc || r.inboxDnc);
       return s === stageFilter;
     };
@@ -387,7 +347,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       const cs = r.campaigns || [];
       const inSel = (campaignFilter.has("__none") && cs.length === 0) || cs.some((c) => campaignFilter.has(c));
       if (!inSel) return false;
-      // When filtering by campaign, never include DNC or Not Interested leads.
       if (r.leadDnc || r.accountDnc || r.inboxDnc || r.replyStatus?.key === "dnc" || r.replyStatus?.key === "not_interested") return false;
       return true;
     };
@@ -425,22 +384,12 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     });
   }, [rows, search, statusFilter, emailFilter, stageFilter, titleFilter, verifiedOnly, acctFilters, acctNumFilters, campaignFilter, addedFrom, addedTo]);
 
-  /**
-   * Apply a change to the rows it touched, then reconcile in the background.
-   *
-   * Every one of these actions used to await a full refetch of the list, so the whole
-   * table — every row object, every avatar, the stat cards — was replaced a beat after
-   * the click. That replacement is what reads as a flicker. The server is still the
-   * authority; it just stops being the thing the interface waits for.
-   */
   const patchRows = useCallback((ids: string[], patch: Partial<LeadRow>) => {
     const idSet = new Set(ids);
     mutate((prev) => {
       if (!prev) return prev as unknown as LeadListResponse;
       return { ...prev, rows: (prev.rows || []).map((r) => (idSet.has(r.id) ? { ...r, ...patch } : r)) };
     });
-    // Quietly re-sync once the write has settled, so derived counts catch up without the
-    // table being torn down while someone is still looking at it.
     window.setTimeout(() => { void fetchData(); }, 1200);
   }, [mutate, fetchData]);
 
@@ -455,7 +404,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, stage }),
       });
       if (res.ok) { setSelected(new Set()); patchRows(ids, { stage }); }
-    } catch { /* ignore */ } finally { setMovingStage(false); }
+    } catch {  } finally { setMovingStage(false); }
   }
 
   async function pushVerified(ids: string[]) {
@@ -468,13 +417,12 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, verified: true }),
       });
       if (res.ok) { setSelected(new Set()); setVerifyBlock(null); patchRows(ids, { leadVerified: true }); }
-    } catch { /* ignore */ } finally { setMovingStage(false); }
+    } catch {  } finally { setMovingStage(false); }
   }
 
   async function verifyLeads(verified: boolean) {
     const ids = filteredIds.filter((id) => selected.has(id));
     if (ids.length === 0) return;
-    // Un-verify (remove) has no eligibility rules — apply directly.
     if (!verified) {
       setMovingStage(true);
       try {
@@ -484,11 +432,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, verified: false }),
         });
         if (res.ok) { setSelected(new Set()); patchRows(ids, { leadVerified: false }); }
-      } catch { /* ignore */ } finally { setMovingStage(false); }
+      } catch {  } finally { setMovingStage(false); }
       return;
     }
-    // Partition the selection: DNC / Not-Interested leads can never enter the
-    // Verified Database. Surface exactly which ones (and why) before pushing.
     const selectedRows = filtered.filter((r) => selected.has(r.id));
     const blocked: Array<{ name: string; email: string; reason: string }> = [];
     const eligibleIds: string[] = [];
@@ -513,7 +459,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
         body: JSON.stringify({ actor: actorEmail, projectId, rowIds: ids, dnc }),
       });
       if (res.ok) { setSelected(new Set()); patchRows(ids, { leadDnc: dnc }); }
-    } catch { /* ignore */ } finally { setMovingStage(false); }
+    } catch {  } finally { setMovingStage(false); }
   }
 
   const leadName = (r: LeadRow): string => {
@@ -537,8 +483,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     for (const v of Object.values(r.extras || {})) { const s = String(v || "").trim(); if (EMAIL_RE.test(s)) return s.toLowerCase(); }
     return "";
   };
-  // LinkedIn pick mode (HeyReach campaigns): leads are staged by their LinkedIn
-  // profile URL instead of email. Rows without one can't be added.
   const requireLinkedin = pickMode?.channel === "linkedin";
   const linkedinOfRow = (r: LeadRow): string => {
     const ex = r.extras || {};
@@ -645,8 +589,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     }
   }
 
-  // Distinct reply statuses present, for the filter chips. "dnc" is handled by the
-  // dedicated Inbox DNC / DNC chips below, so it is excluded from the auto list.
   const statusOptions = useMemo(() => {
     const seen = new Map<string, { key: string; label: string; tone: string }>();
     for (const r of rows) if (r.replyStatus && r.replyStatus.key !== "dnc") seen.set(r.replyStatus.key, { key: r.replyStatus.key, label: r.replyStatus.label, tone: r.replyStatus.tone });
@@ -657,7 +599,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const anyAccountDnc = useMemo(() => rows.some((r) => r.accountDnc && !r.leadDnc && !r.inboxDnc && !r.replyStatus), [rows]);
   const anyLeadDnc = useMemo(() => rows.some((r) => r.leadDnc), [rows]);
 
-  // Distinct job titles present, for the Job Title filter dropdown.
   const titleOptions = useMemo(() => {
     const counts = new Map<string, number>();
     for (const r of rows) {
@@ -673,7 +614,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const campaignOptions = useMemo(() => {
     const counts = new Map<string, number>();
     for (const r of rows) for (const c of (r.campaigns || [])) counts.set(c, (counts.get(c) || 0) + 1);
-    // Include every project campaign, even those with no leads in the current view.
     for (const name of projectCampaignNames) if (!counts.has(name)) counts.set(name, 0);
     return [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
   }, [rows, projectCampaignNames]);
@@ -716,10 +656,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   }, []);
 
   const accountFilterGroups = useMemo<AccountFilterGroup[]>(() => accountColumns.map((c) => {
-    // A quantity gets a range, whatever type was recorded against it. Columns surfaced
-    // from the Required Format are stored as text regardless of what they hold, so
-    // trusting the type alone left Employee Count and MAU offering a tick-list of every
-    // distinct number in the file.
     const numericByName = looksNumericColumn(c.label || c.key)
       && valuesAreNumeric((acctDistinct[c.key] || new Map<string, number>()).keys());
     if (c.type === "number" || numericByName) {
@@ -792,14 +728,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const appliedFilterCount = (titleFilter.size > 0 ? 1 : 0) + (statusFilter.size > 0 ? 1 : 0) + (emailFilter.size > 0 ? 1 : 0) + (campaignFilter.size > 0 ? 1 : 0) + acctAppliedCount;
   const clearAllLeadFilters = useCallback(() => { setTitleFilter(new Set()); setStatusFilter(new Set()); setEmailFilter(new Set()); setCampaignFilter(new Set()); setAcctFilters({}); setAcctNumFilters({}); }, []);
 
-  // Leads kept OUT of the tab for missing a mandatory column. Shown inside the Filters
-  // modal with every column so the user can see which field is blank, and exported so
-  // they can fill it in and re-upload.
   const rejectedLeadColumns = useMemo(() => {
     const out = (data?.columns || []).filter((c) => c.key !== "website").map((c) => ({ key: c.key, label: c.label }));
     const seen = new Set(out.map((c) => c.key));
-    // A key that exists only on rejected rows still needs a column, otherwise a file
-    // whose rows were ALL rejected would show nothing.
     for (const r of (data?.rejectedRows || [])) {
       for (const k of Object.keys(r.extras || {})) {
         if (seen.has(k)) continue;
@@ -831,8 +762,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   }
 
   const filteredIds = useMemo(() => filtered.map((r) => r.id), [filtered]);
-  // Cap rendered DOM rows so switching to a 10k+ lead list stays snappy. Selection,
-  // export and counts still operate on the full filtered set, not just what's shown.
   const RENDER_CAP = 600;
   const orderedFiltered = useMemo(() => {
     if (!pickMode) return filtered;
@@ -843,7 +772,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   }, [filtered, pickMode, selected]);
   const visibleRows = useMemo(() => orderedFiltered.slice(0, RENDER_CAP), [orderedFiltered]);
   const capped = filtered.length > RENDER_CAP;
-  // In LinkedIn pick mode, select-all and its counters only span rows with a LinkedIn URL.
   const selectableIds = useMemo(() => (requireLinkedin ? filtered.filter(rowPickable).map((r) => r.id) : filteredIds),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [filtered, filteredIds, requireLinkedin]);
@@ -878,14 +806,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   function exportRows(scope: "selected" | "all") {
     const source = scope === "selected" ? filtered.filter((r) => selected.has(r.id)) : filtered;
     if (source.length === 0) return;
-    /**
-     * Everything the table is showing, not only the format columns.
-     *
-     * Status, Campaign and Date Imported are pinned columns rendered beside the dynamic
-     * ones, and leaving them out meant the export disagreed with the screen it was taken
-     * from — the three facts somebody most often exports a selection to act on were the
-     * three the file did not carry.
-     */
     const headerRow = [...columns.map((c) => c.label), "Status", "Campaign", "Date Imported"];
     const dataRows = source.map((r) => [
       ...columns.map((c) => r.extras?.[c.key] || ""),
@@ -914,7 +834,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
 
   return (
     <div>
-      {/* Header (above cards) — mirrors the Accounts toolbar layout */}
       <div className="flex items-end justify-between gap-3 flex-wrap mb-3">
         <div className="min-w-0">
           <button
@@ -1038,11 +957,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       {!hideStats && (
       <FlipStats kind="leads" projectId={projectId} actor={actorEmail}>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {/* Total first, then the three buckets it splits into — the same shape the
-              Accounts tab reads in. Every imported lead is in exactly one bucket: net new
-              until somebody verifies it, or junk, or DNC. Total keeps counting a lead
-              after it moves to the Verified Database, which is why it never drops when
-              Net New does. */}
           {(() => {
             const totalLeads = rows.length;
             const verifiedLeads = rows.filter((r) => r.leadVerified).length;
@@ -1067,9 +981,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             );
           })()}
           {LEAD_CARDS.map((card) => {
-            // Counted off the loaded rows rather than the server's stageCounts so the
-            // cards move the instant a verify / junk / DNC lands, instead of a beat later
-            // when the list refetches.
             const value = bucketCounts[card.key] ?? 0;
             const pct = rows.length ? Math.round((value / rows.length) * 100) : 0;
             const t = CARD_TONE[card.tone] || CARD_TONE.slate;
@@ -1096,10 +1007,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       </FlipStats>
       )}
 
-
-
-    {/* The Required Format is the contract — a header outside it is not imported, and
-        saying so beats leaving somebody to hunt for a column that never arrived. */}
     {(data?.columnsOutsideFormat?.length || 0) > 0 && (
       <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[12px] text-amber-900">
         <b>{data!.columnsOutsideFormat!.length}</b> column{data!.columnsOutsideFormat!.length === 1 ? "" : "s"} in the uploaded file {data!.columnsOutsideFormat!.length === 1 ? "was" : "were"} not imported — not part of the required format:{" "}
@@ -1109,7 +1016,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     )}
 
     <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      {/* One row at every width, matching the Accounts bar. */}
       <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-3 flex-nowrap">
         <button onClick={() => setFiltersOpen(true)} className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg">
           <Filter size={12} /> Filters
@@ -1148,9 +1054,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             ) : (
               <>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Move to</span>
-                {/* One segmented control rather than loose outlined buttons: the stages are a
-                    single choice, and giving each its own box made them read as heavy as the
-                    actions they sit beside. */}
                 <div className="inline-flex items-center rounded-lg border border-slate-200 divide-x divide-slate-200 overflow-hidden">
                   {MOVE_TO_STAGES.map((s) => (
                     <button key={s.key} disabled={movingStage} onClick={() => moveToStage(s.key)} className="px-3 py-1.5 text-[12px] font-semibold text-slate-600 bg-white hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50 transition-colors" title={`Move to ${s.label}`}>
@@ -1180,8 +1083,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               )
             )}
             <span className="w-px h-5 bg-slate-200 mx-0.5" />
-            {/* Export is the one action here that changes nothing, so it carries the least
-                weight of the three. */}
             <button onClick={() => exportRows("selected")} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors" title="Download the selected leads as CSV">
               <Download size={12} /> Export CSV
             </button>
@@ -1291,13 +1192,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
             const res = await fetch("/api/leads/edit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: actorEmail, projectId, rowId: editLead.id, updates }) });
             const j = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(j.error || "Save failed");
-            // Patch just the edited row from the server's response.
-            //
-            // Refetching the whole list here is what emptied the table: an edit kicks off
-            // an account re-link in the background, and a list read landing inside that
-            // window sees a half-rebuilt account set — so every column came back blank
-            // until the user hit refresh. The edit already returns the saved row, so
-            // there is nothing to go back for.
             const savedId = editLead.id;
             const savedExtras = (j.extras || {}) as Record<string, string>;
             mutate((prev) => {
@@ -1309,8 +1203,6 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 ),
               };
             });
-            // Only when the edit could change which ACCOUNT a lead belongs to is a
-            // reload warranted, and even then it waits for the re-link to settle.
             if (j.relinked) window.setTimeout(() => { void fetchData(); }, 2500);
           }}
           onClose={() => setEditLead(null)}
@@ -1567,8 +1459,6 @@ type PreviewColumn = {
   custom?: boolean;
 };
 
-// One entry per column in the user's sheet — the user picks which to import,
-// their label/type, and optionally which is the Email / Website (account link).
 type LeadSheetField = { header: string; include: boolean; label: string; type: "text" | "url"; role: "email" | "website" | "none" };
 
 function guessLeadType(h: string): "text" | "url" {
@@ -2202,7 +2092,7 @@ function LeadsCampaignModal({ actor, projectId, emails, creating, onCreateNew, o
         const j = await res.json();
         const list: LeadCampaignLite[] = (Array.isArray(j.campaigns) ? j.campaigns : []).filter((c: LeadCampaignLite) => c.smartleadCampaignId);
         setCampaigns(list);
-      } catch { /* noop */ } finally { setLoading(false); }
+      } catch {  } finally { setLoading(false); }
     })();
   }, [projectId]);
 

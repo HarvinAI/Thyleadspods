@@ -38,9 +38,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const schedule = body.schedule || body;
-  // Accept either schedule_start_time (ISO) or a plain start_date (YYYY-MM-DD from the
-  // date picker) and normalize to the ISO field Smartlead expects — otherwise the
-  // chosen Campaign Start Date is silently dropped.
   let scheduleStart: string | null = null;
   const rawStart = schedule.schedule_start_time ?? schedule.start_date;
   if (rawStart) {

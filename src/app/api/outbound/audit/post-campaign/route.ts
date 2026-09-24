@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import OutboundCampaignOutcome from "@/lib/models/outbound/campaign-outcome";
 
-// Operator records post-campaign outcomes (from Smartlead or manual entry).
-// These rows feed Loop 2 (scoring → reply rate correlation) and Loop 6 (Tier-A ROI).
 export async function POST(req: NextRequest) {
   await connectDB();
   const body = await req.json().catch(() => ({}));

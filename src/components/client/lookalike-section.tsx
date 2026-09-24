@@ -78,8 +78,6 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
     const raw = input.trim();
     if (!raw) return;
     const d = norm(raw);
-    // Resolve the seed by domain first, then fall back to matching the account
-    // (company) name — exact, then starts-with, then contains.
     let s = byDomain.get(d);
     if (!s) {
       const q = raw.toLowerCase();
@@ -138,8 +136,6 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
 
   return (
     <div className="space-y-5">
-      {/* Says what this view is. Once a seed is entered the screen is just a list of
-          accounts, which is indistinguishable from the Accounts tab without a label. */}
       <div className="flex items-center gap-2.5">
         <span className="w-9 h-9 rounded-xl bg-[#6800FF]/10 text-[#6800FF] flex items-center justify-center shrink-0">
           <Layers size={17} />
@@ -150,7 +146,6 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
         </div>
       </div>
 
-      {/* Search bar */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="relative flex-1">
@@ -185,7 +180,6 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
         </div>
       ) : (
         <div className="grid grid-cols-[260px_1fr] gap-5 items-start">
-          {/* Filters sidebar */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <p className="text-[14px] font-bold text-slate-800 mb-4">Filters</p>
             {dimCol.category && (
@@ -242,7 +236,6 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
             </div>
           </div>
 
-          {/* Results */}
           <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm">
             <div className="px-5 pt-5 pb-3 flex items-start justify-between gap-3">
               <div>
@@ -348,7 +341,7 @@ function LookalikeWatchlistPicker({ actor, projectId, targetDomains, onClose, on
       const res = await fetch(`/api/watchlists?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actor)}`);
       const j = await res.json();
       setLists(Array.isArray(j.watchlists) ? j.watchlists : []);
-    } catch { /* noop */ } finally { setLoading(false); }
+    } catch {  } finally { setLoading(false); }
   }, [projectId, actor]);
   useEffect(() => { void load(); }, [load]);
 

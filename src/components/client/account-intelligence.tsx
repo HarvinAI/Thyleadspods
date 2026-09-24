@@ -62,8 +62,6 @@ function extractAmount(text: string): string {
 }
 
 function CompanyAvatar({ domain, company, size = 28 }: { domain: string; company?: string; size?: number }) {
-  // Try the crisp Clearbit logo first, fall back to Google's favicon service
-  // (which resolves an icon for almost any domain), and only then to initials.
   const [stage, setStage] = useState(0);
   useEffect(() => { setStage(0); }, [domain]);
   const letter = (company || domain || "?").trim().charAt(0).toUpperCase();
@@ -96,7 +94,6 @@ type AcctScore = {
   latest: NewsItem | null;
 };
 
-
 export default function AccountIntelligence({ projectId, actorEmail, readOnly = false }: { projectId: string; actorEmail: string; readOnly?: boolean }) {
   const { data, loading, error, refresh: load } = useCachedFetch<Payload>(actorEmail ? `/api/accounts/intelligence?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}` : null);
   const [refreshing, setRefreshing] = useState(false);
@@ -126,7 +123,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
         const res = await fetch(`/api/accounts/signal-weights?projectId=${encodeURIComponent(projectId)}&actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" });
         const json = await res.json().catch(() => ({}));
         if (res.ok && json.weights) setWeights({ ...DEFAULT_WEIGHTS, ...json.weights });
-      } catch { /* keep defaults */ }
+      } catch {  }
     })();
   }, [projectId, actorEmail]);
 
@@ -142,7 +139,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
         setWeightsDirty(false);
         setRefreshMsg("Weights saved — accounts re-ranked (updated in Data Building & Verified)");
         setTimeout(() => setRefreshMsg(""), 4000);
-        try { window.dispatchEvent(new CustomEvent("accounts-scores-updated", { detail: { projectId, hard: true } })); } catch { /* noop */ }
+        try { window.dispatchEvent(new CustomEvent("accounts-scores-updated", { detail: { projectId, hard: true } })); } catch {  }
       }
       else { const j = await res.json().catch(() => ({})); setRefreshMsg(j.error || "Save failed"); setTimeout(() => setRefreshMsg(""), 4000); }
     } finally { setSavingWeights(false); }
@@ -214,7 +211,6 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
     return Number.isFinite(t) && t >= cutoffMs;
   }, [cutoffMs]);
 
-  // Score every account from its in-window news using the per-signal weights.
   const scored = useMemo<AcctScore[]>(() => {
     if (!data) return [];
     return data.accounts.map((a) => {
@@ -241,10 +237,8 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
     return Array.from(set).sort((x, y) => x.localeCompare(y));
   }, [scored]);
 
-  // Everything below respects the geo filter.
   const scopedScored = useMemo(() => geoFilter === "all" ? scored : scored.filter((a) => (a.account.geo || "") === geoFilter), [scored, geoFilter]);
 
-  // Aggregate weightage stats per signal (top cards).
   const signalStats = useMemo(() => {
     const out: Record<SignalKey, { accounts: number; news: number }> = {
       funding: { accounts: 0, news: 0 }, scaling: { accounts: 0, news: 0 }, hiring: { accounts: 0, news: 0 }, acquisition: { accounts: 0, news: 0 }, layoff: { accounts: 0, news: 0 },
@@ -256,7 +250,6 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
     return out;
   }, [scopedScored]);
 
-  // Top-2 accounts per signal for the right-hand panel.
   const topBySignal = useMemo(() => {
     const out: Record<SignalKey, AcctScore[]> = { funding: [], scaling: [], hiring: [], acquisition: [], layoff: [] };
     for (const s of SIGNALS) {
@@ -268,7 +261,6 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
     return out;
   }, [scopedScored]);
 
-  // News mix by signal category — powers the donut on the right.
   const donutData = useMemo(() => {
     return SIGNALS
       .filter((s) => panelSignals.has(s.key))
@@ -276,7 +268,6 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
       .filter((d) => d.value > 0);
   }, [signalStats, panelSignals]);
 
-  // Bottom table rows: search + active signal filter, ranked by score.
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
     let list = scopedScored.slice();
@@ -303,7 +294,6 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
 
   return (
     <div className="space-y-4">
-      {/* ── Header ── */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6800FF] to-[#8b3dff] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#6800FF]/20"><Newspaper size={17} /></div>
@@ -348,7 +338,6 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
 .ai-spin-in { animation: aiSpin 0.6s ease-out both; }
 `}</style>
 
-      {/* ── Signal weightage cards ── */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {SIGNALS.map((s) => {
           const st = signalStats[s.key];
@@ -374,7 +363,6 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
         })}
       </div>
 
-      {/* ── Top News (left) · News Mix donut (right) ── */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-stretch">
         <div className="xl:col-span-2 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
           <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2">
@@ -463,7 +451,6 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
         </div>
       </div>
 
-      {/* ── Bottom: search + filters + scored accounts table ── */}
       <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2 flex-wrap">
           <div className="relative flex-1 min-w-[220px]">
@@ -661,14 +648,12 @@ function NewsDonut({ data }: { data: Array<{ key: string; label: string; color: 
   }) : [];
   const active = hover != null ? segs[hover] : null;
 
-  // Draw the ring segments in (staggered) whenever the data changes.
   useEffect(() => {
     setDrawn(false);
     const t = setTimeout(() => setDrawn(true), 40);
     return () => clearTimeout(t);
   }, [total, data.length]);
 
-  // Count the centre number up to the total.
   useEffect(() => {
     let raf = 0;
     const startVal = 0;
@@ -745,7 +730,7 @@ function WatchlistPicker({ domains, label, actor, projectId, onClose, onDone }: 
         body: JSON.stringify({ actor, projectId, watchlistId, domains, action: "add" }),
       });
       if (res.ok) { setDone(`Added ${label} to "${name}"`); onDone?.(); }
-    } catch { /* ignore */ }
+    } catch {  }
     finally { setBusyId(""); }
   }
 
@@ -758,7 +743,7 @@ function WatchlistPicker({ domains, label, actor, projectId, onClose, onDone }: 
       const json = await res.json();
       const id = json?.watchlist?.id || json?.id;
       if (res.ok && id) { await addTo(id, name); setNewName(""); await reload(); }
-    } catch { /* ignore */ }
+    } catch {  }
     finally { setCreating(false); }
   }
 

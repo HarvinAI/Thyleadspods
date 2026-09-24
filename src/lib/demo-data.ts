@@ -1,11 +1,5 @@
 export const DEMO_PROJECT_ID = "demo-acme";
 
-/**
- * The demo client by name rather than by id.
- *
- * The dialer is scoped by client name, not project id, so the usual test cannot answer
- * for it.
- */
 export function isDemoClientName(name: string | null | undefined): boolean {
   return String(name || "").trim().toLowerCase() === CLIENT_NAME.toLowerCase();
 }
@@ -124,9 +118,6 @@ const LEAD_COLUMNS = [
   { key: "contact_linkedin", label: "LinkedIn", type: "url", needles: [], system: false, custom: false, sourceHeader: "LinkedIn" },
 ];
 
-// Demo leads are imported over the fortnight before the sheet's last update, so the
-// "Date Imported" column and the date filters have a realistic spread to work with
-// rather than one timestamp repeated 15,000 times.
 const DEMO_IMPORT_START = Date.parse("2026-05-06T09:00:00.000Z");
 const DEMO_IMPORT_DAY_MS = 24 * 60 * 60 * 1000;
 function demoImportedAt(seed: number): string {
@@ -349,8 +340,6 @@ export function demoInbox(campaignParam: string, q: string) {
     const acc = ACCOUNTS.find((a) => a.domain === t.lead.dom);
     const campaignId = DEMO_CAMPAIGN_IDS[i % N];
     return {
-      // threadKey MUST be `${leadId}:${campaignId}` — the inbox splits on ":" to
-      // open the thread, so a non-standard key breaks message loading.
       threadKey: `${5000 + idx}:${campaignId}`,
       leadId: 5000 + idx,
       campaignId,
@@ -504,13 +493,6 @@ export function demoClientCampaigns() {
   ] };
 }
 
-/**
- * Demo dates are relative, never fixed.
- *
- * A demo dated "May 2026" is obviously stale by September and reads as an abandoned
- * account rather than a live one — and the campaign list is filtered and sorted by these,
- * so a stale date can hide the data outright.
- */
 function demoIso(daysAgo: number): string {
   const d = new Date(Date.now() - daysAgo * 86_400_000);
   d.setHours(10, 0, 0, 0);
@@ -519,7 +501,6 @@ function demoIso(daysAgo: number): string {
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-/** Spreads the demo campaigns across this month and the two before it. */
 function demoMonthYear(offset: number): { month: string; year: number } {
   const d = new Date();
   d.setDate(1);
@@ -543,8 +524,6 @@ export function demoCampaigns() {
     campaign_id: r.id, id: r.id, name: r.name, status: r.status,
     sent_count: r.sent, reply_count: r.replies, unique_reply_count: r.unique, positive_reply_count: r.positive,
     bounce_count: r.bounces, unsubscribed_count: r.unsub, open_count: Math.round(r.sent * 0.42), click_count: Math.round(r.sent * 0.11),
-    // The card divides sent by this. Without it every campaign reads "4,820 / 0 leads"
-    // and 0% contacted, which is the one number a prospect actually looks at.
     total_count: Math.round(r.sent * 1.18),
     lead_count: r.leads, created_at: demoIso(150),
   }));
@@ -563,10 +542,6 @@ export function demoCampaigns() {
     clientName: CLIENT_NAME,
   };
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Extended demo data — fully populates every tab for the sales/demo walkthrough.
-// ─────────────────────────────────────────────────────────────────────────────
 
 function isoDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -638,7 +613,6 @@ function curatedAccountItems(): DemoAccountItem[] {
   });
 }
 
-// ── Large synthetic Data-Building / Verified-DB pool (~7k accounts, ~15k leads) ──
 const BIG_A = ["Nimbus", "Vertex", "Lumina", "Cobalt", "Zephyr", "Quanta", "Apex", "Orbit", "Nova", "Pulse", "Ember", "Cipher", "Helix", "Onyx", "Vivid", "Drift", "Forge", "Glide", "Halo", "Ionic", "Juno", "Kinetic", "Lattice", "Mosaic", "Nexa", "Optic", "Polar", "Quill", "Ridge", "Solstice", "Tundra", "Umbra", "Verve", "Wisp", "Xenon", "Yonder", "Zenith", "Arcadia", "Bloom", "Crest", "Delta", "Echo", "Flux", "Grove", "Haven", "Indigo", "Jolt", "Krate", "Lumen", "Minted", "Nestor", "Otter", "Prism", "Quartz", "Rover", "Sable", "Tempo", "Ultra", "Vault", "Wavelet"];
 const BIG_B = ["Labs", "Systems", "Technologies", "Networks", "Analytics", "Cloud", "Robotics", "Health", "Retail", "Foods", "Logistics", "Digital", "Ventures", "Works", "Commerce", "Mobility", "Media", "Capital", "Studios", "Dynamics", "Solutions", "Brands", "Group", "Soft", "Data", "Hub", "Pay", "Cart", "Kart", "Mart", "Bazaar", "Wear", "Living", "Fresh", "Care", "Wheels", "Energy", "Apps", "Edge", "Grid"];
 const BIG_TLDS = [".com", ".io", ".in", ".co", ".ai", ".tech", ".store"];
@@ -721,7 +695,6 @@ type DemoLeadRow = {
   extras: Record<string, string>;
   leadVerified: boolean; accountVerified: boolean; leadDnc: boolean; inboxDnc: boolean; accountDnc: boolean;
   stage: string; replyStatus: string | null; inCampaign: boolean; campaignName: string; campaigns: string[];
-  /** First-import time, so the leads table's "Date Imported" column has something to show. */
   addedAt: string;
 };
 
@@ -879,7 +852,6 @@ export function demoReport(range = "30d") {
     meetings.push(strHash(isoDay(d)) % 7 === 0 ? 2 : strHash(isoDay(d)) % 3 === 0 ? 1 : 0);
   }
   const trend = { labels, isoDates, sent, opens, replies, meetings };
-  // weekly rollup
   const wLabels: string[] = [], wSent: number[] = [], wOpens: number[] = [], wReplies: number[] = [], wMeet: number[] = [];
   for (let i = 0; i < isoDates.length; i++) {
     const w = Math.floor(i / 7);
@@ -1043,7 +1015,6 @@ function demoSidFromLocalId(id: string): number {
   return 9000 + (Number(id.replace(/^dc-/, "")) || 0);
 }
 
-// ── Rich pools so every campaign tab fills the screen (no blank space) ──
 const DM_FIRST = ["Maya", "Daniel", "Priya", "Lena", "Tomas", "Samir", "Erin", "Carlos", "Dana", "Robert", "Aisha", "Igor", "Nina", "Greg", "Janet", "Owen", "Sophia", "Bertram", "Monica", "Helen", "Veruca", "Charlie", "Augustus", "Noah", "Olivia", "Liam", "Emma", "Ethan", "Ava", "Mason", "Isabella", "Lucas", "Mia", "Henry", "Amelia", "Leo", "Harper", "Jack", "Ella", "Ryan"];
 const DM_LAST = ["Chen", "Okoro", "Raman", "Muller", "Novak", "Patel", "Walsh", "Mendez", "Kim", "Hayes", "Bello", "Petrov", "Alvarez", "Tan", "Cole", "Drake", "Russo", "Gilfoyle", "Hall", "Frost", "Salt", "Bucket", "Gloop", "Reyes", "Park", "Singh", "Costa", "Nguyen", "Brooks", "Ward", "Hughes", "Foster", "Bennett", "Murphy", "Diaz", "Stone", "Hart", "Wells", "Lowe", "Cruz"];
 const DM_TITLE = ["VP Marketing", "Head of Growth", "Director of Demand Gen", "VP Sales", "Chief Revenue Officer", "Head of Partnerships", "Growth Lead", "VP Product", "Director of Operations", "Head of Marketing", "VP Engineering", "Brand Director", "Ecommerce Lead", "Senior Director, Demand", "Head of Lifecycle", "VP Business Dev", "Founder & CEO", "COO", "CMO", "Head of RevOps"];

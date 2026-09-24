@@ -9,7 +9,7 @@ import { syncPipelineForCategory } from "@/lib/pipeline-leads";
 
 function authorized(req: NextRequest): boolean {
   const expected = (process.env.INBOX_WEBHOOK_SECRET || "").trim();
-  if (!expected) return true; // no secret configured -> allow (dev mode)
+  if (!expected) return true;
   const provided = req.headers.get("x-smartlead-secret")
     || req.headers.get("authorization")?.replace(/^Bearer\s+/i, "")
     || req.nextUrl.searchParams.get("secret")
@@ -26,9 +26,6 @@ type WebhookEvent = {
   campaignId?: number | string;
   leadId?: number | string;
   data?: Record<string, unknown>;
-  // Inline reply fields seen on EMAIL_REPLY events. Smartlead's payload uses
-  // multiple shapes across versions — `reply_message` is sometimes a string
-  // (the HTML body), sometimes an object with html/text, sometimes a stats id.
   reply_message?: string | { message_id?: string; subject?: string; html?: string; text?: string; time?: string };
   reply_body?: string;
   email_body?: string;
@@ -42,7 +39,6 @@ type WebhookEvent = {
   lead_email?: string;
   sl_lead_email?: string;
   message_id?: string;
-  // Category-change event fields
   lead_category_id?: number | string;
   new_category_id?: number | string;
   category_id?: number | string;
@@ -54,16 +50,14 @@ type WebhookEvent = {
 
 function isReplyEvent(e: WebhookEvent): boolean {
   const t = String(e.event_type || "").toUpperCase();
-  if (!t) return true; // no event_type — accept (legacy / Smartlead version drift)
+  if (!t) return true;
   return t.includes("REPLY");
 }
 
 function isCategoryEvent(e: WebhookEvent): boolean {
   const t = String(e.event_type || "").toUpperCase();
   if (t.includes("CATEGORY")) return true;
-  // Some Smartlead webhooks fire on lead status change with category info inline.
   if (t.includes("LEAD_STATUS") || t.includes("STATUS_CHANGED")) return true;
-  // Defensive: accept events that carry a category id even if the type is named oddly.
   const data = (e.data || {}) as Record<string, unknown>;
   const cands = [
     e.lead_category_id, e.new_category_id, e.category_id,
@@ -72,16 +66,12 @@ function isCategoryEvent(e: WebhookEvent): boolean {
   return cands.some((v) => v != null);
 }
 
-// Keys we recognize as category fields in the webhook payload.
 const CATEGORY_ID_KEYS = ["lead_category_id", "new_category_id", "category_id"];
 const CATEGORY_NAME_KEYS = ["new_category_name", "lead_category_name", "category_name", "category", "lead_category", "reply_category"];
 
 function extractCategoryInfo(e: WebhookEvent): {
   categoryId: number | null;
   categoryName: string;
-  // True if the payload contains any category field (even null). Distinguishes
-  // "payload tells us category was removed" from "payload has no category info
-  // at all". Lets us treat null/0 as an intentional clear instead of a no-op.
   payloadHasCategoryField: boolean;
 } {
   const data = (e.data || {}) as Record<string, unknown>;
@@ -163,8 +153,6 @@ async function persistInlineReply({ leadId, campaignId, event }: { leadId: numbe
     || (data.from as string | undefined)
     || "";
 
-  // Skip if there's no usable inline content. We still rely on syncThreadMessages
-  // (called by caller) to pull the message-history in that case.
   if (!body && !subject && !timeIso) return false;
 
   const threadKey = `${leadId}:${campaignId}`;
@@ -197,10 +185,6 @@ async function persistInlineReply({ leadId, campaignId, event }: { leadId: numbe
     { upsert: true },
   );
 
-  // Upsert thread so it shows in the inbox even if syncThreadMessages can't
-  // reach Smartlead. Names get filled in later by syncThreadMessages via
-  // fetchLead / fetchCampaign — but populate campaign info from the webhook
-  // payload now if it's there, so the campaign chip isn't blank.
   const setFields: Record<string, unknown> = {
     threadKey,
     leadId,
@@ -234,9 +218,6 @@ function isPlausibleId(v: unknown): boolean {
   return false;
 }
 
-// Walk the payload tree and find the first plausible numeric value for any
-// key matching the given predicate. Smartlead's webhook shape varies between
-// event types so we try every nested object.
 function findIdByKey(obj: unknown, keyMatches: (k: string) => boolean, seen = new WeakSet<object>()): number | null {
   if (!obj || typeof obj !== "object") return null;
   if (seen.has(obj as object)) return null;
@@ -273,14 +254,11 @@ export async function POST(req: NextRequest) {
 
   let body: unknown;
   try { body = await req.json(); } catch { body = null; }
-  // Log the full payload so we can see Smartlead's real field shape.
   console.log("[smartlead-webhook] received:", JSON.stringify(body));
   if (body && typeof body === "object") {
     console.log("[smartlead-webhook] top-level keys:", Object.keys(body as Record<string, unknown>).join(", "));
   }
 
-  // Normalize to an array of events. Smartlead may send a single event object
-  // or { events: [...] } or an array directly.
   const events: WebhookEvent[] = Array.isArray(body)
     ? body as WebhookEvent[]
     : (body && typeof body === "object" && Array.isArray((body as { events?: unknown }).events))
@@ -291,8 +269,6 @@ export async function POST(req: NextRequest) {
 
   if (events.length === 0) return NextResponse.json({ ok: true, processed: 0 });
 
-  // Split events: reply events create/update threads with a new message,
-  // category events update an existing thread's category in place.
   const replyEvents = events.filter(isReplyEvent);
   const categoryEvents = events.filter((e) => !isReplyEvent(e) && isCategoryEvent(e));
   const skippedOther = events.length - replyEvents.length - categoryEvents.length;
@@ -303,7 +279,6 @@ export async function POST(req: NextRequest) {
 
   await connectDB();
 
-  // ── Process category-change events (Smartlead → us category sync) ──
   let categoryUpdates = 0;
   if (categoryEvents.length > 0) {
     let categoryNameById: Map<number, string> | null = null;
@@ -324,13 +299,10 @@ export async function POST(req: NextRequest) {
         }
         finalCategory = categoryNameById.get(categoryId) || "";
       } else if (!payloadHasCategoryField) {
-        // No category info anywhere — fall back to live refresh from Smartlead.
         await refreshThreadCategory(leadId, campaignId, { force: true }).catch(() => {});
         categoryUpdates++;
         continue;
       }
-      // Otherwise: payload has the field but the value is null/empty — that's
-      // an intentional removal. finalCategory stays "" and we clear the DB.
 
       const res = await InboxThread.updateOne(
         { threadKey },
@@ -371,9 +343,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, processed: 0, categoryUpdates, skippedOther });
   }
 
-  // Build a map of (leadId, campaignId) -> inline payload data we can persist
-  // directly. EMAIL_REPLY events usually carry the new message in the payload
-  // itself, which avoids any indexing-lag race on Smartlead's side.
   const targets = new Map<string, { campaignId: number; leadId: number; inline?: WebhookEvent }>();
   for (const e of replyEvents) {
     const { campaignId, leadId } = extractIds(e);
@@ -392,7 +361,6 @@ export async function POST(req: NextRequest) {
     }
   }));
 
-  // Bump lastSyncedAt so the inbox UI's "syncing/stale" indicator stays fresh.
   await InboxSyncState.updateOne(
     { key: "global" },
     { $set: { lastSyncedAt: new Date() } },
@@ -412,6 +380,5 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET() {
-  // Smartlead pings GET to verify the URL is reachable when you save the webhook.
   return NextResponse.json({ ok: true, hint: "POST events here to trigger live sync." });
 }

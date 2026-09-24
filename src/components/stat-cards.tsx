@@ -35,9 +35,6 @@ export default function StatCards({ selectedMonths, selectedYear }: StatCardsPro
     for (const [projectId, list] of Object.entries(details)) {
       const filtered = list.filter((d) => selectedMonths.includes(d.month) && d.year === selectedYear);
       stats[projectId] = {
-        // Meetings for most clients, completed signups for CT C4S and Wise — the same rule
-        // the projects table and the pod cards read, so the headline total agrees with the
-        // rows beneath it.
         completed: filtered.filter((d) => countsAsAchieved(d.meetingStatus, nameById.get(projectId), projectId)).length,
         booked: filtered.filter((d) => d.meetingStatus === "scheduled").length,
       };
@@ -45,9 +42,6 @@ export default function StatCards({ selectedMonths, selectedYear }: StatCardsPro
     return stats;
   }, [details, selectedMonths, selectedYear, projects]);
 
-  // Which clients count for the selected month(s): past months → those with activity
-  // that month; current/future month → every active (non-archived) client, since an
-  // active client may not have booked a meeting this month yet.
   const monthScope = useMemo(() => {
     if (selectedMonths.length === 0) return null;
     const hasData = new Set<string>();

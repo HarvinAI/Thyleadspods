@@ -4,19 +4,6 @@ import AccountLeadLink from "@/lib/models/account-lead-link";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { rebuildProjectAccounts } from "@/lib/accounts-collection";
 
-/**
- * Put domains on a project's do-not-contact list.
- *
- * Lifted out of the DNC route because a second caller needed it: a meeting that actually
- * happened means we are talking to that company now, so continuing to cold-email them is
- * a mistake nobody would make deliberately. Duplicating this would have meant a
- * hand-added DNC and an automatic one doing different amounts of work — the automatic one
- * quietly leaving the account verified and still campaignable.
- *
- * Adding to the list is four separate facts, and all of them have to move together:
- * the list itself, the account's own flag, its removal from the Verified DB, and its
- * leads' verification.
- */
 export async function addDomainsToDnc(
   projectId: string,
   domains: string[],
@@ -37,15 +24,11 @@ export async function addDomainsToDnc(
 
   const already = new Set((existingDoc?.manualDnc || []).map((d) => normalizeDomain(d)).filter(Boolean));
   const fresh = additions.filter((d) => !already.has(d));
-  // Nothing new to say. Returning early keeps a repeated save from rebuilding the whole
-  // account collection every time somebody re-opens a meeting that is already done.
   if (fresh.length === 0) return { added: [], total: already.size, manualDnc: Array.from(already).sort() };
 
   const addSet = new Set(additions);
   const merged = Array.from(new Set([...already, ...additions])).sort();
 
-  // A DNC account leaves the Verified DB: drop its domains from verifiedDomains and its
-  // leads from verifiedLeadRowIds.
   const nextVerifiedDomains = (existingDoc?.verifiedDomains || [])
     .map((d) => normalizeDomain(d))
     .filter(Boolean)
@@ -74,7 +57,6 @@ export async function addDomainsToDnc(
     { upsert: true },
   );
 
-  // Immediate flags so the Verified DB reflects the change before the rebuild.
   await ProjectAccount.updateMany(
     { projectId, domain: { $in: additions } },
     { $set: { dnc: true, verified: false, verifiedAt: null, verifiedBy: "" } },
@@ -84,8 +66,6 @@ export async function addDomainsToDnc(
     { $set: { verified: false } },
   ).catch(() => undefined);
 
-  // A DNC'd domain that isn't already an account must still appear as one in Data
-  // Building, so it is visible there rather than only on the DNC list.
   const existingDomains = new Set(
     (await ProjectAccount.find({ projectId, domain: { $in: additions } })
       .select("domain")

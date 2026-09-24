@@ -163,7 +163,6 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
 
   return (
     <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-      {/* ── Header ── */}
       <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
           <span className="w-10 h-10 rounded-xl bg-[#6800FF]/10 text-[#6800FF] flex items-center justify-center shrink-0"><Mail size={18} /></span>
@@ -197,7 +196,6 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
         </div>
       </div>
 
-      {/* ── KPI strip ── */}
       <div className="px-5 py-3.5 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatTab icon={Flame}        tone="violet"  label="Daily capacity" value={totals.dailyCapacity} sub={`${totals.dailySent.toLocaleString()} sent today`} />
         <StatTab icon={CheckCircle2} tone="emerald" label="Healthy"        value={healthyCount} />
@@ -205,7 +203,6 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
         <StatTab icon={Ban}          tone="rose"    label="Blocked / Banned" value={totals.banned} />
       </div>
 
-      {/* ── Tab nav ── */}
       <div className="px-5 py-2.5 border-b border-slate-100 flex items-center gap-1.5 flex-wrap">
         {([["mailboxes", "Mailboxes", Mail, totals.mailboxes], ["domains", "Domains", Globe, totals.domains], ["servers", "Servers", Server, totals.servers]] as const).map(([key, label, Icon, count]) => (
           <button

@@ -4,7 +4,6 @@ import { knownNames } from "@/lib/accounts-finder";
 
 export const dynamic = "force-dynamic";
 
-/** Which of these company names the client already has, so a run need not go looking. */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || "").toLowerCase().trim();

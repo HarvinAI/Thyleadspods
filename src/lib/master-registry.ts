@@ -90,7 +90,6 @@ export async function resolveOrCreateAccount(input: AccountResolveInput): Promis
   const usableDomain = isFree ? "" : rawDomain;
   const companyKey = normalizeCompany(providedCompany);
 
-  // No useful identifier — can't create or resolve a real account.
   if (!usableDomain && !companyKey) return null;
 
   let existing = null;

@@ -2,23 +2,6 @@ const axios = require('axios');
 const https = require('https');
 const http  = require('http');
 
-/**
- * Require a package that may not be installed, without the bundler deciding for us.
- *
- * Every browser strategy below is already wrapped in try/catch, so a missing puppeteer is
- * meant to fall through to the next strategy and finally to plain HTTP. That works at
- * runtime and not at build time: the bundler resolves `optionalRequire('puppeteer-extra')` while
- * compiling, long before any catch exists, and a package that is not installed fails the
- * whole build — which is what "Module not found ./src/lib/techscan/fetch.js:89" was.
- *
- * __non_webpack_require__ is the bundler's own escape hatch: it emits a plain require that
- * is resolved when the line actually runs. So an absent package becomes what it always
- * should have been — one strategy that did not work.
- *
- * These are genuinely optional. The extension sends the rendered DOM it already has, which
- * is better evidence than a headless browser could fetch, and production could not usefully
- * run Chromium anyway on a read-only filesystem.
- */
 const optionalRequire = (name) => {
   try {
     const req = typeof __non_webpack_require__ === 'function' ? __non_webpack_require__ : require;
@@ -28,15 +11,14 @@ const optionalRequire = (name) => {
   }
 };
 
-
 const httpsAgent = new https.Agent({ rejectUnauthorized: false, keepAlive: false });
 const httpAgent  = new http.Agent({ keepAlive: false });
 
 let _browser = null;
-let _browserLaunchFailed = false; // true only if puppeteer is not installed at all
+let _browserLaunchFailed = false;
 let _browserPageCount = 0;
 let _stealthConfigured = false;
-const BROWSER_MAX_PAGES = 50; // restart browser every N pages to prevent memory leaks
+const BROWSER_MAX_PAGES = 50;
 
 const BROWSER_ARGS = [
   '--no-sandbox',
@@ -51,9 +33,6 @@ const BROWSER_ARGS = [
   '--disable-features=IsolateOrigins,site-per-process',
 ];
 
-// ── Stealth browser launch ──────────────────────────────────────────────
-// Detects environment and picks the right Puppeteer strategy.
-
 async function closeBrowser() {
   if (_browser) {
     try { await _browser.close(); } catch {}
@@ -64,12 +43,10 @@ async function closeBrowser() {
 }
 
 async function getBrowser() {
-  // Restart browser periodically to prevent memory leaks and stale connections
   if (_browser && _browserPageCount >= BROWSER_MAX_PAGES) {
     await closeBrowser();
   }
   if (_browser && _browser.isConnected()) return _browser;
-  // If browser exists but disconnected, clean it up
   if (_browser) {
     try { await _browser.close(); } catch {}
     _browser = null;
@@ -79,7 +56,6 @@ async function getBrowser() {
 
   const isServerless = !!(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.LAMBDA_TASK_ROOT);
 
-  // ── Serverless (Vercel/Lambda): puppeteer-core + @sparticuz/chromium + stealth ──
   if (isServerless) {
     try {
       const chromium  = optionalRequire('@sparticuz/chromium');
@@ -89,7 +65,6 @@ async function getBrowser() {
       chromium.setGraphicsMode = false;
       const execPath = await chromium.executablePath();
 
-      // Wrap puppeteer-core with stealth plugin for better bot bypass
       let launcher = puppeteerCore;
       try {
         const extra = optionalRequire('puppeteer-extra');
@@ -114,7 +89,6 @@ async function getBrowser() {
     }
   }
 
-  // ── Local/Dev: puppeteer-extra with stealth (best for bypassing bot protection) ──
   try {
     const puppeteerExtra = optionalRequire('puppeteer-extra');
     if (!puppeteerExtra) throw new Error('puppeteer-extra not installed');
@@ -131,7 +105,6 @@ async function getBrowser() {
     return _browser;
   } catch {}
 
-  // ── Fallback: plain puppeteer ──
   try {
     const puppeteer = optionalRequire('puppeteer');
     if (!puppeteer) throw new Error('puppeteer not installed');
@@ -139,7 +112,6 @@ async function getBrowser() {
     return _browser;
   } catch {}
 
-  // ── Last resort: puppeteer-core + @sparticuz/chromium (non-serverless) ──
   if (!isServerless) {
     try {
       const chromium  = optionalRequire('@sparticuz/chromium');
@@ -155,15 +127,11 @@ async function getBrowser() {
     } catch {}
   }
 
-  // Mark as permanently failed (puppeteer not installed) so we don't retry on every request
   _browserLaunchFailed = true;
   console.error('[getBrowser] All browser strategies failed — falling back to axios-only scanning');
   throw new Error('Browser engine unavailable');
 }
 
-// ── Standard page fetch (for main page scanning) ────────────────────────
-
-// Patterns that indicate a bot challenge page (not the real content)
 const BOT_CHALLENGE_RE = /vercel security checkpoint|cloudflare|just a moment|checking your browser|captcha|<noscript>.*enable javascript/i;
 const AKAMAI_CHALLENGE_RE = /akam-challenge|akamai.*bot|_abck|ak_bmsc/i;
 
@@ -174,9 +142,7 @@ async function fetchWithBrowser(url) {
     browser = await getBrowser();
     page = await browser.newPage();
   } catch (err) {
-    // If puppeteer is not installed at all, don't retry
     if (_browserLaunchFailed) throw err;
-    // Browser connection stale — restart and retry once
     await closeBrowser();
     browser = await getBrowser();
     page = await browser.newPage();
@@ -188,7 +154,6 @@ async function fetchWithBrowser(url) {
   );
   await page.setViewport({ width: 1920, height: 1080 });
 
-  // Hide automation signals
   await page.evaluateOnNewDocument(() => {
     Object.defineProperty(navigator, 'webdriver', { get: () => false });
     Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5] });
@@ -197,26 +162,23 @@ async function fetchWithBrowser(url) {
   });
 
   let responseHeaders = {};
-  const networkUrls = new Set();       // ALL network request URLs
-  const allResponseHeaders = {};       // headers from key responses (scripts, XHR)
+  const networkUrls = new Set();
+  const allResponseHeaders = {};
 
   page.on('response', (resp) => {
     try {
       const resUrl = resp.url();
       networkUrls.add(resUrl);
 
-      // Capture main page headers
       if (resUrl === url || resUrl === url + '/') {
         responseHeaders = resp.headers();
       }
 
-      // Capture headers from all document/script/xhr responses for tech detection
       const status = resp.status();
       if (status >= 200 && status < 400) {
         const hdrs = resp.headers();
         for (const [k, v] of Object.entries(hdrs)) {
           if (!allResponseHeaders[k]) allResponseHeaders[k] = v;
-          // Merge server/x-powered-by from sub-requests (common tech signals)
           else if (k === 'server' || k === 'x-powered-by' || k.startsWith('x-')) {
             allResponseHeaders[k] += ', ' + v;
           }
@@ -229,10 +191,8 @@ async function fetchWithBrowser(url) {
     await page.goto(url, { waitUntil: 'networkidle2', timeout: 30000 });
     await new Promise(r => setTimeout(r, 2000));
 
-    // Check if we're on a bot challenge page — if so, wait for it to resolve
     let html = await page.content();
     if (html.length < 2000 || BOT_CHALLENGE_RE.test(html.slice(0, 3000)) || AKAMAI_CHALLENGE_RE.test(html.slice(0, 5000))) {
-      // Try multiple rounds of waiting for challenge to resolve (Cloudflare Turnstile can take up to 30s)
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
           await page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 10000 });
@@ -245,22 +205,18 @@ async function fetchWithBrowser(url) {
       }
     }
 
-    // Collect script srcs from DOM + all network script URLs
     const domScriptSrcs = await page.evaluate(() =>
       [...document.querySelectorAll('script[src]')].map(s => s.src)
     );
-    // Merge network-intercepted URLs that look like scripts/tracking
     const networkScriptUrls = [...networkUrls].filter(u =>
       /\.js(\?|$)/i.test(u) || /tag|gtm|analytics|pixel|tracker|segment|hotjar|clarity|sentry|cdn/i.test(u)
     );
     const scriptSrcs = [...new Set([...domScriptSrcs, ...networkScriptUrls])];
 
-    // Extract cookies for tech detection (e.g., _ga, _fbp, hubspotutk)
     let cookies = [];
     try { cookies = await page.cookies(); } catch {}
     const cookieStr = cookies.map(c => `${c.name}=${c.value}`).join('; ');
 
-    // Extract JS globals that reveal technologies
     const jsGlobals = await page.evaluate(() => {
       const g = {};
       try { if (window.dataLayer) g.dataLayer = true; } catch {}
@@ -298,7 +254,6 @@ async function fetchWithBrowser(url) {
       return g;
     }).catch(() => ({}));
 
-    // Merge all response headers for broader detection
     const mergedHeaders = { ...allResponseHeaders, ...responseHeaders };
 
     return { html, headers: mergedHeaders, scriptSrcs, cookies: cookieStr, jsGlobals, networkUrls: [...networkUrls] };
@@ -306,10 +261,6 @@ async function fetchWithBrowser(url) {
     await page.close().catch(() => {});
   }
 }
-
-// ── Deep store scraper (for store locator pages behind bot protection) ──
-// Waits for SPA content to render, intercepts XHR store API calls,
-// and extracts store data from the fully-rendered page.
 
 async function scrapeStoreLocatorPage(url) {
   const browser = await getBrowser();
@@ -320,18 +271,15 @@ async function scrapeStoreLocatorPage(url) {
   );
   await page.setViewport({ width: 1920, height: 1080 });
 
-  // Capture XHR/fetch responses that look like store data
   const capturedApiData = [];
   page.on('response', async (response) => {
     const resUrl = response.url();
     const status = response.status();
     if (status !== 200) return;
 
-    // Skip non-data responses
     if (/google-analytics|googletagmanager|facebook\.com|hotjar|clarity\.ms|doubleclick|sentry\.io/i.test(resUrl)) return;
     if (/\.css|\.png|\.jpg|\.gif|\.svg|\.webp|\.woff|\.ttf|\.eot/i.test(resUrl)) return;
 
-    // Check if it looks like a store/location API
     if (/store|location|branch|outlet|locator|dealer|find.*store/i.test(resUrl)) {
       try {
         const contentType = response.headers()['content-type'] || '';
@@ -347,13 +295,10 @@ async function scrapeStoreLocatorPage(url) {
   });
 
   try {
-    // Navigate with networkidle0 for SPAs — wait until all requests settle
     await page.goto(url, { waitUntil: 'networkidle0', timeout: 15000 });
 
-    // Extra wait for lazy-loaded content
     await new Promise(r => setTimeout(r, 1000));
 
-    // Try to trigger "View All" / "Show All" / "Load More" if present
     await tryLoadAllStores(page);
 
     const html = await page.content();
@@ -361,7 +306,7 @@ async function scrapeStoreLocatorPage(url) {
     return {
       html,
       capturedApiData,
-      page, // caller must close
+      page,
     };
   } catch (err) {
     await page.close().catch(() => {});
@@ -369,10 +314,7 @@ async function scrapeStoreLocatorPage(url) {
   }
 }
 
-// ── Try to load all stores on a SPA page ────────────────────────────────
-
 async function tryLoadAllStores(page) {
-  // Strategy 1: Click "View All" / "Show All" buttons
   const viewAllTexts = ['View All', 'Show All', 'All Stores', 'See All', 'All Locations', 'View all stores', 'Show all stores'];
   for (const text of viewAllTexts) {
     try {
@@ -385,7 +327,6 @@ async function tryLoadAllStores(page) {
     } catch {}
   }
 
-  // Strategy 2: Click "Load More" repeatedly
   let loadMoreClicked = 0;
   while (loadMoreClicked < 30) {
     try {
@@ -397,7 +338,6 @@ async function tryLoadAllStores(page) {
     } catch { break; }
   }
 
-  // Strategy 3: Search with broad term if search input exists
   const searchSelectors = [
     'input[placeholder*="search" i]',
     'input[placeholder*="city" i]',
@@ -410,7 +350,7 @@ async function tryLoadAllStores(page) {
     try {
       const input = await page.$(selector);
       if (input) {
-        await input.click({ clickCount: 3 }); // select all existing text
+        await input.click({ clickCount: 3 });
         await input.type('India', { delay: 30 });
         await page.keyboard.press('Enter');
         await new Promise(r => setTimeout(r, 1000));
@@ -419,8 +359,6 @@ async function tryLoadAllStores(page) {
     } catch {}
   }
 }
-
-// ── Axios fetch ─────────────────────────────────────────────────────────
 
 async function fetchWithAxios(url) {
   const opts = {
@@ -457,8 +395,6 @@ async function fetchWithAxios(url) {
   }
 }
 
-// ── Helpers ─────────────────────────────────────────────────────────────
-
 function extractScriptSrcs(html) {
   const srcs = [];
   const rx = /<script[^>]+src=["']([^"']+)["']/gi;
@@ -475,10 +411,8 @@ function extractMetaMap(html) {
     const tag  = m[0];
     const val  = /content=["']([^"']+)["']/i.exec(tag)?.[1];
     if (!val) continue;
-    // Capture name= attributes
     const name = /name=["']([^"']+)["']/i.exec(tag)?.[1]?.toLowerCase();
     if (name) map[name] = val;
-    // Also capture property= attributes (og:*, article:*, etc.)
     const prop = /property=["']([^"']+)["']/i.exec(tag)?.[1]?.toLowerCase();
     if (prop && !map[prop]) map[prop] = val;
   }

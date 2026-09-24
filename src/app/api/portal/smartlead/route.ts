@@ -8,9 +8,6 @@ import ClientCampaign from "@/lib/models/client-campaign";
 import CampaignSnapshot from "@/lib/models/campaign-snapshot";
 import { portalCampaignId } from "@/lib/provider-ids";
 
-// How long a user-set status outranks the Smartlead list. Long enough to cover the
-// list's 2-minute cache plus their API's own propagation lag; short enough that a
-// status changed directly in Smartlead still wins soon after.
 const STATUS_GRACE_MS = 10 * 60_000;
 
 const EMPTY_TOTALS = {
@@ -49,24 +46,11 @@ function aggregateClientTotals(rows: Array<{ sent_count?: number; reply_count?: 
   };
 }
 
-
 type ProviderCampaignRow = {
   id: string; name?: string; status?: string;
   activeProvider?: string; providerExternalId?: string; createdAt?: Date;
 };
 
-/**
- * The campaigns this client runs somewhere other than Smartlead.
- *
- * Smartlead's campaigns are workspace-global, which is why the portal shows only the
- * ones an admin pinned: without a pin a campaign could surface under the wrong client.
- * A campaign bound to another provider is bound to exactly ONE project by construction —
- * adopting it required naming the client — so there is nothing to pin and nothing that
- * could leak. They surface on their own.
- *
- * That is also why pinning one appeared to do nothing: the picker stores Smartlead ids,
- * and an Instantly campaign does not have one.
- */
 async function providerCampaignsFor(projectId: string) {
   const campaigns = await ClientCampaign.find({
     projectId,
@@ -86,8 +70,6 @@ async function providerCampaignsFor(projectId: string) {
     const snap = byLocal.get(c.id);
     const a = (snap?.analytics || {}) as Record<string, unknown>;
     return {
-      // A number, because every portal surface keys a campaign on one. Seeded on the
-      // Harvin id so a bookmarked portal link survives the campaign moving platform.
       campaign_id: portalCampaignId(c.id),
       name: c.name || "",
       status: String(c.status || "").toUpperCase(),
@@ -133,9 +115,6 @@ export async function GET(req: NextRequest) {
     }, { status: 503 });
   }
 
-  // Show ONLY the campaigns explicitly pinned to this client via smartleadCampaignIds.
-  // No auto name-matching: an empty pin list shows nothing, and a campaign can never
-  // leak into the wrong client from a loose substring match on the client name.
   try {
     const manualSet = new Set(campaignIds);
     const unionIds = Array.from(manualSet);
@@ -154,10 +133,6 @@ export async function GET(req: NextRequest) {
     const all = await fetchAllCampaigns();
     const byId = new Map(all.map((c) => [String(c.id), c]));
 
-    // A status the user set in the last few minutes outranks whatever the (cached, and
-    // slightly lagging) Smartlead list reports. Every view that renders a campaign
-    // status reads this endpoint, so applying the override here fixes all of them at
-    // once instead of each screen doing its own reconciliation.
     const recentlySet = await ClientCampaign.find({
       smartleadCampaignId: { $in: unionIds.map(Number).filter(Number.isFinite) },
       statusUpdatedAt: { $gte: new Date(Date.now() - STATUS_GRACE_MS) },
@@ -186,12 +161,7 @@ export async function GET(req: NextRequest) {
     }));
     const base = settled.filter((c): c is NonNullable<typeof c> => c !== null);
     const campaigns = await enrichWithReplyMetrics(base);
-    // These cards are usually the freshest numbers in the app — store them so every other
-    // view (Performance, Analytics, reports) renders the SAME figures instead of its own copy.
     await Promise.all(campaigns.map((c) => persistCampaignAnalytics(c.campaign_id, c as unknown as Record<string, unknown>)));
-    // Appended AFTER the Smartlead work: their numbers already come from the snapshot,
-    // so they must not be sent back through Smartlead's reply-metrics lookup or written
-    // back into it by campaign id.
     const withProviders = [...campaigns, ...(await providerCampaignsFor(projectId))];
     const totals = aggregateClientTotals(withProviders);
     return NextResponse.json({
