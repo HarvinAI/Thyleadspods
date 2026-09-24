@@ -74,9 +74,29 @@ async function syncInstantly(local: Local): Promise<boolean> {
   );
 
   try {
+    let probe: Awaited<ReturnType<typeof getInstantlyCampaign>> | null = null;
+    try {
+      probe = await getInstantlyCampaign(local.externalId);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      if (!/404|campaign not found/i.test(msg)) throw e;
+      await ClientCampaign.updateOne(
+        { id: local.id },
+        { $unset: { activeProvider: "", providerExternalId: "" } },
+      ).catch(() => undefined);
+      await ExecutionBinding.deleteMany({
+        kind: "campaign", provider: local.provider, externalId: local.externalId,
+      }).catch(() => undefined);
+      await CampaignSnapshot.updateOne(
+        { localId: local.id },
+        { $set: { syncingAt: null, lastError: "campaign no longer exists on instantly" } },
+      ).catch(() => undefined);
+      return false;
+    }
+
     const [analytics, campaign, leads, daily, steps] = await Promise.all([
       getInstantlyAnalytics(local.externalId).catch(() => null),
-      getInstantlyCampaign(local.externalId).catch(() => null),
+      Promise.resolve(probe),
       listInstantlyCampaignLeads(local.externalId, 500).catch(() => [] as InstantlyLead[]),
       getInstantlyDaily(local.externalId),
       getInstantlySteps(local.externalId),
