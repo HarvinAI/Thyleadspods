@@ -9,7 +9,7 @@ import { canViewControlCenter } from "@/lib/execution/access";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-const PAGE = 500;
+const PAGE = 100;
 const DEFAULT_LIMIT = 20;
 
 type Doc = {
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   const needing = campaigns.filter((c) => !hasSequence(c) || !(c.mailboxes || []).length);
   const batch = needing.slice(0, limit);
 
-  const results: Array<{ id: string; name: string; sequence: number; mailboxes: number; leads: number; error?: string }> = [];
+  const results: Array<{ id: string; name: string; sequence: number; mailboxes: number; leads: number; gone?: boolean; error?: string }> = [];
   let sequencesFilled = 0, mailboxesFilled = 0, leadsSeeded = 0;
 
   for (const c of batch) {
@@ -134,7 +134,12 @@ export async function POST(req: NextRequest) {
         );
       }
     } catch (e) {
-      row.error = e instanceof Error ? e.message : "fetch failed";
+      const msg = e instanceof Error ? e.message : "fetch failed";
+      row.error = msg;
+      if (/404|Campaign not found|Invalid campaign_id/i.test(msg)) {
+        row.gone = true;
+        if (apply) await ClientCampaign.updateOne({ id: c.id }, { $set: { providerMissingAt: new Date() } }).catch(() => undefined);
+      }
     }
     results.push(row);
   }
@@ -148,6 +153,8 @@ export async function POST(req: NextRequest) {
     sequencesFilled,
     mailboxesFilled,
     leadsSeeded,
+    goneOnProvider: results.filter((r) => r.gone).length,
+    errored: results.filter((r) => r.error).length,
     results,
   });
 }
