@@ -19,7 +19,7 @@ import { meetingMonthYear } from "@/lib/meeting-month";
 import { useNotifications } from "@/lib/notification-context";
 import { usePods } from "@/lib/pod-context";
 import { useSidebar } from "@/lib/sidebar-context";
-import { isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, isClevertapC4sClient, isImportOnlyClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, CLEVERTAP_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
+import { achievedStatusFor, isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, isClevertapC4sClient, isImportOnlyClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, CLEVERTAP_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { PipelineStepper } from "@/components/pipeline-stepper";
 import { canWriteClient } from "@/lib/admin-tabs";
@@ -1073,13 +1073,23 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
           {(() => {
             const target = project?.monthlyTargetInternal || 0;
-            const remaining = Math.max(0, target - monthCounts.done);
-            const targetPct = target > 0 ? Math.min(100, Math.round((monthCounts.done / target) * 100)) : 0;
-            const doneSub = target === 0
+            // Progress counts what the client is paid for, not meetings held. Wise and
+            // CT C4S are paid for completed signups — the meeting is a step on the way —
+            // so pinning "% of target" to Meeting Happened told Wise it was at 0% of 30
+            // in a month it had completed eleven signups. Same definition the projects
+            // table and the pod dashboard use, so the three cannot disagree again.
+            const achievedStatus = achievedStatusFor(clientName, id);
+            const achievedCount = achievedStatus === "signupCompleted" ? monthCounts.signupCompleted : monthCounts.done;
+            const remaining = Math.max(0, target - achievedCount);
+            const targetPct = target > 0 ? Math.min(100, Math.round((achievedCount / target) * 100)) : 0;
+            const targetSub = target === 0
               ? "No target set"
               : remaining === 0
                 ? "Target hit"
                 : `${targetPct}% of ${target}`;
+            // The target rides on the stage it measures; every other stage keeps its
+            // plain description.
+            const doneSub = achievedStatus === "done" ? targetSub : "Meeting done";
             if (isLocate365) {
               return (
                 <PipelineStepper
@@ -1130,7 +1140,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     { status: "done", label: "Meeting Happened", value: monthCounts.done, sub: "Meeting done" },
                     { status: "demoLinkShared", label: "Demo Link Shared", value: monthCounts.demoLinkShared, sub: "Demo sent" },
                     { status: "signupInitiated", label: "Signup Initiated", value: monthCounts.signupInitiated, sub: "Started signup" },
-                    { status: "signupCompleted", label: "Signup Done", value: monthCounts.signupCompleted, sub: "Signed up" },
+                    { status: "signupCompleted", label: "Signup Done", value: monthCounts.signupCompleted, sub: targetSub },
                   ]}
                   dropoffs={[
                     { status: "notInterested", label: "Not Interested", value: monthCounts.notInterested, sub: "Account dropped" },
@@ -1151,7 +1161,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     { status: "scheduled", label: MEETING_STATUS_LABELS.scheduled, value: monthCounts.scheduled, sub: "Upcoming" },
                     { status: "done", label: MEETING_STATUS_LABELS.done, value: monthCounts.done, sub: doneSub },
                     { status: "signupInitiated", label: "Signup Initiated", value: monthCounts.signupInitiated, sub: "Started signup" },
-                    { status: "signupCompleted", label: "Signup Completed", value: monthCounts.signupCompleted, sub: "Account live" },
+                    { status: "signupCompleted", label: "Signup Completed", value: monthCounts.signupCompleted, sub: targetSub },
                     { status: "firstTransactionDone", label: "First Txn Done", value: monthCounts.firstTransactionDone, sub: "Activated" },
                   ]}
                   activeStatus={statusFilter}
