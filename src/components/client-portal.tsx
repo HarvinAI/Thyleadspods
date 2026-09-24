@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen, Phone as PhoneIcon, Download } from "lucide-react";
-import { isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
+import { achievedStatusFor, isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { downloadCsv } from "@/lib/csv-download";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import CompanyAvatar from "@/components/company-avatar";
@@ -2009,28 +2009,40 @@ function DashboardView({
   const trendScheduled = trendPct((m) => m.meetingStatus === "scheduled");
   const trendDone = trendPct((m) => m.meetingStatus === "done");
 
-  const allTimeNoShow = meetings.filter((m) => m.meetingStatus === "noShow").length;
-  const allTimeNotInterested = meetings.filter((m) => m.meetingStatus === "notInterested").length;
-  const allTimeDealLost = meetings.filter((m) => m.meetingStatus === "dealLost").length;
-  const satisfaction = Math.round((allTimeDoneCount / Math.max(1, allTimeDoneCount + allTimeNoShow + allTimeNotInterested)) * 100);
   const totalAll = meetings.length || 1;
-  const happenedPct = (allTimeDoneCount / totalAll) * 100;
+  /**
+   * The outcome this client is actually paid for.
+   *
+   * Most clients are paid for meetings held; Wise and CT C4S are paid for completed
+   * signups, where a meeting is a step on the way and not the result. Leading their
+   * summary with "Happened Meeting" reports on the wrong thing. The definition is the
+   * shared one, so this cannot drift from the projects table or the pod dashboard —
+   * but it is only used where the portal actually surfaces that status, since a
+   * headline nobody can click through to is worse than none.
+   */
+  const portalStatuses: MeetingStatus[] = isWise ? WISE_PIPELINE_STATUSES : (["pipeline", "scheduled", "done"] as MeetingStatus[]);
+  const clientAchieved = achievedStatusFor(clientName);
+  const achievedStatus: MeetingStatus = portalStatuses.includes(clientAchieved) ? clientAchieved : "done";
+  const achievedLabel = MEETING_STATUS_LABELS[achievedStatus];
+  const allTimeAchieved = meetings.filter((m) => m.meetingStatus === achievedStatus).length;
+  const achievedPct = (allTimeAchieved / totalAll) * 100;
+  const trendAchieved = trendPct((m) => m.meetingStatus === achievedStatus);
   const summaryScheduledPct = (allTimeScheduledCount / totalAll) * 100;
   const summaryPipelinePct = (allTimePipelineCount / totalAll) * 100;
 
   const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const monthlySeries = (() => {
-    const happened = new Array(12).fill(0), sched = new Array(12).fill(0), pipe = new Array(12).fill(0);
+    const achieved = new Array(12).fill(0), sched = new Array(12).fill(0), pipe = new Array(12).fill(0);
     for (const m of meetings) {
       if (m.year !== currentYear) continue;
       const i = MONTH_NAMES.indexOf(m.month || "");
       if (i < 0) continue;
-      if (m.meetingStatus === "done") happened[i]++;
+      if (m.meetingStatus === achievedStatus) achieved[i]++;
       else if (m.meetingStatus === "scheduled") sched[i]++;
       else if (m.meetingStatus === "pipeline") pipe[i]++;
     }
     return [
-      { name: "Happened", color: "#10b981", values: happened },
+      { name: achievedLabel, color: "#10b981", values: achieved },
       { name: "Scheduled", color: "#0ea5e9", values: sched },
       { name: "Pipeline", color: "#f59e0b", values: pipe },
     ];
@@ -2097,8 +2109,8 @@ function DashboardView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4 items-stretch">
-        <div className={`lg:col-span-2 self-stretch grid grid-cols-2 ${isWise ? "lg:grid-cols-3" : "lg:grid-cols-4"} gap-3 auto-rows-fr`}>
+      <div className="grid grid-cols-1 gap-4 mb-4 items-stretch">
+        <div className={`self-stretch grid grid-cols-2 ${isWise ? "lg:grid-cols-3" : "lg:grid-cols-4"} gap-3 auto-rows-fr`}>
           {statCards.map((c) => (
             <TrendStatCard
               key={c.key}
@@ -2111,15 +2123,6 @@ function DashboardView({
             />
           ))}
         </div>
-        <MeetingSatisfactionCard
-          pct={satisfaction}
-          sub={`${allTimeDoneCount} of ${allTimeDoneCount + allTimeNoShow + allTimeNotInterested} held`}
-          breakdown={[
-            { label: "Not Interested", value: allTimeNotInterested, color: "#f43f5e" },
-            { label: "No Show", value: allTimeNoShow, color: "#64748b" },
-            { label: "Deal Lost", value: allTimeDealLost, color: "#be123c" },
-          ]}
-        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
@@ -2129,7 +2132,7 @@ function DashboardView({
             <h3 className="text-[15px] font-bold text-slate-900">Meeting Summary</h3>
           </div>
           <div className="flex items-start gap-8 flex-wrap mb-4">
-            <SummaryPct value={happenedPct} label="Happened Meeting" trend={trendDone} color="#10b981" />
+            <SummaryPct value={achievedPct} label={achievedLabel} trend={trendAchieved} color="#10b981" />
             <SummaryPct value={summaryScheduledPct} label="Scheduled" trend={trendScheduled} color="#0ea5e9" />
             <SummaryPct value={summaryPipelinePct} label="Pipeline" trend={trendPipeline} color="#f59e0b" />
           </div>
@@ -2398,67 +2401,6 @@ function TrendStatCard({ label, value, trend, accent, active, onClick }: { label
         </p>
       </div>
     </button>
-  );
-}
-
-function MeetingSatisfactionCard({ pct, sub, breakdown }: { pct: number; sub?: string; breakdown: Array<{ label: string; value: number; color: string }> }) {
-  const [showBack, setShowBack] = useState(false);
-  const lostTotal = breakdown.reduce((a, b) => a + b.value, 0);
-  return (
-    <div className="relative bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-4 flex flex-col justify-center overflow-hidden">
-      <button
-        onClick={() => setShowBack((f) => !f)}
-        className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-slate-500 bg-white/90 border border-slate-200 hover:border-[#6800FF] hover:text-[#6800FF] rounded-md transition-colors"
-        title={showBack ? "Show satisfaction" : "Show drop-offs"}
-      >
-        <RefreshCw size={10} /> {showBack ? "Score" : "Drop-offs"}
-      </button>
-      {showBack ? (
-        <div className="flex flex-col">
-          <p className="text-[13.5px] font-bold text-slate-900">Drop-offs &amp; Lost</p>
-          <p className="text-[11px] text-slate-500 mt-0.5 mb-2.5">{lostTotal} total not converted</p>
-          <div className="flex flex-col gap-2.5">
-            {breakdown.map((b) => (
-              <div key={b.label} className="flex items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-2 text-[12.5px] font-medium text-slate-700">
-                  <span className="w-2 h-2 rounded-full shrink-0" style={{ background: b.color }} />
-                  {b.label}
-                </span>
-                <span className="text-[16px] font-extrabold tabular-nums" style={{ color: b.color }}>{b.value.toLocaleString()}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <SatisfactionGauge pct={pct} sub={sub} />
-      )}
-    </div>
-  );
-}
-
-function SatisfactionGauge({ pct, sub }: { pct: number; sub?: string }) {
-  const size = 96, stroke = 9, r = (size - stroke) / 2, c = 2 * Math.PI * r;
-  const v = Math.max(0, Math.min(100, Math.round(pct)));
-  const dash = (v / 100) * c;
-  const color = v >= 80 ? "#10b981" : v >= 60 ? "#f59e0b" : "#ef4444";
-  const status = v >= 80 ? "Excellent" : v >= 60 ? "Good" : "Needs attention";
-  return (
-    <div className="flex items-center gap-4 w-full">
-      <div className="relative shrink-0" style={{ width: size, height: size }}>
-        <svg width={size} height={size} className="-rotate-90">
-          <circle cx={size / 2} cy={size / 2} r={r} stroke="#eef2f7" strokeWidth={stroke} fill="none" />
-          <circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={`${dash} ${c}`} />
-        </svg>
-        <div className="absolute inset-0 flex items-center justify-center">
-          <span className="text-[20px] font-extrabold text-slate-900 tabular-nums">{v}%</span>
-        </div>
-      </div>
-      <div className="min-w-0">
-        <p className="text-[13.5px] font-bold text-slate-900">Meeting Satisfactory</p>
-        {sub && <p className="text-[11px] text-slate-500 mt-0.5">{sub}</p>}
-        <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold mt-1.5" style={{ color }}><span className="w-1.5 h-1.5 rounded-full" style={{ background: color }} />{status}</p>
-      </div>
-    </div>
   );
 }
 
