@@ -244,3 +244,18 @@ export async function listInstantlyEmails(opts: {
   if (Array.isArray(r)) return { items: r, next: "" };
   return { items: Array.isArray(r?.items) ? r.items : [], next: String(r?.next_starting_after || "") };
 }
+
+export async function listInstantlyCampaigns(max = 500): Promise<InstantlyCampaign[]> {
+  const out: InstantlyCampaign[] = [];
+  let cursor = "";
+  for (let page = 0; page < 10 && out.length < max; page++) {
+    const q = new URLSearchParams({ limit: "100" });
+    if (cursor) q.set("starting_after", cursor);
+    const r = await instantlyGet<{ items?: InstantlyCampaign[]; next_starting_after?: string }>(`/campaigns?${q}`);
+    const items = r.items || [];
+    out.push(...items);
+    if (!r.next_starting_after || items.length === 0) break;
+    cursor = r.next_starting_after;
+  }
+  return out;
+}

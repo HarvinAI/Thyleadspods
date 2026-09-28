@@ -370,6 +370,52 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const [smartleadPickerQuery, setSmartleadPickerQuery] = useState("");
   const [smartleadPickerStatus, setSmartleadPickerStatus] = useState<"all" | "active" | "paused" | "completed" | "other">("all");
   const [smartleadPickerCampaigns, setSmartleadPickerCampaigns] = useState<Array<{ id: number; name: string; status: string }>>([]);
+
+  type InstantlyPickerRow = {
+    externalId: string; name: string; status: string; statusCode: number; senders: number;
+    linked: boolean; linkedTo: { harvinId: string; name: string; projectId: string; client: string } | null;
+  };
+  const [instantlyOpen, setInstantlyOpen] = useState(false);
+  const [instantlyLoading, setInstantlyLoading] = useState(false);
+  const [instantlyError, setInstantlyError] = useState("");
+  const [instantlyQuery, setInstantlyQuery] = useState("");
+  const [instantlyRows, setInstantlyRows] = useState<InstantlyPickerRow[]>([]);
+  const [adopting, setAdopting] = useState("");
+
+  const openInstantlyPicker = useCallback(async () => {
+    setInstantlyOpen(true);
+    setInstantlyLoading(true);
+    setInstantlyError("");
+    try {
+      const res = await fetch(`/api/instantly/campaigns?actor=${encodeURIComponent(user?.email || "")}`, { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) { setInstantlyError(data.error || "Couldn't load campaigns from Instantly"); return; }
+      setInstantlyRows(data.campaigns || []);
+    } catch (e) {
+      setInstantlyError(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setInstantlyLoading(false);
+    }
+  }, [user?.email]);
+
+  const adoptInstantly = useCallback(async (externalId: string) => {
+    if (!id) return;
+    setAdopting(externalId);
+    setInstantlyError("");
+    try {
+      const res = await fetch("/api/execution/adopt", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: user?.email || "", provider: "instantly", externalId, projectId: id }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setInstantlyError(data.error || "Couldn't add the campaign"); return; }
+      await openInstantlyPicker();
+    } catch (e) {
+      setInstantlyError(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setAdopting("");
+    }
+  }, [id, user?.email, openInstantlyPicker]);
   const smartleadCurrent = (project?.smartleadCampaignIds || []).join(", ");
   const [smartleadCurrentSnapshot, setSmartleadCurrentSnapshot] = useState(smartleadCurrent);
   if (smartleadCurrentSnapshot !== smartleadCurrent) {
@@ -821,6 +867,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   Browse…
                 </button>
                 <button
+                  onClick={() => void openInstantlyPicker()}
+                  className="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
+                >
+                  Add from Instantly
+                </button>
+                <button
                   onClick={saveSmartleadIds}
                   disabled={!smartleadDirty || smartleadSaving}
                   className="px-3 py-1.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 text-white text-xs font-semibold rounded-lg transition-colors"
@@ -830,6 +882,77 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               </div>
             </div>
           </section>
+        )}
+
+        {instantlyOpen && (
+          <>
+            <div className="fixed inset-0 bg-slate-900/40 z-40" onClick={() => setInstantlyOpen(false)} />
+            <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[80vh] overflow-hidden flex flex-col">
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Campaigns running on Instantly</h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Adding one binds it to this client — its leads, sequence and replies start flowing here.</p>
+                </div>
+                <button onClick={() => setInstantlyOpen(false)} className="p-1.5 rounded text-slate-400 hover:bg-slate-100">
+                  <X size={16} />
+                </button>
+              </div>
+              <div className="px-5 py-3 border-b border-slate-100">
+                <input
+                  type="text"
+                  value={instantlyQuery}
+                  onChange={(e) => setInstantlyQuery(e.target.value)}
+                  placeholder="Search by name or id…"
+                  className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
+                />
+              </div>
+              {instantlyError && (
+                <p className="mx-5 my-3 px-3 py-2 text-[12px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{instantlyError}</p>
+              )}
+              <div className="flex-1 overflow-y-auto">
+                {instantlyLoading ? (
+                  <p className="px-5 py-10 text-center text-sm text-slate-400">Loading from Instantly…</p>
+                ) : instantlyRows.length === 0 ? (
+                  <p className="px-5 py-10 text-center text-sm text-slate-400">No campaigns found in Instantly.</p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {instantlyRows
+                      .filter((r) => {
+                        const q = instantlyQuery.trim().toLowerCase();
+                        return !q || `${r.name} ${r.externalId}`.toLowerCase().includes(q);
+                      })
+                      .map((r) => {
+                        const here = r.linkedTo?.projectId === id;
+                        return (
+                          <li key={r.externalId} className="px-5 py-3 flex items-center gap-3">
+                            <div className="min-w-0 flex-1">
+                              <p className="text-[13px] font-semibold text-slate-900 truncate">{r.name || r.externalId}</p>
+                              <p className="text-[11px] text-slate-400 font-mono truncate">{r.externalId}</p>
+                              <p className="text-[11px] text-slate-500 mt-0.5">
+                                {r.status}
+                                {r.senders > 0 ? ` · ${r.senders} sender${r.senders === 1 ? "" : "s"}` : ""}
+                                {r.linked && !here ? ` · already on ${r.linkedTo?.client || "another client"}` : ""}
+                              </p>
+                            </div>
+                            {here ? (
+                              <span className="text-[11px] font-bold uppercase px-2 py-1 rounded bg-emerald-50 text-emerald-700 shrink-0">Added</span>
+                            ) : (
+                              <button
+                                onClick={() => void adoptInstantly(r.externalId)}
+                                disabled={adopting === r.externalId}
+                                className="px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 rounded-lg shrink-0"
+                              >
+                                {adopting === r.externalId ? "Adding…" : r.linked ? "Move here" : "Add"}
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </>
         )}
 
         {smartleadPickerOpen && (
