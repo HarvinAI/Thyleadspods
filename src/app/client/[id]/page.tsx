@@ -5,7 +5,7 @@ import { meetingAccountKey } from "@/lib/meeting-account-key";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight, GripVertical, ExternalLink } from "lucide-react";
+import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight, GripVertical, ExternalLink , RotateCcw } from "lucide-react";
 import SheetEmbed from "@/components/client/sheet-embed";
 import { groupAccountRows, pickDisplayDomain, normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
 import { useCachedFetch, prefetch } from "@/lib/use-cached-fetch";
@@ -2594,6 +2594,15 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadFlash, setUploadFlash] = useState("");
+  type UploadRow = {
+    batchId: string; fileName: string; uploadedBy: string; uploadedAt: string | null;
+    rowsInFile: number; added: number; updated: number; headers: string[];
+    undoneAt: string | null; undoneBy: string; undoneRemoved: number; undoneRestored: number;
+  };
+  const [uploadsOpen, setUploadsOpen] = useState(false);
+  const [uploadsRows, setUploadsRows] = useState<UploadRow[]>([]);
+  const [uploadsLoading, setUploadsLoading] = useState(false);
+  const [undoing, setUndoing] = useState("");
   const [rejectedRows, setRejectedRows] = useState<Array<{ company: string; domain: string; missing: string[]; extras?: Record<string, string> }>>([]);
   const [filtersInitialKey, setFiltersInitialKey] = useState<string | undefined>(undefined);
   const openRejected = useCallback(() => { setFiltersInitialKey("__rejected__"); setFiltersModalOpen(true); }, []);
@@ -2683,6 +2692,47 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       if (fileRef.current) fileRef.current.value = "";
     }
   }, [actorEmail, projectId, fetchData]);
+
+  const loadUploads = useCallback(async () => {
+    setUploadsLoading(true);
+    try {
+      const res = await fetch(`/api/uploads?projectId=${encodeURIComponent(projectId)}&kind=accounts`, { cache: "no-store" });
+      const json = await res.json();
+      setUploadsRows(Array.isArray(json.uploads) ? json.uploads : []);
+    } catch { setUploadsRows([]); }
+    finally { setUploadsLoading(false); }
+  }, [projectId]);
+
+  const undoUpload = useCallback(async (batchId: string, fileName: string) => {
+    setUndoing(batchId);
+    try {
+      const dry = await fetch("/api/uploads/undo", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, batchId }),
+      }).then((r) => r.json());
+      if (dry.error) { alert(dry.error); return; }
+      const ok = window.confirm(
+        `Undo "${fileName || batchId}"?\n\n` +
+        `${dry.wouldRemove} account(s) this upload added will be removed.\n` +
+        `${dry.wouldRestore} account(s) it changed will go back to how they were.\n\n` +
+        `This client would go from ${dry.rowsNow} to ${dry.rowsAfter} accounts.`,
+      );
+      if (!ok) return;
+      const res = await fetch("/api/uploads/undo", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor: actorEmail, batchId, apply: true }),
+      });
+      const json = await res.json();
+      if (!res.ok) { alert(json.error || "Undo failed"); return; }
+      setUploadFlash(`Undid "${json.fileName || batchId}" — ${json.removed} removed, ${json.restored} restored. You can upload the corrected file now.`);
+      setUploadError("");
+      await Promise.all([loadUploads(), fetchData()]);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setUndoing("");
+    }
+  }, [actorEmail, loadUploads, fetchData]);
 
   const applyTags = useCallback(async (domains: string[], add: string[], remove: string[]) => {
     const targets = Array.from(new Set(domains.filter(Boolean)));
@@ -3621,6 +3671,13 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                     <Ban size={12} /> Do-not-contact ({data?.totals?.manualDnc ?? 0})
                   </button>
                   )}
+                  <div className="border-t border-slate-100 my-1" />
+                  <button
+                    onClick={() => { setAddAccountsMenuOpen(false); setUploadsOpen(true); void loadUploads(); }}
+                    className="w-full text-left px-3 py-2 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"
+                  >
+                    <RotateCcw size={12} /> Recent uploads / undo…
+                  </button>
                   {isSuperadmin && (
                   <>
                   <div className="border-t border-slate-100 my-1" />
@@ -3654,6 +3711,66 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
             <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleUpload(f); }} />
           </div>
         </div>
+
+        {uploadsOpen && (
+          <>
+            <div className="fixed inset-0 bg-slate-900/40 z-40" onClick={() => setUploadsOpen(false)} />
+            <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[80vh] overflow-hidden flex flex-col">
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Recent uploads</h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Undo an upload that went in with the wrong format, then upload the corrected file.</p>
+                </div>
+                <button onClick={() => setUploadsOpen(false)} className="p-1.5 rounded text-slate-400 hover:bg-slate-100"><X size={16} /></button>
+              </div>
+              <div className="flex-1 overflow-y-auto">
+                {uploadsLoading ? (
+                  <p className="px-5 py-10 text-center text-sm text-slate-400">Loading…</p>
+                ) : uploadsRows.length === 0 ? (
+                  <p className="px-5 py-10 text-center text-sm text-slate-400">No uploads recorded yet. Uploads made from now on appear here.</p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {uploadsRows.map((u) => (
+                      <li key={u.batchId} className="px-5 py-3 flex items-start gap-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13px] font-semibold text-slate-900 truncate">{u.fileName || u.batchId}</p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            {u.uploadedAt ? new Date(u.uploadedAt).toLocaleString() : ""}
+                            {u.uploadedBy ? ` · ${u.uploadedBy}` : ""}
+                          </p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            {u.rowsInFile} row{u.rowsInFile === 1 ? "" : "s"} read · {u.added} added · {u.updated} updated
+                          </p>
+                          {u.headers.length > 0 && (
+                            <p className="text-[10.5px] text-slate-400 mt-0.5 truncate" title={u.headers.join(", ")}>
+                              columns: {u.headers.join(", ")}
+                            </p>
+                          )}
+                          {u.undoneAt && (
+                            <p className="text-[11px] text-slate-500 mt-1">
+                              Undone {new Date(u.undoneAt).toLocaleString()} — {u.undoneRemoved} removed, {u.undoneRestored} restored
+                            </p>
+                          )}
+                        </div>
+                        {u.undoneAt ? (
+                          <span className="text-[10.5px] font-bold uppercase px-2 py-1 rounded bg-slate-100 text-slate-500 shrink-0">Undone</span>
+                        ) : (
+                          <button
+                            onClick={() => void undoUpload(u.batchId, u.fileName)}
+                            disabled={undoing === u.batchId}
+                            className="shrink-0 whitespace-nowrap px-3 py-1.5 text-xs font-semibold text-rose-700 bg-white border border-rose-200 hover:bg-rose-50 disabled:opacity-50 rounded-lg"
+                          >
+                            {undoing === u.batchId ? "Undoing…" : "Undo"}
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </>
+        )}
 
         {(uploadError || uploadFlash) && (
           <div className={`mb-3 text-xs px-3 py-2 rounded-lg border flex items-center justify-between gap-3 ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>

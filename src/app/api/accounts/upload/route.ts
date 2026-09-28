@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomUUID } from "crypto";
 import * as XLSX from "xlsx";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import AccountsSheet from "@/lib/models/accounts-sheet";
+import UploadBatch from "@/lib/models/upload-batch";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { normalizeDomain, rootKeyFor, accountKeyFor } from "@/lib/accounts-domain";
 import { migrateLegacyGlobalSheet } from "@/lib/accounts-migrate";
@@ -226,6 +228,8 @@ export async function POST(req: NextRequest) {
     if (key) mergedMap.set(key, r);
   }
   const keysBefore = new Set(mergedMap.keys());
+  const addedKeys: string[] = [];
+  const updatedBefore: Array<{ key: string; row: ParsedAcctRow }> = [];
   let alreadyExisted = 0;
   let newlyAdded = 0;
   for (const r of parsed) {
@@ -234,6 +238,7 @@ export async function POST(req: NextRequest) {
     const prior = mergedMap.get(key);
     if (prior && keysBefore.has(key)) {
       alreadyExisted++;
+      updatedBefore.push({ key, row: prior });
       mergedMap.set(key, {
         ...prior,
         company: r.company || prior.company || "",
@@ -244,6 +249,7 @@ export async function POST(req: NextRequest) {
       continue;
     }
     newlyAdded++;
+    addedKeys.push(key);
     mergedMap.set(key, r);
   }
   let mergedRows = Array.from(mergedMap.values());
@@ -323,10 +329,26 @@ export async function POST(req: NextRequest) {
     allRows: mergedRows.map((r) => r.domain),
   });
 
+  const batchId = `upl_${randomUUID()}`;
+  await UploadBatch.create({
+    batchId,
+    projectId,
+    kind: "accounts",
+    fileName: (file as File).name || "accounts.xlsx",
+    uploadedBy: actor.toLowerCase(),
+    rowsInFile: rawRows.length,
+    added: newlyAdded,
+    updated: alreadyExisted,
+    headers,
+    addedKeys,
+    updatedBefore,
+  }).catch(() => undefined);
+
   void rebuildProjectAccounts(projectId).catch(() => {});
 
   return NextResponse.json({
     ok: true,
+    batchId,
     rowsInFile: rawRows.length,
     added: newlyAdded,
     alreadyExisted,
