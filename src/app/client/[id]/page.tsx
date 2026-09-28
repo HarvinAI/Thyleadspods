@@ -375,15 +375,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     externalId: string; name: string; status: string; statusCode: number; senders: number;
     linked: boolean; linkedTo: { harvinId: string; name: string; projectId: string; client: string } | null;
   };
-  const [instantlyOpen, setInstantlyOpen] = useState(false);
   const [instantlyLoading, setInstantlyLoading] = useState(false);
   const [instantlyError, setInstantlyError] = useState("");
-  const [instantlyQuery, setInstantlyQuery] = useState("");
   const [instantlyRows, setInstantlyRows] = useState<InstantlyPickerRow[]>([]);
   const [adopting, setAdopting] = useState("");
 
   const openInstantlyPicker = useCallback(async () => {
-    setInstantlyOpen(true);
     setInstantlyLoading(true);
     setInstantlyError("");
     try {
@@ -437,6 +434,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     setTimeout(() => setSmartleadSavedAt(false), 2500);
   }
   async function openSmartleadPicker() {
+    void openInstantlyPicker();
     if (!user?.email) return;
     setSmartleadPickerOpen(true);
     setSmartleadPickerError("");
@@ -850,7 +848,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-slate-800">Campaigns</h2>
                 <p className="text-[11px] text-slate-500 mt-0.5">Pick the campaigns this client&apos;s portal should surface. IDs are stored under the hood.</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">A campaign adopted from another sending platform belongs to this client already — it surfaces on its own and is not listed here.</p>
               </div>
               <div className="flex items-center gap-2 flex-1 min-w-[260px] justify-end">
                 <input
@@ -867,12 +864,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   Browse…
                 </button>
                 <button
-                  onClick={() => void openInstantlyPicker()}
-                  className="shrink-0 whitespace-nowrap px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
-                >
-                  Add from Instantly
-                </button>
-                <button
                   onClick={saveSmartleadIds}
                   disabled={!smartleadDirty || smartleadSaving}
                   className="shrink-0 whitespace-nowrap px-3 py-1.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 text-white text-xs font-semibold rounded-lg transition-colors"
@@ -882,77 +873,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
               </div>
             </div>
           </section>
-        )}
-
-        {instantlyOpen && (
-          <>
-            <div className="fixed inset-0 bg-slate-900/40 z-40" onClick={() => setInstantlyOpen(false)} />
-            <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[80vh] overflow-hidden flex flex-col">
-              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Campaigns running on Instantly</h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">Adding one binds it to this client — its leads, sequence and replies start flowing here.</p>
-                </div>
-                <button onClick={() => setInstantlyOpen(false)} className="p-1.5 rounded text-slate-400 hover:bg-slate-100">
-                  <X size={16} />
-                </button>
-              </div>
-              <div className="px-5 py-3 border-b border-slate-100">
-                <input
-                  type="text"
-                  value={instantlyQuery}
-                  onChange={(e) => setInstantlyQuery(e.target.value)}
-                  placeholder="Search by name or id…"
-                  className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
-                />
-              </div>
-              {instantlyError && (
-                <p className="mx-5 my-3 px-3 py-2 text-[12px] text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">{instantlyError}</p>
-              )}
-              <div className="flex-1 overflow-y-auto">
-                {instantlyLoading ? (
-                  <p className="px-5 py-10 text-center text-sm text-slate-400">Loading from Instantly…</p>
-                ) : instantlyRows.length === 0 ? (
-                  <p className="px-5 py-10 text-center text-sm text-slate-400">No campaigns found in Instantly.</p>
-                ) : (
-                  <ul className="divide-y divide-slate-100">
-                    {instantlyRows
-                      .filter((r) => {
-                        const q = instantlyQuery.trim().toLowerCase();
-                        return !q || `${r.name} ${r.externalId}`.toLowerCase().includes(q);
-                      })
-                      .map((r) => {
-                        const here = r.linkedTo?.projectId === id;
-                        return (
-                          <li key={r.externalId} className="px-5 py-3 flex items-center gap-3">
-                            <div className="min-w-0 flex-1">
-                              <p className="text-[13px] font-semibold text-slate-900 truncate">{r.name || r.externalId}</p>
-                              <p className="text-[11px] text-slate-400 font-mono truncate">{r.externalId}</p>
-                              <p className="text-[11px] text-slate-500 mt-0.5">
-                                {r.status}
-                                {r.senders > 0 ? ` · ${r.senders} sender${r.senders === 1 ? "" : "s"}` : ""}
-                                {r.linked && !here ? ` · already on ${r.linkedTo?.client || "another client"}` : ""}
-                              </p>
-                            </div>
-                            {here ? (
-                              <span className="text-[11px] font-bold uppercase px-2 py-1 rounded bg-emerald-50 text-emerald-700 shrink-0">Added</span>
-                            ) : (
-                              <button
-                                onClick={() => void adoptInstantly(r.externalId)}
-                                disabled={adopting === r.externalId}
-                                className="px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 rounded-lg shrink-0"
-                              >
-                                {adopting === r.externalId ? "Adding…" : r.linked ? "Move here" : "Add"}
-                              </button>
-                            )}
-                          </li>
-                        );
-                      })}
-                  </ul>
-                )}
-              </div>
-            </div>
-          </>
         )}
 
         {smartleadPickerOpen && (
@@ -1122,6 +1042,59 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         );
                       })}
                     </ul>
+                  );
+                })()}
+                {(instantlyRows.length > 0 || instantlyLoading || instantlyError) && (() => {
+                  const q = smartleadPickerQuery.trim().toLowerCase();
+                  const rows = instantlyRows.filter((r) => !q || `${r.name} ${r.externalId}`.toLowerCase().includes(q));
+                  return (
+                    <>
+                      <div className="px-5 py-2 bg-slate-50/70 border-y border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Running on Instantly
+                      </div>
+                      {instantlyLoading && <p className="px-5 py-3 text-[12px] text-slate-400">Loading from Instantly…</p>}
+                      {instantlyError && <p className="px-5 py-3 text-[12px] text-amber-700 bg-amber-50">{instantlyError}</p>}
+                      {!instantlyLoading && !instantlyError && rows.length === 0 && (
+                        <p className="px-5 py-3 text-[12px] text-slate-400">No matches on Instantly.</p>
+                      )}
+                      <ul className="divide-y divide-slate-100">
+                        {rows.map((r) => {
+                          const here = r.linkedTo?.projectId === id;
+                          const st = (r.status || "").toLowerCase();
+                          const statusCls =
+                            st === "active" ? "bg-emerald-50 text-emerald-700" :
+                            st === "paused" ? "bg-amber-50 text-amber-700" :
+                            st === "completed" ? "bg-slate-100 text-slate-600" :
+                            "bg-slate-50 text-slate-500";
+                          return (
+                            <li key={r.externalId} className="px-5 py-3 flex items-center justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-slate-900 truncate">{r.name || r.externalId}</p>
+                                <p className="text-[10px] text-slate-400 font-mono truncate">{r.externalId}</p>
+                                {r.linked && !here && (
+                                  <p className="text-[10px] text-slate-500 mt-0.5">already on {r.linkedTo?.client || "another client"}</p>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${statusCls}`}>{r.status}</span>
+                                {here ? (
+                                  <span className="text-[10px] font-semibold text-emerald-700">Added ✓</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => void adoptInstantly(r.externalId)}
+                                    disabled={adopting === r.externalId}
+                                    className="text-[10px] font-semibold text-[#6800FF] hover:underline disabled:text-slate-400"
+                                  >
+                                    {adopting === r.externalId ? "Adding…" : r.linked ? "Move here" : "+ Add"}
+                                  </button>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </>
                   );
                 })()}
               </div>

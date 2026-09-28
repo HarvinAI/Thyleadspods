@@ -97,13 +97,18 @@ async function syncInstantly(local: Local): Promise<boolean> {
     const [analytics, campaign, leads, daily, steps] = await Promise.all([
       getInstantlyAnalytics(local.externalId).catch(() => null),
       Promise.resolve(probe),
-      listInstantlyCampaignLeads(local.externalId, 500).catch(() => [] as InstantlyLead[]),
+      listInstantlyCampaignLeads(local.externalId, 5000).catch(() => [] as InstantlyLead[]),
       getInstantlyDaily(local.externalId),
       getInstantlySteps(local.externalId),
     ]);
 
     const sequences = toSnapshotSequences(campaign);
     const leadSample = leads.map(toSnapshotLead);
+
+    const reportedTotal = Number(analytics?.leads_count ?? analytics?.contacted_count) || 0;
+    const contacted = Number(analytics?.contacted_count) || 0;
+    const bounced = Number(analytics?.bounced_count) || 0;
+    const leadTotal = Math.max(reportedTotal, leads.length);
 
     const mapped: Record<string, number> = {
       sent_count: Number(analytics?.emails_sent_count) || 0,
@@ -115,7 +120,7 @@ async function syncInstantly(local: Local): Promise<boolean> {
       unique_open_count: Number(analytics?.open_count_unique ?? analytics?.open_count) || 0,
       unique_reply_count: Number(analytics?.reply_count_unique ?? analytics?.reply_count) || 0,
       positive_reply_count: Number(analytics?.total_interested) || 0,
-      total_count: leads.length || Number(analytics?.leads_count ?? analytics?.contacted_count) || 0,
+      total_count: leadTotal,
       sequence_count: sequences.length,
     };
 
@@ -139,7 +144,6 @@ async function syncInstantly(local: Local): Promise<boolean> {
           unsubscribed: Number(s2.unsubscribed) || 0,
         }))
       : sequences.map((_, i) => ({ step: i + 1, sent: 0, opened: 0, replied: 0, bounced: 0, unsubscribed: 0 }));
-    const repliedLeads = leadSample.filter((l) => l.replied).length;
 
     await CampaignSnapshot.updateOne(
       { localId: local.id },
@@ -153,8 +157,13 @@ async function syncInstantly(local: Local): Promise<boolean> {
           leadSample,
           coverageDomains: Array.from(new Set(leadSample.map((l) => String(l.domain || "")).filter(Boolean))),
           positiveReplies: Number(analytics?.total_interested) || 0,
-          leadStatusCounts: { total: leads.length, replied: repliedLeads },
-          totalLeads: leads.length || Number(analytics?.leads_count ?? analytics?.contacted_count) || 0,
+          leadStatusCounts: {
+            blocked: bounced,
+            inProgress: Math.max(0, (contacted || leadTotal) - bounced),
+            completed: 0,
+            notStarted: Math.max(0, leadTotal - (contacted || leadTotal)),
+          },
+          totalLeads: leadTotal,
           uniqueReplies: Number(analytics?.reply_count_unique ?? analytics?.reply_count) || 0,
           schedule: campaign?.campaign_schedule ?? null,
           sequences,
