@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
-import ClientCampaign from "@/lib/models/client-campaign";
-import CampaignSnapshot from "@/lib/models/campaign-snapshot";
-import InboxMessage from "@/lib/models/inbox-message";
 import InboxSyncState from "@/lib/models/inbox-sync-state";
-import InboxThread from "@/lib/models/inbox-thread";
-import { instantlyThreadIds } from "@/lib/provider-inbox";
+import { ingestInstantlyReply, findInstantlyCampaign } from "@/lib/instantly-inbox";
 
 export const dynamic = "force-dynamic";
 
@@ -48,20 +44,6 @@ function parseDate(s: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function previewText(html: string, max = 240): string {
-  return html.replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-}
-
-type SnapshotLead = { email?: string; firstName?: string; lastName?: string; company?: string; title?: string };
-
-async function enrichFromSnapshot(localId: string, email: string): Promise<SnapshotLead | null> {
-  if (!localId || !email) return null;
-  const snap = await CampaignSnapshot.findOne({ localId }).select("leadSample")
-    .lean<{ leadSample?: SnapshotLead[] } | null>();
-  const want = email.toLowerCase();
-  return (snap?.leadSample || []).find((l) => String(l.email || "").toLowerCase() === want) || null;
-}
-
 export async function POST(req: NextRequest) {
   let raw: unknown;
   try { raw = await req.json(); } catch { raw = null; }
@@ -101,81 +83,27 @@ export async function POST(req: NextRequest) {
       continue;
     }
 
-    const campaign = await ClientCampaign.findOne({
-      providerExternalId: campaignExternalId, activeProvider: "instantly",
-    }).select("id name projectId clientName status")
-      .lean<{ id: string; name?: string; projectId?: string; clientName?: string; status?: string } | null>();
-
+    const campaign = await findInstantlyCampaign(campaignExternalId);
     if (!campaign && !secretOk) {
       results.push({ skipped: `unknown campaign ${campaignExternalId}` });
       continue;
     }
 
-    const { leadId, campaignId, threadKey } = instantlyThreadIds(campaignExternalId, email);
-    const body = pick(e, BODY_KEYS);
-    const subject = pick(e, SUBJECT_KEYS);
-    const time = parseDate(pick(e, TIME_KEYS)) || new Date();
-    const sender = pick(e, SENDER_KEYS);
-    const providerMessageId = pick(e, MESSAGE_KEYS);
-    const messageId = `instantly:${providerMessageId || `${threadKey}:${time.getTime()}`}`;
-
-    const fromPayload = {
+    const { threadKey } = await ingestInstantlyReply({
+      campaignExternalId,
+      email,
+      subject: pick(e, SUBJECT_KEYS),
+      body: pick(e, BODY_KEYS),
+      time: parseDate(pick(e, TIME_KEYS)) || new Date(),
+      sender: pick(e, SENDER_KEYS),
+      providerMessageId: pick(e, MESSAGE_KEYS),
       firstName: pick(e, ["firstName", "first_name", "lead_first_name"]),
       lastName: pick(e, ["lastName", "last_name", "lead_last_name"]),
       company: pick(e, ["companyName", "company_name", "organization"]),
       title: pick(e, ["title", "job_title", "jobTitle"]),
       phone: pick(e, ["phone", "phone_number", "phoneNumber"]),
-    };
-    const known = await enrichFromSnapshot(campaign?.id || "", email).catch(() => null);
-
-    await InboxMessage.updateOne(
-      { messageId },
-      {
-        $set: {
-          messageId, threadKey, leadId, campaignId,
-          time, type: "REPLY", subject, body,
-          fromEmail: email, toEmail: sender,
-          provider: "instantly",
-          providerCampaignId: campaignExternalId,
-          syncedAt: new Date(),
-        },
-      },
-      { upsert: true },
-    );
-
-    const setFields: Record<string, unknown> = {
-      threadKey, leadId, campaignId,
-      provider: "instantly",
-      providerCampaignId: campaignExternalId,
-      lastReplyAt: time,
-      lastReplyPreview: previewText(body),
-      lastReplySubject: subject,
-      leadEmail: email,
-      replyParticipants: [email, fromPayload.firstName || known?.firstName, fromPayload.lastName || known?.lastName]
-        .filter(Boolean).join(" "),
-      syncedAt: new Date(),
-      messageHistorySyncedAt: new Date(),
-    };
-    const first = fromPayload.firstName || known?.firstName || "";
-    const last = fromPayload.lastName || known?.lastName || "";
-    const company = fromPayload.company || known?.company || "";
-    const title = fromPayload.title || known?.title || "";
-    if (first) setFields.leadFirstName = first;
-    if (last) setFields.leadLastName = last;
-    if (company) setFields.leadCompany = company;
-    if (title) setFields.leadTitle = title;
-    if (fromPayload.phone) setFields.leadPhone = fromPayload.phone;
-    if (campaign?.name) setFields.campaignName = campaign.name;
-    else { const n = pick(e, ["campaign_name", "campaignName"]); if (n) setFields.campaignName = n; }
-    if (campaign?.status) setFields.campaignStatus = campaign.status;
-    if (campaign?.projectId) setFields.projectId = campaign.projectId;
-
-    const replyCount = await InboxMessage.countDocuments({ threadKey, type: { $regex: /reply/i } });
-    await InboxThread.updateOne(
-      { threadKey },
-      { $set: { ...setFields, replyCount } },
-      { upsert: true },
-    );
+      campaignNameFallback: pick(e, ["campaign_name", "campaignName"]),
+    });
 
     results.push({ threadKey, email });
   }

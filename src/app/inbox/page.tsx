@@ -33,6 +33,8 @@ type Thread = {
   provider?: string;
 };
 
+type ProviderFacet = { key: string; threads: number; replies: number };
+
 type Member = { name: string; email: string; role: string };
 
 type FolderCounts = {
@@ -61,7 +63,7 @@ type ListResponse = {
   total: number;
   unreadCount: number;
   folderCounts?: FolderCounts;
-  facets: { campaigns: CampaignFacet[]; categories: CategoryFacet[]; clients?: ClientFacet[] };
+  facets: { campaigns: CampaignFacet[]; categories: CategoryFacet[]; clients?: ClientFacet[]; providers?: ProviderFacet[] };
   availableCategories?: { id: number; name: string; description: string }[];
   sync: {
     lastSyncedAt: string | null;
@@ -159,10 +161,10 @@ const FOR_ME_FOLDERS: { key: FolderKey; label: string; Icon: FolderIcon }[] = [
 
 const INBOX_CACHE = new Map<string, ListResponse>();
 const THREAD_CACHE = new Map<string, ThreadResponse>();
-function inboxKey(p: { campaign: string; client: string; category: string; folder: string; q: string }): string {
-  return `${p.folder}|${p.campaign}|${p.client}|${p.category}|${p.q}`;
+function inboxKey(p: { campaign: string; client: string; category: string; folder: string; q: string; provider: string }): string {
+  return `${p.folder}|${p.campaign}|${p.client}|${p.category}|${p.q}|${p.provider}`;
 }
-const DEFAULT_INBOX_KEY = "inbox|all|all|all|";
+const DEFAULT_INBOX_KEY = "inbox|all|all|all||all";
 
 export default function MasterInboxPage() {
   const { user, hydrated } = useAuth();
@@ -181,6 +183,7 @@ export default function MasterInboxPage() {
   const [categories, setCategories] = useState<Set<string>>(new Set());
   const [expandedClients, setExpandedClients] = useState<Set<string>>(new Set());
   const [folder, setFolder] = useState<FolderKey>("inbox");
+  const [provider, setProvider] = useState<string>("all");
   const [members, setMembers] = useState<Member[]>([]);
   const [viewsOpen, setViewsOpen] = useState(true);
   const [viewSortAsc, setViewSortAsc] = useState(true);
@@ -210,7 +213,7 @@ export default function MasterInboxPage() {
     if (!user?.email) return;
     const cat = categories.size > 0 ? Array.from(categories).join(",") : "all";
     const q = appliedSearch.trim();
-    const key = inboxKey({ campaign, client, category: cat, folder, q });
+    const key = inboxKey({ campaign, client, category: cat, folder, q, provider });
     const cached = INBOX_CACHE.get(key);
     if (cached) setData(cached);
     if (!cached && !opts?.silent) setLoading(true);
@@ -218,6 +221,7 @@ export default function MasterInboxPage() {
     try {
       const params = new URLSearchParams({ actor: user.email, campaign, client, category: cat, folder });
       if (q) params.set("q", q);
+      if (provider !== "all") params.set("provider", provider);
       const res = await fetch(`/api/inbox?${params.toString()}`, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) { if (!cached) setError(json.error || "Failed to load inbox"); return; }
@@ -231,7 +235,7 @@ export default function MasterInboxPage() {
     } finally {
       setLoading(false);
     }
-  }, [user?.email, campaign, client, categories, folder, appliedSearch]);
+  }, [user?.email, campaign, client, categories, folder, appliedSearch, provider]);
 
   useEffect(() => { if (canAccess) void fetchList(); }, [fetchList, canAccess]);
 
@@ -586,6 +590,29 @@ export default function MasterInboxPage() {
                 })}
               </div>
             </div>
+
+            {(data?.facets.providers ?? []).length > 1 && (
+              <div>
+                <div className="px-2 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Source</div>
+                <div className="space-y-0.5">
+                  <SidebarItem
+                    label="All sources"
+                    count={(data?.facets.providers ?? []).reduce((n, p) => n + p.replies, 0)}
+                    active={provider === "all"}
+                    onClick={() => setProvider("all")}
+                  />
+                  {[...(data?.facets.providers ?? [])].sort((a, b) => b.replies - a.replies).map((p) => (
+                    <SidebarItem
+                      key={p.key}
+                      label={`${p.key.charAt(0).toUpperCase()}${p.key.slice(1)} · ${p.threads} thread${p.threads === 1 ? "" : "s"}`}
+                      count={p.replies}
+                      active={provider === p.key}
+                      onClick={() => setProvider(provider === p.key ? "all" : p.key)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div>
               <div className="flex items-center justify-between mb-1.5 px-2">

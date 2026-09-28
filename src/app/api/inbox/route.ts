@@ -223,7 +223,11 @@ export async function GET(req: NextRequest) {
     ];
   }
 
-  const [threads, total, categories, unreadCount, availableCategories, folderCounts] = await Promise.all([
+  const providerParam = (req.nextUrl.searchParams.get("provider") || "").trim().toLowerCase();
+  if (providerParam === "smartlead") filter.provider = { $in: [null, "", "smartlead"] };
+  else if (providerParam) filter.provider = providerParam;
+
+  const [threads, total, categories, unreadCount, availableCategories, folderCounts, providerFacet] = await Promise.all([
     InboxThread.find(filter).sort({ lastReplyAt: -1 }).skip(offset).limit(limit).lean(),
     InboxThread.countDocuments(filter),
     wrap("inbox-categoryfacet", 30_000, () => InboxThread.aggregate<{ _id: string; count: number }>([
@@ -246,6 +250,11 @@ export async function GET(req: NextRequest) {
       ]);
       return { inbox, unread: unreadReplies, drafts: 0, sent, important, snoozed, reminders, scheduled: scheduledKeys.length, archived, untracked };
     }),
+    wrap("inbox-providerfacet", 30_000, () => InboxThread.aggregate<{ _id: string | null; threads: number; replies: number }>([
+      { $match: { archivedAt: null } },
+      { $group: { _id: { $ifNull: ["$provider", "smartlead"] }, threads: { $sum: 1 }, replies: { $sum: { $ifNull: ["$replyCount", 0] } } } },
+      { $sort: { threads: -1 } },
+    ])),
   ]);
 
   const sweepDisabled = req.nextUrl.searchParams.get("sweep") === "0"
@@ -260,6 +269,11 @@ export async function GET(req: NextRequest) {
     unreadCount,
     folderCounts,
     facets: {
+      providers: (providerFacet || []).map((p) => ({
+        key: String(p._id || "smartlead"),
+        threads: p.threads,
+        replies: p.replies,
+      })),
       clients: clientsFacet,
       campaigns: campaignsWithClient,
       categories: categories.map((c) => ({ key: c._id, count: c.count })),

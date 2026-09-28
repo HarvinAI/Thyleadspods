@@ -211,3 +211,36 @@ export function getInstantlySteps(campaignId: string): Promise<InstantlyStepRow[
     .then((r) => (Array.isArray(r) ? r : []))
     .catch(() => []);
 }
+
+export type InstantlyEmail = {
+  id?: string;
+  message_id?: string;
+  thread_id?: string;
+  subject?: string;
+  body?: { text?: string; html?: string };
+  from_address_email?: string;
+  to_address_email_list?: string;
+  campaign_id?: string;
+  campaign?: string;
+  timestamp_email?: string;
+  timestamp_created?: string;
+  ue_type?: number;
+  eaccount?: string;
+  lead?: string;
+};
+
+export async function listInstantlyEmails(opts: {
+  campaignId?: string;
+  limit?: number;
+  startingAfter?: string;
+}): Promise<{ items: InstantlyEmail[]; next: string }> {
+  const qs = new URLSearchParams();
+  if (opts.campaignId) qs.set("campaign_id", opts.campaignId);
+  qs.set("limit", String(Math.min(100, Math.max(1, opts.limit ?? 100))));
+  if (opts.startingAfter) qs.set("starting_after", opts.startingAfter);
+  const r = await instantlyGet<{ items?: InstantlyEmail[]; next_starting_after?: string } | InstantlyEmail[]>(
+    `/emails?${qs.toString()}`,
+  );
+  if (Array.isArray(r)) return { items: r, next: "" };
+  return { items: Array.isArray(r?.items) ? r.items : [], next: String(r?.next_starting_after || "") };
+}
