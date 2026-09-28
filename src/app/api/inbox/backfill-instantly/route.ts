@@ -11,6 +11,22 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const PAGE = 100;
+const PACE_MS = 3500;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function pagedWithRetry(campaignId: string, after: string) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await listInstantlyEmails({ campaignId, limit: PAGE, startingAfter: after });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      if (!/429|rate limit/i.test(msg) || attempt === 2) throw e;
+      await sleep(20_000);
+    }
+  }
+  return { items: [], next: "" };
+}
 
 function isInbound(e: InstantlyEmail, senders: Set<string>): boolean {
   const from = String(e.from_address_email || "").toLowerCase().trim();
@@ -60,7 +76,7 @@ export async function POST(req: NextRequest) {
     try {
       let after = "";
       for (let page = 0; page < maxPages; page++) {
-        const { items, next } = await listInstantlyEmails({ campaignId: externalId, limit: PAGE, startingAfter: after });
+        const { items, next } = await pagedWithRetry(externalId, after);
         if (!firstRaw && items.length) firstRaw = items[0];
         row.scanned += items.length;
 
@@ -86,6 +102,7 @@ export async function POST(req: NextRequest) {
 
         if (!next || items.length < PAGE) break;
         after = next;
+        await sleep(PACE_MS);
       }
     } catch (e) {
       row.error = e instanceof Error ? e.message : "failed";
