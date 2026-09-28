@@ -993,57 +993,6 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     )}
                   </div>
                 )}
-                {!smartleadPickerLoading && !smartleadPickerError && (() => {
-                  const q = smartleadPickerQuery.trim().toLowerCase();
-                  const filtered = smartleadPickerCampaigns
-                    .filter((c) => {
-                      if (smartleadPickerStatus === "all") return true;
-                      const s = (c.status || "").toLowerCase();
-                      if (smartleadPickerStatus === "other") return s !== "active" && s !== "paused" && s !== "completed";
-                      return s === smartleadPickerStatus;
-                    })
-                    .filter((c) => {
-                      if (!q) return true;
-                      return c.name?.toLowerCase().includes(q) || String(c.id).includes(q);
-                    });
-                  if (filtered.length === 0) {
-                    return <div className="px-5 py-10 text-sm text-slate-400 text-center">{smartleadPickerCampaigns.length === 0 ? "No campaigns in this workspace yet." : "No matches"}</div>;
-                  }
-                  return (
-                    <ul className="divide-y divide-slate-100">
-                      {filtered.map((c) => {
-                        const idStr = String(c.id);
-                        const checked = selectedSmartleadIds.has(idStr);
-                        const status = (c.status || "").toLowerCase();
-                        const statusCls =
-                          status === "active" ? "bg-emerald-50 text-emerald-700" :
-                          status === "paused" ? "bg-amber-50 text-amber-700" :
-                          status === "completed" ? "bg-slate-100 text-slate-600" :
-                          "bg-slate-50 text-slate-500";
-                        return (
-                          <li key={c.id}>
-                            <button
-                              type="button"
-                              onClick={() => toggleSmartleadId(idStr)}
-                              className={`w-full text-left px-5 py-3 hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 ${checked ? "bg-violet-50/40" : ""}`}
-                            >
-                              <div className="min-w-0">
-                                <p className="text-sm font-medium text-slate-900 truncate">{c.name || `Campaign ${c.id}`}</p>
-                                <p className="text-[10px] text-slate-400 font-mono">#{c.id}</p>
-                              </div>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${statusCls}`}>{c.status || "unknown"}</span>
-                                <span className={`text-[10px] font-semibold ${checked ? "text-[#6800FF]" : "text-slate-400"}`}>
-                                  {checked ? "Selected ✓" : "+ Add"}
-                                </span>
-                              </div>
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  );
-                })()}
                 {(instantlyRows.length > 0 || instantlyLoading || instantlyError) && (() => {
                   const q = smartleadPickerQuery.trim().toLowerCase();
                   const rows = instantlyRows.filter((r) => !q || `${r.name} ${r.externalId}`.toLowerCase().includes(q));
@@ -1095,6 +1044,57 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                         })}
                       </ul>
                     </>
+                  );
+                })()}
+                {!smartleadPickerLoading && !smartleadPickerError && (() => {
+                  const q = smartleadPickerQuery.trim().toLowerCase();
+                  const filtered = smartleadPickerCampaigns
+                    .filter((c) => {
+                      if (smartleadPickerStatus === "all") return true;
+                      const s = (c.status || "").toLowerCase();
+                      if (smartleadPickerStatus === "other") return s !== "active" && s !== "paused" && s !== "completed";
+                      return s === smartleadPickerStatus;
+                    })
+                    .filter((c) => {
+                      if (!q) return true;
+                      return c.name?.toLowerCase().includes(q) || String(c.id).includes(q);
+                    });
+                  if (filtered.length === 0) {
+                    return <div className="px-5 py-10 text-sm text-slate-400 text-center">{smartleadPickerCampaigns.length === 0 ? "No campaigns in this workspace yet." : "No matches"}</div>;
+                  }
+                  return (
+                    <ul className="divide-y divide-slate-100">
+                      {filtered.map((c) => {
+                        const idStr = String(c.id);
+                        const checked = selectedSmartleadIds.has(idStr);
+                        const status = (c.status || "").toLowerCase();
+                        const statusCls =
+                          status === "active" ? "bg-emerald-50 text-emerald-700" :
+                          status === "paused" ? "bg-amber-50 text-amber-700" :
+                          status === "completed" ? "bg-slate-100 text-slate-600" :
+                          "bg-slate-50 text-slate-500";
+                        return (
+                          <li key={c.id}>
+                            <button
+                              type="button"
+                              onClick={() => toggleSmartleadId(idStr)}
+                              className={`w-full text-left px-5 py-3 hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 ${checked ? "bg-violet-50/40" : ""}`}
+                            >
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-slate-900 truncate">{c.name || `Campaign ${c.id}`}</p>
+                                <p className="text-[10px] text-slate-400 font-mono">#{c.id}</p>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${statusCls}`}>{c.status || "unknown"}</span>
+                                <span className={`text-[10px] font-semibold ${checked ? "text-[#6800FF]" : "text-slate-400"}`}>
+                                  {checked ? "Selected ✓" : "+ Add"}
+                                </span>
+                              </div>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   );
                 })()}
               </div>
