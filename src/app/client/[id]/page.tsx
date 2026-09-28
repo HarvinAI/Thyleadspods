@@ -19,7 +19,7 @@ import { meetingMonthYear } from "@/lib/meeting-month";
 import { useNotifications } from "@/lib/notification-context";
 import { usePods } from "@/lib/pod-context";
 import { useSidebar } from "@/lib/sidebar-context";
-import { achievedStatusFor, isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, isClevertapC4sClient, isImportOnlyClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, CLEVERTAP_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
+import { achievedStatusFor, isZaggleClient, isWiseClient, isThyLeadsClient, isLocate365Client, isPazoClient, isClevertapC4sClient, isImportOnlyClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, THYLEADS_PIPELINE_STATUSES, LOCATE365_PIPELINE_STATUSES, CLEVERTAP_PIPELINE_STATUSES, OUTREACH_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import { PipelineStepper } from "@/components/pipeline-stepper";
 import { canWriteClient } from "@/lib/admin-tabs";
@@ -188,6 +188,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   const clientName = project?.clientName ?? records[0]?.clientName ?? "Unknown Client";
   const isPazo = isPazoClient(clientName);
   const isClevertap = isClevertapC4sClient(clientName, id);
+  const isZaggle = isZaggleClient(clientName, id);
   const contactCols = useMemo(() => {
     let cols = [...BASE_CONTACT_COLS];
     if (isClevertap) {
@@ -198,12 +199,16 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       const repIdx = cols.findIndex((c) => c.label === "Thyleads Rep");
       cols.splice(repIdx + 1, 0, { label: "Pazo Rep", short: "Pazo Rep", bp: 110, w: 140 });
     }
+    if (isZaggle) {
+      const geoIdx = cols.findIndex((c) => c.label === "Geo");
+      cols.splice(geoIdx + 1, 0, { label: "Headquarter", short: "HQ", bp: 110, w: 150 });
+    }
     if (isThyLeadsClient(clientName)) {
       cols.push({ label: "Amount", short: "Amt", bp: 90, w: 130 });
     }
     cols.push({ label: "Followup", short: "Followup", bp: 130, w: 200 });
     return cols;
-  }, [isPazo, isClevertap, clientName]);
+  }, [isPazo, isClevertap, isZaggle, clientName]);
   const contactResize = useResizableCols(contactCols.map((c) => c.w));
   const podLabel = project?.assignedPod ? (podMap[project.assignedPod]?.name ?? "") : "";
 
@@ -219,6 +224,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     month: new Date().toLocaleString("en-US", { month: "long" }),
     year: String(new Date().getFullYear()),
     geo: "India",
+    headquarter: "",
     salesRep: user?.name || "",
     accountManager: "",
     meetingDate: "", meetingTime: "", meetingStatus: "scheduled" as MeetingStatus, outreachStatus: "email" as OutreachStatus, meetingLink: "",
@@ -585,6 +591,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       month: new Date().toLocaleString("en-US", { month: "long" }),
       year: String(new Date().getFullYear()),
       geo: "India",
+      headquarter: "",
       salesRep: user?.name || "",
       accountManager: "",
       meetingDate: "", meetingTime: "", meetingStatus: "scheduled" as MeetingStatus, outreachStatus: "email" as OutreachStatus, meetingLink: "",
@@ -597,7 +604,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   function handleSaveDetail() {
     const payload = {
       month: detailForm.month, year: Number(detailForm.year), clientName,
-      geo: detailForm.geo, salesRep: detailForm.salesRep, accountManager: detailForm.accountManager, meetingDate: detailForm.meetingDate,
+      geo: detailForm.geo, headquarter: detailForm.headquarter, salesRep: detailForm.salesRep, accountManager: detailForm.accountManager, meetingDate: detailForm.meetingDate,
       meetingTime: detailForm.meetingTime, meetingStatus: detailForm.meetingStatus, outreachStatus: detailForm.outreachStatus, meetingLink: detailForm.meetingLink,
       companyName: detailForm.companyName, contactName: detailForm.contactName, contactTitle: detailForm.contactTitle,
       contactEmail: detailForm.contactEmail, contactNumber: detailForm.contactNumber,
@@ -661,7 +668,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   function startEditDetail(d: ClientDetail) {
     setEditingDetailId(d.id);
     setDetailForm({
-      month: d.month, year: String(d.year), geo: d.geo, salesRep: d.salesRep, accountManager: d.accountManager || "",
+      month: d.month, year: String(d.year), geo: d.geo, headquarter: d.headquarter || "", salesRep: d.salesRep, accountManager: d.accountManager || "",
       meetingDate: d.meetingDate, meetingTime: d.meetingTime, meetingStatus: d.meetingStatus, outreachStatus: d.outreachStatus ?? "email", meetingLink: d.meetingLink,
       companyName: d.companyName, contactName: d.contactName, contactTitle: d.contactTitle,
       contactEmail: d.contactEmail, contactNumber: d.contactNumber,
@@ -692,9 +699,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
   }
 
   function exportMeetings() {
-    const headers = ["Meeting ID", "Account ID", "Lead ID", "Month", "Year", "Client Name", "Geo", "Thyleads Rep", "Status", "Meeting Date", "Meeting Time", "Meeting Status", "Meeting Link", "Company Name", "Contact Name", "Contact Title", "Contact Email", "Contact Number", "Remarks", "Additional Info", "Meeting Summary", "Followup", "Followup Type"];
+    const headers = ["Meeting ID", "Account ID", "Lead ID", "Month", "Year", "Client Name", "Geo", "Headquarter", "Thyleads Rep", "Status", "Meeting Date", "Meeting Time", "Meeting Status", "Meeting Link", "Company Name", "Contact Name", "Contact Title", "Contact Email", "Contact Number", "Remarks", "Additional Info", "Meeting Summary", "Followup", "Followup Type"];
     const rows = filtered.map((r) => [
-      r.meetingId, r.accountId || "", r.leadId || "", r.month, String(r.year), r.clientName, r.geo, r.salesRep, OUTREACH_STATUS_LABELS[r.outreachStatus ?? "email"], r.meetingDate, r.meetingTime, r.meetingStatus, r.meetingLink, r.companyName, r.contactName, r.contactTitle, r.contactEmail, r.contactNumber, r.remarks || "", r.additionalInfo || "", r.meetingSummary || "", r.meetingFollowup || "", r.meetingFollowup ? (r.meetingFollowupKind === "call" ? "Call" : "Meeting") : "",
+      r.meetingId, r.accountId || "", r.leadId || "", r.month, String(r.year), r.clientName, r.geo, r.headquarter || "", r.salesRep, OUTREACH_STATUS_LABELS[r.outreachStatus ?? "email"], r.meetingDate, r.meetingTime, r.meetingStatus, r.meetingLink, r.companyName, r.contactName, r.contactTitle, r.contactEmail, r.contactNumber, r.remarks || "", r.additionalInfo || "", r.meetingSummary || "", r.meetingFollowup || "", r.meetingFollowup ? (r.meetingFollowupKind === "call" ? "Call" : "Meeting") : "",
     ]);
     downloadCsv(`${clientName.replace(/\s+/g, "_")}_meetings.csv`, headers, rows);
   }
@@ -1321,6 +1328,9 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 {isPazo && (
                   <input placeholder="Pazo Rep" value={detailForm.accountManager} onChange={(e) => setDetailForm({ ...detailForm, accountManager: e.target.value })} className={inputClass} />
                 )}
+                {isZaggle && (
+                  <input placeholder="Headquarter / Region" value={detailForm.headquarter} onChange={(e) => setDetailForm({ ...detailForm, headquarter: e.target.value })} className={inputClass} />
+                )}
                 {!isClevertap && <input type="date" value={detailForm.meetingDate} onChange={(e) => setDetailForm({ ...detailForm, meetingDate: e.target.value })} className={inputClass} />}
                 {!isClevertap && <input type="time" value={detailForm.meetingTime} onChange={(e) => setDetailForm({ ...detailForm, meetingTime: e.target.value })} className={inputClass} />}
                 <select value={detailForm.meetingStatus} onChange={(e) => setDetailForm({ ...detailForm, meetingStatus: e.target.value as MeetingStatus })} className={inputClass}>
@@ -1396,6 +1406,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     {!isClevertap && <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingDate}</td>}
                     {!isClevertap && <td className="px-4 py-3 text-slate-700 tabular-nums overflow-hidden truncate">{r.meetingTime}</td>}
                     <td className="px-4 py-3 overflow-hidden"><span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700 truncate">{r.geo}</span></td>
+                    {isZaggle && <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.headquarter || "—"}</td>}
                     <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.salesRep}</td>
                     {isPazo && <td className="px-4 py-3 text-slate-700 overflow-hidden truncate">{r.accountManager || "—"}</td>}
                     <td className="px-4 py-3 overflow-hidden">

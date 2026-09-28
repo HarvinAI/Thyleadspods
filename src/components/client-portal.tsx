@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
 import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen, Phone as PhoneIcon, Download } from "lucide-react";
-import { achievedStatusFor, isWiseClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
+import { achievedStatusFor, isWiseClient, isZaggleClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { downloadCsv } from "@/lib/csv-download";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
 import CompanyAvatar from "@/components/company-avatar";
@@ -1818,6 +1818,7 @@ function DashboardView({
   showOutcome?: boolean;
 }) {
   const isPazo = isPazoClient(clientName);
+  const isZaggle = isZaggleClient(clientName);
   const isWise = isWiseClient(clientName);
   const now = new Date();
   const currentMonth = now.toLocaleDateString("en-US", { month: "long" });
@@ -1931,7 +1932,8 @@ function DashboardView({
   function exportMeetings() {
     const rows = tableFlipped ? dropoffFiltered : allFiltered;
     const headers = [
-      "Month", "Meeting Date", "Meeting Time", "Company Name", "Geo", "Thyleads Rep",
+      "Month", "Meeting Date", "Meeting Time", "Company Name", "Geo",
+      ...(isZaggle ? ["Headquarter"] : []), "Thyleads Rep",
       isPazo ? "Pazo Rep" : "Account Manager", "Source", "Status", "Meeting Link",
       "Contact Name", "Contact Title", "Contact Email", "Contact Number",
     ];
@@ -1941,6 +1943,7 @@ function DashboardView({
       m.meetingTime || "",
       m.companyName || "",
       m.geo || "",
+      ...(isZaggle ? [m.headquarter || ""] : []),
       m.salesRep || "",
       m.accountManager || "",
       OUTREACH_STATUS_LABELS[(m.outreachStatus ?? "email") as OutreachStatus] || "Email",
@@ -2192,6 +2195,7 @@ function DashboardView({
                           { l: "Meeting Time" },
                           { l: "Company Name" },
                           { l: "Geo" },
+                          ...(isZaggle ? [{ l: "Headquarter" }] : []),
                           { l: "Thyleads Rep" },
                           { l: isPazo ? "Pazo Rep" : "Account Manager" },
                           { l: "Source" },
@@ -2280,6 +2284,7 @@ function DashboardView({
                               })()}
                             </td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700">{m.geo || "—"}</td>
+                            {isZaggle && <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 truncate max-w-[140px]">{m.headquarter || "—"}</td>}
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 truncate max-w-[140px]">{m.salesRep || "—"}</td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 truncate max-w-[140px]">{m.accountManager || "—"}</td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap">

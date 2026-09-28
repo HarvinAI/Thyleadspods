@@ -12,6 +12,7 @@ const ClientDetailSchema = new Schema({
   year: { type: Number, default: 0 },
   clientName: { type: String, default: "" },
   geo: { type: String, default: "" },
+  headquarter: { type: String, default: "" },
   salesRep: { type: String, default: "" },
   accountManager: { type: String, default: "" },
   outreachStatus: { type: String, enum: ["coldCall", "email", "linkedin"], default: "email" },

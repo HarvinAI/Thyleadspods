@@ -100,6 +100,11 @@ export function isPazoClient(clientName?: string | null): boolean {
   return !!clientName && clientName.trim().toLowerCase() === "pazo";
 }
 
+export function isZaggleClient(clientName?: string | null, projectId?: string | null): boolean {
+  if (projectId && projectId === ZAGGLE_PROJECT_ID) return true;
+  return !!clientName && clientName.trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "zaggle";
+}
+
 export function isThyLeadsClient(clientName?: string | null): boolean {
   return !!clientName && clientName.trim().toLowerCase() === "thyleads";
 }
@@ -117,6 +122,7 @@ export function isImportOnlyClient(clientName?: string | null, projectId?: strin
 }
 
 export const CLEVERTAP_C4S_PROJECT_ID = "p1783678680746";
+export const ZAGGLE_PROJECT_ID = "p1786101498001";
 export function achievedStatusFor(clientName?: string | null, projectId?: string | null): MeetingStatus {
   if (isClevertapC4sClient(clientName, projectId) || isWiseClient(clientName)) return "signupCompleted";
   return "done";
@@ -199,6 +205,7 @@ export interface ClientDetail {
   year: number;
   clientName: string;
   geo: string;
+  headquarter?: string;
   salesRep: string;
   accountManager: string;
   outreachStatus?: OutreachStatus;
