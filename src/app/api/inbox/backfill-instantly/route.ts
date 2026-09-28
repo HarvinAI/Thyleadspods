@@ -18,7 +18,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function pagedWithRetry(campaignId: string, after: string) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      return await listInstantlyEmails({ campaignId, limit: PAGE, startingAfter: after });
+      return await listInstantlyEmails({ ...(campaignId ? { campaignId } : {}), limit: PAGE, startingAfter: after });
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       if (!/429|rate limit/i.test(msg) || attempt === 2) throw e;
@@ -69,6 +69,56 @@ export async function POST(req: NextRequest) {
   const senders = new Set<string>();
   const results: Array<{ campaign: string; externalId: string; scanned: number; inbound: number; ingested: number; created: number; error?: string }> = [];
   let firstRaw: InstantlyEmail | null = null;
+
+  const known = new Map(campaigns.map((c) => [String(c.providerExternalId), c.name || c.id]));
+
+  if (body.scope === "all") {
+    const byCampaign: Record<string, { name: string; inbound: number; bound: boolean; sample: string[] }> = {};
+    let scanned = 0, inbound = 0, ingested = 0, created = 0, error = "";
+    try {
+      let after = "";
+      for (let page = 0; page < maxPages; page++) {
+        const { items, next } = await pagedWithRetry("", after);
+        if (!firstRaw && items.length) firstRaw = items[0];
+        scanned += items.length;
+        for (const e of items) {
+          if (!isInbound(e, senders)) continue;
+          const from = String(e.from_address_email || "").toLowerCase().trim();
+          if (isUntrackedSender(from)) continue;
+          inbound++;
+          const cid = String(e.campaign_id || "");
+          const bucket = byCampaign[cid] || (byCampaign[cid] = {
+            name: known.get(cid) || "(not bound here)", inbound: 0, bound: known.has(cid), sample: [],
+          });
+          bucket.inbound++;
+          if (bucket.sample.length < 4) bucket.sample.push(from);
+          if (!apply || !bucket.bound) continue;
+          const res = await ingestInstantlyReply({
+            campaignExternalId: cid,
+            email: from,
+            subject: String(e.subject || ""),
+            body: bodyOf(e),
+            time: timeOf(e),
+            sender: String(e.eaccount || ""),
+            providerMessageId: String(e.message_id || e.id || ""),
+            campaignNameFallback: bucket.name,
+          });
+          ingested++;
+          if (res.created) created++;
+        }
+        if (!next || items.length < PAGE) break;
+        after = next;
+        await sleep(PACE_MS);
+      }
+    } catch (e) {
+      error = e instanceof Error ? e.message : "failed";
+    }
+    if (apply) await InboxSyncState.updateOne({ key: "global" }, { $set: { lastSyncedAt: new Date() } }, { upsert: true });
+    return NextResponse.json({
+      ok: !error, apply, scope: "all", scanned, inbound, ingested, created, error,
+      byCampaign, ...(probe && firstRaw ? { sampleRaw: firstRaw } : {}),
+    });
+  }
 
   for (const c of campaigns) {
     const externalId = String(c.providerExternalId);
