@@ -858,24 +858,24 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   value={smartleadIdsDraft}
                   onChange={(e) => setSmartleadIdsDraft(e.target.value)}
                   placeholder="e.g. 12345, 67890"
-                  className="flex-1 max-w-md px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
+                  className="flex-1 min-w-0 max-w-md px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]"
                 />
                 <button
                   onClick={openSmartleadPicker}
-                  className="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
+                  className="shrink-0 whitespace-nowrap px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
                 >
                   Browse…
                 </button>
                 <button
                   onClick={() => void openInstantlyPicker()}
-                  className="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
+                  className="shrink-0 whitespace-nowrap px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
                 >
                   Add from Instantly
                 </button>
                 <button
                   onClick={saveSmartleadIds}
                   disabled={!smartleadDirty || smartleadSaving}
-                  className="px-3 py-1.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 text-white text-xs font-semibold rounded-lg transition-colors"
+                  className="shrink-0 whitespace-nowrap px-3 py-1.5 bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-200 disabled:text-slate-500 text-white text-xs font-semibold rounded-lg transition-colors"
                 >
                   {smartleadSaving ? "Saving…" : smartleadSavedAt ? "Saved ✓" : "Save"}
                 </button>
