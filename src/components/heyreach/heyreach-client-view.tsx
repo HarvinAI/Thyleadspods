@@ -187,7 +187,7 @@ export function HeyReachDashboard({ projectId, actorEmail }: { projectId: string
   );
 }
 
-export function HeyReachWorkspace({ projectId, clientName = "", actorEmail, canManage = false, initialView = "dashboard" }: { projectId: string; clientName?: string; actorEmail: string; canManage?: boolean; initialView?: "dashboard" | "campaigns" }) {
+export function HeyReachWorkspace({ projectId, clientName = "", actorEmail, canManage = false, canCreate = canManage, initialView = "dashboard" }: { projectId: string; clientName?: string; actorEmail: string; canManage?: boolean; canCreate?: boolean; initialView?: "dashboard" | "campaigns" }) {
   const [view, setView] = useState<"dashboard" | "campaigns">(initialView);
   const [campaignsMounted, setCampaignsMounted] = useState(initialView === "campaigns");
   const { summary, loading } = useSummary(projectId, actorEmail);
@@ -212,7 +212,7 @@ export function HeyReachWorkspace({ projectId, clientName = "", actorEmail, canM
             This client has no LinkedIn campaign running, and none has run in the past. There are no
             connections, replies or interested leads to report because nothing has been sent yet.
           </p>
-          {canManage ? (
+          {canCreate ? (
             <button
               onClick={() => { setCampaignsMounted(true); setView("campaigns"); setStarting(true); }}
               className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"
@@ -242,7 +242,7 @@ export function HeyReachWorkspace({ projectId, clientName = "", actorEmail, canM
       </div>
       {campaignsMounted && (
         <div style={{ display: view === "campaigns" ? undefined : "none" }}>
-          <HeyReachCampaigns projectId={projectId} clientName={clientName} actorEmail={actorEmail} canManage={canManage} />
+          <HeyReachCampaigns projectId={projectId} clientName={clientName} actorEmail={actorEmail} canManage={canManage} canCreate={canCreate} />
         </div>
       )}
     </div>
@@ -312,7 +312,7 @@ export function HeyReachInbox({ projectId, actorEmail }: { projectId: string; ac
   );
 }
 
-export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canManage = false }: { projectId: string; clientName?: string; actorEmail: string; canManage?: boolean }) {
+export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canManage = false, canCreate = canManage }: { projectId: string; clientName?: string; actorEmail: string; canManage?: boolean; canCreate?: boolean }) {
   const { summary, loading, refresh } = useSummary(projectId, actorEmail);
   const [resources, setResources] = useState<{ senders: Sender[]; lists: LeadList[] }>(RESOURCES_CACHE.data ?? { senders: [], lists: [] });
   const [resourcesLoading, setResourcesLoading] = useState(!RESOURCES_CACHE.data);
@@ -328,7 +328,7 @@ export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canM
   const router = useRouter();
   const openIntel = (id: number) => router.push(`/client/${projectId}/linkedin-campaigns/${id}`);
 
-  useEffect(() => { if (canManage) void reloadResources(); }, [canManage, reloadResources]);
+  useEffect(() => { if (canCreate) void reloadResources(); }, [canCreate, reloadResources]);
 
   async function openMapper() {
     setMapOpen(true);
@@ -387,10 +387,10 @@ export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canM
             <p className="text-[11.5px] text-slate-500">Outreach sent from LinkedIn sender accounts — separate from your Email campaigns.</p>
           </div>
         </div>
-        {canManage && (
+        {canCreate && (
           <div className="flex items-center gap-2">
             <button onClick={() => setCreateOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg"><Plus size={13} /> New LinkedIn campaign</button>
-            <button onClick={openMapper} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><Settings2 size={13} /> Manage</button>
+            {canManage && <button onClick={openMapper} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"><Settings2 size={13} /> Manage</button>}
           </div>
         )}
       </div>

@@ -66,10 +66,12 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const actor = String(body.actor || "");
   const r = await role(actor);
-  if (r !== "superadmin" && r !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  if (!heyreachConfigured()) return NextResponse.json({ error: "HeyReach not connected" }, { status: 400 });
-
   const action = String(body.action || "create");
+  const isAdmin = r === "superadmin" || r === "admin";
+  const canCreate = isAdmin || r === "pod";
+  const isCreateFlow = action === "create" || action === "createList" || action === "addLeads";
+  if (!(isCreateFlow ? canCreate : isAdmin)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!heyreachConfigured()) return NextResponse.json({ error: "HeyReach not connected" }, { status: 400 });
 
   if (action === "pause" || action === "resume" || action === "start") {
     const campaignId = Number(body.campaignId);

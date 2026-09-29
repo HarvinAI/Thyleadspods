@@ -1729,7 +1729,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
         {project && isPod && mountedTabs.has("linkedin") && (
           <div style={{ display: activeTab === "linkedin" ? undefined : "none" }}>
-            <HeyReachWorkspace projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} canManage={isAdmin} />
+            <HeyReachWorkspace projectId={project.id} clientName={clientName} actorEmail={user?.email || ""} canManage={isAdmin} canCreate={isPod} />
           </div>
         )}
 
