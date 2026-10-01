@@ -15,6 +15,7 @@ const UploadBatchSchema = new Schema({
   headers: { type: [String], default: [] },
   addedKeys: { type: [String], default: [] },
   updatedBefore: { type: [Schema.Types.Mixed], default: [] },
+  identities: { type: [String], default: [] },
   undoneAt: { type: Date, default: null },
   undoneBy: { type: String, default: "" },
   undoneRemoved: { type: Number, default: 0 },

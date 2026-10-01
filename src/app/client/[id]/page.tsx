@@ -53,6 +53,7 @@ import ReportsOverview from "@/components/reports/reports-overview";
 import AccountIntelligence from "@/components/client/account-intelligence";
 import TechScanner from "@/components/client/tech-scanner";
 import { NoteModal, NoteTrigger } from "@/components/notes/note-modal";
+import UploadScopePicker, { fetchUploadScope, uploadLabel, type UploadScope } from "@/components/client/upload-scope-picker";
 
 const inputClass = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#6800FF]/20 focus:border-[#6800FF]";
 
@@ -2653,6 +2654,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
   const [tagModalOpen, setTagModalOpen] = useState(false);
   const [tagTargets, setTagTargets] = useState<string[]>([]);
   const [addedFrom, setAddedFrom] = useState("");
+  const [uploadScope, setUploadScopeRaw] = useState<UploadScope | null>(null);
+  const [scopeLoading, setScopeLoading] = useState("");
   const [addedTo, setAddedTo] = useState("");
 
   const handleUpload = useCallback(async (file: File, columnsJson?: string) => {
@@ -3132,6 +3135,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     const fromTs = addedFrom ? new Date(`${addedFrom}T00:00:00`).getTime() : null;
     const toTs = addedTo ? new Date(`${addedTo}T23:59:59.999`).getTime() : null;
     return enriched.filter((r) => {
+      if (uploadScope && !uploadScope.ids.has(r.domain) && !(r.variantDomains || []).some((d) => uploadScope.ids.has(d))) return false;
       if (fromTs !== null || toTs !== null) {
         const ts = r.addedTs || 0;
         if (!ts) return false;
@@ -3202,7 +3206,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       }
       return true;
     });
-  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, hasEmailFilter, companyLinkedinFilter, campaignFilter, sourceFilter, leadCoverage, addedFrom, addedTo]);
+  }, [enriched, search, filters, numFilters, tagFilter, scoreBandFilter, fitBand, intentBand, whyNewBand, reachBand, statusFilter, jobRoleFilter, leadStatusFilter, hasEmailFilter, companyLinkedinFilter, campaignFilter, sourceFilter, leadCoverage, addedFrom, addedTo, uploadScope]);
 
   const dncListRows = useMemo<typeof enriched>(() => {
     const entries = (data?.manualDnc || []).map((e) => normalizeDomain(String(e || ""))).filter(Boolean);
@@ -3376,6 +3380,22 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     });
   }
   function clearAccountSelection() { setSelected(new Set()); }
+  function setUploadScope(scope: UploadScope | null) {
+    setUploadScopeRaw(scope);
+    setSelected(new Set());
+    if (scope) setStatusFilter("all");
+  }
+  async function showUpload(batchId: string, label: string) {
+    setScopeLoading(batchId);
+    try {
+      setUploadScope(await fetchUploadScope(projectId, actorEmail, batchId, label));
+      setUploadsOpen(false);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Could not load that upload");
+    } finally {
+      setScopeLoading("");
+    }
+  }
   function clearAllFilters() {
     setSearch("");
     setLeadCoverage("all");
@@ -3648,6 +3668,9 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                 <button onClick={() => { setAddedFrom(""); setAddedTo(""); }} className="text-slate-400 hover:text-rose-600 shrink-0" title="Clear date filter"><X size={12} /></button>
               )}
             </div>
+            {!scoped && (
+              <UploadScopePicker projectId={projectId} actorEmail={actorEmail} kind="accounts" value={uploadScope} onChange={setUploadScope} />
+            )}
             <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-9 h-9 shrink-0 text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg" title="Refresh">
               <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
             </button>
@@ -3764,6 +3787,15 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                             </p>
                           )}
                         </div>
+                        {!u.undoneAt && (
+                          <button
+                            onClick={() => void showUpload(u.batchId, uploadLabel(u))}
+                            disabled={scopeLoading === u.batchId}
+                            className="shrink-0 whitespace-nowrap px-3 py-1.5 text-xs font-semibold text-[#6800FF] bg-white border border-[#6800FF]/30 hover:bg-violet-50 disabled:opacity-50 rounded-lg"
+                          >
+                            {scopeLoading === u.batchId ? "Loading…" : "Show these"}
+                          </button>
+                        )}
                         {u.undoneAt ? (
                           <span className="text-[10.5px] font-bold uppercase px-2 py-1 rounded bg-slate-100 text-slate-500 shrink-0">Undone</span>
                         ) : (
@@ -3782,6 +3814,22 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
               </div>
             </div>
           </>
+        )}
+
+        {uploadScope && (
+          <div className="mb-3 text-xs px-3 py-2 rounded-lg border border-[#6800FF]/25 bg-violet-50 text-slate-700 flex items-center justify-between gap-3 flex-wrap">
+            <span>
+              Showing <b>{filteredKeys.length.toLocaleString()}</b> of {uploadScope.ids.size.toLocaleString()} account{uploadScope.ids.size === 1 ? "" : "s"} from <b>{uploadScope.label}</b>
+              {filteredKeys.length < uploadScope.ids.size ? " (the rest are hidden by other filters, DNC or junk)" : ""}.
+              {canVerify && !verifiedOnly ? " Select them and press Verify to move them to the Verified Database." : ""}
+            </span>
+            <span className="flex items-center gap-2 shrink-0">
+              {filteredKeys.length > 0 && !allVisibleSelected && (
+                <button onClick={toggleAllAccountsVisible} className="px-2.5 py-1 font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-md">Select all {filteredKeys.length.toLocaleString()}</button>
+              )}
+              <button onClick={() => setUploadScope(null)} className="px-2.5 py-1 font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-md">Show every upload</button>
+            </span>
+          </div>
         )}
 
         {(uploadError || uploadFlash) && (

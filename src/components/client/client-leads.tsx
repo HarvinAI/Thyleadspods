@@ -18,6 +18,7 @@ import { defaultCampaignName } from "@/lib/campaign-naming";
 import FlipStats from "@/components/flip-stats";
 import { LEAD_STAGES, stageLabel } from "@/lib/lead-stages";
 import { looksNumericColumn, valuesAreNumeric } from "@/lib/numeric-columns";
+import UploadScopePicker, { type UploadScope } from "@/components/client/upload-scope-picker";
 
 const STAGE_ACCENT: Record<string, string> = {
   amber: "bg-amber-100 text-amber-700 ring-amber-200",
@@ -183,6 +184,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
   const [campaignFilter, setCampaignFilter] = useState<Set<string>>(new Set());
   const [emailFilter, setEmailFilter] = useState<Set<string>>(new Set());
   const [addedFrom, setAddedFrom] = useState("");
+  const [uploadScope, setUploadScopeRaw] = useState<UploadScope | null>(null);
   const [addedTo, setAddedTo] = useState("");
   const toggleStatus = useCallback((v: string) => setStatusFilter((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; }), []);
   const toggleEmail = useCallback((v: string) => setEmailFilter((prev) => { const n = new Set(prev); if (n.has(v)) n.delete(v); else n.add(v); return n; }), []);
@@ -374,7 +376,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       if (addedTo && day > addedTo) return false;
       return true;
     };
-    const base = rows.filter((r) => (!verifiedOnly || r.leadVerified) && matchesStatus(r) && matchesEmail(r) && matchesStage(r) && matchesTitle(r) && matchesCampaign(r) && matchesAccount(r) && matchesAdded(r));
+    const base = rows.filter((r) => (!uploadScope || uploadScope.ids.has(r.id)) && (!verifiedOnly || r.leadVerified) && matchesStatus(r) && matchesEmail(r) && matchesStage(r) && matchesTitle(r) && matchesCampaign(r) && matchesAccount(r) && matchesAdded(r));
     if (!q) return base;
     return base.filter((r) => {
       for (const v of Object.values(r.extras || {})) {
@@ -382,7 +384,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
       }
       return false;
     });
-  }, [rows, search, statusFilter, emailFilter, stageFilter, titleFilter, verifiedOnly, acctFilters, acctNumFilters, campaignFilter, addedFrom, addedTo]);
+  }, [rows, search, statusFilter, emailFilter, stageFilter, titleFilter, verifiedOnly, acctFilters, acctNumFilters, campaignFilter, addedFrom, addedTo, uploadScope]);
 
   const patchRows = useCallback((ids: string[], patch: Partial<LeadRow>) => {
     const idSet = new Set(ids);
@@ -802,6 +804,10 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     });
   }
   function clearSelection() { setSelected(new Set()); }
+  function setUploadScope(scope: UploadScope | null) {
+    setUploadScopeRaw(scope);
+    setSelected(new Set());
+  }
 
   function exportRows(scope: "selected" | "all") {
     const source = scope === "selected" ? filtered.filter((r) => selected.has(r.id)) : filtered;
@@ -880,6 +886,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               <button onClick={() => { setAddedFrom(""); setAddedTo(""); }} className="text-slate-400 hover:text-rose-600 shrink-0" title="Clear date filter"><X size={12} /></button>
             )}
           </div>
+          {!verifiedOnly && (
+            <UploadScopePicker projectId={projectId} actorEmail={actorEmail} kind="leads" value={uploadScope} onChange={setUploadScope} />
+          )}
           <button onClick={fetchData} disabled={refreshing} className="inline-flex items-center justify-center w-9 h-9 shrink-0 text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-60" title="Refresh">
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
           </button>
@@ -942,6 +951,22 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           />
         </div>
       </div>
+
+      {uploadScope && (
+        <div className="mb-3 text-xs px-3 py-2 rounded-lg border border-[#6800FF]/25 bg-violet-50 text-slate-700 flex items-center justify-between gap-3 flex-wrap">
+          <span>
+            Showing <b>{filtered.length.toLocaleString()}</b> of {uploadScope.ids.size.toLocaleString()} lead{uploadScope.ids.size === 1 ? "" : "s"} from <b>{uploadScope.label}</b>
+            {filtered.length < uploadScope.ids.size ? " (the rest are hidden by other filters)" : ""}.
+            {!pickMode && (isAdmin || canDnc) && !readOnly ? " Select them and press Push to Verified DB." : ""}
+          </span>
+          <span className="flex items-center gap-2 shrink-0">
+            {selectableIds.length > 0 && !allVisibleSelected && (
+              <button onClick={toggleAllVisible} className="px-2.5 py-1 font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-md">Select all {selectableIds.length.toLocaleString()}</button>
+            )}
+            <button onClick={() => setUploadScope(null)} className="px-2.5 py-1 font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-md">Show every upload</button>
+          </span>
+        </div>
+      )}
 
       {(uploadError || uploadFlash) && (
         <div className={`mb-3 text-xs px-3 py-2 rounded-lg border flex items-center justify-between gap-3 ${uploadError ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-emerald-50 border-emerald-200 text-emerald-700"}`}>

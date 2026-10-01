@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UploadBatch from "@/lib/models/upload-batch";
-import { legacyAccountUploads } from "@/lib/legacy-uploads";
+import { legacyAccountUploads, legacyLeadUploads } from "@/lib/legacy-uploads";
 
 export const dynamic = "force-dynamic";
 
@@ -35,11 +35,11 @@ export async function GET(req: NextRequest) {
     legacy: r.legacy === true,
   }));
 
-  if (kind === "accounts") {
+  if (kind === "accounts" || kind === "leads") {
     const first = await UploadBatch.findOne({ projectId, kind, legacy: { $ne: true } })
       .sort({ uploadedAt: 1 }).select("uploadedAt").lean<{ uploadedAt?: Date } | null>();
     const known = new Set(uploads.map((u) => u.batchId));
-    const legacy = await legacyAccountUploads(projectId, first?.uploadedAt || null, LIMIT).catch(() => []);
+    const legacy = await (kind === "leads" ? legacyLeadUploads : legacyAccountUploads)(projectId, first?.uploadedAt || null, LIMIT).catch(() => []);
     for (const g of legacy) {
       if (known.has(g.batchId)) continue;
       uploads.push({

@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomUUID } from "crypto";
 import * as XLSX from "xlsx";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import LeadsSheet from "@/lib/models/leads-sheet";
 import AccountsSheet from "@/lib/models/accounts-sheet";
+import UploadBatch from "@/lib/models/upload-batch";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { defaultLeadColumns, mergeWithDefaults, type LeadColumn } from "@/lib/leads-columns";
 import { resolveLeadColumnHeaders, rowsFromTabular, leadRowIdentity } from "@/lib/leads-sync";
@@ -134,6 +136,11 @@ export async function POST(req: NextRequest) {
   });
 
   const mergedLeadsMap = new Map<string, { extras: Record<string, string> }>();
+  const identsBefore = new Set<string>();
+  for (const r of existing?.rows || []) {
+    const ik = leadRowIdentity(r.extras || {});
+    if (ik) identsBefore.add(ik);
+  }
   for (const r of existing?.rows || []) {
     const k = leadRowIdentity(r.extras || {});
     if (k) mergedLeadsMap.set(k, { extras: r.extras || {} });
@@ -209,8 +216,24 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  const batchIdents = Array.from(new Set(parsed.map((r) => leadRowIdentity(r.extras || {})).filter((k) => k && keptIdentities.has(k))));
+  const batchId = `upl_${randomUUID()}`;
+  await UploadBatch.create({
+    batchId,
+    projectId,
+    kind: "leads",
+    fileName: (file as File).name || "leads.xlsx",
+    uploadedBy: actor.toLowerCase(),
+    rowsInFile: rawRows.length,
+    added: batchIdents.filter((k) => !identsBefore.has(k)).length,
+    updated: batchIdents.filter((k) => identsBefore.has(k)).length,
+    headers,
+    identities: batchIdents,
+  }).catch(() => undefined);
+
   return NextResponse.json({
     ok: true,
+    batchId,
     uploaded: parsed.length,
     verifiedCount,
     rejectedMandatory,
