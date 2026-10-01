@@ -9,6 +9,7 @@ import { canWriteFor } from "@/lib/admin-tabs";
 import { accountKeyFor } from "@/lib/accounts-domain";
 import { rebuildProjectAccounts } from "@/lib/accounts-collection";
 import { recordDailySnapshot } from "@/lib/accounts-sync";
+import { parseLegacyBatchId, legacyAddedKeys } from "@/lib/legacy-uploads";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -32,8 +33,15 @@ export async function POST(req: NextRequest) {
   if (!batchId) return NextResponse.json({ error: "batchId required" }, { status: 400 });
 
   await connectDB();
-  const batch = await UploadBatch.findOne({ batchId })
-    .lean<{ batchId: string; projectId: string; kind: string; fileName?: string; addedKeys?: string[]; updatedBefore?: Array<{ key: string; row: Row }>; undoneAt?: Date | null } | null>();
+  type Batch = { batchId: string; projectId: string; kind: string; fileName?: string; addedKeys?: string[]; updatedBefore?: Array<{ key: string; row: Row }>; undoneAt?: Date | null; uploadedAt?: Date };
+  let batch = await UploadBatch.findOne({ batchId }).lean<Batch | null>();
+  const legacy = batch ? null : parseLegacyBatchId(batchId);
+  if (!batch && legacy) {
+    const addedKeys = await legacyAddedKeys(legacy.projectId, legacy.at);
+    if (addedKeys.length > 0) {
+      batch = { batchId, projectId: legacy.projectId, kind: "accounts", fileName: "", addedKeys, updatedBefore: [], undoneAt: null, uploadedAt: legacy.at };
+    }
+  }
   if (!batch) return NextResponse.json({ error: "no such upload" }, { status: 404 });
   if (batch.undoneAt) return NextResponse.json({ error: "this upload has already been undone" }, { status: 409 });
   if (!(await canWrite(actor, batch.projectId))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -59,7 +67,7 @@ export async function POST(req: NextRequest) {
   const apply = body.apply === true;
   if (!apply) {
     return NextResponse.json({
-      ok: true, apply: false, batchId, fileName: batch.fileName || "",
+      ok: true, apply: false, batchId, fileName: batch.fileName || "", legacy: !!legacy,
       wouldRemove: removed, wouldRestore: restored, rowsAfter: next.length, rowsNow: rows.length,
     });
   }
@@ -76,6 +84,18 @@ export async function POST(req: NextRequest) {
     },
   );
 
+  if (legacy) {
+    await UploadBatch.updateOne(
+      { batchId },
+      {
+        $setOnInsert: {
+          batchId, projectId: batch.projectId, kind: "accounts", fileName: "", uploadedAt: batch.uploadedAt,
+          added: (batch.addedKeys || []).length, addedKeys: batch.addedKeys || [], updatedBefore: [], legacy: true,
+        },
+      },
+      { upsert: true },
+    );
+  }
   await UploadBatch.updateOne(
     { batchId },
     { $set: { undoneAt: new Date(), undoneBy: actor, undoneRemoved: removed, undoneRestored: restored } },

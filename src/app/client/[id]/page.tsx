@@ -2598,6 +2598,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     batchId: string; fileName: string; uploadedBy: string; uploadedAt: string | null;
     rowsInFile: number; added: number; updated: number; headers: string[];
     undoneAt: string | null; undoneBy: string; undoneRemoved: number; undoneRestored: number;
+    legacy?: boolean;
   };
   const [uploadsOpen, setUploadsOpen] = useState(false);
   const [uploadsRows, setUploadsRows] = useState<UploadRow[]>([]);
@@ -2711,8 +2712,10 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         body: JSON.stringify({ actor: actorEmail, batchId }),
       }).then((r) => r.json());
       if (dry.error) { alert(dry.error); return; }
+      const label = fileName || (dry.legacy ? "this earlier import" : batchId);
       const ok = window.confirm(
-        `Undo "${fileName || batchId}"?\n\n` +
+        `Undo "${label}"?\n\n` +
+        (dry.legacy ? `This upload is from before uploads were tracked, so it is matched by the time its accounts first appeared. Accounts it changed cannot be put back.\n\n` : "") +
         `${dry.wouldRemove} account(s) this upload added will be removed.\n` +
         `${dry.wouldRestore} account(s) it changed will go back to how they were.\n\n` +
         `This client would go from ${dry.rowsNow} to ${dry.rowsAfter} accounts.`,
@@ -2724,7 +2727,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       });
       const json = await res.json();
       if (!res.ok) { alert(json.error || "Undo failed"); return; }
-      setUploadFlash(`Undid "${json.fileName || batchId}" — ${json.removed} removed, ${json.restored} restored. You can upload the corrected file now.`);
+      setUploadFlash(`Undid "${json.fileName || (batchId.startsWith("legacy_") ? "earlier import" : batchId)}" — ${json.removed} removed, ${json.restored} restored. You can upload the corrected file now.`);
       setUploadError("");
       await Promise.all([loadUploads(), fetchData()]);
     } catch (e) {
@@ -3727,20 +3730,29 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                 {uploadsLoading ? (
                   <p className="px-5 py-10 text-center text-sm text-slate-400">Loading…</p>
                 ) : uploadsRows.length === 0 ? (
-                  <p className="px-5 py-10 text-center text-sm text-slate-400">No uploads recorded yet. Uploads made from now on appear here.</p>
+                  <p className="px-5 py-10 text-center text-sm text-slate-400">No uploads found for this client yet.</p>
                 ) : (
                   <ul className="divide-y divide-slate-100">
                     {uploadsRows.map((u) => (
                       <li key={u.batchId} className="px-5 py-3 flex items-start gap-3">
                         <div className="min-w-0 flex-1">
-                          <p className="text-[13px] font-semibold text-slate-900 truncate">{u.fileName || u.batchId}</p>
+                          <p className="text-[13px] font-semibold text-slate-900 truncate">
+                            {u.fileName || (u.legacy ? "Earlier import" : u.batchId)}
+                            {u.legacy && <span className="ml-2 align-middle text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">before tracking</span>}
+                          </p>
                           <p className="text-[11px] text-slate-500 mt-0.5">
                             {u.uploadedAt ? new Date(u.uploadedAt).toLocaleString() : ""}
                             {u.uploadedBy ? ` · ${u.uploadedBy}` : ""}
                           </p>
-                          <p className="text-[11px] text-slate-500 mt-0.5">
-                            {u.rowsInFile} row{u.rowsInFile === 1 ? "" : "s"} read · {u.added} added · {u.updated} updated
-                          </p>
+                          {u.legacy ? (
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              {u.added} account{u.added === 1 ? "" : "s"} first appeared at this time · file name and uploader were not recorded
+                            </p>
+                          ) : (
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              {u.rowsInFile} row{u.rowsInFile === 1 ? "" : "s"} read · {u.added} added · {u.updated} updated
+                            </p>
+                          )}
                           {u.headers.length > 0 && (
                             <p className="text-[10.5px] text-slate-400 mt-0.5 truncate" title={u.headers.join(", ")}>
                               columns: {u.headers.join(", ")}

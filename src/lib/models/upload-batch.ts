@@ -19,6 +19,7 @@ const UploadBatchSchema = new Schema({
   undoneBy: { type: String, default: "" },
   undoneRemoved: { type: Number, default: 0 },
   undoneRestored: { type: Number, default: 0 },
+  legacy: { type: Boolean, default: false },
 }, { strict: false, timestamps: true });
 
 UploadBatchSchema.index({ projectId: 1, kind: 1, uploadedAt: -1 });
