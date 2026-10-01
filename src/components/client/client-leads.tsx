@@ -485,6 +485,16 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
     for (const v of Object.values(r.extras || {})) { const s = String(v || "").trim(); if (EMAIL_RE.test(s)) return s.toLowerCase(); }
     return "";
   };
+
+  const leadsOfVerifiedAccounts = rows.filter((r) => r.accountVerified && !r.leadVerified && !verifyBlockReason(r));
+
+  async function verifyLeadsOfVerifiedAccounts() {
+    const ids = leadsOfVerifiedAccounts.map((r) => r.id);
+    if (ids.length === 0) return;
+    const accounts = new Set(leadsOfVerifiedAccounts.map((r) => r.accountDomain || "")).size;
+    if (!window.confirm(`Push ${ids.length} lead${ids.length === 1 ? "" : "s"} from ${accounts} verified account${accounts === 1 ? "" : "s"} to the Verified Database?`)) return;
+    await pushVerified(ids);
+  }
   const requireLinkedin = pickMode?.channel === "linkedin";
   const linkedinOfRow = (r: LeadRow): string => {
     const ex = r.extras || {};
@@ -951,6 +961,21 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
           />
         </div>
       </div>
+
+      {!pickMode && (isAdmin || canDnc) && !readOnly && leadsOfVerifiedAccounts.length > 0 && (
+        <div className="mb-3 text-xs px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-900 flex items-center justify-between gap-3 flex-wrap">
+          <span>
+            <b>{leadsOfVerifiedAccounts.length.toLocaleString()}</b> lead{leadsOfVerifiedAccounts.length === 1 ? "" : "s"} belong to verified accounts but {leadsOfVerifiedAccounts.length === 1 ? "is" : "are"} not verified yet.
+          </span>
+          <button
+            onClick={() => void verifyLeadsOfVerifiedAccounts()}
+            disabled={movingStage}
+            className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md disabled:opacity-60"
+          >
+            <BadgeCheck size={12} /> Verify all {leadsOfVerifiedAccounts.length.toLocaleString()}
+          </button>
+        </div>
+      )}
 
       {uploadScope && (
         <div className="mb-3 text-xs px-3 py-2 rounded-lg border border-[#6800FF]/25 bg-violet-50 text-slate-700 flex items-center justify-between gap-3 flex-wrap">
